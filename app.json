@@ -39,7 +39,7 @@
       [
         "expo-widgets",
         {
-          "bundleIdentifier": "de.nullhundert.app.widgets",
+          "bundleIdentifier": "de.nullhundert.app.expowidgetstarget",
           "groupIdentifier": "group.de.nullhundert.app",
           "frequentUpdates": true
         }
