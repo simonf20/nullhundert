@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { ScreenStack, ScreenStackItem, Tabs } from 'react-native-screens';
+import { t } from './sprache';
 
 const SYMBOLS = {
   measure: ['speedometer', 'speedometer'],
@@ -75,7 +76,7 @@ export function Rahmen({ pages, sheets, colors, onReady }) {
           key={key} id={key} colors={colors} stackPresentation="pageSheet" onDismissed={onClose}
           config={{
             ...header(colors, title),
-            headerLeftBarButtonItems: [{ type: 'button', icon: symbol('xmark'), accessibilityLabel: 'Schließen', onPress: onClose }],
+            headerLeftBarButtonItems: [{ type: 'button', icon: symbol('xmark'), accessibilityLabel: t('Schließen'), onPress: onClose }],
             headerRightBarButtonItems: [{
               type: 'button', icon: symbol(action.symbol), accessibilityLabel: action.label, onPress: action.onPress,
               ...(action.prominent ? { variant: 'prominent', tintColor: colors.button } : null),

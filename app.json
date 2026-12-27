@@ -3,7 +3,7 @@
     "name": "Nullhundert",
     "slug": "nullhundert",
     "owner": "devapp97",
-    "version": "1.4.1",
+    "version": "1.5.0",
     "orientation": "portrait",
     "icon": "./icon.png",
     "userInterfaceStyle": "automatic",
@@ -12,6 +12,9 @@
       "bundleIdentifier": "de.nullhundert.app",
       "config": {
         "usesNonExemptEncryption": false
+      },
+      "infoPlist": {
+        "CFBundleAllowMixedLocalizations": true
       }
     },
     "plugins": [
@@ -43,12 +46,17 @@
           "groupIdentifier": "group.de.nullhundert.app",
           "frequentUpdates": true
         }
-      ]
+      ],
+      "expo-localization"
     ],
     "extra": {
       "eas": {
         "projectId": "dce380f4-9ea1-4c88-abde-b41bd89a972f"
       }
+    },
+    "locales": {
+      "de": "./sprachen/de.json",
+      "en": "./sprachen/en.json"
     }
   }
 }

@@ -8,6 +8,7 @@ import {
   bestValues, byDay, clock, comparison, gap, headline, headlineUnit, headlineValue, isBest, sec, timings,
 } from './laeufe';
 import { makeSplit } from './messung';
+import { LANGUAGES, decimal, t as text } from './sprache';
 
 const MIN_SPAN = 10;
 const MAX_SPEED = 350;
@@ -27,13 +28,13 @@ function Footer({ children }) {
   return <View style={{ paddingHorizontal: 16, paddingBottom: bottom + 12 }}>{children}</View>;
 }
 
-const splitText = (split, t) => `${split.brakes ? `${t.meters.toFixed(1).replace('.', ',')} m` : `${sec(t.seconds)} s`}`;
+const splitText = (split, t) => `${split.brakes ? `${decimal(t.meters, 1)} m` : `${sec(t.seconds)} s`}`;
 
 function Comparison({ run, runs, cfg }) {
   const { C, s } = useTheme();
-  const text = comparison(run, runs, cfg);
-  if (!text) return null;
-  return <Text style={[s.soft, { fontSize: 16 }, gap(run, runs, cfg) < 0 && { color: C.good, fontWeight: '600' }]}>{text}</Text>;
+  const result = comparison(run, runs, cfg);
+  if (!result) return null;
+  return <Text style={[s.soft, { fontSize: 16 }, gap(run, runs, cfg) < 0 && { color: C.good, fontWeight: '600' }]}>{result}</Text>;
 }
 
 function Big({ value, unit }) {
@@ -65,16 +66,16 @@ export function MeasurePage({ texts, off, running, tracker, runs, cfg, onOpen, o
         {!off && <LiveView tracker={tracker} />}
 
         {run ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="Letzter Lauf, Einzelheiten öffnen" onPress={() => onOpen(run)} style={s.card}>
+          <Pressable accessibilityRole="button" accessibilityLabel={text('Letzter Lauf, Einzelheiten öffnen')} onPress={() => onOpen(run)} style={s.card}>
             <View style={styles.between}>
-              <Text style={s.strong}>{run.demo ? 'Demo' : 'Letzter Lauf'}, {main.label}</Text>
+              <Text style={s.strong}>{text(run.demo ? 'Demo' : 'Letzter Lauf')}, {main.label}</Text>
               <Icon name="next" color={C.soft} size={20} />
             </View>
             <Comparison run={run} runs={runs} cfg={cfg} />
             <Curve run={run} runs={runs} cfg={cfg} />
           </Pressable>
         ) : (
-          <View style={s.card}><Text style={s.soft}>Nach dem ersten Lauf steht hier deine Zeit mit der Kurve.</Text></View>
+          <View style={s.card}><Text style={s.soft}>{text('Nach dem ersten Lauf steht hier deine Zeit mit der Kurve.')}</Text></View>
         )}
 
         {run && (
@@ -90,7 +91,7 @@ export function MeasurePage({ texts, off, running, tracker, runs, cfg, onOpen, o
       </Page>
       {/* Eigener Provider: Sein unterer Rand schließt die Reiterleiste ein */}
       <SafeAreaProvider style={styles.footer} pointerEvents="box-none">
-        <Footer><GlassButton primary={off} label={off ? 'Messung starten' : 'Messung beenden'} onPress={onToggle} /></Footer>
+        <Footer><GlassButton primary={off} label={text(off ? 'Messung starten' : 'Messung beenden')} onPress={onToggle} /></Footer>
       </SafeAreaProvider>
     </>
   );
@@ -103,7 +104,7 @@ export function RunsPage({ runs, cfg, onOpen, onDelete }) {
     <Page>
       {best.length > 0 && (
         <View style={[s.card, { gap: 10 }]}>
-          <Text accessibilityRole="header" style={s.strong}>Bestwerte</Text>
+          <Text accessibilityRole="header" style={s.strong}>{text('Bestwerte')}</Text>
           <View style={styles.bests}>
             {best.map(([x, t]) => (
               <View key={x.key} style={{ width: '33.33%' }}>
@@ -116,22 +117,22 @@ export function RunsPage({ runs, cfg, onOpen, onDelete }) {
           </View>
         </View>
       )}
-      {!runs.length && <View style={s.card}><Text style={s.soft}>Noch keine Läufe. Starte auf der Seite „Messen“.</Text></View>}
+      {!runs.length && <View style={s.card}><Text style={s.soft}>{text('Noch keine Läufe. Starte auf der Seite „Messen“.')}</Text></View>}
       {byDay(runs).map(([day, list]) => (
         <View key={day} style={{ gap: 8 }}>
           <Text accessibilityRole="header" style={s.heading}>{day}</Text>
           <View style={s.list}>
             {list.map((r, i) => (
-              <SwipeRow key={r.time} label={`Lauf ${headline(r, cfg).label}`} onDelete={() => onDelete(r)}>
+              <SwipeRow key={r.time} label={text('Lauf {x}', { x: headline(r, cfg).label })} onDelete={() => onDelete(r)}>
                 {(actions, press) => (
                   <Pressable
                     {...actions} accessibilityRole="button" onPress={press(() => onOpen(r))}
                     style={({ pressed }) => [s.row, { minHeight: 60 }, i > 0 && s.divider, pressed && { opacity: 0.5 }]}>
                     <View style={{ flex: 1 }}>
                       <Text style={s.strong}>{headline(r, cfg).label}</Text>
-                      <Text style={[s.soft, { fontSize: 14 }]}>{clock(r)} Uhr{r.demo ? ', Demo' : ''}</Text>
+                      <Text style={[s.soft, { fontSize: 14 }]}>{text('{x} Uhr', { x: clock(r) })}{r.demo ? `, ${text('Demo')}` : ''}</Text>
                     </View>
-                    {isBest(r, runs, cfg) && <Text style={{ color: C.good, fontSize: 14, fontWeight: '600' }}>Bestwert</Text>}
+                    {isBest(r, runs, cfg) && <Text style={{ color: C.good, fontSize: 14, fontWeight: '600' }}>{text('Bestwert')}</Text>}
                     <Text style={[s.number, { minWidth: 74, textAlign: 'right' }]}>{headlineValue(r, cfg)} {headlineUnit(r, cfg)}</Text>
                   </Pressable>
                 )}
@@ -166,7 +167,7 @@ export function RunDetails({ run, runs, cfg, onDelete }) {
           </View>
         ))}
       </View>
-      <View style={s.list}><LinkRow first danger label="Diesen Lauf löschen" onPress={() => onDelete(run)} /></View>
+      <View style={s.list}><LinkRow first danger label={text('Diesen Lauf löschen')} onPress={() => onDelete(run)} /></View>
     </Page>
   );
 }
@@ -195,7 +196,7 @@ export function NewSplit({ draft, onChange }) {
     <View style={[s.row, { minHeight: 56 }, !first && s.divider]}>
       <Text style={[s.text, { flex: 1 }]}>{label}</Text>
       <TextInput
-        accessibilityLabel={`${label} in km/h`} value={draft[key]} autoFocus={first} keyboardType="number-pad" maxLength={3}
+        accessibilityLabel={text('{x} in km/h', { x: label })} value={draft[key]} autoFocus={first} keyboardType="number-pad" maxLength={3}
         onChangeText={(value) => onChange({ ...draft, [key]: value, error: false })}
         placeholder={first ? '0' : '100'} placeholderTextColor={C.soft} style={[styles.input, { color: C.ink }]} />
       <Text style={s.soft}>km/h</Text>
@@ -204,15 +205,15 @@ export function NewSplit({ draft, onChange }) {
   return (
     <Page keyboardShouldPersistTaps="handled">
       <View style={s.list}>
-        {field('Start', 'from', true)}
-        {field('Ziel', 'to', false)}
+        {field(text('Start'), 'from', true)}
+        {field(text('Ziel'), 'to', false)}
       </View>
       {draft.error && (
         <Text accessibilityLiveRegion="assertive" style={[s.soft, styles.hint, { color: C.bad }]}>
-          Start und Ziel müssen mindestens {MIN_SPAN} km/h auseinanderliegen und dürfen höchstens {MAX_SPEED} km/h betragen.
+          {text('Start und Ziel müssen mindestens {x} km/h auseinanderliegen und dürfen höchstens {y} km/h betragen.', { x: MIN_SPAN, y: MAX_SPEED })}
         </Text>
       )}
-      <Text style={[s.soft, styles.hint]}>Ist das Ziel kleiner als der Start, misst die App den Bremsweg.</Text>
+      <Text style={[s.soft, styles.hint]}>{text('Ist das Ziel kleiner als der Start, misst die App den Bremsweg.')}</Text>
     </Page>
   );
 }
@@ -229,7 +230,7 @@ export function SettingsPage({ cfg, onChange, off, onDemo, onNew }) {
 
   return (
     <Page>
-      <Text accessibilityRole="header" style={[s.heading, { marginTop: 0 }]}>Abschnitte</Text>
+      <Text accessibilityRole="header" style={[s.heading, { marginTop: 0 }]}>{text('Abschnitte')}</Text>
       <View style={s.list}>
         {splits.map((x, i) => {
           const isMain = x.key === main.key;
@@ -240,40 +241,57 @@ export function SettingsPage({ cfg, onChange, off, onDemo, onNew }) {
                   {...actions} accessibilityRole="radio" accessibilityState={{ selected: isMain }} onPress={press(() => onChange({ main: x }))}
                   style={[s.row, i > 0 && s.divider]}>
                   <Text style={[s.text, { flex: 1 }, isMain && { fontWeight: '600' }]}>{x.label} km/h</Text>
-                  {isMain && <Text style={{ color: C.blue, fontSize: 15, fontWeight: '600' }}>Hauptwert</Text>}
+                  {isMain && <Text style={{ color: C.blue, fontSize: 15, fontWeight: '600' }}>{text('Hauptwert')}</Text>}
                 </Pressable>
               )}
             </SwipeRow>
           );
         })}
-        <LinkRow label="Eigenen Abschnitt anlegen" onPress={onNew} />
+        <LinkRow label={text('Eigenen Abschnitt anlegen')} onPress={onNew} />
       </View>
-      <Text style={[s.soft, styles.hint]}>Tippe auf einen Abschnitt, um ihn zum Hauptwert zu machen. Er steht groß im Display und wird angesagt. Zum Löschen nach links wischen.</Text>
+      <Text style={[s.soft, styles.hint]}>{text('Tippe auf einen Abschnitt, um ihn zum Hauptwert zu machen. Er steht groß im Display und wird angesagt. Zum Löschen nach links wischen.')}</Text>
 
-      <Text accessibilityRole="header" style={s.heading}>Im Auto</Text>
+      <Text accessibilityRole="header" style={s.heading}>{text('Im Auto')}</Text>
       <View style={s.list}>
-        <SwitchRow first label="Zeiten ansagen" value={cfg.voice} onChange={(voice) => onChange({ voice })} />
-        <SwitchRow label="Tempo und G-Kräfte in CarPlay" value={cfg.carLive} onChange={(carLive) => onChange({ carLive })} />
+        <SwitchRow first label={text('Zeiten ansagen')} value={cfg.voice} onChange={(voice) => onChange({ voice })} />
+        <SwitchRow label={text('Tempo und G-Kräfte in CarPlay')} value={cfg.carLive} onChange={(carLive) => onChange({ carLive })} />
       </View>
 
-      <Text accessibilityRole="header" style={s.heading}>Im Stand beenden nach Minuten</Text>
+      <Text accessibilityRole="header" style={s.heading}>{text('Im Stand beenden nach Minuten')}</Text>
       <View style={[s.card, styles.chips]}>
         {IDLE_CHOICES.map((m) => {
           const on = m === cfg.idleMinutes;
           return (
             <Pressable
               key={m} accessibilityRole="radio" accessibilityState={{ selected: on }}
-              accessibilityLabel={m ? `${m} Minuten` : 'Nie'} onPress={() => onChange({ idleMinutes: m })}
+              accessibilityLabel={m ? text('{x} Minuten', { x: m }) : text('Nie')} onPress={() => onChange({ idleMinutes: m })}
               style={[styles.chip, { backgroundColor: on ? C.button : C.ground }]}>
-              <Text style={{ color: on ? '#FFFFFF' : C.ink, fontSize: 16, fontWeight: '600' }}>{m || 'Nie'}</Text>
+              <Text style={{ color: on ? '#FFFFFF' : C.ink, fontSize: 16, fontWeight: '600' }}>{m || text('Nie')}</Text>
             </Pressable>
           );
         })}
       </View>
-      <Text style={[s.soft, styles.hint]}>Die Messung läuft auch bei gesperrtem iPhone weiter. Das automatische Ende schont den Akku.</Text>
+      <Text style={[s.soft, styles.hint]}>{text('Die Messung läuft auch bei gesperrtem iPhone weiter. Das automatische Ende schont den Akku.')}</Text>
 
-      {off && <View style={[s.list, { marginTop: 10 }]}><LinkRow first label="Demo im Stand abspielen" onPress={onDemo} /></View>}
-      <Text style={[s.soft, styles.hint]}>Nur dort testen, wo es erlaubt und die Strecke frei ist.</Text>
+      <Text accessibilityRole="header" style={s.heading}>{text('Sprache')}</Text>
+      <View style={[s.card, styles.chips]}>
+        {LANGUAGES.map(([key, name]) => {
+          const on = key === cfg.language;
+          return (
+            <Pressable
+              key={key} accessibilityRole="radio" accessibilityState={{ selected: on }} onPress={() => onChange({ language: key })}
+              style={[styles.chip, { backgroundColor: on ? C.button : C.ground }]}>
+              <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: on ? '#FFFFFF' : C.ink, fontSize: 15, fontWeight: '600' }}>
+                {key === 'auto' ? text(name) : name}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <Text style={[s.soft, styles.hint]}>{text('Automatisch richtet sich nach der Sprache deines iPhones.')}</Text>
+
+      {off && <View style={[s.list, { marginTop: 10 }]}><LinkRow first label={text('Demo im Stand abspielen')} onPress={onDemo} /></View>}
+      <Text style={[s.soft, styles.hint]}>{text('Nur dort testen, wo es erlaubt und die Strecke frei ist.')}</Text>
     </Page>
   );
 }

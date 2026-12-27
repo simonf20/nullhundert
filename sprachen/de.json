@@ -1,0 +1,5 @@
+{
+  "NSLocationWhenInUseUsageDescription": "Nullhundert misst mit dem genauen Standort deine Geschwindigkeit.",
+  "NSMotionUsageDescription": "Nullhundert misst mit dem Bewegungssensor deine Beschleunigung.",
+  "NSMicrophoneUsageDescription": "Nullhundert nutzt das Mikrofon nicht."
+}

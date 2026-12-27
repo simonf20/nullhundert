@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { requireOptionalNativeModule } from 'expo';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
+import { useLocales } from 'expo-localization';
 import { requestForegroundPermissionsAsync } from 'expo-location';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState, StatusBar, View } from 'react-native';
@@ -16,6 +17,7 @@ import { DEFAULT_SPLITS, Measurer, makeSplit } from './messung';
 import { Rahmen } from './rahmen';
 import { MeasurePage, NewSplit, RunDetails, RunsPage, SettingsPage, readSplit } from './seiten';
 import { announce, cleanUp, startSensors } from './sensoren';
+import { setLanguage, t } from './sprache';
 
 // Die CarPlay-Anzeige gibt es nur im echten Build, nicht in Expo Go.
 const carplay = requireOptionalNativeModule('ExpoWidgets') ? require('./carplay') : null;
@@ -37,10 +39,10 @@ function phaseTexts(phase, main) {
   const [title, detail] = PHASES[phase];
   return {
     canGo: rolling || phase === 'READY' || phase === 'RUNNING',
-    title: rolling ? 'Bereit' : title,
-    detail: !rolling ? detail : main.brakes
-      ? `Schneller als ${main.from} km/h fahren, dann bremsen`
-      : `Etwas unter ${main.from} km/h beginnen, dann Gas geben`,
+    title: t(rolling ? 'Bereit' : title),
+    detail: !rolling ? t(detail) : main.brakes
+      ? t('Schneller als {x} km/h fahren, dann bremsen', { x: main.from })
+      : t('Etwas unter {x} km/h beginnen, dann Gas geben', { x: main.from }),
   };
 }
 
@@ -76,8 +78,10 @@ function Main() {
   const [result, setResult] = useState(null); // Lauf, der im Auto stehen bleibt
   const [snapshot, setSnapshot] = useState(null); // Live-Werte für das Auto
   const [settings, setSettings] = useState({
-    splits: DEFAULT_SPLITS, main: makeSplit(0, 100), voice: true, idleMinutes: 10, carLive: false,
+    splits: DEFAULT_SPLITS, main: makeSplit(0, 100), voice: true, idleMinutes: 10, carLive: false, language: 'auto',
   });
+  const locales = useLocales();
+  setLanguage(settings.language, locales[0]?.languageCode); // vor allen Texten dieses Durchlaufs
   const [loaded, setLoaded] = useState(false);
 
   // Messung und Sensoren laufen außerhalb von React und brauchen immer den neuesten Stand.
@@ -156,6 +160,7 @@ function Main() {
           voice: saved.voice ?? s.voice,
           idleMinutes: saved.idleMinutes ?? s.idleMinutes,
           carLive: saved.carLive ?? s.carLive,
+          language: saved.language ?? s.language,
         }));
       } catch {
         // Unlesbare Daten: mit Grundeinstellungen weitermachen
@@ -171,7 +176,7 @@ function Main() {
       ...settings, splits: settings.splits.map((s) => s.key), main: settings.main.key, runs: runs.filter((r) => !r.demo),
     };
     AsyncStorage.setItem('nullhundert', JSON.stringify(data))
-      .catch(() => Alert.alert('Speichern fehlgeschlagen', 'Der letzte Lauf ist nach dem Schließen vielleicht weg.'));
+      .catch(() => Alert.alert(t('Speichern fehlgeschlagen'), t('Der letzte Lauf ist nach dem Schließen vielleicht weg.')));
   }, [runs, settings, loaded]);
 
   // Eine echte Messung läuft im Hintergrund weiter, die Demo nicht.
@@ -204,7 +209,7 @@ function Main() {
           label,
           title: `${headlineValue(result, settings)} ${headlineUnit(result, settings)}`,
           detail: `${label} · ${comparison(result, runs, settings)
-            ?? (texts.canGo ? 'Bereit für den nächsten Lauf' : summary(result, settings) || date(result))}`,
+            ?? (texts.canGo ? t('Bereit für den nächsten Lauf') : summary(result, settings) || date(result))}`,
           short: `${headlineValue(result, settings)} ${headlineUnit(result, settings)}`,
         });
       } else if (settings.carLive && snapshot) {
@@ -213,8 +218,8 @@ function Main() {
           label,
           title: `${Math.round(snapshot.kmh)} km/h`,
           detail: snapshot.aligned
-            ? `Längs ${gText(snapshot.forward)} g, quer ${gText(snapshot.right)} g · ${texts.title}`
-            : 'Einmal geradeaus beschleunigen, dann erscheinen die G-Kräfte',
+            ? `${t('Längs {x} g, quer {y} g', { x: gText(snapshot.forward), y: gText(snapshot.right) })} · ${texts.title}`
+            : t('Einmal geradeaus beschleunigen, dann erscheinen die G-Kräfte'),
           short: `${Math.round(snapshot.kmh)}`,
         });
       } else {
@@ -223,7 +228,7 @@ function Main() {
           label,
           title: running ? `${speed} km/h` : texts.title,
           detail: running ? texts.title : texts.detail,
-          short: running ? `${speed}` : texts.canGo ? 'Bereit' : '…',
+          short: running ? `${speed}` : texts.canGo ? t('Bereit') : '…',
         });
       }
     } catch (e) {
@@ -250,7 +255,7 @@ function Main() {
     measurer.begin();
     release.current = isDemo ? startDemo(target) : startSensors(target, () => {
       stop();
-      Alert.alert('GPS nicht verfügbar', 'Prüfe, ob die Ortungsdienste eingeschaltet sind, und starte neu.');
+      Alert.alert(t('GPS nicht verfügbar'), t('Prüfe, ob die Ortungsdienste eingeschaltet sind, und starte neu.'));
     });
     activateKeepAwakeAsync('messung').catch(() => {});
   }
@@ -259,23 +264,23 @@ function Main() {
     try {
       const p = await requestForegroundPermissionsAsync();
       if (!p.granted || p.ios?.accuracy === 'reduced') {
-        Alert.alert('Genauer Standort fehlt',
-          'Ohne genauen Standort kann die App nicht messen. Erlaube ihn in den iPhone-Einstellungen unter Nullhundert.');
+        Alert.alert(t('Genauer Standort fehlt'),
+          t('Ohne genauen Standort kann die App nicht messen. Erlaube ihn in den iPhone-Einstellungen unter Nullhundert.'));
         return;
       }
       begin(false);
     } catch (e) {
-      Alert.alert('Start nicht möglich', String(e?.message ?? e));
+      Alert.alert(t('Start nicht möglich'), String(e?.message ?? e));
     }
   }
 
   const change = (patch) => setSettings((s) => ({ ...s, ...patch }));
 
   function confirmDelete(run) {
-    Alert.alert('Diesen Lauf löschen?', `${headlineText(run, settings)}, ${date(run)}`, [
-      { text: 'Abbrechen', style: 'cancel' },
+    Alert.alert(t('Diesen Lauf löschen?'), `${headlineText(run, settings)}, ${date(run)}`, [
+      { text: t('Abbrechen'), style: 'cancel' },
       {
-        text: 'Löschen', style: 'destructive',
+        text: t('Löschen'), style: 'destructive',
         onPress: () => {
           removeRaw(run);
           setOpened(null);
@@ -290,11 +295,11 @@ function Main() {
   const pages = [
     {
       key: 'measure',
-      title: 'Messen',
+      title: t('Messen'),
       menu: {
-        title: 'Hauptwert',
+        title: t('Hauptwert'),
         label: main.label,
-        hint: `Hauptwert ${main.label}, ändern`,
+        hint: t('Hauptwert {x}, ändern', { x: main.label }),
         items: splits.map((x) => ({ title: `${x.label} km/h`, selected: x.key === main.key, onPress: () => change({ main: x }) })),
       },
       content: (
@@ -303,10 +308,10 @@ function Main() {
           onToggle={off ? start : stop} />
       ),
     },
-    { key: 'runs', title: 'Läufe', content: <RunsPage runs={runs} cfg={settings} onOpen={open} onDelete={confirmDelete} /> },
+    { key: 'runs', title: t('Läufe'), content: <RunsPage runs={runs} cfg={settings} onOpen={open} onDelete={confirmDelete} /> },
     {
       key: 'settings',
-      title: 'Einstellungen',
+      title: t('Einstellungen'),
       content: (
         <SettingsPage
           cfg={settings} onChange={change} off={off} onNew={() => setDraft({ from: '', to: '', error: false })}
@@ -327,8 +332,8 @@ function Main() {
       onClose: () => setOpened(null),
       action: {
         symbol: 'square.and.arrow.up',
-        label: 'Als CSV teilen',
-        onPress: () => shareRun(run).catch((e) => Alert.alert('Teilen nicht möglich', String(e?.message ?? e))),
+        label: t('Als CSV teilen'),
+        onPress: () => shareRun(run).catch((e) => Alert.alert(t('Teilen nicht möglich'), String(e?.message ?? e))),
       },
       content: <RunDetails run={run} runs={runs} cfg={settings} onDelete={confirmDelete} />,
     });
@@ -336,11 +341,11 @@ function Main() {
   if (draft) {
     sheets.push({
       key: 'split',
-      title: 'Eigener Abschnitt',
+      title: t('Eigener Abschnitt'),
       onClose: () => setDraft(null),
       action: {
         symbol: 'checkmark',
-        label: 'Anlegen',
+        label: t('Anlegen'),
         prominent: true,
         onPress: () => {
           const split = readSplit(draft);

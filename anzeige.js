@@ -6,6 +6,7 @@ import {
 } from 'react-native';
 import Svg, { Circle, Line, Path, Polyline, Text as SvgText } from 'react-native-svg';
 import { curveMarks, sec } from './laeufe';
+import { t } from './sprache';
 
 const LIGHT = {
   ground: '#F2F2F7', card: '#FFFFFF', bar: '#FBFBFD', line: '#E3E3E8', ink: '#111113', soft: '#66666B',
@@ -111,7 +112,7 @@ export function SwipeRow({ label, onDelete, disabled, children }) {
   };
   // VoiceOver kann nicht wischen und bekommt das Löschen als Aktion
   const spoken = disabled ? {} : {
-    accessibilityActions: [{ name: 'delete', label: `${label} löschen` }],
+    accessibilityActions: [{ name: 'delete', label: t('{x} löschen', { x: label }) }],
     onAccessibilityAction: (e) => e.nativeEvent.actionName === 'delete' && remove(),
   };
   return (
@@ -120,7 +121,7 @@ export function SwipeRow({ label, onDelete, disabled, children }) {
         <Pressable
           accessibilityElementsHidden importantForAccessibility="no-hide-descendants" onPress={remove}
           style={[styles.swipeDelete, { backgroundColor: C.delete }]}>
-          <Text style={{ color: '#FFFFFF', fontSize: 16, fontWeight: '600' }}>Löschen</Text>
+          <Text style={{ color: '#FFFFFF', fontSize: 16, fontWeight: '600' }}>{t('Löschen')}</Text>
         </Pressable>
       )}
       <Animated.View style={[styles.swipeFront, { backgroundColor: C.card, transform: [{ translateX: x }] }]}>
@@ -151,7 +152,7 @@ export function Curve({ run, runs, cfg, height = 160 }) {
   return (
     <View
       accessible onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height, marginTop: 10 }}
-      accessibilityLabel={run ? `Geschwindigkeitsverlauf, Spitze ${Math.floor(Math.max(...curve))} km/h` : 'Noch kein Verlauf'}>
+      accessibilityLabel={run ? t('Geschwindigkeitsverlauf, Spitze {x} km/h', { x: Math.floor(Math.max(...curve)) }) : t('Noch kein Verlauf')}>
       {width > 0 && (
         <Svg width={width} height={height}>
           {marks.map((m) => (
@@ -201,7 +202,7 @@ export function LiveView({ tracker }) {
   );
   return (
     <View style={[s.card, { gap: 12 }]}>
-      <View style={{ flexDirection: 'row', alignItems: 'center' }} accessible accessibilityLabel={`Tempo ${Math.round(live.kmh)} km/h`}>
+      <View style={{ flexDirection: 'row', alignItems: 'center' }} accessible accessibilityLabel={t('Tempo {x} km/h', { x: Math.round(live.kmh) })}>
         <View style={{ flex: 1 }}>
           <Text
             style={{ color: C.ink, fontSize: 72, fontWeight: '700', letterSpacing: -2, ...tabular }} numberOfLines={1}
@@ -222,16 +223,16 @@ export function LiveView({ tracker }) {
       </View>
       {live.aligned ? (
         <View style={{ flexDirection: 'row' }}>
-          {peak('Max. Gas', live.peakForward)}
-          {peak('Max. Bremse', live.peakBrake)}
-          {peak('Max. Kurve', live.peakSide)}
+          {peak(t('Max. Gas'), live.peakForward)}
+          {peak(t('Max. Bremse'), live.peakBrake)}
+          {peak(t('Max. Kurve'), live.peakSide)}
         </View>
       ) : (
-        <Text style={s.soft}>Einmal geradeaus beschleunigen, dann erscheinen die G-Kräfte</Text>
+        <Text style={s.soft}>{t('Einmal geradeaus beschleunigen, dann erscheinen die G-Kräfte')}</Text>
       )}
       {live.aligned && (
         <Pressable accessibilityRole="button" onPress={() => tracker.resetPeaks()} style={{ minHeight: 44, justifyContent: 'center' }}>
-          <Text style={[s.link, { fontSize: 16 }]}>Spitzenwerte zurücksetzen</Text>
+          <Text style={[s.link, { fontSize: 16 }]}>{t('Spitzenwerte zurücksetzen')}</Text>
         </Pressable>
       )}
     </View>

@@ -1,5 +1,12 @@
 # Änderungen
 
+## 1.5
+
+### iPhone 1.5.0
+
+- Sprache wählbar: Automatisch, Deutsch oder Englisch, auch für Ansage und CarPlay
+- Enthält die Designkorrekturen aus 1.4.1
+
 ## 1.4
 
 ### iPhone 1.4.1

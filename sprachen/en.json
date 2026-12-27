@@ -1,0 +1,5 @@
+{
+  "NSLocationWhenInUseUsageDescription": "Nullhundert uses your precise location to measure your speed.",
+  "NSMotionUsageDescription": "Nullhundert uses the motion sensor to measure your acceleration.",
+  "NSMicrophoneUsageDescription": "Nullhundert does not use the microphone."
+}
