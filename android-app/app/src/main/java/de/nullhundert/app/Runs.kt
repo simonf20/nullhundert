@@ -140,6 +140,11 @@ object Runs {
         get() = prefs.getBoolean("stopOnDisconnect", true)
         set(value) = prefs.edit().putBoolean("stopOnDisconnect", value).apply()
 
+    /** Farben des Hintergrundbilds statt unseres Blaus. */
+    var wallpaper: Boolean
+        get() = prefs.getBoolean("wallpaper", false)
+        set(value) = prefs.edit().putBoolean("wallpaper", value).apply()
+
     /** Minuten im Stand bis zum automatischen Ende, 0 = nie. */
     var idleMinutes: Int
         get() = prefs.getInt("idleMinutes", 10)

@@ -1,0 +1,80 @@
+package de.nullhundert.app
+
+import android.os.Build
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MotionScheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
+
+private val Light = lightColorScheme(
+    primary = Color(0xFF0060DF), onPrimary = Color.White,
+    primaryContainer = Color(0xFFD9E2FF), onPrimaryContainer = Color(0xFF001945),
+    secondary = Color(0xFF575E71), onSecondary = Color.White,
+    secondaryContainer = Color(0xFFDBE2F9), onSecondaryContainer = Color(0xFF141B2C),
+    tertiary = Color(0xFF8A5100), onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFFFDCBE), onTertiaryContainer = Color(0xFF2C1600),
+    background = Color(0xFFFAF9FD), onBackground = Color(0xFF1A1B20),
+    surface = Color(0xFFFAF9FD), onSurface = Color(0xFF1A1B20),
+    surfaceVariant = Color(0xFFE1E2EC), onSurfaceVariant = Color(0xFF44474F),
+    outline = Color(0xFF757780), outlineVariant = Color(0xFFC5C6D0),
+    surfaceBright = Color(0xFFFEFDFF), surfaceDim = Color(0xFFDAD9DE),
+    surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFF4F3F7),
+    surfaceContainer = Color(0xFFEEEDF1), surfaceContainerHigh = Color(0xFFE8E7EC),
+    surfaceContainerHighest = Color(0xFFE3E2E6)
+)
+
+private val Dark = darkColorScheme(
+    primary = Color(0xFFAFC6FF), onPrimary = Color(0xFF002D6D),
+    primaryContainer = Color(0xFF00429A), onPrimaryContainer = Color(0xFFD9E2FF),
+    secondary = Color(0xFFBFC6DC), onSecondary = Color(0xFF293041),
+    secondaryContainer = Color(0xFF3F4759), onSecondaryContainer = Color(0xFFDBE2F9),
+    tertiary = Color(0xFFFFB870), onTertiary = Color(0xFF4A2800),
+    tertiaryContainer = Color(0xFF693C00), onTertiaryContainer = Color(0xFFFFDCBE),
+    background = Color(0xFF121318), onBackground = Color(0xFFE3E2E6),
+    surface = Color(0xFF121318), onSurface = Color(0xFFE3E2E6),
+    surfaceVariant = Color(0xFF44474F), onSurfaceVariant = Color(0xFFC5C6D0),
+    outline = Color(0xFF8F909A), outlineVariant = Color(0xFF44474F),
+    surfaceBright = Color(0xFF2B2C33), surfaceDim = Color(0xFF121318),
+    surfaceContainerLowest = Color(0xFF0D0E13), surfaceContainerLow = Color(0xFF1A1B20),
+    surfaceContainer = Color(0xFF16171C), surfaceContainerHigh = Color(0xFF282A2F),
+    surfaceContainerHighest = Color(0xFF33353A)
+)
+
+val canUseWallpaperColors get() = Build.VERSION.SDK_INT >= 31
+
+/** Material 3 Expressive in unserem Blau, auf Wunsch in den Farben des Hintergrundbilds. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun NullhundertTheme(wallpaper: Boolean, content: @Composable () -> Unit) {
+    val dark = isSystemInDarkTheme()
+    val context = LocalContext.current
+    val colors = when {
+        wallpaper && Build.VERSION.SDK_INT >= 31 ->
+            if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        dark -> Dark
+        else -> Light
+    }
+    MaterialExpressiveTheme(colorScheme = colors, motionScheme = MotionScheme.expressive(), content = content)
+}
+
+/** Grün für „bereit“ und Bestwerte. */
+val goodColor: Color
+    @Composable get() = if (isSystemInDarkTheme()) Color(0xFF7BDB8E) else Color(0xFF1B7A35)
+
+@Composable
+fun cardPalette(): Palette {
+    val c = MaterialTheme.colorScheme
+    return Palette(
+        c.surfaceBright.toArgb(), c.outlineVariant.toArgb(), c.onSurface.toArgb(),
+        c.onSurfaceVariant.toArgb(), c.outline.toArgb(), c.primary.toArgb()
+    )
+}

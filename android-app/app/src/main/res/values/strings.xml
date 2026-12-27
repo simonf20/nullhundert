@@ -70,7 +70,6 @@
     <string name="export_failed">Die Datei ließ sich nicht speichern. Versuche einen anderen Ort.</string>
     <string name="live_learning">Einmal geradeaus beschleunigen, dann erscheinen die G-Kräfte</string>
     <string name="live_learning_short">G folgt gleich</string>
-    <string name="live_peaks">Spitze: Gas %1$s g, Bremse %2$s g, Kurve %3$s g</string>
     <string name="live_reset">Spitzenwerte zurücksetzen</string>
     <string name="live_description">Tempo und G-Kräfte</string>
     <string name="car_live">Live-Anzeige</string>
@@ -89,4 +88,10 @@
     <string name="clock">%1$s Uhr</string>
     <string name="back">Zurück</string>
     <string name="change_main">Hauptwert %1$s, ändern</string>
+    <string name="peak_gas">Max. Gas</string>
+    <string name="peak_brake">Max. Bremse</string>
+    <string name="peak_side">Max. Kurve</string>
+    <string name="look">Aussehen</string>
+    <string name="wallpaper">Farben vom Hintergrundbild</string>
+    <string name="wallpaper_detail">Statt des Blaus von Nullhundert</string>
 </resources>
