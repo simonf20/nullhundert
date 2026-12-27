@@ -1,5 +1,18 @@
 # Änderungen
 
+## 1.4
+
+### iPhone 1.4.0 und Android 1.4.0
+
+- Neues Design in Hell und Dunkel, folgt der Einstellung am Handy
+- Drei Seiten statt einer langen: Messen, Läufe, Einstellungen
+- Läufe nach Tagen sortiert, mit Bestwerten je Abschnitt
+- Eigene Ansicht für jeden Lauf mit Kurve, Zeiten, CSV und Löschen
+- Neues App-Icon
+
+Nur iPhone: Die CarPlay-Karte zeigt eine kleine Kurve, vor dem Lauf den Bestlauf, danach den eigenen.
+Nur Android: Die Bilder in Android Auto haben die neuen Farben.
+
 ## 1.3
 
 ### iPhone 1.3.0

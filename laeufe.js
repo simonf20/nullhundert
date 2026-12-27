@@ -63,16 +63,19 @@ export function timings(run, cfg) {
   return current.length ? current : splitsOf(run).map((s) => [s, run.timings[s.key]]);
 }
 
-/** Der beste andere Lauf im selben Abschnitt. Demos zählen nicht. */
-export function best(run, runs, cfg) {
-  if (run.demo) return null;
-  const split = headline(run, cfg);
+/** Der beste Lauf in einem Abschnitt. Demos zählen nicht. */
+export function bestRun(split, runs) {
   let found = null;
-  for (const other of runs) {
-    const t = other.time !== run.time && !other.demo && timingOf(other, split);
-    if (t && (!found || measure(split, t) < measure(split, timingOf(found, split)))) found = other;
+  for (const run of runs) {
+    const t = !run.demo && timingOf(run, split);
+    if (t && (!found || measure(split, t) < measure(split, timingOf(found, split)))) found = run;
   }
   return found;
+}
+
+/** Der beste andere Lauf im selben Abschnitt. */
+export function best(run, runs, cfg) {
+  return run.demo ? null : bestRun(headline(run, cfg), runs.filter((r) => r.time !== run.time));
 }
 
 /** Unterschied zum besten anderen Lauf. Negativ heißt besser, null heißt kein Vergleich. */
@@ -104,6 +107,40 @@ export function spoken(run, runs, cfg) {
   const s = headline(run, cfg);
   const news = (gap(run, runs, cfg) ?? 0) < 0 ? '. Neuer Bestwert.' : '';
   return `${s.from} auf ${s.to} in ${headlineValue(run, cfg)} ${s.brakes ? 'Metern' : 'Sekunden'}${news}`;
+}
+
+/** Bester Wert je Abschnitt als [split, timing]. */
+export function bestValues(runs, cfg) {
+  return cfg.splits.map((s) => [s, bestRun(s, runs)]).filter(([, r]) => r).map(([s, r]) => [s, timingOf(r, s)]);
+}
+
+export function isBest(run, runs, cfg) {
+  return !run.demo && (gap(run, runs, cfg) ?? -1) < 0;
+}
+
+/** Läufe nach Tagen, neueste zuerst, als [Tag, Läufe]. */
+export function byDay(runs, now = new Date()) {
+  const start = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const days = new Map();
+  for (const run of runs) {
+    const d = new Date(run.time);
+    const ago = Math.round((start(now) - start(d)) / 86400000);
+    const name = ago === 0 ? 'Heute' : ago === 1 ? 'Gestern'
+      : `${['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][d.getDay()]}, ${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`;
+    days.set(name, [...(days.get(name) ?? []), run]);
+  }
+  return [...days];
+}
+
+export function clock(run) {
+  const d = new Date(run.time);
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/** Höchstens 24 Punkte für die kleine Kurve im Auto, damit die Live-Aktivität klein bleibt. */
+export function thin(curve, count = 24) {
+  if (curve.length <= count) return curve.map(Math.round);
+  return Array.from({ length: count }, (_, i) => Math.round(curve[Math.round((i * (curve.length - 1)) / (count - 1))]));
 }
 
 /** Marken und Vergleichskurve für die Zeichnung. */

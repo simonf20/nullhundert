@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ground">#000000</color>
+    <color name="card">#1C1C1E</color>
+    <color name="bar">#111113</color>
+    <color name="line">#38383C</color>
+    <color name="ink">#FFFFFF</color>
+    <color name="ink_soft">#A5A5AD</color>
+    <color name="accent">#4C9BFF</color>
+    <color name="good">#32D76B</color>
+    <color name="bad">#FF6961</color>
+    <color name="ghost">#77777F</color>
+    <color name="off">#48484C</color>
+</resources>

@@ -38,9 +38,16 @@ class SavedRun(val time: Long, val result: RunResult) {
     }
 
     /** Der beste andere Lauf im selben Abschnitt. */
-    fun best(): SavedRun? = Runs.all
-        .filter { it.time != time && it.timing(headline) != null }
-        .minByOrNull { measure(headline, it.timing(headline)!!) }
+    fun best(): SavedRun? = Runs.bestRun(headline, Runs.all.filter { it.time != time })
+
+    val isBest: Boolean get() = (gap() ?: -1.0) < 0
+
+    /** Kleinster Wert ist der beste, null ohne diesen Abschnitt. */
+    fun measure(split: Split): Double? = timing(split)?.let { measure(split, it) }
+
+    /** Wert mit Einheit, etwa „4,47 s“ oder „38,2 m“. */
+    fun text(split: Split): String =
+        timing(split)?.let { "${value(split, it)} ${if (split.brakes) "m" else "s"}" }.orEmpty()
 
     private fun measure(split: Split, timing: Timing) = if (split.brakes) timing.meters else timing.seconds
 
@@ -209,6 +216,10 @@ object Runs {
         rawFile(run)?.delete()
         store(all.filter { it.time != run.time })
     }
+
+    /** Der beste Lauf in einem Abschnitt. */
+    fun bestRun(split: Split, runs: List<SavedRun> = all): SavedRun? =
+        runs.filter { it.measure(split) != null }.minByOrNull { it.measure(split)!! }
 
     fun find(id: String): SavedRun? = all.find { it.id == id }
 

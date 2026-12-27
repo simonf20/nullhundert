@@ -12,8 +12,8 @@ Nur dort testen, wo es erlaubt und die Strecke frei ist.
 
 ## Versionen
 
-- **1.3**.x: Die ersten beiden Zahlen sind auf beiden Plattformen gleich und stehen für den Funktionsstand.
-- 1.3.**x**: Fehlerbehebungen, darf je Plattform abweichen.
+- **1.4**.x: Die ersten beiden Zahlen sind auf beiden Plattformen gleich und stehen für den Funktionsstand.
+- 1.4.**x**: Fehlerbehebungen, darf je Plattform abweichen.
 - Build-Nummern laufen getrennt: `versionCode` bei Android, automatisch durch Expo beim iPhone.
 - Jede Änderung kommt in `CHANGELOG.md`.
 
@@ -26,6 +26,14 @@ Beide Apps rechnen gleich. Wer hier etwas ändert, ändert es auf beiden Seiten:
 | `messung.js` | `Measurer.kt`, `RunAnalyzer.kt` |
 | `live.js` | `LiveTracker.kt` |
 | `laeufe.js`, `export.js` | `Runs.kt`, `CsvExport.kt` |
+
+## Oberfläche
+
+| iPhone | Android |
+|---|---|
+| `App.js`, `seiten.js` | `MainActivity.kt`, `res/layout/` |
+| `anzeige.js` (Farben, Kurve, G-Kreis) | `res/values*/colors.xml`, `CurvePainter.kt`, `LivePainter.kt` |
+| `carplay.js` | `MeasureService.kt` |
 
 ## iPhone bauen
 

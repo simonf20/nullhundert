@@ -1,39 +1,58 @@
 package de.nullhundert.app
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Typeface
 import kotlin.math.max
 
+/** Farben einer Zeichnung: am Handy hell oder dunkel, im Auto immer dunkel mit Orange. */
+class Palette(val ground: Int, val line: Int, val ink: Int, val soft: Int, val ghost: Int, val accent: Int) {
+    companion object {
+        val CAR = Palette(
+            Color.rgb(28, 28, 30), Color.rgb(58, 58, 63), Color.WHITE,
+            Color.rgb(165, 165, 173), Color.rgb(119, 119, 127), Color.rgb(255, 159, 10)
+        )
+
+        fun phone(context: Context) = Palette(
+            context.getColor(R.color.card), context.getColor(R.color.line), context.getColor(R.color.ink),
+            context.getColor(R.color.ink_soft), context.getColor(R.color.ghost), context.getColor(R.color.accent)
+        )
+    }
+}
+
 /** Zeichnet den Geschwindigkeitsverlauf, für das Handy und für das Bild im Auto. */
-class CurvePainter(private val unit: Float) {
+class CurvePainter(private val unit: Float, private val colors: Palette) {
 
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
         strokeWidth = 4 * unit
-        color = CORAL
+        color = colors.accent
     }
     private val faint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
-        strokeWidth = 2.5f * unit
-        color = SOFT
+        strokeWidth = 2 * unit
+        pathEffect = DashPathEffect(floatArrayOf(4 * unit, 5 * unit), 0f)
+        color = colors.ghost
     }
     private val grid = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         strokeWidth = unit
-        color = LINE
+        color = colors.line
     }
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = SOFT
+        color = colors.soft
         textSize = 13 * unit
     }
-    private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = INK }
+    private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = colors.ground }
+    private val ring = Paint(line).apply { strokeWidth = 3.5f * unit }
 
     fun draw(canvas: Canvas, curve: List<Float>, left: Float, top: Float, right: Float, bottom: Float, dots: List<Float>,
         reference: List<Float> = emptyList(), shift: Float = 0f) {
@@ -69,58 +88,59 @@ class CurvePainter(private val unit: Float) {
 
         for (at in dots) {
             val i = at.toInt().coerceIn(0, curve.size - 2)
-            canvas.drawCircle(x(at), y(curve[i] + (curve[i + 1] - curve[i]) * (at - i)), 5 * unit, dot)
+            val cy = y(curve[i] + (curve[i + 1] - curve[i]) * (at - i))
+            canvas.drawCircle(x(at), cy, 5.5f * unit, dot)
+            canvas.drawCircle(x(at), cy, 5.5f * unit, ring)
         }
     }
 
     companion object {
-        val GROUND = Color.rgb(17, 26, 58)
-        val LINE = Color.rgb(51, 66, 122)
-        val INK = Color.rgb(246, 242, 234)
-        val SOFT = Color.rgb(174, 185, 220)
-        val CORAL = Color.rgb(255, 122, 89)
+        private val CAR = Palette.CAR
 
         /** Großes Bild für den Player im Auto. */
         fun cover(run: SavedRun, size: Int): Bitmap {
             val s = size.toFloat()
             val (bitmap, canvas) = blank(size)
             val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = SOFT
+                color = CAR.soft
                 textSize = s * 0.1f
             }
             canvas.drawText("${run.headline.label} km/h", s * 0.08f, s * 0.16f, label)
             val number = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = INK
+                color = CAR.ink
                 textSize = s * 0.32f
-                typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
+                typeface = Typeface.create("sans-serif", Typeface.BOLD)
             }
             val width = number.measureText(run.headlineValue)
             if (width > s * 0.72f) number.textSize *= s * 0.72f / width
             canvas.drawText(run.headlineValue, s * 0.075f, s * 0.46f, number)
             val end = s * 0.075f + number.measureText(run.headlineValue)
             canvas.drawText(run.headlineUnit, end + s * 0.03f, s * 0.46f, label)
-            CurvePainter(s / 320).draw(canvas, run.result.curve, s * 0.08f, s * 0.54f, s * 0.94f, s * 0.92f, dots(run))
+            CurvePainter(s / 320, CAR).draw(canvas, run.result.curve, s * 0.08f, s * 0.54f, s * 0.94f, s * 0.92f, dots(run))
             return bitmap
         }
 
         /** Stellen in der Kurve, an denen der Hauptwert beginnt und endet. */
         fun dots(run: SavedRun): List<Float> = run.headlineMarks()
 
-        /** Bild für den Zustand: volle Fläche, wenn es losgehen kann. */
+        /** Bild für den Zustand: orange Kurve, wenn es losgehen kann, sonst grau. Gestrichelt das Ziel. */
         fun status(active: Boolean, size: Int): Bitmap {
             val s = size.toFloat()
             val (bitmap, canvas) = blank(size)
-            if (active) canvas.drawColor(CORAL)
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
                 strokeCap = Paint.Cap.ROUND
-                strokeWidth = s * 0.07f
-                color = if (active) GROUND else SOFT
+                strokeWidth = s * 0.025f
+                pathEffect = DashPathEffect(floatArrayOf(s * 0.001f, s * 0.06f), 0f)
+                color = CAR.ghost
             }
-            canvas.drawLine(s * 0.22f, s * 0.76f, s * 0.78f, s * 0.76f, paint)
+            canvas.drawLine(s * 0.18f, s * 0.38f, s * 0.82f, s * 0.38f, paint)
+            paint.pathEffect = null
+            paint.strokeWidth = s * 0.08f
+            paint.color = if (active) CAR.accent else CAR.ghost
             val path = Path()
-            path.moveTo(s * 0.22f, s * 0.76f)
-            path.cubicTo(s * 0.3f, s * 0.46f, s * 0.46f, s * 0.3f, s * 0.78f, s * 0.26f)
+            path.moveTo(s * 0.18f, s * 0.78f)
+            path.cubicTo(s * 0.34f, s * 0.56f, s * 0.5f, s * 0.4f, s * 0.82f, s * 0.24f)
             canvas.drawPath(path, paint)
             return bitmap
         }
@@ -128,7 +148,7 @@ class CurvePainter(private val unit: Float) {
         private fun blank(size: Int): Pair<Bitmap, Canvas> {
             val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bitmap)
-            canvas.drawColor(GROUND)
+            canvas.drawColor(CAR.ground)
             return bitmap to canvas
         }
     }

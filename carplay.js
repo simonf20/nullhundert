@@ -1,19 +1,19 @@
 // Live-Aktivität: erscheint auf dem Sperrbildschirm, in der Dynamic Island
 // und ab iOS 26 auf dem CarPlay-Dashboard (bannerSmall).
-import { HStack, Spacer, Text, VStack } from '@expo/ui/swift-ui';
+import { Chart, HStack, Spacer, Text, VStack } from '@expo/ui/swift-ui';
 import {
-  activityBackgroundTint, font, foregroundStyle, lineLimit, minimumScaleFactor, monospacedDigit, padding,
+  activityBackgroundTint, font, foregroundStyle, frame, lineLimit, minimumScaleFactor, monospacedDigit, padding,
 } from '@expo/ui/swift-ui/modifiers';
 import { createLiveActivity } from 'expo-widgets';
 
 const Anzeige = (props) => {
   'widget';
-  const ink = '#F6F2EA';
-  const soft = '#AEB9DC';
-  const accent = props.active ? '#FF7A59' : ink;
+  const ink = '#FFFFFF';
+  const soft = '#A5A5AD';
+  const accent = props.active ? '#FF9F0A' : soft;
   const title = (size) => (
     <Text modifiers={[
-      font({ size, weight: 'bold' }), foregroundStyle(accent), monospacedDigit(), lineLimit(1), minimumScaleFactor(0.5),
+      font({ size, weight: 'bold' }), foregroundStyle(ink), monospacedDigit(), lineLimit(1), minimumScaleFactor(0.5),
     ]}>
       {props.title}
     </Text>
@@ -23,13 +23,24 @@ const Anzeige = (props) => {
       {props.detail}
     </Text>
   );
+  // Kleine Kurve wie im Handy, gestrichelt das Ziel des Hauptwerts
+  const curve = props.curve && props.curve.length > 1 ? (
+    <Chart
+      type="line" showGrid={false} animate={false}
+      data={props.curve.map((y, x) => ({ x, y }))}
+      lineStyle={{ color: props.fresh ? '#FF9F0A' : '#77777F', width: 4, pointSize: 0 }}
+      referenceLines={[{ x: 'Ziel', y: props.goal }]}
+      ruleStyle={{ color: '#77777F', lineWidth: 1.5, dashArray: [3, 4] }}
+      modifiers={[frame({ width: 76, height: 48 })]} />
+  ) : null;
   const block = (size) => (
-    <HStack modifiers={[padding({ all: 14 }), activityBackgroundTint('#111A3A')]}>
+    <HStack modifiers={[padding({ all: 14 }), activityBackgroundTint('#1C1C1E')]}>
       <VStack alignment="leading" spacing={3}>
         {title(size)}
         {detail}
       </VStack>
       <Spacer />
+      {curve}
     </HStack>
   );
   const short = (

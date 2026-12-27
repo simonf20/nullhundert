@@ -26,7 +26,7 @@
     <string name="cancel">Abbrechen</string>
     <string name="runs">Läufe</string>
     <string name="ranges">Abschnitte</string>
-    <string name="ranges_hint">Der Hauptwert steht groß auf dem Display und wird angesagt.</string>
+    <string name="ranges_hint">Tippe auf einen Abschnitt, um ihn zum Hauptwert zu machen. Er steht groß im Display und wird angesagt.</string>
     <string name="main_split">Hauptwert</string>
     <string name="range_add">Eigenen Abschnitt anlegen</string>
     <string name="range_title">Eigener Abschnitt</string>
@@ -36,7 +36,7 @@
     <string name="range_remove">%1$s entfernen</string>
     <string name="range_brake_hint">Ist das Ziel kleiner als der Start, misst die App den Bremsweg.</string>
     <string name="range_error">Start und Ziel müssen mindestens %1$d km/h auseinanderliegen und dürfen höchstens %2$d km/h betragen.</string>
-    <string name="no_runs">Nach dem ersten Lauf steht hier deine Zeit.</string>
+    <string name="no_runs">Nach dem ersten Lauf steht hier deine Zeit mit der Kurve.</string>
     <string name="safety">Nur dort testen, wo es erlaubt und die Strecke frei ist.</string>
     <string name="permission_needed">Ohne genauen Standort kann die App nicht messen. Du kannst ihn in den App-Einstellungen erlauben.</string>
     <string name="curve_description">Geschwindigkeitsverlauf, Spitze %1$d km/h</string>
@@ -51,7 +51,6 @@
     <string name="car_ready_again">Bereit für den nächsten Lauf</string>
     <string name="channel_measure">Messung</string>
 
-    <string name="automation">Starten und beenden</string>
     <string name="car_start_on">Du kannst die Messung direkt im Auto starten.</string>
     <string name="car_start_off">Bisher startest du die Messung vor jeder Fahrt am Handy.</string>
     <string name="car_start_button">Start im Auto erlauben</string>
@@ -60,8 +59,6 @@
     <string name="car_start_denied">Ohne „Immer zulassen“ startest du weiter am Handy. Ändern kannst du das in den App-Einstellungen unter Standort.</string>
     <string name="next">Weiter</string>
     <string name="stop_on_disconnect">Beim Trennen von Android Auto beenden</string>
-    <string name="idle_title">Nach Stillstand beenden</string>
-    <string name="idle_minutes">%1$d Minuten</string>
     <string name="idle_never">Nie</string>
     <string name="car_play_starts">Play startet sie</string>
     <string name="car_end_detail">GPS und Sensor ausschalten</string>
@@ -79,4 +76,17 @@
     <string name="car_live">Live-Anzeige</string>
     <string name="car_live_subtitle">Tempo und G-Kräfte</string>
     <string name="car_live_detail">Längs %1$s g, quer %2$s g · %3$s</string>
+
+    <string name="settings">Einstellungen</string>
+    <string name="in_car">Im Auto</string>
+    <string name="idle_heading">Im Stand beenden nach Minuten</string>
+    <string name="last_run">Letzter Lauf, %1$s</string>
+    <string name="best">Bestwert</string>
+    <string name="best_values">Bestwerte</string>
+    <string name="runs_empty">Noch keine Läufe. Starte auf der Seite „Messen“.</string>
+    <string name="today">Heute</string>
+    <string name="yesterday">Gestern</string>
+    <string name="clock">%1$s Uhr</string>
+    <string name="back">Zurück</string>
+    <string name="change_main">Hauptwert %1$s, ändern</string>
 </resources>

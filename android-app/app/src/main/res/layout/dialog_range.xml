@@ -78,7 +78,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
         android:accessibilityLiveRegion="polite"
-        android:textColor="@color/coral"
+        android:textColor="@color/bad"
         android:textSize="15sp"
         android:visibility="gone" />
 </LinearLayout>

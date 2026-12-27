@@ -2,36 +2,35 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="52dp"
+    android:background="?android:attr/selectableItemBackground"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingStart="12dp">
+    android:paddingStart="20dp"
+    android:paddingEnd="6dp">
 
     <TextView
         android:id="@+id/label"
+        style="@style/Text"
         android:layout_width="0dp"
-        android:layout_height="wrap_content"
         android:layout_weight="1"
-        android:fontFeatureSettings="tnum"
-        android:textColor="@color/ink"
-        android:textSize="17sp" />
+        android:fontFeatureSettings="tnum" />
 
     <TextView
         android:id="@+id/main"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginEnd="4dp"
+        style="@style/Text.Strong"
         android:text="@string/main_split"
-        android:textColor="@color/coral"
+        android:textColor="@color/accent"
         android:textSize="15sp" />
 
     <Button
         android:id="@+id/remove"
-        style="@android:style/Widget.Material.Button.Borderless"
         android:layout_width="48dp"
         android:layout_height="48dp"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
         android:minWidth="48dp"
         android:padding="0dp"
+        android:stateListAnimator="@null"
         android:text="✕"
         android:textColor="@color/ink_soft"
-        android:textSize="16sp" />
+        android:textSize="15sp" />
 </LinearLayout>

@@ -8,7 +8,7 @@ import android.view.View
 class CurveView(context: Context, attrs: AttributeSet?) : View(context, attrs) {
 
     private val density = resources.displayMetrics.density
-    private val painter = CurvePainter(density)
+    private val painter = CurvePainter(density, Palette.phone(context))
     private var curve: List<Float> = emptyList()
     private var dots: List<Float> = emptyList()
     private var reference: List<Float> = emptyList()

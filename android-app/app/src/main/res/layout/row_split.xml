@@ -2,35 +2,28 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:baselineAligned="true"
-    android:minHeight="44dp"
     android:gravity="center_vertical"
+    android:minHeight="52dp"
     android:orientation="horizontal"
-    android:paddingHorizontal="12dp">
+    android:paddingHorizontal="20dp">
 
     <TextView
         android:id="@+id/label"
+        style="@style/Text"
         android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:textColor="@color/ink_soft"
-        android:textSize="16sp" />
+        android:layout_weight="1" />
 
     <TextView
         android:id="@+id/time"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:fontFamily="sans-serif-medium"
+        style="@style/Text.Strong"
         android:fontFeatureSettings="tnum"
-        android:textColor="@color/ink"
-        android:textSize="18sp" />
+        android:textSize="20sp" />
 
     <TextView
         android:id="@+id/sigma"
-        android:layout_width="64dp"
-        android:layout_height="wrap_content"
+        style="@style/Text.Soft"
+        android:layout_width="56dp"
         android:fontFeatureSettings="tnum"
         android:gravity="end"
-        android:textColor="@color/ink_soft"
         android:textSize="14sp" />
 </LinearLayout>
