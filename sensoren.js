@@ -1,0 +1,86 @@
+// Beschleunigungssensor, GPS und Ansage. Läuft auch weiter, wenn eine andere App offen
+// oder das iPhone gesperrt ist: Die Hintergrund-Ortung hält Nullhundert wach.
+import { setAudioModeAsync, setIsAudioActiveAsync } from 'expo-audio';
+import * as Location from 'expo-location';
+import { Accelerometer } from 'expo-sensors';
+import * as Speech from 'expo-speech';
+import * as TaskManager from 'expo-task-manager';
+
+const TASK = 'nullhundert-gps';
+const G = 9.80665;
+
+let onLocation = null;
+
+// Muss beim Laden der App definiert sein, nicht erst beim Start der Messung.
+TaskManager.defineTask(TASK, async ({ data, error }) => {
+  // Fehler sind meist kurz (Tunnel, App-Wechsel). Ohne neue Werte zeigt die App „Warte auf GPS“.
+  if (error) return;
+  for (const location of data?.locations ?? []) onLocation?.(location);
+});
+
+async function stopGps() {
+  if (await Location.hasStartedLocationUpdatesAsync(TASK)) await Location.stopLocationUpdatesAsync(TASK);
+}
+
+// GPS-Befehle nacheinander ausführen, damit schnelles Aus- und Einschalten nichts durcheinanderbringt.
+let queue = Promise.resolve();
+function enqueue(job) {
+  const next = queue.then(job);
+  queue = next.catch(() => {});
+  return next;
+}
+
+/** Beendet eine Ortung, die nach einem Absturz übrig geblieben ist. */
+export const cleanUp = () => enqueue(stopGps).catch(() => {});
+
+// iOS meldet die Tempo-Genauigkeit hier nicht, darum grob aus der Ortsgenauigkeit.
+const sigmaFrom = (accuracy) =>
+  (accuracy == null || accuracy < 0 || accuracy > 35 ? 3 : accuracy > 12 ? 0.8 : 0.4);
+
+export function startSensors(measurer, onSpeed, onError) {
+  let closed = false;
+  // Der Sensor zählt ab dem Einschalten, das GPS nach Uhrzeit. Der kleinste Abstand passt am besten.
+  let offset = null;
+  onLocation = ({ coords, timestamp }) => {
+    if (closed || offset === null) return;
+    const valid = coords.speed != null && coords.speed >= 0;
+    if (!valid && measurer.phase === 'RUNNING') return;
+    const speed = valid ? coords.speed : 0;
+    onSpeed(Math.round(speed * 3.6));
+    measurer.onFix({ t: timestamp / 1000 - offset, speed, sigma: sigmaFrom(coords.accuracy) });
+  };
+  Accelerometer.setUpdateInterval(10);
+  const imu = Accelerometer.addListener((a) => {
+    const diff = Date.now() / 1000 - a.timestamp;
+    if (offset === null || diff < offset) offset = diff;
+    measurer.onImu({ t: a.timestamp, x: a.x * G, y: a.y * G, z: a.z * G });
+  });
+  enqueue(() => (closed ? undefined : Location.startLocationUpdatesAsync(TASK, {
+    accuracy: Location.Accuracy.BestForNavigation,
+    activityType: Location.ActivityType.AutomotiveNavigation,
+    pausesUpdatesAutomatically: false,
+    showsBackgroundLocationIndicator: true,
+  }))).catch((e) => {
+    if (!closed) onError(e);
+  });
+  return () => {
+    closed = true;
+    onLocation = null;
+    imu.remove();
+    enqueue(stopGps).catch(() => {});
+  };
+}
+
+/** Spricht auch im Hintergrund und bei Stummschaltung. Musik wird dabei nur leiser. */
+export async function announce(text) {
+  const release = () => setIsAudioActiveAsync(false).catch(() => {});
+  try {
+    await setAudioModeAsync({
+      playsInSilentMode: true, shouldPlayInBackground: true, interruptionMode: 'duckOthers', allowsRecording: false,
+    });
+    await setIsAudioActiveAsync(true);
+  } catch (e) {
+    console.warn('Tonausgabe nicht umgestellt', e); // trotzdem versuchen
+  }
+  Speech.speak(text, { language: 'de-DE', onDone: release, onStopped: release, onError: release });
+}

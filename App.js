@@ -1,9 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { requireOptionalNativeModule } from 'expo';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
-import * as Location from 'expo-location';
-import { Accelerometer } from 'expo-sensors';
-import * as Speech from 'expo-speech';
+import { requestForegroundPermissionsAsync } from 'expo-location';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert, AppState, Pressable, ScrollView, StatusBar, StyleSheet, Switch, Text, View, useWindowDimensions,
@@ -12,6 +10,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Line, Polyline, Text as SvgText } from 'react-native-svg';
 
 import { Measurer, SPLITS } from './messung';
+import { announce, cleanUp, startSensors } from './sensoren';
 
 // Die CarPlay-Anzeige gibt es nur im echten Build, nicht in Expo Go.
 const carplay = requireOptionalNativeModule('ExpoWidgets') ? require('./carplay') : null;
@@ -21,6 +20,7 @@ const C = {
 };
 const G = 9.80665;
 const MAX_RUNS = 50;
+const IDLE_LIMIT = 60 * 60 * 1000; // ohne Lauf nach einer Stunde abschalten, schont den Akku
 
 const PHASES = {
   OFF: ['Messung ist aus', 'Handy fest einlegen, dann starten'],
@@ -42,53 +42,6 @@ function date(run) {
 }
 const summary = (run) => SPLITS.filter((s) => run.timings[s.key] && s !== headline(run))
   .map((s) => `${s.label}: ${sec(run.timings[s.key].seconds)} s`).join('  ');
-
-// iOS meldet die Tempo-Genauigkeit hier nicht, darum grob aus der Ortsgenauigkeit.
-const sigmaFrom = (accuracy) => (accuracy == null || accuracy > 35 ? 3 : accuracy > 12 ? 0.8 : 0.4);
-
-/** Sensoren laufen ab dem Einschalten, GPS nach Uhrzeit. Der kleinste Abstand beider Uhren passt am besten. */
-class Clock {
-  constructor() {
-    this.offset = null;
-  }
-  sensor(t) {
-    const diff = Date.now() / 1000 - t;
-    if (this.offset === null || diff < this.offset) this.offset = diff;
-  }
-  toSensor(ms) {
-    return ms / 1000 - this.offset;
-  }
-}
-
-function startSensors(measurer, onSpeed, onError) {
-  const clock = new Clock();
-  let closed = false;
-  let gps = null;
-  Accelerometer.setUpdateInterval(10);
-  const imu = Accelerometer.addListener((a) => {
-    clock.sensor(a.timestamp);
-    measurer.onImu({ t: a.timestamp, x: a.x * G, y: a.y * G, z: a.z * G });
-  });
-  Location.watchPositionAsync(
-    { accuracy: Location.Accuracy.BestForNavigation, distanceInterval: 0 },
-    ({ coords, timestamp }) => {
-      if (closed || clock.offset === null) return;
-      const valid = coords.speed != null && coords.speed >= 0;
-      if (!valid && measurer.phase === 'RUNNING') return;
-      const speed = valid ? coords.speed : 0;
-      onSpeed(Math.round(speed * 3.6));
-      measurer.onFix({ t: clock.toSensor(timestamp), speed, sigma: sigmaFrom(coords.accuracy) });
-    }
-  ).then((sub) => {
-    if (closed) sub.remove();
-    else gps = sub;
-  }).catch(onError);
-  return () => {
-    closed = true;
-    imu.remove();
-    gps?.remove();
-  };
-}
 
 /** Künstliche Fahrt durch dieselbe Messlogik, um Anzeige und Ansage im Stand zu prüfen. */
 function startDemo(measurer, onSpeed) {
@@ -175,10 +128,10 @@ function Main() {
   const [result, setResult] = useState(null); // Lauf, der im Auto stehen bleibt
   const [voice, setVoice] = useState(true);
   const [loaded, setLoaded] = useState(false);
-  const [paused, setPaused] = useState(false);
   const voiceRef = useRef(true);
   const demo = useRef(false);
   const release = useRef(null);
+  const lastUse = useRef(0);
 
   const measurer = useMemo(() => new Measurer(
     (next) => {
@@ -186,19 +139,21 @@ function Main() {
       if (next === 'RUNNING') setResult(null);
     },
     (r) => {
+      lastUse.current = Date.now();
       const run = { ...r, time: Date.now(), demo: demo.current };
       setRuns((all) => [run, ...all].slice(0, MAX_RUNS));
       setSelected(null);
       setResult(run);
       if (voiceRef.current) {
         const s = headline(run);
-        Speech.speak(`${s.from} auf ${s.to} in ${headlineTime(run)} Sekunden`, { language: 'de-DE' });
+        announce(`${s.from} auf ${s.to} in ${headlineTime(run)} Sekunden`);
       }
     }
   ), []);
 
   // Gespeicherte Läufe laden und Änderungen sichern
   useEffect(() => {
+    cleanUp();
     (async () => {
       try {
         const saved = JSON.parse((await AsyncStorage.getItem('nullhundert')) ?? '{}');
@@ -221,30 +176,20 @@ function Main() {
       .catch(() => Alert.alert('Speichern fehlgeschlagen', 'Der letzte Lauf ist nach dem Schließen vielleicht weg.'));
   }, [runs, voice, loaded]);
 
-  // Im Hintergrund liefert iOS keine Sensorwerte. Danach beginnt die Messung neu.
+  // Eine echte Messung läuft im Hintergrund weiter, die Demo nicht.
   useEffect(() => {
-    let away = false;
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'background') {
-        away = true;
-        setPaused(true);
-      } else if (state === 'active' && away) {
-        away = false;
-        setPaused(false);
-        if (release.current && !demo.current) measurer.begin();
-      }
+      if (state === 'background' && demo.current) stop();
     });
     return () => sub.remove();
-  }, [measurer]);
+  }, []);
 
   // Anzeige in CarPlay
   useEffect(() => {
     if (!carplay) return;
     try {
       if (phase === 'OFF') return carplay.hide();
-      if (paused) {
-        carplay.show({ title: 'Pausiert', detail: 'Nullhundert am iPhone öffnen', short: '–', active: false });
-      } else if (result) {
+      if (result) {
         carplay.show({
           title: `${headline(result).label} in ${headlineTime(result)} s`,
           detail: phase === 'READY' ? 'Bereit für den nächsten Lauf' : summary(result) || date(result),
@@ -264,7 +209,7 @@ function Main() {
     } catch (e) {
       console.warn('CarPlay-Anzeige nicht verfügbar', e); // etwa in den Einstellungen abgeschaltet
     }
-  }, [phase, speed, result, paused]);
+  }, [phase, speed, result]);
 
   function stop() {
     release.current?.();
@@ -279,19 +224,25 @@ function Main() {
   function begin(isDemo) {
     if (release.current) return;
     demo.current = isDemo;
+    lastUse.current = Date.now();
     measurer.begin();
     release.current = isDemo
       ? startDemo(measurer, setSpeed)
-      : startSensors(measurer, setSpeed, () => {
+      : startSensors(measurer, onSpeed, () => {
         stop();
         Alert.alert('GPS nicht verfügbar', 'Prüfe, ob die Ortungsdienste eingeschaltet sind, und starte neu.');
       });
     activateKeepAwakeAsync('messung').catch(() => {});
   }
 
+  function onSpeed(kmh) {
+    setSpeed(kmh);
+    if (measurer.phase !== 'RUNNING' && Date.now() - lastUse.current > IDLE_LIMIT) stop();
+  }
+
   async function start() {
     try {
-      const p = await Location.requestForegroundPermissionsAsync();
+      const p = await requestForegroundPermissionsAsync();
       if (!p.granted || p.ios?.accuracy === 'reduced') {
         Alert.alert('Genauer Standort fehlt',
           'Ohne genauen Standort kann die App nicht messen. Erlaube ihn in den iPhone-Einstellungen unter Nullhundert.');
@@ -372,6 +323,9 @@ function Main() {
               voiceRef.current = on;
             }} />
         </View>
+        <Text style={styles.safety}>
+          Die Messung läuft auch bei gesperrtem iPhone weiter. Ohne Lauf endet sie nach einer Stunde.
+        </Text>
         <Text style={styles.safety}>Nur dort testen, wo es erlaubt und die Strecke frei ist.</Text>
         {off && (
           <Pressable accessibilityRole="button" style={styles.textButton} onPress={() => begin(true)}>
