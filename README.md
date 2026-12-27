@@ -5,10 +5,10 @@ Nur dort testen, wo es erlaubt und die Strecke frei ist.
 
 | | iPhone | Android |
 |---|---|---|
-| Ordner | Hauptordner | `android-app/` |
+| Ordner | `ios/` | `android/` |
 | Technik | Expo, JavaScript | Kotlin |
 | Im Auto | CarPlay, Live-Aktivität ab iOS 26 | Android Auto |
-| Version steht in | `app.json`, `package.json` | `android-app/app/build.gradle.kts` |
+| Version steht in | `ios/app.json`, `ios/package.json` | `android/app/build.gradle.kts` |
 
 ## Versionen
 
@@ -40,9 +40,11 @@ Texte der Android-App: englisch in `res/values/strings.xml`, deutsch in `res/val
 
 ## Android bauen
 
-Jede Änderung in `android-app/` baut auf GitHub eine APK, zu finden unter **Actions** beim jeweiligen Lauf.
+Jede Änderung in `android/` baut auf GitHub eine APK, zu finden unter **Actions** beim jeweiligen Lauf.
 
 ## iPhone bauen
 
-Jeder Push auf `main` baut über `.eas/workflows/testflight.yml` und lädt zu TestFlight hoch.
-Änderungen nur in `android-app/` oder an `.md`-Dateien lösen keinen Build aus.
+Jeder Push auf `main`, der etwas in `ios/` ändert, baut über `ios/.eas/workflows/testflight.yml` und lädt zu TestFlight hoch.
+Änderungen an `.md`-Dateien lösen keinen Build aus.
+
+Bei Expo muss in den GitHub-Einstellungen des Projekts als **Base directory** `ios` stehen. Den Unterordner `ios/ios/` erzeugt Expo beim Bauen selbst, er gehört nicht ins Repo.

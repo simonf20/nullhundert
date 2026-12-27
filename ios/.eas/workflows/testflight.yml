@@ -1,12 +1,11 @@
 name: iOS bauen und zu TestFlight hochladen
 
-# Bei jedem Push auf main, außer es ändern sich nur Android-App oder Texte.
+# Bei jedem Push auf main, der die iPhone-App ändert. Bei Expo muss als Base directory "ios" eingetragen sein.
 on:
   push:
     branches: ['main']
     paths:
-      - '**'
-      - '!android-app/**'
+      - 'ios/**'
       - '!**/*.md'
 
 jobs:

@@ -54,7 +54,7 @@ Noch anders als auf Android: Bedienung im Auto, Ende beim Trennen vom Auto und d
 
 ### Android 1.3.1
 
-Aktueller Stand, siehe `android-app/README.md`.
+Aktueller Stand, siehe `android/README.md`.
 
 ## iPhone 1.1.0
 
