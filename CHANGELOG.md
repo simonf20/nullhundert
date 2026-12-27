@@ -2,6 +2,10 @@
 
 ## 1.5
 
+### iPhone 1.5.1
+
+- Dunkel wieder mit schwarzem Hintergrund und grauen Karten, obere Leiste ebenfalls schwarz
+
 ### iPhone 1.5.0
 
 - Sprache wählbar: Automatisch, Deutsch oder Englisch, auch für Ansage und CarPlay

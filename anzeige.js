@@ -13,7 +13,7 @@ const LIGHT = {
   blue: '#0060DF', button: '#0060DF', good: '#1B7A35', bad: '#C4281C', delete: '#D92D20', ghost: '#A9A9B0', off: '#C9C9D0',
 };
 const DARK = {
-  ground: '#1C1C1E', card: '#000000', bar: '#141416', line: '#38383C', ink: '#FFFFFF', soft: '#A5A5AD',
+  ground: '#000000', card: '#1C1C1E', bar: '#111113', line: '#38383C', ink: '#FFFFFF', soft: '#A5A5AD',
   blue: '#4C9BFF', button: '#0060DF', good: '#32D76B', bad: '#FF6961', delete: '#D92D20', ghost: '#77777F', off: '#48484C',
 };
 export const tabular = { fontVariant: ['tabular-nums'] };
