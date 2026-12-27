@@ -1,8 +1,8 @@
 // Rahmen der App aus Bausteinen von iOS selbst: Reiterleiste, Titelleisten, Knöpfe, Menü und Blätter.
 // So sieht er immer aus wie im installierten System, ab iOS 26 aus Glas.
 import { useRef, useState } from 'react';
-import { StyleSheet } from 'react-native';
-import { ScreenStack, ScreenStackItem, Tabs } from 'react-native-screens';
+import { StyleSheet, Text } from 'react-native';
+import { ScreenStack, ScreenStackHeaderLeftView, ScreenStackItem, Tabs } from 'react-native-screens';
 import { t } from './sprache';
 
 const SYMBOLS = {
@@ -11,11 +11,21 @@ const SYMBOLS = {
   settings: ['gearshape', 'gearshape.fill'],
 };
 const symbol = (name) => ({ type: 'sfSymbol', name });
-// Kompakter Titel, der immer zu sehen ist, auf dem gleichen Hintergrund wie die Seite.
 // Ohne eigene Farbe malt iOS die Leiste reinweiß oder reinschwarz mit einer Trennlinie.
-const header = (colors, title) => ({
-  title, titleColor: colors.ink, backgroundColor: colors.ground, hideShadow: true, translucent: true,
+const bar = { hideShadow: true, translucent: true };
+
+/** Seiten haben einen farbigen Kopf mit großem Namen links. */
+const pageHeader = (colors, title) => ({
+  ...bar, title: '', backgroundColor: colors.head,
+  children: (
+    <ScreenStackHeaderLeftView hidesSharedBackground>
+      <Text accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={1.15} style={styles.title}>{title}</Text>
+    </ScreenStackHeaderLeftView>
+  ),
 });
+
+/** Blätter haben einen schlichten Kopf in der Farbe des Hintergrunds. */
+const sheetHeader = (colors, title) => ({ ...bar, title, titleColor: colors.ink, backgroundColor: colors.ground });
 
 function Item({ id, colors, config, children, ...rest }) {
   return (
@@ -49,7 +59,8 @@ export function Rahmen({ pages, sheets, colors, onReady }) {
 
   return (
     <ScreenStack style={styles.fill}>
-      <Item id="tabs" colors={colors} config={{ hidden: true }}>
+      {/* Helle Uhrzeit und Symbole, passend zum farbigen Kopf */}
+      <Item id="tabs" colors={colors} config={{ hidden: true }} statusBarStyle="light">
         <Tabs.Host
           navStateRequest={request} nativeContainerStyle={{ backgroundColor: colors.ground }}
           ios={{ tabBarTintColor: colors.blue }}
@@ -63,7 +74,7 @@ export function Rahmen({ pages, sheets, colors, onReady }) {
               <ScreenStack style={styles.fill}>
                 <Item
                   id={key} colors={colors}
-                  config={{ ...header(colors, title), headerRightBarButtonItems: menu ? [menuButton(menu)] : undefined }}>
+                  config={{ ...pageHeader(colors, title), headerRightBarButtonItems: menu ? [menuButton(menu)] : undefined }}>
                   {content}
                 </Item>
               </ScreenStack>
@@ -75,7 +86,7 @@ export function Rahmen({ pages, sheets, colors, onReady }) {
         <Item
           key={key} id={key} colors={colors} stackPresentation="pageSheet" onDismissed={onClose}
           config={{
-            ...header(colors, title),
+            ...sheetHeader(colors, title),
             headerLeftBarButtonItems: [{ type: 'button', icon: symbol('xmark'), accessibilityLabel: t('Schließen'), onPress: onClose }],
             headerRightBarButtonItems: [{
               type: 'button', icon: symbol(action.symbol), accessibilityLabel: action.label, onPress: action.onPress,
@@ -89,4 +100,7 @@ export function Rahmen({ pages, sheets, colors, onReady }) {
   );
 }
 
-const styles = StyleSheet.create({ fill: { flex: 1 } });
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  title: { color: '#FFFFFF', fontSize: 28, fontWeight: '700', letterSpacing: -0.4 },
+});

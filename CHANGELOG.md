@@ -4,7 +4,8 @@
 
 ### iPhone 1.5.1
 
-- Dunkel wieder mit schwarzem Hintergrund und grauen Karten, obere Leiste ebenfalls schwarz
+- Farbiger Kopf mit großem Seitennamen, blau in Hell und grau in Dunkel
+- Dunkel wieder mit schwarzem Hintergrund und grauen Karten
 
 ### Android 1.5.0
 

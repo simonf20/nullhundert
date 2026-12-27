@@ -297,7 +297,7 @@ export function SettingsPage({ cfg, onChange, off, onDemo, onNew }) {
 }
 
 const styles = StyleSheet.create({
-  page: { paddingHorizontal: 16, paddingTop: 8, gap: 12 },
+  page: { paddingHorizontal: 16, paddingTop: 14, gap: 12 },
   phase: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   dot: { width: 10, height: 10, borderRadius: 5 },
   bigRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
