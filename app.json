@@ -2,6 +2,7 @@
   "expo": {
     "name": "Nullhundert",
     "slug": "nullhundert",
+    "owner": "devapp97",
     "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./icon.png",
@@ -43,6 +44,11 @@
           "frequentUpdates": true
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "dce380f4-9ea1-4c88-abde-b41bd89a972f"
+      }
+    }
   }
 }
