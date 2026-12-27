@@ -360,8 +360,7 @@ function Main() {
 
   return (
     <View style={{ flex: 1, backgroundColor: C.ground }}>
-      {/* Der farbige Kopf ist in Hell und Dunkel dunkel genug für helle Schrift */}
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="default" />
       <Rahmen pages={pages} sheets={sheets} colors={C} onReady={jump} />
     </View>
   );

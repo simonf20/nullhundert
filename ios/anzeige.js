@@ -9,11 +9,11 @@ import { curveMarks, sec } from './laeufe';
 import { t } from './sprache';
 
 const LIGHT = {
-  head: '#0060DF', ground: '#F2F2F7', card: '#FFFFFF', bar: '#FBFBFD', line: '#E3E3E8', ink: '#111113', soft: '#66666B',
+  ground: '#F2F2F7', card: '#FFFFFF', bar: '#FBFBFD', line: '#E3E3E8', ink: '#111113', soft: '#66666B',
   blue: '#0060DF', button: '#0060DF', good: '#1B7A35', bad: '#C4281C', delete: '#D92D20', ghost: '#A9A9B0', off: '#C9C9D0',
 };
 const DARK = {
-  head: '#212121', ground: '#000000', card: '#1C1C1E', bar: '#111113', line: '#38383C', ink: '#FFFFFF', soft: '#A5A5AD',
+  ground: '#000000', card: '#1C1C1E', bar: '#111113', line: '#38383C', ink: '#FFFFFF', soft: '#A5A5AD',
   blue: '#4C9BFF', button: '#0060DF', good: '#32D76B', bad: '#FF6961', delete: '#D92D20', ghost: '#77777F', off: '#48484C',
 };
 export const tabular = { fontVariant: ['tabular-nums'] };
@@ -179,9 +179,16 @@ export function Curve({ run, runs, cfg, height = 160 }) {
 
 const RANGE = 1.2; // äußerer Ring in g
 
-/** Tempo und G-Kreis. Oben ist Gas, unten Bremse. */
-export function LiveView({ tracker }) {
-  const { C, s } = useTheme();
+// Hauptkarte in der Farbe des Zustands, in Hell und Dunkel gleich
+const STATES = {
+  off: { back: '#0060DF', ink: '#FFFFFF', curve: '#FF9F0A' },
+  wait: { back: '#48484C', ink: '#FFFFFF', curve: '#FF9F0A' },
+  ready: { back: '#1B7A35', ink: '#FFFFFF', curve: '#FF9F0A' },
+  running: { back: '#FF9F0A', ink: '#1A0F00', curve: '#C97800' },
+};
+
+/** Liest die Live-Werte zehnmal pro Sekunde, solange die App zu sehen ist. */
+function useLive(tracker) {
   const [live, setLive] = useState(() => tracker.current());
   useEffect(() => {
     const id = setInterval(() => {
@@ -189,6 +196,41 @@ export function LiveView({ tracker }) {
     }, 100);
     return () => clearInterval(id);
   }, [tracker]);
+  return live;
+}
+
+/** Zustand, große Zahl und Hinweis, dahinter die Kurve aus dem Logo. state = Schlüssel aus STATES */
+export function StateCard({ state, title, detail, value, unit }) {
+  const { back, ink, curve } = STATES[state];
+  const text = { color: ink };
+  return (
+    <View style={[styles.state, { backgroundColor: back }]}>
+      <Svg width={150} height={120} viewBox="0 0 150 120" style={styles.stateCurve}>
+        <Path d="M8 116C30 72 72 44 156 28" fill="none" stroke={curve} strokeWidth={7} strokeLinecap="round" />
+      </Svg>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: ink }} />
+        <Text accessibilityLiveRegion="polite" style={[text, { fontSize: 17, fontWeight: '600' }]}>{title}</Text>
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+        <Text style={[text, styles.stateNumber]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>{value}</Text>
+        <Text style={[text, { fontSize: 24, fontWeight: '600' }]}>{unit}</Text>
+      </View>
+      <Text style={[text, { fontSize: 16, maxWidth: '60%' }]}>{detail}</Text>
+    </View>
+  );
+}
+
+/** Dieselbe Karte während des Laufs, mit dem aktuellen Tempo. */
+export function RunningCard({ tracker, ...rest }) {
+  const live = useLive(tracker);
+  return <StateCard state="running" value={`${Math.round(live.kmh)}`} unit="km/h" {...rest} />;
+}
+
+/** Tempo und G-Kreis. Oben ist Gas, unten Bremse. Während des Laufs steht das Tempo schon in der Hauptkarte. */
+export function LiveView({ tracker, running }) {
+  const { C, s } = useTheme();
+  const live = useLive(tracker);
 
   const total = Math.hypot(live.forward, live.right);
   const scale = (60 / RANGE) * (total > RANGE ? RANGE / total : 1);
@@ -207,9 +249,9 @@ export function LiveView({ tracker }) {
           <Text
             style={{ color: C.ink, fontSize: 72, fontWeight: '700', letterSpacing: -2, ...tabular }} numberOfLines={1}
             adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>
-            {Math.round(live.kmh)}
+            {!running ? Math.round(live.kmh) : live.aligned ? gText(total) : '–'}
           </Text>
-          <Text style={s.soft}>km/h{live.aligned ? `   ${gText(total)} g` : ''}</Text>
+          <Text style={s.soft}>{running ? 'g' : `km/h${live.aligned ? `   ${gText(total)} g` : ''}`}</Text>
         </View>
         <Svg width={128} height={128}>
           {[60, 60 / RANGE, 30 / RANGE].map((r) => (
@@ -240,6 +282,9 @@ export function LiveView({ tracker }) {
 }
 
 const styles = StyleSheet.create({
+  state: { borderRadius: 28, padding: 20, minHeight: 190, overflow: 'hidden' },
+  stateCurve: { position: 'absolute', right: -6, bottom: 0 },
+  stateNumber: { fontSize: 88, fontWeight: '700', letterSpacing: -3.5, flexShrink: 1, ...tabular },
   glass: { borderRadius: 27 },
   flat: { shadowColor: '#000000', shadowOpacity: 0.25, shadowRadius: 12, shadowOffset: { width: 0, height: 3 } },
   glassInner: { minHeight: 54, alignItems: 'center', justifyContent: 'center' },

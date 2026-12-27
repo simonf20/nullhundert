@@ -2,6 +2,12 @@
 
 ## 1.5
 
+### iPhone 1.5.2
+
+- Hauptkarte in der Farbe des Zustands: blau aus, grau warten, grün bereit, orange während der Messung
+- Während der Messung steht das Tempo groß in der Hauptkarte, darunter die G-Kräfte
+- Ruhiger Kopf mit großem Seitennamen ohne farbige Leiste
+
 ### iPhone 1.5.1
 
 - Farbiger Kopf mit großem Seitennamen, blau in Hell und grau in Dunkel

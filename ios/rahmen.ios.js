@@ -14,12 +14,12 @@ const symbol = (name) => ({ type: 'sfSymbol', name });
 // Ohne eigene Farbe malt iOS die Leiste reinweiß oder reinschwarz mit einer Trennlinie.
 const bar = { hideShadow: true, translucent: true };
 
-/** Seiten haben einen farbigen Kopf mit großem Namen links. */
+/** Seiten haben den großen Namen links, auf dem gleichen Hintergrund wie der Inhalt. */
 const pageHeader = (colors, title) => ({
-  ...bar, title: '', backgroundColor: colors.head,
+  ...bar, title: '', backgroundColor: colors.ground,
   children: (
     <ScreenStackHeaderLeftView hidesSharedBackground>
-      <Text accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={1.15} style={styles.title}>{title}</Text>
+      <Text accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={1.15} style={[styles.title, { color: colors.ink }]}>{title}</Text>
     </ScreenStackHeaderLeftView>
   ),
 });
@@ -59,8 +59,7 @@ export function Rahmen({ pages, sheets, colors, onReady }) {
 
   return (
     <ScreenStack style={styles.fill}>
-      {/* Helle Uhrzeit und Symbole, passend zum farbigen Kopf */}
-      <Item id="tabs" colors={colors} config={{ hidden: true }} statusBarStyle="light">
+      <Item id="tabs" colors={colors} config={{ hidden: true }}>
         <Tabs.Host
           navStateRequest={request} nativeContainerStyle={{ backgroundColor: colors.ground }}
           ios={{ tabBarTintColor: colors.blue }}
@@ -102,5 +101,5 @@ export function Rahmen({ pages, sheets, colors, onReady }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  title: { color: '#FFFFFF', fontSize: 28, fontWeight: '700', letterSpacing: -0.4 },
+  title: { fontSize: 28, fontWeight: '700', letterSpacing: -0.4 },
 });

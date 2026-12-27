@@ -3,7 +3,7 @@ import {
   Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View,
 } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Curve, GlassButton, Icon, LinkRow, LiveView, SwipeRow, tabular, useTheme } from './anzeige';
+import { Curve, GlassButton, Icon, LinkRow, LiveView, RunningCard, StateCard, SwipeRow, tabular, useTheme } from './anzeige';
 import {
   bestValues, byDay, clock, comparison, gap, headline, headlineUnit, headlineValue, isBest, sec, timings,
 } from './laeufe';
@@ -54,16 +54,15 @@ export function MeasurePage({ texts, off, running, tracker, runs, cfg, onOpen, o
   return (
     <>
       <Page bottom={90}>
-        <View style={s.card}>
-          <View style={styles.phase}>
-            <View style={[styles.dot, { backgroundColor: texts.canGo ? C.good : C.off }]} />
-            <Text accessibilityLiveRegion="polite" style={[s.strong, { color: texts.canGo ? C.good : C.ink }]}>{texts.title}</Text>
-          </View>
-          {!running && <Big value={run ? headlineValue(run, cfg) : '–'} unit={main.brakes ? 'm' : 's'} />}
-          <Text style={[s.soft, { fontSize: 16 }]}>{texts.detail}</Text>
-        </View>
+        {running
+          ? <RunningCard tracker={tracker} title={texts.title} detail={texts.detail} />
+          : (
+            <StateCard
+              state={off ? 'off' : texts.canGo ? 'ready' : 'wait'} title={texts.title} detail={texts.detail}
+              value={run ? headlineValue(run, cfg) : '–'} unit={main.brakes ? 'm' : 's'} />
+          )}
 
-        {!off && <LiveView tracker={tracker} />}
+        {!off && <LiveView tracker={tracker} running={running} />}
 
         {run ? (
           <Pressable accessibilityRole="button" accessibilityLabel={text('Letzter Lauf, Einzelheiten öffnen')} onPress={() => onOpen(run)} style={s.card}>
@@ -297,9 +296,7 @@ export function SettingsPage({ cfg, onChange, off, onDemo, onNew }) {
 }
 
 const styles = StyleSheet.create({
-  page: { paddingHorizontal: 16, paddingTop: 14, gap: 12 },
-  phase: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  dot: { width: 10, height: 10, borderRadius: 5 },
+  page: { paddingHorizontal: 16, paddingTop: 8, gap: 12 },
   bigRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   big: { fontSize: 88, fontWeight: '700', letterSpacing: -3.5, flexShrink: 1, ...tabular },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
