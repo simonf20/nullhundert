@@ -1,25 +1,27 @@
 // Farben, Bausteine, Verlaufskurve und Live-Anzeige
-import { useEffect, useState } from 'react';
-import { AppState, Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
+import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
+import { useEffect, useRef, useState } from 'react';
+import {
+  Animated, AppState, PanResponder, Pressable, StyleSheet, Text, View, useColorScheme,
+} from 'react-native';
 import Svg, { Circle, Line, Path, Polyline, Text as SvgText } from 'react-native-svg';
 import { curveMarks, sec } from './laeufe';
 
 const LIGHT = {
   ground: '#F2F2F7', card: '#FFFFFF', bar: '#FBFBFD', line: '#E3E3E8', ink: '#111113', soft: '#66666B',
-  blue: '#0060DF', button: '#0060DF', good: '#1B7A35', bad: '#C4281C', ghost: '#A9A9B0', off: '#C9C9D0',
+  blue: '#0060DF', button: '#0060DF', good: '#1B7A35', bad: '#C4281C', delete: '#D92D20', ghost: '#A9A9B0', off: '#C9C9D0',
 };
 const DARK = {
   ground: '#000000', card: '#1C1C1E', bar: '#111113', line: '#38383C', ink: '#FFFFFF', soft: '#A5A5AD',
-  blue: '#4C9BFF', button: '#0060DF', good: '#32D76B', bad: '#FF6961', ghost: '#77777F', off: '#48484C',
+  blue: '#4C9BFF', button: '#0060DF', good: '#32D76B', bad: '#FF6961', delete: '#D92D20', ghost: '#77777F', off: '#48484C',
 };
 export const tabular = { fontVariant: ['tabular-nums'] };
 export const gText = (v) => sec(Math.abs(v));
 
 const makeStyles = (C) => StyleSheet.create({
-  title: { color: C.ink, fontSize: 34, fontWeight: '700', letterSpacing: -0.6 },
   heading: { color: C.ink, fontSize: 20, fontWeight: '700', paddingHorizontal: 4, marginTop: 10 },
   card: { backgroundColor: C.card, borderRadius: 24, paddingHorizontal: 20, paddingVertical: 18 },
-  list: { backgroundColor: C.card, borderRadius: 24, paddingHorizontal: 20, paddingVertical: 2 },
+  list: { backgroundColor: C.card, borderRadius: 24, paddingHorizontal: 20, paddingVertical: 2, overflow: 'hidden' },
   row: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 10 },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.line },
   strong: { color: C.ink, fontSize: 17, fontWeight: '600' },
@@ -36,9 +38,7 @@ const ICONS = {
   measure: 'M5 20a10 10 0 1 1 16 0M13 14l4-5',
   runs: 'M9 7h12M9 13h12M9 19h12M4.5 7h.01M4.5 13h.01M4.5 19h.01',
   settings: 'M4 8h9M19 8h3M4 18h3M13 18h9M13.4 8a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0-5.2 0M7.4 18a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0-5.2 0',
-  down: 'M7 10.5l6 6 6-6',
   next: 'M10 7l6 6-6 6',
-  remove: 'M8 8l10 10M18 8L8 18',
 };
 export function Icon({ name, color, size = 26 }) {
   return (
@@ -57,6 +57,76 @@ export function LinkRow({ label, onPress, first, danger }) {
       style={({ pressed }) => [s.row, !first && s.divider, pressed && { opacity: 0.5 }]}>
       <Text style={[s.link, danger && { color: C.bad }]}>{label}</Text>
     </Pressable>
+  );
+}
+
+const GLASS = isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
+
+/** Großer Knopf aus Glas, vor iOS 26 als normale Fläche. */
+export function GlassButton({ label, onPress, primary }) {
+  const { C } = useTheme();
+  return (
+    <GlassView
+      isInteractive tintColor={primary ? C.button : undefined}
+      style={[styles.glass, !GLASS && [styles.flat, { backgroundColor: primary ? C.button : C.card }]]}>
+      <Pressable accessibilityRole="button" onPress={onPress} style={styles.glassInner}>
+        <Text style={{ color: primary ? '#FFFFFF' : C.ink, fontSize: 18, fontWeight: '600' }}>{label}</Text>
+      </Pressable>
+    </GlassView>
+  );
+}
+
+const REVEAL = 104; // Breite des roten Knopfs
+
+/** Zeile, die beim Wischen nach links „Löschen“ zeigt. children(actions, press) liefert den Inhalt, in einer Karte mit s.list. */
+export function SwipeRow({ label, onDelete, disabled, children }) {
+  const { C } = useTheme();
+  const x = useRef(new Animated.Value(0)).current;
+  const open = useRef(false);
+  const moved = useRef(0);
+  const state = useRef({});
+  state.current = { disabled };
+  function settle(next) {
+    open.current = next;
+    moved.current = Date.now();
+    Animated.spring(x, { toValue: next ? -REVEAL : 0, useNativeDriver: false, bounciness: 0 }).start();
+  }
+  const pan = useRef(PanResponder.create({
+    onMoveShouldSetPanResponder: (_, g) =>
+      !state.current.disabled && Math.abs(g.dx) > 10 && Math.abs(g.dx) > 2 * Math.abs(g.dy) && (g.dx < 0 || open.current),
+    onPanResponderTerminationRequest: () => false,
+    onPanResponderMove: (_, g) => x.setValue(Math.min(0, Math.max(-REVEAL * 1.3, (open.current ? -REVEAL : 0) + g.dx))),
+    onPanResponderRelease: (_, g) => settle((open.current ? -REVEAL : 0) + g.dx + g.vx * 80 < -REVEAL / 2),
+    onPanResponderTerminate: () => settle(false),
+  })).current;
+  const remove = () => {
+    settle(false);
+    onDelete();
+  };
+  // Ein Tipp auf die offene Zeile schließt sie nur
+  const press = (action) => () => {
+    if (Date.now() - moved.current < 250) return;
+    if (open.current) settle(false);
+    else action();
+  };
+  // VoiceOver kann nicht wischen und bekommt das Löschen als Aktion
+  const spoken = disabled ? {} : {
+    accessibilityActions: [{ name: 'delete', label: `${label} löschen` }],
+    onAccessibilityAction: (e) => e.nativeEvent.actionName === 'delete' && remove(),
+  };
+  return (
+    <View style={styles.swipe} {...pan.panHandlers}>
+      {!disabled && (
+        <Pressable
+          accessibilityElementsHidden importantForAccessibility="no-hide-descendants" onPress={remove}
+          style={[styles.swipeDelete, { backgroundColor: C.delete }]}>
+          <Text style={{ color: '#FFFFFF', fontSize: 16, fontWeight: '600' }}>Löschen</Text>
+        </Pressable>
+      )}
+      <Animated.View style={[styles.swipeFront, { backgroundColor: C.card, transform: [{ translateX: x }] }]}>
+        {children(spoken, press)}
+      </Animated.View>
+    </View>
   );
 }
 
@@ -167,3 +237,12 @@ export function LiveView({ tracker }) {
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  glass: { borderRadius: 27 },
+  flat: { shadowColor: '#000000', shadowOpacity: 0.25, shadowRadius: 12, shadowOffset: { width: 0, height: 3 } },
+  glassInner: { minHeight: 54, alignItems: 'center', justifyContent: 'center' },
+  swipe: { marginHorizontal: -20 },
+  swipeDelete: { position: 'absolute', top: 0, bottom: 0, right: 0, width: REVEAL, alignItems: 'center', justifyContent: 'center' },
+  swipeFront: { paddingHorizontal: 20 },
+});

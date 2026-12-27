@@ -3,18 +3,18 @@ import { requireOptionalNativeModule } from 'expo';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { requestForegroundPermissionsAsync } from 'expo-location';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, AppState, Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { Alert, AppState, StatusBar, View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { gText, useTheme } from './anzeige';
-import { removeRaw, saveRaw } from './export';
+import { removeRaw, saveRaw, shareRun } from './export';
 import {
-  bestRun, comparison, date, headline, headlineText, headlineUnit, headlineValue, parseSplit, spoken, summary, thin,
+  bestRun, comparison, date, headline, headlineText, headlineUnit, headlineValue, parseSplit, sortSplits, spoken, summary, thin,
 } from './laeufe';
 import { LiveTracker } from './live';
 import { DEFAULT_SPLITS, Measurer, makeSplit } from './messung';
-import { Reiter } from './reiter';
-import { MeasurePage, RunSheet, RunsPage, SettingsPage } from './seiten';
+import { Rahmen } from './rahmen';
+import { MeasurePage, NewSplit, RunDetails, RunsPage, SettingsPage, readSplit } from './seiten';
 import { announce, cleanUp, startSensors } from './sensoren';
 
 // Die CarPlay-Anzeige gibt es nur im echten Build, nicht in Expo Go.
@@ -72,6 +72,7 @@ function Main() {
   const [speed, setSpeed] = useState(0);
   const [runs, setRuns] = useState([]);
   const [opened, setOpened] = useState(null); // Lauf, dessen Einzelheiten offen sind
+  const [draft, setDraft] = useState(null); // Eingaben für einen eigenen Abschnitt
   const [result, setResult] = useState(null); // Lauf, der im Auto stehen bleibt
   const [snapshot, setSnapshot] = useState(null); // Live-Werte für das Auto
   const [settings, setSettings] = useState({
@@ -285,43 +286,77 @@ function Main() {
     ]);
   }
 
+  const open = (run) => setOpened(run.time);
   const pages = [
-    ['measure', 'Messen', (
-      <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1 }}>
+    {
+      key: 'measure',
+      title: 'Messen',
+      menu: {
+        title: 'Hauptwert',
+        label: main.label,
+        hint: `Hauptwert ${main.label}, ändern`,
+        items: splits.map((x) => ({ title: `${x.label} km/h`, selected: x.key === main.key, onPress: () => change({ main: x }) })),
+      },
+      content: (
         <MeasurePage
-          texts={texts} off={off} running={running} tracker={tracker} runs={runs} cfg={settings}
-          onMain={(split) => change({ main: split })} onOpen={(r) => setOpened(r.time)} />
-        <Pressable
-          accessibilityRole="button" onPress={off ? start : stop}
-          style={({ pressed }) => [styles.toggle, { backgroundColor: off ? C.button : C.card, opacity: pressed ? 0.8 : 1 }]}>
-          <Text style={[styles.toggleLabel, { color: off ? '#FFFFFF' : C.ink }]}>{off ? 'Messung starten' : 'Messung beenden'}</Text>
-        </Pressable>
-      </SafeAreaView>
-    )],
-    ['runs', 'Läufe', (
-      <SafeAreaView edges={['top']} style={{ flex: 1 }}>
-        <RunsPage runs={runs} cfg={settings} onOpen={(r) => setOpened(r.time)} />
-      </SafeAreaView>
-    )],
-    ['settings', 'Einstellungen', (
-      <SafeAreaView edges={['top']} style={{ flex: 1 }}>
+          texts={texts} off={off} running={running} tracker={tracker} runs={runs} cfg={settings} onOpen={open}
+          onToggle={off ? start : stop} />
+      ),
+    },
+    { key: 'runs', title: 'Läufe', content: <RunsPage runs={runs} cfg={settings} onOpen={open} onDelete={confirmDelete} /> },
+    {
+      key: 'settings',
+      title: 'Einstellungen',
+      content: (
         <SettingsPage
-          cfg={settings} onChange={change} off={off}
+          cfg={settings} onChange={change} off={off} onNew={() => setDraft({ from: '', to: '', error: false })}
           onDemo={() => {
             jump.current?.('measure');
             begin(true);
           }} />
-      </SafeAreaView>
-    )],
+      ),
+    },
   ];
+
+  const run = runs.find((r) => r.time === opened);
+  const sheets = [];
+  if (run) {
+    sheets.push({
+      key: 'run',
+      title: date(run),
+      onClose: () => setOpened(null),
+      action: {
+        symbol: 'square.and.arrow.up',
+        label: 'Als CSV teilen',
+        onPress: () => shareRun(run).catch((e) => Alert.alert('Teilen nicht möglich', String(e?.message ?? e))),
+      },
+      content: <RunDetails run={run} runs={runs} cfg={settings} onDelete={confirmDelete} />,
+    });
+  }
+  if (draft) {
+    sheets.push({
+      key: 'split',
+      title: 'Eigener Abschnitt',
+      onClose: () => setDraft(null),
+      action: {
+        symbol: 'checkmark',
+        label: 'Anlegen',
+        prominent: true,
+        onPress: () => {
+          const split = readSplit(draft);
+          if (!split) return setDraft({ ...draft, error: true });
+          change({ splits: sortSplits([...splits, split]), main: split });
+          setDraft(null);
+        },
+      },
+      content: <NewSplit draft={draft} onChange={setDraft} />,
+    });
+  }
 
   return (
     <View style={{ flex: 1, backgroundColor: C.ground }}>
       <StatusBar barStyle="default" />
-      <Reiter pages={pages} colors={C} onReady={jump} />
-      <RunSheet
-        run={runs.find((r) => r.time === opened)} runs={runs} cfg={settings} onClose={() => setOpened(null)}
-        onDelete={confirmDelete} />
+      <Rahmen pages={pages} sheets={sheets} colors={C} onReady={jump} />
     </View>
   );
 }
@@ -333,8 +368,3 @@ export default function App() {
     </SafeAreaProvider>
   );
 }
-
-const styles = StyleSheet.create({
-  toggle: { minHeight: 54, marginHorizontal: 16, marginVertical: 10, borderRadius: 27, alignItems: 'center', justifyContent: 'center' },
-  toggleLabel: { fontSize: 18, fontWeight: '600' },
-});

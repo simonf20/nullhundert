@@ -1,0 +1,66 @@
+// Einfacher Rahmen für die Vorschau im Browser. Auf dem iPhone gilt rahmen.ios.js.
+import { useState } from 'react';
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Icon, useTheme } from './anzeige';
+
+function Button({ label, onPress }) {
+  const { C } = useTheme();
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={[styles.button, { backgroundColor: C.card }]}>
+      <Text style={{ color: C.blue, fontSize: 16, fontWeight: '600' }}>{label}</Text>
+    </Pressable>
+  );
+}
+
+export function Rahmen({ pages, sheets, colors, onReady }) {
+  const { s } = useTheme();
+  const [tab, setTab] = useState(pages[0].key);
+  onReady.current = setTab;
+  const page = pages.find((p) => p.key === tab);
+  const { menu } = page;
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.ground }}>
+      <View style={styles.head}>
+        <Text style={{ color: colors.ink, fontSize: 34, fontWeight: '700' }}>{page.title}</Text>
+        {menu && (
+          <Button
+            label={menu.label}
+            onPress={() => menu.items[(menu.items.findIndex((x) => x.selected) + 1) % menu.items.length].onPress()} />
+        )}
+      </View>
+      <View style={{ flex: 1 }}>{page.content}</View>
+      <View accessibilityRole="tablist" style={[styles.tabs, { backgroundColor: colors.bar, borderTopColor: colors.line }]}>
+        {pages.map(({ key, title }) => {
+          const color = key === tab ? colors.blue : colors.soft;
+          return (
+            <Pressable
+              key={key} accessibilityRole="tab" accessibilityState={{ selected: key === tab }} style={styles.tab}
+              onPress={() => setTab(key)}>
+              <Icon name={key} color={color} />
+              <Text style={{ color, fontSize: 12, fontWeight: '600' }}>{title}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      {sheets.map(({ key, title, onClose, action, content }) => (
+        <Modal key={key} visible animationType="slide" onRequestClose={onClose}>
+          <View style={{ flex: 1, backgroundColor: colors.ground }}>
+            <View style={styles.head}>
+              <Button label="Schließen" onPress={onClose} />
+              <Text style={s.strong}>{title}</Text>
+              <Button label={action.label} onPress={action.onPress} />
+            </View>
+            {content}
+          </View>
+        </Modal>
+      ))}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  head: { minHeight: 60, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20 },
+  button: { minHeight: 44, justifyContent: 'center', borderRadius: 22, paddingHorizontal: 16 },
+  tabs: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: 6 },
+  tab: { flex: 1, minHeight: 48, alignItems: 'center', gap: 2 },
+});

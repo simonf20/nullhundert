@@ -10,7 +10,7 @@
 - Eigene Ansicht für jeden Lauf mit Kurve, Zeiten, CSV und Löschen
 - Neues App-Icon: Tacho mit Beschleunigungskurve
 
-Nur iPhone: Die Reiterleiste kommt direkt von iOS und hat dessen Glas-Design. Die CarPlay-Karte zeigt eine kleine Kurve, vor dem Lauf den Bestlauf, danach den eigenen.
+Nur iPhone: Reiterleiste, Titelleisten, Menü und Blätter kommen direkt von iOS und haben dessen Glas-Design. Läufe und Abschnitte löscht man durch Wischen. Die CarPlay-Karte zeigt eine kleine Kurve, vor dem Lauf den Bestlauf, danach den eigenen.
 Nur Android: Die Bilder in Android Auto haben die neuen Farben.
 
 ## 1.3
