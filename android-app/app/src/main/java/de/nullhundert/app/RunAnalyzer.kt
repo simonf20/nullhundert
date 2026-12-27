@@ -1,0 +1,338 @@
+package de.nullhundert.app
+
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sqrt
+
+/** Beschleunigungswert im Handy-Koordinatensystem, Zeit in Sekunden. */
+class Imu(val t: Double, val x: Double, val y: Double, val z: Double)
+
+/** GPS-Geschwindigkeit in m/s mit ihrer Unsicherheit. */
+class Fix(val t: Double, val speed: Double, val sigma: Double)
+
+class Vec(val x: Double, val y: Double, val z: Double) {
+    val length get() = sqrt(x * x + y * y + z * z)
+    operator fun times(f: Double) = Vec(x * f, y * f, z * f)
+    operator fun plus(o: Vec) = Vec(x + o.x, y + o.y, z + o.z)
+    operator fun minus(o: Vec) = Vec(x - o.x, y - o.y, z - o.z)
+    infix fun dot(o: Vec) = x * o.x + y * o.y + z * o.z
+}
+
+/** Gemessener Abschnitt in km/h. from = 0 heißt: ab Stillstand. Ist to kleiner als from, geht es ums Bremsen. */
+data class Split(val from: Int, val to: Int) {
+
+    val label get() = "$from–$to"
+
+    val brakes get() = to < from
+
+    /** Schreibweise beim Speichern, zum Beispiel S80_120. */
+    val key get() = "S${from}_$to"
+
+    companion object {
+        val DEFAULTS = listOf(Split(0, 50), Split(0, 100), Split(80, 120), Split(0, 200), Split(100, 200), Split(100, 0))
+
+        fun parse(key: String): Split {
+            val (from, to) = key.removePrefix("S").split("_")
+            return Split(from.toInt(), to.toInt())
+        }
+    }
+}
+
+/** meters ist nur bei Bremsungen gesetzt, sonst NaN. */
+class Timing(val seconds: Double, val sigma: Double, val meters: Double = Double.NaN)
+
+class RunResult(
+    val timings: Map<Split, Timing>,
+    /** Geschwindigkeit in km/h, alle 0,1 s ab dem Start. */
+    val curve: List<Float>,
+    val topSpeed: Double,
+)
+
+/**
+ * Rechnet einen Lauf aus Beschleunigungssensor und GPS.
+ *
+ * Der Sensor liefert den genauen zeitlichen Verlauf, das GPS die richtige Höhe. Ausgeglichen werden:
+ *  - k: Maßstabsfehler, zum Beispiel weil sich das Auto beim Beschleunigen neigt
+ *  - b: konstanter Fehler, zum Beispiel durch Steigung
+ *  - d: Verzögerung der GPS-Werte
+ *  - v: Anfangsgeschwindigkeit, nur bei Läufen aus der Fahrt
+ */
+object RunAnalyzer {
+
+    private const val PARAMS = 4
+    private val PRIOR = doubleArrayOf(1.0, 0.0, 0.1, 0.0)
+    private val STANDING_SIGMA = doubleArrayOf(0.08, 0.12, 0.2, 0.001)
+    private val ROLLING_SIGMA = doubleArrayOf(0.12, 0.5, 0.2, 1000.0)
+    private const val MIN_GPS_SIGMA = 0.2
+    private const val START_SIGMA = 0.03
+    private const val CURVE_STEP = 0.1
+
+    /** So viel vom Vorlauf bleibt aus der gezeichneten Kurve draußen. */
+    private const val CURVE_LEAD = 3.5
+
+    /** Lauf aus dem Stand. Die Ruhelage ist bekannt. */
+    fun standing(start: Double, gravity: Vec, samples: List<Imu>, fixes: List<Fix>, splits: List<Split>): RunResult? {
+        val used = fixes.filter { it.t > start }
+        if (used.size < 2) return null
+        val end = used.maxByOrNull { it.speed }!!.t
+        return analyze(start, end, start, used, samples, splits.filter { !it.brakes }, rolling = false) { run -> forward(run, gravity) }
+    }
+
+    /** Lauf aus der Fahrt. Ruhelage und Fahrtrichtung ergeben sich aus dem Vergleich von Sensor und GPS. */
+    fun rolling(from: Double, samples: List<Imu>, fixes: List<Fix>, splits: List<Split>): RunResult? {
+        val used = fixes.filter { it.t >= from }
+        if (used.size < 4) return null
+        val top = used.maxOf { it.speed }
+        val rise = used.filter { it.t <= used.first { f -> f.speed == top }.t }
+        return analyze(
+            used.first().t, rise.last().t, from + CURVE_LEAD, used, samples, splits.filter { !it.brakes }, rolling = true
+        ) { run -> forwardFromGps(run, rise) }
+    }
+
+    /** Bremsung. high ist der Zeitpunkt, an dem das Tempo zu fallen beginnt. */
+    fun braking(from: Double, high: Double, samples: List<Imu>, fixes: List<Fix>, splits: List<Split>): RunResult? {
+        val used = fixes.filter { it.t >= from }
+        if (used.size < 4) return null
+        return analyze(
+            used.first().t, used.last().t, high - 1, used, samples, splits.filter { it.brakes }, rolling = true
+        ) { run -> forwardFromGps(run, used) }
+    }
+
+    private fun analyze(
+        start: Double,
+        end: Double,
+        curveFrom: Double,
+        used: List<Fix>,
+        samples: List<Imu>,
+        splits: List<Split>,
+        rolling: Boolean,
+        accelerationOf: (List<Imu>) -> DoubleArray?,
+    ): RunResult? {
+        val priorSigma = if (rolling) ROLLING_SIGMA else STANDING_SIGMA
+        val run = samples.filter { it.t >= start && it.t <= end + 0.3 }
+        if (run.size < 20) return null
+
+        val accel = accelerationOf(run) ?: return null
+        val times = DoubleArray(run.size) { run[it].t - start }
+        val integral = DoubleArray(run.size)
+        for (i in 1 until run.size) {
+            integral[i] = integral[i - 1] + (accel[i] + accel[i - 1]) / 2 * (times[i] - times[i - 1])
+        }
+
+        // Kleinste Quadrate mit Vorwissen für [k, b, d, v]
+        val all = 0 until PARAMS
+        val n = Array(PARAMS) { DoubleArray(PARAMS) }
+        val rhs = DoubleArray(PARAMS)
+        for (p in all) {
+            val w = 1 / (priorSigma[p] * priorSigma[p])
+            n[p][p] = w
+            rhs[p] = w * PRIOR[p]
+        }
+        // Beim Bremsen bis zum Stand zeigt der Sensor genau, wann das Auto steht. Dort ist das Tempo sicher 0.
+        val stop = if (used.last().speed < 0.8 && splits.any { it.brakes }) stopIndex(times, accel, integral) else null
+        val rows = used.filter { it.t <= end }.map { fix ->
+            val t = fix.t - start
+            val i = indexAt(times, t)
+            Triple(doubleArrayOf(integral[i], t, -slope(times, integral, i), 1.0), fix.speed, max(fix.sigma, MIN_GPS_SIGMA))
+        }.toMutableList()
+        if (stop != null) rows += Triple(doubleArrayOf(integral[stop], times[stop], 0.0, 1.0), 0.0, 0.1)
+        for ((row, speed, sigma) in rows) {
+            val w = 1 / (sigma * sigma)
+            for (p in all) {
+                rhs[p] += w * row[p] * speed
+                for (q in all) n[p][q] += w * row[p] * row[q]
+            }
+        }
+        val cov = invert(n)
+        val x = DoubleArray(PARAMS) { p -> all.sumOf { cov[p][it] * rhs[it] } }
+        val chi2 = rows.sumOf { (row, speed, sigma) ->
+            val r = (speed - all.sumOf { row[it] * x[it] }) / sigma
+            r * r
+        }
+        val inflate = max(1.0, chi2 / rows.size)
+
+        val speed = DoubleArray(run.size) { x[0] * integral[it] + x[1] * times[it] + x[3] }
+        val limit = end - start + 0.3
+
+        class Crossing(val t: Double, val row: DoubleArray)
+
+        fun crossing(kmh: Int): Crossing? {
+            if (kmh == 0) return if (rolling) null else Crossing(0.0, DoubleArray(PARAMS))
+            val target = kmh / 3.6
+            for (i in 1 until speed.size) {
+                if (speed[i] >= target && speed[i - 1] < target) {
+                    val f = (target - speed[i - 1]) / (speed[i] - speed[i - 1])
+                    val t = times[i - 1] + f * (times[i] - times[i - 1])
+                    if (t > limit) return null
+                    val a = max(0.3, slope(times, speed, i))
+                    return Crossing(t, doubleArrayOf(integral[i] / a, times[i] / a, 0.0, 1 / a))
+                }
+            }
+            return null
+        }
+
+        fun braked(split: Split): Timing? {
+            val fromSpeed = split.from / 3.6
+            // Ganz am Ende rauscht der Wert, darum die letzten 0,5 m/s verlängern
+            val toSpeed = if (split.to == 0) 0.5 else split.to / 3.6
+            val stands = split.to == 0 && stop != null
+            var i = if (stands) stop!! else indexAt(times, curveFrom - start).coerceAtLeast(1)
+            while (!stands && i < speed.size && !(speed[i] < toSpeed && speed[i - 1] >= toSpeed)) i++
+            if (i >= speed.size) return null
+            var j = i
+            while (j > 0 && !(speed[j] < fromSpeed && speed[j - 1] >= fromSpeed)) j--
+            if (j == 0) return null
+            fun at(n: Int, v: Double): Double {
+                val f = (speed[n - 1] - v) / (speed[n - 1] - speed[n])
+                return times[n - 1] + f * (times[n] - times[n - 1])
+            }
+            val t1 = at(j, fromSpeed)
+            var t2 = if (stands) times[i] else at(i, toSpeed)
+            var meters = (j until i).sumOf { (speed[it] + speed[it + 1]) / 2 * (times[it + 1] - times[it]) }
+            val a1 = min(-0.5, slope(times, speed, j))
+            val a2 = min(-0.5, slope(times, speed, indexAt(times, t2 - 0.3)))
+            if (split.to == 0 && !stands) {
+                t2 += toSpeed / -a2
+                meters += toSpeed * toSpeed / 2 / -a2
+            }
+            // Der Stillstand hat eine feste Zeit, dort wirkt sich ein Tempofehler nicht aus.
+            val e2 = if (stands) 0.0 else 1 / a2
+            val row = doubleArrayOf(integral[i] * e2 - integral[j] / a1, times[i] * e2 - times[j] / a1, 0.0, e2 - 1 / a1)
+            var variance = 0.0
+            for (p in all) for (q in all) variance += row[p] * cov[p][q] * row[q]
+            return Timing(t2 - t1, sqrt(variance * inflate + START_SIGMA * START_SIGMA), meters)
+        }
+
+        val timings = LinkedHashMap<Split, Timing>()
+        for (split in splits) {
+            if (split.brakes) {
+                braked(split)?.let { timings[split] = it }
+                continue
+            }
+            val from = crossing(split.from) ?: continue
+            val to = crossing(split.to) ?: continue
+            val row = DoubleArray(PARAMS) { to.row[it] - from.row[it] }
+            var variance = 0.0
+            for (p in all) for (q in all) variance += row[p] * cov[p][q] * row[q]
+            val startError = if (split.from == 0) START_SIGMA else 0.0
+            timings[split] = Timing(to.t - from.t, sqrt(variance * inflate + startError * startError))
+        }
+
+        val curve = ArrayList<Float>()
+        var t = max(0.0, curveFrom - start)
+        while (t <= times.last()) {
+            curve += (max(0.0, valueAt(times, speed, t)) * 3.6).toFloat()
+            t += CURVE_STEP
+        }
+        return RunResult(timings, curve, (speed.maxOrNull() ?: 0.0) * 3.6)
+    }
+
+    /** Beschleunigung in Fahrtrichtung. Die Richtung ergibt sich aus dem Lauf selbst, die Handylage ist egal. */
+    private fun forward(run: List<Imu>, gravity: Vec): DoubleArray? {
+        val up = gravity * (1 / gravity.length)
+        val flat = run.map { s ->
+            val d = Vec(s.x, s.y, s.z) - gravity
+            d - up * (d dot up)
+        }
+        val sum = flat.fold(Vec(0.0, 0.0, 0.0)) { acc, v -> acc + v }
+        if (sum.length < 1e-6) return null
+        val direction = sum * (1 / sum.length)
+        return DoubleArray(run.size) { flat[it] dot direction }
+    }
+
+    /**
+     * Zwischen zwei GPS-Werten gilt: mittlerer Sensorwert = Ruhelage + Richtung * Beschleunigung.
+     * Eine Ausgleichsgerade über alle Intervalle liefert beides.
+     */
+    private fun forwardFromGps(run: List<Imu>, fixes: List<Fix>): DoubleArray? {
+        val means = ArrayList<Vec>()
+        val rates = ArrayList<Double>()
+        var i = 0
+        for ((a, b) in fixes.zipWithNext()) {
+            while (i < run.size && run[i].t < a.t) i++
+            var sum = Vec(0.0, 0.0, 0.0)
+            var count = 0
+            while (i < run.size && run[i].t < b.t) {
+                sum += Vec(run[i].x, run[i].y, run[i].z)
+                count++
+                i++
+            }
+            if (count < 5) continue
+            means += sum * (1.0 / count)
+            rates += (b.speed - a.speed) / (b.t - a.t)
+        }
+        if (means.size < 3) return null
+        val meanRate = rates.average()
+        val center = means.fold(Vec(0.0, 0.0, 0.0)) { acc, v -> acc + v } * (1.0 / means.size)
+        val spread = rates.sumOf { (it - meanRate) * (it - meanRate) }
+        if (spread < 0.5) return null
+        var slope = Vec(0.0, 0.0, 0.0)
+        for (k in means.indices) slope += (means[k] - center) * ((rates[k] - meanRate) / spread)
+        // Ist die Richtung unplausibel, saß das Handy nicht fest
+        if (slope.length < 0.4 || slope.length > 1.8) return null
+        val direction = slope * (1 / slope.length)
+        val rest = center - direction * meanRate
+        return DoubleArray(run.size) { (Vec(run[it].x, run[it].y, run[it].z) - rest) dot direction }
+    }
+
+    /** Letzter Moment mit deutlicher Verzögerung, also der Augenblick, in dem das Auto zum Stehen kommt. */
+    private fun stopIndex(times: DoubleArray, accel: DoubleArray, integral: DoubleArray): Int? {
+        val floor = integral.last()
+        for (i in accel.size - 6 downTo 6) {
+            val mean = (i - 5..i).sumOf { accel[it] } / 6
+            // Das Nachwippen danach ändert das Tempo kaum, das Bremsen davor schon.
+            if (mean < -1.5 && integral[max(0, i - 40)] - floor > 0.4) return min(i, times.size - 1)
+        }
+        return null
+    }
+
+    /** Mittlere Steigung über etwa ±0,2 s, glättet Vibrationen. */
+    private fun slope(times: DoubleArray, values: DoubleArray, i: Int): Double {
+        val a = indexAt(times, times[i] - 0.2)
+        val b = indexAt(times, times[i] + 0.2)
+        return if (b > a) (values[b] - values[a]) / (times[b] - times[a]) else 0.0
+    }
+
+    private fun indexAt(times: DoubleArray, t: Double): Int {
+        val i = times.binarySearch(t)
+        if (i >= 0) return i
+        val next = -i - 1
+        return when {
+            next <= 0 -> 0
+            next >= times.size -> times.size - 1
+            abs(times[next] - t) < abs(times[next - 1] - t) -> next
+            else -> next - 1
+        }
+    }
+
+    private fun valueAt(times: DoubleArray, values: DoubleArray, t: Double): Double {
+        val i = times.binarySearch(t)
+        if (i >= 0) return values[i]
+        val next = -i - 1
+        if (next <= 0) return values.first()
+        if (next >= times.size) return values.last()
+        val f = (t - times[next - 1]) / (times[next] - times[next - 1])
+        return values[next - 1] + f * (values[next] - values[next - 1])
+    }
+
+    /** Gauß-Jordan mit Zeilentausch. */
+    private fun invert(source: Array<DoubleArray>): Array<DoubleArray> {
+        val size = source.size
+        val m = Array(size) { r -> DoubleArray(2 * size) { c -> if (c < size) source[r][c] else if (c - size == r) 1.0 else 0.0 } }
+        for (col in 0 until size) {
+            val pivot = (col until size).maxByOrNull { abs(m[it][col]) } ?: col
+            val swap = m[col]
+            m[col] = m[pivot]
+            m[pivot] = swap
+            val f = m[col][col]
+            for (c in 0 until 2 * size) m[col][c] /= f
+            for (r in 0 until size) {
+                if (r == col) continue
+                val g = m[r][col]
+                for (c in 0 until 2 * size) m[r][c] -= g * m[col][c]
+            }
+        }
+        return Array(size) { r -> m[r].copyOfRange(size, 2 * size) }
+    }
+}

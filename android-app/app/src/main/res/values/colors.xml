@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ground">#111A3A</color>
+    <color name="panel">#1B2750</color>
+    <color name="line">#33427A</color>
+    <color name="ink">#F6F2EA</color>
+    <color name="ink_soft">#AEB9DC</color>
+    <color name="coral">#FF7A59</color>
+</resources>

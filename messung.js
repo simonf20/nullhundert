@@ -1,22 +1,41 @@
-// Messlogik aus der Android-App (Measurer.kt und RunAnalyzer.kt).
+// Messlogik, gleich wie in der Android-App (Measurer.kt und RunAnalyzer.kt).
+// Änderungen bitte immer in beiden Apps machen.
 // Zeiten in Sekunden, Beschleunigung in m/s², Geschwindigkeit in m/s.
 
-export const SPLITS = [[0, 50], [0, 100], [80, 120], [0, 200], [100, 200]].map(([from, to]) => ({
-  key: `${from}-${to}`, label: `${from}–${to}`, from, to,
-}));
+/** Abschnitt in km/h. from = 0 heißt: ab Stillstand. Ist to kleiner als from, geht es ums Bremsen. */
+export function makeSplit(from, to) {
+  return { key: `${from}-${to}`, label: `${from}–${to}`, from, to, brakes: to < from };
+}
 
-const HISTORY = 4;
+export const DEFAULT_SPLITS = [[0, 50], [0, 100], [80, 120], [0, 200], [100, 200], [100, 0]]
+  .map(([from, to]) => makeSplit(from, to));
+
+const STANDING_HISTORY = 4;
+const DRIVING_HISTORY = 75;
+const LEAD = 5; // so viele Sekunden vor dem Gasgeben fließen mit ein
+const MIN_CHANGE = 1.5;
+const STILL = 0.8;
 const TRIGGER = 1.2;
 const ONSET = 0.3;
-const FIX_MAX_AGE = 4;
 
-const add = (a, b) => ({ x: a.x + b.x, y: a.y + b.y, z: a.z + b.z });
-const sub = (a, b) => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
-const mul = (a, f) => ({ x: a.x * f, y: a.y * f, z: a.z * f });
-const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
-const len = (a) => Math.sqrt(dot(a, a));
 const ZERO = { x: 0, y: 0, z: 0 };
-const mean = (list) => mul(list.reduce(add, ZERO), 1 / list.length);
+export const add = (a, b) => ({ x: a.x + b.x, y: a.y + b.y, z: a.z + b.z });
+export const sub = (a, b) => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
+export const mul = (a, f) => ({ x: a.x * f, y: a.y * f, z: a.z * f });
+export const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+export const len = (a) => Math.sqrt(dot(a, a));
+
+function mean(list, from = 0, to = list.length) {
+  let x = 0;
+  let y = 0;
+  let z = 0;
+  for (let i = from; i < to; i++) {
+    x += list[i].x;
+    y += list[i].y;
+    z += list[i].z;
+  }
+  return { x: x / (to - from), y: y / (to - from), z: z / (to - from) };
+}
 
 // Anteil quer zur Schwerkraft, also in der Fahrbahnebene
 function flatten(v, rest) {
@@ -25,13 +44,55 @@ function flatten(v, rest) {
   return sub(d, mul(up, dot(d, up)));
 }
 
-/** Erkennt Stillstand, Start und Ende eines Laufs. */
+/** Verfolgt, wie das Tempo steigt (sign = 1) oder fällt (sign = -1), und meldet das Ende. */
+class Trend {
+  constructor(sign, onDone) {
+    this.sign = sign;
+    this.onDone = onDone;
+    this.reset();
+  }
+
+  reset(fix = null) {
+    this.from = fix;
+    this.peak = fix;
+    this.still = 0;
+  }
+
+  get active() {
+    return !!this.from && this.sign * (this.peak.speed - this.from.speed) > MIN_CHANGE;
+  }
+
+  add(fix) {
+    const { sign, from: first, peak: last } = this;
+    if (!first) return this.reset(fix);
+    // Gleichmäßige Fahrt: Beginn mitschieben
+    if (!this.active && sign * (fix.speed - first.speed) < 0.5) return this.reset(fix);
+    if (sign * (fix.speed - last.speed) > 0) this.peak = fix;
+    this.still = sign < 0 && fix.speed < STILL ? this.still + 1 : 0;
+
+    const turned = sign * (last.speed - fix.speed) > Math.max(1, 2 * fix.sigma);
+    if (turned || this.still >= 2 || fix.t - first.t > DRIVING_HISTORY - LEAD - 2) {
+      const end = this.peak;
+      const done = this.active;
+      this.reset(fix);
+      if (done) this.onDone(first, end);
+    }
+  }
+}
+
+/** Mittlere Beschleunigung in m/s². */
+const meanAccel = (split, timing) => (split.to - split.from) / 3.6 / timing.seconds;
+
+/** Erkennt Stillstand, Start und Ende eines Laufs. splits() liefert die gewünschten Abschnitte. */
 export class Measurer {
-  constructor(onPhase, onRun) {
+  constructor(splits, onPhase, onRun) {
+    this.splits = splits;
     this.onPhase = onPhase;
     this.onRun = onRun;
     this.phase = 'OFF';
     this.count = 0;
+    this.rise = new Trend(1, (from, peak) => this.evaluateRise(from, peak));
+    this.fall = new Trend(-1, (from, bottom) => this.evaluateFall(from, bottom));
     this.clear();
   }
 
@@ -40,6 +101,8 @@ export class Measurer {
     this.fixes = [];
     this.gravity = null;
     this.overSince = null;
+    this.rise.reset();
+    this.fall.reset();
   }
 
   change(next) {
@@ -62,7 +125,9 @@ export class Measurer {
     if (this.phase === 'OFF') return;
     this.samples.push(s);
     if (this.phase !== 'RUNNING') {
-      while (this.samples[0].t < s.t - HISTORY) this.samples.shift();
+      const limit = s.t - (this.phase === 'READY' ? STANDING_HISTORY : DRIVING_HISTORY);
+      // Blockweise kürzen, das ist schneller als bei jedem Wert
+      if (this.samples[0].t < limit - 1) this.samples.splice(0, this.samples.findIndex((q) => q.t >= limit));
     }
     if (this.phase === 'READY') this.watchForStart(s);
     else if (this.phase !== 'RUNNING' && ++this.count % 10 === 0) this.checkStanding(s.t);
@@ -71,28 +136,65 @@ export class Measurer {
   onFix(fix) {
     if (this.phase === 'OFF') return;
     this.fixes.push(fix);
-    if (this.phase === 'RUNNING') return this.checkEnd(fix);
-    while (this.fixes[0].t < fix.t - HISTORY) this.fixes.shift();
-    // Weggerollt, ohne dass ein Start erkannt wurde
-    if (this.phase === 'READY' && fix.speed > 2 && fix.speed > 3 * fix.sigma) {
-      this.gravity = null;
-      this.change('WAIT_STOP');
+    if (this.phase === 'RUNNING') {
+      this.fall.add(fix);
+      this.checkEnd(fix);
+      return;
     }
+    while (this.fixes[0].t < fix.t - DRIVING_HISTORY) this.fixes.shift();
+    if (this.phase === 'READY') {
+      // Weggerollt, ohne dass ein Start erkannt wurde
+      if (fix.speed > 2 && fix.speed > 3 * fix.sigma) {
+        this.gravity = null;
+        this.change('WAIT_STOP');
+      }
+    } else {
+      this.rise.add(fix);
+      this.fall.add(fix);
+    }
+  }
+
+  evaluateRise(from, peak) {
+    const covered = this.splits().some((s) =>
+      !s.brakes && s.from > 0 && from.speed * 3.6 < s.from + 1 && peak.speed * 3.6 > s.to - 2);
+    if (!covered) return;
+    const begin = from.t - LEAD;
+    const result = rolling(begin, this.samples, this.fixes, this.splits());
+    if (result && someSplit(result, (s, t) => meanAccel(s, t) > (s.from >= 100 ? 0.7 : 1))) {
+      this.onRun(result, this.record(begin));
+    }
+  }
+
+  /** Nur kräftige Bremsungen zählen, normales Anhalten nicht. */
+  evaluateFall(from, bottom) {
+    const covered = this.splits().some((s) =>
+      s.brakes && from.speed * 3.6 > s.from - 10 && bottom.speed * 3.6 < s.to + 2);
+    if (!covered) return;
+    const begin = from.t - LEAD;
+    const result = braking(begin, from.t, this.samples, this.fixes, this.splits());
+    if (result && someSplit(result, (s, t) => meanAccel(s, t) < -4)) this.onRun(result, this.record(begin));
+  }
+
+  /** Rohdaten für den Export. */
+  record(begin) {
+    return { samples: this.samples.filter((s) => s.t >= begin), fixes: this.fixes.filter((f) => f.t >= begin) };
   }
 
   checkStanding(now) {
     const fix = this.fixes[this.fixes.length - 1];
-    if (!fix || now - fix.t > FIX_MAX_AGE || fix.sigma > 2) return this.change('NO_GPS');
-    if (fix.speed > 0.8) return this.change('WAIT_STOP');
+    if (!fix || now - fix.t > 4 || fix.sigma > 2) return this.change('NO_GPS');
+    if (fix.speed > STILL || this.fall.active) return this.change('WAIT_STOP');
     if (this.samples[0].t > now - 1.5) return this.change('SETTLING');
-    const recent = this.samples.filter((s) => s.t > now - 1.5);
+    const recent = this.tail(now, 1.5);
     const blocks = [];
-    for (let i = 0; i < recent.length; i += 10) blocks.push(mean(recent.slice(i, i + 10)));
+    for (let i = 0; i < recent.length; i += 10) blocks.push(mean(recent, i, Math.min(i + 10, recent.length)));
     const m = mean(recent);
     const spread = Math.sqrt(blocks.reduce((a, b) => a + dot(sub(b, m), sub(b, m)), 0) / blocks.length);
     if (spread < 0.2) {
       this.gravity = m;
       this.overSince = null;
+      this.rise.reset();
+      this.fall.reset();
       this.change('READY');
     } else {
       this.change('SETTLING');
@@ -118,7 +220,7 @@ export class Measurer {
     this.overSince = null;
     // Im Stand die Ruhelage langsam nachführen, etwa wenn sich das Auto setzt
     if (++this.count % 50 === 0 && strength < 0.15) {
-      const older = this.samples.filter((q) => q.t < now - 0.5);
+      const older = this.samples.filter((q) => q.t < now - 0.5 && q.t >= now - STANDING_HISTORY);
       if (older.length) this.gravity = mean(older);
     }
   }
@@ -130,7 +232,7 @@ export class Measurer {
     const list = this.samples;
     let i = list.length - 1;
     while (i > 3) {
-      if (dot(flatten(mean(list.slice(Math.max(0, i - 5), i + 1)), rest), direction) < ONSET) break;
+      if (dot(flatten(mean(list, Math.max(0, i - 5), i + 1), rest), direction) < ONSET) break;
       i--;
     }
     this.start = list[Math.max(0, i - 1)].t;
@@ -139,9 +241,9 @@ export class Measurer {
   }
 
   checkEnd(fix) {
-    const since = this.fixes.filter((f) => f.t > this.start);
-    if (!since.length) return;
-    const top = Math.max(...since.map((f) => f.speed));
+    let top = -1;
+    for (const f of this.fixes) if (f.t > this.start) top = Math.max(top, f.speed);
+    if (top < 0) return;
     const elapsed = fix.t - this.start;
     const lifted = fix.speed < top - Math.max(1, 2 * fix.sigma);
     if (elapsed > 3.5 && top < 3) this.finish(false);
@@ -150,84 +252,112 @@ export class Measurer {
 
   finish(save) {
     const result = save && this.gravity
-      ? analyze(this.start, this.gravity, this.samples, this.fixes) : null;
-    const last = this.fixes[this.fixes.length - 1];
-    this.clear();
-    if (last) this.fixes.push(last);
+      ? standing(this.start, this.gravity, this.samples, this.fixes, this.splits()) : null;
+    const recording = this.record(this.start - LEAD);
+    // Die Daten bleiben, denn direkt danach kann eine Bremsung folgen.
+    this.gravity = null;
+    this.rise.reset();
     this.change('WAIT_STOP');
-    if (result && isRealRun(result)) this.onRun(result);
+    // Normales Anfahren im Verkehr soll nicht in der Liste landen.
+    if (result && someSplit(result, (s, t) => meanAccel(s, t) > (s.to >= 100 ? 1.2 : 2.3))) {
+      this.onRun(result, recording);
+    }
   }
 }
 
-// Normales Anfahren im Verkehr soll nicht in der Liste landen.
-function isRealRun(result) {
-  if (result.timings['0-100']) return true;
-  const to50 = result.timings['0-50'];
-  return !!to50 && to50.seconds < 6;
+function someSplit(result, test) {
+  return Object.entries(result.timings).some(([key, timing]) => test(makeSplit(...key.split('-').map(Number)), timing));
 }
 
 /*
- * Der Sensor liefert den genauen zeitlichen Verlauf, das GPS die richtige Höhe.
- * Ausgeglichen werden: k (Maßstab, etwa durch Neigung), b (konstanter Fehler,
- * etwa Steigung) und d (Verzögerung der GPS-Werte).
+ * Der Sensor liefert den genauen zeitlichen Verlauf, das GPS die richtige Höhe. Ausgeglichen werden:
+ * k: Maßstab, etwa durch Neigung, b: konstanter Fehler, etwa Steigung,
+ * d: Verzögerung der GPS-Werte, v: Anfangsgeschwindigkeit (nur aus der Fahrt)
  */
-const PRIOR = [1, 0, 0.1];
-const PRIOR_SIGMA = [0.08, 0.12, 0.2];
+const PARAMS = [0, 1, 2, 3];
+const PRIOR = [1, 0, 0.1, 0];
+const STANDING_SIGMA = [0.08, 0.12, 0.2, 0.001];
+const ROLLING_SIGMA = [0.12, 0.5, 0.2, 1000];
 const MIN_GPS_SIGMA = 0.2;
 const START_SIGMA = 0.03;
-const CURVE_STEP = 0.1;
+export const CURVE_STEP = 0.1;
+const CURVE_LEAD = 3.5; // so viel vom Vorlauf bleibt aus der Kurve draußen
 
-export function analyze(start, gravity, samples, fixes) {
+/** Lauf aus dem Stand. Die Ruhelage ist bekannt. */
+export function standing(start, gravity, samples, fixes, splits) {
   const used = fixes.filter((f) => f.t > start);
   if (used.length < 2) return null;
   const end = used.reduce((a, b) => (b.speed > a.speed ? b : a)).t;
+  return solve(start, end, start, used, samples, splits.filter((s) => !s.brakes), false, (run) => forward(run, gravity));
+}
+
+/** Lauf aus der Fahrt. Ruhelage und Fahrtrichtung ergeben sich aus dem Vergleich von Sensor und GPS. */
+export function rolling(from, samples, fixes, splits) {
+  const used = fixes.filter((f) => f.t >= from);
+  if (used.length < 4) return null;
+  const top = used.reduce((a, b) => (b.speed > a.speed ? b : a));
+  const rise = used.filter((f) => f.t <= top.t);
+  return solve(used[0].t, top.t, from + CURVE_LEAD, used, samples, splits.filter((s) => !s.brakes), true,
+    (run) => forwardFromGps(run, rise));
+}
+
+/** Bremsung. high ist der Zeitpunkt, an dem das Tempo zu fallen beginnt. */
+export function braking(from, high, samples, fixes, splits) {
+  const used = fixes.filter((f) => f.t >= from);
+  if (used.length < 4) return null;
+  return solve(used[0].t, used[used.length - 1].t, high - 1, used, samples, splits.filter((s) => s.brakes), true,
+    (run) => forwardFromGps(run, used));
+}
+
+function solve(start, end, curveFrom, used, samples, splits, isRolling, accelerationOf) {
+  const priorSigma = isRolling ? ROLLING_SIGMA : STANDING_SIGMA;
   const run = samples.filter((s) => s.t >= start && s.t <= end + 0.3);
   if (run.length < 20) return null;
-
-  // Die Fahrtrichtung ergibt sich aus dem Lauf selbst, die Handylage ist egal.
-  const flat = run.map((s) => flatten(s, gravity));
-  const sum = flat.reduce(add, ZERO);
-  if (len(sum) < 1e-6) return null;
-  const direction = mul(sum, 1 / len(sum));
-  const accel = flat.map((v) => dot(v, direction));
+  const accel = accelerationOf(run);
+  if (!accel) return null;
   const times = run.map((s) => s.t - start);
   const integral = [0];
   for (let i = 1; i < run.length; i++) {
     integral[i] = integral[i - 1] + ((accel[i] + accel[i - 1]) / 2) * (times[i] - times[i - 1]);
   }
 
-  // Kleinste Quadrate mit Vorwissen für [k, b, d]
-  const n = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
-  const rhs = [0, 0, 0];
-  for (let p = 0; p < 3; p++) {
-    n[p][p] = 1 / PRIOR_SIGMA[p] ** 2;
-    rhs[p] = n[p][p] * PRIOR[p];
-  }
+  // Kleinste Quadrate mit Vorwissen für [k, b, d, v]
+  const n = PARAMS.map((p) => PARAMS.map((q) => (p === q ? 1 / priorSigma[p] ** 2 : 0)));
+  const rhs = PARAMS.map((p) => n[p][p] * PRIOR[p]);
+  // Beim Bremsen bis zum Stand zeigt der Sensor genau, wann das Auto steht. Dort ist das Tempo sicher 0.
+  const stop = used[used.length - 1].speed < 0.8 && splits.some((s) => s.brakes)
+    ? stopIndex(times, accel, integral) : null;
   const rows = used.filter((f) => f.t <= end).map((f) => {
     const t = f.t - start;
     const i = indexAt(times, t);
-    return { row: [integral[i], t, -slope(times, integral, i)], speed: f.speed, sigma: Math.max(f.sigma, MIN_GPS_SIGMA) };
+    return { row: [integral[i], t, -slope(times, integral, i), 1], speed: f.speed, sigma: Math.max(f.sigma, MIN_GPS_SIGMA) };
   });
+  if (stop !== null) rows.push({ row: [integral[stop], times[stop], 0, 1], speed: 0, sigma: 0.1 });
   for (const { row, speed, sigma } of rows) {
     const w = 1 / sigma ** 2;
-    for (let p = 0; p < 3; p++) {
+    for (const p of PARAMS) {
       rhs[p] += w * row[p] * speed;
-      for (let q = 0; q < 3; q++) n[p][q] += w * row[p] * row[q];
+      for (const q of PARAMS) n[p][q] += w * row[p] * row[q];
     }
   }
   const cov = invert(n);
-  const x = cov.map((r) => r[0] * rhs[0] + r[1] * rhs[1] + r[2] * rhs[2]);
+  const x = PARAMS.map((p) => PARAMS.reduce((a, q) => a + cov[p][q] * rhs[q], 0));
   const chi2 = rows.reduce((a, { row, speed, sigma }) => {
-    const r = (speed - row[0] * x[0] - row[1] * x[1] - row[2] * x[2]) / sigma;
+    const r = (speed - PARAMS.reduce((b, p) => b + row[p] * x[p], 0)) / sigma;
     return a + r * r;
   }, 0);
   const inflate = Math.max(1, chi2 / rows.length);
+  const varianceOf = (row) => {
+    let v = 0;
+    for (const p of PARAMS) for (const q of PARAMS) v += row[p] * cov[p][q] * row[q];
+    return v * inflate;
+  };
 
-  const speed = integral.map((v, i) => x[0] * v + x[1] * times[i]);
+  const speed = integral.map((v, i) => x[0] * v + x[1] * times[i] + x[3]);
   const limit = end - start + 0.3;
 
   function crossing(kmh) {
-    if (kmh === 0) return { t: 0, row: [0, 0, 0] };
+    if (kmh === 0) return isRolling ? null : { t: 0, row: [0, 0, 0, 0] };
     const target = kmh / 3.6;
     for (let i = 1; i < speed.length; i++) {
       if (speed[i] >= target && speed[i - 1] < target) {
@@ -235,30 +365,117 @@ export function analyze(start, gravity, samples, fixes) {
         const t = times[i - 1] + f * (times[i] - times[i - 1]);
         if (t > limit) return null;
         const a = Math.max(0.3, slope(times, speed, i));
-        return { t, row: [integral[i] / a, times[i] / a, 0] };
+        return { t, row: [integral[i] / a, times[i] / a, 0, 1 / a] };
       }
     }
     return null;
   }
 
+  function braked(split) {
+    const fromSpeed = split.from / 3.6;
+    // Ganz am Ende rauscht der Wert, darum die letzten 0,5 m/s verlängern
+    const toSpeed = split.to === 0 ? 0.5 : split.to / 3.6;
+    const stands = split.to === 0 && stop !== null;
+    let i = stands ? stop : Math.max(1, indexAt(times, curveFrom - start));
+    while (!stands && i < speed.length && !(speed[i] < toSpeed && speed[i - 1] >= toSpeed)) i++;
+    if (i >= speed.length) return null;
+    let j = i;
+    while (j > 0 && !(speed[j] < fromSpeed && speed[j - 1] >= fromSpeed)) j--;
+    if (j === 0) return null;
+    const at = (k, v) => times[k - 1] + ((speed[k - 1] - v) / (speed[k - 1] - speed[k])) * (times[k] - times[k - 1]);
+    const t1 = at(j, fromSpeed);
+    let t2 = stands ? times[i] : at(i, toSpeed);
+    let meters = 0;
+    for (let k = j; k < i; k++) meters += ((speed[k] + speed[k + 1]) / 2) * (times[k + 1] - times[k]);
+    const a1 = Math.min(-0.5, slope(times, speed, j));
+    const a2 = Math.min(-0.5, slope(times, speed, indexAt(times, t2 - 0.3)));
+    if (split.to === 0 && !stands) {
+      t2 += toSpeed / -a2;
+      meters += (toSpeed * toSpeed) / 2 / -a2;
+    }
+    // Der Stillstand hat eine feste Zeit, dort wirkt sich ein Tempofehler nicht aus.
+    const e2 = stands ? 0 : 1 / a2;
+    const row = [integral[i] * e2 - integral[j] / a1, times[i] * e2 - times[j] / a1, 0, e2 - 1 / a1];
+    return { seconds: t2 - t1, sigma: Math.sqrt(varianceOf(row) + START_SIGMA ** 2), meters };
+  }
+
   const timings = {};
-  for (const split of SPLITS) {
+  for (const split of splits) {
+    if (split.brakes) {
+      const timing = braked(split);
+      if (timing) timings[split.key] = timing;
+      continue;
+    }
     const from = crossing(split.from);
     const to = crossing(split.to);
     if (!from || !to) continue;
-    const row = to.row.map((v, i) => v - from.row[i]);
-    let variance = 0;
-    for (let p = 0; p < 3; p++) for (let q = 0; q < 3; q++) variance += row[p] * cov[p][q] * row[q];
     const startError = split.from === 0 ? START_SIGMA : 0;
-    timings[split.key] = { seconds: to.t - from.t, sigma: Math.sqrt(variance * inflate + startError ** 2) };
+    timings[split.key] = {
+      seconds: to.t - from.t,
+      sigma: Math.sqrt(varianceOf(to.row.map((v, i) => v - from.row[i])) + startError ** 2),
+    };
   }
 
   const curve = [];
   const last = times[times.length - 1];
-  for (let i = 0; i * CURVE_STEP <= last; i++) {
-    curve.push(Math.round(Math.max(0, valueAt(times, speed, i * CURVE_STEP)) * 36) / 10);
+  const first = Math.max(0, curveFrom - start);
+  for (let i = 0; first + i * CURVE_STEP <= last; i++) {
+    curve.push(Math.round(Math.max(0, valueAt(times, speed, first + i * CURVE_STEP)) * 36) / 10);
   }
   return { timings, curve, topSpeed: speed.reduce((a, b) => Math.max(a, b), 0) * 3.6 };
+}
+
+/** Beschleunigung in Fahrtrichtung. Die Richtung ergibt sich aus dem Lauf selbst, die Handylage ist egal. */
+function forward(run, gravity) {
+  const flat = run.map((s) => flatten(s, gravity));
+  const sum = flat.reduce(add, ZERO);
+  if (len(sum) < 1e-6) return null;
+  const direction = mul(sum, 1 / len(sum));
+  return flat.map((v) => dot(v, direction));
+}
+
+/**
+ * Zwischen zwei GPS-Werten gilt: mittlerer Sensorwert = Ruhelage + Richtung * Beschleunigung.
+ * Eine Ausgleichsgerade über alle Intervalle liefert beides.
+ */
+function forwardFromGps(run, fixes) {
+  const means = [];
+  const rates = [];
+  let i = 0;
+  for (let k = 1; k < fixes.length; k++) {
+    const a = fixes[k - 1];
+    const b = fixes[k];
+    while (i < run.length && run[i].t < a.t) i++;
+    const begin = i;
+    while (i < run.length && run[i].t < b.t) i++;
+    if (i - begin < 5) continue;
+    means.push(mean(run, begin, i));
+    rates.push((b.speed - a.speed) / (b.t - a.t));
+  }
+  if (means.length < 3) return null;
+  const meanRate = rates.reduce((a, b) => a + b, 0) / rates.length;
+  const center = mean(means);
+  const spread = rates.reduce((a, r) => a + (r - meanRate) ** 2, 0);
+  if (spread < 0.5) return null;
+  let s = ZERO;
+  means.forEach((m, k) => { s = add(s, mul(sub(m, center), (rates[k] - meanRate) / spread)); });
+  // Ist die Richtung unplausibel, saß das Handy nicht fest
+  if (len(s) < 0.4 || len(s) > 1.8) return null;
+  const direction = mul(s, 1 / len(s));
+  const rest = sub(center, mul(direction, meanRate));
+  return run.map((q) => dot(sub(q, rest), direction));
+}
+
+/** Letzter Moment mit deutlicher Verzögerung, also der Augenblick, in dem das Auto zum Stehen kommt. */
+function stopIndex(times, accel, integral) {
+  const floor = integral[integral.length - 1];
+  for (let i = accel.length - 6; i >= 6; i--) {
+    let sum = 0;
+    for (let k = i - 5; k <= i; k++) sum += accel[k];
+    // Das Nachwippen danach ändert das Tempo kaum, das Bremsen davor schon.
+    if (sum / 6 < -1.5 && integral[Math.max(0, i - 40)] - floor > 0.4) return i;
+  }
+  return null;
 }
 
 function lowerBound(times, t) {
@@ -294,12 +511,21 @@ function valueAt(times, values, t) {
   return values[next - 1] + f * (values[next] - values[next - 1]);
 }
 
-function invert(m) {
-  const c = (a, b, d, e) => m[a][b] * m[d][e] - m[a][e] * m[d][b];
-  const det = m[0][0] * c(1, 1, 2, 2) - m[0][1] * c(1, 0, 2, 2) + m[0][2] * c(1, 0, 2, 1);
-  return [
-    [c(1, 1, 2, 2) / det, -c(0, 1, 2, 2) / det, c(0, 1, 1, 2) / det],
-    [-c(1, 0, 2, 2) / det, c(0, 0, 2, 2) / det, -c(0, 0, 1, 2) / det],
-    [c(1, 0, 2, 1) / det, -c(0, 0, 2, 1) / det, c(0, 0, 1, 1) / det],
-  ];
+// Gauß-Jordan mit Zeilentausch
+function invert(source) {
+  const size = source.length;
+  const m = source.map((row, r) => [...row, ...row.map((_, c) => (c === r ? 1 : 0))]);
+  for (let col = 0; col < size; col++) {
+    let pivot = col;
+    for (let r = col + 1; r < size; r++) if (Math.abs(m[r][col]) > Math.abs(m[pivot][col])) pivot = r;
+    [m[col], m[pivot]] = [m[pivot], m[col]];
+    const f = m[col][col];
+    for (let c = 0; c < 2 * size; c++) m[col][c] /= f;
+    for (let r = 0; r < size; r++) {
+      if (r === col) continue;
+      const g = m[r][col];
+      for (let c = 0; c < 2 * size; c++) m[r][c] -= g * m[col][c];
+    }
+  }
+  return m.map((row) => row.slice(size));
 }

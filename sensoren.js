@@ -37,23 +37,24 @@ export const cleanUp = () => enqueue(stopGps).catch(() => {});
 const sigmaFrom = (accuracy) =>
   (accuracy == null || accuracy < 0 || accuracy > 35 ? 3 : accuracy > 12 ? 0.8 : 0.4);
 
-export function startSensors(measurer, onSpeed, onError) {
+/** target bekommt onImu(sample) und onFix(fix), isRunning() meldet, ob gerade ein Lauf gemessen wird. */
+export function startSensors(target, onError) {
   let closed = false;
   // Der Sensor zählt ab dem Einschalten, das GPS nach Uhrzeit. Der kleinste Abstand passt am besten.
   let offset = null;
   onLocation = ({ coords, timestamp }) => {
     if (closed || offset === null) return;
     const valid = coords.speed != null && coords.speed >= 0;
-    if (!valid && measurer.phase === 'RUNNING') return;
+    if (!valid && target.isRunning()) return;
     const speed = valid ? coords.speed : 0;
-    onSpeed(Math.round(speed * 3.6));
-    measurer.onFix({ t: timestamp / 1000 - offset, speed, sigma: sigmaFrom(coords.accuracy) });
+    target.onFix({ t: timestamp / 1000 - offset, speed, sigma: sigmaFrom(coords.accuracy) });
   };
   Accelerometer.setUpdateInterval(10);
   const imu = Accelerometer.addListener((a) => {
     const diff = Date.now() / 1000 - a.timestamp;
     if (offset === null || diff < offset) offset = diff;
-    measurer.onImu({ t: a.timestamp, x: a.x * G, y: a.y * G, z: a.z * G });
+    // iOS zählt umgekehrt zu Android. Mit dem Minus passen Rohdaten und Richtungen beider Apps zusammen.
+    target.onImu({ t: a.timestamp, x: -a.x * G, y: -a.y * G, z: -a.z * G });
   });
   enqueue(() => (closed ? undefined : Location.startLocationUpdatesAsync(TASK, {
     accuracy: Location.Accuracy.BestForNavigation,
@@ -71,9 +72,18 @@ export function startSensors(measurer, onSpeed, onError) {
   };
 }
 
+let speaking = 0;
+
 /** Spricht auch im Hintergrund und bei Stummschaltung. Musik wird dabei nur leiser. */
 export async function announce(text) {
-  const release = () => setIsAudioActiveAsync(false).catch(() => {});
+  let open = true;
+  const release = () => {
+    if (!open) return;
+    open = false;
+    // Erst nach der letzten Ansage freigeben, sonst bricht die nächste ab
+    if (--speaking === 0) setIsAudioActiveAsync(false).catch(() => {});
+  };
+  speaking++;
   try {
     await setAudioModeAsync({
       playsInSilentMode: true, shouldPlayInBackground: true, interruptionMode: 'duckOthers', allowsRecording: false,

@@ -1,0 +1,130 @@
+// Tempo und G-Kräfte während der Messung, gleich wie LiveTracker.kt in der Android-App.
+import { add, dot, len, mul, sub } from './messung';
+
+const G = 9.81;
+const ZERO = { x: 0, y: 0, z: 0 };
+
+/**
+ * Die Fahrtrichtung lernt die App beim Fahren: Sie vergleicht die GPS-Beschleunigung mit dem Sensor.
+ * Neuere Werte zählen mehr, darum passt sie sich an, wenn das Handy umgelegt wird.
+ */
+export class LiveTracker {
+  constructor() {
+    this.reset();
+  }
+
+  reset() {
+    this.last = null;
+    this.lastFix = null;
+    this.smooth = ZERO;
+    this.slow = ZERO;
+    this.speed = 0;
+    this.sum = ZERO;
+    this.count = 0;
+    this.forget();
+    this.resetPeaks();
+  }
+
+  resetPeaks() {
+    this.peakForward = 0;
+    this.peakBrake = 0;
+    this.peakSide = 0;
+  }
+
+  forget() {
+    this.w = 0;
+    this.wa = 0;
+    this.waa = 0;
+    this.wm = ZERO;
+    this.wam = ZERO;
+    this.axes = null; // rest, ahead, side
+    this.offSince = null;
+  }
+
+  onImu(s) {
+    const before = this.last;
+    this.last = s;
+    if (!before) {
+      this.smooth = s;
+      this.slow = s;
+      return;
+    }
+    const dt = Math.min(0.1, Math.max(0, s.t - before.t));
+    this.smooth = add(this.smooth, mul(sub(s, this.smooth), 1 - Math.exp(-dt / 0.15)));
+    this.slow = add(this.slow, mul(sub(s, this.slow), 1 - Math.exp(-dt / 2)));
+    this.sum = add(this.sum, s);
+    this.count++;
+    if (!this.axes) return;
+
+    const { rest, ahead, side } = this.axes;
+    const d = sub(this.smooth, rest);
+    const along = dot(d, ahead);
+    this.speed = Math.max(0, this.speed + along * dt);
+    this.peakForward = Math.max(this.peakForward, along / G);
+    this.peakBrake = Math.max(this.peakBrake, -along / G);
+    this.peakSide = Math.max(this.peakSide, Math.abs(dot(d, side)) / G);
+
+    // Handy umgelegt: neu lernen
+    if (len(sub(this.slow, rest)) > 5) {
+      if (this.offSince === null) this.offSince = s.t;
+      if (s.t - this.offSince > 2) {
+        this.forget();
+        this.resetPeaks();
+      }
+    } else {
+      this.offSince = null;
+    }
+  }
+
+  onFix(fix) {
+    const before = this.lastFix;
+    this.lastFix = fix;
+    if (fix.speed < 0.4) this.speed = 0;
+    else if (!this.axes) this.speed = fix.speed;
+    else this.speed += (fix.speed - this.speed) * 0.5;
+    const seconds = before ? fix.t - before.t : 0;
+    if (before && seconds > 0 && seconds < 2.5 && this.count >= 5) {
+      this.learn(mul(this.sum, 1 / this.count), (fix.speed - before.speed) / seconds, seconds);
+    }
+    this.sum = ZERO;
+    this.count = 0;
+  }
+
+  learn(mean, rate, seconds) {
+    const keep = Math.exp(-seconds / 120);
+    this.w = this.w * keep + seconds;
+    this.wa = this.wa * keep + rate * seconds;
+    this.waa = this.waa * keep + rate * rate * seconds;
+    this.wm = add(mul(this.wm, keep), mul(mean, seconds));
+    this.wam = add(mul(this.wam, keep), mul(mean, rate * seconds));
+
+    const spread = this.waa - (this.wa * this.wa) / this.w;
+    if (spread < 8) return;
+    const slope = mul(sub(this.wam, mul(this.wm, this.wa / this.w)), 1 / spread);
+    if (len(slope) < 0.4 || len(slope) > 1.8) return;
+    const raw = mul(slope, 1 / len(slope));
+    const rest = sub(mul(this.wm, 1 / this.w), mul(raw, this.wa / this.w));
+    // Fahrtrichtung waagerecht ausrichten
+    const up = mul(rest, 1 / len(rest));
+    const flat = sub(raw, mul(up, dot(raw, up)));
+    if (len(flat) < 0.5) return;
+    const ahead = mul(flat, 1 / len(flat));
+    const side = {
+      x: ahead.y * up.z - ahead.z * up.y,
+      y: ahead.z * up.x - ahead.x * up.z,
+      z: ahead.x * up.y - ahead.y * up.x,
+    };
+    this.axes = { rest, ahead, side };
+  }
+
+  /** forward und right in g, right nach rechts positiv. aligned: Fahrtrichtung ist bekannt. */
+  current() {
+    const base = { kmh: this.speed * 3.6, aligned: !!this.axes, forward: 0, right: 0 };
+    if (this.axes) {
+      const d = sub(this.smooth, this.axes.rest);
+      base.forward = dot(d, this.axes.ahead) / G;
+      base.right = dot(d, this.axes.side) / G;
+    }
+    return { ...base, peakForward: this.peakForward, peakBrake: this.peakBrake, peakSide: this.peakSide };
+  }
+}

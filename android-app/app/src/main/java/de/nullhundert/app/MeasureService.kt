@@ -1,0 +1,517 @@
+package de.nullhundert.app
+
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.media.MediaDescription
+import android.media.MediaMetadata
+import android.media.browse.MediaBrowser.MediaItem
+import android.media.session.MediaSession
+import android.media.session.PlaybackState
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.service.media.MediaBrowserService
+import android.util.Log
+import kotlin.math.roundToInt
+
+/** Misst im Hintergrund und liefert Android Auto Listen, Zustand und Ergebnis. */
+class MeasureService : MediaBrowserService() {
+
+    private lateinit var session: MediaSession
+    private lateinit var sensors: SensorManager
+    private lateinit var locations: LocationManager
+    private var announcer: Announcer? = null
+
+    /** Vordergrunddienst läuft. Nur dann darf die App den Standort im Hintergrund nutzen. */
+    private var started = false
+    private var paused = false
+
+    /** Android hat den Start im Auto abgelehnt, dann hilft nur das Handy. */
+    private var carStartFailed = false
+
+    /** Lauf, der gerade im Auto-Player steht. Sonst zeigt er den Zustand. */
+    private var shownRun: SavedRun? = null
+
+    private val measurer = Measurer(splits = { Runs.splits }, onPhase = { onPhase(it) }, onRun = { result, recording -> onRun(result, recording) })
+    private val live = LiveTracker()
+    private var shownSince = 0L
+    private var carDrawn = 0L
+
+    private val handler = Handler(Looper.getMainLooper())
+    private val autoStop = AutoStop()
+    private val carLink by lazy {
+        CarLink(this) { linked ->
+            autoStop.linkChanged(linked, SystemClock.elapsedRealtime())
+            checkAutoStop()
+        }
+    }
+    private val autoStopTick = object : Runnable {
+        override fun run() {
+            if (!checkAutoStop() && started) handler.postDelayed(this, 10_000)
+        }
+    }
+
+    private val sensorListener = object : SensorEventListener {
+        override fun onSensorChanged(event: SensorEvent) {
+            val v = event.values
+            val sample = Imu(event.timestamp / 1e9, v[0].toDouble(), v[1].toDouble(), v[2].toDouble())
+            live.onImu(sample)
+            measurer.onImu(sample)
+        }
+
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+    }
+
+    private val locationListener = object : LocationListener {
+        override fun onLocationChanged(location: Location) {
+            // Manche Geräte lassen die Geschwindigkeit im Stand einfach weg.
+            if (!location.hasSpeed() && measurer.phase == Phase.RUNNING) return
+            val sigma = if (location.hasSpeedAccuracy()) location.speedAccuracyMetersPerSecond.toDouble() else 0.5
+            val fix = Fix(location.elapsedRealtimeNanos / 1e9, location.speed.toDouble(), sigma)
+            live.onFix(fix)
+            if (fix.speed > 2) autoStop.active(SystemClock.elapsedRealtime())
+            measurer.onFix(fix)
+            Runs.publish(measurer.phase, (location.speed * 3.6).roundToInt())
+            refreshCarLive()
+            checkAutoStop()
+        }
+
+        // Vor Android 11 müssen diese Methoden vorhanden sein.
+        @Deprecated("Deprecated in Java")
+        override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit
+        override fun onProviderEnabled(provider: String) = Unit
+        override fun onProviderDisabled(provider: String) = Unit
+    }
+
+    private var knownRuns = ""
+    private var knownSplits = ""
+    private val onRunsChange: () -> Unit = {
+        val splitsKey = "${Runs.main.key} ${Runs.splits}"
+        val runsKey = "${Runs.all.size} ${Runs.all.firstOrNull()?.time} $splitsKey"
+        if (runsKey != knownRuns) {
+            knownRuns = runsKey
+            notifyChildrenChanged(TAB_RUNS)
+        }
+        if (splitsKey != knownSplits) {
+            knownSplits = splitsKey
+            notifyChildrenChanged(TAB_SPLITS)
+            showInCar()
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        Runs.init(this)
+        Runs.addListener(onRunsChange)
+        sensors = getSystemService(SensorManager::class.java)
+        locations = getSystemService(LocationManager::class.java)
+        getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel(CHANNEL, getString(R.string.channel_measure), NotificationManager.IMPORTANCE_LOW)
+        )
+
+        session = MediaSession(this, "Nullhundert")
+        session.setCallback(object : MediaSession.Callback() {
+            override fun onPlay() = playFromCar()
+            override fun onPause() = pause()
+            override fun onStop() = pause()
+            override fun onPlayFromSearch(query: String?, extras: Bundle?) = playFromCar()
+
+            override fun onPlayFromMediaId(mediaId: String?, extras: Bundle?) {
+                if (mediaId == END_ID) {
+                    endFromCar()
+                    return
+                }
+                if (mediaId == LIVE_ID) Runs.carLive = true
+                if (mediaId == STATUS_ID) Runs.carLive = false
+                val split = Runs.splits.find { it.key == mediaId }
+                if (split != null) Runs.chooseMain(split)
+                val run = mediaId?.let { Runs.find(it) }
+                if (run != null) {
+                    show(run)
+                } else {
+                    playFromCar()
+                }
+            }
+        })
+        session.isActive = true
+        showInCar()
+        sessionToken = session.sessionToken
+    }
+
+    override fun onDestroy() {
+        stopMeasuring()
+        Runs.removeListener(onRunsChange)
+        session.release()
+        super.onDestroy()
+    }
+
+    // --- Starten und beenden ---
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            stopMeasuring()
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        try {
+            startForeground(NOTIFICATION_ID, buildNotification())
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "Vordergrunddienst abgelehnt", e)
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        carStartFailed = false
+        val fresh = !started
+        prepare()
+        // Nach einem Start im Auto läuft die Messung schon
+        if (fresh || paused) resume()
+        return START_NOT_STICKY
+    }
+
+    private fun prepare() {
+        if (started) return
+        started = true
+        paused = true
+        announcer = Announcer(this)
+        autoStop.begin(SystemClock.elapsedRealtime())
+        carLink.start()
+        handler.postDelayed(autoStopTick, 10_000)
+        notifyChildrenChanged(TAB_MEASURE)
+    }
+
+    private fun playFromCar() {
+        autoStop.active(SystemClock.elapsedRealtime())
+        if (!started) startFromCar()
+        resume()
+    }
+
+    /**
+     * Start ohne Handy. Braucht den Standort im Hintergrund.
+     * startForeground kommt zuerst: Lehnt Android ab, gibt es nur eine Ausnahme und keinen Absturz.
+     */
+    private fun startFromCar() {
+        if (!canStartInCar(this)) return
+        try {
+            startForeground(NOTIFICATION_ID, buildNotification())
+            startService(Intent(this, MeasureService::class.java).setAction(ACTION_START))
+            prepare()
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "Start im Auto abgelehnt", e)
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            carStartFailed = true
+        }
+    }
+
+    private fun endFromCar() {
+        stopMeasuring()
+        stopSelf()
+    }
+
+    private fun checkAutoStop(): Boolean {
+        if (!started) return false
+        val due = autoStop.isDue(SystemClock.elapsedRealtime(), Runs.idleMinutes, Runs.stopOnDisconnect)
+        if (due) endFromCar()
+        return due
+    }
+
+    private fun stopMeasuring() {
+        unregister()
+        measurer.stop()
+        announcer?.close()
+        announcer = null
+        val wasStarted = started
+        if (started) stopForeground(STOP_FOREGROUND_REMOVE)
+        started = false
+        carLink.stop()
+        handler.removeCallbacks(autoStopTick)
+        if (wasStarted) notifyChildrenChanged(TAB_MEASURE)
+        paused = false
+        Runs.live = null
+        shownRun = null
+        Runs.publish(Phase.OFF, null)
+        showInCar()
+    }
+
+    private fun resume() {
+        shownRun = null
+        if (started && paused) {
+            paused = false
+            if (!register()) {
+                stopMeasuring()
+                stopSelf()
+                return
+            }
+            live.reset()
+            Runs.live = live
+            measurer.begin()
+        }
+        showInCar()
+    }
+
+    private fun pause() {
+        if (started && !paused) {
+            paused = true
+            unregister()
+            measurer.stop()
+            Runs.live = null
+        }
+        showInCar()
+    }
+
+    private fun register(): Boolean {
+        val sensor = sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) ?: return false
+        return try {
+            locations.requestLocationUpdates(
+                LocationManager.GPS_PROVIDER, 0L, 0f, locationListener, Looper.getMainLooper()
+            )
+            sensors.registerListener(sensorListener, sensor, SAMPLE_MICROS)
+        } catch (e: RuntimeException) {
+            // Fehlende Berechtigung oder kein GPS im Gerät
+            Log.w(TAG, "Sensoren nicht verfügbar", e)
+            false
+        }
+    }
+
+    private fun unregister() {
+        sensors.unregisterListener(sensorListener)
+        locations.removeUpdates(locationListener)
+    }
+
+    // --- Ereignisse aus der Messung ---
+
+    private fun onPhase(phase: Phase) {
+        Runs.publish(phase, if (phase == Phase.OFF) null else Runs.speed)
+        // Das Ergebnis bleibt stehen, bis der nächste Lauf beginnt.
+        if (phase == Phase.RUNNING) shownRun = null
+        showInCar()
+    }
+
+    private fun onRun(result: RunResult, recording: Recording) {
+        val run = Runs.add(result, recording)
+        show(run)
+        if (Runs.voice) announcer?.announce(run)
+    }
+
+    // --- Anzeige im Auto ---
+
+    private fun show(run: SavedRun) {
+        shownRun = run
+        shownSince = SystemClock.elapsedRealtime()
+        showInCar()
+    }
+
+    /** Live-Bild höchstens einmal pro Sekunde. Ein Ergebnis bleibt vorher zehn Sekunden stehen. */
+    private fun refreshCarLive() {
+        if (!Runs.carLive || !started || paused) return
+        val now = SystemClock.elapsedRealtime()
+        if (shownRun != null && now - shownSince < 10_000) return
+        if (now - carDrawn < 900) return
+        shownRun = null
+        showInCar()
+    }
+
+    private fun showInCar() {
+        val run = shownRun
+        val snapshot = if (run == null && Runs.carLive && started && !paused) live.current() else null
+        carDrawn = SystemClock.elapsedRealtime()
+        val title: String
+        val detail: String
+        if (run != null) {
+            title = run.headlineText
+            detail = run.comparison(this) ?: when {
+                started && !paused && measurer.phase.canGo -> getString(R.string.car_ready_again)
+                else -> run.summary().ifEmpty { run.date() }
+            }
+        } else if (snapshot != null) {
+            title = "${snapshot.kmh.roundToInt()} km/h"
+            detail = if (snapshot.aligned) {
+                getString(
+                    R.string.car_live_detail, LivePainter.g(snapshot.forward), LivePainter.g(snapshot.right),
+                    measurer.phase.title(this)
+                )
+            } else {
+                getString(R.string.live_learning)
+            }
+        } else if (!started && !carStartFailed && canStartInCar(this)) {
+            title = getString(R.string.phase_off)
+            detail = getString(R.string.car_play_starts)
+        } else if (!started) {
+            title = getString(R.string.car_start_on_phone)
+            detail = getString(R.string.car_start_on_phone_detail)
+        } else if (paused) {
+            title = getString(R.string.car_paused)
+            detail = getString(R.string.car_paused_detail)
+        } else {
+            title = measurer.phase.title(this)
+            detail = measurer.phase.detail(this)
+        }
+        session.setMetadata(
+            MediaMetadata.Builder()
+                .putString(MediaMetadata.METADATA_KEY_MEDIA_ID, run?.id ?: STATUS_ID)
+                .putString(MediaMetadata.METADATA_KEY_TITLE, title)
+                .putString(MediaMetadata.METADATA_KEY_ARTIST, detail)
+                .putBitmap(
+                    MediaMetadata.METADATA_KEY_ALBUM_ART,
+                    when {
+                        run != null -> CurvePainter.cover(run, 320)
+                        snapshot != null -> LivePainter.car(snapshot, 320)
+                        else -> CurvePainter.status(measurer.phase.canGo, 320)
+                    }
+                )
+                .build()
+        )
+        val state = if (started && !paused) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED
+        session.setPlaybackState(
+            PlaybackState.Builder()
+                .setActions(
+                    PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or
+                        PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_STOP or
+                        PlaybackState.ACTION_PLAY_FROM_MEDIA_ID or PlaybackState.ACTION_PLAY_FROM_SEARCH
+                )
+                .setState(
+                    state, PlaybackState.PLAYBACK_POSITION_UNKNOWN,
+                    if (state == PlaybackState.STATE_PLAYING) 1f else 0f, SystemClock.elapsedRealtime()
+                )
+                .build()
+        )
+    }
+
+    override fun onGetRoot(clientPackageName: String, clientUid: Int, rootHints: Bundle?): BrowserRoot =
+        BrowserRoot(ROOT, null)
+
+    override fun onLoadChildren(parentId: String, result: Result<MutableList<MediaItem>>) {
+        val items = when (parentId) {
+            ROOT -> mutableListOf(
+                tab(TAB_MEASURE, R.string.car_tab_measure, "ic_measure"),
+                tab(TAB_SPLITS, R.string.car_tab_splits, "ic_splits"),
+                tab(TAB_RUNS, R.string.car_tab_runs, "ic_runs")
+            )
+            TAB_MEASURE -> mutableListOf(
+                MediaItem(
+                    MediaDescription.Builder()
+                        .setMediaId(STATUS_ID)
+                        .setTitle(getString(R.string.car_tab_measure))
+                        .setSubtitle(getString(R.string.phase_ready_detail))
+                        .setIconBitmap(CurvePainter.status(true, 128))
+                        .build(),
+                    MediaItem.FLAG_PLAYABLE
+                ),
+                MediaItem(
+                    MediaDescription.Builder()
+                        .setMediaId(LIVE_ID)
+                        .setTitle(getString(R.string.car_live))
+                        .setSubtitle(getString(R.string.car_live_subtitle))
+                        .setIconBitmap(LivePainter.car(Live(88.0, true, 0.4, 0.5, 0.0, 0.0, 0.0), 128))
+                        .build(),
+                    MediaItem.FLAG_PLAYABLE
+                )
+            ).apply {
+                if (started) add(
+                    MediaItem(
+                        MediaDescription.Builder()
+                            .setMediaId(END_ID)
+                            .setTitle(getString(R.string.stop))
+                            .setSubtitle(getString(R.string.car_end_detail))
+                            .setIconBitmap(CurvePainter.status(false, 128))
+                            .build(),
+                        MediaItem.FLAG_PLAYABLE
+                    )
+                )
+            }
+            TAB_SPLITS -> Runs.splits.mapTo(mutableListOf()) { split ->
+                MediaItem(
+                    MediaDescription.Builder()
+                        .setMediaId(split.key)
+                        .setTitle("${split.label} km/h")
+                        .setSubtitle(if (split == Runs.main) getString(R.string.main_split) else "")
+                        .setIconBitmap(CurvePainter.status(split == Runs.main, 128))
+                        .build(),
+                    MediaItem.FLAG_PLAYABLE
+                )
+            }
+            TAB_RUNS -> Runs.all.take(12).mapTo(mutableListOf()) { run ->
+                MediaItem(
+                    MediaDescription.Builder()
+                        .setMediaId(run.id)
+                        .setTitle(run.headlineText)
+                        .setSubtitle(run.date())
+                        .setIconBitmap(CurvePainter.status(false, 128))
+                        .build(),
+                    MediaItem.FLAG_PLAYABLE
+                )
+            }
+            else -> mutableListOf()
+        }
+        result.sendResult(items)
+    }
+
+    private fun tab(id: String, titleRes: Int, icon: String) = MediaItem(
+        MediaDescription.Builder()
+            .setMediaId(id)
+            .setTitle(getString(titleRes))
+            .setIconUri(Uri.parse("android.resource://$packageName/drawable/$icon"))
+            .build(),
+        MediaItem.FLAG_BROWSABLE
+    )
+
+    private fun buildNotification(): Notification {
+        val open = PendingIntent.getActivity(
+            this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
+        )
+        return Notification.Builder(this, CHANNEL)
+            .setSmallIcon(R.drawable.ic_measure)
+            .setContentTitle(getString(R.string.phase_running))
+            .setContentText(getString(R.string.app_name))
+            .setContentIntent(open)
+            .build()
+    }
+
+    companion object {
+        private const val TAG = "Nullhundert"
+        private const val ACTION_START = "de.nullhundert.app.START"
+        private const val ACTION_STOP = "de.nullhundert.app.STOP"
+        private const val ROOT = "root"
+        private const val TAB_MEASURE = "measure"
+        private const val TAB_SPLITS = "splits"
+        private const val TAB_RUNS = "runs"
+        private const val STATUS_ID = "status"
+        private const val LIVE_ID = "live"
+        private const val END_ID = "end"
+        private const val CHANNEL = "measure"
+        private const val NOTIFICATION_ID = 1
+        private const val SAMPLE_MICROS = 10_000
+
+        /** Vor Android 10 gab es keine eigene Berechtigung für den Hintergrund. */
+        fun canStartInCar(context: Context): Boolean {
+            fun granted(name: String) = context.checkSelfPermission(name) == PackageManager.PERMISSION_GRANTED
+            return granted(Manifest.permission.ACCESS_FINE_LOCATION) &&
+                (Build.VERSION.SDK_INT < 29 || granted(BACKGROUND_LOCATION))
+        }
+
+        const val BACKGROUND_LOCATION = "android.permission.ACCESS_BACKGROUND_LOCATION"
+
+        fun start(context: Context) {
+            context.startForegroundService(Intent(context, MeasureService::class.java).setAction(ACTION_START))
+        }
+
+        fun stop(context: Context) {
+            context.startService(Intent(context, MeasureService::class.java).setAction(ACTION_STOP))
+        }
+    }
+}

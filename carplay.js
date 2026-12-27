@@ -40,7 +40,7 @@ const Anzeige = (props) => {
   return {
     banner: block(28),
     bannerSmall: block(24),
-    compactLeading: <Text modifiers={[font({ size: 13 }), foregroundStyle(soft)]}>0–100</Text>,
+    compactLeading: <Text modifiers={[font({ size: 13 }), foregroundStyle(soft)]}>{props.label}</Text>,
     compactTrailing: short,
     minimal: short,
     expandedCenter: title(26),

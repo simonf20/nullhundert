@@ -1,1 +1,33 @@
-# nullhundert
+# Nullhundert
+
+Misst Beschleunigungen und Bremswege mit Sensor und GPS, mit Anzeige im Auto.
+Nur dort testen, wo es erlaubt und die Strecke frei ist.
+
+| | iPhone | Android |
+|---|---|---|
+| Ordner | Hauptordner | `android-app/` |
+| Technik | Expo, JavaScript | Kotlin |
+| Im Auto | CarPlay, Live-Aktivität ab iOS 26 | Android Auto |
+| Version steht in | `app.json`, `package.json` | `android-app/app/build.gradle.kts` |
+
+## Versionen
+
+- **1.3**.x: Die ersten beiden Zahlen sind auf beiden Plattformen gleich und stehen für den Funktionsstand.
+- 1.3.**x**: Fehlerbehebungen, darf je Plattform abweichen.
+- Build-Nummern laufen getrennt: `versionCode` bei Android, automatisch durch Expo beim iPhone.
+- Jede Änderung kommt in `CHANGELOG.md`.
+
+## Messlogik
+
+Beide Apps rechnen gleich. Wer hier etwas ändert, ändert es auf beiden Seiten:
+
+| iPhone | Android |
+|---|---|
+| `messung.js` | `Measurer.kt`, `RunAnalyzer.kt` |
+| `live.js` | `LiveTracker.kt` |
+| `laeufe.js`, `export.js` | `Runs.kt`, `CsvExport.kt` |
+
+## iPhone bauen
+
+Jeder Push auf `main` baut über `.eas/workflows/testflight.yml` und lädt zu TestFlight hoch.
+Änderungen nur in `android-app/` oder an `.md`-Dateien lösen keinen Build aus.

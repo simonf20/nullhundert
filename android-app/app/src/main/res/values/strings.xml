@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Nullhundert</string>
+
+    <string name="phase_off">Messung ist aus</string>
+    <string name="phase_off_detail">Handy fest einlegen, dann starten</string>
+    <string name="phase_no_gps">Warte auf GPS</string>
+    <string name="phase_no_gps_detail">Freie Sicht zum Himmel hilft</string>
+    <string name="phase_wait_stop">Anhalten</string>
+    <string name="phase_wait_stop_detail">Zeiten ab 0 beginnen im Stillstand</string>
+    <string name="phase_rolling_detail">Etwas unter %1$d km/h beginnen, dann Gas geben</string>
+    <string name="phase_braking_detail">Schneller als %1$d km/h fahren, dann bremsen</string>
+    <string name="phase_settling">Kurz stehen bleiben</string>
+    <string name="phase_settling_detail">Der Sensor stellt sich ein</string>
+    <string name="phase_ready">Bereit</string>
+    <string name="phase_ready_detail">Losfahren startet die Messung</string>
+    <string name="phase_running">Messung läuft</string>
+    <string name="phase_running_detail">Endet, sobald du vom Gas gehst</string>
+
+    <string name="start">Messung starten</string>
+    <string name="stop">Messung beenden</string>
+    <string name="voice">Zeiten ansagen</string>
+    <string name="delete">Diesen Lauf löschen</string>
+    <string name="delete_question">Diesen Lauf löschen?</string>
+    <string name="delete_yes">Löschen</string>
+    <string name="cancel">Abbrechen</string>
+    <string name="runs">Läufe</string>
+    <string name="ranges">Abschnitte</string>
+    <string name="ranges_hint">Der Hauptwert steht groß auf dem Display und wird angesagt.</string>
+    <string name="main_split">Hauptwert</string>
+    <string name="range_add">Eigenen Abschnitt anlegen</string>
+    <string name="range_title">Eigener Abschnitt</string>
+    <string name="range_from">Start (km/h)</string>
+    <string name="range_to">Ziel (km/h)</string>
+    <string name="range_save">Anlegen</string>
+    <string name="range_remove">%1$s entfernen</string>
+    <string name="range_brake_hint">Ist das Ziel kleiner als der Start, misst die App den Bremsweg.</string>
+    <string name="range_error">Start und Ziel müssen mindestens %1$d km/h auseinanderliegen und dürfen höchstens %2$d km/h betragen.</string>
+    <string name="no_runs">Nach dem ersten Lauf steht hier deine Zeit.</string>
+    <string name="safety">Nur dort testen, wo es erlaubt und die Strecke frei ist.</string>
+    <string name="permission_needed">Ohne genauen Standort kann die App nicht messen. Du kannst ihn in den App-Einstellungen erlauben.</string>
+    <string name="curve_description">Geschwindigkeitsverlauf, Spitze %1$d km/h</string>
+
+    <string name="car_tab_measure">Messen</string>
+    <string name="car_tab_splits">Abschnitte</string>
+    <string name="car_tab_runs">Läufe</string>
+    <string name="car_start_on_phone">Am Handy starten</string>
+    <string name="car_start_on_phone_detail">Öffne Nullhundert und tippe auf „Messung starten“</string>
+    <string name="car_paused">Messung pausiert</string>
+    <string name="car_paused_detail">Play setzt sie fort</string>
+    <string name="car_ready_again">Bereit für den nächsten Lauf</string>
+    <string name="channel_measure">Messung</string>
+
+    <string name="automation">Starten und beenden</string>
+    <string name="car_start_on">Du kannst die Messung direkt im Auto starten.</string>
+    <string name="car_start_off">Bisher startest du die Messung vor jeder Fahrt am Handy.</string>
+    <string name="car_start_button">Start im Auto erlauben</string>
+    <string name="car_start_title">Start im Auto erlauben</string>
+    <string name="car_start_explain">Damit die Messung ohne Handy starten kann, braucht die App den Standort auch im Hintergrund. Wähle gleich „Immer zulassen“ und lass den genauen Standort an. Genutzt wird er nur während einer Messung, und er bleibt auf deinem Handy.</string>
+    <string name="car_start_denied">Ohne „Immer zulassen“ startest du weiter am Handy. Ändern kannst du das in den App-Einstellungen unter Standort.</string>
+    <string name="next">Weiter</string>
+    <string name="stop_on_disconnect">Beim Trennen von Android Auto beenden</string>
+    <string name="idle_title">Nach Stillstand beenden</string>
+    <string name="idle_minutes">%1$d Minuten</string>
+    <string name="idle_never">Nie</string>
+    <string name="car_play_starts">Play startet sie</string>
+    <string name="car_end_detail">GPS und Sensor ausschalten</string>
+
+    <string name="new_best">Neuer Bestwert, %1$s besser</string>
+    <string name="behind_best">%1$s hinter deinem Bestwert</string>
+    <string name="export">Als CSV speichern</string>
+    <string name="export_done">CSV gespeichert</string>
+    <string name="export_failed">Die Datei ließ sich nicht speichern. Versuche einen anderen Ort.</string>
+    <string name="live_learning">Einmal geradeaus beschleunigen, dann erscheinen die G-Kräfte</string>
+    <string name="live_learning_short">G folgt gleich</string>
+    <string name="live_peaks">Spitze: Gas %1$s g, Bremse %2$s g, Kurve %3$s g</string>
+    <string name="live_reset">Spitzenwerte zurücksetzen</string>
+    <string name="live_description">Tempo und G-Kräfte</string>
+    <string name="car_live">Live-Anzeige</string>
+    <string name="car_live_subtitle">Tempo und G-Kräfte</string>
+    <string name="car_live_detail">Längs %1$s g, quer %2$s g · %3$s</string>
+</resources>
