@@ -1,7 +1,6 @@
 package de.nullhundert.app
 
 import android.content.Context
-import java.util.Locale
 import kotlin.math.abs
 
 /** Während der Fahrt ist die App bereit, wenn der Hauptwert nicht im Stand beginnt. */
@@ -23,9 +22,9 @@ fun Phase.detail(context: Context): String =
 fun SavedRun.comparison(context: Context): String? {
     val gap = gap() ?: return null
     val amount = if (headline.brakes) {
-        String.format(Locale.GERMANY, "%.1f m", abs(gap))
+        String.format(Language.locale, "%.1f m", abs(gap))
     } else {
-        String.format(Locale.GERMANY, "%.2f s", abs(gap))
+        String.format(Language.locale, "%.2f s", abs(gap))
     }
     return context.getString(if (gap < 0) R.string.new_best else R.string.behind_best, amount)
 }

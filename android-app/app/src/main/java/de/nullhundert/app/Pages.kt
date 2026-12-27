@@ -56,7 +56,6 @@ import androidx.compose.ui.unit.sp
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
-import java.util.Locale
 import kotlinx.coroutines.delay
 
 /** Alles, was die Seiten zeigen. Bei jeder Änderung in Runs neu gelesen. */
@@ -69,6 +68,7 @@ class UiState(
     val stopOnDisconnect: Boolean,
     val idleMinutes: Int,
     val wallpaper: Boolean,
+    val language: String,
     val carStart: Boolean
 )
 
@@ -78,7 +78,7 @@ private val TileShape = RoundedCornerShape(20.dp)
 
 private fun TextStyle.digits() = copy(fontFeatureSettings = "tnum")
 
-private fun format(pattern: String, time: Long): String = SimpleDateFormat(pattern, Locale.GERMANY).format(Date(time))
+private fun format(pattern: String, time: Long): String = SimpleDateFormat(pattern, Language.locale).format(Date(time))
 
 @Composable
 private fun Page(padding: PaddingValues, bottom: Int = 24, content: @Composable ColumnScope.() -> Unit) {
@@ -290,7 +290,7 @@ private fun dayName(time: Long): String {
     return when (format("yyyyMMdd", time)) {
         format("yyyyMMdd", System.currentTimeMillis()) -> stringResource(R.string.today)
         format("yyyyMMdd", yesterday) -> stringResource(R.string.yesterday)
-        else -> format("EE, dd.MM.yyyy", time)
+        else -> format(if (Language.locale.language == "de") "EE, dd.MM.yyyy" else "EEE, d MMM yyyy", time)
     }
 }
 
@@ -311,7 +311,7 @@ fun RunPage(run: SavedRun, padding: PaddingValues) = Page(padding) {
                 colors = listColors(),
                 // Zwei Standardabweichungen: Der wahre Wert liegt meist in diesem Bereich.
                 supportingContent = if (timing.sigma.isNaN()) null else {
-                    { Text(String.format(Locale.GERMANY, "±%.2f s", timing.sigma * 2)) }
+                    { Text(String.format(Language.locale, "±%.2f s", timing.sigma * 2)) }
                 },
                 trailingContent = {
                     Text(
@@ -335,11 +335,31 @@ private fun SwitchItem(text: String, detail: String?, checked: Boolean, index: I
         trailingContent = { Switch(checked, null) }
     ) { Text(text) }
 
+/** Verbundene Knöpfe, von denen genau einer gewählt ist. */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun <T> Choice(items: List<T>, chosen: T, onChoose: (T) -> Unit, label: @Composable (T) -> String) =
+    Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+        items.forEachIndexed { i, item ->
+            ToggleButton(
+                checked = item == chosen, onCheckedChange = { onChoose(item) },
+                modifier = Modifier.weight(1f).height(48.dp),
+                shapes = when (i) {
+                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                    items.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                },
+                contentPadding = PaddingValues(0.dp)
+            ) { Text(label(item), maxLines = 1) }
+        }
+    }
+
 class SettingsActions(
     val voice: (Boolean) -> Unit,
     val stopOnDisconnect: (Boolean) -> Unit,
     val idleMinutes: (Int) -> Unit,
     val wallpaper: (Boolean) -> Unit,
+    val language: (String) -> Unit,
     val carStart: () -> Unit,
     val newSplit: () -> Unit
 )
@@ -390,20 +410,19 @@ fun SettingsPage(state: UiState, padding: PaddingValues, actions: SettingsAction
     if (state.carStart) Soft(stringResource(R.string.car_start_on), Modifier.padding(horizontal = 4.dp))
 
     Heading(stringResource(R.string.idle_heading))
-    Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-        IDLE_CHOICES.forEachIndexed { i, minutes ->
-            ToggleButton(
-                checked = minutes == state.idleMinutes, onCheckedChange = { actions.idleMinutes(minutes) },
-                modifier = Modifier.weight(1f).height(48.dp),
-                shapes = when (i) {
-                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                    IDLE_CHOICES.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                },
-                contentPadding = PaddingValues(0.dp)
-            ) { Text(if (minutes == 0) stringResource(R.string.idle_never) else "$minutes", maxLines = 1) }
+    Choice(IDLE_CHOICES, state.idleMinutes, actions.idleMinutes) {
+        if (it == 0) stringResource(R.string.idle_never) else "$it"
+    }
+
+    Heading(stringResource(R.string.language))
+    Choice(Language.CHOICES, state.language, actions.language) {
+        when (it) {
+            "de" -> "Deutsch"
+            "en" -> "English"
+            else -> stringResource(R.string.language_auto)
         }
     }
+    Soft(stringResource(R.string.language_hint), Modifier.padding(horizontal = 4.dp))
 
     if (canUseWallpaperColors) {
         Heading(stringResource(R.string.look))

@@ -2,6 +2,7 @@ package de.nullhundert.app
 
 import android.Manifest
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -91,6 +92,8 @@ class MainActivity : ComponentActivity() {
     private val hasLocation
         get() = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(Language.wrap(base))
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Runs.init(this)
@@ -120,7 +123,7 @@ class MainActivity : ComponentActivity() {
     private fun refresh() {
         state = UiState(
             Runs.phase, Runs.all, Runs.splits, Runs.main, Runs.voice, Runs.stopOnDisconnect, Runs.idleMinutes,
-            Runs.wallpaper, MeasureService.canStartInCar(this)
+            Runs.wallpaper, Runs.language, MeasureService.canStartInCar(this)
         )
         if (Runs.phase == Phase.OFF) {
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -132,6 +135,14 @@ class MainActivity : ComponentActivity() {
     private fun change(action: () -> Unit) {
         action()
         refresh()
+    }
+
+    private fun chooseLanguage(choice: String) {
+        if (choice == Runs.language) return
+        Runs.language = choice
+        Language.wrap(applicationContext)
+        Runs.languageChanged()
+        recreate()
     }
 
     private fun toast(text: Int) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
@@ -250,6 +261,7 @@ class MainActivity : ComponentActivity() {
                                 stopOnDisconnect = { on -> change { Runs.stopOnDisconnect = on } },
                                 idleMinutes = { minutes -> change { Runs.idleMinutes = minutes } },
                                 wallpaper = { on -> change { Runs.wallpaper = on } },
+                                language = ::chooseLanguage,
                                 carStart = { dialog = "car" },
                                 newSplit = { dialog = "split" }
                             )

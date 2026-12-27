@@ -2,6 +2,12 @@
 
 ## 1.5
 
+### Android 1.5.0
+
+- Sprache wählbar: Automatisch, Deutsch oder Englisch, auch für Ansage und Android Auto
+- Oberfläche mit Material 3 Expressive, auf Wunsch in den Farben des Hintergrundbilds
+- Gebaut für Android 17
+
 ### iPhone 1.5.0
 
 - Sprache wählbar: Automatisch, Deutsch oder Englisch, auch für Ansage und CarPlay

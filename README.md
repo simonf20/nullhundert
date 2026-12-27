@@ -31,11 +31,16 @@ Beide Apps rechnen gleich. Wer hier etwas ändert, ändert es auf beiden Seiten:
 
 | iPhone | Android |
 |---|---|
-| `App.js`, `seiten.js`, `rahmen.ios.js` | `MainActivity.kt`, `res/layout/` |
-| `anzeige.js` (Farben, Kurve, G-Kreis) | `res/values*/colors.xml`, `CurvePainter.kt`, `LivePainter.kt` |
+| `App.js`, `seiten.js`, `rahmen.ios.js` | `MainActivity.kt`, `Pages.kt` |
+| `anzeige.js` (Farben, Kurve, G-Kreis) | `Theme.kt`, `CurvePainter.kt`, `LivePainter.kt` |
 | `carplay.js` | `MeasureService.kt` |
 
 Texte der iPhone-App: im Code deutsch, englisch in `sprache.js`, Abfragen von iOS in `sprachen/`.
+Texte der Android-App: englisch in `res/values/strings.xml`, deutsch in `res/values-de/strings.xml`.
+
+## Android bauen
+
+Jede Änderung in `android-app/` baut auf GitHub eine APK, zu finden unter **Actions** beim jeweiligen Lauf.
 
 ## iPhone bauen
 

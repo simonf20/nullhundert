@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
-import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.min
@@ -23,7 +22,7 @@ object LivePainter {
         if (face != null) typeface = face
     }
 
-    fun g(value: Double): String = String.format(Locale.GERMANY, "%.2f", abs(value))
+    fun g(value: Double): String = String.format(Language.locale, "%.2f", abs(value))
 
     /** Handy: Tempo links, Kreis rechts. */
     fun phone(canvas: Canvas, live: Live, width: Float, height: Float, unit: Float, hint: String, colors: Palette) {

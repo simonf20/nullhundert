@@ -6,10 +6,9 @@ import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
-import java.util.Locale
 
 /** Spricht das Ergebnis, damit niemand aufs Display schauen muss. Musik wird dabei nur leiser. */
-class Announcer(context: Context) {
+class Announcer(private val context: Context) {
 
     private val attributes = AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
@@ -25,7 +24,6 @@ class Announcer(context: Context) {
 
     private fun onInit(status: Int) {
         if (status != TextToSpeech.SUCCESS) return
-        speech.setLanguage(Locale.GERMANY)
         speech.setAudioAttributes(attributes)
         speech.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(id: String?) = Unit
@@ -45,9 +43,12 @@ class Announcer(context: Context) {
         if (!ready) return
         audio.requestAudioFocus(focus)
         val split = run.headline
+        val result = context.getString(
+            if (split.brakes) R.string.say_meters else R.string.say_seconds, split.from, split.to, run.headlineValue
+        )
+        speech.setLanguage(Language.locale)
         speech.speak(
-            "${split.from} auf ${split.to} in ${run.headlineValue} ${if (split.brakes) "Metern" else "Sekunden"}" +
-                if ((run.gap() ?: 0.0) < 0) ". Neuer Bestwert." else "",
+            if ((run.gap() ?: 0.0) < 0) "$result. ${context.getString(R.string.say_best)}" else result,
             TextToSpeech.QUEUE_FLUSH, null, run.id
         )
     }

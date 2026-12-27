@@ -7,6 +7,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.res.Resources
 import android.content.pm.PackageManager
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -28,6 +29,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.service.media.MediaBrowserService
 import android.util.Log
+import java.util.Locale
 import kotlin.math.roundToInt
 
 /** Misst im Hintergrund und liefert Android Auto Listen, Zustand und Ergebnis. */
@@ -101,6 +103,7 @@ class MeasureService : MediaBrowserService() {
 
     private var knownRuns = ""
     private var knownSplits = ""
+    private var knownLanguage: Locale? = null
     private val onRunsChange: () -> Unit = {
         val splitsKey = "${Runs.main.key} ${Runs.splits}"
         val runsKey = "${Runs.all.size} ${Runs.all.firstOrNull()?.time} $splitsKey"
@@ -113,17 +116,28 @@ class MeasureService : MediaBrowserService() {
             notifyChildrenChanged(TAB_SPLITS)
             showInCar()
         }
+        if (Language.locale != knownLanguage) {
+            knownLanguage = Language.locale
+            createChannel()
+            for (list in listOf(ROOT, TAB_MEASURE, TAB_SPLITS, TAB_RUNS)) notifyChildrenChanged(list)
+            showInCar()
+            if (started) {
+                getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification())
+            }
+        }
     }
+
+    /** Alle Texte dieses Dienstes in der gewählten Sprache. */
+    override fun getResources(): Resources = Language.resources(baseContext)
 
     override fun onCreate() {
         super.onCreate()
         Runs.init(this)
+        knownLanguage = Language.locale
         Runs.addListener(onRunsChange)
         sensors = getSystemService(SensorManager::class.java)
         locations = getSystemService(LocationManager::class.java)
-        getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL, getString(R.string.channel_measure), NotificationManager.IMPORTANCE_LOW)
-        )
+        createChannel()
 
         session = MediaSession(this, "Nullhundert")
         session.setCallback(object : MediaSession.Callback() {
@@ -153,6 +167,11 @@ class MeasureService : MediaBrowserService() {
         showInCar()
         sessionToken = session.sessionToken
     }
+
+    /** Ein zweiter Aufruf ändert nur den Namen. */
+    private fun createChannel() = getSystemService(NotificationManager::class.java).createNotificationChannel(
+        NotificationChannel(CHANNEL, getString(R.string.channel_measure), NotificationManager.IMPORTANCE_LOW)
+    )
 
     override fun onDestroy() {
         stopMeasuring()
