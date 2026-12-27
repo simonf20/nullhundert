@@ -21,7 +21,7 @@ export function Rahmen({ pages, sheets, colors, onReady }) {
   return (
     <View style={{ flex: 1, backgroundColor: colors.ground }}>
       <View style={styles.head}>
-        <Text style={{ color: colors.ink, fontSize: 34, fontWeight: '700' }}>{page.title}</Text>
+        <Text style={{ color: colors.ink, fontSize: 17, fontWeight: '600' }}>{page.title}</Text>
         {menu && (
           <Button
             label={menu.label}

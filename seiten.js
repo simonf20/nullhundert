@@ -13,7 +13,7 @@ const MIN_SPAN = 10;
 const MAX_SPEED = 350;
 const IDLE_CHOICES = [2, 5, 10, 20, 30, 0]; // Minuten, 0 = nie
 
-/** Die ScrollView muss ganz außen stehen, damit iOS den Titel beim Scrollen verkleinert. */
+/** Die ScrollView muss ganz außen stehen, damit iOS die Ränder für Titel und Reiter selbst setzt. */
 function Page({ children, bottom = 20, ...rest }) {
   return (
     <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[styles.page, { paddingBottom: bottom }]} {...rest}>
