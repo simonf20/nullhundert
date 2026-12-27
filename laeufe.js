@@ -1,8 +1,9 @@
 // Auswertung und Texte zu gespeicherten Läufen, gleich wie Runs.kt und CsvExport.kt in der Android-App.
 // cfg = { splits, main }: gewünschte Abschnitte und Hauptwert.
 import { CURVE_STEP, makeSplit } from './messung';
+import { decimal, longDate, shortDate, t as text } from './sprache';
 
-export const sec = (v) => v.toFixed(2).replace('.', ',');
+export const sec = (v) => decimal(v, 2);
 const pad = (n) => String(n).padStart(2, '0');
 export const parseSplit = (key) => makeSplit(...key.split('-').map(Number));
 const splitsOf = (run) => Object.keys(run.timings).map(parseSplit);
@@ -43,7 +44,7 @@ function fromCurve(run, split) {
 
 const timingOf = (run, split) => run.timings[split.key] ?? fromCurve(run, split);
 const measure = (split, t) => (split.brakes ? t.meters : t.seconds);
-const valueText = (split, t) => (split.brakes ? t.meters.toFixed(1).replace('.', ',') : sec(t.seconds));
+const valueText = (split, t) => (split.brakes ? decimal(t.meters, 1) : sec(t.seconds));
 
 /** Der Hauptwert, wenn der Lauf ihn enthält, sonst 0–100, sonst der größte gemessene Abschnitt. */
 export function headline(run, cfg) {
@@ -55,7 +56,7 @@ export function headline(run, cfg) {
 export const headlineValue = (run, cfg) => valueText(headline(run, cfg), timingOf(run, headline(run, cfg)));
 export const headlineUnit = (run, cfg) => (headline(run, cfg).brakes ? 'm' : 's');
 export const headlineText = (run, cfg) =>
-  `${headline(run, cfg).label} in ${headlineValue(run, cfg)} ${headlineUnit(run, cfg)}`;
+  text('{x} in {y}', { x: headline(run, cfg).label, y: `${headlineValue(run, cfg)} ${headlineUnit(run, cfg)}` });
 
 /** Alle aktuellen Abschnitte, die dieser Lauf enthält, als [split, timing]. */
 export function timings(run, cfg) {
@@ -90,8 +91,8 @@ export function comparison(run, runs, cfg) {
   const g = gap(run, runs, cfg);
   if (g === null) return null;
   const amount = headline(run, cfg).brakes
-    ? `${Math.abs(g).toFixed(1).replace('.', ',')} m` : `${sec(Math.abs(g))} s`;
-  return g < 0 ? `Neuer Bestwert, ${amount} besser` : `${amount} hinter deinem Bestwert`;
+    ? `${decimal(Math.abs(g), 1)} m` : `${sec(Math.abs(g))} s`;
+  return g < 0 ? text('Neuer Bestwert, {x} besser', { x: amount }) : text('{x} hinter deinem Bestwert', { x: amount });
 }
 
 export function summary(run, cfg) {
@@ -105,8 +106,9 @@ export function summary(run, cfg) {
 
 export function spoken(run, runs, cfg) {
   const s = headline(run, cfg);
-  const news = (gap(run, runs, cfg) ?? 0) < 0 ? '. Neuer Bestwert.' : '';
-  return `${s.from} auf ${s.to} in ${headlineValue(run, cfg)} ${s.brakes ? 'Metern' : 'Sekunden'}${news}`;
+  const news = (gap(run, runs, cfg) ?? 0) < 0 ? `. ${text('Neuer Bestwert.')}` : '';
+  const values = { x: s.from, y: s.to, z: headlineValue(run, cfg) };
+  return text(s.brakes ? '{x} auf {y} in {z} Metern' : '{x} auf {y} in {z} Sekunden', values) + news;
 }
 
 /** Bester Wert je Abschnitt als [split, timing]. */
@@ -125,8 +127,7 @@ export function byDay(runs, now = new Date()) {
   for (const run of runs) {
     const d = new Date(run.time);
     const ago = Math.round((start(now) - start(d)) / 86400000);
-    const name = ago === 0 ? 'Heute' : ago === 1 ? 'Gestern'
-      : `${['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][d.getDay()]}, ${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`;
+    const name = ago === 0 ? text('Heute') : ago === 1 ? text('Gestern') : longDate(d);
     days.set(name, [...(days.get(name) ?? []), run]);
   }
   return [...days];
@@ -156,9 +157,8 @@ export function curveMarks(run, runs, cfg) {
 }
 
 export function date(run) {
-  const d = new Date(run.time);
-  const text = `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${pad(d.getFullYear() % 100)}, ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  return run.demo ? `Demo, ${text}` : text;
+  const full = `${shortDate(new Date(run.time))}, ${clock(run)}`;
+  return run.demo ? `${text('Demo')}, ${full}` : full;
 }
 
 export function fileName(run) {

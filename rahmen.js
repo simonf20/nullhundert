@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Icon, useTheme } from './anzeige';
+import { t } from './sprache';
 
 function Button({ label, onPress }) {
   const { C } = useTheme();
@@ -21,7 +22,7 @@ export function Rahmen({ pages, sheets, colors, onReady }) {
   return (
     <View style={{ flex: 1, backgroundColor: colors.ground }}>
       <View style={styles.head}>
-        <Text style={{ color: colors.ink, fontSize: 34, fontWeight: '700' }}>{page.title}</Text>
+        <Text style={{ color: colors.ink, fontSize: 17, fontWeight: '600' }}>{page.title}</Text>
         {menu && (
           <Button
             label={menu.label}
@@ -46,7 +47,7 @@ export function Rahmen({ pages, sheets, colors, onReady }) {
         <Modal key={key} visible animationType="slide" onRequestClose={onClose}>
           <View style={{ flex: 1, backgroundColor: colors.ground }}>
             <View style={styles.head}>
-              <Button label="Schließen" onPress={onClose} />
+              <Button label={t('Schließen')} onPress={onClose} />
               <Text style={s.strong}>{title}</Text>
               <Button label={action.label} onPress={action.onPress} />
             </View>

@@ -5,6 +5,7 @@ import * as Location from 'expo-location';
 import { Accelerometer } from 'expo-sensors';
 import * as Speech from 'expo-speech';
 import * as TaskManager from 'expo-task-manager';
+import { voiceLanguage } from './sprache';
 
 const TASK = 'nullhundert-gps';
 const G = 9.80665;
@@ -92,5 +93,5 @@ export async function announce(text) {
   } catch (e) {
     console.warn('Tonausgabe nicht umgestellt', e); // trotzdem versuchen
   }
-  Speech.speak(text, { language: 'de-DE', onDone: release, onStopped: release, onError: release });
+  Speech.speak(text, { language: voiceLanguage(), onDone: release, onStopped: release, onError: release });
 }

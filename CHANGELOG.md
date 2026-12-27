@@ -1,6 +1,19 @@
 # Änderungen
 
+## 1.5
+
+### iPhone 1.5.0
+
+- Sprache wählbar: Automatisch, Deutsch oder Englisch, auch für Ansage und CarPlay
+- Enthält die Designkorrekturen aus 1.4.1
+
 ## 1.4
+
+### iPhone 1.4.1
+
+- Kompakter Titel oben, von Anfang an sichtbar, ohne leeren Platz
+- Obere Leiste in der Farbe des Hintergrunds
+- Dunkel: grauer Hintergrund mit schwarzen Karten
 
 ### iPhone 1.4.0 und Android 1.4.0
 

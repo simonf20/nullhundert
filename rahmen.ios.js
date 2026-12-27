@@ -1,8 +1,9 @@
 // Rahmen der App aus Bausteinen von iOS selbst: Reiterleiste, Titelleisten, Knöpfe, Menü und Blätter.
 // So sieht er immer aus wie im installierten System, ab iOS 26 aus Glas.
 import { useRef, useState } from 'react';
-import { Platform, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { ScreenStack, ScreenStackItem, Tabs } from 'react-native-screens';
+import { t } from './sprache';
 
 const SYMBOLS = {
   measure: ['speedometer', 'speedometer'],
@@ -10,14 +11,17 @@ const SYMBOLS = {
   settings: ['gearshape', 'gearshape.fill'],
 };
 const symbol = (name) => ({ type: 'sfSymbol', name });
-// Der Inhalt läuft unter der Titelleiste durch. Vor iOS 26 braucht sie dafür einen eigenen Hintergrund.
-const HEADER = { translucent: true, blurEffect: parseInt(Platform.Version, 10) < 26 ? 'systemChromeMaterial' : undefined };
+// Kompakter Titel, der immer zu sehen ist, auf dem gleichen Hintergrund wie die Seite.
+// Ohne eigene Farbe malt iOS die Leiste reinweiß oder reinschwarz mit einer Trennlinie.
+const header = (colors, title) => ({
+  title, titleColor: colors.ink, backgroundColor: colors.ground, hideShadow: true, translucent: true,
+});
 
-function Item({ id, colors, header, children, ...rest }) {
+function Item({ id, colors, config, children, ...rest }) {
   return (
     <ScreenStackItem
       screenId={id} activityState={2} style={StyleSheet.absoluteFill} contentStyle={{ backgroundColor: colors.ground }}
-      headerConfig={header} {...rest}>
+      headerConfig={config} {...rest}>
       {children}
     </ScreenStackItem>
   );
@@ -45,7 +49,7 @@ export function Rahmen({ pages, sheets, colors, onReady }) {
 
   return (
     <ScreenStack style={styles.fill}>
-      <Item id="tabs" colors={colors} header={{ hidden: true }}>
+      <Item id="tabs" colors={colors} config={{ hidden: true }}>
         <Tabs.Host
           navStateRequest={request} nativeContainerStyle={{ backgroundColor: colors.ground }}
           ios={{ tabBarTintColor: colors.blue }}
@@ -59,7 +63,7 @@ export function Rahmen({ pages, sheets, colors, onReady }) {
               <ScreenStack style={styles.fill}>
                 <Item
                   id={key} colors={colors}
-                  header={{ ...HEADER, title, largeTitle: true, headerRightBarButtonItems: menu ? [menuButton(menu)] : undefined }}>
+                  config={{ ...header(colors, title), headerRightBarButtonItems: menu ? [menuButton(menu)] : undefined }}>
                   {content}
                 </Item>
               </ScreenStack>
@@ -70,9 +74,9 @@ export function Rahmen({ pages, sheets, colors, onReady }) {
       {sheets.map(({ key, title, onClose, action, content }) => (
         <Item
           key={key} id={key} colors={colors} stackPresentation="pageSheet" onDismissed={onClose}
-          header={{
-            ...HEADER, title,
-            headerLeftBarButtonItems: [{ type: 'button', icon: symbol('xmark'), accessibilityLabel: 'Schließen', onPress: onClose }],
+          config={{
+            ...header(colors, title),
+            headerLeftBarButtonItems: [{ type: 'button', icon: symbol('xmark'), accessibilityLabel: t('Schließen'), onPress: onClose }],
             headerRightBarButtonItems: [{
               type: 'button', icon: symbol(action.symbol), accessibilityLabel: action.label, onPress: action.onPress,
               ...(action.prominent ? { variant: 'prominent', tintColor: colors.button } : null),
