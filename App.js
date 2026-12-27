@@ -4,15 +4,16 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { requestForegroundPermissionsAsync } from 'expo-location';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState, Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
-import { Icon, gText, useTheme } from './anzeige';
+import { gText, useTheme } from './anzeige';
 import { removeRaw, saveRaw } from './export';
 import {
   bestRun, comparison, date, headline, headlineText, headlineUnit, headlineValue, parseSplit, spoken, summary, thin,
 } from './laeufe';
 import { LiveTracker } from './live';
 import { DEFAULT_SPLITS, Measurer, makeSplit } from './messung';
+import { Reiter } from './reiter';
 import { MeasurePage, RunSheet, RunsPage, SettingsPage } from './seiten';
 import { announce, cleanUp, startSensors } from './sensoren';
 
@@ -20,7 +21,6 @@ import { announce, cleanUp, startSensors } from './sensoren';
 const carplay = requireOptionalNativeModule('ExpoWidgets') ? require('./carplay') : null;
 
 const MAX_RUNS = 50;
-const TABS = [['measure', 'Messen'], ['runs', 'Läufe'], ['settings', 'Einstellungen']];
 
 const PHASES = {
   OFF: ['Messung ist aus', 'Handy fest einlegen, dann starten'],
@@ -67,11 +67,10 @@ function startDemo(target) {
 
 function Main() {
   const { C } = useTheme();
-  const insets = useSafeAreaInsets();
+  const jump = useRef(null); // wechselt den Reiter
   const [phase, setPhase] = useState('OFF');
   const [speed, setSpeed] = useState(0);
   const [runs, setRuns] = useState([]);
-  const [tab, setTab] = useState('measure');
   const [opened, setOpened] = useState(null); // Lauf, dessen Einzelheiten offen sind
   const [result, setResult] = useState(null); // Lauf, der im Auto stehen bleibt
   const [snapshot, setSnapshot] = useState(null); // Live-Werte für das Auto
@@ -286,47 +285,40 @@ function Main() {
     ]);
   }
 
-  return (
-    <View style={{ flex: 1, backgroundColor: C.ground }}>
-      <StatusBar barStyle="default" />
-      <SafeAreaView edges={['top']} style={{ flex: 1 }}>
-        {tab === 'measure' && (
-          <MeasurePage
-            texts={texts} off={off} running={running} tracker={tracker} runs={runs} cfg={settings}
-            onMain={(split) => change({ main: split })} onOpen={(r) => setOpened(r.time)} />
-        )}
-        {tab === 'runs' && <RunsPage runs={runs} cfg={settings} onOpen={(r) => setOpened(r.time)} />}
-        {tab === 'settings' && (
-          <SettingsPage
-            cfg={settings} onChange={change} off={off}
-            onDemo={() => {
-              setTab('measure');
-              begin(true);
-            }} />
-        )}
-      </SafeAreaView>
-      {tab === 'measure' && (
+  const pages = [
+    ['measure', 'Messen', (
+      <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1 }}>
+        <MeasurePage
+          texts={texts} off={off} running={running} tracker={tracker} runs={runs} cfg={settings}
+          onMain={(split) => change({ main: split })} onOpen={(r) => setOpened(r.time)} />
         <Pressable
           accessibilityRole="button" onPress={off ? start : stop}
           style={({ pressed }) => [styles.toggle, { backgroundColor: off ? C.button : C.card, opacity: pressed ? 0.8 : 1 }]}>
           <Text style={[styles.toggleLabel, { color: off ? '#FFFFFF' : C.ink }]}>{off ? 'Messung starten' : 'Messung beenden'}</Text>
         </Pressable>
-      )}
-      <View
-        accessibilityRole="tablist"
-        style={[styles.tabs, { backgroundColor: C.bar, borderTopColor: C.line, paddingBottom: Math.max(insets.bottom - 8, 6) }]}>
-        {TABS.map(([key, label]) => {
-          const color = key === tab ? C.blue : C.soft;
-          return (
-            <Pressable
-              key={key} accessibilityRole="tab" accessibilityState={{ selected: key === tab }} style={styles.tab}
-              onPress={() => setTab(key)}>
-              <Icon name={key} color={color} />
-              <Text maxFontSizeMultiplier={1.3} style={{ color, fontSize: 12, fontWeight: key === tab ? '600' : '500' }}>{label}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      </SafeAreaView>
+    )],
+    ['runs', 'Läufe', (
+      <SafeAreaView edges={['top']} style={{ flex: 1 }}>
+        <RunsPage runs={runs} cfg={settings} onOpen={(r) => setOpened(r.time)} />
+      </SafeAreaView>
+    )],
+    ['settings', 'Einstellungen', (
+      <SafeAreaView edges={['top']} style={{ flex: 1 }}>
+        <SettingsPage
+          cfg={settings} onChange={change} off={off}
+          onDemo={() => {
+            jump.current?.('measure');
+            begin(true);
+          }} />
+      </SafeAreaView>
+    )],
+  ];
+
+  return (
+    <View style={{ flex: 1, backgroundColor: C.ground }}>
+      <StatusBar barStyle="default" />
+      <Reiter pages={pages} colors={C} onReady={jump} />
       <RunSheet
         run={runs.find((r) => r.time === opened)} runs={runs} cfg={settings} onClose={() => setOpened(null)}
         onDelete={confirmDelete} />
@@ -345,6 +337,4 @@ export default function App() {
 const styles = StyleSheet.create({
   toggle: { minHeight: 54, marginHorizontal: 16, marginVertical: 10, borderRadius: 27, alignItems: 'center', justifyContent: 'center' },
   toggleLabel: { fontSize: 18, fontWeight: '600' },
-  tabs: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 6 },
-  tab: { flex: 1, minHeight: 48, alignItems: 'center', gap: 2 },
 });

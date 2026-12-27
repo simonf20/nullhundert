@@ -31,7 +31,7 @@ Beide Apps rechnen gleich. Wer hier etwas ändert, ändert es auf beiden Seiten:
 
 | iPhone | Android |
 |---|---|
-| `App.js`, `seiten.js` | `MainActivity.kt`, `res/layout/` |
+| `App.js`, `seiten.js`, `reiter.ios.js` | `MainActivity.kt`, `res/layout/` |
 | `anzeige.js` (Farben, Kurve, G-Kreis) | `res/values*/colors.xml`, `CurvePainter.kt`, `LivePainter.kt` |
 | `carplay.js` | `MeasureService.kt` |
 

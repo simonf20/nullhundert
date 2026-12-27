@@ -17,7 +17,7 @@ const IDLE_CHOICES = [2, 5, 10, 20, 30, 0]; // Minuten, 0 = nie
 function Page({ title, right, children }) {
   const { s } = useTheme();
   return (
-    <ScrollView contentContainerStyle={styles.page}>
+    <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.page}>
       <View style={styles.titleRow}>
         <Text accessibilityRole="header" style={s.title}>{title}</Text>
         {right}

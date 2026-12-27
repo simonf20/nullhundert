@@ -8,9 +8,9 @@
 - Drei Seiten statt einer langen: Messen, Läufe, Einstellungen
 - Läufe nach Tagen sortiert, mit Bestwerten je Abschnitt
 - Eigene Ansicht für jeden Lauf mit Kurve, Zeiten, CSV und Löschen
-- Neues App-Icon
+- Neues App-Icon: Tacho mit Kurve bis zur Zielmarke
 
-Nur iPhone: Die CarPlay-Karte zeigt eine kleine Kurve, vor dem Lauf den Bestlauf, danach den eigenen.
+Nur iPhone: Die Reiterleiste kommt direkt von iOS und hat dessen Glas-Design. Die CarPlay-Karte zeigt eine kleine Kurve, vor dem Lauf den Bestlauf, danach den eigenen.
 Nur Android: Die Bilder in Android Auto haben die neuen Farben.
 
 ## 1.3
