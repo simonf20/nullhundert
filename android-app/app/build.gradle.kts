@@ -1,21 +1,34 @@
 plugins {
     id("com.android.application")
+    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 android {
     namespace = "de.nullhundert.app"
-    compileSdk = 36
+    // Android 17
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
+    buildFeatures {
+        compose = true
+    }
 
     defaultConfig {
         applicationId = "de.nullhundert.app"
         minSdk = 28
         targetSdk = 34
-        versionCode = 6
-        versionName = "1.4.0"
+        versionCode = 8
+        versionName = "1.5.0"
     }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+}
+
+dependencies {
+    implementation(platform("androidx.compose:compose-bom:2026.11.01"))
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.activity:activity-compose:1.12.0")
 }

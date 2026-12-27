@@ -1,214 +1,118 @@
 package de.nullhundert.app
 
 import android.Manifest
-import android.app.Activity
-import android.app.AlertDialog
 import android.content.ActivityNotFoundException
-import android.content.DialogInterface
-import android.content.Intent
+import android.content.Context
 import android.content.pm.PackageManager
-import android.content.res.ColorStateList
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.view.Gravity
-import android.view.View
-import android.view.ViewGroup
-import android.view.WindowInsets
 import android.view.WindowManager
-import android.widget.Button
-import android.widget.EditText
-import android.widget.LinearLayout
-import android.widget.Switch
-import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeFlexibleTopAppBar
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ShortNavigationBar
+import androidx.compose.material3.ShortNavigationBarItem
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
 import java.io.IOException
 import java.text.SimpleDateFormat
-import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
 
-class MainActivity : Activity() {
+class MainActivity : ComponentActivity() {
 
-    private lateinit var phase: TextView
-    private lateinit var phaseDetail: TextView
-    private lateinit var liveBox: View
-    private lateinit var peaks: TextView
-    private lateinit var ranges: ViewGroup
-    private lateinit var runs: ViewGroup
-    private lateinit var toggle: Button
+    private var state by mutableStateOf<UiState?>(null)
+    private val onChange: () -> Unit = { refresh() }
+    private var exporting: SavedRun? = null
 
-    private var page = R.id.pageMeasure
+    private val saveFile = registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { target ->
+        val run = exporting
+        if (target != null && run != null) export(run, target)
+    }
+    private val startPermission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        if (hasLocation) MeasureService.start(this) else toast(R.string.permission_needed)
+    }
 
-    /** Lauf, dessen Einzelheiten offen sind. */
-    private var opened: Long? = null
-    private var drawnList: List<SavedRun>? = null
-    private var drawnSplits = ""
-    private val onChange: () -> Unit = { render() }
+    // Android verlangt erst den normalen Standort und danach getrennt den im Hintergrund.
+    private val carPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        refresh()
+        if (!MeasureService.canStartInCar(this)) toast(R.string.car_start_denied)
+    }
+    private val carPermissionFirst = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        if (hasLocation) carPermission.launch(MeasureService.BACKGROUND_LOCATION) else toast(R.string.car_start_denied)
+    }
+
+    private val hasLocation
+        get() = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(Language.wrap(base))
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Runs.init(this)
-        setContentView(R.layout.activity_main)
-        keepClearOfSystemBars(findViewById(R.id.root))
-
-        phase = findViewById(R.id.phase)
-        phaseDetail = findViewById(R.id.phaseDetail)
-        liveBox = findViewById(R.id.liveBox)
-        peaks = findViewById(R.id.peaks)
-        ranges = findViewById(R.id.ranges)
-        runs = findViewById(R.id.runs)
-        toggle = findViewById(R.id.toggle)
-
-        findViewById<View>(R.id.tabMeasure).setOnClickListener { showPage(R.id.pageMeasure) }
-        findViewById<View>(R.id.tabRuns).setOnClickListener { showPage(R.id.pageRuns) }
-        findViewById<View>(R.id.tabSettings).setOnClickListener { showPage(R.id.pageSettings) }
-        findViewById<View>(R.id.back).setOnClickListener { showPage(R.id.pageRuns) }
-
-        findViewById<View>(R.id.mainPill).setOnClickListener { askForMain() }
-        findViewById<View>(R.id.lastCard).setOnClickListener { Runs.all.firstOrNull()?.let { open(it) } }
-        findViewById<View>(R.id.resetPeaks).setOnClickListener {
-            Runs.live?.resetPeaks()
-            renderPeaks()
-        }
-        findViewById<View>(R.id.export).setOnClickListener { openedRun()?.let { askWhereToSave(it) } }
-        findViewById<View>(R.id.delete).setOnClickListener { openedRun()?.let { confirmDelete(it) } }
-        findViewById<View>(R.id.addRange).setOnClickListener { askForRange() }
-        toggle.setOnClickListener {
-            if (Runs.phase == Phase.OFF) startWithPermission() else MeasureService.stop(this)
-        }
-
-        val voice = findViewById<Switch>(R.id.voice)
-        voice.isChecked = Runs.voice
-        voice.setOnCheckedChangeListener { _, checked -> Runs.voice = checked }
-
-        val disconnect = findViewById<Switch>(R.id.stopOnDisconnect)
-        disconnect.isChecked = Runs.stopOnDisconnect
-        disconnect.setOnCheckedChangeListener { _, checked -> Runs.stopOnDisconnect = checked }
-        findViewById<View>(R.id.carStart).setOnClickListener { askForCarStart() }
-
-        // Nach Drehen oder Wechsel von Hell zu Dunkel auf derselben Seite weitermachen
-        opened = savedInstanceState?.getLong(OPENED)?.takeIf { it != 0L }
-        showPage(TABS.getOrNull(savedInstanceState?.getInt(PAGE) ?: 0) ?: R.id.pageMeasure)
-    }
-
-    override fun onSaveInstanceState(state: Bundle) {
-        super.onSaveInstanceState(state)
-        state.putInt(PAGE, TABS.indexOf(page))
-        state.putLong(OPENED, opened ?: 0L)
-    }
-
-    private fun showPage(id: Int) {
-        page = if (id == R.id.pageRun && openedRun() == null) R.id.pageRuns else id
-        for (each in TABS) findViewById<View>(each).visibility = if (each == page) View.VISIBLE else View.GONE
-        findViewById<View>(R.id.tabMeasure).isSelected = page == R.id.pageMeasure
-        findViewById<View>(R.id.tabRuns).isSelected = page == R.id.pageRuns || page == R.id.pageRun
-        findViewById<View>(R.id.tabSettings).isSelected = page == R.id.pageSettings
-        toggle.visibility = if (page == R.id.pageMeasure) View.VISIBLE else View.GONE
-    }
-
-    private fun open(run: SavedRun) {
-        opened = run.time
-        renderOpened()
-        findViewById<View>(R.id.pageRun).scrollTo(0, 0)
-        showPage(R.id.pageRun)
-    }
-
-    @Deprecated("Deprecated in Java")
-    override fun onBackPressed() {
-        when (page) {
-            R.id.pageRun -> showPage(R.id.pageRuns)
-            R.id.pageMeasure -> {
-                @Suppress("DEPRECATION")
-                super.onBackPressed()
-            }
-            else -> showPage(R.id.pageMeasure)
+        enableEdgeToEdge()
+        refresh()
+        setContent {
+            state?.let { NullhundertTheme(it.wallpaper) { App(it) } }
         }
     }
 
     override fun onStart() {
         super.onStart()
         Runs.addListener(onChange)
-        render()
     }
 
     override fun onResume() {
         super.onResume()
-        // Kann sich gerade in den Einstellungen geändert haben
-        renderAutomation()
-    }
-
-    private fun renderAutomation() {
-        renderIdle()
-        val allowed = MeasureService.canStartInCar(this)
-        findViewById<TextView>(R.id.carStartState)
-            .setText(if (allowed) R.string.car_start_on else R.string.car_start_off)
-        findViewById<View>(R.id.carStart).visibility = if (allowed) View.GONE else View.VISIBLE
-    }
-
-    private fun renderIdle() {
-        val row = findViewById<LinearLayout>(R.id.idle)
-        row.removeAllViews()
-        for (minutes in IDLE_CHOICES) {
-            val chosen = minutes == Runs.idleMinutes
-            val chip = TextView(this)
-            chip.text = if (minutes == 0) getString(R.string.idle_never) else minutes.toString()
-            chip.gravity = Gravity.CENTER
-            chip.textSize = 16f
-            chip.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            chip.setTextColor(getColor(if (chosen) R.color.on_button else R.color.ink))
-            chip.background = GradientDrawable().apply {
-                cornerRadius = 24 * density
-                setColor(getColor(if (chosen) R.color.button else R.color.ground))
-            }
-            chip.isSelected = chosen
-            chip.setOnClickListener {
-                Runs.idleMinutes = minutes
-                renderIdle()
-            }
-            val size = LinearLayout.LayoutParams(0, (48 * density).toInt(), 1f)
-            size.marginStart = (3 * density).toInt()
-            size.marginEnd = size.marginStart
-            row.addView(chip, size)
-        }
-    }
-
-    private val density get() = resources.displayMetrics.density
-
-    private fun askForMain() {
-        val labels = Array<CharSequence>(Runs.splits.size) { "${Runs.splits[it].label} km/h" }
-        AlertDialog.Builder(this)
-            .setTitle(R.string.main_split)
-            .setSingleChoiceItems(labels, Runs.splits.indexOf(Runs.main)) { dialog, which ->
-                Runs.splits.getOrNull(which)?.let { Runs.chooseMain(it) }
-                dialog.dismiss()
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
-    }
-
-    /** Android verlangt erst den normalen Standort und danach getrennt den im Hintergrund. */
-    private fun askForCarStart() {
-        AlertDialog.Builder(this)
-            .setTitle(R.string.car_start_title)
-            .setMessage(getString(R.string.car_start_explain))
-            .setPositiveButton(R.string.next) { _, _ ->
-                if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
-                    requestPermissions(arrayOf(MeasureService.BACKGROUND_LOCATION), CAR_START)
-                } else {
-                    requestPermissions(
-                        arrayOf(
-                            Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION
-                        ),
-                        CAR_START_FIRST
-                    )
-                }
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
+        // Rechte können sich gerade in den Einstellungen geändert haben
+        refresh()
     }
 
     override fun onStop() {
@@ -216,272 +120,56 @@ class MainActivity : Activity() {
         super.onStop()
     }
 
-    private fun openedRun(): SavedRun? = Runs.all.find { it.time == opened }
-
-    private fun render() {
-        val now = Runs.phase
-        phase.text = now.title(this)
-        phaseDetail.text = now.detail(this)
-        phase.setTextColor(getColor(if (now.canGo) R.color.good else R.color.ink))
-        phase.compoundDrawableTintList =
-            ColorStateList.valueOf(getColor(if (now.canGo) R.color.good else R.color.off))
-
-        val off = now == Phase.OFF
-        toggle.setText(if (off) R.string.start else R.string.stop)
-        toggle.setBackgroundResource(if (off) R.drawable.button_start else R.drawable.button_stop)
-        toggle.setTextColor(getColor(if (off) R.color.on_button else R.color.ink))
-        if (off) {
+    private fun refresh() {
+        state = UiState(
+            Runs.phase, Runs.all, Runs.splits, Runs.main, Runs.voice, Runs.stopOnDisconnect, Runs.idleMinutes,
+            Runs.wallpaper, Runs.language, MeasureService.canStartInCar(this)
+        )
+        if (Runs.phase == Phase.OFF) {
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         } else {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
-
-        // Während des Laufs zählt nur das Tempo in der Live-Anzeige
-        findViewById<View>(R.id.heroRow).visibility = visibleIf(now != Phase.RUNNING)
-        liveBox.visibility = visibleIf(!off)
-        renderPeaks()
-
-        val splitsKey = "${Runs.main.key} ${Runs.splits}"
-        if (drawnList === Runs.all && drawnSplits == splitsKey) return
-        if (drawnSplits != splitsKey) renderRanges()
-        drawnSplits = splitsKey
-        drawnList = Runs.all
-        renderLast()
-        renderBest()
-        renderList()
-        if (openedRun() != null) renderOpened() else if (page == R.id.pageRun) showPage(R.id.pageRuns)
     }
 
-    private fun visibleIf(shown: Boolean) = if (shown) View.VISIBLE else View.GONE
+    private fun change(action: () -> Unit) {
+        action()
+        refresh()
+    }
 
-    private fun renderPeaks() {
-        val live = Runs.live?.current() ?: return
-        peaks.text = if (live.aligned) {
-            getString(
-                R.string.live_peaks, LivePainter.g(live.peakForward), LivePainter.g(live.peakBrake),
-                LivePainter.g(live.peakSide)
+    private fun chooseLanguage(choice: String) {
+        if (choice == Runs.language) return
+        Runs.language = choice
+        Language.wrap(applicationContext)
+        Runs.languageChanged()
+        recreate()
+    }
+
+    private fun toast(text: Int) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
+
+    private fun toggle() {
+        when {
+            Runs.phase != Phase.OFF -> MeasureService.stop(this)
+            hasLocation -> MeasureService.start(this)
+            else -> startPermission.launch(
+                if (Build.VERSION.SDK_INT >= 33) LOCATION + "android.permission.POST_NOTIFICATIONS" else LOCATION
             )
-        } else {
-            getString(R.string.live_learning)
         }
     }
-
-    /** Seite „Messen“: letzter Lauf mit Kurve und den übrigen Zeiten. */
-    private fun renderLast() {
-        val pill = findViewById<TextView>(R.id.mainPill)
-        pill.text = Runs.main.label
-        pill.contentDescription = getString(R.string.change_main, Runs.main.label)
-
-        val run = Runs.all.firstOrNull()
-        findViewById<TextView>(R.id.hero).text = run?.headlineValue ?: "–"
-        findViewById<TextView>(R.id.heroUnit).text = run?.headlineUnit ?: if (Runs.main.brakes) "m" else "s"
-        findViewById<View>(R.id.empty).visibility = visibleIf(run == null)
-        findViewById<View>(R.id.lastCard).visibility = visibleIf(run != null)
-        val tiles = findViewById<ViewGroup>(R.id.tiles)
-        tiles.removeAllViews()
-        if (run == null) return
-
-        findViewById<TextView>(R.id.lastTitle).text = getString(R.string.last_run, run.headline.label)
-        showComparison(findViewById(R.id.comparison), run)
-        findViewById<CurveView>(R.id.curve).show(run)
-        val others = run.timings().keys.filter { it != run.headline }.take(4)
-        fillGrid(tiles, others, 2, 12) { split ->
-            column(split.label, run.text(split), 24f).apply {
-                setBackgroundResource(R.drawable.tile)
-                setPadding((16 * density).toInt(), (14 * density).toInt(), (16 * density).toInt(), (14 * density).toInt())
-            }
-        }
-    }
-
-    private fun renderBest() {
-        val best = Runs.splits.mapNotNull { split -> Runs.bestRun(split)?.let { split to it.text(split) } }.toMap()
-        findViewById<View>(R.id.bestCard).visibility = visibleIf(best.isNotEmpty())
-        val bests = findViewById<ViewGroup>(R.id.bests)
-        bests.removeAllViews()
-        fillGrid(bests, best.keys.toList(), 3, 0) { column(it.label, best.getValue(it), 21f) }
-    }
-
-    /** Gleich breite Spalten. Bei Kacheln füllt eine einzelne die ganze Breite, sonst bleibt der Platz frei. */
-    private fun <T> fillGrid(parent: ViewGroup, items: List<T>, columns: Int, gap: Int, view: (T) -> View) {
-        for (part in items.chunked(columns)) {
-            val row = LinearLayout(this)
-            part.forEachIndexed { i, item ->
-                val size = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                if (i > 0) size.marginStart = (gap * density).toInt()
-                row.addView(view(item), size)
-            }
-            if (gap == 0) row.weightSum = columns.toFloat()
-            val size = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-            size.topMargin = (12 * density).toInt()
-            parent.addView(row, size)
-        }
-    }
-
-    private fun column(label: String, value: String, size: Float): LinearLayout {
-        val column = LinearLayout(this)
-        column.orientation = LinearLayout.VERTICAL
-        val top = TextView(this)
-        top.text = label
-        top.textSize = 15f
-        top.setTextColor(getColor(R.color.ink_soft))
-        val bottom = TextView(this)
-        bottom.text = value
-        bottom.textSize = size
-        bottom.maxLines = 1
-        bottom.fontFeatureSettings = "tnum"
-        bottom.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        bottom.setTextColor(getColor(R.color.ink))
-        column.addView(top)
-        column.addView(bottom)
-        return column
-    }
-
-    private fun showComparison(view: TextView, run: SavedRun) {
-        val text = run.comparison(this)
-        view.text = text.orEmpty()
-        view.visibility = visibleIf(text != null)
-        view.setTextColor(getColor(if ((run.gap() ?: 0.0) < 0) R.color.good else R.color.ink_soft))
-    }
-
-    /** Seite mit den Einzelheiten eines Laufs. */
-    private fun renderOpened() {
-        val run = openedRun() ?: return
-        findViewById<TextView>(R.id.runDate).text = getString(R.string.clock, run.date())
-        findViewById<TextView>(R.id.runSplit).text = "${run.headline.label} km/h"
-        findViewById<TextView>(R.id.runHero).text = run.headlineValue
-        findViewById<TextView>(R.id.runHeroUnit).text = run.headlineUnit
-        showComparison(findViewById(R.id.runComparison), run)
-        findViewById<CurveView>(R.id.runCurve).show(run)
-        val splits = findViewById<ViewGroup>(R.id.splits)
-        splits.removeAllViews()
-        for ((split, timing) in run.timings()) {
-            // Zwei Standardabweichungen: Der wahre Wert liegt meist in diesem Bereich.
-            val row = layoutInflater.inflate(R.layout.row_split, splits, false)
-            row.findViewById<TextView>(R.id.label).text = "${split.label} km/h"
-            row.findViewById<TextView>(R.id.time).text =
-                (if (split.brakes) "${run.text(split)}  " else "") + "${SavedRun.seconds(timing.seconds)} s"
-            row.findViewById<TextView>(R.id.sigma).text =
-                if (timing.sigma.isNaN()) "" else String.format(Locale.GERMANY, "±%.2f", timing.sigma * 2)
-            splits.addView(row)
-        }
-    }
-
-    private fun renderRanges() {
-        ranges.removeAllViews()
-        for (split in Runs.splits) {
-            val row = layoutInflater.inflate(R.layout.row_range, ranges, false)
-            val isMain = split == Runs.main
-            row.findViewById<TextView>(R.id.label).text = "${split.label} km/h"
-            row.findViewById<TextView>(R.id.main).visibility = if (isMain) View.VISIBLE else View.INVISIBLE
-            row.setOnClickListener { Runs.chooseMain(split) }
-            val remove = row.findViewById<Button>(R.id.remove)
-            remove.contentDescription = getString(R.string.range_remove, split.label)
-            remove.visibility = visibleIf(Runs.splits.size > 1)
-            remove.setOnClickListener { Runs.removeSplit(split) }
-            ranges.addView(row)
-        }
-    }
-
-    private fun askForRange() {
-        val content = layoutInflater.inflate(R.layout.dialog_range, null, false)
-        val from = content.findViewById<EditText>(R.id.from)
-        val to = content.findViewById<EditText>(R.id.to)
-        val error = content.findViewById<TextView>(R.id.error)
-        val dialog = AlertDialog.Builder(this)
-            .setTitle(R.string.range_title)
-            .setView(content)
-            .setPositiveButton(R.string.range_save, null)
-            .setNegativeButton(R.string.cancel, null)
-            .show()
-        from.requestFocus()
-        // Eigener Klick, damit der Dialog bei falscher Eingabe offen bleibt
-        dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
-            val start = from.text.toString().toIntOrNull()
-            val end = to.text.toString().toIntOrNull()
-            if (start == null || end == null || max(start, end) > MAX_SPEED || abs(end - start) < MIN_SPAN) {
-                error.text = getString(R.string.range_error, MIN_SPAN, MAX_SPEED)
-                error.visibility = View.VISIBLE
-            } else {
-                Runs.addSplit(Split(start, end))
-                dialog.dismiss()
-            }
-        }
-    }
-
-    /** Läufe nach Tagen, neueste zuerst. */
-    private fun renderList() {
-        findViewById<View>(R.id.runsEmpty).visibility = visibleIf(Runs.all.isEmpty())
-        runs.removeAllViews()
-        for ((day, list) in Runs.all.groupBy { dayName(it.time) }) {
-            val heading = TextView(this, null, 0, R.style.Heading)
-            heading.text = day
-            heading.isAccessibilityHeading = true
-            val above = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            above.topMargin = (22 * density).toInt()
-            runs.addView(heading, above)
-
-            val card = LinearLayout(this, null, 0, R.style.ListCard)
-            val below = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            below.topMargin = (8 * density).toInt()
-            runs.addView(card, below)
-            for (run in list) {
-                val row = layoutInflater.inflate(R.layout.row_run, card, false)
-                row.findViewById<TextView>(R.id.label).text = run.headline.label
-                row.findViewById<TextView>(R.id.clock).text = getString(R.string.clock, format("HH:mm", run.time))
-                row.findViewById<View>(R.id.best).visibility = visibleIf(run.isBest)
-                row.findViewById<TextView>(R.id.time).text = "${run.headlineValue} ${run.headlineUnit}"
-                row.setOnClickListener { open(run) }
-                card.addView(row)
-            }
-        }
-    }
-
-    private fun format(pattern: String, time: Long) = SimpleDateFormat(pattern, Locale.GERMANY).format(Date(time))
-
-    private fun dayName(time: Long): String {
-        val yesterday = Calendar.getInstance().apply { add(Calendar.DAY_OF_MONTH, -1) }.timeInMillis
-        return when (format("yyyyMMdd", time)) {
-            format("yyyyMMdd", System.currentTimeMillis()) -> getString(R.string.today)
-            format("yyyyMMdd", yesterday) -> getString(R.string.yesterday)
-            else -> format("EE, dd.MM.yyyy", time)
-        }
-    }
-
-    private fun confirmDelete(run: SavedRun) {
-        AlertDialog.Builder(this)
-            .setTitle(R.string.delete_question)
-            .setMessage("${run.headlineText}, ${run.date()}")
-            .setPositiveButton(R.string.delete_yes) { _, _ ->
-                Runs.remove(run)
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
-    }
-
-    private var exporting: SavedRun? = null
 
     /** Öffnet den Speichern-Dialog von Android, dafür braucht die App keine Dateirechte. */
     private fun askWhereToSave(run: SavedRun) {
         exporting = run
-        val name = "nullhundert_" + SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.ROOT).format(Date(run.time)) + ".csv"
-        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
-            .addCategory(Intent.CATEGORY_OPENABLE)
-            .setType("text/csv")
-            .putExtra(Intent.EXTRA_TITLE, name)
         try {
-            startActivityForResult(intent, EXPORT)
+            saveFile.launch(
+                "nullhundert_" + SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.ROOT).format(Date(run.time)) + ".csv"
+            )
         } catch (e: ActivityNotFoundException) {
-            Toast.makeText(this, R.string.export_failed, Toast.LENGTH_LONG).show()
+            toast(R.string.export_failed)
         }
     }
 
-    override fun onActivityResult(code: Int, result: Int, data: Intent?) {
-        super.onActivityResult(code, result, data)
-        val target = data?.data
-        val run = exporting
-        if (code != EXPORT || result != RESULT_OK || target == null || run == null) return
+    private fun export(run: SavedRun, target: Uri) {
         val saved = try {
             val text = Runs.rawFile(run)?.readText() ?: CsvExport.curve(run)
             val stream = contentResolver.openOutputStream(target)
@@ -490,61 +178,221 @@ class MainActivity : Activity() {
         } catch (e: IOException) {
             false
         }
-        Toast.makeText(this, if (saved) R.string.export_done else R.string.export_failed, Toast.LENGTH_LONG).show()
+        toast(if (saved) R.string.export_done else R.string.export_failed)
     }
 
-    private fun startWithPermission() {
-        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
-            MeasureService.start(this)
-            return
-        }
-        val wanted = mutableListOf(
-            Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION
-        )
-        if (Build.VERSION.SDK_INT >= 33) wanted += "android.permission.POST_NOTIFICATIONS"
-        requestPermissions(wanted.toTypedArray(), 1)
-    }
+    @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+    @Composable
+    private fun App(state: UiState) {
+        var tab by rememberSaveable { mutableStateOf("measure") }
+        var openedTime by rememberSaveable { mutableStateOf(0L) }
+        var dialog by rememberSaveable { mutableStateOf("") }
+        val opened = state.runs.find { it.time == openedTime }
+        BackHandler(opened != null || tab != "measure") { if (opened != null) openedTime = 0L else tab = "measure" }
 
-    override fun onRequestPermissionsResult(code: Int, permissions: Array<String>, results: IntArray) {
-        if (code == CAR_START_FIRST &&
-            checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        ) {
-            requestPermissions(arrayOf(MeasureService.BACKGROUND_LOCATION), CAR_START)
-            return
-        }
-        if (code == CAR_START) {
-            renderAutomation()
-            if (!MeasureService.canStartInCar(this)) {
-                Toast.makeText(this, R.string.car_start_denied, Toast.LENGTH_LONG).show()
+        val page = if (opened != null) "run" else tab
+        val ground = MaterialTheme.colorScheme.surfaceContainer
+        val scroll = key(page) { TopAppBarDefaults.exitUntilCollapsedScrollBehavior() }
+        Scaffold(
+            Modifier.nestedScroll(scroll.nestedScrollConnection),
+            containerColor = ground,
+            topBar = {
+                LargeFlexibleTopAppBar(
+                    title = {
+                        Text(opened?.date() ?: stringResource(TABS.first { it.key == tab }.title))
+                    },
+                    navigationIcon = {
+                        if (opened != null) {
+                            IconButton({ openedTime = 0L }) {
+                                Icon(painterResource(R.drawable.chevron_back), stringResource(R.string.back))
+                            }
+                        }
+                    },
+                    actions = {
+                        if (opened != null) {
+                            IconButton({ askWhereToSave(opened) }) {
+                                Icon(painterResource(R.drawable.download), stringResource(R.string.export))
+                            }
+                            IconButton({ dialog = "delete" }) {
+                                Icon(painterResource(R.drawable.delete), stringResource(R.string.delete))
+                            }
+                        } else if (tab == "measure") {
+                            MainMenu(state)
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = ground, scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                    ),
+                    scrollBehavior = scroll
+                )
+            },
+            bottomBar = {
+                ShortNavigationBar {
+                    for (each in TABS) {
+                        ShortNavigationBarItem(
+                            selected = tab == each.key,
+                            onClick = {
+                                tab = each.key
+                                openedTime = 0L
+                            },
+                            icon = { Icon(painterResource(each.icon), null, IconSize) },
+                            label = { Text(stringResource(each.title)) }
+                        )
+                    }
+                }
             }
-            return
+        ) { padding ->
+            AnimatedContent(page, label = "Seite") { shown ->
+                Box(Modifier.fillMaxSize()) {
+                    when (shown) {
+                        "measure" -> {
+                            MeasurePage(state, padding) { openedTime = it.time }
+                            ToggleMeasuring(
+                                state.phase == Phase.OFF,
+                                Modifier.align(Alignment.BottomCenter).padding(bottom = padding.calculateBottomPadding())
+                            )
+                        }
+                        "runs" -> RunsPage(state, padding) { openedTime = it.time }
+                        "run" -> opened?.let { RunPage(it, padding) }
+                        else -> SettingsPage(
+                            state, padding,
+                            SettingsActions(
+                                voice = { on -> change { Runs.voice = on } },
+                                stopOnDisconnect = { on -> change { Runs.stopOnDisconnect = on } },
+                                idleMinutes = { minutes -> change { Runs.idleMinutes = minutes } },
+                                wallpaper = { on -> change { Runs.wallpaper = on } },
+                                language = ::chooseLanguage,
+                                carStart = { dialog = "car" },
+                                newSplit = { dialog = "split" }
+                            )
+                        )
+                    }
+                }
+            }
         }
-        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
-            MeasureService.start(this)
-        } else {
-            Toast.makeText(this, R.string.permission_needed, Toast.LENGTH_LONG).show()
+
+        val close = { dialog = "" }
+        when (dialog) {
+            "split" -> NewSplitDialog(close)
+            "delete" -> if (opened != null) {
+                Question(
+                    R.string.delete_question, "${opened.headlineText}, ${opened.date()}", R.string.delete_yes, close
+                ) {
+                    openedTime = 0L
+                    Runs.remove(opened)
+                }
+            }
+            "car" -> Question(R.string.car_start_title, stringResource(R.string.car_start_explain), R.string.next, close) {
+                if (hasLocation) carPermission.launch(MeasureService.BACKGROUND_LOCATION) else carPermissionFirst.launch(LOCATION)
+            }
         }
     }
 
-    /** Zeichnet die App hinter die Systemleisten, darum hier der Abstand. */
-    private fun keepClearOfSystemBars(root: View) {
-        if (Build.VERSION.SDK_INT < 35) return
-        root.setOnApplyWindowInsetsListener { view, insets ->
-            val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-            insets
+    @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+    @Composable
+    private fun ToggleMeasuring(off: Boolean, modifier: Modifier) {
+        val size = modifier.fillMaxWidth().padding(16.dp).heightIn(min = 64.dp)
+        val label = @Composable {
+            Text(stringResource(if (off) R.string.start else R.string.stop), style = MaterialTheme.typography.titleLarge)
+        }
+        if (off) {
+            Button(::toggle, ButtonDefaults.shapes(), size) { label() }
+        } else {
+            FilledTonalButton(::toggle, ButtonDefaults.shapes(), size) { label() }
         }
     }
+
+    @Composable
+    private fun MainMenu(state: UiState) {
+        var open by remember { mutableStateOf(false) }
+        val hint = stringResource(R.string.change_main, state.main.label)
+        Box(Modifier.padding(end = 8.dp)) {
+            FilledTonalButton({ open = true }, Modifier.semantics { contentDescription = hint }) {
+                Text(state.main.label)
+                Icon(painterResource(R.drawable.chevron_down), null)
+            }
+            DropdownMenu(open, { open = false }) {
+                for (split in state.splits) {
+                    DropdownMenuItem(
+                        text = { Text("${split.label} km/h") },
+                        onClick = {
+                            Runs.chooseMain(split)
+                            open = false
+                        },
+                        trailingIcon = if (split != state.main) null else {
+                            { Icon(painterResource(R.drawable.check), null) }
+                        }
+                    )
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun Question(title: Int, text: String, yes: Int, onClose: () -> Unit, onYes: () -> Unit) = AlertDialog(
+        onDismissRequest = onClose,
+        confirmButton = {
+            TextButton({
+                onClose()
+                onYes()
+            }) { Text(stringResource(yes)) }
+        },
+        dismissButton = { TextButton(onClose) { Text(stringResource(R.string.cancel)) } },
+        title = { Text(stringResource(title)) },
+        text = { Text(text) }
+    )
+
+    @Composable
+    private fun NewSplitDialog(onClose: () -> Unit) {
+        var from by rememberSaveable { mutableStateOf("") }
+        var to by rememberSaveable { mutableStateOf("") }
+        var error by rememberSaveable { mutableStateOf(false) }
+        AlertDialog(
+            onDismissRequest = onClose,
+            title = { Text(stringResource(R.string.range_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        SpeedField(from, R.string.range_from, error, Modifier.weight(1f)) { from = it }
+                        SpeedField(to, R.string.range_to, error, Modifier.weight(1f)) { to = it }
+                    }
+                    if (error) {
+                        Text(stringResource(R.string.range_error, MIN_SPAN, MAX_SPEED), color = MaterialTheme.colorScheme.error)
+                    }
+                    Text(stringResource(R.string.range_brake_hint))
+                }
+            },
+            confirmButton = {
+                TextButton({
+                    val start = from.toIntOrNull()
+                    val end = to.toIntOrNull()
+                    if (start == null || end == null || max(start, end) > MAX_SPEED || abs(end - start) < MIN_SPAN) {
+                        error = true
+                    } else {
+                        Runs.addSplit(Split(start, end))
+                        onClose()
+                    }
+                }) { Text(stringResource(R.string.range_save)) }
+            },
+            dismissButton = { TextButton(onClose) { Text(stringResource(R.string.cancel)) } }
+        )
+    }
+
+    @Composable
+    private fun SpeedField(value: String, label: Int, error: Boolean, modifier: Modifier, onChange: (String) -> Unit) =
+        OutlinedTextField(
+            value = value,
+            onValueChange = { text -> onChange(text.filter { it.isDigit() }.take(3)) },
+            modifier = modifier,
+            label = { Text(stringResource(label)) },
+            isError = error,
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+        )
 
     private companion object {
-        const val PAGE = "page"
-        const val OPENED = "opened"
-        val TABS = listOf(R.id.pageMeasure, R.id.pageRuns, R.id.pageRun, R.id.pageSettings)
         const val MIN_SPAN = 10
         const val MAX_SPEED = 350
-        const val EXPORT = 2
-        const val CAR_START_FIRST = 3
-        const val CAR_START = 4
-        val IDLE_CHOICES = listOf(2, 5, 10, 20, 30, 0)
+        val LOCATION = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
     }
 }

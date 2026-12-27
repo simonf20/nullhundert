@@ -1,6 +1,5 @@
 package de.nullhundert.app
 
-import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -16,11 +15,6 @@ class Palette(val ground: Int, val line: Int, val ink: Int, val soft: Int, val g
         val CAR = Palette(
             Color.rgb(28, 28, 30), Color.rgb(58, 58, 63), Color.WHITE,
             Color.rgb(165, 165, 173), Color.rgb(119, 119, 127), Color.rgb(255, 159, 10)
-        )
-
-        fun phone(context: Context) = Palette(
-            context.getColor(R.color.card), context.getColor(R.color.line), context.getColor(R.color.ink),
-            context.getColor(R.color.ink_soft), context.getColor(R.color.ghost), context.getColor(R.color.accent)
         )
     }
 }

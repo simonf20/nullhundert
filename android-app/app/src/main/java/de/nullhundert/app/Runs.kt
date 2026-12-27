@@ -6,7 +6,6 @@ import java.io.File
 import java.io.IOException
 import java.text.DateFormat
 import java.util.Date
-import java.util.Locale
 import kotlin.math.abs
 
 class SavedRun(val time: Long, val result: RunResult) {
@@ -93,7 +92,7 @@ class SavedRun(val time: Long, val result: RunResult) {
     }
 
     fun date(): String =
-        DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, Locale.GERMANY).format(Date(time))
+        DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, Language.locale).format(Date(time))
 
     fun summary(): String {
         val time = timing(headline)?.takeIf { headline.brakes }?.let { "${seconds(it.seconds)} s" }
@@ -104,10 +103,10 @@ class SavedRun(val time: Long, val result: RunResult) {
     }
 
     private fun value(split: Split, timing: Timing) =
-        if (split.brakes) String.format(Locale.GERMANY, "%.1f", timing.meters) else seconds(timing.seconds)
+        if (split.brakes) String.format(Language.locale, "%.1f", timing.meters) else seconds(timing.seconds)
 
     companion object {
-        fun seconds(value: Double): String = String.format(Locale.GERMANY, "%.2f", value)
+        fun seconds(value: Double): String = String.format(Language.locale, "%.2f", value)
     }
 }
 
@@ -139,6 +138,19 @@ object Runs {
     var stopOnDisconnect: Boolean
         get() = prefs.getBoolean("stopOnDisconnect", true)
         set(value) = prefs.edit().putBoolean("stopOnDisconnect", value).apply()
+
+    /** "auto", "de" oder "en", siehe Language. */
+    var language: String
+        get() = prefs.getString("language", null) ?: Language.AUTO
+        set(value) = prefs.edit().putString("language", value).apply()
+
+    /** Nach Language.wrap aufrufen, damit auch das Auto die neue Sprache zeigt. */
+    fun languageChanged() = notifyListeners()
+
+    /** Farben des Hintergrundbilds statt unseres Blaus. */
+    var wallpaper: Boolean
+        get() = prefs.getBoolean("wallpaper", false)
+        set(value) = prefs.edit().putBoolean("wallpaper", value).apply()
 
     /** Minuten im Stand bis zum automatischen Ende, 0 = nie. */
     var idleMinutes: Int
