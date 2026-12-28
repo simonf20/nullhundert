@@ -9,12 +9,13 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { SpeedView, gText, useTheme } from './anzeige';
 import { setUnit, shown, unitName } from './einheit';
-import { activeCar, carName, readForm, runsOf, stamp, toForm } from './garage';
-import { CarForm, CarPicker, pickerTitle, startPicker } from './garageseiten';
+import { activeCar, carName, readForm, readLoad, runsOf, stamp, toForm, toLoadForm } from './garage';
+import { CarForm, CarPicker, LoadForm, pickerTitle, startPicker } from './garageseiten';
 import { removeRaw, saveRaw, shareRun } from './export';
 import {
   bestRun, comparison, date, headline, headlineText, headlineUnit, headlineValue, parseSplit, sortSplits, spoken, summary, thin,
 } from './laeufe';
+import { roadOf } from './leistung';
 import { LiveTracker } from './live';
 import { DEFAULT_SPLITS, Measurer, makeSplit } from './messung';
 import { Rahmen } from './rahmen';
@@ -26,6 +27,7 @@ import { setLanguage, t } from './sprache';
 const carplay = requireOptionalNativeModule('ExpoWidgets') ? require('./carplay') : null;
 
 const MAX_RUNS = 50;
+const LOAD_FRESH = 3 * 3600000; // so lange gilt die letzte Beladung für neue Läufe
 
 const PHASES = {
   OFF: ['Messung ist aus', 'Handy fest einlegen, dann starten'],
@@ -80,11 +82,13 @@ function Main() {
   const [draft, setDraft] = useState(null); // Eingaben für einen eigenen Abschnitt
   const [picker, setPicker] = useState(null); // Auswahl aus der Autoliste
   const [form, setForm] = useState(null); // Eingaben für ein Auto
+  const [loadForm, setLoadForm] = useState(null); // Beladung eines Laufs, mit dessen time
   const [result, setResult] = useState(null); // Lauf, der im Auto stehen bleibt
   const [snapshot, setSnapshot] = useState(null); // Live-Werte für das Auto
   const [settings, setSettings] = useState({
     splits: DEFAULT_SPLITS, main: makeSplit(0, 100), voice: true, idleMinutes: 10, carLive: false, language: 'auto', unit: 'kmh', rollout: false,
     cars: [], car: null, // Garage und Nummer des ausgewählten Autos
+    lastLoad: null, // { load, time }
   });
   const locales = useLocales();
   // Vor allen Texten dieses Durchlaufs
@@ -116,7 +120,11 @@ function Main() {
     (r, recording) => {
       lastUse.current = Date.now();
       shownSince.current = Date.now();
-      const run = { ...r, time: Date.now(), demo: demo.current, car: stamp(activeCar(now.current.settings)) };
+      const { lastLoad } = now.current.settings;
+      const run = {
+        ...r, time: Date.now(), demo: demo.current, car: stamp(activeCar(now.current.settings)), road: roadOf(recording),
+        load: lastLoad && Date.now() - lastLoad.time < LOAD_FRESH ? lastLoad.load : undefined,
+      };
       const all = [run, ...now.current.runs];
       all.slice(MAX_RUNS).forEach(removeRaw);
       now.current.runs = all.slice(0, MAX_RUNS);
@@ -176,6 +184,7 @@ function Main() {
           rollout: saved.rollout ?? s.rollout,
           cars: Array.isArray(saved.cars) ? saved.cars : s.cars,
           car: saved.car ?? s.car,
+          lastLoad: saved.lastLoad ?? s.lastLoad,
         }));
       } catch {
         // Unlesbare Daten: mit Grundeinstellungen weitermachen
@@ -374,6 +383,14 @@ function Main() {
     ]);
   }
 
+  function saveLoad() {
+    const { load, error } = readLoad(loadForm);
+    if (error) return setLoadForm({ ...loadForm, error });
+    setRuns((all) => all.map((r) => (r.time === loadForm.time ? { ...r, load } : r)));
+    change({ lastLoad: { load, time: Date.now() } });
+    setLoadForm(null);
+  }
+
   const open = (run) => setOpened(run.time);
   const pages = [
     {
@@ -425,7 +442,17 @@ function Main() {
         label: t('Als CSV teilen'),
         onPress: () => shareRun(run).catch((e) => Alert.alert(t('Teilen nicht möglich'), String(e?.message ?? e))),
       },
-      content: <RunDetails run={run} runs={runs} cfg={settings} onDelete={confirmDelete} onCar={chooseCarFor} />,
+      content: <RunDetails run={run} runs={runs} cfg={settings} onDelete={confirmDelete} onCar={chooseCarFor}
+          onLoad={(r) => setLoadForm({ ...toLoadForm(r.load ?? settings.lastLoad?.load), time: r.time })} />,
+    });
+  }
+  if (run && loadForm) {
+    sheets.push({
+      key: 'load',
+      title: t('Beladung'),
+      onClose: () => setLoadForm(null),
+      action: { symbol: 'checkmark', label: t('Sichern'), prominent: true, onPress: saveLoad },
+      content: <LoadForm form={loadForm} onChange={setLoadForm} />,
     });
   }
   if (form) {

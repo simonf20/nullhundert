@@ -1,0 +1,203 @@
+// Schätzt die Motorleistung aus einem Beschleunigungslauf. Herleitung und Quellen stehen in der README.
+//
+//   P_Rad   = v · (m · λ · a + ½ · ρ · cwA · v² + m · g · f(v) + m · g · Steigung)
+//   P_Motor = P_Rad / η
+//
+// Alle Unsicherheiten sind Standardabweichungen. Fehlt eine Angabe, gilt ein üblicher Wert mit größerer Unsicherheit.
+import { carOf, current } from './garage';
+import { CURVE_STEP } from './messung';
+import { t } from './sprache';
+
+const G = 9.81;
+const MIN_KMH = 60; // darunter begrenzt oft der Grip, nicht der Motor
+const HALF = 5; // Fenster für die Beschleunigung: ±0,5 s
+const DRIVER = 75; // kg, im fahrbereiten Gewicht enthalten
+const FULL_TANK = 0.9; // Füllung, die im fahrbereiten Gewicht enthalten ist
+const TANK_KG = 40;
+const RANGE = 1.5; // Der wahre Wert liegt in etwa neun von zehn Fällen in diesem Bereich
+const PAIR_MS = 45 * 60000;
+
+// Wirkungsgrad bis zur Straße, mit etwas Reifenschlupf: [Wert, Unsicherheit]
+const EFFICIENCY = { F: [0.9, 0.025], R: [0.89, 0.025], A: [0.86, 0.03] };
+const ANY_DRIVE = [0.885, 0.04];
+const ELECTRIC_BONUS = 0.05; // ohne Schaltgetriebe
+
+export const NO_LOAD = { people: 1, extra: 0, tank: null, temperature: null };
+
+/** Leistung in W an jeder Stelle der Kurve, dazu Tempo und Beschleunigung an der stärksten Stelle. */
+function strongest(curve, force) {
+  const v = curve.map((x) => x / 3.6);
+  let best = null;
+  let span = 0;
+  for (let i = HALF; i < v.length - HALF; i++) {
+    let sum = 0;
+    let slope = 0;
+    for (let k = -HALF; k <= HALF; k++) {
+      sum += v[i + k];
+      slope += k * v[i + k];
+    }
+    const speed = sum / (2 * HALF + 1);
+    if (speed * 3.6 < MIN_KMH) continue;
+    span += CURVE_STEP;
+    const a = slope / (110 * CURVE_STEP); // 110 = Summe von k² für k = -5 bis 5
+    const power = speed * force(speed, a);
+    if (!best || power > best.power) best = { power, speed, a };
+  }
+  return best && span >= 1 ? best : null;
+}
+
+const rollRadius = (tyre) => {
+  const m = /^(\d{3})\/(\d{2}) R(\d{2})$/.exec(tyre || '');
+  return m ? 0.97 * ((m[3] * 25.4) / 2 + (m[1] * m[2]) / 100) / 1000 : null;
+};
+
+/** Trägheit der drehenden Teile als Faktor auf die Masse: Räder und Motor, der Motor je nach Übersetzung. */
+function rotating({ car, rpm, tyre }, mass, speed) {
+  const radius = rollRadius(tyre) ?? 0.32;
+  const wheels = 5 / radius ** 2; // vier Räder mit Bremsen, etwa 5 kg m²
+  if (car.fuel === 'E') return [1 + (wheels + 0.05 * (9 / radius) ** 2) / mass, 0.02];
+  const diesel = car.fuel === 'D';
+  const litres = car.ccm ? car.ccm / 1000 : 2;
+  const engine = (diesel ? 0.08 + 0.11 * litres : 0.05 + 0.08 * litres) / radius ** 2;
+  const ratio = (((rpm ?? (diesel ? 4000 : 6000)) * 2 * Math.PI) / 60) * (radius / speed);
+  const factor = 1 + (wheels + engine * ratio ** 2) / mass;
+  const known = rpm && rollRadius(tyre);
+  return [factor, (known ? 0.25 : 0.4) * (factor - 1)];
+}
+
+/** Rechnet mit allem, was bekannt ist. Liefert Leistung in W und relative Unsicherheiten je Ursache. */
+function solve(run, car, load, road) {
+  const { kw: _, kg, rpm, tyre, area, cw } = current(car);
+  const loaded = load ?? NO_LOAD;
+  const mass = kg + DRIVER * (loaded.people - 1) + loaded.extra
+    + (loaded.tank === null || car.fuel === 'E' ? 0 : TANK_KG * (loaded.tank - FULL_TANK));
+  const kelvin = 273.15 + (loaded.temperature ?? 12);
+  const pressure = road?.pressure ?? 1013 * Math.exp(-(road?.altitude ?? 200) / 8400);
+  const density = (pressure * 100) / (287.05 * kelvin);
+  const drag = 0.5 * density * (area ?? 2.2) * (cw ?? 0.32);
+  const grade = road?.grade ?? 0;
+  const resist = (v) => drag * v * v + mass * G * (0.009 + 0.0015 * (v / 27.8) + 0.0003 * (v / 27.8) ** 4 + grade);
+
+  const first = strongest(run.curve, (v, a) => mass * 1.1 * a + resist(v));
+  if (!first) return null;
+  const { speed, a } = first;
+  const [factor, factorSigma] = rotating({ car, rpm, tyre }, mass, speed);
+  const wheel = speed * (mass * factor * a + resist(speed));
+  let [eta, etaSigma] = EFFICIENCY[car.drive] ?? ANY_DRIVE;
+  if (car.fuel === 'E') eta += ELECTRIC_BONUS;
+
+  const share = (force) => (force * speed) / wheel;
+  const inertia = share(mass * factor * a);
+  const air = share(drag * speed * speed);
+  return {
+    watt: wheel / eta,
+    parts: {
+      drive: etaSigma / eta,
+      rotating: (inertia * factorSigma) / factor,
+      load: (inertia + share(mass * G * 0.01)) * (load ? 0.015 : 0.04),
+      shape: air * Math.hypot(area ? 0.04 : 0.1, cw ? 0.04 : 0.1),
+      weather: air * (loaded.temperature === null ? 0.035 : 0.01),
+      road: share(mass * G * (road?.gradeSigma ?? 0.015)),
+      wind: share(2 * drag * speed * 2.5), // 2,5 m/s Gegen- oder Rückenwind
+      measuring: 0.025,
+    },
+  };
+}
+
+const total = (parts) => Math.hypot(...Object.values(parts));
+const isRise = (run) => !Object.keys(run.timings).some((key) => key.split('-').map(Number).reduce((a, b) => b < a));
+const setup = (run) => JSON.stringify([run.car?.id, run.car?.mod]);
+
+/** Fahrt in Gegenrichtung mit demselben Auto kurz davor oder danach. */
+function returnTrip(run, runs) {
+  const course = run.road?.course;
+  if (course === undefined || course === null) return null;
+  return runs.filter((r) => {
+    const other = r.road?.course;
+    if (r.time === run.time || r.demo !== run.demo || other === undefined || other === null || !isRise(r)) return false;
+    const turn = Math.abs(((other - course + 540) % 360) - 180);
+    return turn > 155 && Math.abs(r.time - run.time) < PAIR_MS && setup(r) === setup(run);
+  }).sort((a, b) => Math.abs(a.time - run.time) - Math.abs(b.time - run.time))[0] ?? null;
+}
+
+const HINTS = {
+  drive: 'Mit der Antriebsart wird es genauer.', rotating: 'Mit Nenndrehzahl und Reifengröße wird es genauer.',
+  load: 'Mit der Beladung wird es genauer.', shape: 'Mit cw-Wert und Stirnfläche wird es genauer.',
+  road: 'Mit einer Fahrt in Gegenrichtung wird es genauer.',
+};
+
+/**
+ * Ergebnis für die Anzeige: { kw, low, high, hint, paired } oder { reason }, null beim Bremsen.
+ * hint nennt die fehlende Angabe, die am meisten bringt.
+ */
+export function estimate(run, runs, cfg) {
+  if (!isRise(run)) return null;
+  const car = carOf(run, cfg);
+  if (!car) return { reason: t('Ordne dem Lauf ein Auto zu, dann schätzt die App die Motorleistung.') };
+  if (!current(car).kg) return { reason: t('Trage beim Auto das Gewicht ein, dann schätzt die App die Motorleistung.') };
+  const own = solve(run, car, run.load, run.road);
+  if (!own) return { reason: t('Für eine Schätzung muss der Lauf mindestens eine Sekunde lang schneller als 60 km/h sein.') };
+
+  let { watt } = own;
+  const parts = { ...own.parts };
+  const back = returnTrip(run, runs);
+  const other = back && solve(back, carOf(back, cfg), back.load, back.road);
+  if (other) {
+    // Steigung und Wind heben sich auf, zufällige Messfehler werden kleiner
+    watt = (watt + other.watt) / 2;
+    parts.road *= 0.3;
+    parts.wind *= 0.3;
+    parts.measuring /= Math.SQRT2;
+  }
+  const { rpm, tyre, area, cw } = current(car);
+  const missing = {
+    drive: !car.drive, rotating: car.fuel !== 'E' && !(rpm && tyre), load: !run.load, shape: !(area && cw), road: !other,
+  };
+  const hint = Object.keys(missing).filter((key) => missing[key]).sort((a, b) => parts[b] - parts[a])[0];
+  const spread = RANGE * total(parts);
+  const kw = watt / 1000;
+  return { kw, low: kw * (1 - spread), high: kw * (1 + spread), hint: hint ? t(HINTS[hint]) : null, paired: !!other };
+}
+
+// --- Strecke ---
+
+/** Steigung der Ausgleichsgeraden durch [Weg, Höhe]. */
+function gradeOf(points) {
+  const n = points.length;
+  if (n < 4 || points[n - 1][0] - points[0][0] < 80) return null;
+  const mx = points.reduce((s, p) => s + p[0], 0) / n;
+  const my = points.reduce((s, p) => s + p[1], 0) / n;
+  const sxx = points.reduce((s, p) => s + (p[0] - mx) ** 2, 0);
+  const slope = points.reduce((s, p) => s + (p[0] - mx) * (p[1] - my), 0) / sxx;
+  return Math.abs(slope) < 0.15 ? slope : null;
+}
+
+/** Was die Aufzeichnung über die Strecke verrät: Steigung, Luftdruck, Höhe und Fahrtrichtung. Leere Werte sind null. */
+export function roadOf({ fixes, air }) {
+  let peak = 0;
+  fixes.forEach((f, i) => {
+    if (f.speed > fixes[peak].speed) peak = i;
+  });
+  const drive = fixes.slice(0, peak + 1);
+  const way = [0];
+  for (let i = 1; i < drive.length; i++) way.push(way[i - 1] + ((drive[i].speed + drive[i - 1].speed) / 2) * (drive[i].t - drive[i - 1].t));
+  const wayAt = (time) => {
+    const i = drive.findIndex((f) => f.t >= time);
+    if (i < 0) return null;
+    if (i === 0) return drive[0].t - time < 1 ? 0 : null;
+    return way[i - 1] + ((way[i] - way[i - 1]) * (time - drive[i - 1].t)) / (drive[i].t - drive[i - 1].t);
+  };
+  const fromAir = gradeOf(air.filter((a) => a.altitude !== undefined).map((a) => [wayAt(a.t), a.altitude]).filter((p) => p[0] !== null));
+  const fromGps = gradeOf(drive.map((f, i) => [way[i], f.altitude, f.altitudeSigma]).filter((p) => p[1] !== undefined && p[2] < 8));
+  const mean = (list) => (list.length ? list.reduce((s, x) => s + x, 0) / list.length : null);
+  const headings = drive.filter((f) => f.speed > 8 && f.course !== undefined).map((f) => (f.course * Math.PI) / 180);
+  const east = headings.reduce((s, h) => s + Math.sin(h), 0);
+  const north = headings.reduce((s, h) => s + Math.cos(h), 0);
+  // Mal links, mal rechts: Auf kurvigen Strecken gibt es keine klare Richtung
+  const straight = headings.length > 1 && Math.hypot(east, north) > 0.95 * headings.length;
+  return {
+    grade: fromAir ?? fromGps, gradeSigma: fromAir !== null ? 0.008 : fromGps !== null ? 0.01 : 0.015,
+    pressure: mean(air.map((a) => a.pressure)), altitude: mean(drive.map((f) => f.altitude).filter((x) => x !== undefined)),
+    course: straight ? Math.round(((Math.atan2(east, north) * 180) / Math.PI + 360) % 360) : null,
+  };
+}

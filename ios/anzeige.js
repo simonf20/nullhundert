@@ -135,6 +135,27 @@ export function SwipeRow({ label, onDelete, disabled, children }) {
   );
 }
 
+/** Auswahl als Reihe von Knöpfen. choices = [[Wert, Text, Text für VoiceOver]] */
+export function Chips({ choices, value, onChange }) {
+  const { C, s } = useTheme();
+  return (
+    <View style={[s.card, styles.chips]}>
+      {choices.map(([key, label, spoken]) => {
+        const on = key === value;
+        return (
+          <Pressable
+            key={key} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={spoken ?? label}
+            onPress={() => onChange(key)} style={[styles.chip, { backgroundColor: on ? C.button : C.ground }]}>
+            <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: on ? '#FFFFFF' : C.ink, fontSize: 16, fontWeight: '600' }}>
+              {label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 export function Curve({ run, runs, cfg, height = 160 }) {
   const { C } = useTheme();
   const [width, setWidth] = useState(0);
@@ -313,6 +334,8 @@ const styles = StyleSheet.create({
   stateNumber: { fontSize: 88, fontWeight: '700', letterSpacing: -3.5, flexShrink: 1, ...tabular },
   speed: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, paddingBottom: 40 },
   speedNumber: { fontWeight: '700', letterSpacing: -6, textAlign: 'center', ...tabular },
+  chips: { flexDirection: 'row', gap: 6, paddingHorizontal: 14, paddingVertical: 14 },
+  chip: { flex: 1, minHeight: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   glass: { borderRadius: 27 },
   flat: { shadowColor: '#000000', shadowOpacity: 0.25, shadowRadius: 12, shadowOffset: { width: 0, height: 3 } },
   glassInner: { minHeight: 54, alignItems: 'center', justifyContent: 'center' },

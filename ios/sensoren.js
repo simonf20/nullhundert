@@ -54,6 +54,7 @@ export function startSensors(target, onError, background = true) {
     const fix = { t: timestamp / 1000 - offset, speed, sigma: sigmaFrom(coords.accuracy) };
     // Negative Genauigkeit heißt bei iOS: Höhe unbekannt
     if (coords.altitude != null && coords.altitudeAccuracy > 0) Object.assign(fix, { altitude: coords.altitude, altitudeSigma: coords.altitudeAccuracy });
+    if (coords.heading != null && coords.heading >= 0) fix.course = coords.heading;
     target.onFix(fix);
   };
   if (background) onLocation = receive;

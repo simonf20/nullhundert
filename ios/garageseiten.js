@@ -1,7 +1,7 @@
 // Garage in den Einstellungen, Auswahl aus der Autoliste und Formular für ein Auto
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
-import { Icon, LinkRow, SwipeRow, tabular, useTheme } from './anzeige';
+import { Chips, Icon, LinkRow, SwipeRow, tabular, useTheme } from './anzeige';
 import {
   DRIVES, carName, current, editPower, emptyCar, engineText, fromList, loadMakes, loadModels, powerText, specText, suggestedArea, toForm,
 } from './garage';
@@ -160,14 +160,14 @@ export function CarPicker({ picker, onChange, onDone }) {
   );
 }
 
-function Field({ label, unit, value, onChange, first, numeric, placeholder }) {
+function Field({ label, unit, value, onChange, first, numeric, placeholder, keyboard }) {
   const { C, s } = useTheme();
   return (
     <View style={[s.row, { minHeight: 54 }, !first && s.divider]}>
       <Text style={s.text}>{label}</Text>
       <TextInput
         accessibilityLabel={unit ? t('{x} in {y}', { x: label, y: unit }) : label} value={value} onChangeText={onChange} maxLength={numeric ? 6 : 60}
-        keyboardType={numeric ? 'decimal-pad' : 'default'} autoCorrect={false} placeholder={placeholder} placeholderTextColor={C.soft}
+        keyboardType={keyboard ?? (numeric ? 'decimal-pad' : 'default')} autoCorrect={false} placeholder={placeholder} placeholderTextColor={C.soft}
         style={[styles.input, { color: C.ink }]} />
       {unit && <Text style={[s.soft, { minWidth: 26 }]}>{unit}</Text>}
     </View>
@@ -222,7 +222,7 @@ export function CarForm({ form, onChange }) {
         <Field numeric label={t('Gewicht')} unit="kg" value={form.kg} onChange={set('kg')} />
         <Field numeric label={t('0–100 laut Hersteller')} unit="s" value={form.zero} onChange={set('zero')} />
       </View>
-      <Text style={[s.soft, styles.hint]}>{t('Berichtigst du hier etwas, gilt es auch für gespeicherte Läufe mit diesem Auto.')}</Text>
+      <Text style={[s.soft, styles.hint]}>{t('Gewicht fahrbereit, also mit Fahrer und vollem Tank. Berichtigst du hier etwas, gilt es auch für gespeicherte Läufe.')}</Text>
       {form.electricKw ? (
         <Text style={[s.soft, styles.hint]}>
           {t('Hybrid: Im Register stehen {x} kW Verbrenner und {y} kW E-Motor. Trage als Leistung die Systemleistung ein.', { x: Math.round(form.engineKw), y: Math.round(form.electricKw) })}
@@ -254,7 +254,7 @@ export function CarForm({ form, onChange }) {
         <Field numeric label={t('cw-Wert')} value={form.cw} onChange={set('cw')} placeholder={t('z. B. {x}', { x: decimal(0.32, 2) })} />
       </View>
       <Text style={[s.soft, styles.hint]}>
-        {t('Alles freiwillig. Die Schätzung kommt mit einer der nächsten Versionen und wird mit jedem Wert genauer. Breite ohne Spiegel.')}
+        {t('Alles freiwillig. Mit jedem Wert wird die Schätzung nach einem Lauf genauer. Breite ohne Spiegel.')}
       </Text>
 
       <View style={[s.list, { marginTop: 10 }]}>
@@ -282,6 +282,28 @@ export function CarForm({ form, onChange }) {
           ? t('Leere Felder bleiben wie in der Serie. Änderungen hier gelten nur für neue Läufe, alte behalten den Stand von damals.')
           : t('Für Tuning, leichtere Felgen oder andere Umbauten. Die Serienwerte bleiben erhalten.')}
       </Text>
+    </ScrollView>
+  );
+}
+
+const TANKS = [[0.1, 'Leer'], [0.3, '¼'], [0.5, '½'], [0.7, '¾'], [0.9, 'Voll']];
+
+/** Beladung und Temperatur eines Laufs, form kommt aus toLoadForm. */
+export function LoadForm({ form, onChange }) {
+  const { C, s } = useTheme();
+  const set = (key) => (value) => onChange({ ...form, [key]: value, error: null });
+  return (
+    <ScrollView contentInsetAdjustmentBehavior="automatic" automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.page, { gap: 12 }]}>
+      {form.error && <Text accessibilityLiveRegion="assertive" style={[styles.hint, { color: C.bad, fontSize: 16 }]}>{form.error}</Text>}
+      <Text accessibilityRole="header" style={[s.heading, { marginTop: 0 }]}>{t('Personen im Auto')}</Text>
+      <Chips value={form.people} onChange={set('people')} choices={[1, 2, 3, 4, 5].map((n) => [n, `${n}`, t('{x} Personen', { x: n })])} />
+      <Text accessibilityRole="header" style={s.heading}>{t('Tankfüllung')}</Text>
+      <Chips value={form.tank} onChange={set('tank')} choices={TANKS.map(([key, label]) => [key, key === 0.1 || key === 0.9 ? t(label) : label])} />
+      <View style={[s.list, { marginTop: 10 }]}>
+        <Field first numeric label={t('Gepäck')} unit="kg" value={form.extra} onChange={set('extra')} placeholder="0" />
+        <Field numeric keyboard="numbers-and-punctuation" label={t('Außentemperatur')} unit="°C" value={form.temperature} onChange={set('temperature')} />
+      </View>
+      <Text style={[s.soft, styles.hint]}>{t('Die App rechnet mit 75 kg je Person. Neue Läufe in den nächsten drei Stunden übernehmen diese Angaben.')}</Text>
     </ScrollView>
   );
 }

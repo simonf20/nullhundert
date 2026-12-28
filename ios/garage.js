@@ -64,6 +64,24 @@ export const activeCar = (cfg) => cfg.cars.find((c) => c.id === cfg.car) ?? null
 /** Läufe des gewählten Autos. Ohne Garage gehören alle zusammen. */
 export const runsOf = (runs, cfg) => (activeCar(cfg) ? runs.filter((r) => r.car?.id === cfg.car) : runs);
 
+// --- Beladung ---
+
+/** Beladung eines Laufs als Eingabe. */
+export const toLoadForm = (load) => ({
+  people: load?.people ?? 1, extra: load?.extra ? text(load.extra) : '', tank: load?.tank ?? null, temperature: text(load?.temperature), error: null,
+});
+
+/** Prüft die Beladung. Liefert { load } oder { error }. */
+export function readLoad({ people, extra, tank, temperature }) {
+  const kg = parse(extra) ?? 0;
+  if (!(kg >= 0 && kg <= 2000)) return { error: t('Der Wert bei „{x}“ passt nicht.', { x: t('Gepäck') }) };
+  const cold = temperature.trim().startsWith('-');
+  const degrees = parse(temperature.trim().replace(/^-/, ''));
+  const value = degrees === null ? null : cold ? -degrees : degrees;
+  if (value !== null && !(value >= -40 && value <= 60)) return { error: t('Der Wert bei „{x}“ passt nicht.', { x: t('Außentemperatur') }) };
+  return { load: { people, extra: kg, tank, temperature: value } };
+}
+
 // --- Eingabe ---
 
 const text = (v) => {

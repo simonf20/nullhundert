@@ -26,7 +26,7 @@ Beide Apps rechnen gleich. Wer hier etwas ändert, ändert es auf beiden Seiten:
 | `messung.js` | `Measurer.kt`, `RunAnalyzer.kt` |
 | `live.js` | `LiveTracker.kt` |
 | `einheit.js` (km/h, mph) | `Units.kt` |
-| `garage.js` | noch nicht |
+| `garage.js`, `leistung.js` | noch nicht |
 | `sensoren.js` | `MotionSensors.kt`, `Announcer.kt` |
 | `laeufe.js`, `export.js` | `Runs.kt`, `CsvExport.kt` |
 
@@ -58,3 +58,21 @@ Bei Expo muss in den GitHub-Einstellungen des Projekts als **Base directory** `i
 Baujahr, Motor, Leistung und Gewicht. Der Ablauf **Autoliste** läuft jeden Monat und veröffentlicht sie über GitHub Pages:
 `https://simonf20.github.io/nullhundert/marken.json` und eine Datei je Marke. Die Apps laden sie nur, wenn man ein Auto auswählt.
 Schaltet GitHub den Zeitplan nach 60 Tagen ohne Änderung im Repo ab, lässt er sich unter **Actions** wieder einschalten.
+
+## Leistungsschätzung
+
+`leistung.js` sucht im Lauf oberhalb von 60 km/h die Stelle mit der höchsten Leistung am Rad:
+
+    P_Rad   = v · (m · λ · a + ½ · ρ · cwA · v² + m · g · f(v) + m · g · Steigung)
+    P_Motor = P_Rad / η
+
+- m: fahrbereites Gewicht (mit Fahrer und 90 % Tankfüllung, so steht es im RDW-Register) plus Beladung
+- λ: drehende Teile, 1 + (J_Räder + J_Motor · Übersetzung²) / (r² · m). J_Motor wird aus dem Hubraum geschätzt,
+  die Übersetzung aus Nenndrehzahl, Reifen und Tempo. Die ältere Faustformel 1,04 + 0,0025 · Übersetzung² liegt höher.
+- f(v) = 0,009 + 0,0015 · (v/100) + 0,0003 · (v/100)⁴, Bereich nach Honda R&D Technical Review 31-1
+- Stirnfläche ohne Angabe: Breite · Höhe · 0,84
+- η: Front 0,90, Heck 0,89, Allrad 0,86, E-Auto 0,05 mehr. Das sind Annahmen und die größte Unsicherheit.
+- Steigung aus Barometer oder GPS-Höhe. Eine Fahrt in Gegenrichtung binnen 45 Minuten wird gemittelt.
+
+Der angezeigte Bereich fasst alle Unsicherheiten zusammen (1,5 Standardabweichungen).
+Eine Umrechnung auf Normbedingungen (DIN, SAE) gibt es nicht, weil sie für Turbomotoren nicht passt.

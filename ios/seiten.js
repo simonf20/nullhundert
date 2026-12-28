@@ -3,13 +3,14 @@ import {
   Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View,
 } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Curve, GlassButton, Icon, LinkRow, LiveView, RunningCard, StateCard, SwipeRow, tabular, useTheme } from './anzeige';
-import { activeCar, carName, carOf, current, powerText, runsOf, specText } from './garage';
+import { Chips, Curve, GlassButton, Icon, LinkRow, LiveView, RunningCard, StateCard, SwipeRow, tabular, useTheme } from './anzeige';
+import { activeCar, carName, carOf, current, powerText, runsOf, specText, toPs } from './garage';
 import { Garage } from './garageseiten';
 import { UNITS, fromUnit, toUnit, unitName } from './einheit';
 import {
   bestValues, byDay, clock, comparison, gap, headline, headlineUnit, headlineValue, isBest, sec, timings, usesRollout,
 } from './laeufe';
+import { estimate } from './leistung';
 import { makeSplit } from './messung';
 import { LANGUAGES, decimal, t as text } from './sprache';
 
@@ -40,6 +41,39 @@ function Comparison({ run, runs, cfg }) {
   return <Text style={[s.soft, { fontSize: 16 }, gap(run, runs, cfg) < 0 && { color: C.good, fontWeight: '600' }]}>{result}</Text>;
 }
 
+/** PS auf 5 gerundet, genauer ist die Schätzung nicht. */
+const roundPs = (kw) => Math.round(toPs(kw) / 5) * 5;
+
+/** Geschätzte Motorleistung eines Laufs mit Bereich, oder der Grund, warum es keine gibt. */
+function PowerCard({ run, runs, cfg, onLoad }) {
+  const { C, s } = useTheme();
+  const result = estimate(run, runs, cfg);
+  if (!result) return null;
+  if (result.reason) {
+    return (
+      <View style={[s.card, { gap: 4 }]}>
+        <Text style={s.strong}>{text('Geschätzte Motorleistung')}</Text>
+        <Text style={s.soft}>{result.reason}</Text>
+      </View>
+    );
+  }
+  const { kw, low, high, hint, paired } = result;
+  return (
+    <View style={s.list}>
+      <View style={{ paddingTop: 16, paddingBottom: 14, gap: 3 }}>
+        <Text style={s.strong}>{text('Geschätzte Motorleistung')}</Text>
+        <Text style={[styles.power, { color: C.ink }]}>{roundPs(kw)} PS</Text>
+        <Text style={s.text}>{text('Wahrscheinlich {x} bis {y} PS', { x: roundPs(low), y: roundPs(high) })}</Text>
+        <Text style={s.soft}>{Math.round(low)}–{Math.round(high)} kW</Text>
+        <Text style={s.soft}>
+          {[paired && text('Aus Hin- und Rückfahrt.'), text('Gilt nur, wenn du Vollgas gegeben hast.'), hint].filter(Boolean).join(' ')}
+        </Text>
+      </View>
+      <LinkRow label={text(run.load ? 'Beladung und Temperatur ändern' : 'Beladung und Temperatur angeben')} onPress={() => onLoad(run)} />
+    </View>
+  );
+}
+
 function Big({ value, unit }) {
   const { C } = useTheme();
   return (
@@ -56,6 +90,7 @@ export function MeasurePage({ texts, off, running, tracker, runs: all, cfg, onOp
   const runs = runsOf(all, cfg);
   const run = runs[0];
   const main = run ? headline(run, cfg) : cfg.main;
+  const power = run && estimate(run, runs, cfg);
   return (
     <>
       <Page bottom={90}>
@@ -100,6 +135,12 @@ export function MeasurePage({ texts, off, running, tracker, runs: all, cfg, onOp
                 <Text style={{ color: C.ink, fontSize: 24, fontWeight: '600', ...tabular }}>{splitText(x, t)}</Text>
               </View>
             ))}
+            {power?.kw && (
+              <View style={[styles.tile, { backgroundColor: C.card }]}>
+                <Text style={s.soft}>{text('Leistung, geschätzt')}</Text>
+                <Text style={{ color: C.ink, fontSize: 24, fontWeight: '600', ...tabular }}>≈ {roundPs(power.kw)} PS</Text>
+              </View>
+            )}
           </View>
         )}
       </Page>
@@ -161,7 +202,7 @@ export function RunsPage({ runs, cfg, onOpen, onDelete }) {
 }
 
 /** Blatt mit den Einzelheiten eines Laufs. */
-export function RunDetails({ run, runs, cfg, onDelete, onCar }) {
+export function RunDetails({ run, runs, cfg, onDelete, onCar, onLoad }) {
   const { s } = useTheme();
   const car = carOf(run, cfg);
   return (
@@ -186,6 +227,7 @@ export function RunDetails({ run, runs, cfg, onDelete, onCar }) {
       {timings(run, cfg).some(([x]) => usesRollout(x, cfg)) && (
         <Text style={[s.soft, styles.hint]}>{text('Zeiten ab 0 mit 1-ft-Rollout')}</Text>
       )}
+      <PowerCard run={run} runs={runs} cfg={cfg} onLoad={onLoad} />
       {(car || cfg.cars.length > 0) && (
         <View style={s.list}>
           {car && (
@@ -200,27 +242,6 @@ export function RunDetails({ run, runs, cfg, onDelete, onCar }) {
       )}
       <View style={s.list}><LinkRow first danger label={text('Diesen Lauf löschen')} onPress={() => onDelete(run)} /></View>
     </Page>
-  );
-}
-
-/** Auswahl als Reihe von Knöpfen. choices = [[Wert, Text, Text für VoiceOver]] */
-function Chips({ choices, value, onChange }) {
-  const { C, s } = useTheme();
-  return (
-    <View style={[s.card, styles.chips]}>
-      {choices.map(([key, label, spoken]) => {
-        const on = key === value;
-        return (
-          <Pressable
-            key={key} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={spoken ?? label}
-            onPress={() => onChange(key)} style={[styles.chip, { backgroundColor: on ? C.button : C.ground }]}>
-            <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: on ? '#FFFFFF' : C.ink, fontSize: 16, fontWeight: '600' }}>
-              {label}
-            </Text>
-          </Pressable>
-        );
-      })}
-    </View>
   );
 }
 
@@ -345,13 +366,12 @@ const styles = StyleSheet.create({
   page: { paddingHorizontal: 16, paddingTop: 8, gap: 12 },
   bigRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   big: { fontSize: 88, fontWeight: '700', letterSpacing: -3.5, flexShrink: 1, ...tabular },
+  power: { fontSize: 40, fontWeight: '700', letterSpacing: -1, ...tabular },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   tile: { flexGrow: 1, flexBasis: '45%', borderRadius: 20, paddingHorizontal: 16, paddingVertical: 14 },
   bests: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 12 },
   hint: { paddingHorizontal: 4, fontSize: 14 },
-  chips: { flexDirection: 'row', gap: 6, paddingHorizontal: 14, paddingVertical: 14 },
-  chip: { flex: 1, minHeight: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   input: { width: 90, minHeight: 48, fontSize: 20, textAlign: 'right', ...tabular },
   footer: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 190, justifyContent: 'flex-end' },
 });
