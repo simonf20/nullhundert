@@ -3,6 +3,7 @@ package de.nullhundert.app
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /** Beschleunigungswert im Handy-Koordinatensystem, Zeit in Sekunden. */
@@ -237,7 +238,8 @@ object RunAnalyzer {
         val curve = ArrayList<Float>()
         var t = max(0.0, curveFrom - start)
         while (t <= times.last()) {
-            curve += (max(0.0, valueAt(times, speed, t)) * 3.6).toFloat()
+            // Auf 0,1 km/h, wie beim Speichern
+            curve += (max(0.0, valueAt(times, speed, t)) * 36).roundToInt() / 10f
             t += CURVE_STEP
         }
 

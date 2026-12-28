@@ -9,6 +9,7 @@ import java.text.DateFormat
 import java.util.Date
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.roundToInt
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -447,7 +448,7 @@ object Runs {
         val timings = run.result.timings.entries.joinToString(",") { (split, timing) ->
             "${split.key}:${timing.seconds}:${timing.sigma}:${timing.meters}"
         }
-        val curve = run.result.curve.joinToString(",") { ((it * 10).toInt() / 10f).toString() }
+        val curve = run.result.curve.joinToString(",") { ((it * 10).roundToInt() / 10f).toString() }
         return "${run.time}|${run.result.topSpeed}|$timings|$curve|${run.result.rollout}|${run.info.toJson()}"
     }
 

@@ -99,7 +99,7 @@ object CarList {
         }
     }
 
-    private inline fun <T> JSONArray.map(get: JSONArray.(Int) -> T): List<T> = List(length()) { get(it) }
+    private inline fun <T> JSONArray.map(read: JSONArray.(Int) -> T): List<T> = List(length()) { read(it) }
 }
 
 /** Wetter zum Zeitpunkt eines Laufs. Wind in km/h, direction ist seine Herkunft in Grad, pressure gilt auf Meereshöhe. */
