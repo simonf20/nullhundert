@@ -49,7 +49,7 @@ function menuButton({ title, label, hint, items }) {
 }
 
 /**
- * pages = [{ key, title, menu, content }], sheets = [{ key, title, onClose, action, content }].
+ * pages = [{ key, title, menu, content }], sheets = [{ key, title, onClose, action, content }], action darf fehlen.
  * onReady.current(key) wechselt die Seite vom Code aus, onSelect(key) meldet jeden Wechsel.
  */
 export function Rahmen({ pages, sheets, colors, onReady, onSelect }) {
@@ -89,7 +89,7 @@ export function Rahmen({ pages, sheets, colors, onReady, onSelect }) {
           config={{
             ...sheetHeader(colors, title),
             headerLeftBarButtonItems: [{ type: 'button', icon: symbol('xmark'), accessibilityLabel: t('Schließen'), onPress: onClose }],
-            headerRightBarButtonItems: [{
+            headerRightBarButtonItems: action && [{
               type: 'button', icon: symbol(action.symbol), accessibilityLabel: action.label, onPress: action.onPress,
               ...(action.prominent ? { variant: 'prominent', tintColor: colors.button } : null),
             }],

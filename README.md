@@ -12,8 +12,8 @@ Nur dort testen, wo es erlaubt und die Strecke frei ist.
 
 ## Versionen
 
-- **1.6**.x: Die ersten beiden Zahlen sind auf beiden Plattformen gleich und stehen für den Funktionsstand.
-- 1.6.**x**: Fehlerbehebungen, darf je Plattform abweichen.
+- **1.7**.x: Die ersten beiden Zahlen sind auf beiden Plattformen gleich und stehen für den Funktionsstand.
+- 1.7.**x**: Fehlerbehebungen, darf je Plattform abweichen.
 - Build-Nummern laufen getrennt: `versionCode` bei Android, automatisch durch Expo beim iPhone.
 - Jede Änderung kommt in `CHANGELOG.md`.
 
@@ -26,6 +26,7 @@ Beide Apps rechnen gleich. Wer hier etwas ändert, ändert es auf beiden Seiten:
 | `messung.js` | `Measurer.kt`, `RunAnalyzer.kt` |
 | `live.js` | `LiveTracker.kt` |
 | `einheit.js` (km/h, mph) | `Units.kt` |
+| `garage.js` | noch nicht |
 | `sensoren.js` | `MotionSensors.kt`, `Announcer.kt` |
 | `laeufe.js`, `export.js` | `Runs.kt`, `CsvExport.kt` |
 

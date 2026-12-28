@@ -1,0 +1,270 @@
+// Garage in den Einstellungen, Auswahl aus der Autoliste und Formular für ein Auto
+import { useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Icon, LinkRow, SwipeRow, tabular, useTheme } from './anzeige';
+import {
+  carName, current, editPower, emptyCar, engineText, fromList, loadMakes, loadModels, powerText, specText, toForm,
+} from './garage';
+import { t } from './sprache';
+
+/** Liste der Autos. Tippen wählt aus, der Stift öffnet das Formular. */
+export function Garage({ cfg, onChoose, onEdit, onDelete, onAdd }) {
+  const { C, s } = useTheme();
+  return (
+    <>
+      <View style={s.list}>
+        {cfg.cars.map((car, i) => {
+          const chosen = car.id === cfg.car;
+          return (
+            <SwipeRow key={car.id} label={carName(car)} onDelete={() => onDelete(car)}>
+              {(actions, press) => (
+                <View style={[s.row, { minHeight: 64 }, i > 0 && s.divider]}>
+                  <Pressable
+                    {...actions} accessibilityRole="radio" accessibilityState={{ selected: chosen }}
+                    onPress={press(() => onChoose(car))} style={styles.car}>
+                    <Text style={[s.text, chosen && { fontWeight: '600' }]}>{carName(car)}</Text>
+                    <Text style={[s.soft, styles.small]}>{specText(current(car)) || t('Noch keine Werte')}</Text>
+                    {(chosen || car.mod) && (
+                      <Text style={[styles.small, { color: C.blue, fontWeight: '600' }]}>
+                        {[chosen && t('Ausgewählt'), car.mod && t('Umgebaut')].filter(Boolean).join(' · ')}
+                      </Text>
+                    )}
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button" accessibilityLabel={t('{x} bearbeiten', { x: carName(car) })}
+                    onPress={press(() => onEdit(car))} style={styles.edit}>
+                    <Icon name="edit" color={C.blue} size={24} />
+                  </Pressable>
+                </View>
+              )}
+            </SwipeRow>
+          );
+        })}
+        <LinkRow first={!cfg.cars.length} label={t('Auto hinzufügen')} onPress={onAdd} />
+      </View>
+      <Text style={[s.soft, styles.hint]}>{t('Neue Läufe gehören zum ausgewählten Auto. Bestwerte zählen für jedes Auto getrennt.')}</Text>
+    </>
+  );
+}
+
+const TITLES = { make: 'Marke', model: 'Modell', year: 'Baujahr', engine: 'Motor' };
+/** Titel des Blatts je nach Schritt. */
+export const pickerTitle = (picker) => t(TITLES[picker.step]);
+export const startPicker = () => ({ step: 'make', make: null, model: null, year: null });
+
+const plain = (v) => v.normalize('NFD').replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
+
+/** Marke, Modell, Baujahr und Motor nacheinander wählen. onDone(auto) öffnet danach das Formular. */
+export function CarPicker({ picker, onChange, onDone }) {
+  const { C, s } = useTheme();
+  const { step, make, model, year } = picker;
+  const [makes, setMakes] = useState(null);
+  const [models, setModels] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [query, setQuery] = useState('');
+
+  useEffect(() => {
+    let closed = false;
+    setFailed(false);
+    if (make) setModels(null);
+    (make ? loadModels(make[0]).then((list) => closed || setModels(list)) : loadMakes().then((list) => closed || setMakes(list)))
+      .catch(() => closed || setFailed(true));
+    return () => {
+      closed = true;
+    };
+  }, [make, attempt]);
+
+  const go = (patch) => {
+    setQuery('');
+    onChange({ ...picker, ...patch });
+  };
+  const variants = model?.[1] ?? [];
+  const pickYear = (from, chosen) => {
+    const list = from[1].filter((v) => v[0] === chosen);
+    if (list.length === 1) onDone(fromList(make[1], from[0], list[0]));
+    else go({ step: 'engine', model: from, year: chosen });
+  };
+
+  const rows = useMemo(() => {
+    if (step === 'make') return makes?.map((m) => ({ key: m[0], label: m[1], onPress: () => go({ step: 'model', make: m }) }));
+    if (step === 'model') return models?.map((m) => ({ key: m[0], label: m[0], onPress: () => go({ step: 'year', model: m }) }));
+    if (step === 'year') {
+      return [...new Set(variants.map((v) => v[0]))].map((y) => ({ key: String(y), label: String(y), onPress: () => pickYear(model, y) }));
+    }
+    return variants.filter((v) => v[0] === year).map((v, i) => ({
+      key: String(i),
+      label: v[4] ? `${powerText(v[3])} + ${Math.round(v[4])} kW` : powerText(v[3]),
+      detail: `${engineText({ ccm: v[2], fuel: v[1] })} · ${v[5]} kg`,
+      onPress: () => onDone(fromList(make[1], model[0], v)),
+    }));
+  }, [picker, makes, models]);
+  const searchable = step === 'make' || step === 'model';
+  const shown = searchable && query ? rows?.filter((r) => plain(r.label).includes(plain(query))) : rows;
+
+  const back = {
+    model: { label: make?.[1], patch: { step: 'make', make: null } },
+    year: { label: `${make?.[1]} ${model?.[0]}`, patch: { step: 'model', model: null } },
+    engine: { label: `${make?.[1]} ${model?.[0]}, ${year}`, patch: { step: 'year', year: null } },
+  }[step];
+
+  const head = (
+    <View style={{ gap: 12, paddingBottom: 12 }}>
+      {back && (
+        <Pressable
+          accessibilityRole="button" accessibilityLabel={t('Zurück, gewählt ist {x}', { x: back.label })} onPress={() => go(back.patch)}
+          style={styles.back}>
+          <Icon name="back" color={C.blue} size={22} />
+          <Text style={[s.link, { flex: 1 }]}>{back.label}</Text>
+        </Pressable>
+      )}
+      <View style={s.list}><LinkRow first label={t('Ohne Liste selbst eintragen')} onPress={() => onDone({ ...emptyCar(), make: make?.[1] ?? '', model: model?.[0] ?? '' })} /></View>
+      {searchable && (
+        <TextInput
+          accessibilityLabel={t('Suchen')} placeholder={t('Suchen')} placeholderTextColor={C.soft} value={query} onChangeText={setQuery}
+          autoCorrect={false} clearButtonMode="while-editing" style={[styles.search, { backgroundColor: C.card, color: C.ink }]} />
+      )}
+    </View>
+  );
+  const empty = failed ? (
+    <View style={[s.card, { gap: 6 }]}>
+      <Text style={s.text}>{t('Die Autoliste ließ sich nicht laden. Prüfe die Verbindung oder trage das Auto selbst ein.')}</Text>
+      <Pressable accessibilityRole="button" onPress={() => setAttempt((n) => n + 1)} style={styles.retry}><Text style={s.link}>{t('Erneut versuchen')}</Text></Pressable>
+    </View>
+  ) : rows ? (
+    <Text style={[s.soft, styles.hint]}>{t('Nichts gefunden. Du kannst das Auto selbst eintragen.')}</Text>
+  ) : <ActivityIndicator style={{ marginTop: 30 }} />;
+
+  return (
+    <FlatList
+      key={step} contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
+      contentContainerStyle={styles.page} data={failed ? [] : shown ?? []} keyExtractor={(r) => r.key} initialNumToRender={20}
+      ListHeaderComponent={head} ListEmptyComponent={empty}
+      ListFooterComponent={step === 'engine'
+        ? <Text style={[s.soft, styles.hint, { marginTop: 12 }]}>{t('Daten: niederländisches Zulassungsregister (RDW)')}</Text> : null}
+      renderItem={({ item, index }) => (
+        <Pressable
+          accessibilityRole="button" onPress={item.onPress}
+          style={({ pressed }) => [
+            styles.option, { backgroundColor: C.card }, index === 0 && styles.first, index === shown.length - 1 && styles.last, pressed && { opacity: 0.6 },
+          ]}>
+          <View style={[s.row, item.detail && { minHeight: 62 }, index > 0 && s.divider]}>
+            <View style={{ flex: 1 }}>
+              <Text style={s.text}>{item.label}</Text>
+              {item.detail && <Text style={[s.soft, styles.small]}>{item.detail}</Text>}
+            </View>
+            <Icon name="next" color={C.soft} size={18} />
+          </View>
+        </Pressable>
+      )} />
+  );
+}
+
+function Field({ label, unit, value, onChange, first, numeric, placeholder }) {
+  const { C, s } = useTheme();
+  return (
+    <View style={[s.row, { minHeight: 54 }, !first && s.divider]}>
+      <Text style={s.text}>{label}</Text>
+      <TextInput
+        accessibilityLabel={unit ? t('{x} in {y}', { x: label, y: unit }) : label} value={value} onChangeText={onChange} maxLength={numeric ? 6 : 60}
+        keyboardType={numeric ? 'decimal-pad' : 'default'} autoCorrect={false} placeholder={placeholder} placeholderTextColor={C.soft}
+        style={[styles.input, { color: C.ink }]} />
+      {unit && <Text style={[s.soft, { minWidth: 26 }]}>{unit}</Text>}
+    </View>
+  );
+}
+
+/** Leistung in kW und PS nebeneinander, beide lassen sich eintippen. */
+function Power({ form, onChange, first, stock }) {
+  const { C, s } = useTheme();
+  const input = (key, unit) => (
+    <>
+      <TextInput
+        accessibilityLabel={t('{x} in {y}', { x: t('Leistung'), y: unit })} value={form[key]} keyboardType="decimal-pad" maxLength={6}
+        onChangeText={(v) => onChange(editPower(form, key, v))} placeholder={stock?.[key]} placeholderTextColor={C.soft}
+        style={[styles.power, { color: C.ink }]} />
+      <Text style={[s.soft, { minWidth: 26 }]}>{unit}</Text>
+    </>
+  );
+  return (
+    <View style={[s.row, { minHeight: 54 }, !first && s.divider]}>
+      <Text style={[s.text, { flex: 1 }]}>{t('Leistung')}</Text>
+      {input('kw', 'kW')}
+      {input('ps', 'PS')}
+    </View>
+  );
+}
+
+/** Formular für ein Auto, form kommt aus toForm. */
+export function CarForm({ form, onChange }) {
+  const { C, s } = useTheme();
+  const set = (key) => (value) => onChange({ ...form, [key]: value, error: null });
+  const setMod = (key) => (value) => onChange({ ...form, mod: { ...form.mod, [key]: value }, error: null });
+  return (
+    <ScrollView contentInsetAdjustmentBehavior="automatic" automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.page, { gap: 12 }]}>
+      {form.error && <Text accessibilityLiveRegion="assertive" style={[styles.hint, { color: C.bad, fontSize: 16 }]}>{form.error}</Text>}
+      <View style={s.list}>
+        <Field first label={t('Marke')} value={form.make} onChange={set('make')} />
+        <Field label={t('Modell')} value={form.model} onChange={set('model')} />
+        <Field numeric label={t('Baujahr')} value={form.year} onChange={set('year')} />
+        {!!engineText(form) && (
+          <View style={[s.row, { minHeight: 54 }, s.divider]}>
+            <Text style={[s.text, { flex: 1 }]}>{t('Motor')}</Text>
+            <Text style={[s.soft, { fontSize: 17 }]}>{engineText(form)}</Text>
+          </View>
+        )}
+      </View>
+
+      <Text accessibilityRole="header" style={s.heading}>{t('Serie')}</Text>
+      <View style={s.list}>
+        <Power first form={form} onChange={(next) => onChange({ ...next, error: null })} />
+        <Field numeric label={t('Drehmoment')} unit="Nm" value={form.nm} onChange={set('nm')} />
+        <Field numeric label={t('Gewicht')} unit="kg" value={form.kg} onChange={set('kg')} />
+        <Field numeric label={t('0–100 laut Hersteller')} unit="s" value={form.zero} onChange={set('zero')} />
+      </View>
+      {form.electricKw ? (
+        <Text style={[s.soft, styles.hint]}>
+          {t('Hybrid: Im Register stehen {x} kW Verbrenner und {y} kW E-Motor. Trage als Leistung die Systemleistung ein.', { x: Math.round(form.engineKw), y: Math.round(form.electricKw) })}
+        </Text>
+      ) : null}
+
+      <View style={[s.list, { marginTop: 10 }]}>
+        <View style={[s.row, { minHeight: 56 }]}>
+          <Text style={[s.text, { flex: 1 }]}>{t('Weicht von der Serie ab')}</Text>
+          <Switch
+            accessibilityLabel={t('Weicht von der Serie ab')} value={form.tuned} onValueChange={set('tuned')}
+            trackColor={{ true: C.button, false: C.off }} />
+        </View>
+        {form.tuned && (
+          <>
+            <Power form={form.mod} stock={form} onChange={(mod) => onChange({ ...form, mod, error: null })} />
+            <Field numeric label={t('Drehmoment')} unit="Nm" value={form.mod.nm} onChange={setMod('nm')} placeholder={form.nm} />
+            <Field numeric label={t('Gewicht')} unit="kg" value={form.mod.kg} onChange={setMod('kg')} placeholder={form.kg} />
+            <Field label={t('Umbau')} value={form.mod.note} onChange={setMod('note')} placeholder={t('z. B. Stage 1')} />
+          </>
+        )}
+      </View>
+      <Text style={[s.soft, styles.hint]}>
+        {form.tuned
+          ? t('Leere Felder bleiben wie in der Serie. Jeder Lauf merkt sich, mit welchen Werten er gefahren wurde.')
+          : t('Für Tuning, leichtere Felgen oder andere Umbauten. Die Serienwerte bleiben erhalten.')}
+      </Text>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 30 },
+  hint: { paddingHorizontal: 4, fontSize: 14 },
+  small: { fontSize: 14, marginTop: 1 },
+  car: { flex: 1, minHeight: 64, justifyContent: 'center', paddingVertical: 8 },
+  edit: { width: 48, height: 48, alignItems: 'flex-end', justifyContent: 'center' },
+  back: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 4 },
+  retry: { minHeight: 44, justifyContent: 'center' },
+  search: { minHeight: 46, borderRadius: 23, paddingHorizontal: 18, fontSize: 17 },
+  option: { paddingHorizontal: 20 },
+  first: { borderTopLeftRadius: 24, borderTopRightRadius: 24 },
+  last: { borderBottomLeftRadius: 24, borderBottomRightRadius: 24 },
+  input: { flex: 1, minWidth: 0, minHeight: 48, fontSize: 17, textAlign: 'right', ...tabular },
+  power: { width: 62, minHeight: 48, fontSize: 17, textAlign: 'right', ...tabular },
+});

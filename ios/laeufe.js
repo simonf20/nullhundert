@@ -92,9 +92,9 @@ export function bestRun(split, runs, cfg) {
   return found;
 }
 
-/** Der beste andere Lauf im selben Abschnitt. */
+/** Der beste andere Lauf mit demselben Auto im selben Abschnitt. */
 export function best(run, runs, cfg) {
-  return run.demo ? null : bestRun(headline(run, cfg), runs.filter((r) => r.time !== run.time), cfg);
+  return run.demo ? null : bestRun(headline(run, cfg), runs.filter((r) => r.time !== run.time && r.car?.id === run.car?.id), cfg);
 }
 
 /** Unterschied zum besten anderen Lauf. Negativ heißt besser, null heißt kein Vergleich. */
@@ -195,6 +195,7 @@ function csvHeader(run) {
     const t = run.timings[s.key];
     lines.push(`# ${s.key} km/h: ${n(t.seconds)} s, sigma ${n(t.sigma)} s${t.meters === undefined ? '' : `, ${n(t.meters)} m`}`);
   }
+  if (run.car) lines.push(`# car: ${run.car.name}${run.car.tuned ? ', modified' : ''}, ${run.car.kw ? Math.round(run.car.kw) : '?'} kW, ${run.car.kg ?? '?'} kg`);
   if (run.rollout !== undefined) lines.push(`# 1 ft rollout: ${n(run.rollout)} s, not subtracted`);
   return lines;
 }

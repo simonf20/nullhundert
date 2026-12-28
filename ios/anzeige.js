@@ -42,6 +42,8 @@ const ICONS = {
   runs: 'M9 7h12M9 13h12M9 19h12M4.5 7h.01M4.5 13h.01M4.5 19h.01',
   settings: 'M4 8h9M19 8h3M4 18h3M13 18h9M13.4 8a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0-5.2 0M7.4 18a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0-5.2 0',
   next: 'M10 7l6 6-6 6',
+  back: 'M16 7l-6 6 6 6',
+  edit: 'M5 21l1-4.5L17.5 5l3.5 3.5L9.5 20zM15 7.5l3.5 3.5',
 };
 export function Icon({ name, color, size = 26 }) {
   return (

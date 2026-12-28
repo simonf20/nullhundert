@@ -9,6 +9,8 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { SpeedView, gText, useTheme } from './anzeige';
 import { setUnit, shown, unitName } from './einheit';
+import { activeCar, carName, readForm, runsOf, stamp, toForm } from './garage';
+import { CarForm, CarPicker, pickerTitle, startPicker } from './garageseiten';
 import { removeRaw, saveRaw, shareRun } from './export';
 import {
   bestRun, comparison, date, headline, headlineText, headlineUnit, headlineValue, parseSplit, sortSplits, spoken, summary, thin,
@@ -76,10 +78,13 @@ function Main() {
   const [runs, setRuns] = useState([]);
   const [opened, setOpened] = useState(null); // Lauf, dessen Einzelheiten offen sind
   const [draft, setDraft] = useState(null); // Eingaben für einen eigenen Abschnitt
+  const [picker, setPicker] = useState(null); // Auswahl aus der Autoliste
+  const [form, setForm] = useState(null); // Eingaben für ein Auto
   const [result, setResult] = useState(null); // Lauf, der im Auto stehen bleibt
   const [snapshot, setSnapshot] = useState(null); // Live-Werte für das Auto
   const [settings, setSettings] = useState({
     splits: DEFAULT_SPLITS, main: makeSplit(0, 100), voice: true, idleMinutes: 10, carLive: false, language: 'auto', unit: 'kmh', rollout: false,
+    cars: [], car: null, // Garage und Nummer des ausgewählten Autos
   });
   const locales = useLocales();
   // Vor allen Texten dieses Durchlaufs
@@ -111,7 +116,7 @@ function Main() {
     (r, recording) => {
       lastUse.current = Date.now();
       shownSince.current = Date.now();
-      const run = { ...r, time: Date.now(), demo: demo.current };
+      const run = { ...r, time: Date.now(), demo: demo.current, car: stamp(activeCar(now.current.settings)) };
       const all = [run, ...now.current.runs];
       all.slice(MAX_RUNS).forEach(removeRaw);
       now.current.runs = all.slice(0, MAX_RUNS);
@@ -168,6 +173,8 @@ function Main() {
           language: saved.language ?? s.language,
           unit: saved.unit ?? s.unit,
           rollout: saved.rollout ?? s.rollout,
+          cars: Array.isArray(saved.cars) ? saved.cars : s.cars,
+          car: saved.car ?? s.car,
         }));
       } catch {
         // Unlesbare Daten: mit Grundeinstellungen weitermachen
@@ -208,7 +215,7 @@ function Main() {
       const split = result ? headline(result, settings) : main;
       const { label } = split;
       // Grau der bisher beste Lauf, orange der laufende oder gerade beendete
-      const reference = bestRun(main, runs, settings);
+      const reference = bestRun(main, runsOf(runs, settings), settings);
       const curve = thin(result?.curve ?? (running ? course.current : reference?.curve ?? []));
       const look = { curve, fresh: !!result || running, goal: split.brakes ? split.from : split.to, active: texts.canGo };
       if (result) {
@@ -323,6 +330,48 @@ function Main() {
     ]);
   }
 
+  // --- Garage ---
+
+  const closeCar = () => {
+    setPicker(null);
+    setForm(null);
+  };
+  const assign = (matches, car) => setRuns((all) => all.map((r) => (matches(r) ? { ...r, car: stamp(car) } : r)));
+
+  function saveCar() {
+    const { car, error } = readForm(form);
+    if (error) return setForm({ ...form, error });
+    const known = settings.cars.some((c) => c.id === car.id);
+    change(known ? { cars: settings.cars.map((c) => (c.id === car.id ? car : c)) } : { cars: [...settings.cars, car], car: car.id });
+    closeCar();
+    const loose = (r) => !r.car && !r.demo;
+    if (known || settings.cars.length || !runs.some(loose)) return;
+    Alert.alert(t('Bisherige Läufe übernehmen?'), t('Sollen deine gespeicherten Läufe zu {x} gehören?', { x: carName(car) }), [
+      { text: t('Nein'), style: 'cancel' },
+      { text: t('Ja, übernehmen'), onPress: () => assign(loose, car) },
+    ]);
+  }
+
+  function deleteCar(car) {
+    Alert.alert(t('{x} aus der Garage löschen?', { x: carName(car) }), t('Die Läufe mit diesem Auto bleiben erhalten.'), [
+      { text: t('Abbrechen'), style: 'cancel' },
+      {
+        text: t('Löschen'), style: 'destructive',
+        onPress: () => setSettings((s) => {
+          const cars = s.cars.filter((c) => c.id !== car.id);
+          return { ...s, cars, car: s.car === car.id ? cars[0]?.id ?? null : s.car };
+        }),
+      },
+    ]);
+  }
+
+  function chooseCarFor(run) {
+    Alert.alert(t('Mit welchem Auto war der Lauf?'), undefined, [
+      ...settings.cars.map((car) => ({ text: carName(car), onPress: () => assign((r) => r.time === run.time, car) })),
+      { text: t('Abbrechen'), style: 'cancel' },
+    ]);
+  }
+
   const open = (run) => setOpened(run.time);
   const pages = [
     {
@@ -337,7 +386,7 @@ function Main() {
       content: (
         <MeasurePage
           texts={texts} off={off} running={running} tracker={tracker} runs={runs} cfg={settings} onOpen={open}
-          onToggle={off ? start : stop} />
+          onToggle={off ? start : stop} onGarage={() => jump.current?.('settings')} />
       ),
     },
     { key: 'speed', title: t('Tempo'), content: <SpeedView tracker={tracker} /> },
@@ -348,6 +397,12 @@ function Main() {
       content: (
         <SettingsPage
           cfg={settings} onChange={change} off={off} onNew={() => setDraft({ from: '', to: '', error: false })}
+          garage={{
+            onChoose: (car) => change({ car: car.id }),
+            onEdit: (car) => setForm(toForm(car)),
+            onDelete: deleteCar,
+            onAdd: () => setPicker(startPicker()),
+          }}
           onDemo={() => {
             jump.current?.('measure');
             begin(true);
@@ -368,7 +423,23 @@ function Main() {
         label: t('Als CSV teilen'),
         onPress: () => shareRun(run).catch((e) => Alert.alert(t('Teilen nicht möglich'), String(e?.message ?? e))),
       },
-      content: <RunDetails run={run} runs={runs} cfg={settings} onDelete={confirmDelete} />,
+      content: <RunDetails run={run} runs={runs} cfg={settings} onDelete={confirmDelete} onCar={chooseCarFor} />,
+    });
+  }
+  if (form) {
+    sheets.push({
+      key: 'car',
+      title: t(settings.cars.some((c) => c.id === form.id) ? 'Auto bearbeiten' : 'Neues Auto'),
+      onClose: closeCar,
+      action: { symbol: 'checkmark', label: t('Sichern'), prominent: true, onPress: saveCar },
+      content: <CarForm form={form} onChange={setForm} />,
+    });
+  } else if (picker) {
+    sheets.push({
+      key: 'car',
+      title: pickerTitle(picker),
+      onClose: closeCar,
+      content: <CarPicker picker={picker} onChange={setPicker} onDone={(car) => setForm(toForm(car))} />,
     });
   }
   if (draft) {

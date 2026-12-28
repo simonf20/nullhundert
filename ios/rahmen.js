@@ -53,7 +53,7 @@ export function Rahmen({ pages, sheets, colors, onReady, onSelect }) {
             <View style={styles.head}>
               <Button label={t('Schließen')} onPress={onClose} />
               <Text style={s.strong}>{title}</Text>
-              <Button label={action.label} onPress={action.onPress} />
+              {action ? <Button label={action.label} onPress={action.onPress} /> : <View style={{ width: 90 }} />}
             </View>
             {content}
           </View>

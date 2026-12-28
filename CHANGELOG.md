@@ -1,5 +1,14 @@
 # Änderungen
 
+## 1.7
+
+### iPhone 1.7.0
+
+- Garage in den Einstellungen: mehrere Autos, Auswahl nach Marke, Modell, Baujahr und Motor oder selbst eingetragen
+- Autoliste aus dem Netz, monatlich neu, der letzte Stand bleibt ohne Verbindung nutzbar
+- Umbauten: Leistung, Drehmoment und Gewicht abweichend von der Serie, mit Notiz
+- Läufe merken sich Auto und Werte, Bestwerte zählen für jedes Auto getrennt
+
 ## 1.6
 
 ### Android 1.6.0
