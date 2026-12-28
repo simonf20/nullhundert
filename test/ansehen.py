@@ -100,13 +100,22 @@ try:
     def wahl(t):
         S(f'am force-stop {A}'); x=S(f'run-as {A} cat shared_prefs/runs.xml'); x=re.sub(r'\s*<string name="signal">\w+</string>','',x).replace('</map>',f'<string name="signal">{t}</string></map>')
         S(f'run-as {A} sh -c "cat > shared_prefs/runs.xml"',x.encode()); S(f'am start -W -n {A}/.MainActivity'); time.sleep(4)
-    demo('Aus dem Stand mit RaceBox',27,shots=[(6,'20'),(7.5,'21'),(9,'22')]); tap('Läufe',last=True); hoch(); zeile('0–106',1200); pic('10')
+    def lang(t,minY=300):
+        n=[x for x in nodes() if x[0].startswith(t) and x[2][1]>minY]
+        if not n: print('FEHLT',t); return
+        b=n[0][2]; x,y=b[0]+10,b[1]+5; S(f'input swipe {x} {y} {x} {y} 900'); time.sleep(1)
     def seite(x):
         n=[y for y in nodes() if y[1].startswith(x)]
-        if n: b=n[0][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(1.5); pic('12'+x[:3])
+        if n: b=n[0][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(1.5)
         else: print('FEHLT',x)
-    zeile('0–50',300); pic('13'); 
-    for x in ('Maxima','Wege','Fahrzeugdaten'): seite(x)
-    back(); tap('Läufe',last=True); zeile('Fahrt',1100); runter(); pic('14')
+    demo('Kurvige Strecke',12); pic('10'); seite('G-Kr'); time.sleep(3); pic('11'); time.sleep(14)
+    demo('Aus dem Stand',27,shots=[(8,'12')]); pic('13')
+    lang('Bestzeiten',900); pic('14'); tap('Ausblenden'); pic('15')
+    tap('Einstellungen',last=True); time.sleep(1)
+    for _ in range(6): S('input swipe 540 700 540 1900 200')
+    pic('16')
+    tap('Messwerte'); pic('17'); tap('Querkraft'); back(); tap('Kacheln'); pic('18'); back(); tap('Anzeige beim Messen'); tap('Lauflicht'); pic('19'); back()
+    tap('Externes GPS'); pic('20'); back(); tap('OBD-Adapter'); pic('21'); back()
+    tap('Dunkel',scroll=9); time.sleep(4); pic('22'); tap('Live',last=True); time.sleep(2); pic('23')
 except Exception: traceback.print_exc(); pic('99_fehler'); print([x[:2] for x in nodes()][:40])
 print(S('logcat -d -s Nullhundert:* AndroidRuntime:E')[-3000:])
