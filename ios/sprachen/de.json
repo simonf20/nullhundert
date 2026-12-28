@@ -3,5 +3,6 @@
   "NSMotionUsageDescription": "Nullhundert misst mit Bewegungssensor und Barometer deine Beschleunigung und die Steigung der Strecke.",
   "NSMicrophoneUsageDescription": "Nullhundert nutzt das Mikrofon nicht.",
   "NSPhotoLibraryUsageDescription": "Nullhundert nutzt nur das Foto, das du als Profilbild auswählst.",
-  "NSCameraUsageDescription": "Nullhundert nutzt die Kamera nicht."
+  "NSCameraUsageDescription": "Nullhundert nutzt die Kamera nicht.",
+  "NSBluetoothAlwaysUsageDescription": "Nullhundert verbindet sich mit GPS-Geräten und OBD-Adaptern, die du auswählst."
 }

@@ -8,8 +8,9 @@ import Svg, { Circle, Defs, Line, LinearGradient, Path, Polyline, Rect, Stop, Te
 import { photoUri } from './bilder';
 import { fromUnit, shown, toUnit, unitName } from './einheit';
 import { COLORS } from './garage';
+import { VALUES } from './obd';
 import { curveMarks, sec } from './laeufe';
-import { decimal, t } from './sprache';
+import { decimal, t, unitText } from './sprache';
 
 /** Höhe des Streifens unter der Titelleiste, in dem die Messanzeige läuft. Die Kacheln beginnen erst darunter. */
 export const BAND = 14;
@@ -93,8 +94,8 @@ export function PageTitle({ title, profile, onPress }) {
   );
 }
 
-/** Kleine Kachel mit einem Wert. inner = true für Kacheln in einer Karte, sonst steht sie für sich. */
-export function Tile({ label, value, unit, size = 20, inner }) {
+/** Kleine Kachel mit einem Wert, auf Wunsch mit dem Maximum darunter. inner = true für Kacheln in einer Karte, sonst steht sie für sich. */
+export function Tile({ label, value, unit, max, size = 20, inner }) {
   const { C, s } = useTheme();
   return (
     <View style={[styles.tile, inner ? { backgroundColor: C.ground } : { backgroundColor: C.card, borderRadius: 20, padding: 14 }]}>
@@ -102,6 +103,7 @@ export function Tile({ label, value, unit, size = 20, inner }) {
       <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: C.ink, fontSize: size, fontWeight: '600', ...tabular }}>
         {value}{unit ? <Text style={{ fontSize: 13, fontWeight: '400', color: C.soft }}> {unit}</Text> : null}
       </Text>
+      {max !== undefined && <Text numberOfLines={1} style={[tabular, { color: C.soft, fontSize: inner ? 12 : 14 }]}>{t('max. {x}', { x: max })}</Text>}
     </View>
   );
 }
@@ -121,6 +123,32 @@ export function Tiles({ items, columns = 2, ...rest }) {
     </View>
   );
 }
+
+/** Tempo und Kräfte: groß der aktuelle Wert, darunter das Maximum aus max = { speed, gas, brake, side }. */
+export function forceTiles(live, max) {
+  const g = (v) => (live.aligned ? gText(Math.max(0, v)) : '–');
+  const most = (v) => (v > 0 ? gText(v) : '–');
+  return [
+    { label: t('Gas'), value: g(live.forward), unit: 'g', max: most(max.gas) }, { label: t('Bremse'), value: g(-live.forward), unit: 'g', max: most(max.brake) },
+    { label: t('Kurve'), value: g(Math.abs(live.right)), unit: 'g', max: most(max.side) },
+  ];
+}
+
+const higher = (a, b) => (a === undefined || b > a ? b : a);
+/** Fahrzeugdaten des OBD-Adapters, leer ohne. Was gerade fehlt, steht als Strich. */
+export const obdTiles = ({ obd }, max = obd?.max ?? {}) => (obd?.keys ?? []).map((key) => {
+  const { name, unit, digits } = VALUES[key];
+  const text = (v) => (v === undefined ? '–' : decimal(v, digits).replace('-', '−'));
+  return { label: t(name), value: text(obd.now[key]), unit: unitText(unit), max: text(higher(max[key], obd.max[key])) };
+});
+
+/** Höchste Fahrzeugdaten eines Laufs oder einer Fahrt. */
+export const obdPeakTiles = (high) => Object.entries(high).map(([key, v]) => (
+  { label: t(VALUES[key].name), value: decimal(v, VALUES[key].digits).replace('-', '−'), unit: unitText(VALUES[key].unit) }
+));
+
+/** Zwei oder vier Kacheln stehen zu zweit, sonst zu dritt. */
+export const columnsFor = (count) => (count < 5 && count % 2 === 0 ? 2 : 3);
 
 /** Antippbare Zeile in einer Karte. */
 export function LinkRow({ label, onPress, first, danger }) {
@@ -302,7 +330,7 @@ export function useLive(tracker) {
  * Hauptkarte: Zustand, große Zahl, darunter was sie bedeutet, und ein Hinweis. Dahinter die Kurve aus dem Logo.
  * state = Schlüssel aus STATES. Mit live steht rechts das Tempo statt der Kurve, während des Laufs sind Tempo und Zeit vertauscht.
  */
-export function StateCard({ state, title, label, detail, value, unit, accuracy, live }) {
+export function StateCard({ state, title, label, detail, value, unit, accuracy, gps = 'GPS', live }) {
   const { back, ink, curve, shine } = STATES[state];
   const text = { color: ink };
   return (
@@ -329,7 +357,7 @@ export function StateCard({ state, title, label, detail, value, unit, accuracy, 
           ? <Icon name="check" color={ink} size={20} />
           : <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: ink }} />}
         <Text accessibilityLiveRegion="polite" style={[text, { fontSize: 17, fontWeight: '600', flex: 1 }]}>{title}</Text>
-        {accuracy ? <Text style={[text, tabular, { fontSize: 15, fontWeight: '600' }]}>{t('GPS ±{x} m', { x: accuracy })}</Text> : null}
+        {accuracy ? <Text style={[text, tabular, { fontSize: 15, fontWeight: '600' }]}>{`${gps} ±${accuracy} m`}</Text> : null}
       </View>
       {live && state === 'running' ? <LiveNumbers live={live} style={text} /> : (
         <View style={styles.numbers}>
@@ -383,10 +411,9 @@ function arc(center, radius, share) {
 }
 
 /** Tempo im Tacho. Voll ist er bei max, dem höchsten Tempo des Profils in km/h. */
-export function SpeedView({ tracker, max }) {
+export function SpeedView({ live, max }) {
   const { C } = useTheme();
   const [size, setSize] = useState(0);
-  const live = useLive(tracker);
   const kmh = live.gps ? live.kmh : 0;
   const top = Math.max(max, kmh);
   const share = top > 0 ? kmh / top : 0;
@@ -428,11 +455,12 @@ export function LiveView({ live: source }) {
   const scale = (54 / RANGE) * (total > RANGE ? RANGE / total : 1);
   const px = 58 - live.right * scale;
   const py = 58 + live.forward * scale;
-  const g = (value) => (live.aligned ? gText(value) : '–');
+  const extra = obdTiles(live);
+  const peaks = { gas: live.peakForward, brake: live.peakBrake, side: live.peakSide };
   return (
     <View style={[s.card, { gap: 10, paddingHorizontal: 14, paddingVertical: 14 }]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <Svg width={116} height={116} accessible accessibilityLabel={`${g(total)} g`}>
+        <Svg width={116} height={116} accessible accessibilityLabel={live.aligned ? `${gText(total)} g` : '–'}>
           {[54, 54 / RANGE, 27 / RANGE].map((r) => (
             <Circle key={r} cx={58} cy={58} r={r} fill="none" stroke={C.line} strokeWidth={1.5} />
           ))}
@@ -445,11 +473,11 @@ export function LiveView({ live: source }) {
           <Tiles
             inner
             items={[
-              { label: t('Max. Tempo'), value: shown(live.peakSpeed), unit: unitName() }, { label: t('Max. Gas'), value: g(live.peakForward), unit: 'g' },
-              { label: t('Max. Bremse'), value: g(live.peakBrake), unit: 'g' }, { label: t('Max. Kurve'), value: g(live.peakSide), unit: 'g' },
+              { label: t('Tempo'), value: shown(live.kmh), unit: unitName(), max: shown(Math.max(live.peakSpeed, live.kmh)) }, ...forceTiles(live, peaks),
             ]} />
         </View>
       </View>
+      {extra.length > 0 && <Tiles inner columns={columnsFor(extra.length)} items={extra} />}
       {!live.aligned && <Text style={s.soft}>{t('Einmal geradeaus beschleunigen, dann erscheinen die G-Kräfte')}</Text>}
     </View>
   );
@@ -462,7 +490,7 @@ const styles = StyleSheet.create({
   stateUnit: { fontSize: 24, fontWeight: '600' },
   stateNumber: { fontSize: 88, fontWeight: '700', letterSpacing: -3.5, flexShrink: 1, ...tabular },
   tile: { flex: 1, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 9, gap: 1 },
-  speed: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', paddingHorizontal: 12, paddingBottom: 6 },
+  speed: { flex: 1, minHeight: 250, alignItems: 'center', justifyContent: 'flex-end', paddingHorizontal: 12, paddingBottom: 6 },
   top: { position: 'absolute', fontSize: 15, fontWeight: '600', ...tabular },
   speedNumber: { fontWeight: '700', letterSpacing: -5, textAlign: 'center', ...tabular },
   title: { fontSize: 28, fontWeight: '700', letterSpacing: -0.4 },

@@ -3,7 +3,7 @@
     "name": "Nullhundert",
     "slug": "nullhundert",
     "owner": "devapp97",
-    "version": "1.9.0",
+    "version": "1.10.0",
     "orientation": "portrait",
     "icon": "./icon.png",
     "userInterfaceStyle": "automatic",
@@ -14,7 +14,11 @@
         "usesNonExemptEncryption": false
       },
       "infoPlist": {
-        "CFBundleAllowMixedLocalizations": true
+        "CFBundleAllowMixedLocalizations": true,
+        "NSBluetoothAlwaysUsageDescription": "Nullhundert verbindet sich mit GPS-Geräten und OBD-Adaptern, die du auswählst.",
+        "UIBackgroundModes": [
+          "bluetooth-central"
+        ]
       }
     },
     "plugins": [

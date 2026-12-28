@@ -12,26 +12,29 @@ import { dropPhoto, keepPhoto } from './bilder';
 import { setUnit, shown, unitName } from './einheit';
 import { COLORS, activeCar, carName, ownerOf, readForm, readLoad, runsOf, stamp, toForm, toLoadForm } from './garage';
 import { CarForm, CarPicker, LoadForm, pickerTitle, startPicker } from './garageseiten';
+import { DeviceSearch, ValuePicker } from './geraeteseiten';
 import { pickFile, removeRaw, saveRaw, shareDrive, shareRun } from './export';
 import { DriveRecorder, dropPoints, loadPoints, savePoints } from './fahrt';
 import {
   MAX_ACCURACY, bestRun, comparison, counted, date, headline, headlineText, headlineUnit, headlineValue, inRuns, parseSplit, peaks, sortSplits, spoken, summary, thin,
 } from './laeufe';
 import { DEMOS, startDemo } from './demo';
-import { NO_MAX, merge, raise } from './hoechstwerte';
+import { NO_MAX, merge, raise, raiseObd } from './hoechstwerte';
 import { roadOf } from './leistung';
 import { TrackMap } from './karte';
 import { LiveTracker } from './live';
-import { DEFAULT_SPLITS, Measurer, makeSplit } from './messung';
+import { CURVE_STEP, DEFAULT_SPLITS, Measurer, makeSplit } from './messung';
 import { Rahmen, choose } from './rahmen';
 import {
   DriveDetails, MeasurePage, NewSplit, RunDetails, RunsPage, SettingsPage, SpeedPage, driveTitle, readSplit,
 } from './seiten';
+import { DEFAULT_VALUES, ObdLog, VALUES } from './obd';
 import { PREVIEW, SIGNALS } from './signal';
 import { Stopwatch } from './stoppuhr';
-import { announce, cleanUp, startSensors } from './sensoren';
+import { announce, cleanUp, deviceFix, deviceValues, startSensors } from './sensoren';
 import { setLanguage, t } from './sprache';
 import { readFile } from './tausch';
+import { Devices, hasRadio } from './verbindung';
 import { pathOf } from './verlauf';
 import { loadWeather } from './wetter';
 
@@ -79,6 +82,10 @@ function keep(list, most = MAX_RUNS, mostDemos = MAX_DEMOS) {
   return list.filter((r) => (r.demo ? ++demos <= mostDemos : ++real <= most));
 }
 
+/** Fahrzeugdaten, die gerade angezeigt werden. Die Demo zeigt sie auch ohne Adapter. */
+const shownValues = ({ devices, obdValues }, isDemo) => (isDemo ? obdValues
+  : devices.obd ? obdValues.filter((key) => !devices.obd.offers || devices.obd.offers.includes(key)) : []);
+
 function Main() {
   const { C } = useTheme();
   const jump = useRef(null); // wechselt den Reiter
@@ -94,6 +101,9 @@ function Main() {
   const [loadForm, setLoadForm] = useState(null); // Beladung eines Laufs, mit dessen time
   const [result, setResult] = useState(null); // Lauf, der im Auto stehen bleibt
   const [accuracy, setAccuracy] = useState(null); // GPS-Genauigkeit in ganzen Metern
+  const [source, setSource] = useState(null); // externes GPS, das gerade misst: racebox, dragy oder null
+  const [status, setStatus] = useState({}); // je Platz (gps, obd), was das Gerät gerade macht
+  const [deviceSheet, setDeviceSheet] = useState(null); // 'search' oder 'values'
   const [demoMax, setDemoMax] = useState(NO_MAX); // Höchstwerte der laufenden Demo, die echten bleiben unberührt
   const [finished, setFinished] = useState(null); // Lauf, der gerade fertig wurde und groß in der Hauptkarte steht
   const [timing, setTiming] = useState(false); // Die Uhr läuft, auch bei Zeiten aus der Fahrt
@@ -104,6 +114,8 @@ function Main() {
     cars: [], car: null, // Garage und Nummer des ausgewählten Autos, null = Gast
     guest: null, // seit wann der aktuelle Gast fährt
     lastLoad: null, // { load, time }
+    devices: {}, // { gps: { id, name, kind }, obd: { id, name, offers } }
+    obdValues: DEFAULT_VALUES,
     signal: 'dot', // Anzeige auf jeder Seite, solange gemessen wird
     maxima: {}, // Höchstwerte je Profil
     drives: [], // Eckdaten der Fahrten, neueste zuerst
@@ -126,14 +138,18 @@ function Main() {
   const course = useRef([]); // Tempo seit Beginn des Laufs, für die Kurve im Auto
   const tracker = useMemo(() => new LiveTracker(), []);
   const watch = useMemo(() => new Stopwatch(), []);
+  const log = useMemo(() => new ObdLog(), []); // Fahrzeugdaten
   /** Alles, was die Seite „Messen“ laufend neu liest. */
-  const live = useMemo(() => ({ current: () => ({ ...tracker.current(), seconds: watch.seconds, zone: watch.zone }) }), []);
+  const live = useMemo(() => ({ current: () => ({
+    ...tracker.current(), seconds: watch.seconds, zone: watch.zone, obd: log.view(shownValues(now.current.settings, demo.current), tracker.last?.t ?? 0),
+  }) }), []);
 
   /** Ein neuer Lauf beginnt: altes Ergebnis weg, Spitzenwerte von vorn. */
   function fresh() {
     setResult(null);
     setFinished(null);
     tracker.resetPeaks();
+    log.resetPeaks();
     course.current = [];
   }
 
@@ -151,7 +167,7 @@ function Main() {
       const { lastLoad } = now.current.settings;
       const run = {
         ...r, ...pathOf(recording, begin, r.curve.length), time: Date.now(), demo: demo.current, car: stamp(activeCar(now.current.settings)), guest: now.current.settings.guest ?? undefined, road: roadOf(recording, Object.keys(r.timings).some((key) => parseSplit(key).brakes)),
-        load: freshLoad(lastLoad),
+        load: freshLoad(lastLoad), obd: log.during(begin, (r.curve.length - 1) * CURVE_STEP), gps: recording.fixes[recording.fixes.length - 1]?.source,
       };
       const all = [run, ...now.current.runs];
       now.current.runs = keep(all);
@@ -182,7 +198,7 @@ function Main() {
   const watchMax = (fix) => {
     const before = lastFix.current;
     lastFix.current = fix;
-    saveMax((max) => raise(max, before, fix));
+    saveMax((max) => raiseObd(raise(max, before, fix), log.max));
   };
 
   const recorder = useRef(null); // Aufzeichnung der ganzen Fahrt
@@ -224,7 +240,13 @@ function Main() {
         measurer.onAir(air);
         recorder.current?.onAir(air);
       },
+      onObd(t, values) {
+        log.add(t, values);
+        recorder.current?.onObd(values);
+      },
       onFix(fix) {
+        if (fix.between) return measurer.onFix(fix);
+        setSource(fix.source ?? null);
         tracker.onFix(fix);
         watchMax(fix);
         recorder.current?.onFix(fix);
@@ -241,6 +263,7 @@ function Main() {
           // Ein Ergebnis bleibt zehn Sekunden stehen
           if (Date.now() - shownSince.current > 10000) setResult(null);
         }
+        return undefined;
       },
     };
   }, []);
@@ -271,6 +294,8 @@ function Main() {
           car: saved.car ?? s.car,
           guest: saved.guest ?? s.guest,
           lastLoad: saved.lastLoad ?? s.lastLoad,
+          devices: saved.devices ?? s.devices,
+          obdValues: Array.isArray(saved.obdValues) ? saved.obdValues.filter((key) => VALUES[key]) : s.obdValues,
           signal: SIGNALS.some(([key]) => key === saved.signal) ? saved.signal : s.signal,
           maxima: saved.maxima ?? s.maxima,
           drives: Array.isArray(saved.drives) ? saved.drives : s.drives,
@@ -312,6 +337,21 @@ function Main() {
     const sub = AppState.addEventListener('change', (state) => setInFront(state !== 'background'));
     return () => sub.remove();
   }, []);
+
+  // Geräte verbinden, solange die App zu sehen ist oder misst. Sonst bleiben sie für andere Apps frei.
+  const radio = useMemo(() => (hasRadio ? new Devices({
+    onFix: deviceFix,
+    onValues: deviceValues,
+    wanted: () => shownValues(now.current.settings, false),
+    onStatus(slot, next) {
+      setStatus((old) => ({ ...old, [slot]: next }));
+      const { obd } = now.current.settings.devices;
+      if (next?.offers && obd && obd.offers?.join() !== next.offers.join()) setSettings((s) => ({ ...s, devices: { ...s.devices, obd: { ...obd, offers: next.offers } } }));
+    },
+  }) : null), []);
+  const { devices } = settings;
+  const needed = loaded && (inFront || phase !== 'OFF');
+  useEffect(() => radio?.use(needed ? devices : {}), [needed, devices.gps?.id, devices.obd?.id]);
 
   const { main, splits } = settings;
   const texts = phaseTexts(timing ? 'RUNNING' : phase, main, accuracy);
@@ -387,7 +427,9 @@ function Main() {
     setSnapshot(null);
     setSpeed(0);
     setAccuracy(null);
+    setSource(null);
     setTiming(false);
+    log.reset();
     deactivateKeepAwake('messung').catch(() => {});
   }
 
@@ -399,6 +441,7 @@ function Main() {
     setDemoMax(NO_MAX);
     lastUse.current = Date.now();
     tracker.reset();
+    log.reset();
     watch.reset();
     setTiming(false);
     setFinished(null);
@@ -407,7 +450,7 @@ function Main() {
     savedDrive.current = Date.now();
     const { main: goal, lastLoad } = settings;
     const load = freshLoad(lastLoad);
-    release.current = kind ? startDemo(kind, { main: goal, car: activeCar(settings), load }, target, stop) : startSensors(target, () => {
+    release.current = kind ? startDemo(kind, { main: goal, car: activeCar(settings), load, wanted: settings.obdValues }, target, stop) : startSensors(target, () => {
       stop();
       Alert.alert(t('GPS nicht verfügbar'), t('Prüfe, ob die Ortungsdienste eingeschaltet sind, und starte neu.'));
     });
@@ -438,9 +481,11 @@ function Main() {
     let closed = false;
     let end = null;
     tracker.reset();
+    log.reset();
     mayLocate().then((ok) => {
       if (!ok || closed) return;
-      const viewer = { isRunning: () => false, onImu: (s) => tracker.onImu(s), onFix(fix) {
+      const viewer = { isRunning: () => false, onImu: (s) => tracker.onImu(s), onObd: (t, values) => log.add(t, values), onFix(fix) {
+        if (fix.between) return;
         tracker.onFix(fix);
         watchMax(fix);
       } };
@@ -591,7 +636,10 @@ function Main() {
 
   const resetMax = () => Alert.alert(t('Höchstwerte zurücksetzen?'), t('Deine Läufe bleiben erhalten.'), [
     { text: t('Abbrechen'), style: 'cancel' },
-    { text: t('Zurücksetzen'), style: 'destructive', onPress: () => saveMax(() => ({ ...NO_MAX })) },
+    { text: t('Zurücksetzen'), style: 'destructive', onPress() {
+      log.resetPeaks();
+      saveMax(() => ({ ...NO_MAX }));
+    } },
   ]);
 
   const open = (run) => {
@@ -633,11 +681,11 @@ function Main() {
       },
       content: (
         <MeasurePage
-          texts={texts} accuracy={accuracy} off={off} running={running} live={live} finished={finished} runs={runs} cfg={settings} onOpen={open}
+          texts={texts} accuracy={accuracy} gps={source} off={off} running={running} live={live} finished={finished} runs={runs} cfg={settings} onOpen={open}
           onToggle={off ? start : stop} />
       ),
     },
-    { key: 'speed', title: t('Live'), profile, content: <SpeedPage tracker={tracker} demo={!off && demo.current} max={!off && demo.current ? demoMax : maxOf(settings, runs)} onReset={resetMax} /> },
+    { key: 'speed', title: t('Live'), profile, content: <SpeedPage live={live} demo={!off && demo.current} max={!off && demo.current ? demoMax : maxOf(settings, runs)} onReset={resetMax} /> },
     { key: 'runs', title: t('Läufe'), profile, menu: rangeMenu, content: <RunsPage runs={runs} cfg={settings} onOpen={open} onDelete={confirmDelete}
         drives={settings.drives.filter((d) => d.time !== recorder.current?.time)} onOpenDrive={(d) => setOpenedDrive(d.time)} onDeleteDrive={confirmDeleteDrive} onImport={importFile} /> },
     {
@@ -654,6 +702,12 @@ function Main() {
             onEdit: (car) => setForm(toForm(car)),
             onDelete: deleteCar,
             onAdd: () => setPicker(startPicker()),
+          }}
+          devices={{
+            status,
+            onAdd: () => setDeviceSheet('search'),
+            onRemove: (slot) => setSettings((s) => ({ ...s, devices: { ...s.devices, [slot]: undefined } })),
+            onValues: () => setDeviceSheet('values'),
           }}
           onDemo={() => choose(t('Welche Demo?'), DEMOS.map(([kind, name]) => ({
             title: t(name),
@@ -725,6 +779,24 @@ function Main() {
       title: pickerTitle(picker),
       onClose: closeCar,
       content: <CarPicker picker={picker} onChange={setPicker} onDone={(car) => setForm(toForm({ ...car, color: COLORS[settings.cars.length % COLORS.length] }))} />,
+    });
+  }
+  if (deviceSheet === 'search') {
+    sheets.push({
+      key: 'search',
+      title: t('Gerät verbinden'),
+      onClose: () => setDeviceSheet(null),
+      content: <DeviceSearch radio={radio} cfg={settings} onPick={({ slot, id, name, kind }) => {
+        setSettings((s) => ({ ...s, devices: { ...s.devices, [slot]: { id, name, kind } } }));
+        setDeviceSheet(null);
+      }} />,
+    });
+  } else if (deviceSheet === 'values') {
+    sheets.push({
+      key: 'values',
+      title: t('Fahrzeugdaten'),
+      onClose: () => setDeviceSheet(null),
+      content: <ValuePicker cfg={settings} onChange={(obdValues) => change({ obdValues })} />,
     });
   }
   if (draft) {

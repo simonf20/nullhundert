@@ -73,11 +73,30 @@ function plan(kind, main, pull, grade) {
   };
 }
 
+const GEARS = [58, 98, 145, 190, 240, 330]; // km/h bei Höchstdrehzahl
+const REV_LIMIT = 6900;
+
+/** Fahrzeugdaten wie von einem OBD-Adapter, passend zu Tempo und Gas. */
+function engine(v, a, car) {
+  const own = car ? current(car) : {};
+  const speed = v * 3.6;
+  const gear = GEARS.find((top) => speed < top * 0.97) ?? GEARS[GEARS.length - 1];
+  const rpm = Math.max(850, (speed / gear) * REV_LIMIT);
+  const pedal = a > 2 ? 100 : a > 0.3 ? 35 : 0;
+  const most = (own.kw ?? 294) * 1.35962 * Math.min(1, rpm / 5600);
+  const power = pedal === 100 ? most * Math.min(1, a / 2) : pedal ? most * 0.25 : 5;
+  return {
+    rpm, power, torque: (power * 7023.5) / rpm, boost: pedal === 100 ? 1.45 * Math.min(1, rpm / 2600) : pedal ? 0.2 : -0.5, pedal, throttle: pedal,
+    load: pedal || 18, car: speed, maf: power * 0.75, timing: pedal === 100 ? 8 : 25, lambda: pedal === 100 ? 0.86 : 1, oil: 92, coolant: 88, intake: 24,
+    outside: 8, volt: 14.2,
+  };
+}
+
 /**
  * Spielt eine Fahrt in Echtzeit ab. Liegt die App im Hintergrund, macht die Demo dort Pause und danach weiter.
  * onEnd kommt ein paar Sekunden nach dem Ende. Liefert eine Funktion zum Abbrechen.
  */
-export function startDemo(kind, { main, car, load }, target, onEnd) {
+export function startDemo(kind, { main, car, load, wanted = [] }, target, onEnd) {
   const grade = kind === 'back' ? -0.025 : 0.005; // bergab zählt der Lauf nicht
   const drive = plan(kind, main, fullThrottle(car, load), grade);
   let { v } = drive;
@@ -106,6 +125,10 @@ export function startDemo(kind, { main, car, load }, target, onEnd) {
       lon += (v * STEP * Math.sin((course * Math.PI) / 180)) / (111320 * Math.cos((lat * Math.PI) / 180));
       if (v > 1) course = (course + ((side / v) * STEP * 180) / Math.PI + 360) % 360;
       target.onImu({ t, x: side + noise(0.1), y: a + G * grade + noise(0.1), z: G + noise(0.1) });
+      if (step % 12 === 0 && wanted.length) {
+        const all = engine(v, a, car);
+        target.onObd(t, Object.fromEntries(wanted.map((k) => [k, all[k]])));
+      }
       if (step % 100 === 0) {
         const speed = Math.max(0, v + (v > 0 ? noise(0.05) : 0));
         target.onAir({ t, pressure: 970 - height / 8.3, altitude: height });

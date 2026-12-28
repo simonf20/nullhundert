@@ -7,7 +7,8 @@ import { tabular, useTheme } from './anzeige';
 import { toUnit, unitName } from './einheit';
 import { curveMarks, headlineSpan } from './laeufe';
 import { CURVE_STEP } from './messung';
-import { decimal, t } from './sprache';
+import { VALUES } from './obd';
+import { decimal, t, unitText } from './sprache';
 import { channels } from './verlauf';
 
 const LEFT = 36;
@@ -22,6 +23,12 @@ const KINDS = {
   g: { name: 'g-Kraft', unit: () => 'g', digits: 2, color: ['#B35A00', '#FF9F0A'], least: [0, 0.5] },
   height: { name: 'Höhe', unit: () => 'm', digits: 1, color: ['#1B7A35', '#32D76B'], least: [-2, 2] },
   way: { name: 'Strecke', unit: () => 'm', digits: 0, color: ['#7A3FC2', '#B98CFF'], least: [0, 20] },
+};
+
+// Farben der Fahrzeugdaten, der Reihe nach
+const OBD_COLORS = [['#C4281C', '#FF7A70'], ['#00707A', '#4FD5E0'], ['#A3195B', '#FF7DB4'], ['#5B5F00', '#D3D84A'], ['#3D4F9E', '#A9B6FF'], ['#6B4A2B', '#D9AE84']];
+const kindFor = (key, keys) => KINDS[key] ?? {
+  ...VALUES[key], unit: () => unitText(VALUES[key].unit), color: OBD_COLORS[Math.max(0, keys.indexOf(key)) % OBD_COLORS.length],
 };
 
 /** Runde Teilung für eine Achse mit etwa vier Strichen. */
@@ -47,14 +54,14 @@ function timeText(seconds, long, digits) {
 }
 
 /** series = [{ key, values, ghost }]. Die erste Größe steht an der linken Achse, die zweite an der rechten. */
-function Plot({ series, width, zero, step, marker }) {
+function Plot({ series, width, zero, step, marker, kind }) {
   const { C, dark } = useTheme();
   const count = series[0]?.values.length ?? 0;
   const x = (i) => LEFT + ((width - LEFT - RIGHT) * i) / Math.max(1, count - 1);
   const bottom = HEIGHT - BOTTOM;
   const drawn = series.map((s) => {
-    const scale = scaleOf(s.values, KINDS[s.key].least);
-    return { ...s, scale, color: KINDS[s.key].color[dark ? 1 : 0], y: (v) => bottom - ((bottom - TOP) * (v - scale.min)) / (scale.max - scale.min) };
+    const scale = scaleOf(s.values, kind(s.key).least);
+    return { ...s, scale, color: kind(s.key).color[dark ? 1 : 0], y: (v) => bottom - ((bottom - TOP) * (v - scale.min)) / (scale.max - scale.min) };
   });
   const [first, second] = drawn;
   const seconds = (count - 1) * step;
@@ -110,8 +117,12 @@ export function Charts({ data: raw, step, zero = 0, start = 0, ghost }) {
   const count = raw.speed.length;
   const [marker, setMarker] = useState(() => Math.min(count - 1, Math.round(start)));
   const pager = useRef(null);
-  const data = useMemo(() => ({ ...raw, speed: raw.speed.map(toUnit) }), [raw]);
-  const kinds = Object.keys(KINDS).filter((key) => data[key]);
+  const data = useMemo(() => ({ ...raw, ...raw.obd, speed: raw.speed.map(toUnit) }), [raw]);
+  const extras = Object.keys(raw.obd ?? {});
+  const wide = extras.length === 4 ? 4 : 3; // Werte pro Zeile
+  const kinds = [...Object.keys(KINDS).filter((key) => data[key]), ...extras];
+  const kind = (key) => kindFor(key, extras);
+  const valueCell = (key) => cell(t(kind(key).name), sign(data[key][marker], kind(key).digits), kind(key).unit(), kind(key).color[dark ? 1 : 0], key === 'speed' || key === 'rpm' ? 1.35 : 1);
   const single = (key) => ({ key, values: data[key], ghost: key === 'speed' ? ghost : null });
   const long = (count - 1) * step > LONG;
 
@@ -157,14 +168,20 @@ export function Charts({ data: raw, step, zero = 0, start = 0, ghost }) {
     <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ marginTop: 14 }}>
       <View style={styles.cells}>
         {cell(t('Zeit'), timeText(time, long, 1), long ? '' : 's', null, 0.85)}
-        {kinds.map((key) => cell(t(KINDS[key].name), sign(data[key][marker], KINDS[key].digits), KINDS[key].unit(), KINDS[key].color[dark ? 1 : 0], key === 'speed' ? 1.35 : 1))}
+        {kinds.filter((key) => KINDS[key]).map(valueCell)}
       </View>
+      {[0, wide].map((from) => extras.length > from && (
+        <View key={from} style={styles.cells}>
+          {extras.slice(from, from + wide).map(valueCell)}
+          {from > 0 && extras.length < from + wide && <View style={{ flex: from + wide - extras.length }} />}
+        </View>
+      ))}
       <View style={styles.head}>
-        <Text accessibilityRole="header" style={s.strong}>{isMix ? t('Eigene Auswahl') : t(KINDS[kinds[page]].name)}</Text>
+        <Text accessibilityRole="header" style={s.strong}>{isMix ? t('Eigene Auswahl') : t(kind(kinds[page]).name)}</Text>
         <View style={{ flexDirection: 'row', gap: 6 }}>
           {[...kinds, 'mix'].map((key, i) => (
             <Pressable
-              key={key} accessibilityRole="button" accessibilityLabel={key === 'mix' ? t('Eigene Auswahl') : t(KINDS[key].name)} hitSlop={{ top: 14, bottom: 14, left: 3, right: 3 }}
+              key={key} accessibilityRole="button" accessibilityLabel={key === 'mix' ? t('Eigene Auswahl') : t(kind(key).name)} hitSlop={{ top: 14, bottom: 14, left: 3, right: 3 }}
               onPress={() => {
                 setPage(i);
                 pager.current?.scrollTo({ x: i * width, animated: true });
@@ -178,8 +195,8 @@ export function Charts({ data: raw, step, zero = 0, start = 0, ghost }) {
         <ScrollView
           ref={pager} horizontal pagingEnabled showsHorizontalScrollIndicator={false} scrollEventThrottle={32}
           onScroll={(e) => setPage(Math.max(0, Math.min(kinds.length, Math.round(e.nativeEvent.contentOffset.x / width))))}>
-          {kinds.map((key) => <Plot key={key} series={[single(key)]} width={width} step={step} zero={zero} marker={marker} />)}
-          <Plot series={kinds.filter((key) => mixed.includes(key)).map((key) => ({ key, values: data[key] }))} width={width} step={step} zero={zero} marker={marker} />
+          {kinds.map((key) => <Plot key={key} kind={kind} series={[single(key)]} width={width} step={step} zero={zero} marker={marker} />)}
+          <Plot kind={kind} series={kinds.filter((key) => mixed.includes(key)).map((key) => ({ key, values: data[key] }))} width={width} step={step} zero={zero} marker={marker} />
         </ScrollView>
       )}
       <View
@@ -193,13 +210,13 @@ export function Charts({ data: raw, step, zero = 0, start = 0, ghost }) {
         <View style={styles.choice}>
           {kinds.map((key) => {
             const on = mixed.includes(key);
-            const color = KINDS[key].color[dark ? 1 : 0];
+            const color = kind(key).color[dark ? 1 : 0];
             return (
               <Pressable
                 key={key} accessibilityRole="checkbox" accessibilityState={{ checked: on }}
                 onPress={() => setMixed((list) => (on ? (list.length > 1 ? list.filter((k) => k !== key) : list) : [...list, key]))}
                 style={[styles.pick, { backgroundColor: C.ground, borderColor: on ? color : 'transparent' }]}>
-                <Text style={{ color: on ? color : C.soft, fontSize: 14, fontWeight: '600' }}>{t(KINDS[key].name)}</Text>
+                <Text style={{ color: on ? color : C.soft, fontSize: 14, fontWeight: '600' }} numberOfLines={1}>{t(kind(key).name)}</Text>
               </Pressable>
             );
           })}
@@ -216,6 +233,6 @@ const styles = StyleSheet.create({
   strip: { height: 44, justifyContent: 'center' },
   track: { position: 'absolute', left: LEFT, right: RIGHT, height: 4, borderRadius: 2 },
   knob: { position: 'absolute', width: 28, height: 28, borderRadius: 14 },
-  choice: { flexDirection: 'row', gap: 6, marginTop: 6 },
-  pick: { flex: 1, minHeight: 44, borderRadius: 22, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  choice: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 },
+  pick: { flexGrow: 1, flexBasis: '22%', paddingHorizontal: 6, minHeight: 44, borderRadius: 22, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
 });

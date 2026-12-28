@@ -31,6 +31,17 @@ function enqueue(job) {
   return next;
 }
 
+// Externe Geräte: Ihr GPS ersetzt das vom Handy, solange es Werte liefert. Fahrzeugdaten bekommen die Uhr des Sensors.
+let bridge = null;
+let externalAt = 0;
+const EXTERNAL_HOLDS = 2000; // ms
+/** fix.time ist die Uhrzeit in Sekunden. */
+export function deviceFix({ time, ...fix }) {
+  externalAt = Date.now();
+  bridge?.onFix(fix, time);
+}
+export const deviceValues = (values) => bridge?.onObd(values);
+
 /** Beendet eine Ortung, die nach einem Absturz übrig geblieben ist. */
 export const cleanUp = () => enqueue(stopGps).catch(() => {});
 
@@ -38,8 +49,10 @@ export const cleanUp = () => enqueue(stopGps).catch(() => {});
 const sigmaFrom = (accuracy) =>
   (accuracy == null || accuracy < 0 || accuracy > 35 ? 3 : accuracy > 12 ? 0.8 : 0.4);
 
+const roughly = (lat, lon) => [lat, lon].map((x) => Math.round(x * 10) / 10);
+
 /**
- * target bekommt onImu(sample), onFix(fix) und onAir(air), isRunning() meldet, ob gerade ein Lauf gemessen wird.
+ * target bekommt onImu(sample), onFix(fix), onAir(air) und mit OBD-Adapter onObd(t, Werte), isRunning() meldet, ob gerade ein Lauf gemessen wird.
  * Mit background = false endet das GPS, sobald die App nicht mehr zu sehen ist.
  */
 export function startSensors(target, onError, background = true) {
@@ -47,7 +60,7 @@ export function startSensors(target, onError, background = true) {
   // Der Sensor zählt ab dem Einschalten, das GPS nach Uhrzeit. Der kleinste Abstand passt am besten.
   let offset = null;
   const receive = ({ coords, timestamp }) => {
-    if (closed || offset === null) return;
+    if (closed || offset === null || Date.now() - externalAt < EXTERNAL_HOLDS) return;
     const valid = coords.speed != null && coords.speed >= 0;
     if (!valid && target.isRunning()) return;
     const speed = valid ? coords.speed : 0;
@@ -59,8 +72,17 @@ export function startSensors(target, onError, background = true) {
     // Der genaue Ort bleibt auf dem iPhone, für das Wetter reichen etwa 10 km
     fix.lat = coords.latitude;
     fix.lon = coords.longitude;
-    fix.place = [coords.latitude, coords.longitude].map((x) => Math.round(x * 10) / 10);
+    fix.place = roughly(coords.latitude, coords.longitude);
     target.onFix(fix);
+  };
+  const own = {
+    onFix: (fix, time) => offset !== null && target.onFix({ ...fix, t: time - offset, place: roughly(fix.lat, fix.lon) }),
+    onObd: (values) => offset !== null && target.onObd?.(Date.now() / 1000 - offset, values),
+  };
+  bridge = own;
+  const release = () => {
+    closed = true;
+    if (bridge === own) bridge = null;
   };
   if (background) onLocation = receive;
   Accelerometer.setUpdateInterval(10);
@@ -77,7 +99,7 @@ export function startSensors(target, onError, background = true) {
     const watch = Location.watchPositionAsync({ accuracy: Location.Accuracy.BestForNavigation }, receive);
     watch.catch(failed);
     return () => {
-      closed = true;
+      release();
       imu.remove();
       watch.then((w) => w.remove()).catch(() => {});
     };
@@ -95,7 +117,7 @@ export function startSensors(target, onError, background = true) {
     showsBackgroundLocationIndicator: true,
   }))).catch(failed);
   return () => {
-    closed = true;
+    release();
     onLocation = null;
     imu.remove();
     air?.remove();

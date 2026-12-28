@@ -217,6 +217,9 @@ export function peaks(runs) {
   return { speed: Math.max(0, ...runs.map((r) => r.topSpeed)), gas, brake };
 }
 
+/** Höchste Fahrzeugdaten eines Laufs als { rpm: 6800, … }. */
+export const obdPeaks = ({ obd }) => Object.fromEntries(Object.entries(obd ?? {}).map(([key, rows]) => [key, rows.reduce((a, [, v]) => Math.max(a, v), -Infinity)]));
+
 /** Bester Wert je Abschnitt als [split, timing]. */
 export function bestValues(runs, cfg) {
   return cfg.splits.map((s) => [s, bestRun(s, runs, cfg)]).filter(([, r]) => r).map(([s, r]) => [s, timingOf(r, s, cfg)]);

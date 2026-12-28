@@ -1,6 +1,6 @@
 // Zeichnet die ganze Fahrt auf, solange die Messung an ist, unabhängig von einzelnen Läufen.
 // Eine Fahrt besteht aus Eckdaten (in den Einstellungen gespeichert) und Punkten in einer eigenen Ablage:
-// Punkt = [Sekunden seit dem Start, Breite, Länge, km/h, Höhe in m oder null, g längs]
+// Punkt = [Sekunden seit dem Start, Breite, Länge, km/h, Höhe in m oder null, g längs, dann Fahrzeugdaten in der Reihenfolge von drive.obd]
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NO_MAX, raise } from './hoechstwerte';
 
@@ -26,6 +26,17 @@ export class DriveRecorder {
     this.ground = null; // GPS-Höhe am Anfang, über dem Meer
     this.before = null;
     this.begin = null;
+    this.keys = []; // Fahrzeugdaten in der Reihenfolge, in der sie zuerst kamen
+    this.obd = {};
+    this.high = {};
+  }
+
+  onObd(values) {
+    for (const [key, v] of Object.entries(values)) {
+      if (!this.keys.includes(key)) this.keys.push(key);
+      this.obd[key] = v;
+      this.high[key] = Math.max(this.high[key] ?? -Infinity, v);
+    }
   }
 
   onAir(air) {
@@ -59,6 +70,7 @@ export class DriveRecorder {
     const point = [
       Math.round((fix.t - this.begin) * 10) / 10, Math.round(fix.lat * 1e6) / 1e6, Math.round(fix.lon * 1e6) / 1e6,
       Math.round(fix.speed * 36) / 10, height === null ? null : Math.round(height * 10) / 10, Math.round(along * 100) / 100,
+      ...this.keys.map((k) => Math.round(this.obd[k] * 100) / 100),
     ];
     // Im Stau und an der Ampel reichen Anfang und Ende des Halts
     const n = this.points.length;
@@ -71,8 +83,9 @@ export class DriveRecorder {
   summary(least = MIN_METERS) {
     if (this.meters < least || this.points.length < 5) return null;
     return {
-      time: this.time, seconds: this.points[this.points.length - 1][0], meters: Math.round(this.meters), max: this.max, climb: Math.round(this.climb),
+      time: this.time, seconds: this.points[this.points.length - 1][0], meters: Math.round(this.meters), max: this.keys.length ? { ...this.max, obd: { ...this.high } } : this.max, climb: Math.round(this.climb),
       altitude: this.ground === null ? null : Math.round(this.ground),
+      ...(this.keys.length ? { obd: [...this.keys] } : null),
     };
   }
 
@@ -81,8 +94,8 @@ export class DriveRecorder {
   }
 }
 
-/** Werte in gleichen Abständen für die Diagramme: { step in s, speed, g, height, way }. */
-export function driveChannels(points, most = 400) {
+/** Werte in gleichen Abständen für die Diagramme: { step in s, speed, g, height, way, obd }. keys = Namen der Fahrzeugdaten in den Punkten. */
+export function driveChannels(points, keys = [], most = 400) {
   const end = points[points.length - 1][0];
   const count = Math.min(most, Math.ceil(end) + 1);
   const step = end / (count - 1);
@@ -92,6 +105,7 @@ export function driveChannels(points, most = 400) {
   const g = [];
   const height = [];
   const way = [];
+  const obd = Object.fromEntries(keys.map((k) => [k, []]));
   let i = 0;
   for (let n = 0; n < count; n++) {
     const t = n * step;
@@ -103,6 +117,7 @@ export function driveChannels(points, most = 400) {
     g.push(mix(a[5], b[5]));
     height.push(a[4] === null || b[4] === null ? null : mix(a[4], b[4]));
     way.push(mix(ways[i], ways[i + 1]));
+    keys.forEach((k, j) => obd[k].push(mix(a[6 + j] ?? b[6 + j] ?? 0, b[6 + j] ?? a[6 + j] ?? 0)));
   }
-  return { step, speed, g, height: height.includes(null) ? null : height.map((h) => h - height[0]), way };
+  return { step, speed, g, height: height.includes(null) ? null : height.map((h) => h - height[0]), way, obd };
 }
