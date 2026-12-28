@@ -10,7 +10,7 @@ import { Garage } from './garageseiten';
 import { Charts, RunCharts } from './diagramm';
 import { UNITS, fromUnit, shown, toUnit, unitName } from './einheit';
 import {
-  bestRun, bestValues, byDay, clock, comparison, counted, date, gap, headline, headlineSpan, headlineUnit, headlineValue, isBest, peaks, problem, sec, steps, timingFor, timings, usesRollout, withRollout,
+  bestRun, bestValues, byDay, clock, comparison, counted, date, gap, headline, headlineSpan, headlineUnit, headlineValue, inRuns, isBest, isBestAnywhere, peaks, problem, reach, sec, steps, timingFor, timings, usesRollout, withRollout,
 } from './laeufe';
 import { driveChannels, loadPoints } from './fahrt';
 import { TrackMap } from './karte';
@@ -283,8 +283,9 @@ const duration = (seconds) => {
 };
 
 /** Blatt mit einer ganzen Fahrt. */
-export function DriveDetails({ drive, runs, cfg, onMap, onOpen, onDelete, onCar }) {
+export function DriveDetails({ drive, runs, cfg: settings, onMap, onOpen, onDelete, onCar }) {
   const { C, s } = useTheme();
+  const cfg = inRuns(settings);
   const [points, setPoints] = useState(null);
   useEffect(() => {
     let closed = false;
@@ -347,18 +348,29 @@ export function DriveDetails({ drive, runs, cfg, onMap, onOpen, onDelete, onCar 
   );
 }
 
-export function RunsPage({ runs: all, drives, cfg, onOpen, onDelete, onOpenDrive, onDeleteDrive, onImport }) {
+export function RunsPage({ runs: all, drives: allDrives, cfg: settings, onOpen, onDelete, onOpenDrive, onDeleteDrive, onImport }) {
   const { C, s } = useTheme();
   const [everything, setEverything] = useState(false);
-  const runs = everything ? all : runsOf(all, cfg);
+  const { range } = settings;
+  const cfg = inRuns(settings);
+  const mine = everything ? all : runsOf(all, cfg);
+  // Mit festem Bereich nur Läufe, die ihn enthalten. Fahrten haben keinen Bereich und stehen nur bei „Min–Max“.
+  const runs = range ? mine.filter((r) => timingFor(r, range, cfg)) : mine;
+  const drives = range ? [] : allDrives;
   // Fahrten und Läufe zusammen, neueste zuerst. Ein Lauf steht über der Fahrt, zu der er gehört.
   const entries = [...runs, ...(everything ? drives : runsOf(drives, cfg)).map((d) => ({ ...d, drive: d }))]
     .sort((a, b) => endOf(b) - endOf(a) || (a.drive ? 1 : 0) - (b.drive ? 1 : 0));
   return (
     <Page>
       <Chips value={everything} onChange={setEverything} choices={[[false, text(activeCar(cfg) ? 'Dieses Auto' : 'Gast')], [true, text('Alle Läufe')]]} />
-      <BestCard runs={runs} cfg={cfg} />
-      {!entries.length && <View style={s.card}><Text style={s.soft}>{text('Noch keine Läufe. Starte auf der Seite „Messen“.')}</Text></View>}
+      <BestCard runs={mine} cfg={cfg} />
+      {!entries.length && (
+        <View style={s.card}>
+          <Text style={s.soft}>
+            {mine.length ? text('Kein Lauf enthält {x} {u}.', { x: range.label, u: unitName() }) : text('Noch keine Läufe. Starte auf der Seite „Messen“.')}
+          </Text>
+        </View>
+      )}
       {byDay(entries).map(([day, list]) => (
         <View key={day} style={{ gap: 8 }}>
           <Text accessibilityRole="header" style={s.heading}>{day}</Text>
@@ -368,7 +380,7 @@ export function RunsPage({ runs: all, drives, cfg, onOpen, onDelete, onOpenDrive
                 key={`f${r.time}`} drive={r.drive} first={!i} cfg={cfg} avatar={everything} onPress={() => onOpenDrive(r.drive)}
                 onDelete={() => onDeleteDrive(r.drive)} />
             ) : (
-              <SwipeRow key={r.time} label={text('Lauf {x}', { x: headline(r, cfg).label })} onDelete={() => onDelete(r)}>
+              <SwipeRow key={r.time} label={text('Lauf {x}', { x: range?.label ?? reach(r) })} onDelete={() => onDelete(r)}>
                 {(actions, press) => (
                   <Pressable
                     {...actions} accessibilityRole="button" onPress={press(() => onOpen(r))}
@@ -377,12 +389,14 @@ export function RunsPage({ runs: all, drives, cfg, onOpen, onDelete, onOpenDrive
                       <View accessible accessibilityLabel={r.car ? carName(carOf(r, cfg)) : text('Gast')}><Avatar car={carOf(r, cfg)} size={34} /></View>
                     )}
                     <View style={{ flex: 1 }}>
-                      <Text style={s.strong}>{headline(r, cfg).label}</Text>
+                      <Text style={s.strong}>{range ? range.label : `${reach(r)} ${unitName()}`}</Text>
                       <Text numberOfLines={1} style={[s.soft, { fontSize: 14 }]}>{text('{x} Uhr', { x: clock(r) })}{r.demo ? `, ${text('Demo')}` : ''}</Text>
                     </View>
-                    {isBest(r, all, cfg) && <Text style={{ color: C.good, fontSize: 14, fontWeight: '600' }}>{text('Bestwert')}</Text>}
+                    {(range ? isBest(r, all, cfg) : isBestAnywhere(r, all, cfg)) && <Text style={{ color: C.good, fontSize: 14, fontWeight: '600' }}>{text('Bestwert')}</Text>}
                     {problem(r) && <Text style={[s.soft, { fontSize: 14 }]}>{text('Ungültig')}</Text>}
-                    <Text style={[s.number, { minWidth: 74, textAlign: 'right' }]}>{headlineValue(r, cfg)} {headlineUnit(r, cfg)}</Text>
+                    {range
+                      ? <Text style={[s.number, { minWidth: 74, textAlign: 'right' }]}>{headlineValue(r, cfg)} {headlineUnit(r, cfg)}</Text>
+                      : <Icon name="next" color={C.soft} size={20} />}
                   </Pressable>
                 )}
               </SwipeRow>
@@ -396,7 +410,6 @@ export function RunsPage({ runs: all, drives, cfg, onOpen, onDelete, onOpenDrive
   );
 }
 
-/** Blatt mit den Einzelheiten eines Laufs. */
 /** Zeiten in 10er-Schritten, erst auf Wunsch. */
 function Steps({ run }) {
   const { s } = useTheme();
@@ -423,8 +436,12 @@ function Steps({ run }) {
   );
 }
 
-export function RunDetails({ run, runs, cfg, onDelete, onCar, onLoad, onMap }) {
-  const { s } = useTheme();
+/** Blatt mit den Einzelheiten eines Laufs. */
+export function RunDetails({ run, runs, cfg: settings, onDelete, onCar, onLoad, onMap }) {
+  const { C, s } = useTheme();
+  const [picked, setPicked] = useState(null); // angetippter Abschnitt, er bestimmt die große Zahl und die Diagramme
+  const cfg = picked ? { ...settings, main: picked } : inRuns(settings);
+  const shownKey = headline(run, cfg).key;
   const car = carOf(run, cfg);
   return (
     <Page>
@@ -433,19 +450,22 @@ export function RunDetails({ run, runs, cfg, onDelete, onCar, onLoad, onMap }) {
         <Big value={headlineValue(run, cfg)} unit={headlineUnit(run, cfg)} />
         <Comparison run={run} runs={runs} cfg={cfg} />
         <Weather run={run} />
-        <RunCharts key={run.time} run={run} runs={runs} cfg={cfg} />
+        <RunCharts key={`${run.time} ${shownKey}`} run={run} runs={runs} cfg={cfg} />
       </View>
       <View style={s.list}>
         {timings(run, cfg).map(([x, t], i) => (
-          <View key={x.key} style={[s.row, i > 0 && s.divider]}>
-            <Text style={[s.text, { flex: 1 }]}>{x.label} {unitName()}</Text>
+          <Pressable
+            key={x.key} accessibilityRole="radio" accessibilityState={{ selected: x.key === shownKey }} onPress={() => setPicked(x)}
+            style={[s.row, i > 0 && s.divider]}>
+            <Text style={[s.text, { flex: 1 }, x.key === shownKey && { color: C.blue, fontWeight: '600' }]}>{x.label} {unitName()}</Text>
             <Text style={s.number}>{x.brakes ? `${splitText(x, t)}  ` : ''}{sec(t.seconds)} s</Text>
             <Text style={[s.soft, tabular, { minWidth: 46, textAlign: 'right' }]}>
               {t.sigma === undefined ? '' : `±${sec(t.sigma * 2)}`}
             </Text>
-          </View>
+          </Pressable>
         ))}
       </View>
+      {timings(run, cfg).length > 1 && <Text style={[s.soft, styles.hint]}>{text('Antippen zeigt den Abschnitt oben und im Diagramm.')}</Text>}
       {timings(run, cfg).some(([x]) => usesRollout(x, cfg)) && (
         <Text style={[s.soft, styles.hint]}>{text('Zeiten ab 0 mit 1-ft-Rollout')}</Text>
       )}
@@ -531,7 +551,10 @@ export function SettingsPage({ cfg, onChange, off, onDemo, onNew, onSignal, gara
   function remove(split) {
     const rest = splits.filter((x) => x.key !== split.key);
     if (!rest.length) return;
-    onChange({ splits: rest, main: main.key === split.key ? rest.find((x) => x.key === '0-100') ?? rest[0] : main });
+    onChange({
+      splits: rest, main: main.key === split.key ? rest.find((x) => x.key === '0-100') ?? rest[0] : main,
+      range: cfg.range?.key === split.key ? null : cfg.range,
+    });
   }
 
   return (
@@ -550,7 +573,7 @@ export function SettingsPage({ cfg, onChange, off, onDemo, onNew, onSignal, gara
                   {...actions} accessibilityRole="radio" accessibilityState={{ selected: isMain }} onPress={press(() => onChange({ main: x }))}
                   style={[s.row, i > 0 && s.divider]}>
                   <Text style={[s.text, { flex: 1 }, isMain && { fontWeight: '600' }]}>{x.label} {unitName()}</Text>
-                  {isMain && <Text style={{ color: C.blue, fontSize: 15, fontWeight: '600' }}>{text('Hauptwert')}</Text>}
+                  {isMain && <Text style={{ color: C.blue, fontSize: 15, fontWeight: '600' }}>{text('Ziel beim Messen')}</Text>}
                 </Pressable>
               )}
             </SwipeRow>
@@ -558,7 +581,7 @@ export function SettingsPage({ cfg, onChange, off, onDemo, onNew, onSignal, gara
         })}
         <LinkRow label={text('Eigenen Abschnitt anlegen')} onPress={onNew} />
       </View>
-      <Text style={[s.soft, styles.hint]}>{text('Antippen macht zum Hauptwert, nach links wischen löscht.')}</Text>
+      <Text style={[s.soft, styles.hint]}>{text('Alle Abschnitte werden immer gemessen. Der angetippte steht beim Messen groß da, nach links wischen löscht.')}</Text>
 
       <Text accessibilityRole="header" style={s.heading}>{text('Einheit')}</Text>
       <Chips choices={UNITS} value={cfg.unit} onChange={(unit) => onChange({ unit })} />

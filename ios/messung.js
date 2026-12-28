@@ -18,8 +18,9 @@ export const DEFAULT_SPLITS = [[0, 50], [0, 100], [80, 120], [0, 200], [100, 200
   .map(([from, to]) => makeSplit(from, to));
 
 const STANDING_HISTORY = 4;
-const DRIVING_HISTORY = 75;
+const DRIVING_HISTORY = 180;
 const AIR_HISTORY = 300;
+const LONGEST = 240; // s, Notbremse, falls das Ende eines Laufs nicht erkannt wird
 const LEAD = 5; // so viele Sekunden vor dem Gasgeben fließen mit ein
 const MIN_CHANGE = 1.5;
 const STILL = 0.8;
@@ -175,7 +176,7 @@ export class Measurer {
     if (!covered) return;
     const begin = from.t - LEAD;
     const result = rolling(begin, this.samples, this.fixes, this.splits());
-    if (result && someSplit(result, (s, t) => meanAccel(s, t) > (s.from >= 100 ? 0.7 : 1))) {
+    if (result && someSplit(result, (s, t) => meanAccel(s, t) > (s.from >= 200 ? 0.3 : s.from >= 100 ? 0.7 : 1))) {
       this.onRun(result, this.record(begin));
     }
   }
@@ -265,7 +266,7 @@ export class Measurer {
     const elapsed = fix.t - this.start;
     const lifted = fix.speed < top - Math.max(1, 2 * fix.sigma);
     if (elapsed > 3.5 && top < 3) this.finish(false);
-    else if (lifted || elapsed > 60 || top > 206 / 3.6) this.finish(true);
+    else if (lifted || elapsed > LONGEST) this.finish(true);
   }
 
   finish(save) {
@@ -291,11 +292,14 @@ function someSplit(result, test) {
  * Der Sensor liefert den genauen zeitlichen Verlauf, das GPS die richtige Höhe. Ausgeglichen werden:
  * k: Maßstab, etwa durch Neigung, b: konstanter Fehler, etwa Steigung,
  * d: Verzögerung der GPS-Werte, v: Anfangsgeschwindigkeit (nur aus der Fahrt)
+ * Bei langen Läufen ändert sich die Steigung unterwegs. Dann darf sich b alle BEND Sekunden etwas ändern.
  */
-const PARAMS = [0, 1, 2, 3];
 const PRIOR = [1, 0, 0.1, 0];
 const STANDING_SIGMA = [0.08, 0.12, 0.2, 0.001];
 const ROLLING_SIGMA = [0.12, 0.5, 0.2, 1000];
+const BEND = 10; // s
+const LONG_RUN = 20; // s, kürzere Läufe kommen mit einem Wert für b aus
+const BEND_SIGMA = 0.15; // m/s², etwa 1,5 % Steigung
 const MIN_GPS_SIGMA = 0.2;
 const START_SIGMA = 0.03;
 export const CURVE_STEP = 0.1;
@@ -329,7 +333,6 @@ export function braking(from, high, samples, fixes, splits) {
 }
 
 function solve(start, end, curveFrom, used, samples, splits, isRolling, accelerationOf) {
-  const priorSigma = isRolling ? ROLLING_SIGMA : STANDING_SIGMA;
   const run = samples.filter((s) => s.t >= start && s.t <= end + 0.3);
   if (run.length < 20) return null;
   const accel = accelerationOf(run);
@@ -340,18 +343,25 @@ function solve(start, end, curveFrom, used, samples, splits, isRolling, accelera
     integral[i] = integral[i - 1] + ((accel[i] + accel[i - 1]) / 2) * (times[i] - times[i - 1]);
   }
 
-  // Kleinste Quadrate mit Vorwissen für [k, b, d, v]
+  const bends = [];
+  for (let t = BEND; end - start > LONG_RUN && t <= end - start - BEND / 2; t += BEND) bends.push(t);
+  const PARAMS = [...PRIOR, ...bends].map((_, i) => i);
+  const prior = [...PRIOR, ...bends.map(() => 0)];
+  const priorSigma = [...(isRolling ? ROLLING_SIGMA : STANDING_SIGMA), ...bends.map(() => BEND_SIGMA)];
+  /** Wie stark jeder Wert das Tempo an der Stelle i beeinflusst. */
+  const rowAt = (i, delay = 0) => [integral[i], times[i], delay, 1, ...bends.map((t) => Math.max(0, times[i] - t))];
+
+  // Kleinste Quadrate mit Vorwissen für [k, b, d, v] und die Änderungen von b
   const n = PARAMS.map((p) => PARAMS.map((q) => (p === q ? 1 / priorSigma[p] ** 2 : 0)));
-  const rhs = PARAMS.map((p) => n[p][p] * PRIOR[p]);
+  const rhs = PARAMS.map((p) => n[p][p] * prior[p]);
   // Beim Bremsen bis zum Stand zeigt der Sensor genau, wann das Auto steht. Dort ist das Tempo sicher 0.
   const stop = used[used.length - 1].speed < 0.8 && splits.some((s) => s.brakes)
     ? stopIndex(times, accel, integral) : null;
   const rows = used.filter((f) => f.t <= end).map((f) => {
-    const t = f.t - start;
-    const i = indexAt(times, t);
-    return { row: [integral[i], t, -slope(times, integral, i), 1], speed: f.speed, sigma: Math.max(f.sigma, MIN_GPS_SIGMA) };
+    const i = indexAt(times, f.t - start);
+    return { row: rowAt(i, -slope(times, integral, i)), speed: f.speed, sigma: Math.max(f.sigma, MIN_GPS_SIGMA) };
   });
-  if (stop !== null) rows.push({ row: [integral[stop], times[stop], 0, 1], speed: 0, sigma: 0.1 });
+  if (stop !== null) rows.push({ row: rowAt(stop), speed: 0, sigma: 0.1 });
   for (const { row, speed, sigma } of rows) {
     const w = 1 / sigma ** 2;
     for (const p of PARAMS) {
@@ -372,11 +382,11 @@ function solve(start, end, curveFrom, used, samples, splits, isRolling, accelera
     return v * inflate;
   };
 
-  const speed = integral.map((v, i) => x[0] * v + x[1] * times[i] + x[3]);
+  const speed = integral.map((v, i) => x[0] * v + x[1] * times[i] + x[3] + bends.reduce((a, t, k) => a + x[4 + k] * Math.max(0, times[i] - t), 0));
   const limit = end - start + 0.3;
 
   function crossing(kmh) {
-    if (kmh === 0) return isRolling ? null : { t: 0, row: [0, 0, 0, 0] };
+    if (kmh === 0) return isRolling ? null : { t: 0, row: PARAMS.map(() => 0) };
     const target = kmh / 3.6;
     for (let i = 1; i < speed.length; i++) {
       if (speed[i] >= target && speed[i - 1] < target) {
@@ -384,7 +394,7 @@ function solve(start, end, curveFrom, used, samples, splits, isRolling, accelera
         const t = times[i - 1] + f * (times[i] - times[i - 1]);
         if (t > limit) return null;
         const a = Math.max(0.3, slope(times, speed, i));
-        return { t, row: [integral[i] / a, times[i] / a, 0, 1 / a] };
+        return { t, row: rowAt(i).map((v) => v / a) };
       }
     }
     return null;
@@ -414,7 +424,8 @@ function solve(start, end, curveFrom, used, samples, splits, isRolling, accelera
     }
     // Der Stillstand hat eine feste Zeit, dort wirkt sich ein Tempofehler nicht aus.
     const e2 = stands ? 0 : 1 / a2;
-    const row = [integral[i] * e2 - integral[j] / a1, times[i] * e2 - times[j] / a1, 0, e2 - 1 / a1];
+    const first = rowAt(j);
+    const row = rowAt(i).map((v, k) => v * e2 - first[k] / a1);
     return { seconds: t2 - t1, sigma: Math.sqrt(varianceOf(row) + START_SIGMA ** 2), meters };
   }
 

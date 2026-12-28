@@ -93,7 +93,7 @@ function Plot({ series, width, zero, step, marker }) {
   );
 }
 
-/** Diagramme zu einem Lauf, ab dem Beginn des Hauptwerts gezählt, gestrichelt der bisher beste Lauf. */
+/** Diagramme zu einem Lauf, ab dem Beginn des Abschnitts gezählt, gestrichelt der bisher beste Lauf. */
 export function RunCharts({ run, runs, cfg }) {
   const [zero, finish] = headlineSpan(run, cfg);
   const data = useMemo(() => channels(run, zero), [run, zero]);

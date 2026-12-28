@@ -1,8 +1,9 @@
-// Mitlaufende Zeit für den Hauptwert, gleich wie Stopwatch.kt in der Android-App.
+// Mitlaufende Zeit für das Ziel, gleich wie Stopwatch.kt in der Android-App.
 // Nur für die Anzeige während der Fahrt. Die genaue Zeit rechnet danach messung.js aus der ganzen Aufzeichnung.
 const FIRST_FOOT = 0.35; // s, so lange dauert der erste Fuß etwa
 const SURE = 2; // km/h über dem Startwert, erst dann gilt er als durchfahren
 const STALL = 1.5; // s ohne Fortschritt, dann war es kein Lauf
+const FAST = 150; // km/h, darüber geht es langsamer voran und STALL gilt doppelt
 
 export class Stopwatch {
   constructor() {
@@ -72,6 +73,6 @@ export class Stopwatch {
       this.peakTime = t;
     }
     if (sign * (kmh - (main.brakes ? Math.max(main.to, 0.5) : main.to)) >= 0) this.end = t;
-    else if (t - this.peakTime > STALL || sign * (kmh - this.peak) < -3) this.begin = null;
+    else if (t - this.peakTime > (kmh > FAST ? 2 : 1) * STALL || sign * (kmh - this.peak) < -3) this.begin = null;
   }
 }

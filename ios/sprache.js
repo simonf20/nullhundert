@@ -45,8 +45,13 @@ const EN = {
   'Etwas unter {x} {u} beginnen, dann Gas geben': 'Start just below {x} {u}, then accelerate',
 
   // Messen
-  Hauptwert: 'Main range',
-  'Hauptwert {x}, ändern': 'Main range {x}, change',
+  'Ziel beim Messen': 'Goal when measuring',
+  'Ziel {x}, ändern': 'Goal {x}, change',
+  'Läufe anzeigen': 'Show runs',
+  'Min–Max': 'Min–max',
+  'Bereich {x}, ändern': 'Range {x}, change',
+  'Kein Lauf enthält {x} {u}.': 'No run contains {x} {u}.',
+  'Antippen zeigt den Abschnitt oben und im Diagramm.': 'Tap a range to show it above and in the charts.',
   Demo: 'Demo',
   'Letzter Lauf': 'Last run',
   'Letzter Lauf, Einzelheiten öffnen': 'Last run, open details',
@@ -225,7 +230,8 @@ const EN = {
   'Gast': 'Guest',
   'Wer fährt?': 'Which car?',
   'Garage öffnen': 'Open garage',
-  'Antippen macht zum Hauptwert, nach links wischen löscht.': 'Tap to make it the main range, swipe left to delete.',
+  'Alle Abschnitte werden immer gemessen. Der angetippte steht beim Messen groß da, nach links wischen löscht.':
+    'All ranges are always measured. The one you tap is shown large while measuring, swipe left to delete.',
   'Zeiten ab 0 zählen erst nach den ersten 30 cm.': 'Times from 0 start after the first 30 cm.',
   'Wetter vom DWD. Dafür geht der auf 10 km gerundete Ort an Bright Sky.': 'Weather from the German weather service. Your location, rounded to 10 km, is sent to Bright Sky.',
   'Gewicht mit Fahrer und vollem Tank.': 'Weight with driver and a full tank.',

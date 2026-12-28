@@ -23,7 +23,7 @@ const Anzeige = (props) => {
       {props.detail}
     </Text>
   );
-  // Kleine Kurve wie im Handy, gestrichelt das Ziel des Hauptwerts
+  // Kleine Kurve wie im Handy, gestrichelt das Ziel des Abschnitts
   const curve = props.curve && props.curve.length > 1 ? (
     <Chart
       type="line" showGrid={false} animate={false}

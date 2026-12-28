@@ -28,7 +28,7 @@ function interpolate(points, t) {
 }
 
 /**
- * Werte im Raster der Kurve: speed in km/h, g, height und way in m. zero ist die Stelle, an der der Hauptwert beginnt,
+ * Werte im Raster der Kurve: speed in km/h, g, height und way in m. zero ist die Stelle, an der der Abschnitt beginnt,
  * dort sind Höhe und Strecke 0. height ist null ohne Höhendaten.
  */
 export function channels({ curve, heights }, zero = 0) {

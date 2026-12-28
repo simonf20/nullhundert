@@ -15,7 +15,7 @@ import { CarForm, CarPicker, LoadForm, pickerTitle, startPicker } from './garage
 import { pickFile, removeRaw, saveRaw, shareDrive, shareRun } from './export';
 import { DriveRecorder, dropPoints, loadPoints, savePoints } from './fahrt';
 import {
-  MAX_ACCURACY, bestRun, comparison, counted, date, headline, headlineText, headlineUnit, headlineValue, parseSplit, peaks, sortSplits, spoken, summary, thin,
+  MAX_ACCURACY, bestRun, comparison, counted, date, headline, headlineText, headlineUnit, headlineValue, inRuns, parseSplit, peaks, sortSplits, spoken, summary, thin,
 } from './laeufe';
 import { DEMOS, startDemo } from './demo';
 import { NO_MAX, merge, raise } from './hoechstwerte';
@@ -57,7 +57,7 @@ const PHASES = {
   RUNNING: ['Messung läuft', 'Endet, sobald du vom Gas gehst'],
 };
 
-/** Während der Fahrt ist die App bereit, wenn der Hauptwert nicht im Stand beginnt. */
+/** Während der Fahrt ist die App bereit, wenn das Ziel nicht im Stand beginnt. */
 function phaseTexts(phase, main, accuracy) {
   const rolling = phase === 'WAIT_STOP' && main.from > 0;
   const [title, detail] = PHASES[phase];
@@ -100,7 +100,7 @@ function Main() {
   const [preview, setPreview] = useState(0); // Zeitpunkt, seit dem eine Messanzeige zur Probe läuft
   const [snapshot, setSnapshot] = useState(null); // Live-Werte für das Auto
   const [settings, setSettings] = useState({
-    splits: DEFAULT_SPLITS, main: makeSplit(0, 100), voice: true, idleMinutes: 10, carLive: false, language: 'auto', unit: 'kmh', rollout: false,
+    splits: DEFAULT_SPLITS, main: makeSplit(0, 100), range: null, voice: true, idleMinutes: 10, carLive: false, language: 'auto', unit: 'kmh', rollout: false,
     cars: [], car: null, // Garage und Nummer des ausgewählten Autos, null = Gast
     guest: null, // seit wann der aktuelle Gast fährt
     lastLoad: null, // { load, time }
@@ -158,7 +158,7 @@ function Main() {
       all.filter((r) => !now.current.runs.includes(r)).forEach(removeRaw);
       setRuns(now.current.runs);
       setResult(run);
-      // Eine Bremsung direkt danach verdrängt die Zeit für den Hauptwert nicht
+      // Eine Bremsung direkt danach verdrängt die Zeit für das Ziel nicht
       setFinished((old) => (old && Date.now() - old.time < SHOW_RESULT && headline(old, now.current.settings).key === now.current.settings.main.key
         && headline(run, now.current.settings).key !== now.current.settings.main.key ? old : run));
       saveMax((max) => merge(max, peaks([run])));
@@ -260,6 +260,7 @@ function Main() {
         setSettings((s) => ({
           splits: Array.isArray(saved.splits) && saved.splits.length ? saved.splits.map(parseSplit) : s.splits,
           main: saved.main ? parseSplit(saved.main) : s.main,
+          range: saved.range ? parseSplit(saved.range) : s.range,
           voice: saved.voice ?? s.voice,
           idleMinutes: saved.idleMinutes ?? s.idleMinutes,
           carLive: saved.carLive ?? s.carLive,
@@ -285,7 +286,7 @@ function Main() {
   useEffect(() => {
     if (!loaded) return;
     const data = {
-      ...settings, splits: settings.splits.map((s) => s.key), main: settings.main.key, runs,
+      ...settings, splits: settings.splits.map((s) => s.key), main: settings.main.key, range: settings.range?.key ?? null, runs,
     };
     AsyncStorage.setItem('nullhundert', JSON.stringify(data))
       .catch(() => Alert.alert(t('Speichern fehlgeschlagen'), t('Der letzte Lauf ist nach dem Schließen vielleicht weg.')));
@@ -457,7 +458,7 @@ function Main() {
   const change = (patch) => setSettings((s) => ({ ...s, ...patch }));
 
   function confirmDelete(run) {
-    Alert.alert(t('Diesen Lauf löschen?'), `${headlineText(run, settings)}, ${date(run)}`, [
+    Alert.alert(t('Diesen Lauf löschen?'), `${headlineText(run, inRuns(settings))}, ${date(run)}`, [
       { text: t('Abbrechen'), style: 'cancel' },
       {
         text: t('Löschen'), style: 'destructive',
@@ -609,15 +610,25 @@ function Main() {
       { title: t(settings.cars.length ? 'Garage öffnen' : 'Auto hinzufügen'), onPress: () => (settings.cars.length ? jump.current?.('settings') : setPicker(startPicker())) },
     ],
   };
+  // Eigene Auswahl für die Seite „Läufe“. Das Ziel von „Messen“ bleibt davon unberührt.
+  const { range } = settings;
+  const rangeMenu = {
+    title: t('Läufe anzeigen'),
+    label: range?.label ?? t('Min–Max'),
+    hint: t('Bereich {x}, ändern', { x: range?.label ?? t('Min–Max') }),
+    items: [null, ...splits].map((x) => ({
+      title: x ? `${x.label} ${unitName()}` : t('Min–Max'), selected: x?.key === range?.key, onPress: () => change({ range: x }),
+    })),
+  };
   const pages = [
     {
       key: 'measure',
       title: t('Messen'),
       profile,
       menu: {
-        title: t('Hauptwert'),
+        title: t('Ziel beim Messen'),
         label: main.label,
-        hint: t('Hauptwert {x}, ändern', { x: main.label }),
+        hint: t('Ziel {x}, ändern', { x: main.label }),
         items: splits.map((x) => ({ title: `${x.label} ${unitName()}`, selected: x.key === main.key, onPress: () => change({ main: x }) })),
       },
       content: (
@@ -627,7 +638,7 @@ function Main() {
       ),
     },
     { key: 'speed', title: t('Live'), profile, content: <SpeedPage tracker={tracker} demo={!off && demo.current} max={!off && demo.current ? demoMax : maxOf(settings, runs)} onReset={resetMax} /> },
-    { key: 'runs', title: t('Läufe'), profile, content: <RunsPage runs={runs} cfg={settings} onOpen={open} onDelete={confirmDelete}
+    { key: 'runs', title: t('Läufe'), profile, menu: rangeMenu, content: <RunsPage runs={runs} cfg={settings} onOpen={open} onDelete={confirmDelete}
         drives={settings.drives.filter((d) => d.time !== recorder.current?.time)} onOpenDrive={(d) => setOpenedDrive(d.time)} onDeleteDrive={confirmDeleteDrive} onImport={importFile} /> },
     {
       key: 'settings',
@@ -682,7 +693,7 @@ function Main() {
       action: {
         symbol: 'square.and.arrow.up',
         label: t('Teilen'),
-        onPress: () => shareAs(!!run.track, (kind) => shareRun(run, kind, `${headlineText(run, settings)}, ${date(run)}`)),
+        onPress: () => shareAs(!!run.track, (kind) => shareRun(run, kind, `${headlineText(run, inRuns(settings))}, ${date(run)}`)),
       },
       content: <RunDetails run={run} runs={runs} cfg={settings} onDelete={confirmDelete} onCar={chooseCarFor} onMap={setMap}
           onLoad={(r) => setLoadForm({ ...toLoadForm(r.load ?? settings.lastLoad?.load), time: r.time, measured: r.weather ? r.weather.temperature : null })} />,
