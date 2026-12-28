@@ -122,7 +122,7 @@ private class Series(val values: List<Double>, val color: Color, kind: Kind, val
     val scale = Scale(values, kind.low, kind.high)
 }
 
-/** Diagramme zu einem Lauf, ab dem Beginn des Hauptwerts gezählt, gestrichelt der bisher beste Lauf. */
+/** Diagramme zu einem Lauf, ab dem Beginn des Abschnitts gezählt, gestrichelt der bisher beste Lauf. */
 @Composable
 fun RunCharts(run: SavedRun) {
     val (zero, finish) = run.span()

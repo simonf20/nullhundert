@@ -78,7 +78,7 @@ class Peaks(runs: List<SavedRun>) {
 
 enum class Problem { GAP, ACCURACY, SLOPE }
 
-class SavedRun(val time: Long, val result: RunResult, val info: RunInfo = RunInfo()) {
+class SavedRun(val time: Long, val result: RunResult, val info: RunInfo = RunInfo(), private val asked: Split? = null) {
 
     val id get() = "run_$time"
 
@@ -89,14 +89,35 @@ class SavedRun(val time: Long, val result: RunResult, val info: RunInfo = RunInf
     /** Zu wem der Lauf gehört. Jeder Gast zählt für sich, ab dem Moment, in dem „Gast“ gewählt wurde. */
     val owner: String get() = ownerOf(info.car, info.guest)
 
-    /** Der Hauptwert, wenn der Lauf ihn enthält, sonst der größte gemessene Abschnitt. */
+    /** Der gefragte Abschnitt, wenn der Lauf ihn enthält, sonst 0–100, sonst der größte gemessene. */
     val headline: Split
-        get() = Runs.main.takeIf { timing(it) != null }
-            ?: Split(0, 100).takeIf { it in result.timings }
-            ?: result.timings.keys.maxByOrNull { abs(it.to - it.from) }
-            ?: Runs.main
+        get() = focus.let { wanted ->
+            wanted.takeIf { timing(it) != null }
+                ?: Split(0, 100).takeIf { it in result.timings }
+                ?: result.timings.keys.maxByOrNull { abs(it.to - it.from) }
+                ?: wanted
+        }
 
-    /** Zahl des Hauptwerts: Sekunden, beim Bremsen Meter. */
+    private val focus get() = asked ?: Runs.main
+
+    /** Derselbe Lauf, aber mit diesem Abschnitt als Hauptzahl. Ohne Angabe zählt das Ziel von „Messen“. */
+    fun about(split: Split) = SavedRun(time, result, info, split)
+
+    fun has(split: Split) = timing(split) != null
+
+    /** Gefahrener Tempobereich, etwa „0–127“. */
+    val reach: String
+        get() {
+            val curve = result.curve
+            val top = curve.max()
+            val low = if (brakes) curve.min() else curve.subList(0, curve.indexOf(top) + 1).min()
+            return listOf(low, top).map { Units.shown(it.toDouble()) }.let { if (brakes) it.reversed() else it }.joinToString("–")
+        }
+
+    /** Ob der Lauf in irgendeinem Abschnitt der beste ist. */
+    val isBestAnywhere: Boolean get() = Runs.splits.any { has(it) && about(it).isBest }
+
+    /** Zahl dieses Abschnitts: Sekunden, beim Bremsen Meter. */
     val headlineValue: String
         get() = timing(headline)?.let { value(headline, it) }.orEmpty()
 
@@ -150,16 +171,16 @@ class SavedRun(val time: Long, val result: RunResult, val info: RunInfo = RunInf
 
     private fun measure(split: Split, timing: Timing) = if (split.brakes) timing.meters else timing.seconds
 
-    /** Stelle in der Kurve, an der der Hauptwert beginnt. */
+    /** Stelle in der Kurve, an der der Abschnitt beginnt. */
     fun startIndex(): Float = crossingOf(headline)
 
-    /** Anfang und Ende des Hauptwerts in der Kurve. Der Stillstand selbst bekommt keine Marke. */
+    /** Anfang und Ende dieses Abschnitts in der Kurve. Der Stillstand selbst bekommt keine Marke. */
     fun headlineMarks(): List<Float> =
         listOf(headline.from, headline.to).filter { it > 0 }.mapNotNull { crossing(it) }
 
     fun crossingOf(split: Split): Float = if (split.from == 0.0) 0f else crossing(split.from) ?: 0f
 
-    /** Anfang und Ende des Hauptwerts als Stellen in der Kurve. */
+    /** Anfang und Ende dieses Abschnitts als Stellen in der Kurve. */
     fun span(): Pair<Float, Float> {
         val curve = result.curve
         val stop = if (headline.brakes && headline.to == 0.0) curve.indexOfFirst { it < 1f }.takeIf { it >= 0 }?.toFloat() else crossing(headline.to)
@@ -271,7 +292,7 @@ object Runs {
     var speed: Int? = null
         private set
 
-    /** Uhr für den Hauptwert, für die Zeit neben dem Tempo. */
+    /** Uhr für das Ziel, für die Zeit neben dem Tempo. */
     val watch = Stopwatch()
 
     /** Die Uhr läuft, auch bei Zeiten aus der Fahrt. Die Messung selbst erkennt solche Läufe erst danach. */
@@ -493,6 +514,17 @@ object Runs {
     var main: Split = Split(0, 100)
         private set
 
+    /** Eigene Auswahl für die Seite „Läufe“, null = Min–Max. */
+    var range: Split? = null
+        set(value) {
+            field = value
+            prefs.edit().putString("range", value?.key).apply()
+            notifyListeners()
+        }
+
+    /** Worum es bei einem Lauf geht, der von der Seite „Läufe“ aus offen ist. */
+    val rangeFocus: Split get() = range ?: Split(0, 100)
+
     fun addSplit(split: Split) = saveSplits(splits + split, split)
 
     fun chooseMain(split: Split) = saveSplits(splits, split)
@@ -501,6 +533,7 @@ object Runs {
     fun removeSplit(split: Split) {
         val rest = splits - split
         if (rest.isEmpty()) return
+        if (range == split) range = null
         saveSplits(rest, if (main == split) rest.find { it == Split(0, 100) } ?: rest.first() else main)
     }
 
@@ -523,6 +556,7 @@ object Runs {
             prefs.edit().putBoolean("hasBraking", true).putString("splits", splits.joinToString(",") { it.key }).apply()
         }
         prefs.getString("main", null)?.let { main = Split.parse(it) }
+        range = prefs.getString("range", null)?.let { Split.parse(it) }
         try {
             val saved = JSONArray(prefs.getString("cars", null) ?: "[]")
             cars = List(saved.length()) { Car.parse(saved.getJSONObject(it)) }
@@ -568,7 +602,7 @@ object Runs {
         val run = SavedRun(now, result, info)
         writeRaw(run, recording)
         saveHighest(highest.with(Maxima.of(listOf(run))))
-        // Eine Bremsung direkt danach verdrängt die Zeit für den Hauptwert nicht
+        // Eine Bremsung direkt danach verdrängt die Zeit für das Ziel nicht
         val before = finished?.takeIf { now - it.time < SHOW_RESULT && it.headline == main }
         if (before == null || run.headline == main) finishedTime = now
         val list = listOf(run) + all

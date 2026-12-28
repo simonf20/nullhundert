@@ -66,7 +66,7 @@ class CurvePainter(private val unit: Float, private val colors: Palette) {
 
         val x0 = left + labelWidth
         fun x(index: Float) = x0 + (right - x0 - 6 * unit) * index / (curve.size - 1)
-        // Vergleichslauf dahinter, am Beginn des Hauptwerts ausgerichtet
+        // Vergleichslauf dahinter, am Beginn des Abschnitts ausgerichtet
         val ghost = Path()
         var drawing = false
         for (i in reference.indices) {
@@ -116,7 +116,7 @@ class CurvePainter(private val unit: Float, private val colors: Palette) {
             return bitmap
         }
 
-        /** Stellen in der Kurve, an denen der Hauptwert beginnt und endet. */
+        /** Stellen in der Kurve, an denen der Abschnitt beginnt und endet. */
         fun dots(run: SavedRun): List<Float> = run.headlineMarks()
 
         /** Bild für den Zustand: orange Kurve, wenn es losgehen kann, sonst grau. Gestrichelt das Ziel. */

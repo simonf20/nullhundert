@@ -53,14 +53,19 @@ fun RunsPage(
     state: UiState, padding: PaddingValues, onOpen: (SavedRun) -> Unit, onOpenDrive: (Drive) -> Unit, onImport: () -> Unit
 ) = Page(padding) {
     var everything by rememberSaveable { mutableStateOf(false) }
-    val runs = if (everything) state.runs else state.own
+    val mine = if (everything) state.runs else state.own
+    val range = state.range
+    // Mit festem Bereich nur Läufe, die ihn enthalten. Fahrten haben keinen Bereich und stehen nur bei „Min–Max“.
+    val runs = if (range != null) mine.filter { it.has(range) }.map { it.about(range) } else mine
     val owner = SavedRun.ownerOf(state.car, Runs.guest)
-    val drives = if (everything) state.drives else state.drives.filter { it.owner == owner }
+    val drives = if (range != null) emptyList() else if (everything) state.drives else state.drives.filter { it.owner == owner }
     Choice(listOf(false, true), everything, { everything = it }) {
         stringResource(if (it) R.string.all_runs else if (state.car != null) R.string.this_car else R.string.guest)
     }
-    if (runs.isEmpty() && drives.isEmpty()) InfoCard { Soft(stringResource(R.string.runs_empty)) }
-    BestCard(runs, state.splits)
+    BestCard(mine, state.splits)
+    if (runs.isEmpty() && drives.isEmpty()) InfoCard {
+        Soft(if (mine.isEmpty() || range == null) stringResource(R.string.runs_empty) else stringResource(R.string.range_none, range.label, Units.name))
+    }
     // Fahrten und Läufe zusammen, neueste zuerst. Ein Lauf steht über der Fahrt, zu der er gehört.
     val entries = (runs.map { Entry(it.time, run = it) } + drives.map { Entry(it.end, drive = it) }).sortedByDescending { it.end }
     for ((day, list) in entries.groupBy { dayName(it.run?.time ?: it.drive!!.time) }) {
@@ -68,7 +73,7 @@ fun RunsPage(
         Group {
             list.forEachIndexed { i, entry ->
                 val shapes = ListItemDefaults.segmentedShapes(i, list.size)
-                if (entry.run != null) RunRow(entry.run, shapes, everything) { onOpen(entry.run) }
+                if (entry.run != null) RunRow(entry.run, range, shapes, everything) { onOpen(entry.run) }
                 if (entry.drive != null) DriveRow(entry.drive, shapes, everything) { onOpenDrive(entry.drive) }
             }
         }
@@ -86,9 +91,10 @@ private fun Owner(car: Car?) {
     Avatar(car, 36.dp, Modifier.semantics { contentDescription = name })
 }
 
+/** Bei „Min–Max“ steht der gefahrene Bereich da, sonst die Zeit für den gewählten. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun RunRow(run: SavedRun, shapes: ListItemShapes, showOwner: Boolean, onClick: () -> Unit) = SegmentedListItem(
+private fun RunRow(run: SavedRun, range: Split?, shapes: ListItemShapes, showOwner: Boolean, onClick: () -> Unit) = SegmentedListItem(
     onClick = onClick, shapes = shapes, colors = listColors(),
     leadingContent = if (!showOwner) null else { { Owner(run.car) } },
     supportingContent = { Text(stringResource(R.string.clock, format("HH:mm", run.time)) + if (run.info.demo) ", ${stringResource(R.string.demo)}" else "") },
@@ -100,14 +106,18 @@ private fun RunRow(run: SavedRun, shapes: ListItemShapes, showOwner: Boolean, on
                     style = MaterialTheme.typography.labelLarge
                 )
             }
-            if (run.isBest) Text(stringResource(R.string.best), color = goodColor, style = MaterialTheme.typography.labelLarge)
-            Text(
-                "${run.headlineValue} ${run.headlineUnit}", color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleLarge.digits()
-            )
+            if (if (range != null) run.isBest else run.isBestAnywhere) Text(stringResource(R.string.best), color = goodColor, style = MaterialTheme.typography.labelLarge)
+            if (range == null) {
+                Icon(painterResource(R.drawable.chevron_next), null)
+            } else {
+                Text(
+                    "${run.headlineValue} ${run.headlineUnit}", color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleLarge.digits()
+                )
+            }
         }
     }
-) { Text(run.headline.label, fontWeight = FontWeight.SemiBold) }
+) { Text(range?.label ?: "${run.reach} ${Units.name}", fontWeight = FontWeight.SemiBold) }
 
 private fun distanceText(meters: Double) =
     if (meters < 1000) "${meters.roundToInt()} m" else "${Garage.decimal(Units.toUnit(meters / 1000), 1)} ${if (Units.mph) "mi" else "km"}"
@@ -185,7 +195,7 @@ fun DrivePage(
     }
     if (points != null) MapCard(remember(points) { points.track() }, onMap)
     val inside = state.runs.filter { it.info.demo == drive.demo && it.time >= drive.time && it.time <= drive.end + 2000 }
-    if (inside.isNotEmpty()) RunLinks(inside, onOpen)
+    if (inside.isNotEmpty()) RunLinks(inside.map { it.about(Runs.rangeFocus) }, onOpen)
     val max = drive.max
     Facts(
         listOf(
@@ -280,8 +290,11 @@ private fun dayName(time: Long): String {
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun RunPage(
-    state: UiState, run: SavedRun, padding: PaddingValues, onLoad: () -> Unit, onCar: () -> Unit, onMap: () -> Unit
+    state: UiState, opened: SavedRun, padding: PaddingValues, onLoad: () -> Unit, onCar: () -> Unit, onMap: () -> Unit
 ) = Page(padding) {
+    // Angetippter Abschnitt, er bestimmt die große Zahl und die Diagramme
+    var picked by rememberSaveable(opened.time) { mutableStateOf<String?>(null) }
+    val run = opened.about(picked?.let(Split::parse) ?: Runs.rangeFocus)
     InfoCard {
         Text("${run.headline.label} ${Units.name}", style = MaterialTheme.typography.titleMedium)
         Hero(run.headlineValue, run.headlineUnit)
@@ -293,6 +306,7 @@ fun RunPage(
     Group {
         timings.forEachIndexed { i, (split, timing) ->
             SegmentedListItem(
+                selected = split == run.headline, onClick = { picked = split.key },
                 shapes = ListItemDefaults.segmentedShapes(i, timings.size),
                 colors = listColors(),
                 // Zwei Standardabweichungen: Der wahre Wert liegt meist in diesem Bereich.
@@ -308,6 +322,7 @@ fun RunPage(
             ) { Text("${split.label} ${Units.name}") }
         }
     }
+    if (timings.size > 1) Soft(stringResource(R.string.range_tap), Modifier.padding(horizontal = 4.dp))
     if (timings.any { (split) -> Runs.usesRollout(split) }) {
         Soft(stringResource(R.string.rollout_used), Modifier.padding(horizontal = 4.dp))
     }

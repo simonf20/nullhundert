@@ -67,6 +67,8 @@ class UiState(
     val highest: Maxima,
     val splits: List<Split>,
     val main: Split,
+    /** Auswahl der Seite „Läufe“, null = Min–Max */
+    val range: Split?,
     /** Lauf, der gerade fertig wurde. */
     val finished: SavedRun?,
     val drives: List<Drive>,
@@ -253,7 +255,7 @@ fun SettingsPage(state: UiState, padding: PaddingValues, actions: SettingsAction
                 selected = isMain, onClick = { Runs.chooseMain(split) },
                 shapes = ListItemDefaults.segmentedShapes(i, state.splits.size + 1),
                 colors = listColors(),
-                supportingContent = if (isMain) { { Text(stringResource(R.string.main_split)) } } else null,
+                supportingContent = if (isMain) { { Text(stringResource(R.string.goal)) } } else null,
                 trailingContent = if (state.splits.size < 2) null else {
                     {
                         IconButton({ Runs.removeSplit(split) }) {

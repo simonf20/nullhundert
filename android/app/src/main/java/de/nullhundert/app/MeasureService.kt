@@ -503,7 +503,7 @@ class MeasureService : MediaBrowserService() {
                     MediaDescription.Builder()
                         .setMediaId(split.key)
                         .setTitle("${split.label} ${Units.name}")
-                        .setSubtitle(if (split == Runs.main) getString(R.string.main_split) else "")
+                        .setSubtitle(if (split == Runs.main) getString(R.string.goal) else "")
                         .setIconBitmap(CurvePainter.status(split == Runs.main, 128))
                         .build(),
                     MediaItem.FLAG_PLAYABLE

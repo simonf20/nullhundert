@@ -78,13 +78,16 @@ class RunResult(
  *  - b: konstanter Fehler, zum Beispiel durch Steigung
  *  - d: Verzögerung der GPS-Werte
  *  - v: Anfangsgeschwindigkeit, nur bei Läufen aus der Fahrt
+ * Bei langen Läufen ändert sich die Steigung unterwegs. Dann darf sich b alle BEND Sekunden etwas ändern.
  */
 object RunAnalyzer {
 
-    private const val PARAMS = 4
     private val PRIOR = doubleArrayOf(1.0, 0.0, 0.1, 0.0)
     private val STANDING_SIGMA = doubleArrayOf(0.08, 0.12, 0.2, 0.001)
     private val ROLLING_SIGMA = doubleArrayOf(0.12, 0.5, 0.2, 1000.0)
+    private const val BEND = 10.0 // s
+    private const val LONG_RUN = 20 // s, kürzere Läufe kommen mit einem Wert für b aus
+    private const val BEND_SIGMA = 0.15 // m/s², etwa 1,5 % Steigung
     private const val MIN_GPS_SIGMA = 0.2
     private const val START_SIGMA = 0.03
     private const val CURVE_STEP = 0.1
@@ -131,7 +134,6 @@ object RunAnalyzer {
         rolling: Boolean,
         accelerationOf: (List<Imu>) -> DoubleArray?,
     ): RunResult? {
-        val priorSigma = if (rolling) ROLLING_SIGMA else STANDING_SIGMA
         val run = samples.filter { it.t >= start && it.t <= end + 0.3 }
         if (run.size < 20) return null
 
@@ -142,23 +144,33 @@ object RunAnalyzer {
             integral[i] = integral[i - 1] + (accel[i] + accel[i - 1]) / 2 * (times[i] - times[i - 1])
         }
 
-        // Kleinste Quadrate mit Vorwissen für [k, b, d, v]
-        val all = 0 until PARAMS
-        val n = Array(PARAMS) { DoubleArray(PARAMS) }
-        val rhs = DoubleArray(PARAMS)
+        val bends = if (end - start <= LONG_RUN) emptyList() else {
+            generateSequence(BEND) { it + BEND }.takeWhile { it <= end - start - BEND / 2 }.toList()
+        }
+        val params = PRIOR.size + bends.size
+        val prior = PRIOR + DoubleArray(bends.size)
+        val priorSigma = (if (rolling) ROLLING_SIGMA else STANDING_SIGMA) + DoubleArray(bends.size) { BEND_SIGMA }
+
+        /** Wie stark jeder Wert das Tempo an der Stelle i beeinflusst. */
+        fun rowAt(i: Int, delay: Double = 0.0) =
+            doubleArrayOf(integral[i], times[i], delay, 1.0) + DoubleArray(bends.size) { max(0.0, times[i] - bends[it]) }
+
+        // Kleinste Quadrate mit Vorwissen für [k, b, d, v] und die Änderungen von b
+        val all = 0 until params
+        val n = Array(params) { DoubleArray(params) }
+        val rhs = DoubleArray(params)
         for (p in all) {
             val w = 1 / (priorSigma[p] * priorSigma[p])
             n[p][p] = w
-            rhs[p] = w * PRIOR[p]
+            rhs[p] = w * prior[p]
         }
         // Beim Bremsen bis zum Stand zeigt der Sensor genau, wann das Auto steht. Dort ist das Tempo sicher 0.
         val stop = if (used.last().speed < 0.8 && splits.any { it.brakes }) stopIndex(times, accel, integral) else null
         val rows = used.filter { it.t <= end }.map { fix ->
-            val t = fix.t - start
-            val i = indexAt(times, t)
-            Triple(doubleArrayOf(integral[i], t, -slope(times, integral, i), 1.0), fix.speed, max(fix.sigma, MIN_GPS_SIGMA))
+            val i = indexAt(times, fix.t - start)
+            Triple(rowAt(i, -slope(times, integral, i)), fix.speed, max(fix.sigma, MIN_GPS_SIGMA))
         }.toMutableList()
-        if (stop != null) rows += Triple(doubleArrayOf(integral[stop], times[stop], 0.0, 1.0), 0.0, 0.1)
+        if (stop != null) rows += Triple(rowAt(stop), 0.0, 0.1)
         for ((row, speed, sigma) in rows) {
             val w = 1 / (sigma * sigma)
             for (p in all) {
@@ -167,20 +179,22 @@ object RunAnalyzer {
             }
         }
         val cov = invert(n)
-        val x = DoubleArray(PARAMS) { p -> all.sumOf { cov[p][it] * rhs[it] } }
+        val x = DoubleArray(params) { p -> all.sumOf { cov[p][it] * rhs[it] } }
         val chi2 = rows.sumOf { (row, speed, sigma) ->
             val r = (speed - all.sumOf { row[it] * x[it] }) / sigma
             r * r
         }
         val inflate = max(1.0, chi2 / rows.size)
 
-        val speed = DoubleArray(run.size) { x[0] * integral[it] + x[1] * times[it] + x[3] }
+        val speed = DoubleArray(run.size) { i ->
+            x[0] * integral[i] + x[1] * times[i] + x[3] + bends.indices.sumOf { x[PRIOR.size + it] * max(0.0, times[i] - bends[it]) }
+        }
         val limit = end - start + 0.3
 
         class Crossing(val t: Double, val row: DoubleArray)
 
         fun crossing(kmh: Double): Crossing? {
-            if (kmh == 0.0) return if (rolling) null else Crossing(0.0, DoubleArray(PARAMS))
+            if (kmh == 0.0) return if (rolling) null else Crossing(0.0, DoubleArray(params))
             val target = kmh / 3.6
             for (i in 1 until speed.size) {
                 if (speed[i] >= target && speed[i - 1] < target) {
@@ -188,7 +202,7 @@ object RunAnalyzer {
                     val t = times[i - 1] + f * (times[i] - times[i - 1])
                     if (t > limit) return null
                     val a = max(0.3, slope(times, speed, i))
-                    return Crossing(t, doubleArrayOf(integral[i] / a, times[i] / a, 0.0, 1 / a))
+                    return Crossing(t, rowAt(i).let { r -> DoubleArray(params) { r[it] / a } })
                 }
             }
             return null
@@ -220,7 +234,8 @@ object RunAnalyzer {
             }
             // Der Stillstand hat eine feste Zeit, dort wirkt sich ein Tempofehler nicht aus.
             val e2 = if (stands) 0.0 else 1 / a2
-            val row = doubleArrayOf(integral[i] * e2 - integral[j] / a1, times[i] * e2 - times[j] / a1, 0.0, e2 - 1 / a1)
+            val first = rowAt(j)
+            val row = rowAt(i).let { r -> DoubleArray(params) { r[it] * e2 - first[it] / a1 } }
             var variance = 0.0
             for (p in all) for (q in all) variance += row[p] * cov[p][q] * row[q]
             return Timing(t2 - t1, sqrt(variance * inflate + START_SIGMA * START_SIGMA), meters)
@@ -234,7 +249,7 @@ object RunAnalyzer {
             }
             val from = crossing(split.from) ?: continue
             val to = crossing(split.to) ?: continue
-            val row = DoubleArray(PARAMS) { to.row[it] - from.row[it] }
+            val row = DoubleArray(params) { to.row[it] - from.row[it] }
             var variance = 0.0
             for (p in all) for (q in all) variance += row[p] * cov[p][q] * row[q]
             val startError = if (split.from == 0.0) START_SIGMA else 0.0

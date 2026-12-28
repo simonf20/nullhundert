@@ -1,5 +1,5 @@
 // Auswertung und Texte zu gespeicherten Läufen, gleich wie Runs.kt und CsvExport.kt in der Android-App.
-// cfg = { splits, main, rollout }: gewünschte Abschnitte, Hauptwert und ob der erste Fuß bei Zeiten ab 0 wegfällt.
+// cfg = { splits, main, rollout }: gewünschte Abschnitte, der Abschnitt, um den es gerade geht, und ob der erste Fuß bei Zeiten ab 0 wegfällt.
 import { fromUnit, shown } from './einheit';
 import { carName, current, ownerOf } from './garage';
 import { CURVE_STEP, ONE_FOOT, makeSplit } from './messung';
@@ -64,7 +64,7 @@ function timingOf(run, split, cfg) {
 }
 export const timingFor = timingOf;
 
-/** Anfang und Ende des Hauptwerts als Stellen in der Kurve. */
+/** Anfang und Ende dieses Abschnitts als Stellen in der Kurve. */
 export function headlineSpan(run, cfg) {
   const { from, to, brakes: down } = headline(run, cfg);
   const start = from === 0 ? 0 : crossing(run, from) ?? 0;
@@ -92,7 +92,7 @@ export function withRollout(run) {
 const measure = (split, t) => (split.brakes ? t.meters : t.seconds);
 const valueText = (split, t) => (split.brakes ? decimal(t.meters, 1) : sec(t.seconds));
 
-/** Der Hauptwert, wenn der Lauf ihn enthält, sonst 0–100, sonst der größte gemessene Abschnitt. */
+/** cfg.main, wenn der Lauf ihn enthält, sonst 0–100, sonst der größte gemessene Abschnitt. */
 export function headline(run, cfg) {
   if (timingOf(run, cfg.main, cfg)) return cfg.main;
   if (run.timings['0-100']) return makeSplit(0, 100);
@@ -103,6 +103,23 @@ export const headlineValue = (run, cfg) => valueText(headline(run, cfg), timingO
 export const headlineUnit = (run, cfg) => (headline(run, cfg).brakes ? 'm' : 's');
 export const headlineText = (run, cfg) =>
   text('{x} in {y}', { x: headline(run, cfg).label, y: `${headlineValue(run, cfg)} ${headlineUnit(run, cfg)}` });
+
+/**
+ * Einstellungen für die Seite „Läufe“ und alles, was sich von dort öffnet. Dort zählt die eigene Auswahl und nicht das Ziel von „Messen“.
+ * Bei „Min–Max“ (cfg.range = null) geht es um 0–100 oder den größten Abschnitt des Laufs.
+ */
+export const inRuns = (cfg) => ({ ...cfg, main: cfg.range ?? makeSplit(0, 100) });
+
+/** Gefahrener Tempobereich, etwa „0–127“. */
+export function reach(run) {
+  const { curve } = run;
+  const top = Math.max(...curve);
+  if (brakes(run)) return `${shown(top)}–${shown(Math.min(...curve))}`;
+  return `${shown(Math.min(...curve.slice(0, curve.indexOf(top) + 1)))}–${shown(top)}`;
+}
+
+/** Ob der Lauf in irgendeinem Abschnitt der beste ist. */
+export const isBestAnywhere = (run, runs, cfg) => cfg.splits.some((main) => timingOf(run, main, cfg) && isBest(run, runs, { ...cfg, main }));
 
 /** Alle aktuellen Abschnitte, die dieser Lauf enthält, als [split, timing]. */
 export function timings(run, cfg) {

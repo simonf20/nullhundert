@@ -189,7 +189,7 @@ class MainActivity : ComponentActivity() {
     private fun refresh() {
         state = UiState(
             Runs.shownPhase, Runs.all, Runs.own, Runs.cars, Runs.car, Runs.highest,
-            Runs.splits, Runs.main, Runs.finished, Runs.shownDrives, Runs.signal, Runs.voice, Runs.stopOnDisconnect, Runs.idleMinutes,
+            Runs.splits, Runs.main, Runs.range, Runs.finished, Runs.shownDrives, Runs.signal, Runs.voice, Runs.stopOnDisconnect, Runs.idleMinutes,
             Runs.wallpaper, Runs.language, Runs.mph, Runs.rollout,
             Runs.demo, Runs.accuracy, MeasureService.canStartInCar(this)
         )
@@ -264,7 +264,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun save(run: SavedRun, gpx: Boolean) = askWhereToSave("nullhundert_", run.time, gpx) {
-        if (gpx) Exchange.runGpx(run, "${run.headlineText}, ${run.date()}") else {
+        if (gpx) Exchange.runGpx(run, "${run.about(Runs.rangeFocus).headlineText}, ${run.date()}") else {
             Exchange.runLine(run) + "\n" + (Runs.rawFile(run)?.readText() ?: CsvExport.curve(run))
         }
     }
@@ -509,7 +509,9 @@ class MainActivity : ComponentActivity() {
                                     Icon(painterResource(R.drawable.delete), stringResource(R.string.drive_delete))
                                 }
                             } else if (page == "measure") {
-                                MainMenu(state)
+                                SplitMenu(state.main, state.splits, R.string.change_goal, Runs::chooseMain)
+                            } else if (page == "runs") {
+                                SplitMenu(state.range, listOf(null) + state.splits, R.string.change_range) { Runs.range = it }
                             }
                         },
                         colors = TopAppBarDefaults.topAppBarColors(
@@ -653,7 +655,7 @@ class MainActivity : ComponentActivity() {
             }
             "delete" -> if (opened != null) {
                 Question(
-                    stringResource(R.string.delete_question), "${opened.headlineText}, ${opened.date()}", R.string.delete_yes, close
+                    stringResource(R.string.delete_question), "${opened.about(Runs.rangeFocus).headlineText}, ${opened.date()}", R.string.delete_yes, close
                 ) {
                     openedTime = 0L
                     Runs.remove(opened)
@@ -749,24 +751,27 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Auswahl eines Abschnitts in der Titelleiste, null steht für „Min–Max“. */
     @Composable
-    private fun MainMenu(state: UiState) {
+    private fun <T : Split?> SplitMenu(chosen: T, items: List<T>, hint: Int, onChoose: (T) -> Unit) {
         var open by remember { mutableStateOf(false) }
-        val hint = stringResource(R.string.change_main, state.main.label)
+        val whole = stringResource(R.string.min_max)
+        val label = chosen?.label ?: whole
+        val description = stringResource(hint, label)
         Box(Modifier.padding(end = 8.dp)) {
-            FilledTonalButton({ open = true }, Modifier.semantics { contentDescription = hint }) {
-                Text(state.main.label)
+            FilledTonalButton({ open = true }, Modifier.semantics { contentDescription = description }) {
+                Text(label)
                 Icon(painterResource(R.drawable.chevron_down), null)
             }
             DropdownMenu(open, { open = false }) {
-                for (split in state.splits) {
+                for (split in items) {
                     DropdownMenuItem(
-                        text = { Text("${split.label} ${Units.name}") },
+                        text = { Text(split?.let { "${it.label} ${Units.name}" } ?: whole) },
                         onClick = {
-                            Runs.chooseMain(split)
+                            onChoose(split)
                             open = false
                         },
-                        trailingIcon = if (split != state.main) null else {
+                        trailingIcon = if (split != chosen) null else {
                             { Icon(painterResource(R.drawable.check), null) }
                         }
                     )
