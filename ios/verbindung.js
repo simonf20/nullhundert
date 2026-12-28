@@ -1,7 +1,7 @@
 // Verbindet GPS-Gerät und OBD-Adapter über das eigene Bluetooth-Modul (modules/funk) und übersetzt, was sie senden.
 // In Expo Go und im Browser gibt es das Modul nicht.
 import { requireOptionalNativeModule } from 'expo';
-import { DeviceClock, GPS_KINDS, UbxReader, kindOf, readMessage, shakeAnswer } from './geraete';
+import { GPS_KINDS, GpsStream, kindOf, shakeAnswer } from './geraete';
 import { Elm, LINES, VALUES, isObdName, isOffered } from './obd';
 
 const funk = requireOptionalNativeModule('Funk');
@@ -17,43 +17,24 @@ export function sortOut({ name, services }) {
   return isObdName(name) || services.some((s) => s.startsWith('0000fff0')) ? { slot: 'obd' } : null;
 }
 
-/** GPS-Gerät: aus Bluetooth-Stücken werden Fixes mit der Uhrzeit des Handys. */
 class GpsLink {
   constructor({ id, kind }, { onFix, onStatus }) {
     Object.assign(this, { id, kind, onStatus });
-    this.clock = new DeviceClock();
-    this.arrived = 0;
-    this.told = '';
-    this.reader = new UbxReader((type, key, view) => {
-      const message = readMessage(type, key, view);
-      if (!message) return;
-      this.tell(message);
-      const fix = message.fix && this.clock.stamp(message.fix, this.arrived);
-      if (fix) onFix({ ...fix, source: kind });
-    });
+    this.stream = new GpsStream(kind, onFix, (status) => onStatus({ state: 'on', ...status }));
   }
 
-  /** Höchstens bei einer Änderung, sonst käme 25-mal pro Sekunde dasselbe. */
-  tell({ satellites, fix }) {
-    const next = `${satellites} ${!!fix}`;
-    if (next === this.told) return;
-    this.told = next;
-    this.onStatus({ state: 'on', satellites, fix: !!fix });
-  }
-
-  start() {
+  start(characteristics) {
     const { notify, shake } = GPS_KINDS[this.kind];
+    if (!characteristics.includes(notify)) return this.onStatus({ state: 'strange' });
     this.onStatus({ state: 'on', satellites: 0, fix: false });
     if (shake) funk.read(this.id, shake);
-    funk.notify(this.id, notify);
+    return funk.notify(this.id, notify);
   }
 
   receive(characteristic, bytes, time) {
     const { notify, shake } = GPS_KINDS[this.kind];
     if (characteristic === shake) funk.write(this.id, shake, base64Of(shakeAnswer(bytes)));
-    if (characteristic !== notify) return;
-    this.arrived = time;
-    this.reader.add(bytes);
+    if (characteristic === notify) this.stream.add(bytes, time);
   }
 
   end() {}

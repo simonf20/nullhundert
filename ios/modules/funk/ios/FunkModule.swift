@@ -32,7 +32,7 @@ final class Radio: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
   private var wanted = Set<String>()
   private var scanning = false
   private var peripherals: [String: CBPeripheral] = [:]
-  private var open: [String: [String: CBCharacteristic]] = [:]
+  private var ready: [String: [String: CBCharacteristic]] = [:]
   private var waiting: [String: Int] = [:] // Dienste, deren Merkmale noch fehlen
 
   init(send: @escaping (String, [String: Any]) -> Void) {
@@ -97,7 +97,7 @@ final class Radio: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
 
   private func with(_ id: String, _ characteristic: String, _ action: @escaping (CBPeripheral, CBCharacteristic) -> Void) {
     queue.async {
-      guard let peripheral = self.peripherals[id], peripheral.state == .connected, let target = self.open[id]?[characteristic] else { return }
+      guard let peripheral = self.peripherals[id], peripheral.state == .connected, let target = self.ready[id]?[characteristic] else { return }
       action(peripheral, target)
     }
   }
@@ -112,7 +112,7 @@ final class Radio: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
   }
 
   private func drop(_ id: String) {
-    guard open.removeValue(forKey: id) != nil else { return }
+    guard ready.removeValue(forKey: id) != nil else { return }
     send("link", ["id": id, "connected": false])
   }
 
@@ -134,7 +134,7 @@ final class Radio: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
       if scanning { central.scanForPeripherals(withServices: nil) }
       wanted.forEach(reach)
     } else {
-      Array(open.keys).forEach(drop)
+      Array(ready.keys).forEach(drop)
     }
   }
 
@@ -184,7 +184,7 @@ final class Radio: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     guard left == 0 else { return }
     var found: [String: CBCharacteristic] = [:]
     for characteristic in (peripheral.services ?? []).flatMap({ $0.characteristics ?? [] }) { found[text(characteristic.uuid)] = characteristic }
-    open[id] = found
+    ready[id] = found
     send("link", ["id": id, "connected": true, "characteristics": Array(found.keys)])
   }
 

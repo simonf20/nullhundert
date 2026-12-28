@@ -80,6 +80,8 @@ const EN = {
   '{x} hinter deinem Bestwert': '{x} behind your best',
   'GPS ±{x} m': 'GPS ±{x} m',
   'GPS zu ungenau, so zählt der Lauf nicht': 'GPS too inaccurate, this run will not count',
+  'Aus dem Stand mit RaceBox': 'Standing start with RaceBox',
+  'Aus dem Stand mit dragy': 'Standing start with dragy',
   'Schlechtes GPS': 'Poor GPS',
   'GPS-Aussetzer': 'GPS dropout',
   'GPS nur auf {x} m genau': 'GPS only accurate to {x} m',

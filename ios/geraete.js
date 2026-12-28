@@ -4,11 +4,11 @@
 
 export const GPS_KINDS = {
   racebox: {
-    label: 'RaceBox',
+    label: 'RaceBox', rate: 25,
     name: /^RaceBox/i, service: '6e400001-b5a3-f393-e0a9-e50e24dcca9e', notify: '6e400003-b5a3-f393-e0a9-e50e24dcca9e',
   },
   dragy: {
-    label: 'dragy',
+    label: 'dragy', rate: 10,
     name: /^(DRG70|DRG71|DRGPR|DRGLT)/i, service: '0000fd00-0000-1000-8000-00805f9b34fb', notify: '0000fd02-0000-1000-8000-00805f9b34fb',
     shake: '0000fd03-0000-1000-8000-00805f9b34fb',
   },
@@ -101,4 +101,59 @@ export class DeviceClock {
     this.second = second;
     return { ...rest, time: clock + this.lag, external: true, ...(between ? { between } : null) };
   }
+}
+
+/** Macht aus Bluetooth-Stücken Fixes mit der Uhrzeit des Handys. onStatus({ satellites, fix }) nur bei einer Änderung. */
+export class GpsStream {
+  constructor(kind, onFix, onStatus) {
+    this.clock = new DeviceClock();
+    this.arrived = 0;
+    this.told = '';
+    this.reader = new UbxReader((type, id, view) => {
+      const message = readMessage(type, id, view);
+      if (!message) return;
+      const { satellites, fix } = message;
+      const next = `${satellites} ${!!fix}`;
+      if (next !== this.told) onStatus?.({ satellites, fix: !!fix });
+      this.told = next;
+      const stamped = fix && this.clock.stamp(fix, this.arrived);
+      if (stamped) onFix({ ...stamped, source: kind });
+    });
+  }
+
+  /** time = Ankunft in Sekunden Uhrzeit. */
+  add(bytes, time) {
+    this.arrived = time;
+    this.reader.add(bytes);
+  }
+}
+
+/** Baut eine Nachricht, wie das Gerät sie sendet, für Demo und Tests. fix = null heißt: noch keine Satelliten. */
+export function packMessage(kind, clock, fix) {
+  const racebox = kind === 'racebox';
+  const d = new DataView(new ArrayBuffer(racebox ? 80 : 92));
+  const [speed, course, sigma] = racebox ? [48, 52, 56] : [60, 64, 68];
+  const int = (offset, value) => d.setInt32(offset, Math.round(value), true);
+  d.setUint32(0, Math.round(clock * 1000), true);
+  d.setUint8(20, fix ? 3 : 0);
+  d.setUint8(21, fix ? 1 : 0);
+  d.setUint8(23, fix ? 17 : 3);
+  if (fix) {
+    int(24, fix.lon * 1e7);
+    int(28, fix.lat * 1e7);
+    int(36, fix.altitude * 1000);
+    int(40, fix.accuracy * 1000);
+    int(44, fix.altitudeSigma * 1000);
+    int(speed, fix.speed * 1000);
+    int(course, (fix.course ?? 0) * 1e5);
+    int(sigma, fix.sigma * 1000);
+  }
+  const body = [racebox ? 0xff : 0x01, racebox ? 0x01 : 0x07, d.byteLength & 255, d.byteLength >> 8, ...new Uint8Array(d.buffer)];
+  let ckA = 0;
+  let ckB = 0;
+  for (const b of body) {
+    ckA = (ckA + b) & 255;
+    ckB = (ckB + ckA) & 255;
+  }
+  return [0xb5, 0x62, ...body, ckA, ckB];
 }

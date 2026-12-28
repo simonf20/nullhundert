@@ -322,4 +322,6 @@
     <string name="signal_leds">Shift light</string>
     <string name="signal_sides">Side bars</string>
     <string name="signal_haze">Color haze</string>
+    <string name="demo_racebox">Standing start with RaceBox</string>
+    <string name="demo_dragy">Standing start with dragy</string>
 </resources>
