@@ -1,5 +1,25 @@
 # Änderungen
 
+## 1.10
+
+### Android 1.10.0
+
+- RaceBox und dragy: Das genaue GPS ersetzt das vom Handy, sobald das Gerät verbunden ist. Die Zeiten werden dadurch deutlich genauer
+- OBD-Adapter mit Bluetooth LE, etwa Veepeak: Drehzahl, Drehmoment, Leistung, Ladedruck und zwölf weitere Werte, soweit das Auto sie liefert. Die App liest nur, sie ändert nichts am Auto
+- Neuer Abschnitt „Geräte“ in den Einstellungen. Einmal verbinden, danach findet die App das Gerät von selbst. Bis zu sechs Fahrzeugdaten lassen sich auswählen
+- Auf „Messen“ und „Live“ steht der aktuelle Wert groß und das Maximum klein darunter, auch bei den G-Kräften
+- Läufe und Fahrten speichern die Fahrzeugdaten: in den Diagrammen, als Maximum und in der CSV
+- Die Demo zeigt die gewählten Fahrzeugdaten auch ohne Adapter
+
+### iPhone 1.10.0
+
+- RaceBox und dragy: Das genaue GPS ersetzt das vom Handy, sobald das Gerät verbunden ist. Die Zeiten werden dadurch deutlich genauer
+- OBD-Adapter mit Bluetooth LE, etwa Veepeak: Drehzahl, Drehmoment, Leistung, Ladedruck und zwölf weitere Werte, soweit das Auto sie liefert. Die App liest nur, sie ändert nichts am Auto
+- Neuer Abschnitt „Geräte“ in den Einstellungen. Einmal verbinden, danach findet die App das Gerät von selbst. Bis zu sechs Fahrzeugdaten lassen sich auswählen
+- Auf „Messen“ und „Live“ steht der aktuelle Wert groß und das Maximum klein darunter, auch bei den G-Kräften
+- Läufe und Fahrten speichern die Fahrzeugdaten: in den Diagrammen, als Maximum und in der CSV
+- Die Demo zeigt die gewählten Fahrzeugdaten auch ohne Adapter
+
 ## 1.9
 
 ### Android 1.9.0
