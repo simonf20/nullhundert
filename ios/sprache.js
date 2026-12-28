@@ -278,6 +278,9 @@ const EN = {
   '{x} auf {y} in {z} Metern': '{x} to {y} in {z} meters',
   'Neuer Bestwert.': 'New best.',
 
+  Zeiten: 'Times',
+  Wege: 'Distances',
+
   // Widget und Uhr
   'Starten': 'Start',
   'Beenden': 'Stop',
@@ -302,7 +305,6 @@ const EN = {
   'Farbschein': 'Color haze',
   'Maxima zurücksetzen': 'Reset maximums',
   'Fahrzeugdaten': 'Vehicle data',
-  'Fahrzeugdaten, Maximum': 'Vehicle data, maximum',
   'Fahrzeugdaten auswählen': 'Choose vehicle data',
   'Geräte': 'Devices',
   'Gerät verbinden': 'Connect a device',

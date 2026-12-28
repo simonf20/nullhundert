@@ -30,6 +30,8 @@ data class RunInfo(
     /** Externes GPS, null = Handy */
     val gps: GpsKind? = null,
     val obd: Map<ObdValue, List<ObdPoint>> = emptyMap(),
+    /** Höchste Querkraft in g, 0 bei Läufen von vor 1.11 */
+    val side: Double = 0.0,
 ) {
     /** Höchste Fahrzeugdaten des Laufs. */
     val obdPeaks get() = obd.mapValues { (_, points) -> points.maxOf { it.value } }
@@ -46,7 +48,7 @@ data class RunInfo(
                 .put("accuracy", accuracy).put("gap", gap)
         })
         .put("heights", jsonRows(heights.map { listOf(it.t, it.height) }))
-        .put("track", jsonRows(track.map { listOf(it.t, it.lat, it.lon) })).put("gps", gps?.key).put("obd", obdJson())
+        .put("track", jsonRows(track.map { listOf(it.t, it.lat, it.lon) })).put("gps", gps?.key).put("obd", obdJson()).put("side", side)
 
     companion object {
         fun parse(o: JSONObject) = RunInfo(
@@ -66,7 +68,8 @@ data class RunInfo(
             GpsKind.byKey(o.text("gps")),
             o.optJSONObject("obd")?.let { obd ->
                 ObdValue.entries.filter { obd.has(it.key) }.associateWith { key -> obd.getJSONArray(key.key).rows().map { ObdPoint(it.getDouble(0), it.getDouble(1)) } }
-            }.orEmpty()
+            }.orEmpty(),
+            o.number("side") ?: 0.0
         )
     }
 }
@@ -702,7 +705,8 @@ object Runs {
         val info = RunInfo(
             car, guest, PowerEstimate.roadOf(recording, result.timings.keys.any { it.brakes }), freshLoad, demo = demo,
             heights = Track.heightsOf(recording, result.begin, count), track = Track.trackOf(recording, result.begin, count),
-            gps = recording.fixes.lastOrNull()?.source, obd = log.during(result.begin, (count - 1) * 0.1)
+            gps = recording.fixes.lastOrNull()?.source, obd = log.during(result.begin, (count - 1) * 0.1),
+            side = recording.fixes.whole().zipWithNext().fold(Maxima()) { max, (a, b) -> max.with(a, b) }.side
         )
         val run = SavedRun(now, result, info)
         writeRaw(run, recording)

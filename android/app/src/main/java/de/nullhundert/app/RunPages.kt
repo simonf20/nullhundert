@@ -35,7 +35,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -196,17 +195,12 @@ fun DrivePage(
     }
     if (points != null) MapCard(remember(points) { points.track() }, onMap)
     val inside = state.runs.filter { it.info.demo == drive.demo && it.time >= drive.time && it.time <= drive.end + 2000 }
+    BestCard(inside, listOf(drive), state.splits)
     if (inside.isNotEmpty()) RunLinks(inside.map { it.about(Runs.rangeFocus) }, onOpen)
-    val max = drive.max
-    CarData(max.obd)
     Facts(
         listOf(
             stringResource(R.string.duration) to duration(drive.seconds),
             stringResource(R.string.average) to "${Units.shown(drive.meters / max(1.0, drive.seconds) * 3.6)} ${Units.name}",
-            stringResource(R.string.top_speed) to "${Units.shown(max.speed)} ${Units.name}",
-            stringResource(R.string.acceleration) to "${Garage.decimal(max.gas, 2)} g",
-            stringResource(R.string.deceleration) to "${Garage.decimal(max.brake, 2)} g",
-            stringResource(R.string.lateral) to "${Garage.decimal(max.side, 2)} g",
             stringResource(R.string.climb) to "${drive.climb.roundToInt()} m"
         )
     )
@@ -240,19 +234,6 @@ private fun MapCard(track: List<TrackPoint>, onOpen: () -> Unit) {
         TrackMap(track, Modifier.fillMaxSize(), large = false)
         // Fängt alle Berührungen ab, damit die Seite über der Karte rollt
         Box(Modifier.fillMaxSize().clickable(onClickLabel = hint, onClick = onOpen).semantics { contentDescription = hint })
-    }
-}
-
-/** Höchste Fahrzeugdaten eines Laufs oder einer Fahrt, nichts ohne OBD-Adapter. */
-@Composable
-private fun CarData(high: Map<ObdValue, Double>) {
-    if (high.isEmpty()) return
-    InfoCard(inset = 14) {
-        Text(
-            stringResource(R.string.obd_max), Modifier.padding(start = 6.dp, bottom = 12.dp).semantics { heading() },
-            style = MaterialTheme.typography.titleMedium
-        )
-        Tiles(high.map { (key, value) -> Fact(stringResource(key.title), "${key.text(value)} ${key.unit}") }, columnsFor(high.size))
     }
 }
 
@@ -318,32 +299,13 @@ fun RunPage(
         RunCharts(run)
     }
     val timings = run.timings().toList()
-    Group {
-        timings.forEachIndexed { i, (split, timing) ->
-            SegmentedListItem(
-                selected = split == run.headline, onClick = { picked = split.key },
-                shapes = ListItemDefaults.segmentedShapes(i, timings.size),
-                colors = listColors(),
-                // Zwei Standardabweichungen: Der wahre Wert liegt meist in diesem Bereich.
-                supportingContent = if (timing.sigma.isNaN()) null else {
-                    { Text(String.format(Language.locale, "±%.2f s", timing.sigma * 2)) }
-                },
-                trailingContent = {
-                    Text(
-                        (if (split.brakes) "${run.text(split)}  " else "") + "${SavedRun.seconds(timing.seconds)} s",
-                        color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleLarge.digits()
-                    )
-                }
-            ) { Text("${split.label} ${Units.name}") }
-        }
-    }
+    RunValues(run, state.splits) { picked = it.key }
     if (timings.size > 1) Soft(stringResource(R.string.range_tap), Modifier.padding(horizontal = 4.dp))
     if (timings.any { (split) -> Runs.usesRollout(split) }) {
         Soft(stringResource(R.string.rollout_used), Modifier.padding(horizontal = 4.dp))
     }
     Steps(run)
     if (run.info.track.isNotEmpty()) MapCard(run.info.track, onMap)
-    CarData(run.info.obdPeaks)
     if (run.rated) Quality(run)
     PowerEstimate.of(run, state.runs)?.let { PowerCard(it, onLoad) }
     CarCard(state, run.car, onCar)

@@ -291,7 +291,6 @@
     <string name="search_missing">My OBD adapter is missing</string>
     <string name="search_hint">No pairing in the Android settings needed. Close other apps such as Car Scanner first, the device connects to only one at a time.</string>
     <string name="obd_data">Vehicle data</string>
-    <string name="obd_max">Vehicle data, maximum</string>
     <string name="obd_choose">Choose vehicle data</string>
     <string name="obd_most">Up to %1$d values. The fewer, the faster they arrive.</string>
     <string name="obd_offers">Only values your car provides are listed.</string>
@@ -331,4 +330,6 @@
     <string name="watch_stop">Stop</string>
     <string name="watch_open_phone">Open Nullhundert on your phone</string>
     <string name="watch_goal">Goal</string>
+    <string name="times">Times</string>
+    <string name="ways">Distances</string>
 </resources>
