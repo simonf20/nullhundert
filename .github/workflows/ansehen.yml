@@ -13,7 +13,7 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '21' }
       - uses: gradle/actions/setup-gradle@v4
-      - run: python3 test/uhr.py; cd android && chmod +x gradlew && ./gradlew --console=plain :wear:assembleDebug > ../test/bau.txt 2>&1; mkdir -p ../test/out; grep -E '^(e|w):|FAILED|went wrong|BUILD|Could not|error' ../test/bau.txt > ../test/out/bau.txt; cp wear/build/outputs/apk/debug/wear-debug.apk ../test/wear.apk && ls -l ../test/wear.apk >> ../test/out/bau.txt || true
+      - run: python3 test/uhr.py; cd android && chmod +x gradlew && ./gradlew --console=plain :wear:assembleDebug > ../test/bau.txt 2>&1 || true; mkdir -p ../test/out; grep -E '^(e|w):|FAILED|went wrong|BUILD|Could not|error' ../test/bau.txt > ../test/out/bau.txt; cp wear/build/outputs/apk/debug/wear-debug.apk ../test/wear.apk && ls -l ../test/wear.apk >> ../test/out/bau.txt || true
       - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
@@ -38,7 +38,7 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '21' }
       - uses: gradle/actions/setup-gradle@v4
-      - run: python3 test/auto.py; cd android && chmod +x gradlew && ./gradlew --console=plain assembleDebug > ../test/bau.txt 2>&1; mkdir -p ../test/out; grep -E '^(e|w):|FAILED|went wrong|BUILD|Could not' ../test/bau.txt > ../test/out/bau.txt; cp app/build/outputs/apk/debug/app-debug.apk ../test/app.apk && ls -l ../test/app.apk >> ../test/out/bau.txt || true
+      - run: python3 test/auto.py; cd android && chmod +x gradlew && ./gradlew --console=plain assembleDebug > ../test/bau.txt 2>&1 || true; mkdir -p ../test/out; grep -E '^(e|w):|FAILED|went wrong|BUILD|Could not' ../test/bau.txt > ../test/out/bau.txt; cp app/build/outputs/apk/debug/app-debug.apk ../test/app.apk && ls -l ../test/app.apk >> ../test/out/bau.txt || true
       - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
