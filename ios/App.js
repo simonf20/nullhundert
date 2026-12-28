@@ -7,12 +7,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState, StatusBar, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { gText, useTheme } from './anzeige';
+import { DESIGNS, FORCES, gText, setDesign, useTheme } from './anzeige';
 import { dropPhoto, keepPhoto } from './bilder';
 import { setUnit, shown, unitName } from './einheit';
 import { COLORS, activeCar, carName, ownerOf, readForm, readLoad, runsOf, stamp, toForm, toLoadForm } from './garage';
 import { CarForm, CarPicker, LoadForm, pickerTitle, startPicker } from './garageseiten';
-import { DeviceSearch, ValuePicker } from './geraeteseiten';
+import { DeviceSearch } from './geraeteseiten';
 import { pickFile, removeRaw, saveRaw, shareDrive, shareRun } from './export';
 import { DriveRecorder, dropPoints, loadPoints, savePoints } from './fahrt';
 import {
@@ -21,6 +21,7 @@ import {
 import { DEMOS, startDemo } from './demo';
 import { Remote, STAY, hasPartner } from './fern';
 import { NO_MAX, merge, raise, raiseObd } from './hoechstwerte';
+import { SignalPicker, TilePicker, ValuePicker, isTile } from './konfiguration';
 import { roadOf } from './leistung';
 import { TrackMap } from './karte';
 import { LiveTracker } from './live';
@@ -104,7 +105,8 @@ function Main() {
   const [accuracy, setAccuracy] = useState(null); // GPS-Genauigkeit in ganzen Metern
   const [source, setSource] = useState(null); // externes GPS, das gerade misst: racebox, dragy oder null
   const [status, setStatus] = useState({}); // je Platz (gps, obd), was das Gerät gerade macht
-  const [deviceSheet, setDeviceSheet] = useState(null); // 'search' oder 'values'
+  const [search, setSearch] = useState(null); // 'gps' oder 'obd', solange nach einem Gerät gesucht wird
+  const [config, setConfig] = useState(null); // offenes Blatt der Konfiguration: 'values', 'tiles' oder 'signal'
   const [demoMax, setDemoMax] = useState(NO_MAX); // Höchstwerte der laufenden Demo, die echten bleiben unberührt
   const [finished, setFinished] = useState(null); // Lauf, der gerade fertig wurde und groß in der Hauptkarte steht
   const [timing, setTiming] = useState(false); // Die Uhr läuft, auch bei Zeiten aus der Fahrt
@@ -117,7 +119,10 @@ function Main() {
     lastLoad: null, // { load, time }
     devices: {}, // { gps: { id, name, kind }, obd: { id, name, offers } }
     obdValues: DEFAULT_VALUES,
-    signal: 'line', // Anzeige auf jeder Seite, solange gemessen wird
+    forces: Object.keys(FORCES), // gezeigte Fahrwerte
+    hidden: [], // ausgeblendete Kacheln
+    design: 'auto', // hell, dunkel oder wie das iPhone
+    signal: 'sweep', // Anzeige auf jeder Seite, solange gemessen wird
     maxima: {}, // Höchstwerte je Profil
     drives: [], // Eckdaten der Fahrten, neueste zuerst
   });
@@ -299,7 +304,11 @@ function Main() {
           lastLoad: saved.lastLoad ?? s.lastLoad,
           devices: saved.devices ?? s.devices,
           obdValues: Array.isArray(saved.obdValues) ? saved.obdValues.filter((key) => VALUES[key]) : s.obdValues,
-          signal: SIGNALS.some(([key]) => key === saved.signal) ? saved.signal : s.signal,
+          forces: Array.isArray(saved.forces) ? saved.forces.filter((key) => FORCES[key]) : s.forces,
+          hidden: Array.isArray(saved.hidden) ? saved.hidden.filter(isTile) : s.hidden,
+          design: DESIGNS.some(([key]) => key === saved.design) ? saved.design : s.design,
+          // Bis 1.11 war „Pulsierende Linie“ die Voreinstellung und stand auch ohne eigene Wahl im Speicher
+          signal: SIGNALS.some(([key]) => key === saved.signal) && !(saved.signal === 'line' && !saved.design) ? saved.signal : s.signal,
           maxima: saved.maxima ?? s.maxima,
           drives: Array.isArray(saved.drives) ? saved.drives : s.drives,
         }));
@@ -352,6 +361,10 @@ function Main() {
       if (next?.offers && obd && obd.offers?.join() !== next.offers.join()) setSettings((s) => ({ ...s, devices: { ...s.devices, obd: { ...obd, offers: next.offers } } }));
     },
   }) : null), []);
+  useEffect(() => {
+    if (loaded) setDesign(settings.design);
+  }, [loaded, settings.design]);
+
   const { devices } = settings;
   const needed = loaded && (inFront || phase !== 'OFF');
   useEffect(() => radio?.use(needed ? devices : {}), [needed, devices.gps?.id, devices.obd?.id]);
@@ -737,10 +750,10 @@ function Main() {
       content: (
         <MeasurePage
           texts={texts} accuracy={accuracy} gps={source} off={off} running={running} live={live} finished={finished} runs={runs} drives={shownDrives} cfg={settings} onOpen={open}
-          onToggle={off ? start : stop} />
+          onChange={change} onValues={() => setConfig('values')} onToggle={off ? start : stop} />
       ),
     },
-    { key: 'speed', title: t('Live'), profile, content: <SpeedPage live={live} demo={!off && demo.current} max={!off && demo.current ? demoMax : maxOf(settings, runs)} onReset={resetMax} /> },
+    { key: 'speed', title: t('Live'), profile, content: <SpeedPage cfg={settings} onChange={change} onValues={() => setConfig('values')} live={live} demo={!off && demo.current} max={!off && demo.current ? demoMax : maxOf(settings, runs)} onReset={resetMax} /> },
     { key: 'runs', title: t('Läufe'), profile, menu: rangeMenu, content: <RunsPage runs={runs} cfg={settings} onOpen={open} onDelete={confirmDelete}
         drives={shownDrives} onOpenDrive={(d) => setOpenedDrive(d.time)} onDeleteDrive={confirmDeleteDrive} onImport={importFile} /> },
     {
@@ -749,10 +762,7 @@ function Main() {
       content: (
         <SettingsPage
           cfg={settings} onChange={change} off={off} onNew={() => setDraft({ from: '', to: '', error: false })}
-          onSignal={(kind) => {
-            change({ signal: kind });
-            setPreview(Date.now());
-          }}
+          onConfig={setConfig}
           garage={{
             onEdit: (car) => setForm(toForm(car)),
             onDelete: deleteCar,
@@ -760,9 +770,8 @@ function Main() {
           }}
           devices={{
             status,
-            onAdd: () => setDeviceSheet('search'),
+            onAdd: setSearch,
             onRemove: (slot) => setSettings((s) => ({ ...s, devices: { ...s.devices, [slot]: undefined } })),
-            onValues: () => setDeviceSheet('values'),
           }}
           onDemo={() => choose(t('Welche Demo?'), DEMOS.map(([kind, name]) => ({
             title: t(name),
@@ -836,23 +845,28 @@ function Main() {
       content: <CarPicker picker={picker} onChange={setPicker} onDone={(car) => setForm(toForm({ ...car, color: COLORS[settings.cars.length % COLORS.length] }))} />,
     });
   }
-  if (deviceSheet === 'search') {
+  if (search) {
     sheets.push({
       key: 'search',
-      title: t('Gerät verbinden'),
-      onClose: () => setDeviceSheet(null),
-      content: <DeviceSearch radio={radio} cfg={settings} onPick={({ slot, id, name, kind }) => {
+      title: t(search === 'gps' ? 'Externes GPS' : 'OBD-Adapter'),
+      onClose: () => setSearch(null),
+      content: <DeviceSearch radio={radio} slot={search} cfg={settings} onPick={({ slot, id, name, kind }) => {
         setSettings((s) => ({ ...s, devices: { ...s.devices, [slot]: { id, name, kind } } }));
-        setDeviceSheet(null);
+        setSearch(null);
       }} />,
     });
-  } else if (deviceSheet === 'values') {
-    sheets.push({
-      key: 'values',
-      title: t('Fahrzeugdaten'),
-      onClose: () => setDeviceSheet(null),
-      content: <ValuePicker cfg={settings} onChange={(obdValues) => change({ obdValues })} />,
-    });
+  }
+  if (config) {
+    const pick = (kind) => {
+      change({ signal: kind });
+      setPreview(Date.now());
+    };
+    const [title, content] = {
+      values: ['Messwerte', <ValuePicker cfg={settings} onChange={change} />],
+      tiles: ['Kacheln', <TilePicker cfg={settings} onChange={change} />],
+      signal: ['Anzeige beim Messen', <SignalPicker cfg={settings} onPick={pick} />],
+    }[config];
+    sheets.push({ key: config, title: t(title), onClose: () => setConfig(null), content, band: config === 'signal' });
   }
   if (draft) {
     sheets.push({

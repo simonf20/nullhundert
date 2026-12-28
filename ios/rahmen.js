@@ -5,7 +5,7 @@ import { Icon, LinkRow, PageTitle, useTheme } from './anzeige';
 import { SignalFrame, SignalLine } from './signal';
 import { t } from './sprache';
 
-export const choose = (title, options) => Alert.alert(title, '', options.map(({ title: text, onPress }) => ({ text, onPress })));
+export const choose = (title, options, message = '') => Alert.alert(title, message, options.map(({ title: text, onPress }) => ({ text, onPress })));
 
 function Button({ label, onPress }) {
   const { C } = useTheme();
@@ -65,7 +65,7 @@ export function Rahmen({ pages, sheets, signal, colors, onReady, onSelect }) {
           );
         })}
       </View>
-      {sheets.map(({ key, title, onClose, action, content }) => (
+      {sheets.map(({ key, title, onClose, action, content, band }) => (
         <Modal key={key} visible animationType="slide" onRequestClose={onClose}>
           <View style={{ flex: 1, backgroundColor: colors.ground }}>
             <View style={styles.head}>
@@ -73,7 +73,10 @@ export function Rahmen({ pages, sheets, signal, colors, onReady, onSelect }) {
               <Text style={s.strong}>{title}</Text>
               {action ? <Button label={action.label} onPress={action.onPress} /> : <View style={{ width: 90 }} />}
             </View>
-            {content}
+            <View style={{ flex: 1 }}>
+              {content}
+              {band && <SignalLine signal={signal} />}
+            </View>
           </View>
         </Modal>
       ))}

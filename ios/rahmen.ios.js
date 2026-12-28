@@ -17,10 +17,10 @@ const symbol = (name) => ({ type: 'sfSymbol', name });
 // Ohne eigene Farbe malt iOS die Leiste reinweiß oder reinschwarz mit einer Trennlinie.
 const bar = { hideShadow: true, translucent: true };
 
-/** Auswahl als Liste von iOS. options = [{ title, selected, onPress }] */
-export function choose(title, options) {
+/** Auswahl als Liste von iOS. options = [{ title, selected, onPress }], message steht klein unter dem Titel. */
+export function choose(title, options, message) {
   ActionSheetIOS.showActionSheetWithOptions({
-    title, options: [...options.map((o) => (o.selected ? `✓ ${o.title}` : o.title)), t('Abbrechen')], cancelButtonIndex: options.length,
+    title, message, options: [...options.map((o) => (o.selected ? `✓ ${o.title}` : o.title)), t('Abbrechen')], cancelButtonIndex: options.length,
   }, (i) => options[i]?.onPress());
 }
 
@@ -58,7 +58,7 @@ function menuButton({ title, label, hint, items }) {
 }
 
 /**
- * pages = [{ key, title, menu, profile, content }], sheets = [{ key, title, onClose, action, content }], action darf fehlen.
+ * pages = [{ key, title, menu, profile, content }], sheets = [{ key, title, onClose, action, content, band }], action darf fehlen, mit band läuft die Messanzeige auch im Blatt.
  * signal = { kind, ... } zeigt auf jeder Seite, dass gemessen wird, sonst null. onReady.current(key) wechselt die Seite vom Code aus, onSelect(key) meldet jeden Wechsel.
  */
 export function Rahmen({ pages, sheets, signal, colors, onReady, onSelect }) {
@@ -94,7 +94,7 @@ export function Rahmen({ pages, sheets, signal, colors, onReady, onSelect }) {
             ))}
           </Tabs.Host>
         </Item>
-        {sheets.map(({ key, title, onClose, action, content }) => (
+        {sheets.map(({ key, title, onClose, action, content, band }) => (
           <Item
             key={key} id={key} colors={colors} stackPresentation="pageSheet" onDismissed={onClose}
             config={{
@@ -106,6 +106,7 @@ export function Rahmen({ pages, sheets, signal, colors, onReady, onSelect }) {
               }],
             }}>
             {content}
+            {band && <SignalLine signal={signal} />}
           </Item>
         ))}
       </ScreenStack>
