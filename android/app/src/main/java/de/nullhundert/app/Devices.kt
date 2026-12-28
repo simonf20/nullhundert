@@ -13,11 +13,11 @@ import org.json.JSONObject
  * RaceBox: Beschreibung des Herstellers („RaceBox BLE Protocol“). dragy: inoffiziell, aus öffentlichen Projekten.
  * Beide verpacken ihre Werte im UBX-Format von u-blox. Eine Bluetooth-Meldung enthält ein Stück davon oder mehrere Nachrichten.
  */
-enum class GpsKind(val label: String, private val pattern: String, val notify: UUID, val shake: UUID? = null) {
-    RACEBOX("RaceBox", "^RaceBox.*", UUID.fromString("6e400003-b5a3-f393-e0a9-e50e24dcca9e")),
+enum class GpsKind(val label: String, val rate: Int, private val pattern: String, val notify: UUID, val shake: UUID? = null) {
+    RACEBOX("RaceBox", 25, "^RaceBox.*", UUID.fromString("6e400003-b5a3-f393-e0a9-e50e24dcca9e")),
 
     /** Sendet erst, wenn die App zwei zufällige Bytes richtig beantwortet. */
-    DRAGY("dragy", "^(DRG70|DRG71|DRGPR|DRGLT).*", shortUuid("fd02"), shortUuid("fd03"));
+    DRAGY("dragy", 10, "^(DRG70|DRG71|DRGPR|DRGLT).*", shortUuid("fd02"), shortUuid("fd03"));
 
     val key get() = name.lowercase()
 
@@ -132,6 +132,54 @@ class DeviceClock(private val source: GpsKind) {
 
     private companion object {
         const val WEEK = 604_800.0 // s
+    }
+}
+
+/** Macht aus Bluetooth-Stücken Fixes auf der Uhr der Sensoren. onStatus bekommt jede Nachricht. */
+class GpsStream(kind: GpsKind, private val onFix: (Fix) -> Unit, private val onStatus: (GpsMessage) -> Unit = {}) {
+
+    private val clock = DeviceClock(kind)
+    private var arrived = 0.0
+    private val reader = UbxReader { type, id, content ->
+        val message = GpsMessage.read(type, id, content)
+        if (message != null) {
+            onStatus(message)
+            clock.stamp(message, arrived)?.let(onFix)
+        }
+    }
+
+    /** time = Ankunft in Sekunden auf der Uhr der Sensoren. */
+    fun add(bytes: ByteArray, time: Double) {
+        arrived = time
+        reader.add(bytes)
+    }
+
+    companion object {
+        /** Baut eine Nachricht, wie das Gerät sie sendet, für Demo und Tests. */
+        fun pack(kind: GpsKind, clock: Double, fix: Fix): ByteArray {
+            val racebox = kind == GpsKind.RACEBOX
+            val size = if (racebox) 80 else 92
+            val d = ByteBuffer.allocate(size).order(ByteOrder.LITTLE_ENDIAN)
+            fun int(at: Int, value: Double) = d.putInt(at, Math.round(value).toInt())
+            d.putInt(0, Math.round(clock * 1000).toInt())
+            d.put(20, 3).put(21, 1).put(23, 17)
+            int(24, (fix.position?.lon ?: 0.0) * 1e7)
+            int(28, (fix.position?.lat ?: 0.0) * 1e7)
+            int(36, (fix.altitude ?: 0.0) * 1000)
+            int(40, (fix.accuracy ?: 0.0) * 1000)
+            int(44, (fix.altitudeSigma ?: 0.0) * 1000)
+            int(if (racebox) 48 else 60, fix.speed * 1000)
+            int(if (racebox) 52 else 64, (fix.course ?: 0.0) * 1e5)
+            int(if (racebox) 56 else 68, fix.sigma * 1000)
+            val body = byteArrayOf(if (racebox) -1 else 1, if (racebox) 1 else 7, size.toByte(), 0) + d.array()
+            var first = 0
+            var second = 0
+            for (b in body) {
+                first = (first + (b.toInt() and 255)) and 255
+                second = (second + first) and 255
+            }
+            return byteArrayOf(0xB5.toByte(), 0x62) + body + byteArrayOf(first.toByte(), second.toByte())
+        }
     }
 }
 

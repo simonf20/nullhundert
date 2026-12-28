@@ -10,6 +10,10 @@
 - Auf „Messen“ und „Live“ steht der aktuelle Wert groß und das Maximum klein darunter, auch bei den G-Kräften
 - Läufe und Fahrten speichern die Fahrzeugdaten: in den Diagrammen, als Maximum und in der CSV
 - Die Demo zeigt die gewählten Fahrzeugdaten auch ohne Adapter
+- Seite „Live“ ganz in Kacheln. Nach dem Wischen wird aus dem Tacho der G-Kreis
+- Bestwerte zum Wischen: Bestzeiten, Maxima mit Querkraft, kürzeste Wege und Fahrzeugdaten
+- Beschleunigung, Verzögerung und Querkraft statt Gas, Bremse und Kurve, überall „Max. Tempo“
+- Fünf neue Anzeigen beim Messen: Tempolinie aus der Mitte, Schaltblitz, Seitenbalken, Farbschein und keine. „Punkt“ entfällt
 
 ### iPhone 1.10.0
 
@@ -19,6 +23,10 @@
 - Auf „Messen“ und „Live“ steht der aktuelle Wert groß und das Maximum klein darunter, auch bei den G-Kräften
 - Läufe und Fahrten speichern die Fahrzeugdaten: in den Diagrammen, als Maximum und in der CSV
 - Die Demo zeigt die gewählten Fahrzeugdaten auch ohne Adapter
+- Seite „Live“ ganz in Kacheln. Nach dem Wischen wird aus dem Tacho der G-Kreis
+- Bestwerte zum Wischen: Bestzeiten, Maxima mit Querkraft, kürzeste Wege und Fahrzeugdaten
+- Beschleunigung, Verzögerung und Querkraft statt Gas, Bremse und Kurve, überall „Max. Tempo“
+- Fünf neue Anzeigen beim Messen: Tempolinie aus der Mitte, Schaltblitz, Seitenbalken, Farbschein und keine. „Punkt“ entfällt
 
 ## 1.9
 

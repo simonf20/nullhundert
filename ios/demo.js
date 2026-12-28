@@ -1,11 +1,12 @@
 // Simulierte Fahrten durch dieselbe Messlogik, um alles im Stand zu prüfen. Gleich wie Demo.kt in der Android-App.
 // Neue Funktionen der App sollen auch hier zu sehen sein: Die Demo liefert alles, was Sensor, GPS und Barometer liefern.
 import { current } from './garage';
+import { GPS_KINDS, GpsStream, packMessage } from './geraete';
 import { NO_LOAD } from './leistung';
 
 export const DEMOS = [
   ['launch', 'Aus dem Stand'], ['back', 'Aus dem Stand, Gegenrichtung'], ['rolling', 'Aus der Fahrt'],
-  ['brake', 'Vollbremsung'], ['curves', 'Kurvige Strecke'], ['poor', 'Schlechtes GPS'],
+  ['brake', 'Vollbremsung'], ['curves', 'Kurvige Strecke'], ['poor', 'Schlechtes GPS'], ['racebox', 'Aus dem Stand mit RaceBox'], ['dragy', 'Aus dem Stand mit dragy'],
 ];
 
 const G = 9.81;
@@ -32,7 +33,7 @@ function fullThrottle(car, load) {
 /** Fahrplan: accel(t, v) in m/s², null heißt fertig. turn ist die Querbeschleunigung in m/s². */
 function plan(kind, main, pull, grade) {
   const rises = !main.brakes;
-  if (kind === 'launch' || kind === 'back' || kind === 'poor') {
+  if (kind === 'launch' || ['back', 'poor', 'racebox', 'dragy'].includes(kind)) {
     const top = kmh(Math.min(215, Math.max(rises ? main.to : 0, 100) * 1.06));
     let lifted = false;
     return {
@@ -107,6 +108,9 @@ export function startDemo(kind, { main, car, load, wanted = [] }, target, onEnd)
   let step = 0;
   let clock = 0;
   let last = Date.now();
+  // RaceBox und dragy: Die Demo packt ihre Werte wie das Gerät in Bluetooth-Stücke und liest sie wieder aus
+  const device = GPS_KINDS[kind];
+  const stream = device && new GpsStream(kind, ({ time, ...fix }) => target.onFix({ ...fix, t: time, place: [48.7, 11.5] }));
   const id = setInterval(() => {
     const now = Date.now();
     clock += Math.min(0.2, (now - last) / 1000);
@@ -129,10 +133,17 @@ export function startDemo(kind, { main, car, load, wanted = [] }, target, onEnd)
         const all = engine(v, a, car);
         target.onObd(t, Object.fromEntries(wanted.map((k) => [k, all[k]])));
       }
+      if (device && step % (100 / device.rate) === 0) {
+        const bytes = packMessage(kind, 200000 + t, {
+          speed: Math.max(0, v + (v > 0 ? noise(0.03) : 0)), sigma: 0.05, accuracy: 0.4, altitude: 370 + height, altitudeSigma: 0.7, course, lat, lon,
+        });
+        const arrived = t + 0.03 + Math.random() * 0.03;
+        for (let i = 0; i < bytes.length; i += 20) stream.add(bytes.slice(i, i + 20), arrived);
+      }
       if (step % 100 === 0) {
         const speed = Math.max(0, v + (v > 0 ? noise(0.05) : 0));
         target.onAir({ t, pressure: 970 - height / 8.3, altitude: height });
-        target.onFix({ t, speed, sigma: 0.4, accuracy: (kind === 'poor' && t > STAND + 1 ? 22 : 4) + Math.random() * 2, altitude: 370 + height, altitudeSigma: 3, course, lat, lon, place: [48.7, 11.5] });
+        if (!device) target.onFix({ t, speed, sigma: 0.4, accuracy: (kind === 'poor' && t > STAND + 1 ? 22 : 4) + Math.random() * 2, altitude: 370 + height, altitudeSigma: 3, course, lat, lon, place: [48.7, 11.5] });
       }
       if (ended !== null && t > ended + TAIL) {
         clearInterval(id);

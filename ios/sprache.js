@@ -80,6 +80,8 @@ const EN = {
   '{x} hinter deinem Bestwert': '{x} behind your best',
   'GPS ±{x} m': 'GPS ±{x} m',
   'GPS zu ungenau, so zählt der Lauf nicht': 'GPS too inaccurate, this run will not count',
+  'Aus dem Stand mit RaceBox': 'Standing start with RaceBox',
+  'Aus dem Stand mit dragy': 'Standing start with dragy',
   'Schlechtes GPS': 'Poor GPS',
   'GPS-Aussetzer': 'GPS dropout',
   'GPS nur auf {x} m genau': 'GPS only accurate to {x} m',
@@ -275,6 +277,15 @@ const EN = {
   '{x} auf {y} in {z} Sekunden': '{x} to {y} in {z} seconds',
   '{x} auf {y} in {z} Metern': '{x} to {y} in {z} meters',
   'Neuer Bestwert.': 'New best.',
+
+  // Widget und Uhr
+  'Starten': 'Start',
+  'Beenden': 'Stop',
+  'Startklar': 'Ready to start',
+  'Startklar bleiben': 'Stay ready to start',
+  'Starten über Widget oder Uhr': 'Start from the widget or watch',
+  'Nullhundert auf dem iPhone öffnen': 'Open Nullhundert on your iPhone',
+  'Mit CarPlay oder offener Uhr-App lässt sich die Messung nach dem Verlassen noch 30 Minuten über Widget und Uhr starten.': 'With CarPlay or the watch app open, you can start measuring from the widget and watch for 30 minutes after leaving the app.',
 
   // Geräte und Fahrzeugdaten
   'Bestzeiten': 'Best times',
