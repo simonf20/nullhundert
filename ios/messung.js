@@ -19,6 +19,7 @@ export const DEFAULT_SPLITS = [[0, 50], [0, 100], [80, 120], [0, 200], [100, 200
 
 const STANDING_HISTORY = 4;
 const DRIVING_HISTORY = 75;
+const AIR_HISTORY = 300;
 const LEAD = 5; // so viele Sekunden vor dem Gasgeben fließen mit ein
 const MIN_CHANGE = 1.5;
 const STILL = 0.8;
@@ -106,6 +107,7 @@ export class Measurer {
   clear() {
     this.samples = [];
     this.fixes = [];
+    this.air = []; // Luftdruck und Höhe, nur für die Aufzeichnung
     this.gravity = null;
     this.overSince = null;
     this.rise.reset();
@@ -138,6 +140,12 @@ export class Measurer {
     }
     if (this.phase === 'READY') this.watchForStart(s);
     else if (this.phase !== 'RUNNING' && ++this.count % 10 === 0) this.checkStanding(s.t);
+  }
+
+  onAir(air) {
+    if (this.phase === 'OFF') return;
+    this.air.push(air);
+    while (this.air[0].t < air.t - AIR_HISTORY) this.air.shift();
   }
 
   onFix(fix) {
@@ -184,7 +192,8 @@ export class Measurer {
 
   /** Rohdaten für den Export. */
   record(begin) {
-    return { samples: this.samples.filter((s) => s.t >= begin), fixes: this.fixes.filter((f) => f.t >= begin) };
+    const since = (list) => list.filter((x) => x.t >= begin);
+    return { samples: since(this.samples), fixes: since(this.fixes), air: since(this.air) };
   }
 
   checkStanding(now) {

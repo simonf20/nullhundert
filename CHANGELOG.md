@@ -8,6 +8,7 @@
 - Autoliste aus dem Netz, monatlich neu, der letzte Stand bleibt ohne Verbindung nutzbar
 - Umbauten abweichend von der Serie, mit Notiz. Sie gelten nur für neue Läufe, berichtigte Serienwerte auch für alte
 - Angaben für die spätere Leistungsschätzung: Antrieb, Drehzahl, Reifen, Maße, Stirnfläche und cw-Wert
+- Luftdruck und Höhe werden aufgezeichnet und stehen im CSV-Export
 - Läufe merken sich ihr Auto, Bestwerte zählen für jedes Auto getrennt
 
 ## 1.6

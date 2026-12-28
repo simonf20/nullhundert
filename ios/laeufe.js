@@ -189,6 +189,7 @@ export function fileName(run) {
 // --- CSV, lesbar mit pandas.read_csv(datei, comment="#") ---
 
 const n = (v) => v.toFixed(4);
+const opt = (v) => (v === undefined ? '' : n(v));
 
 function csvHeader(run) {
   const lines = [`# Nullhundert, ${date(run)}`];
@@ -204,14 +205,18 @@ function csvHeader(run) {
   return lines;
 }
 
-/** Jede Zeile ist ein Messwert, t in Sekunden seit Beginn der Aufzeichnung. */
-export function rawCsv(run, { samples, fixes }) {
+/**
+ * Jede Zeile ist ein Messwert, t in Sekunden seit Beginn der Aufzeichnung.
+ * alt_m ist beim GPS die Höhe über dem Ellipsoid, beim Barometer (air) die Änderung seit dem Start der Messung.
+ */
+export function rawCsv(run, { samples, fixes, air }) {
   const begin = Math.min(samples[0]?.t ?? Infinity, fixes[0]?.t ?? Infinity);
   const rows = [
-    ...samples.map((s) => [s.t, `imu,${n(s.t - begin)},${n(s.x)},${n(s.y)},${n(s.z)},,`]),
-    ...fixes.map((f) => [f.t, `gps,${n(f.t - begin)},,,,${n(f.speed)},${n(f.sigma)}`]),
+    ...samples.map((s) => [s.t, `imu,${n(s.t - begin)},${n(s.x)},${n(s.y)},${n(s.z)},,,,,`]),
+    ...fixes.map((f) => [f.t, `gps,${n(f.t - begin)},,,,${n(f.speed)},${n(f.sigma)},,${opt(f.altitude)},${opt(f.altitudeSigma)}`]),
+    ...air.map((a) => [a.t, `air,${n(a.t - begin)},,,,,,${n(a.pressure)},${opt(a.altitude)},`]),
   ].sort((a, b) => a[0] - b[0]);
-  return [...csvHeader(run), 'type,t_s,ax_ms2,ay_ms2,az_ms2,speed_ms,speed_sigma_ms', ...rows.map((r) => r[1]), ''].join('\n');
+  return [...csvHeader(run), 'type,t_s,ax_ms2,ay_ms2,az_ms2,speed_ms,speed_sigma_ms,pressure_hpa,alt_m,alt_sigma_m', ...rows.map((r) => r[1]), ''].join('\n');
 }
 
 /** Ohne Rohdaten gibt es nur die berechnete Kurve. */

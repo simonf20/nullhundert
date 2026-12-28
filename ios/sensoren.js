@@ -2,7 +2,7 @@
 // oder das iPhone gesperrt ist: Die Hintergrund-Ortung hält Nullhundert wach.
 import { setAudioModeAsync, setIsAudioActiveAsync } from 'expo-audio';
 import * as Location from 'expo-location';
-import { Accelerometer } from 'expo-sensors';
+import { Accelerometer, Barometer } from 'expo-sensors';
 import * as Speech from 'expo-speech';
 import * as TaskManager from 'expo-task-manager';
 import { voiceLanguage } from './sprache';
@@ -39,7 +39,7 @@ const sigmaFrom = (accuracy) =>
   (accuracy == null || accuracy < 0 || accuracy > 35 ? 3 : accuracy > 12 ? 0.8 : 0.4);
 
 /**
- * target bekommt onImu(sample) und onFix(fix), isRunning() meldet, ob gerade ein Lauf gemessen wird.
+ * target bekommt onImu(sample), onFix(fix) und onAir(air), isRunning() meldet, ob gerade ein Lauf gemessen wird.
  * Mit background = false endet das GPS, sobald die App nicht mehr zu sehen ist.
  */
 export function startSensors(target, onError, background = true) {
@@ -51,7 +51,10 @@ export function startSensors(target, onError, background = true) {
     const valid = coords.speed != null && coords.speed >= 0;
     if (!valid && target.isRunning()) return;
     const speed = valid ? coords.speed : 0;
-    target.onFix({ t: timestamp / 1000 - offset, speed, sigma: sigmaFrom(coords.accuracy) });
+    const fix = { t: timestamp / 1000 - offset, speed, sigma: sigmaFrom(coords.accuracy) };
+    // Negative Genauigkeit heißt bei iOS: Höhe unbekannt
+    if (coords.altitude != null && coords.altitudeAccuracy > 0) Object.assign(fix, { altitude: coords.altitude, altitudeSigma: coords.altitudeAccuracy });
+    target.onFix(fix);
   };
   if (background) onLocation = receive;
   Accelerometer.setUpdateInterval(10);
@@ -73,6 +76,12 @@ export function startSensors(target, onError, background = true) {
       watch.then((w) => w.remove()).catch(() => {});
     };
   }
+  // Luftdruck und Höhe sind eine Zugabe. Ohne Sensor oder Erlaubnis misst die App normal weiter.
+  let air = null;
+  Barometer.isAvailableAsync().then((there) => {
+    if (!there || closed) return;
+    air = Barometer.addListener((b) => target.onAir({ t: b.timestamp, pressure: b.pressure, altitude: b.relativeAltitude }));
+  }).catch((e) => console.warn('Barometer nicht verfügbar', e));
   enqueue(() => (closed ? undefined : Location.startLocationUpdatesAsync(TASK, {
     accuracy: Location.Accuracy.BestForNavigation,
     activityType: Location.ActivityType.AutomotiveNavigation,
@@ -83,6 +92,7 @@ export function startSensors(target, onError, background = true) {
     closed = true;
     onLocation = null;
     imu.remove();
+    air?.remove();
     enqueue(stopGps).catch(() => {});
   };
 }

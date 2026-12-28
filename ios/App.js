@@ -137,6 +137,7 @@ function Main() {
         // Auch ohne GPS regelmäßig prüfen, etwa in der Garage
         if (++count % 1000 === 0) checkIdle();
       },
+      onAir: (air) => measurer.onAir(air),
       onFix(fix) {
         tracker.onFix(fix);
         if (fix.speed > 2) lastUse.current = Date.now();

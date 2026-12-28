@@ -28,7 +28,7 @@
       [
         "expo-sensors",
         {
-          "motionPermission": "Nullhundert misst mit dem Bewegungssensor deine Beschleunigung."
+          "motionPermission": "Nullhundert misst mit Bewegungssensor und Barometer deine Beschleunigung und die Steigung der Strecke."
         }
       ],
       [
