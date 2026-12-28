@@ -87,25 +87,23 @@ def einlesen(datei,bild):
         tap('Show roots',desc=True,scroll=0); tap('Downloads',scroll=0); time.sleep(2)
     if not tap(datei,scroll=3): print([x[:2] for x in nodes()][:40]); back(); return
     time.sleep(4); pic(bild)
-B='540 1240' # Mitte
+
+def zeile(t,oben=900):
+    n=[x for x in nodes() if x[0].startswith(t) and oben<x[2][1]<2050]
+    if not n: print('KEINE ZEILE',t); return pic('zeile_fehlt')
+    b=n[0][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(1.5)
+def hoch(): [S('input swipe 540 700 540 2000 200') for _ in range(4)]; time.sleep(1)
+def runter(): S('input swipe 540 1900 540 600 500'); time.sleep(1.5)
 try:
-    demo('Aus dem Stand',26,[(4,'02_bereit'),(7.2,'03_lauf'),(8.6,'04_lauf2'),(12,'05_fertig')])
-    demo('Aus dem Stand',26,[(4,'>400,2290'),(8.5,'06_live'),(9.6,'>670,2290'),(11,'07_laeufe_an')])
-    main('50–100'); demo('Aus der Fahrt',30,[(9,'08_rollen_bereit'),(15,'09_rollen'),(16.2,'10_rollen'),(19,'11_rollen')])
-    main('100–0'); demo('Vollbremsung',28,[(16,'12_bremse'),(18,'13_bremse')]); main('0–100')
-    demo('Kurvige Strecke',45,[(20,'14_kurven')])
-    tap('Einstellungen',last=True)
-    for k,t in enumerate(['Pulsierende Linie','Lauflicht','Tempolinie','Herzschlag','Leuchtrand']): tap(t); time.sleep(.3); pic(f'2{k}_signal')
-    tap('Punkt')
-    tap('Läufe',last=True); time.sleep(1); pic('30_laeufe'); tap('Fahrt'); time.sleep(8); pic('31_fahrt'); 
-    n=[x for x in nodes() if x[1]=='g-Kraft'][0][2]; S(f'input tap {(n[0]+n[2])//2} {(n[1]+n[3])//2}'); time.sleep(1.5); pic('32_fahrt_g')
-    S('input swipe 900 1400 200 1400 200'); time.sleep(1.5); S('input swipe 900 1400 200 1400 200'); time.sleep(1.5); S('input swipe 900 1400 200 1400 200'); time.sleep(1.5); pic('33_eigene')
-    speichern('fahrt','CSV'); S('input swipe 540 1900 540 700 400'); time.sleep(6); pic('34_karte'); tap('Karte groß',desc=True,scroll=0); time.sleep(8); pic('35_karte_gross'); back(); S('input swipe 540 700 540 2000 300'); S('input swipe 540 700 540 2000 300'); time.sleep(1); speichern('fahrtgpx','GPX'); back()
-    tap('0–100'); time.sleep(3); pic('36_lauf'); S('input swipe 540 1900 540 600 400'); tap('Zeiten in 10er',scroll=2); time.sleep(5); pic('37_lauf'); S('input swipe 540 1900 540 600 400'); time.sleep(1); pic('38_lauf'); S('input swipe 540 700 540 2000 300'); S('input swipe 540 700 540 2000 300'); S('input swipe 540 700 540 2000 300'); time.sleep(1); speichern('lauf','CSV'); back()
-    for f in ('x_run.csv','x_drive.csv','x_run.gpx','x_drive.gpx'): sh('push','test/'+f,'/sdcard/Download/'+f); S(f'content call --uri content://media --method scan_volume --arg external_primary')
-    einlesen('x_run.csv','40_import_lauf'); back(); einlesen('x_drive.csv','41_import_fahrt'); back(); einlesen('x_drive.gpx','42_import_gpx'); back(); einlesen('foto.jpg','43_falsch')
-    S('cmd uimode night yes'); time.sleep(3); tap('Läufe',last=True); pic('50_dunkel'); tap('0–100'); time.sleep(6); pic('51_dunkel'); back(); tap('Fahrt'); time.sleep(6); S('input swipe 540 1900 540 700 400'); time.sleep(5); pic('52_dunkel'); tap('Live',last=True); time.sleep(1); pic('53_dunkel')
-    S(f'am force-stop {A}'); S(f'am start -W -n {A}/.MainActivity'); time.sleep(4); tap('Läufe',last=True); pic('54_neustart')
+    main('80–120'); demo('Aus der Fahrt',30,[(9,'08_rollen_bereit'),(13.5,'09_rollen'),(14.2,'10_rollen'),(15,'11_rollen')])
+    demo('Aus der Fahrt',14,[(1,'>120,2290')]); [ (time.sleep(.5),pic(f'12_{k}')) for k in range(5)]; time.sleep(12)
+    main('0–100'); demo('Aus dem Stand',8); [ (time.sleep(.4),pic(f'13_{k}')) for k in range(9)]; time.sleep(10)
+    tap('Läufe',last=True); time.sleep(1); zeile('0–100'); time.sleep(6); pic('36_lauf'); runter(); tap('Zeiten in 10er',scroll=2); time.sleep(3); pic('37_lauf'); runter(); pic('38_lauf'); runter(); pic('39_lauf'); hoch(); speichern('lauf','CSV'); speichern('laufgpx','GPX'); back()
+    open('test/x_falsch.csv','w').write('a,b\n1,2\n')
+    for f in ('x_run.gpx','x_falsch.csv','x_run.csv'): sh('push','test/'+f,'/sdcard/Download/'+f); S(f'content call --uri content://media --method scan_volume --arg external_primary')
+    einlesen('x_run.gpx','42_import_gpx'); back(); einlesen('x_falsch.csv','43_falsch'); einlesen('x_run.csv','44_run'); tap('Diesen Lauf',desc=True,scroll=0); pic('45_loeschen'); tap('Löschen',scroll=0); pic('46_geloescht')
+    S('cmd uimode night yes'); time.sleep(3); hoch(); zeile('0–100'); time.sleep(6); pic('51_dunkel'); runter(); time.sleep(3); pic('52_dunkel'); hoch(); back(); zeile('Fahrt',1100); time.sleep(5); runter(); time.sleep(3); pic('53_dunkel'); tap('0–100',scroll=0); time.sleep(3); pic('54_aus_fahrt'); back(); pic('55_zurueck'); tap('Diese Fahrt',desc=True,scroll=0); pic('56_frage'); tap('Löschen',scroll=0); pic('57_weg')
+    S('svc wifi disable; svc data disable'); time.sleep(3); hoch(); zeile('Fahrt',1100); time.sleep(5); runter(); time.sleep(4); pic('58_ohne_netz')
     print(S('ls -l /sdcard/Download')); sp.run('mkdir -p test/dl; adb pull /sdcard/Download test/dl; cp test/dl/Download/nullhundert* test/out/',shell=True)
 except Exception: traceback.print_exc(); pic('99_fehler'); print([x[:2] for x in nodes()][:40])
 print(S('logcat -d -s Nullhundert:* AndroidRuntime:E')[-3000:])
