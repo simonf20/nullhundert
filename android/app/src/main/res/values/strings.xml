@@ -215,4 +215,16 @@
     <string name="demo_rolling">Rolling start</string>
     <string name="demo_brake">Full braking</string>
     <string name="demo_curves">Winding road</string>
+    <string name="gps_now">GPS ±%1$s m</string>
+    <string name="gps_gap">GPS dropout</string>
+    <string name="gps_poor">GPS only accurate to %1$s m</string>
+    <string name="downhill">%1$s%% downhill</string>
+    <string name="uphill">%1$s%% uphill</string>
+    <string name="not_counted">Does not count: %1$s</string>
+    <string name="say_not_counted">Does not count as a best.</string>
+    <string name="verdict">Result</string>
+    <string name="valid_run">Valid</string>
+    <string name="invalid_run">Invalid</string>
+    <string name="road">Road</string>
+    <string name="slope_unknown">Slope unknown</string>
 </resources>

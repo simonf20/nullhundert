@@ -29,6 +29,7 @@ data class RunInfo(
         .put("road", road?.run {
             JSONObject().put("grade", grade).put("gradeSigma", gradeSigma).put("pressure", pressure).put("altitude", altitude)
                 .put("course", course).put("lat", place?.lat).put("lon", place?.lon)
+                .put("accuracy", accuracy).put("gap", gap)
         })
 
     companion object {
@@ -39,7 +40,7 @@ data class RunInfo(
                 val lon = number("lon")
                 Road(
                     number("grade"), getDouble("gradeSigma"), number("pressure"), number("altitude"), number("course"),
-                    if (lat != null && lon != null) Place(lat, lon) else null
+                    if (lat != null && lon != null) Place(lat, lon) else null, number("accuracy"), number("gap") ?: 0.0
                 )
             },
             o.optJSONObject("load")?.let(Load::parse), o.optJSONObject("weather")?.let(Weather::parse),
@@ -68,6 +69,8 @@ class Peaks(runs: List<SavedRun>) {
         }
     }
 }
+
+enum class Problem { GAP, ACCURACY, SLOPE }
 
 class SavedRun(val time: Long, val result: RunResult, val info: RunInfo = RunInfo()) {
 
@@ -107,7 +110,30 @@ class SavedRun(val time: Long, val result: RunResult, val info: RunInfo = RunInf
     /** Der beste andere Lauf mit demselben Auto im selben Abschnitt. */
     fun best(): SavedRun? = Runs.bestRun(headline, Runs.all.filter { it.time != time && it.info.demo == info.demo && it.owner == owner })
 
-    val isBest: Boolean get() = (gap() ?: -1.0) < 0
+    val isBest: Boolean get() = valid && (gap() ?: -1.0) < 0
+
+    /** Läufe von vor Version 1.8 haben keine Angaben dazu und gelten. */
+    val valid: Boolean get() = problem == null
+
+    /** Ob die Angaben für eine Wertung da sind. */
+    val rated: Boolean get() = info.road?.accuracy != null
+
+    /**
+     * Warum der Lauf nicht als Bestwert zählt. Beim Beschleunigen hilft Gefälle, beim Bremsen Steigung.
+     * Es zählt nur, was auch mit der Messunsicherheit über der Grenze liegt.
+     */
+    val problem: Problem?
+        get() {
+            val road = info.road ?: return null
+            val accuracy = road.accuracy ?: return null
+            val help = road.grade?.let { if (brakes) it else -it }
+            return when {
+                road.gap > MAX_GAP -> Problem.GAP
+                accuracy > MAX_ACCURACY -> Problem.ACCURACY
+                help != null && help - road.gradeSigma > MAX_SLOPE -> Problem.SLOPE
+                else -> null
+            }
+        }
 
     /** Kleinster Wert ist der beste, null ohne diesen Abschnitt. */
     fun measure(split: Split): Double? = timing(split)?.let { measure(split, it) }
@@ -190,6 +216,10 @@ class SavedRun(val time: Long, val result: RunResult, val info: RunInfo = RunInf
         if (split.brakes) String.format(Language.locale, "%.1f", timing.meters) else seconds(timing.seconds)
 
     companion object {
+        private const val MAX_SLOPE = 0.01
+        private const val MAX_ACCURACY = 15 // m
+        private const val MAX_GAP = 2.5 // s ohne GPS
+
         fun ownerOf(car: Car?, guest: Long) = car?.id ?: "guest$guest"
 
         fun seconds(value: Double): String = String.format(Language.locale, "%.2f", value)
@@ -214,6 +244,14 @@ object Runs {
     /** Aktuelle GPS-Geschwindigkeit in km/h, null ohne Messung. */
     var speed: Int? = null
         private set
+
+    /** GPS-Genauigkeit in ganzen Metern, null ohne frisches GPS. */
+    var accuracy: Int? = null
+        set(value) {
+            if (value == field) return
+            field = value
+            notifyListeners()
+        }
 
     /** Laufende Messung für die Live-Anzeige, null ohne Messung. */
     var live: LiveTracker? = null
@@ -453,7 +491,7 @@ object Runs {
 
     fun add(result: RunResult, recording: Recording): SavedRun {
         val now = System.currentTimeMillis()
-        val run = SavedRun(now, result, RunInfo(car, guest, PowerEstimate.roadOf(recording), freshLoad, demo = demo))
+        val run = SavedRun(now, result, RunInfo(car, guest, PowerEstimate.roadOf(recording, result.timings.keys.any { it.brakes }), freshLoad, demo = demo))
         writeRaw(run, recording)
         saveHighest(highest.with(Maxima.of(listOf(run))))
         val list = listOf(run) + all
@@ -471,7 +509,7 @@ object Runs {
 
     /** Der beste Lauf in einem Abschnitt. */
     fun bestRun(split: Split, runs: List<SavedRun> = all): SavedRun? =
-        runs.filter { it.measure(split) != null }.minByOrNull { it.measure(split)!! }
+        runs.filter { it.valid && it.measure(split) != null }.minByOrNull { it.measure(split)!! }
 
     fun find(id: String): SavedRun? = all.find { it.id == id }
 

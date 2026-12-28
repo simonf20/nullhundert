@@ -17,7 +17,7 @@ class Demo(
     private val kind: DemoKind, main: Split, private val car: Car?, load: Load?,
     private val onImu: (Imu) -> Unit, private val onFix: (Fix) -> Unit, private val onAir: (Air) -> Unit,
 ) {
-    private val grade = if (kind == DemoKind.BACK) -0.012 else 0.012
+    private val grade = if (kind == DemoKind.BACK) -0.025 else 0.005 // bergab zählt der Lauf nicht
     private val specs = car?.current ?: Specs()
     private val mass = (specs.kg ?: 1640.0) + 75 * ((load?.people ?: 1) - 1) + (load?.extra ?: 0.0)
     private val rises = !main.brakes
@@ -101,7 +101,7 @@ class Demo(
             onImu(Imu(t, side + noise(0.1), a + G * grade + noise(0.1), G + noise(0.1)))
             if (step % 100 == 0) {
                 onAir(Air(t, 970 - height / 8.3, height))
-                onFix(Fix(t, max(0.0, speed + if (speed > 0) noise(0.05) else 0.0), 0.4, 370 + height, 3.0, course, PLACE))
+                onFix(Fix(t, max(0.0, speed + if (speed > 0) noise(0.05) else 0.0), 0.4, 370 + height, 3.0, course, PLACE, 5 + noise(1.0)))
             }
             step++
             if (!ended.isNaN() && t > ended + TAIL) return false

@@ -177,7 +177,7 @@ class MainActivity : ComponentActivity() {
             Runs.phase, Runs.all, Runs.own, Runs.cars, Runs.car, Runs.highest,
             Runs.splits, Runs.main, Runs.voice, Runs.stopOnDisconnect, Runs.idleMinutes,
             Runs.wallpaper, Runs.language, Runs.mph, Runs.rollout,
-            Runs.demo, MeasureService.canStartInCar(this)
+            Runs.demo, Runs.accuracy, MeasureService.canStartInCar(this)
         )
         keepScreenOn()
     }

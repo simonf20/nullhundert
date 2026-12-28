@@ -213,4 +213,16 @@
     <string name="demo_rolling">Aus der Fahrt</string>
     <string name="demo_brake">Vollbremsung</string>
     <string name="demo_curves">Kurvige Strecke</string>
+    <string name="gps_now">GPS ±%1$s m</string>
+    <string name="gps_gap">GPS-Aussetzer</string>
+    <string name="gps_poor">GPS nur auf %1$s m genau</string>
+    <string name="downhill">%1$s %% Gefälle</string>
+    <string name="uphill">%1$s %% Steigung</string>
+    <string name="not_counted">Zählt nicht: %1$s</string>
+    <string name="say_not_counted">Zählt nicht als Bestwert.</string>
+    <string name="verdict">Wertung</string>
+    <string name="valid_run">Gültig</string>
+    <string name="invalid_run">Ungültig</string>
+    <string name="road">Strecke</string>
+    <string name="slope_unknown">Steigung unbekannt</string>
 </resources>

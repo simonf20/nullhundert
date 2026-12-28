@@ -2,6 +2,7 @@ package de.nullhundert.app
 
 import android.content.Context
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /** Während der Fahrt ist die App bereit, wenn der Hauptwert nicht im Stand beginnt. */
 private val Phase.waitsForRise get() = this == Phase.WAIT_STOP && Runs.main.from > 0
@@ -18,8 +19,22 @@ fun Phase.detail(context: Context): String =
         else -> context.getString(R.string.phase_rolling_detail, Units.shown(Runs.main.from), Units.name)
     }
 
+/** Etwa „1,2 % Gefälle“. */
+fun slopeText(context: Context, grade: Double): String = context.getString(
+    if (grade < 0) R.string.downhill else R.string.uphill, String.format(Language.locale, "%.1f", abs(grade) * 100)
+)
+
+/** Warum der Lauf nicht zählt, null bei gültigen Läufen. */
+fun SavedRun.problemText(context: Context): String? = when (problem) {
+    Problem.GAP -> context.getString(R.string.gps_gap)
+    Problem.ACCURACY -> context.getString(R.string.gps_poor, "${info.road?.accuracy?.roundToInt()}")
+    Problem.SLOPE -> slopeText(context, info.road?.grade ?: 0.0)
+    null -> null
+}
+
 /** Vergleich mit dem besten anderen Lauf, null ohne Vergleich. */
 fun SavedRun.comparison(context: Context): String? {
+    problemText(context)?.let { return context.getString(R.string.not_counted, it) }
     val gap = gap() ?: return null
     val amount = if (headline.brakes) {
         String.format(Language.locale, "%.1f m", abs(gap))

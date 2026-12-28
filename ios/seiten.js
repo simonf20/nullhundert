@@ -9,7 +9,7 @@ import { activeCar, carName, carOf, current, runsOf, specText, toPs } from './ga
 import { Garage } from './garageseiten';
 import { UNITS, fromUnit, shown, toUnit, unitName } from './einheit';
 import {
-  bestValues, byDay, clock, comparison, counted, gap, headline, headlineUnit, headlineValue, isBest, peaks, sec, timings, usesRollout,
+  bestValues, byDay, clock, comparison, counted, headline, headlineUnit, headlineValue, isBest, peaks, problem, sec, slopeText, timings, usesRollout,
 } from './laeufe';
 import { estimate } from './leistung';
 import { makeSplit } from './messung';
@@ -39,7 +39,7 @@ function Comparison({ run, runs, cfg }) {
   const { C, s } = useTheme();
   const result = comparison(run, runs, cfg);
   if (!result) return null;
-  return <Text style={[s.soft, { fontSize: 16 }, gap(run, runs, cfg) < 0 && { color: C.good, fontWeight: '600' }]}>{result}</Text>;
+  return <Text style={[s.soft, { fontSize: 16 }, isBest(run, runs, cfg) && { color: C.good, fontWeight: '600' }]}>{result}</Text>;
 }
 
 /** Wetter beim Lauf, etwa „5 °C, Wind 18 km/h“. */
@@ -85,6 +85,27 @@ function PowerCard({ run, runs, cfg, onLoad }) {
   );
 }
 
+/** Ob der Lauf zählt, dazu GPS und Steigung. Läufe von früher haben die Angaben nicht. */
+function Quality({ run }) {
+  const { C, s } = useTheme();
+  const reason = problem(run);
+  if (reason === undefined) return null;
+  const { accuracy, grade, gradeSigma } = run.road;
+  const row = (label, value, color) => (
+    <View style={[s.row, color ? null : s.divider]}>
+      <Text style={[s.text, { flex: 1 }]}>{label}</Text>
+      <Text style={[s.text, tabular, color && { color, fontWeight: '600' }]}>{value}</Text>
+    </View>
+  );
+  return (
+    <View style={s.list}>
+      {row(text('Wertung'), reason ? text('Ungültig') : text('Gültig'), reason ? C.bad : C.good)}
+      {row('GPS', `±${Math.round(accuracy)} m`)}
+      {row(text('Strecke'), grade === null ? text('Steigung unbekannt') : `${slopeText(grade)} ±${decimal(gradeSigma * 100, 1)}`)}
+    </View>
+  );
+}
+
 function Big({ value, unit }) {
   const { C } = useTheme();
   return (
@@ -95,7 +116,7 @@ function Big({ value, unit }) {
   );
 }
 
-export function MeasurePage({ texts, off, running, tracker, runs: all, cfg, onOpen, onToggle }) {
+export function MeasurePage({ texts, accuracy, off, running, tracker, runs: all, cfg, onOpen, onToggle }) {
   const { C, s } = useTheme();
   const runs = runsOf(all, cfg);
   const run = runs[0];
@@ -105,10 +126,10 @@ export function MeasurePage({ texts, off, running, tracker, runs: all, cfg, onOp
     <>
       <Page bottom={90}>
         {running
-          ? <RunningCard tracker={tracker} title={texts.title} detail={texts.detail} />
+          ? <RunningCard tracker={tracker} title={texts.title} detail={texts.detail} accuracy={accuracy} />
           : (
             <StateCard
-              state={off ? 'off' : texts.canGo ? 'ready' : 'wait'} title={texts.title} detail={texts.detail}
+              state={off ? 'off' : texts.canGo ? 'ready' : 'wait'} title={texts.title} detail={texts.detail} accuracy={accuracy}
               value={run ? headlineValue(run, cfg) : '–'} unit={main.brakes ? 'm' : 's'} />
           )}
 
@@ -236,6 +257,7 @@ export function RunsPage({ runs: all, cfg, onOpen, onDelete }) {
                       <Text numberOfLines={1} style={[s.soft, { fontSize: 14 }]}>{text('{x} Uhr', { x: clock(r) })}{r.demo ? `, ${text('Demo')}` : ''}</Text>
                     </View>
                     {isBest(r, all, cfg) && <Text style={{ color: C.good, fontSize: 14, fontWeight: '600' }}>{text('Bestwert')}</Text>}
+                    {problem(r) && <Text style={[s.soft, { fontSize: 14 }]}>{text('Ungültig')}</Text>}
                     <Text style={[s.number, { minWidth: 74, textAlign: 'right' }]}>{headlineValue(r, cfg)} {headlineUnit(r, cfg)}</Text>
                   </Pressable>
                 )}
@@ -275,6 +297,7 @@ export function RunDetails({ run, runs, cfg, onDelete, onCar, onLoad }) {
       {timings(run, cfg).some(([x]) => usesRollout(x, cfg)) && (
         <Text style={[s.soft, styles.hint]}>{text('Zeiten ab 0 mit 1-ft-Rollout')}</Text>
       )}
+      <Quality run={run} />
       <PowerCard run={run} runs={runs} cfg={cfg} onLoad={onLoad} />
       {(car || cfg.cars.length > 0) && (
         <View style={s.list}>

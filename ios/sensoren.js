@@ -52,6 +52,7 @@ export function startSensors(target, onError, background = true) {
     if (!valid && target.isRunning()) return;
     const speed = valid ? coords.speed : 0;
     const fix = { t: timestamp / 1000 - offset, speed, sigma: sigmaFrom(coords.accuracy) };
+    if (coords.accuracy != null && coords.accuracy >= 0) fix.accuracy = coords.accuracy;
     // Negative Genauigkeit heißt bei iOS: Höhe unbekannt
     if (coords.altitude != null && coords.altitudeAccuracy > 0) Object.assign(fix, { altitude: coords.altitude, altitudeSigma: coords.altitudeAccuracy });
     if (coords.heading != null && coords.heading >= 0) fix.course = coords.heading;

@@ -23,6 +23,7 @@ import android.os.SystemClock
 import android.service.media.MediaBrowserService
 import android.util.Log
 import java.util.Locale
+import kotlin.math.max
 import kotlin.math.roundToInt
 
 /** Misst im Hintergrund und liefert Android Auto Listen, Zustand und Ergebnis. */
@@ -38,6 +39,7 @@ class MeasureService : MediaBrowserService() {
     /** Simulierte Fahrt statt der Sensoren */
     private var demo: Demo? = null
     private var demoTime = 0L
+    private var samples = 0
     private val demoTick = object : Runnable {
         override fun run() {
             val now = SystemClock.elapsedRealtime()
@@ -85,11 +87,14 @@ class MeasureService : MediaBrowserService() {
     private fun onImu(sample: Imu) {
         live.onImu(sample)
         measurer.onImu(sample)
+        // Ohne frisches GPS, etwa im Tunnel, gilt die letzte Genauigkeit nicht mehr
+        if (++samples % 100 == 0 && !live.current().gps) Runs.accuracy = null
     }
 
     private fun onFix(fix: Fix) {
         live.onFix(fix)
         Runs.watchMaxima(fix)
+        Runs.accuracy = fix.accuracy?.let { max(1, it.roundToInt()) }
         if (fix.speed > 2) autoStop.active(SystemClock.elapsedRealtime())
         measurer.onFix(fix)
         Runs.publish(measurer.phase, (fix.speed * 3.6).roundToInt())
@@ -265,6 +270,7 @@ class MeasureService : MediaBrowserService() {
         Runs.live = null
         shownRun = null
         Runs.demo = false
+        Runs.accuracy = null
         Runs.publish(Phase.OFF, null)
         showInCar()
     }
@@ -295,6 +301,7 @@ class MeasureService : MediaBrowserService() {
             sensors.stop()
             measurer.stop()
             Runs.live = null
+            Runs.accuracy = null
         }
         showInCar()
     }

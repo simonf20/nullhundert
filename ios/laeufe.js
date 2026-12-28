@@ -83,6 +83,26 @@ export function timings(run, cfg) {
   return current.length ? current : splitsOf(run).map((s) => [s, timingOf(run, s, cfg)]);
 }
 
+const MAX_SLOPE = 0.01;
+const MAX_ACCURACY = 15; // m
+const MAX_GAP = 2.5; // s ohne GPS
+
+/**
+ * Warum ein Lauf nicht als Bestwert zählt, null bei gültigen Läufen, undefined ohne Angaben (vor Version 1.8).
+ * Beim Beschleunigen hilft Gefälle, beim Bremsen Steigung. Es zählt nur, was auch mit der Messunsicherheit über der Grenze liegt.
+ */
+export function problem(run) {
+  const { grade, gradeSigma, accuracy, gap: hole } = run.road ?? {};
+  if (accuracy === undefined || accuracy === null) return undefined;
+  if (hole > MAX_GAP) return text('GPS-Aussetzer');
+  if (accuracy > MAX_ACCURACY) return text('GPS nur auf {x} m genau', { x: Math.round(accuracy) });
+  if (grade !== null && (brakes(run) ? grade : -grade) - gradeSigma > MAX_SLOPE) return slopeText(grade);
+  return null;
+}
+
+/** Etwa „1,2 % Gefälle“. */
+export const slopeText = (grade) => text(grade < 0 ? '{x} % Gefälle' : '{x} % Steigung', { x: decimal(Math.abs(grade) * 100, 1) });
+
 /** Demos zählen nie gegen echte Läufe. Solange es nur Demos gibt, stehen deren Werte da. */
 export function counted(runs) {
   const real = runs.filter((r) => !r.demo);
@@ -93,7 +113,7 @@ export function counted(runs) {
 export function bestRun(split, runs, cfg) {
   let found = null;
   for (const run of runs) {
-    const t = timingOf(run, split, cfg);
+    const t = !problem(run) && timingOf(run, split, cfg);
     if (t && (!found || measure(split, t) < measure(split, timingOf(found, split, cfg)))) found = run;
   }
   return found;
@@ -113,6 +133,8 @@ export function gap(run, runs, cfg) {
 }
 
 export function comparison(run, runs, cfg) {
+  const reason = problem(run);
+  if (reason) return text('Zählt nicht: {x}', { x: reason });
   const g = gap(run, runs, cfg);
   if (g === null) return null;
   const amount = headline(run, cfg).brakes
@@ -131,7 +153,7 @@ export function summary(run, cfg) {
 
 export function spoken(run, runs, cfg) {
   const s = headline(run, cfg);
-  const news = (gap(run, runs, cfg) ?? 0) < 0 ? `. ${text('Neuer Bestwert.')}` : '';
+  const news = problem(run) ? `. ${text('Zählt nicht als Bestwert.')}` : (gap(run, runs, cfg) ?? 0) < 0 ? `. ${text('Neuer Bestwert.')}` : '';
   const values = { x: shown(s.from), y: shown(s.to), z: headlineValue(run, cfg) };
   return text(s.brakes ? '{x} auf {y} in {z} Metern' : '{x} auf {y} in {z} Sekunden', values) + news;
 }
@@ -157,7 +179,7 @@ export function bestValues(runs, cfg) {
 }
 
 export function isBest(run, runs, cfg) {
-  return (gap(run, runs, cfg) ?? -1) < 0;
+  return !problem(run) && (gap(run, runs, cfg) ?? -1) < 0;
 }
 
 /** Läufe nach Tagen, neueste zuerst, als [Tag, Läufe]. */

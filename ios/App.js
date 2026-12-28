@@ -79,6 +79,7 @@ function Main() {
   const [form, setForm] = useState(null); // Eingaben für ein Auto
   const [loadForm, setLoadForm] = useState(null); // Beladung eines Laufs, mit dessen time
   const [result, setResult] = useState(null); // Lauf, der im Auto stehen bleibt
+  const [accuracy, setAccuracy] = useState(null); // GPS-Genauigkeit in ganzen Metern
   const [demoMax, setDemoMax] = useState(NO_MAX); // Höchstwerte der laufenden Demo, die echten bleiben unberührt
   const [snapshot, setSnapshot] = useState(null); // Live-Werte für das Auto
   const [settings, setSettings] = useState({
@@ -120,7 +121,7 @@ function Main() {
       shownSince.current = Date.now();
       const { lastLoad } = now.current.settings;
       const run = {
-        ...r, time: Date.now(), demo: demo.current, car: stamp(activeCar(now.current.settings)), guest: now.current.settings.guest ?? undefined, road: roadOf(recording),
+        ...r, time: Date.now(), demo: demo.current, car: stamp(activeCar(now.current.settings)), guest: now.current.settings.guest ?? undefined, road: roadOf(recording, Object.keys(r.timings).some((key) => parseSplit(key).brakes)),
         load: freshLoad(lastLoad),
       };
       const all = [run, ...now.current.runs];
@@ -161,11 +162,13 @@ function Main() {
         measurer.onImu(sample);
         // Auch ohne GPS regelmäßig prüfen, etwa in der Garage
         if (++count % 1000 === 0) checkIdle();
+        if (count % 100 === 0 && !tracker.current().gps) setAccuracy(null);
       },
       onAir: (air) => measurer.onAir(air),
       onFix(fix) {
         tracker.onFix(fix);
         watchMax(fix);
+        setAccuracy(fix.accuracy === undefined ? null : Math.max(1, Math.round(fix.accuracy)));
         if (fix.speed > 2) lastUse.current = Date.now();
         measurer.onFix(fix);
         if (measurer.phase === 'RUNNING') course.current.push(fix.speed * 3.6);
@@ -302,6 +305,7 @@ function Main() {
     setResult(null);
     setSnapshot(null);
     setSpeed(0);
+    setAccuracy(null);
     deactivateKeepAwake('messung').catch(() => {});
   }
 
@@ -481,7 +485,7 @@ function Main() {
       },
       content: (
         <MeasurePage
-          texts={texts} off={off} running={running} tracker={tracker} runs={runs} cfg={settings} onOpen={open}
+          texts={texts} accuracy={accuracy} off={off} running={running} tracker={tracker} runs={runs} cfg={settings} onOpen={open}
           onToggle={off ? start : stop} />
       ),
     },

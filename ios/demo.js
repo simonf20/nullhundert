@@ -78,7 +78,7 @@ function plan(kind, main, pull, grade) {
  * onEnd kommt ein paar Sekunden nach dem Ende. Liefert eine Funktion zum Abbrechen.
  */
 export function startDemo(kind, { main, car, load }, target, onEnd) {
-  const grade = kind === 'back' ? -0.012 : 0.012;
+  const grade = kind === 'back' ? -0.025 : 0.005; // bergab zählt der Lauf nicht
   const drive = plan(kind, main, fullThrottle(car, load), grade);
   let { v } = drive;
   let course = kind === 'back' ? 270 : 90;
@@ -106,7 +106,7 @@ export function startDemo(kind, { main, car, load }, target, onEnd) {
       if (step % 100 === 0) {
         const speed = Math.max(0, v + (v > 0 ? noise(0.05) : 0));
         target.onAir({ t, pressure: 970 - height / 8.3, altitude: height });
-        target.onFix({ t, speed, sigma: 0.4, altitude: 370 + height, altitudeSigma: 3, course, place: PLACE });
+        target.onFix({ t, speed, sigma: 0.4, accuracy: 4 + Math.random() * 2, altitude: 370 + height, altitudeSigma: 3, course, place: PLACE });
       }
       if (ended !== null && t > ended + TAIL) {
         clearInterval(id);

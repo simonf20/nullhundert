@@ -22,6 +22,10 @@ data class Road(
     val course: Double?,
     /** Auf etwa 10 km gerundet und nur gespeichert, bis das Wetter geladen ist. */
     val place: Place?,
+    /** Schlechteste GPS-Genauigkeit in Metern, null vor Version 1.8. */
+    val accuracy: Double? = null,
+    /** Längste Lücke ohne GPS in Sekunden */
+    val gap: Double = 0.0,
 )
 
 data class Place(val lat: Double, val lon: Double)
@@ -209,22 +213,33 @@ object PowerEstimate {
 
     // --- Strecke ---
 
-    /** Steigung der Ausgleichsgeraden durch Weg und Höhe. */
-    private fun gradeOf(points: List<Pair<Double, Double>>): Double? {
-        if (points.size < 4 || points.last().first - points.first().first < 80) return null
+    /** Steigung mit ihrer Unsicherheit. noise ist der Fehler einer Höhe, drift ein Fehler über die ganze Strecke, in m. */
+    private fun gradeOf(points: List<Pair<Double, Double>>, noise: Double, drift: Double): Value? {
+        if (points.size < 4) return null
+        val length = points.last().first - points.first().first
+        if (length < 40) return null
         val mx = points.map { it.first }.average()
         val my = points.map { it.second }.average()
-        val slope = points.sumOf { (it.first - mx) * (it.second - my) } / points.sumOf { (it.first - mx).pow(2) }
-        return slope.takeIf { abs(it) < 0.15 }
+        val sxx = points.sumOf { (it.first - mx).pow(2) }
+        val slope = points.sumOf { (it.first - mx) * (it.second - my) } / sxx
+        return if (abs(slope) < 0.15) Value(slope, hypot(noise / sqrt(sxx), drift / length)) else null
     }
 
-    /** Steigung, Luftdruck, Höhe und Fahrtrichtung bis zum höchsten Tempo. */
-    fun roadOf(recording: Recording): Road {
+    private const val UNKNOWN_SLOPE = 0.015
+
+    /**
+     * Steigung, Luftdruck, Höhe, Fahrtrichtung und wie gut das GPS war.
+     * Beim Beschleunigen zählt alles bis zum höchsten Tempo, beim Bremsen die ganze Aufzeichnung.
+     */
+    fun roadOf(recording: Recording, brakes: Boolean = false): Road {
         val fixes = recording.fixes
-        val drive = fixes.take(fixes.indices.maxByOrNull { fixes[it].speed }?.plus(1) ?: 0)
+        val peak = fixes.indices.maxByOrNull { fixes[it].speed }
+        val drive = if (brakes) fixes else fixes.take(peak?.plus(1) ?: 0)
         val way = DoubleArray(drive.size)
+        var gap = 0.0
         for (i in 1 until drive.size) {
             way[i] = way[i - 1] + (drive[i].speed + drive[i - 1].speed) / 2 * (drive[i].t - drive[i - 1].t)
+            gap = max(gap, drive[i].t - drive[i - 1].t)
         }
         fun wayAt(time: Double): Double? {
             val i = drive.indexOfFirst { it.t >= time }
@@ -232,10 +247,17 @@ object PowerEstimate {
             if (i == 0) return if (drive[0].t - time < 1) 0.0 else null
             return way[i - 1] + (way[i] - way[i - 1]) * (time - drive[i - 1].t) / (drive[i].t - drive[i - 1].t)
         }
-        val fromAir = gradeOf(recording.air.mapNotNull { a -> wayAt(a.t)?.let { it to a.altitude } })
-        val fromGps = gradeOf(
-            drive.mapIndexedNotNull { i, f -> if (f.altitude != null && (f.altitudeSigma ?: 99.0) < 8) way[i] to f.altitude else null }
+        // Der Fahrtwind verändert den Druck im Innenraum mit dem Quadrat des Tempos
+        val cabin = 0.7 * ((peak?.let { fixes[it].speed } ?: 0.0) / 30).pow(2)
+        // Mittel aus Barometer und GPS, das genauere zählt mehr
+        val slopes = listOfNotNull(
+            gradeOf(recording.air.mapNotNull { a -> wayAt(a.t)?.let { it to a.altitude } }, 0.2, cabin),
+            gradeOf(drive.mapIndexedNotNull { i, f -> if (f.altitude != null && (f.altitudeSigma ?: 99.0) < 8) way[i] to f.altitude else null }, 1.0, 0.0)
         )
+        val weight = slopes.sumOf { 1 / it.sigma.pow(2) }
+        val sigma = if (slopes.isEmpty()) UNKNOWN_SLOPE else max(0.003, 1 / sqrt(weight))
+        val known = sigma < UNKNOWN_SLOPE
+
         val headings = drive.filter { it.speed > 8 }.mapNotNull { it.course }.map { it * PI / 180 }
         val east = headings.sumOf { sin(it) }
         val north = headings.sumOf { cos(it) }
@@ -243,10 +265,10 @@ object PowerEstimate {
         val straight = headings.size > 1 && hypot(east, north) > 0.95 * headings.size
         fun List<Double>.mean() = if (isEmpty()) null else average()
         return Road(
-            fromAir ?: fromGps, if (fromAir != null) 0.008 else if (fromGps != null) 0.01 else 0.015,
+            if (known) slopes.sumOf { it.value / it.sigma.pow(2) } / weight else null, if (known) sigma else UNKNOWN_SLOPE,
             recording.air.map { it.pressure }.mean(), drive.mapNotNull { it.altitude }.mean(),
             if (straight) ((atan2(east, north) * 180 / PI + 360) % 360).roundToInt().toDouble() else null,
-            drive.lastOrNull()?.place
+            peak?.let { fixes[it].place }, drive.mapNotNull { it.accuracy }.maxOrNull(), gap
         )
     }
 }

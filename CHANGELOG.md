@@ -1,9 +1,12 @@
 # Änderungen
 
-## 1.7
+## 1.8
 
-### Android 1.7.1
+### Android 1.8.0
 
+- Hauptkarte zeigt während der Messung die GPS-Genauigkeit
+- Jeder Lauf ist gültig oder ungültig. Ungültig sind Läufe mit eindeutig mehr als 1 % Gefälle (beim Bremsen Steigung), GPS schlechter als 15 m oder einer Lücke im GPS. Sie bleiben gespeichert, zählen aber nicht als Bestwert
+- Steigung aus Barometer und GPS zusammen, mit Unsicherheit, auch auf kurzen Strecken
 - Seite „Tempo“ mit Höchstwerten je Profil: Tempo, Gas, Bremse und Kurve
 - Fünf Demofahrten wie beim iPhone, zu finden in den Einstellungen
 - Garage, Autoliste, Umbauten, Leistungsschätzung, Wetter und Profilbild wie beim iPhone
@@ -12,8 +15,11 @@
 - Höchsttempo, stärkste Beschleunigung und Bremsung bei den Bestwerten
 - Weniger Hinweistexte in den Einstellungen
 
-### iPhone 1.7.1
+### iPhone 1.8.0
 
+- Hauptkarte zeigt während der Messung die GPS-Genauigkeit
+- Jeder Lauf ist gültig oder ungültig. Ungültig sind Läufe mit eindeutig mehr als 1 % Gefälle (beim Bremsen Steigung), GPS schlechter als 15 m oder einer Lücke im GPS. Sie bleiben gespeichert, zählen aber nicht als Bestwert
+- Steigung aus Barometer und GPS zusammen, mit Unsicherheit, auch auf kurzen Strecken
 - Seite „Tempo“ mit Höchstwerten je Profil: Tempo, Gas, Bremse und Kurve
 - Profilbild auf allen Seiten außer den Einstellungen, und kleiner
 - „Alle Läufe“ lässt sich auf der Seite „Läufe“ immer wählen
@@ -21,6 +27,8 @@
 - Fünf Demofahrten: aus dem Stand, Gegenrichtung, aus der Fahrt, Vollbremsung und kurvige Strecke. Sie nutzen Auto, Beladung und Hauptwert und zeigen auch Wetter, Leistung und Höchstwerte
 - Demoläufe bleiben gespeichert, zählen aber nicht gegen echte Bestwerte. Sie brechen nicht mehr ab, wenn man die Mitteilungen öffnet
 - Wetter lädt immer, der Schalter dafür entfällt
+
+## 1.7
 
 ### iPhone 1.7.0
 

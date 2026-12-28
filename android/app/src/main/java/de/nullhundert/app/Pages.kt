@@ -99,6 +99,8 @@ class UiState(
     val rollout: Boolean,
     /** Gerade läuft eine Demo. */
     val demo: Boolean,
+    /** GPS-Genauigkeit in Metern */
+    val accuracy: Int?,
     val carStart: Boolean
 )
 
@@ -161,7 +163,7 @@ private fun Hero(value: String, unit: String) = Row {
 @Composable
 private fun Comparison(run: SavedRun) {
     val text = run.comparison(LocalContext.current) ?: return
-    val better = (run.gap() ?: 0.0) < 0
+    val better = run.valid && (run.gap() ?: 0.0) < 0
     Text(
         text, color = if (better) goodColor else MaterialTheme.colorScheme.onSurfaceVariant,
         fontWeight = if (better) FontWeight.SemiBold else null, style = MaterialTheme.typography.bodyLarge
@@ -274,7 +276,7 @@ private fun LiveCard(running: Boolean) {
 
 /** Zustand, große Zahl und Hinweis, dahinter die Kurve aus dem Logo. */
 @Composable
-private fun StateCard(look: StateLook, title: String, detail: String, number: @Composable () -> Unit) {
+private fun StateCard(look: StateLook, title: String, detail: String, accuracy: Int?, number: @Composable () -> Unit) {
     val back by animateColorAsState(look.back, label = "Fläche")
     val ink by animateColorAsState(look.ink, label = "Schrift")
     val curve by animateColorAsState(look.curve, label = "Kurve")
@@ -293,9 +295,12 @@ private fun StateCard(look: StateLook, title: String, detail: String, number: @C
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Spacer(Modifier.size(10.dp).background(ink, CircleShape))
                 Text(
-                    title, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    title, Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
                     fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium
                 )
+                if (accuracy != null) {
+                    Text(stringResource(R.string.gps_now, "$accuracy"), style = MaterialTheme.typography.titleSmall.digits())
+                }
             }
             number()
             Text(detail, Modifier.fillMaxWidth(0.6f), style = MaterialTheme.typography.bodyLarge)
@@ -309,7 +314,7 @@ fun MeasurePage(state: UiState, padding: PaddingValues, onOpen: (SavedRun) -> Un
     val colors = MaterialTheme.colorScheme
     val run = state.own.firstOrNull()
     val running = state.phase == Phase.RUNNING
-    StateCard(stateLook(state.phase, state.wallpaper), state.phase.title(context), state.phase.detail(context)) {
+    StateCard(stateLook(state.phase, state.wallpaper), state.phase.title(context), state.phase.detail(context), state.accuracy) {
         if (running) {
             Hero(rememberLive { Runs.live?.current() }?.let { "${Units.shown(it.kmh)}" } ?: "–", Units.name)
         } else {
@@ -400,6 +405,12 @@ fun RunsPage(state: UiState, padding: PaddingValues, onOpen: (SavedRun) -> Unit)
                     supportingContent = { Text(stringResource(R.string.clock, format("HH:mm", run.time)) + if (run.info.demo) ", ${stringResource(R.string.demo)}" else "") },
                     trailingContent = {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            if (!run.valid) {
+                                Text(
+                                    stringResource(R.string.invalid_run), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                            }
                             if (run.isBest) {
                                 Text(stringResource(R.string.best), color = goodColor, style = MaterialTheme.typography.labelLarge)
                             }
@@ -457,6 +468,7 @@ fun RunPage(state: UiState, run: SavedRun, padding: PaddingValues, onLoad: () ->
     if (timings.any { (split) -> Runs.usesRollout(split) }) {
         Soft(stringResource(R.string.rollout_used), Modifier.padding(horizontal = 4.dp))
     }
+    if (run.rated) Quality(run)
     PowerEstimate.of(run, state.runs)?.let { PowerCard(it, onLoad) }
     val car = run.car
     if (car != null) InfoCard {
@@ -466,6 +478,28 @@ fun RunPage(state: UiState, run: SavedRun, padding: PaddingValues, onLoad: () ->
         car.zero?.let { Soft(stringResource(R.string.maker_zero_value, Garage.decimal(it, 1))) }
     }
     if (state.cars.isNotEmpty()) LinkItem(stringResource(if (car == null) R.string.car_assign else R.string.car_reassign), onCar)
+}
+
+/** Ob der Lauf zählt, dazu GPS und Steigung. */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun Quality(run: SavedRun) = Group {
+    val road = run.info.road ?: return@Group
+    val slope = road.grade?.let { "${slopeText(LocalContext.current, it)} ±${Garage.decimal(road.gradeSigma * 100, 1)}" }
+    val rows = listOf(
+        stringResource(R.string.verdict) to stringResource(if (run.valid) R.string.valid_run else R.string.invalid_run),
+        "GPS" to "±${road.accuracy?.roundToInt()} m",
+        stringResource(R.string.road) to (slope ?: stringResource(R.string.slope_unknown))
+    )
+    rows.forEachIndexed { i, (label, value) ->
+        SegmentedListItem(
+            shapes = ListItemDefaults.segmentedShapes(i, rows.size), colors = listColors(),
+            trailingContent = {
+                val color = if (i > 0) MaterialTheme.colorScheme.onSurface else if (run.valid) goodColor else MaterialTheme.colorScheme.error
+                Text(value, color = color, fontWeight = if (i == 0) FontWeight.SemiBold else null, style = MaterialTheme.typography.bodyLarge.digits())
+            }
+        ) { Text(label) }
+    }
 }
 
 /** Etwa „5 °C, Wind 18 km/h (Station Ingolstadt, DWD)“. */

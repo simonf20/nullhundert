@@ -13,6 +13,8 @@ class Imu(val t: Double, val x: Double, val y: Double, val z: Double)
 class Fix(
     val t: Double, val speed: Double, val sigma: Double,
     val altitude: Double? = null, val altitudeSigma: Double? = null, val course: Double? = null, val place: Place? = null,
+    /** Genauigkeit des Orts in Metern */
+    val accuracy: Double? = null,
 )
 
 /** Luftdruck in hPa und Höhe in Metern gegenüber dem Start der Messung. */

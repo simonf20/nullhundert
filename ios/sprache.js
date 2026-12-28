@@ -53,6 +53,18 @@ const EN = {
   'Einmal geradeaus beschleunigen, dann erscheinen die G-Kräfte': 'Accelerate once in a straight line to show g-forces',
   'Neuer Bestwert, {x} besser': 'New best, {x} better',
   '{x} hinter deinem Bestwert': '{x} behind your best',
+  'GPS ±{x} m': 'GPS ±{x} m',
+  'GPS-Aussetzer': 'GPS dropout',
+  'GPS nur auf {x} m genau': 'GPS only accurate to {x} m',
+  '{x} % Gefälle': '{x}% downhill',
+  '{x} % Steigung': '{x}% uphill',
+  'Zählt nicht: {x}': 'Does not count: {x}',
+  'Zählt nicht als Bestwert.': 'Does not count as a best.',
+  Wertung: 'Result',
+  'Gültig': 'Valid',
+  'Ungültig': 'Invalid',
+  Strecke: 'Road',
+  'Steigung unbekannt': 'Slope unknown',
 
   // Läufe
   Bestwerte: 'Best values',

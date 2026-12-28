@@ -49,7 +49,11 @@ class Announcer(private val context: Context) {
         )
         speech.setLanguage(Language.locale)
         speech.speak(
-            if ((run.gap() ?: 0.0) < 0) "$result. ${context.getString(R.string.say_best)}" else result,
+            when {
+                !run.valid -> "$result. ${context.getString(R.string.say_not_counted)}"
+                (run.gap() ?: 0.0) < 0 -> "$result. ${context.getString(R.string.say_best)}"
+                else -> result
+            },
             TextToSpeech.QUEUE_FLUSH, null, run.id
         )
     }

@@ -172,42 +172,66 @@ export function estimate(run, runs, cfg) {
 
 // --- Strecke ---
 
-/** Steigung der Ausgleichsgeraden durch [Weg, Höhe]. */
-function gradeOf(points) {
+/** Steigung der Ausgleichsgeraden durch [Weg, Höhe]. noise ist der Fehler einer Höhe, drift ein Fehler über die ganze Strecke, in m. */
+function gradeOf(points, noise, drift) {
   const n = points.length;
-  if (n < 4 || points[n - 1][0] - points[0][0] < 80) return null;
+  const length = n ? points[n - 1][0] - points[0][0] : 0;
+  if (n < 4 || length < 40) return null;
   const mx = points.reduce((s, p) => s + p[0], 0) / n;
   const my = points.reduce((s, p) => s + p[1], 0) / n;
   const sxx = points.reduce((s, p) => s + (p[0] - mx) ** 2, 0);
   const slope = points.reduce((s, p) => s + (p[0] - mx) * (p[1] - my), 0) / sxx;
-  return Math.abs(slope) < 0.15 ? slope : null;
+  return Math.abs(slope) < 0.15 ? { slope, sigma: Math.hypot(noise / Math.sqrt(sxx), drift / length) } : null;
 }
 
-/** Was die Aufzeichnung über die Strecke verrät: Steigung, Luftdruck, Höhe und Fahrtrichtung. Leere Werte sind null. */
-export function roadOf({ fixes, air }) {
+const UNKNOWN_SLOPE = 0.015;
+
+/** Mittel aus Barometer und GPS, das genauere zählt mehr. */
+function combine(list) {
+  const known = list.filter(Boolean);
+  const weight = known.reduce((s, g) => s + 1 / g.sigma ** 2, 0);
+  const sigma = weight ? Math.max(0.003, 1 / Math.sqrt(weight)) : UNKNOWN_SLOPE;
+  if (sigma >= UNKNOWN_SLOPE) return { grade: null, gradeSigma: UNKNOWN_SLOPE };
+  return { grade: known.reduce((s, g) => s + g.slope / g.sigma ** 2, 0) / weight, gradeSigma: sigma };
+}
+
+/**
+ * Was die Aufzeichnung über die Strecke verrät: Steigung, Luftdruck, Höhe, Fahrtrichtung und wie gut das GPS war.
+ * Beim Beschleunigen zählt alles bis zum höchsten Tempo, beim Bremsen die ganze Aufzeichnung. Leere Werte sind null.
+ */
+export function roadOf({ fixes, air }, brakes = false) {
   let peak = 0;
   fixes.forEach((f, i) => {
     if (f.speed > fixes[peak].speed) peak = i;
   });
-  const drive = fixes.slice(0, peak + 1);
+  const drive = brakes ? fixes : fixes.slice(0, peak + 1);
   const way = [0];
-  for (let i = 1; i < drive.length; i++) way.push(way[i - 1] + ((drive[i].speed + drive[i - 1].speed) / 2) * (drive[i].t - drive[i - 1].t));
+  let gap = 0;
+  for (let i = 1; i < drive.length; i++) {
+    way.push(way[i - 1] + ((drive[i].speed + drive[i - 1].speed) / 2) * (drive[i].t - drive[i - 1].t));
+    gap = Math.max(gap, drive[i].t - drive[i - 1].t);
+  }
   const wayAt = (time) => {
     const i = drive.findIndex((f) => f.t >= time);
     if (i < 0) return null;
     if (i === 0) return drive[0].t - time < 1 ? 0 : null;
     return way[i - 1] + ((way[i] - way[i - 1]) * (time - drive[i - 1].t)) / (drive[i].t - drive[i - 1].t);
   };
-  const fromAir = gradeOf(air.filter((a) => a.altitude !== undefined).map((a) => [wayAt(a.t), a.altitude]).filter((p) => p[0] !== null));
-  const fromGps = gradeOf(drive.map((f, i) => [way[i], f.altitude, f.altitudeSigma]).filter((p) => p[1] !== undefined && p[2] < 8));
+  // Der Fahrtwind verändert den Druck im Innenraum mit dem Quadrat des Tempos
+  const cabin = 0.7 * ((fixes[peak]?.speed ?? 0) / 30) ** 2;
+  const fromAir = gradeOf(air.filter((a) => a.altitude !== undefined).map((a) => [wayAt(a.t), a.altitude]).filter((p) => p[0] !== null), 0.2, cabin);
+  const fromGps = gradeOf(drive.map((f, i) => [way[i], f.altitude, f.altitudeSigma]).filter((p) => p[1] !== undefined && p[2] < 8), 1, 0);
   const mean = (list) => (list.length ? list.reduce((s, x) => s + x, 0) / list.length : null);
   const headings = drive.filter((f) => f.speed > 8 && f.course !== undefined).map((f) => (f.course * Math.PI) / 180);
   const east = headings.reduce((s, h) => s + Math.sin(h), 0);
   const north = headings.reduce((s, h) => s + Math.cos(h), 0);
   // Mal links, mal rechts: Auf kurvigen Strecken gibt es keine klare Richtung
   const straight = headings.length > 1 && Math.hypot(east, north) > 0.95 * headings.length;
+  const accuracies = drive.map((f) => f.accuracy).filter((x) => x !== undefined);
   return {
-    grade: fromAir ?? fromGps, gradeSigma: fromAir !== null ? 0.008 : fromGps !== null ? 0.01 : 0.015,
+    ...combine([fromAir, fromGps]),
+    accuracy: accuracies.length ? Math.max(...accuracies) : null, // m, der schlechteste Wert
+    gap, // s, längste Lücke
     pressure: mean(air.map((a) => a.pressure)), altitude: mean(drive.map((f) => f.altitude).filter((x) => x !== undefined)),
     place: drive[peak]?.place ?? null, // nur bis das Wetter geladen ist
     course: straight ? Math.round(((Math.atan2(east, north) * 180) / Math.PI + 360) % 360) : null,

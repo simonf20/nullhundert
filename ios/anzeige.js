@@ -260,7 +260,7 @@ function useLive(tracker) {
 }
 
 /** Zustand, große Zahl und Hinweis, dahinter die Kurve aus dem Logo. state = Schlüssel aus STATES */
-export function StateCard({ state, title, detail, value, unit }) {
+export function StateCard({ state, title, detail, value, unit, accuracy }) {
   const { back, ink, curve } = STATES[state];
   const text = { color: ink };
   return (
@@ -270,7 +270,8 @@ export function StateCard({ state, title, detail, value, unit }) {
       </Svg>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: ink }} />
-        <Text accessibilityLiveRegion="polite" style={[text, { fontSize: 17, fontWeight: '600' }]}>{title}</Text>
+        <Text accessibilityLiveRegion="polite" style={[text, { fontSize: 17, fontWeight: '600', flex: 1 }]}>{title}</Text>
+        {accuracy ? <Text style={[text, tabular, { fontSize: 15, fontWeight: '600' }]}>{t('GPS ±{x} m', { x: accuracy })}</Text> : null}
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
         <Text style={[text, styles.stateNumber]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>{value}</Text>
