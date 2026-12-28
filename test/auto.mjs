@@ -7,17 +7,23 @@ put('  const { main, splits } = settings;\n', `  const auto = useRef({});
   useEffect(() => {
     if (!loaded) return;
     const at = (s, f) => setTimeout(() => f(auto.current), s * 1000);
+    const roll = (y) => globalThis.roller?.scrollTo({ y, animated: true });
     at(60, (a) => a.setGuide(false));
     at(62, (a) => a.begin('launch'));
-    at(95, (a) => { a.jump('engine'); a.setTools(true); });
-    at(110, (a) => a.setTool('codes'));
-    at(130, (a) => a.setTool('power'));
-    at(150, (a) => a.setTool('level'));
-    at(170, (a) => { a.setTool(null); a.setOpened(now.current.runs[0]?.time); });
+    at(88, (a) => a.jump('engine'));
+    at(100, () => roll(500));
+    at(112, (a) => a.setTools(true));
+    at(124, (a) => { a.setTools(false); });
+    at(134, (a) => a.jump('speed'));
+    at(142, (a) => { a.jump('runs'); a.setOpened(now.current.runs[0]?.time); });
   }, [loaded]);
   const { main, splits } = settings;
 `);
 fs.writeFileSync('App.js', s);
+let q = fs.readFileSync('seiten.js', 'utf8');
+const old = '<ScrollView scrollEnabled={!held}';
+if (!q.includes(old)) throw new Error(old);
+fs.writeFileSync('seiten.js', q.replace(old, '<ScrollView ref={(r) => { if (r && extra) globalThis.roller = r; }} scrollEnabled={!held}'));
 // Uhr-App mit ins Projekt, dort spielt sie Beispielwerte ab
 const app = JSON.parse(fs.readFileSync('app.json', 'utf8'));
 app.expo.plugins.push('@bacons/apple-targets');
