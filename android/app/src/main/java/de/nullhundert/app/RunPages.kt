@@ -63,7 +63,7 @@ fun RunsPage(
     Choice(listOf(false, true), everything, { everything = it }) {
         stringResource(if (it) R.string.all_runs else if (state.car != null) R.string.this_car else R.string.guest)
     }
-    BestCard(mine, state.splits)
+    BestCard(mine, if (everything) state.drives else state.drives.filter { it.owner == owner }, state.splits)
     if (runs.isEmpty() && drives.isEmpty()) InfoCard {
         Soft(if (mine.isEmpty() || range == null) stringResource(R.string.runs_empty) else stringResource(R.string.range_none, range.label, Units.name))
     }
@@ -204,9 +204,9 @@ fun DrivePage(
             stringResource(R.string.duration) to duration(drive.seconds),
             stringResource(R.string.average) to "${Units.shown(drive.meters / max(1.0, drive.seconds) * 3.6)} ${Units.name}",
             stringResource(R.string.top_speed) to "${Units.shown(max.speed)} ${Units.name}",
-            stringResource(R.string.peak_gas) to "${Garage.decimal(max.gas, 2)} g",
-            stringResource(R.string.peak_brake) to "${Garage.decimal(max.brake, 2)} g",
-            stringResource(R.string.peak_side) to "${Garage.decimal(max.side, 2)} g",
+            stringResource(R.string.acceleration) to "${Garage.decimal(max.gas, 2)} g",
+            stringResource(R.string.deceleration) to "${Garage.decimal(max.brake, 2)} g",
+            stringResource(R.string.lateral) to "${Garage.decimal(max.side, 2)} g",
             stringResource(R.string.climb) to "${drive.climb.roundToInt()} m"
         )
     )

@@ -2,7 +2,7 @@
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { useEffect, useRef, useState } from 'react';
 import {
-  Animated, AppState, Image, PanResponder, Pressable, StyleSheet, Text, View, useColorScheme, useWindowDimensions,
+  Animated, AppState, Image, PanResponder, Pressable, ScrollView, StyleSheet, Text, View, useColorScheme, useWindowDimensions,
 } from 'react-native';
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Polyline, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { photoUri } from './bilder';
@@ -124,13 +124,17 @@ export function Tiles({ items, columns = 2, ...rest }) {
   );
 }
 
-/** Tempo und Kräfte: groß der aktuelle Wert, darunter das Maximum aus max = { speed, gas, brake, side }. */
+/** Tempo und Kräfte: groß der aktuelle Wert, darunter das Maximum aus max = { speed in km/h, gas, brake, side }. */
 export function forceTiles(live, max) {
-  const g = (v) => (live.aligned ? gText(Math.max(0, v)) : '–');
-  const most = (v) => (v > 0 ? gText(v) : '–');
+  // Der Sensor ist schneller als das GPS, von dem die Maxima kommen. Darum liegt das Maximum nie unter dem aktuellen Wert.
+  const force = (label, now, most) => {
+    const high = Math.max(most, live.aligned ? now : 0);
+    return { label: t(label), value: live.aligned ? gText(Math.max(0, now)) : '–', unit: 'g', max: high > 0.005 ? gText(high) : '–' };
+  };
+  const speed = Math.max(max.speed, live.gps ? live.kmh : 0);
   return [
-    { label: t('Gas'), value: g(live.forward), unit: 'g', max: most(max.gas) }, { label: t('Bremse'), value: g(-live.forward), unit: 'g', max: most(max.brake) },
-    { label: t('Kurve'), value: g(Math.abs(live.right)), unit: 'g', max: most(max.side) },
+    { label: t('Tempo'), value: live.gps ? shown(live.kmh) : '–', unit: unitName(), max: speed > 0 ? shown(speed) : '–' },
+    force('Beschleunigung', live.forward, max.gas), force('Verzögerung', -live.forward, max.brake), force('Querkraft', Math.abs(live.right), max.side),
   ];
 }
 
@@ -410,72 +414,114 @@ function arc(center, radius, share) {
   return `M${at(0)}A${radius} ${radius} 0 ${deg > 180 ? 1 : 0} 1 ${at(deg)}`;
 }
 
-/** Tempo im Tacho. Voll ist er bei max, dem höchsten Tempo des Profils in km/h. */
-export function SpeedView({ live, max }) {
-  const { C } = useTheme();
-  const [size, setSize] = useState(0);
-  const kmh = live.gps ? live.kmh : 0;
-  const top = Math.max(max, kmh);
-  const share = top > 0 ? kmh / top : 0;
-  const center = size / 2;
-  const radius = center - 14;
+/**
+ * Karte mit mehreren Seiten zum Wischen. Links steht der Name der Seite, rechts ein Punkt je Seite.
+ * pages = [[Name, Inhalt], …], bei fill bekommt der Inhalt { width, height } und füllt die Karte.
+ */
+export function SwipeCard({ pages, fill, style }) {
+  const { C, s } = useTheme();
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const [page, setPage] = useState(0);
+  const pager = useRef(null);
+  const at = Math.min(page, pages.length - 1);
   return (
-    <View
-      onLayout={({ nativeEvent: { layout } }) => setSize(Math.min(layout.width - 40, layout.height - BAND - 12, 420))} style={styles.speed}
-      accessible accessibilityLabel={live.gps ? t('Tempo {x} {u}', { x: shown(live.kmh) }) : t('Warte auf GPS')}>
-      {size > 0 && (
-        <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
-          <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
-            <Path d={arc(center, radius, 1)} fill="none" stroke={C.track} strokeWidth={18} strokeLinecap="round" />
-            {share > 0.005 && <Path d={arc(center, radius, share)} fill="none" stroke={C.blue} strokeWidth={18} strokeLinecap="round" />}
-          </Svg>
-          <Text
-            style={[styles.speedNumber, { color: C.ink, fontSize: size * 0.4, lineHeight: size * 0.45 }]} numberOfLines={1}
-            adjustsFontSizeToFit allowFontScaling={false}>
-            {live.gps ? shown(live.kmh) : '–'}
-          </Text>
-          <Text style={{ color: C.soft, fontSize: live.gps ? 26 : 20, fontWeight: '600' }}>{live.gps ? unitName() : t('Warte auf GPS')}</Text>
-          {max > 0 && (
-            <Text style={[styles.top, { color: C.soft, left: size * 0.66, bottom: size * 0.05 }]}>{t('max. {x}', { x: shown(top) })}</Text>
-          )}
-        </View>
-      )}
+    <View style={[s.card, { gap: 10, paddingHorizontal: 0, paddingVertical: 14 }, style]}>
+      <View style={styles.swipeHead}>
+        <Text accessibilityRole="header" numberOfLines={1} style={[s.strong, { flex: 1 }]}>{pages[at][0]}</Text>
+        {pages.length > 1 && pages.map(([name], i) => (
+          <Pressable
+            key={name} accessibilityRole="button" accessibilityLabel={name} accessibilityState={{ selected: i === at }} hitSlop={{ top: 12, bottom: 12 }}
+            onPress={() => pager.current?.scrollTo({ x: i * size.width, animated: true })} style={{ padding: 6 }}>
+            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: i === at ? C.blue : C.line }} />
+          </Pressable>
+        ))}
+      </View>
+      <ScrollView
+        ref={pager} horizontal pagingEnabled showsHorizontalScrollIndicator={false} scrollEventThrottle={32} style={fill && { flex: 1 }}
+        onLayout={(e) => setSize(e.nativeEvent.layout)}
+        onScroll={(e) => size.width > 0 && setPage(Math.round(e.nativeEvent.contentOffset.x / size.width))}>
+        {size.width > 0 && pages.map(([name, content]) => (
+          <View key={name} style={{ width: size.width, paddingHorizontal: 14 }}>
+            {fill ? content({ width: size.width - 28, height: size.height }) : content}
+          </View>
+        ))}
+      </ScrollView>
     </View>
   );
 }
 
-/**
- * G-Kreis und die Spitzenwerte seit dem Beginn des Laufs. Der Punkt zeigt, wohin es einen drückt:
- * beim Gasgeben nach hinten (unten), beim Bremsen nach vorn, in der Rechtskurve nach links.
- */
-export function LiveView({ live: source }) {
-  const { C, s } = useTheme();
-  const live = useLive(source);
+/** Tempo im Tacho. Voll ist er bei max, dem höchsten Tempo des Profils in km/h. */
+function Dial({ live, max, size }) {
+  const { C } = useTheme();
+  const kmh = live.gps ? live.kmh : 0;
+  const top = Math.max(max, kmh);
+  const share = top > 0 ? kmh / top : 0;
+  const center = size / 2;
+  const radius = center - 10;
+  return (
+    <View
+      style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}
+      accessible accessibilityLabel={live.gps ? t('Tempo {x} {u}', { x: shown(live.kmh) }) : t('Warte auf GPS')}>
+      <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
+        <Path d={arc(center, radius, 1)} fill="none" stroke={C.track} strokeWidth={18} strokeLinecap="round" />
+        {share > 0.005 && <Path d={arc(center, radius, share)} fill="none" stroke={C.blue} strokeWidth={18} strokeLinecap="round" />}
+      </Svg>
+      <Text
+        style={[styles.speedNumber, { color: C.ink, fontSize: size * 0.38, lineHeight: size * 0.43 }]} numberOfLines={1}
+        adjustsFontSizeToFit allowFontScaling={false}>
+        {live.gps ? shown(live.kmh) : '–'}
+      </Text>
+      <Text style={{ color: C.soft, fontSize: live.gps ? 24 : 18, fontWeight: '600' }}>{live.gps ? unitName() : t('Warte auf GPS')}</Text>
+    </View>
+  );
+}
+
+/** G-Kreis. Der Punkt zeigt, wohin es einen drückt: beim Gasgeben nach hinten (unten), beim Bremsen nach vorn, in der Rechtskurve nach links. */
+function GCircle({ live, size = 104 }) {
+  const { C } = useTheme();
   const total = Math.hypot(live.forward, live.right);
   const scale = (54 / RANGE) * (total > RANGE ? RANGE / total : 1);
   const px = 58 - live.right * scale;
   const py = 58 + live.forward * scale;
+  return (
+    <Svg width={size} height={size} viewBox="0 0 116 116" accessible accessibilityLabel={live.aligned ? `${gText(total)} g` : '–'}>
+      {[54, 54 / RANGE, 27 / RANGE].map((r) => <Circle key={r} cx={58} cy={58} r={r} fill="none" stroke={C.line} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />)}
+      <Line x1={4} x2={112} y1={58} y2={58} stroke={C.line} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+      <Line x1={58} x2={58} y1={4} y2={112} stroke={C.line} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+      {live.aligned && <Line x1={58} y1={58} x2={px} y2={py} stroke={C.blue} strokeWidth={size > 104 ? 2.5 : 4} strokeLinecap="round" />}
+      {live.aligned && <Circle cx={px} cy={py} r={size > 104 ? 5 : 8} fill={C.blue} />}
+    </Svg>
+  );
+}
+
+/** Große Kachel der Seite „Live“: Tacho, nach dem Wischen der G-Kreis. */
+export function DialCard({ live, max }) {
+  const { s } = useTheme();
+  const centered = (content) => ({ width, height }) => (
+    <View style={{ height, alignItems: 'center', justifyContent: 'center' }}>{height > 0 && content(Math.min(width, height, 380))}</View>
+  );
+  return (
+    <SwipeCard
+      fill style={{ flex: 1, minHeight: 280 }}
+      pages={[
+        [t('Tempo'), centered((size) => <Dial live={live} max={max} size={size} />)],
+        [t('G-Kräfte'), centered((size) => (live.aligned ? <GCircle live={live} size={size} />
+          : <Text style={[s.soft, { textAlign: 'center' }]}>{t('Einmal geradeaus beschleunigen, dann erscheinen die G-Kräfte')}</Text>))],
+      ]} />
+  );
+}
+
+/** G-Kreis und die Maxima seit dem Beginn des Laufs. */
+export function LiveView({ live: source }) {
+  const { s } = useTheme();
+  const live = useLive(source);
   const extra = obdTiles(live);
-  const peaks = { gas: live.peakForward, brake: live.peakBrake, side: live.peakSide };
+  const peaks = { speed: live.peakSpeed, gas: live.peakForward, brake: live.peakBrake, side: live.peakSide };
   return (
     <View style={[s.card, { gap: 10, paddingHorizontal: 14, paddingVertical: 14 }]}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <Svg width={116} height={116} accessible accessibilityLabel={live.aligned ? `${gText(total)} g` : '–'}>
-          {[54, 54 / RANGE, 27 / RANGE].map((r) => (
-            <Circle key={r} cx={58} cy={58} r={r} fill="none" stroke={C.line} strokeWidth={1.5} />
-          ))}
-          <Line x1={4} x2={112} y1={58} y2={58} stroke={C.line} strokeWidth={1.5} />
-          <Line x1={58} x2={58} y1={4} y2={112} stroke={C.line} strokeWidth={1.5} />
-          {live.aligned && <Line x1={58} y1={58} x2={px} y2={py} stroke={C.blue} strokeWidth={4} strokeLinecap="round" />}
-          {live.aligned && <Circle cx={px} cy={py} r={8} fill={C.blue} />}
-        </Svg>
-        <View style={{ flex: 1 }}>
-          <Tiles
-            inner
-            items={[
-              { label: t('Tempo'), value: shown(live.kmh), unit: unitName(), max: shown(Math.max(live.peakSpeed, live.kmh)) }, ...forceTiles(live, peaks),
-            ]} />
-        </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <GCircle live={live} />
+        <View style={{ flex: 1 }}><Tiles inner items={forceTiles(live, peaks)} /></View>
       </View>
       {extra.length > 0 && <Tiles inner columns={columnsFor(extra.length)} items={extra} />}
       {!live.aligned && <Text style={s.soft}>{t('Einmal geradeaus beschleunigen, dann erscheinen die G-Kräfte')}</Text>}
@@ -490,8 +536,7 @@ const styles = StyleSheet.create({
   stateUnit: { fontSize: 24, fontWeight: '600' },
   stateNumber: { fontSize: 88, fontWeight: '700', letterSpacing: -3.5, flexShrink: 1, ...tabular },
   tile: { flex: 1, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 9, gap: 1 },
-  speed: { flex: 1, minHeight: 250, alignItems: 'center', justifyContent: 'flex-end', paddingHorizontal: 12, paddingBottom: 6 },
-  top: { position: 'absolute', fontSize: 15, fontWeight: '600', ...tabular },
+  swipeHead: { flexDirection: 'row', alignItems: 'center', paddingLeft: 20, paddingRight: 14 },
   speedNumber: { fontWeight: '700', letterSpacing: -5, textAlign: 'center', ...tabular },
   title: { fontSize: 28, fontWeight: '700', letterSpacing: -0.4 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
