@@ -168,15 +168,16 @@ function MainCard({ texts, accuracy, off, running, live, finished, runs, cfg }) 
   const { main } = cfg;
   const target = bestRun(main, counted(runs), cfg);
   const value = target && splitText(main, timingFor(target, main, cfg));
+  const known = text(main.brakes ? 'Kürzester Bremsweg' : 'Bisherige Bestzeit');
   const [number, unit] = value ? value.split(' ') : ['–', main.brakes ? 'm' : 's'];
   if (running) {
     return <StateCard {...shared} state="running" title={texts.title} detail={texts.detail}
-      label={value ? text('Zu schlagen: {x}', { x: value }) : `${main.label} ${unitName()}`} />;
+      label={value ? `${known}: ${value}` : `${main.label} ${unitName()}`} />;
   }
   return (
     <StateCard
       {...shared} state={off ? 'off' : texts.canGo ? 'ready' : 'wait'} title={texts.title} detail={texts.detail} value={number} unit={unit}
-      label={value ? text('Zu schlagen, {x}', { x: main.label }) : `${main.label} ${unitName()}`} />
+      label={value ? `${known}, ${main.label}` : `${main.label} ${unitName()}`} />
   );
 }
 

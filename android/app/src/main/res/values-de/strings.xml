@@ -225,8 +225,6 @@
     <string name="finished">Lauf fertig</string>
     <string name="finished_best">Neuer Bestwert</string>
     <string name="better_by">%1$s besser als bisher</string>
-    <string name="beat">Zu schlagen: %1$s</string>
-    <string name="beat_split">Zu schlagen, %1$s</string>
     <string name="signal_heading">Anzeige beim Messen (Test)</string>
     <string name="signal_hint">Rot heißt außerhalb des Messbereichs, orange darin, grün Ziel erreicht. Antippen zeigt eine Probe.</string>
     <string name="signal_on">Messung ist an</string>
@@ -269,4 +267,6 @@
     <string name="range_none">Kein Lauf enthält %1$s %2$s.</string>
     <string name="range_tap">Antippen zeigt den Abschnitt oben und im Diagramm.</string>
     <string name="signal_grow">Wachsender Rand</string>
+    <string name="best_time">Bisherige Bestzeit</string>
+    <string name="best_braking">Kürzester Bremsweg</string>
 </resources>

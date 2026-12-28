@@ -227,8 +227,6 @@
     <string name="finished">Run finished</string>
     <string name="finished_best">New best</string>
     <string name="better_by">%1$s better than before</string>
-    <string name="beat">To beat: %1$s</string>
-    <string name="beat_split">To beat, %1$s</string>
     <string name="signal_heading">Measuring indicator (test)</string>
     <string name="signal_hint">Red means outside the measured range, orange inside, green goal reached. Tap for a preview.</string>
     <string name="signal_on">Measuring is on</string>
@@ -271,4 +269,6 @@
     <string name="range_none">No run contains %1$s %2$s.</string>
     <string name="range_tap">Tap a range to show it above and in the charts.</string>
     <string name="signal_grow">Growing edge</string>
+    <string name="best_time">Best time so far</string>
+    <string name="best_braking">Shortest braking distance</string>
 </resources>
