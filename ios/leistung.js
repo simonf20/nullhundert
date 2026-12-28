@@ -65,18 +65,29 @@ function rotating({ car, rpm, tyre }, mass, speed) {
   return [factor, (known ? 0.25 : 0.4) * (factor - 1)];
 }
 
+/** Gegenwind in m/s und seine Unsicherheit. Auf Höhe des Autos weht etwa halb so viel wie an der Wetterstation. */
+function headwind(weather, course) {
+  if (!weather || weather.wind === null) return [0, 2.5];
+  const wind = (weather.wind / 3.6) * 0.55;
+  if (course === null || weather.direction === null) return [0, Math.max(1, wind * 0.7)];
+  return [wind * Math.cos(((weather.direction - course) * Math.PI) / 180), 1 + 0.4 * wind];
+}
+
 /** Rechnet mit allem, was bekannt ist. Liefert Leistung in W und relative Unsicherheiten je Ursache. */
-function solve(run, car, load, road) {
+function solve(run, car) {
+  const { load, road, weather } = run;
   const { kw: _, kg, rpm, tyre, area, cw } = current(car);
   const loaded = load ?? NO_LOAD;
   const mass = kg + DRIVER * (loaded.people - 1) + loaded.extra
     + (loaded.tank === null || car.fuel === 'E' ? 0 : TANK_KG * (loaded.tank - FULL_TANK));
-  const kelvin = 273.15 + (loaded.temperature ?? 12);
-  const pressure = road?.pressure ?? 1013 * Math.exp(-(road?.altitude ?? 200) / 8400);
+  const temperature = loaded.temperature ?? weather?.temperature ?? null;
+  const kelvin = 273.15 + (temperature ?? 12);
+  const pressure = road?.pressure ?? (weather?.pressure ?? 1013) * Math.exp(-(road?.altitude ?? 200) / 8400);
   const density = (pressure * 100) / (287.05 * kelvin);
   const drag = 0.5 * density * (area ?? 2.2) * (cw ?? 0.32);
   const grade = road?.grade ?? 0;
-  const resist = (v) => drag * v * v + mass * G * (0.009 + 0.0015 * (v / 27.8) + 0.0003 * (v / 27.8) ** 4 + grade);
+  const [head, windSigma] = headwind(weather, road?.course ?? null);
+  const resist = (v) => drag * (v + head) * Math.abs(v + head) + mass * G * (0.009 + 0.0015 * (v / 27.8) + 0.0003 * (v / 27.8) ** 4 + grade);
 
   const first = strongest(run.curve, (v, a) => mass * 1.1 * a + resist(v));
   if (!first) return null;
@@ -88,7 +99,7 @@ function solve(run, car, load, road) {
 
   const share = (force) => (force * speed) / wheel;
   const inertia = share(mass * factor * a);
-  const air = share(drag * speed * speed);
+  const air = share(drag * (speed + head) ** 2);
   return {
     watt: wheel / eta,
     parts: {
@@ -96,10 +107,10 @@ function solve(run, car, load, road) {
       rotating: (inertia * factorSigma) / factor,
       load: (inertia + share(mass * G * 0.01)) * (load ? 0.015 : 0.04),
       shape: air * Math.hypot(area ? 0.04 : 0.1, cw ? 0.04 : 0.1),
-      weather: air * (loaded.temperature === null ? 0.035 : 0.01),
+      weather: air * (temperature === null ? 0.035 : 0.01),
       road: share(mass * G * (road?.gradeSigma ?? 0.015)),
-      wind: share(2 * drag * speed * 2.5), // 2,5 m/s Gegen- oder Rückenwind
-      measuring: 0.025,
+      wind: share(2 * drag * speed * windSigma),
+      measuring: 0.042, // aus simulierten Läufen
     },
   };
 }
@@ -135,13 +146,13 @@ export function estimate(run, runs, cfg) {
   const car = carOf(run, cfg);
   if (!car) return { reason: t('Ordne dem Lauf ein Auto zu, dann schätzt die App die Motorleistung.') };
   if (!current(car).kg) return { reason: t('Trage beim Auto das Gewicht ein, dann schätzt die App die Motorleistung.') };
-  const own = solve(run, car, run.load, run.road);
+  const own = solve(run, car);
   if (!own) return { reason: t('Für eine Schätzung muss der Lauf mindestens eine Sekunde lang schneller als 60 km/h sein.') };
 
   let { watt } = own;
   const parts = { ...own.parts };
   const back = returnTrip(run, runs);
-  const other = back && solve(back, carOf(back, cfg), back.load, back.road);
+  const other = back && solve(back, carOf(back, cfg));
   if (other) {
     // Steigung und Wind heben sich auf, zufällige Messfehler werden kleiner
     watt = (watt + other.watt) / 2;
@@ -198,6 +209,7 @@ export function roadOf({ fixes, air }) {
   return {
     grade: fromAir ?? fromGps, gradeSigma: fromAir !== null ? 0.008 : fromGps !== null ? 0.01 : 0.015,
     pressure: mean(air.map((a) => a.pressure)), altitude: mean(drive.map((f) => f.altitude).filter((x) => x !== undefined)),
+    place: drive[peak]?.place ?? null, // nur bis das Wetter geladen ist
     course: straight ? Math.round(((Math.atan2(east, north) * 180) / Math.PI + 360) % 360) : null,
   };
 }

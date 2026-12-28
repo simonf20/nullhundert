@@ -6,7 +6,7 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { Chips, Curve, GlassButton, Icon, LinkRow, LiveView, RunningCard, StateCard, SwipeRow, tabular, useTheme } from './anzeige';
 import { activeCar, carName, carOf, current, powerText, runsOf, specText, toPs } from './garage';
 import { Garage } from './garageseiten';
-import { UNITS, fromUnit, toUnit, unitName } from './einheit';
+import { UNITS, fromUnit, shown, toUnit, unitName } from './einheit';
 import {
   bestValues, byDay, clock, comparison, gap, headline, headlineUnit, headlineValue, isBest, sec, timings, usesRollout,
 } from './laeufe';
@@ -40,6 +40,19 @@ function Comparison({ run, runs, cfg }) {
   if (!result) return null;
   return <Text style={[s.soft, { fontSize: 16 }, gap(run, runs, cfg) < 0 && { color: C.good, fontWeight: '600' }]}>{result}</Text>;
 }
+
+/** Wetter beim Lauf, etwa „5 °C, Wind 18 km/h“. */
+function Weather({ run }) {
+  const { s } = useTheme();
+  const { weather } = run;
+  if (!weather) return null;
+  const { temperature, wind, station } = weather;
+  const values = [`${decimal(temperature, 0)} °C`, wind !== null && text('Wind {x} {u}', { x: shown(wind) })].filter(Boolean).join(', ');
+  return <Text style={s.soft}>{station ? text('{x} (Station {y}, DWD)', { x: values, y: placeName(station) }) : `${values} (DWD)`}</Text>;
+}
+
+/** Stationen heißen beim DWD teils „KOESCHING“. */
+const placeName = (name) => (name === name.toUpperCase() ? name.toLowerCase().replace(/(^|[\s/(-])\p{L}/gu, (c) => c.toUpperCase()) : name);
 
 /** PS auf 5 gerundet, genauer ist die Schätzung nicht. */
 const roundPs = (kw) => Math.round(toPs(kw) / 5) * 5;
@@ -211,6 +224,7 @@ export function RunDetails({ run, runs, cfg, onDelete, onCar, onLoad }) {
         <Text style={s.strong}>{headline(run, cfg).label} {unitName()}</Text>
         <Big value={headlineValue(run, cfg)} unit={headlineUnit(run, cfg)} />
         <Comparison run={run} runs={runs} cfg={cfg} />
+        <Weather run={run} />
         <Curve run={run} runs={runs} cfg={cfg} height={200} />
       </View>
       <View style={s.list}>
@@ -337,6 +351,11 @@ export function SettingsPage({ cfg, onChange, off, onDemo, onNew, garage }) {
         <SwitchRow first label={text('1-ft-Rollout')} value={cfg.rollout} onChange={(rollout) => onChange({ rollout })} />
       </View>
       <Text style={[s.soft, styles.hint]}>{text('Zeiten ab 0 beginnen erst nach dem ersten Fuß Weg (30 cm), wie auf dem Dragstrip üblich. Gilt auch für gespeicherte Läufe.')}</Text>
+
+      <View style={[s.list, { marginTop: 10 }]}>
+        <SwitchRow first label={text('Wetter zum Lauf laden')} value={cfg.weather} onChange={(weather) => onChange({ weather })} />
+      </View>
+      <Text style={[s.soft, styles.hint]}>{text('Temperatur und Wind vom Deutschen Wetterdienst machen die Leistungsschätzung genauer. Dafür geht der auf etwa 10 km gerundete Ort an den Dienst Bright Sky.')}</Text>
 
       <Text accessibilityRole="header" style={s.heading}>{text('Im Auto')}</Text>
       <View style={s.list}>

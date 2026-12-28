@@ -22,11 +22,14 @@ import { Rahmen } from './rahmen';
 import { MeasurePage, NewSplit, RunDetails, RunsPage, SettingsPage, readSplit } from './seiten';
 import { announce, cleanUp, startSensors } from './sensoren';
 import { setLanguage, t } from './sprache';
+import { loadWeather } from './wetter';
 
 // Die CarPlay-Anzeige gibt es nur im echten Build, nicht in Expo Go.
 const carplay = requireOptionalNativeModule('ExpoWidgets') ? require('./carplay') : null;
 
 const MAX_RUNS = 50;
+const WEATHER_PAUSE = 5 * 60000; // Abstand zwischen zwei Versuchen
+const WEATHER_DAYS = 3 * 86400000;
 const LOAD_FRESH = 3 * 3600000; // so lange gilt die letzte Beladung für neue Läufe
 
 const PHASES = {
@@ -89,6 +92,7 @@ function Main() {
     splits: DEFAULT_SPLITS, main: makeSplit(0, 100), voice: true, idleMinutes: 10, carLive: false, language: 'auto', unit: 'kmh', rollout: false,
     cars: [], car: null, // Garage und Nummer des ausgewählten Autos
     lastLoad: null, // { load, time }
+    weather: true,
   });
   const locales = useLocales();
   // Vor allen Texten dieses Durchlaufs
@@ -185,6 +189,7 @@ function Main() {
           cars: Array.isArray(saved.cars) ? saved.cars : s.cars,
           car: saved.car ?? s.car,
           lastLoad: saved.lastLoad ?? s.lastLoad,
+          weather: saved.weather ?? s.weather,
         }));
       } catch {
         // Unlesbare Daten: mit Grundeinstellungen weitermachen
@@ -202,6 +207,22 @@ function Main() {
     AsyncStorage.setItem('nullhundert', JSON.stringify(data))
       .catch(() => Alert.alert(t('Speichern fehlgeschlagen'), t('Der letzte Lauf ist nach dem Schließen vielleicht weg.')));
   }, [runs, settings, loaded]);
+
+  // Wetter zu neuen Läufen nachladen. Ohne Netz klappt es beim nächsten Öffnen der App.
+  const weatherTries = useRef(new Map());
+  useEffect(() => {
+    if (!loaded || !settings.weather) return;
+    for (const run of runs) {
+      const { place } = run.road ?? {};
+      const age = Date.now() - run.time;
+      if (!place || run.demo || age > WEATHER_DAYS || Date.now() - (weatherTries.current.get(run.time) ?? 0) < WEATHER_PAUSE) continue;
+      weatherTries.current.set(run.time, Date.now());
+      loadWeather(place, run.time).then((weather) => {
+        // Der Ort wird danach nicht mehr gebraucht
+        setRuns((all) => all.map((r) => (r.time === run.time ? { ...r, weather, road: { ...r.road, place: null } } : r)));
+      }).catch(() => {});
+    }
+  }, [runs, inFront, loaded, settings.weather]);
 
   // Eine echte Messung läuft im Hintergrund weiter, die Demo nicht.
   useEffect(() => {
@@ -443,7 +464,7 @@ function Main() {
         onPress: () => shareRun(run).catch((e) => Alert.alert(t('Teilen nicht möglich'), String(e?.message ?? e))),
       },
       content: <RunDetails run={run} runs={runs} cfg={settings} onDelete={confirmDelete} onCar={chooseCarFor}
-          onLoad={(r) => setLoadForm({ ...toLoadForm(r.load ?? settings.lastLoad?.load), time: r.time })} />,
+          onLoad={(r) => setLoadForm({ ...toLoadForm(r.load ?? settings.lastLoad?.load), time: r.time, measured: r.weather ? r.weather.temperature : null })} />,
     });
   }
   if (run && loadForm) {

@@ -10,6 +10,7 @@
 - Schätzung der Motorleistung nach jedem Beschleunigungslauf, als Wert mit Bereich
 - Angaben, die sie genauer machen: Beladung, Temperatur, Antrieb, Drehzahl, Reifen, Maße, Stirnfläche und cw-Wert
 - Luftdruck und Höhe werden aufgezeichnet und stehen im CSV-Export
+- Temperatur und Wind zum Lauf vom Deutschen Wetterdienst, abschaltbar
 - Läufe merken sich ihr Auto, Bestwerte zählen für jedes Auto getrennt
 
 ## 1.6

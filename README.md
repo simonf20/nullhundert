@@ -72,6 +72,8 @@ Schaltet GitHub den Zeitplan nach 60 Tagen ohne Änderung im Repo ab, lässt er 
 - f(v) = 0,009 + 0,0015 · (v/100) + 0,0003 · (v/100)⁴, Bereich nach Honda R&D Technical Review 31-1
 - Stirnfläche ohne Angabe: Breite · Höhe · 0,84
 - η: Front 0,90, Heck 0,89, Allrad 0,86, E-Auto 0,05 mehr. Das sind Annahmen und die größte Unsicherheit.
+- Temperatur, Luftdruck und Wind vom DWD über Bright Sky (`wetter.js`). Der Wind wird auf 55 % gesenkt (Autohöhe statt 10 m)
+  und mit der Fahrtrichtung verrechnet. Eine eigene Temperatur hat Vorrang.
 - Steigung aus Barometer oder GPS-Höhe. Eine Fahrt in Gegenrichtung binnen 45 Minuten wird gemittelt.
 
 Der angezeigte Bereich fasst alle Unsicherheiten zusammen (1,5 Standardabweichungen).

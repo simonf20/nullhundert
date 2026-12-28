@@ -301,9 +301,10 @@ export function LoadForm({ form, onChange }) {
       <Chips value={form.tank} onChange={set('tank')} choices={TANKS.map(([key, label]) => [key, key === 0.1 || key === 0.9 ? t(label) : label])} />
       <View style={[s.list, { marginTop: 10 }]}>
         <Field first numeric label={t('Gepäck')} unit="kg" value={form.extra} onChange={set('extra')} placeholder="0" />
-        <Field numeric keyboard="numbers-and-punctuation" label={t('Außentemperatur')} unit="°C" value={form.temperature} onChange={set('temperature')} />
+        <Field numeric keyboard="numbers-and-punctuation" label={t('Außentemperatur')} unit="°C" value={form.temperature} onChange={set('temperature')}
+          placeholder={form.measured === null ? '' : decimal(form.measured, 1)} />
       </View>
-      <Text style={[s.soft, styles.hint]}>{t('Die App rechnet mit 75 kg je Person. Neue Läufe in den nächsten drei Stunden übernehmen diese Angaben.')}</Text>
+      <Text style={[s.soft, styles.hint]}>{form.measured !== null && `${t('Ohne eigene Angabe gilt die Temperatur der Wetterstation.')} `}{t('Die App rechnet mit 75 kg je Person. Neue Läufe in den nächsten drei Stunden übernehmen diese Angaben.')}</Text>
     </ScrollView>
   );
 }
