@@ -238,9 +238,9 @@ private fun Field(
     keyboard: KeyboardType = if (numeric) KeyboardType.Decimal else KeyboardType.Text, onChange: (String) -> Unit
 ) = OutlinedTextField(
     value, { onChange(it.take(if (numeric) 6 else 60)) }, modifier.fillMaxWidth(),
-    label = { Text(stringResource(label), maxLines = 1) },
+    label = { Text(stringResource(label) + unit?.let { " ($it)" }.orEmpty(), maxLines = 1) },
     placeholder = if (placeholder.isEmpty()) null else { { Text(placeholder, maxLines = 1) } },
-    suffix = unit?.let { { Text(it) } }, singleLine = true, shape = FieldShape,
+    singleLine = true, shape = FieldShape,
     keyboardOptions = KeyboardOptions(keyboardType = keyboard, imeAction = ImeAction.Next)
 )
 
