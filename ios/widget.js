@@ -51,7 +51,7 @@ const Steuerung = (props) => {
               target="ziel"
               onPress={() => {
                 const goal = (props.goal + 1) % idle.length;
-                return { wish: 'goal', goal, at: Date.now(), ...(props.on ? { label: idle[goal].label } : { mode: 'off', title: props.titleOff, ...idle[goal] }) };
+                return { wish: 'goal', goal, at: Date.now(), ...(props.on ? { mode: 'running', title: props.titleOn } : { mode: 'off', title: props.titleOff }), ...idle[goal] };
               }}
               modifiers={[buttonStyle('borderedProminent'), buttonBorderShape('capsule'), tint('#48484A'), accessibilityLabel(props.change)]}>
               <Image systemName="arrow.left.arrow.right" size={15} color={ink} />
