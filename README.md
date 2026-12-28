@@ -47,6 +47,8 @@ Texte der Android-App: englisch in `res/values/strings.xml`, deutsch in `res/val
 ## Android bauen
 
 Jede Änderung in `android/` baut auf GitHub eine APK, zu finden unter **Actions** beim jeweiligen Lauf.
+Es gibt zwei Dateien: `Nullhundert-Android` fürs Handy und `Nullhundert-WearOS` für die Uhr. Beide müssen aus demselben Lauf stammen, sonst erkennen sie sich nicht.
+Die Uhr-APK kommt per `adb` über WLAN auf die Uhr oder mit einer App wie Wear Installer 2.
 
 ## iPhone bauen
 
