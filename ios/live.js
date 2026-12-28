@@ -29,6 +29,7 @@ export class LiveTracker {
     this.peakForward = 0;
     this.peakBrake = 0;
     this.peakSide = 0;
+    this.peakSpeed = this.speed * 3.6; // km/h
   }
 
   forget() {
@@ -64,8 +65,8 @@ export class LiveTracker {
     this.peakBrake = Math.max(this.peakBrake, -along / G);
     this.peakSide = Math.max(this.peakSide, Math.abs(dot(d, side)) / G);
 
-    // Handy umgelegt: neu lernen
-    if (len(sub(this.slow, rest)) > 5) {
+    // Handy umgelegt: neu lernen. Beim Beschleunigen wirkt mehr als nur die Schwerkraft, dann liegt es noch richtig.
+    if (len(sub(this.slow, rest)) > 5 && Math.abs(len(this.slow) - len(rest)) < 1) {
       if (this.offSince === null) this.offSince = s.t;
       if (s.t - this.offSince > 2) {
         this.forget();
@@ -86,6 +87,7 @@ export class LiveTracker {
     if (before && seconds > 0 && seconds < 2.5 && this.count >= 5) {
       this.learn(mul(this.sum, 1 / this.count), (fix.speed - before.speed) / seconds, seconds);
     }
+    if (this.speed * 3.6 > this.peakSpeed) this.peakSpeed = Math.min(this.speed, fix.speed + 1) * 3.6;
     this.sum = ZERO;
     this.count = 0;
   }
@@ -127,6 +129,6 @@ export class LiveTracker {
       base.forward = dot(d, this.axes.ahead) / G;
       base.right = dot(d, this.axes.side) / G;
     }
-    return { ...base, peakForward: this.peakForward, peakBrake: this.peakBrake, peakSide: this.peakSide };
+    return { ...base, peakForward: this.peakForward, peakBrake: this.peakBrake, peakSide: this.peakSide, peakSpeed: this.peakSpeed };
   }
 }

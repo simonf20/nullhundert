@@ -9,7 +9,7 @@ import { photoUri } from './bilder';
 import { fromUnit, shown, toUnit, unitName } from './einheit';
 import { COLORS } from './garage';
 import { curveMarks, sec } from './laeufe';
-import { t } from './sprache';
+import { decimal, t } from './sprache';
 
 const LIGHT = {
   ground: '#F2F2F7', card: '#FFFFFF', bar: '#FBFBFD', line: '#E3E3E8', ink: '#111113', soft: '#66666B',
@@ -40,6 +40,7 @@ export const useTheme = () => THEMES[useColorScheme() === 'dark' ? 'dark' : 'lig
 
 const ICONS = {
   measure: 'M4.5 15a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0-17 0M13 15v-4.5M10.5 3h5M13 3v3.5',
+  check: 'M5 13.5l5.5 5.5l11-12',
   speed: 'M5 20a10 10 0 1 1 16 0M13 14l4-5',
   runs: 'M9 7h12M9 13h12M9 19h12M4.5 7h.01M4.5 13h.01M4.5 19h.01',
   settings: 'M4 8h9M19 8h3M4 18h3M13 18h9M13.4 8a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0-5.2 0M7.4 18a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0-5.2 0',
@@ -245,6 +246,8 @@ const STATES = {
   wait: { back: '#48484C', ink: '#FFFFFF', curve: '#FF9F0A' },
   ready: { back: '#1B7A35', ink: '#FFFFFF', curve: '#FF9F0A' },
   running: { back: '#FF9F0A', ink: '#1A0F00', curve: '#C97800' },
+  done: { back: '#0060DF', ink: '#FFFFFF', curve: '#FF9F0A' },
+  best: { back: '#7A3FC2', ink: '#FFFFFF', curve: '#FF9F0A' }, // wie im Motorsport die schnellste Runde
 };
 
 /** Liest die Live-Werte zehnmal pro Sekunde, solange die App zu sehen ist. */
@@ -259,33 +262,54 @@ function useLive(tracker) {
   return live;
 }
 
-/** Zustand, große Zahl und Hinweis, dahinter die Kurve aus dem Logo. state = Schlüssel aus STATES */
-export function StateCard({ state, title, detail, value, unit, accuracy }) {
+/**
+ * Hauptkarte: Zustand, große Zahl, darunter was sie bedeutet, und ein Hinweis. Dahinter die Kurve aus dem Logo.
+ * state = Schlüssel aus STATES. Mit live steht rechts das Tempo statt der Kurve, während des Laufs ist die große Zahl die laufende Zeit.
+ */
+export function StateCard({ state, title, label, detail, value, unit, accuracy, live }) {
   const { back, ink, curve } = STATES[state];
   const text = { color: ink };
   return (
     <View style={[styles.state, { backgroundColor: back }]}>
-      <Svg width={150} height={120} viewBox="0 0 150 120" style={styles.stateCurve}>
-        <Path d="M8 116C30 72 72 44 156 28" fill="none" stroke={curve} strokeWidth={7} strokeLinecap="round" />
-      </Svg>
+      {!live && (
+        <Svg width={150} height={120} viewBox="0 0 150 120" style={styles.stateCurve}>
+          <Path d="M8 116C30 72 72 44 156 28" fill="none" stroke={curve} strokeWidth={7} strokeLinecap="round" />
+        </Svg>
+      )}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: ink }} />
+        {state === 'done' || state === 'best'
+          ? <Icon name="check" color={ink} size={20} />
+          : <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: ink }} />}
         <Text accessibilityLiveRegion="polite" style={[text, { fontSize: 17, fontWeight: '600', flex: 1 }]}>{title}</Text>
         {accuracy ? <Text style={[text, tabular, { fontSize: 15, fontWeight: '600' }]}>{t('GPS ±{x} m', { x: accuracy })}</Text> : null}
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
-        <Text style={[text, styles.stateNumber]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>{value}</Text>
+        <Text style={[text, styles.stateNumber]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>
+          {live && state === 'running' ? <LiveTime live={live} /> : value}
+        </Text>
         <Text style={[text, { fontSize: 24, fontWeight: '600' }]}>{unit}</Text>
+        {live && <LiveSpeed live={live} style={text} />}
       </View>
-      <Text style={[text, { fontSize: 16, maxWidth: '60%' }]}>{detail}</Text>
+      <Text style={[text, { fontSize: 17, fontWeight: '600' }]}>{label}</Text>
+      {detail ? <Text style={[text, { fontSize: 15, marginTop: 2, maxWidth: live ? '100%' : '65%' }]}>{detail}</Text> : null}
     </View>
   );
 }
 
-/** Dieselbe Karte während des Laufs, mit dem aktuellen Tempo. */
-export function RunningCard({ tracker, ...rest }) {
-  const live = useLive(tracker);
-  return <StateCard state="running" value={`${shown(live.kmh)}`} unit={unitName()} {...rest} />;
+/** Zehntel reichen beim Mitlaufen, die Hundertstel kommen mit dem Ergebnis. */
+function LiveTime({ live }) {
+  const { seconds } = useLive(live);
+  return seconds === null ? '–' : decimal(Math.floor(seconds * 10) / 10, 1);
+}
+
+function LiveSpeed({ live, style }) {
+  const { kmh } = useLive(live);
+  return (
+    <View style={{ marginLeft: 'auto', alignItems: 'flex-end' }} accessible accessibilityLabel={t('Tempo {x} {u}', { x: shown(kmh) })}>
+      <Text style={[style, tabular, { fontSize: 40, fontWeight: '700', letterSpacing: -1 }]}>{shown(kmh)}</Text>
+      <Text style={[style, { fontSize: 15, fontWeight: '600' }]}>{unitName()}</Text>
+    </View>
+  );
 }
 
 /** Nur das Tempo, so groß wie möglich. */
@@ -307,33 +331,28 @@ export function SpeedView({ tracker }) {
   );
 }
 
-/** Tempo und G-Kreis. Oben ist Gas, unten Bremse. Während des Laufs steht das Tempo schon in der Hauptkarte. */
-export function LiveView({ tracker, running }) {
+/**
+ * G-Kreis und die Spitzenwerte seit dem Beginn des Laufs. Der Punkt zeigt, wohin es einen drückt:
+ * beim Gasgeben nach hinten (unten), beim Bremsen nach vorn, in der Rechtskurve nach links.
+ */
+export function LiveView({ live: source }) {
   const { C, s } = useTheme();
-  const live = useLive(tracker);
-
+  const live = useLive(source);
   const total = Math.hypot(live.forward, live.right);
   const scale = (60 / RANGE) * (total > RANGE ? RANGE / total : 1);
-  const px = 64 + live.right * scale;
-  const py = 64 - live.forward * scale;
-  const peak = (label, value) => (
-    <View style={{ flex: 1 }}>
-      <Text style={s.soft}>{label}</Text>
-      <Text style={s.number}>{gText(value)} g</Text>
+  const px = 64 - live.right * scale;
+  const py = 64 + live.forward * scale;
+  const g = (value) => (live.aligned ? gText(value) : '–');
+  const peak = (label, value, unit) => (
+    <View style={{ width: '50%' }}>
+      <Text numberOfLines={1} style={[s.soft, { fontSize: 13 }]}>{label}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit style={s.number}>{value}<Text style={{ fontSize: 13, fontWeight: '400', color: C.soft }}> {unit}</Text></Text>
     </View>
   );
   return (
-    <View style={[s.card, { gap: 12 }]}>
-      <View style={{ flexDirection: 'row', alignItems: 'center' }} accessible accessibilityLabel={t('Tempo {x} {u}', { x: shown(live.kmh) })}>
-        <View style={{ flex: 1 }}>
-          <Text
-            style={{ color: C.ink, fontSize: 72, fontWeight: '700', letterSpacing: -2, ...tabular }} numberOfLines={1}
-            adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>
-            {!running ? shown(live.kmh) : live.aligned ? gText(total) : '–'}
-          </Text>
-          <Text style={s.soft}>{running ? 'g' : `${unitName()}${live.aligned ? `   ${gText(total)} g` : ''}`}</Text>
-        </View>
-        <Svg width={128} height={128}>
+    <View style={[s.card, { gap: 10 }]}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+        <Svg width={128} height={128} accessible accessibilityLabel={`${g(total)} g`}>
           {[60, 60 / RANGE, 30 / RANGE].map((r) => (
             <Circle key={r} cx={64} cy={64} r={r} fill="none" stroke={C.line} strokeWidth={1.5} />
           ))}
@@ -342,21 +361,14 @@ export function LiveView({ tracker, running }) {
           {live.aligned && <Line x1={64} y1={64} x2={px} y2={py} stroke={C.blue} strokeWidth={4} strokeLinecap="round" />}
           {live.aligned && <Circle cx={px} cy={py} r={8} fill={C.blue} />}
         </Svg>
-      </View>
-      {live.aligned ? (
-        <View style={{ flexDirection: 'row' }}>
-          {peak(t('Max. Gas'), live.peakForward)}
-          {peak(t('Max. Bremse'), live.peakBrake)}
-          {peak(t('Max. Kurve'), live.peakSide)}
+        <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', rowGap: 14 }}>
+          {peak(t('Max. Tempo'), shown(live.peakSpeed), unitName())}
+          {peak(t('Max. Gas'), g(live.peakForward), 'g')}
+          {peak(t('Max. Bremse'), g(live.peakBrake), 'g')}
+          {peak(t('Max. Kurve'), g(live.peakSide), 'g')}
         </View>
-      ) : (
-        <Text style={s.soft}>{t('Einmal geradeaus beschleunigen, dann erscheinen die G-Kräfte')}</Text>
-      )}
-      {live.aligned && (
-        <Pressable accessibilityRole="button" onPress={() => tracker.resetPeaks()} style={{ minHeight: 44, justifyContent: 'center' }}>
-          <Text style={[s.link, { fontSize: 16 }]}>{t('Spitzenwerte zurücksetzen')}</Text>
-        </Pressable>
-      )}
+      </View>
+      {!live.aligned && <Text style={s.soft}>{t('Einmal geradeaus beschleunigen, dann erscheinen die G-Kräfte')}</Text>}
     </View>
   );
 }

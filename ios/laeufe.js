@@ -62,6 +62,7 @@ function timingOf(run, split, cfg) {
   const timing = run.timings[split.key] ?? fromCurve(run, split);
   return timing && usesRollout(split, cfg) ? { ...timing, seconds: timing.seconds - rolloutOf(run) } : timing;
 }
+export const timingFor = timingOf;
 const measure = (split, t) => (split.brakes ? t.meters : t.seconds);
 const valueText = (split, t) => (split.brakes ? decimal(t.meters, 1) : sec(t.seconds));
 

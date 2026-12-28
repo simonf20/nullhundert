@@ -4,12 +4,12 @@ import {
   Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View,
 } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Avatar, Chips, Curve, GlassButton, Icon, LinkRow, LiveView, RunningCard, StateCard, SpeedView, SwipeRow, tabular, useTheme } from './anzeige';
+import { Avatar, Chips, Curve, GlassButton, Icon, LinkRow, LiveView, StateCard, SpeedView, SwipeRow, tabular, useTheme } from './anzeige';
 import { activeCar, carName, carOf, current, runsOf, specText, toPs } from './garage';
 import { Garage } from './garageseiten';
 import { UNITS, fromUnit, shown, toUnit, unitName } from './einheit';
 import {
-  bestValues, byDay, clock, comparison, counted, headline, headlineUnit, headlineValue, isBest, peaks, problem, sec, slopeText, timings, usesRollout,
+  bestRun, bestValues, byDay, clock, comparison, counted, gap, headline, headlineUnit, headlineValue, isBest, peaks, problem, sec, slopeText, timingFor, timings, usesRollout,
 } from './laeufe';
 import { estimate } from './leistung';
 import { makeSplit } from './messung';
@@ -116,54 +116,86 @@ function Big({ value, unit }) {
   );
 }
 
-export function MeasurePage({ texts, accuracy, off, running, tracker, runs: all, cfg, onOpen, onToggle }) {
+/** Bestwerte aller Abschnitte, dazu Höchsttempo und G-Kräfte. */
+function BestCard({ runs, cfg }) {
+  const { C, s } = useTheme();
+  const valid = counted(runs);
+  const best = bestValues(valid, cfg);
+  if (!best.length) return null;
+  const top = peaks(valid);
+  const cell = (label, value, size, weight) => (
+    <View key={label} style={{ width: '33.33%' }}>
+      <Text style={s.soft}>{label}</Text>
+      <Text style={{ color: C.ink, fontSize: size, fontWeight: weight, ...tabular }} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+    </View>
+  );
+  return (
+    <View style={[s.card, { gap: 10 }]}>
+      <Text accessibilityRole="header" style={s.strong}>{text('Bestwerte')}{valid[0].demo ? ` (${text('Demo')})` : ''}</Text>
+      <View style={styles.bests}>{best.map(([x, t]) => cell(x.label, splitText(x, t), 22, '700'))}</View>
+      <View style={[styles.bests, s.divider, { paddingTop: 12 }]}>
+        {cell(text('Höchsttempo'), `${Math.floor(toUnit(top.speed))} ${unitName()}`, 20, '600')}
+        {cell(text('Max. Gas'), `${decimal(top.gas, 2)} g`, 20, '600')}
+        {cell(text('Max. Bremse'), `${decimal(top.brake, 2)} g`, 20, '600')}
+      </View>
+    </View>
+  );
+}
+
+/** Was in der Hauptkarte steht: der fertige Lauf, die laufende Zeit oder die Zeit, die es zu schlagen gilt. */
+function MainCard({ texts, accuracy, off, running, live, finished, runs, cfg }) {
+  const shared = { accuracy, live: off ? null : live };
+  if (finished && !running) {
+    const difference = gap(finished, runs, cfg);
+    const record = isBest(finished, runs, cfg) && difference !== null;
+    const split = headline(finished, cfg);
+    const amount = record && (split.brakes ? `${decimal(-difference, 1)} m` : `${sec(-difference)} s`);
+    return (
+      <StateCard
+        {...shared} state={record ? 'best' : 'done'} title={text(record ? 'Neuer Bestwert' : 'Lauf fertig')}
+        value={headlineValue(finished, cfg)} unit={headlineUnit(finished, cfg)} label={`${split.label} ${unitName()}`}
+        detail={record ? text('{x} besser als bisher', { x: amount }) : comparison(finished, runs, cfg)} />
+    );
+  }
+  const { main } = cfg;
+  const target = bestRun(main, counted(runs), cfg);
+  const value = target && splitText(main, timingFor(target, main, cfg));
+  const [number, unit] = value ? value.split(' ') : ['–', main.brakes ? 'm' : 's'];
+  if (running) {
+    return <StateCard {...shared} state="running" title={texts.title} unit="s" detail={texts.detail}
+      label={value ? text('Zu schlagen: {x}', { x: value }) : `${main.label} ${unitName()}`} />;
+  }
+  return (
+    <StateCard
+      {...shared} state={off ? 'off' : texts.canGo ? 'ready' : 'wait'} title={texts.title} detail={texts.detail} value={number} unit={unit}
+      label={value ? text('Zu schlagen, {x}', { x: main.label }) : `${main.label} ${unitName()}`} />
+  );
+}
+
+export function MeasurePage({ texts, accuracy, off, running, live, finished, runs: all, cfg, onOpen, onToggle }) {
   const { C, s } = useTheme();
   const runs = runsOf(all, cfg);
   const run = runs[0];
-  const main = run ? headline(run, cfg) : cfg.main;
-  const power = run && estimate(run, runs, cfg);
   return (
     <>
       <Page bottom={90}>
-        {running
-          ? <RunningCard tracker={tracker} title={texts.title} detail={texts.detail} accuracy={accuracy} />
-          : (
-            <StateCard
-              state={off ? 'off' : texts.canGo ? 'ready' : 'wait'} title={texts.title} detail={texts.detail} accuracy={accuracy}
-              value={run ? headlineValue(run, cfg) : '–'} unit={main.brakes ? 'm' : 's'} />
-          )}
-
-        {!off && <LiveView tracker={tracker} running={running} />}
-
-        {run ? (
+        <MainCard {...{ texts, accuracy, off, running, live, finished, runs, cfg }} />
+        {!off && <LiveView live={live} />}
+        {/* Während des Laufs zählt nur, was gerade passiert */}
+        {!running && run && (
           <Pressable accessibilityRole="button" accessibilityLabel={text('Letzter Lauf, Einzelheiten öffnen')} onPress={() => onOpen(run)} style={s.card}>
             <View style={styles.between}>
-              <Text style={s.strong}>{text(run.demo ? 'Demo' : 'Letzter Lauf')}, {main.label}</Text>
+              <Text style={[s.strong, { flex: 1 }]}>{text(run.demo ? 'Demo' : 'Letzter Lauf')}, {headline(run, cfg).label}</Text>
+              <Text style={s.number}>{headlineValue(run, cfg)} {headlineUnit(run, cfg)}</Text>
               <Icon name="next" color={C.soft} size={20} />
             </View>
-            <Comparison run={run} runs={runs} cfg={cfg} />
+            {/* Steht sonst schon in der Hauptkarte */}
+            {finished?.time !== run.time && <Comparison run={run} runs={runs} cfg={cfg} />}
             <Curve run={run} runs={runs} cfg={cfg} />
           </Pressable>
-        ) : (
-          <View style={s.card}><Text style={s.soft}>{text('Nach dem ersten Lauf steht hier deine Zeit mit der Kurve.')}</Text></View>
         )}
-
-        {run && (
-          <View style={styles.tiles}>
-            {timings(run, cfg).filter(([x]) => x.key !== main.key).slice(0, 4).map(([x, t]) => (
-              <View key={x.key} style={[styles.tile, { backgroundColor: C.card }]}>
-                <Text style={s.soft}>{x.label}</Text>
-                <Text style={{ color: C.ink, fontSize: 24, fontWeight: '600', ...tabular }}>{splitText(x, t)}</Text>
-              </View>
-            ))}
-            {power?.kw && (
-              <View style={[styles.tile, { backgroundColor: C.card }]}>
-                <Text style={s.soft}>{text('Leistung, geschätzt')}</Text>
-                <Text style={{ color: C.ink, fontSize: 24, fontWeight: '600', ...tabular }}>≈ {roundPs(power.kw)} PS</Text>
-              </View>
-            )}
-          </View>
-        )}
+        {!running && !run && <View style={s.card}><Text style={s.soft}>{text('Nach dem ersten Lauf stehen hier Kurve und Bestwerte.')}</Text></View>}
+        {!running && <BestCard runs={runs} cfg={cfg} />}
       </Page>
       {/* Eigener Provider: Sein unterer Rand schließt die Reiterleiste ein */}
       <SafeAreaProvider style={styles.footer} pointerEvents="box-none">
@@ -207,37 +239,10 @@ export function RunsPage({ runs: all, cfg, onOpen, onDelete }) {
   const { C, s } = useTheme();
   const [everything, setEverything] = useState(false);
   const runs = everything ? all : runsOf(all, cfg);
-  const valid = counted(runs);
-  const best = bestValues(valid, cfg);
-  const top = peaks(valid);
   return (
     <Page>
       <Chips value={everything} onChange={setEverything} choices={[[false, text(activeCar(cfg) ? 'Dieses Auto' : 'Gast')], [true, text('Alle Läufe')]]} />
-      {best.length > 0 && (
-        <View style={[s.card, { gap: 10 }]}>
-          <Text accessibilityRole="header" style={s.strong}>{text('Bestwerte')}{valid[0].demo ? ` (${text('Demo')})` : ''}</Text>
-          <View style={styles.bests}>
-            {best.map(([x, t]) => (
-              <View key={x.key} style={{ width: '33.33%' }}>
-                <Text style={s.soft}>{x.label}</Text>
-                <Text style={{ color: C.ink, fontSize: 22, fontWeight: '700', ...tabular }} numberOfLines={1} adjustsFontSizeToFit>
-                  {splitText(x, t)}
-                </Text>
-              </View>
-            ))}
-          </View>
-          <View style={[styles.bests, s.divider, { paddingTop: 12 }]}>
-            {[
-              ['Höchsttempo', `${Math.floor(toUnit(top.speed))} ${unitName()}`], ['Max. Gas', `${decimal(top.gas, 2)} g`], ['Max. Bremse', `${decimal(top.brake, 2)} g`],
-            ].map(([label, value]) => (
-              <View key={label} style={{ width: '33.33%' }}>
-                <Text style={s.soft}>{text(label)}</Text>
-                <Text style={{ color: C.ink, fontSize: 20, fontWeight: '600', ...tabular }} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
-              </View>
-            ))}
-          </View>
-        </View>
-      )}
+      <BestCard runs={runs} cfg={cfg} />
       {!runs.length && <View style={s.card}><Text style={s.soft}>{text('Noch keine Läufe. Starte auf der Seite „Messen“.')}</Text></View>}
       {byDay(runs).map(([day, list]) => (
         <View key={day} style={{ gap: 8 }}>
@@ -439,8 +444,6 @@ const styles = StyleSheet.create({
   big: { fontSize: 88, fontWeight: '700', letterSpacing: -3.5, flexShrink: 1, ...tabular },
   power: { fontSize: 40, fontWeight: '700', letterSpacing: -1, ...tabular },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  tile: { flexGrow: 1, flexBasis: '45%', borderRadius: 20, paddingHorizontal: 16, paddingVertical: 14 },
   bests: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 12 },
   hint: { paddingHorizontal: 4, fontSize: 14 },
   switch: { alignSelf: 'center' }, // React Native setzt sonst flex-start

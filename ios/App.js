@@ -23,6 +23,7 @@ import { LiveTracker } from './live';
 import { DEFAULT_SPLITS, Measurer, makeSplit } from './messung';
 import { Rahmen, choose } from './rahmen';
 import { MeasurePage, NewSplit, RunDetails, RunsPage, SettingsPage, SpeedPage, readSplit } from './seiten';
+import { Stopwatch } from './stoppuhr';
 import { announce, cleanUp, startSensors } from './sensoren';
 import { setLanguage, t } from './sprache';
 import { loadWeather } from './wetter';
@@ -32,6 +33,7 @@ const carplay = requireOptionalNativeModule('ExpoWidgets') ? require('./carplay'
 
 const MAX_RUNS = 50;
 const MAX_DEMOS = 10;
+const SHOW_RESULT = 10000; // So lange steht ein fertiger Lauf mindestens groß da
 const WEATHER_PAUSE = 5 * 60000; // Abstand zwischen zwei Versuchen
 const WEATHER_DAYS = 3 * 86400000;
 const LOAD_FRESH = 3 * 3600000; // so lange gilt die letzte Beladung für neue Läufe
@@ -81,6 +83,8 @@ function Main() {
   const [result, setResult] = useState(null); // Lauf, der im Auto stehen bleibt
   const [accuracy, setAccuracy] = useState(null); // GPS-Genauigkeit in ganzen Metern
   const [demoMax, setDemoMax] = useState(NO_MAX); // Höchstwerte der laufenden Demo, die echten bleiben unberührt
+  const [finished, setFinished] = useState(null); // Lauf, der gerade fertig wurde und groß in der Hauptkarte steht
+  const [timing, setTiming] = useState(false); // Die Uhr läuft, auch bei Zeiten aus der Fahrt
   const [snapshot, setSnapshot] = useState(null); // Live-Werte für das Auto
   const [settings, setSettings] = useState({
     splits: DEFAULT_SPLITS, main: makeSplit(0, 100), voice: true, idleMinutes: 10, carLive: false, language: 'auto', unit: 'kmh', rollout: false,
@@ -106,14 +110,24 @@ function Main() {
   const shownSince = useRef(0);
   const course = useRef([]); // Tempo seit Beginn des Laufs, für die Kurve im Auto
   const tracker = useMemo(() => new LiveTracker(), []);
+  const watch = useMemo(() => new Stopwatch(), []);
+  /** Alles, was die Seite „Messen“ laufend neu liest. */
+  const live = useMemo(() => ({ current: () => ({ ...tracker.current(), seconds: watch.seconds }) }), []);
+
+  /** Ein neuer Lauf beginnt: altes Ergebnis weg, Spitzenwerte von vorn. */
+  function fresh() {
+    setResult(null);
+    setFinished(null);
+    tracker.resetPeaks();
+    course.current = [];
+  }
 
   const measurer = useMemo(() => new Measurer(
     () => now.current.settings.splits,
     (next) => {
       setPhase(next);
       if (next === 'RUNNING') {
-        setResult(null);
-        course.current = [];
+        fresh();
       }
     },
     (r, recording) => {
@@ -129,6 +143,9 @@ function Main() {
       all.filter((r) => !now.current.runs.includes(r)).forEach(removeRaw);
       setRuns(now.current.runs);
       setResult(run);
+      // Eine Bremsung direkt danach verdrängt die Zeit für den Hauptwert nicht
+      setFinished((old) => (old && Date.now() - old.time < SHOW_RESULT && headline(old, now.current.settings).key === now.current.settings.main.key
+        && headline(run, now.current.settings).key !== now.current.settings.main.key ? old : run));
       saveMax((max) => merge(max, peaks([run])));
       saveRaw(run, recording).catch((e) => console.warn('Rohdaten nicht gespeichert', e));
       if (now.current.settings.voice) announce(spoken(run, now.current.runs, now.current.settings));
@@ -160,6 +177,13 @@ function Main() {
       onImu(sample) {
         tracker.onImu(sample);
         measurer.onImu(sample);
+        const was = watch.active;
+        const { main: goal, rollout } = now.current.settings;
+        watch.update(sample.t, tracker.speed * 3.6, measurer.phase === 'RUNNING' ? measurer.start : null, goal, rollout);
+        if (watch.active !== was) {
+          setTiming(watch.active);
+          if (watch.active && measurer.phase !== 'RUNNING') fresh();
+        }
         // Auch ohne GPS regelmäßig prüfen, etwa in der Garage
         if (++count % 1000 === 0) checkIdle();
         if (count % 100 === 0 && !tracker.current().gps) setAccuracy(null);
@@ -173,7 +197,7 @@ function Main() {
         setAccuracy((old) => (measurer.phase === 'RUNNING' && old > MAX_ACCURACY ? Math.max(old, meters) : meters));
         if (fix.speed > 2) lastUse.current = Date.now();
         measurer.onFix(fix);
-        if (measurer.phase === 'RUNNING') course.current.push(fix.speed * 3.6);
+        if (measurer.phase === 'RUNNING' || watch.active) course.current.push(fix.speed * 3.6);
         setSpeed(shown(fix.speed * 3.6));
         if (now.current.settings.carLive) {
           setSnapshot(tracker.current());
@@ -250,9 +274,16 @@ function Main() {
   }, []);
 
   const { main, splits } = settings;
-  const texts = phaseTexts(phase, main, accuracy);
-  const running = phase === 'RUNNING';
+  const texts = phaseTexts(timing ? 'RUNNING' : phase, main, accuracy);
+  const running = phase === 'RUNNING' || timing;
   const off = phase === 'OFF';
+
+  // Ein fertiger Lauf bleibt groß stehen, bis die App für den nächsten bereit ist
+  useEffect(() => {
+    if (!finished || running || !(off || texts.canGo)) return undefined;
+    const id = setTimeout(() => setFinished(null), Math.max(0, finished.time + SHOW_RESULT - Date.now()));
+    return () => clearTimeout(id);
+  }, [finished, running, off, texts.canGo]);
 
   // Anzeige in CarPlay
   useEffect(() => {
@@ -308,6 +339,7 @@ function Main() {
     setSnapshot(null);
     setSpeed(0);
     setAccuracy(null);
+    setTiming(false);
     deactivateKeepAwake('messung').catch(() => {});
   }
 
@@ -319,6 +351,9 @@ function Main() {
     setDemoMax(NO_MAX);
     lastUse.current = Date.now();
     tracker.reset();
+    watch.reset();
+    setTiming(false);
+    setFinished(null);
     measurer.begin();
     const { main: goal, lastLoad } = settings;
     const load = freshLoad(lastLoad);
@@ -381,6 +416,7 @@ function Main() {
           removeRaw(run);
           setOpened(null);
           setResult((r) => (r?.time === run.time ? null : r));
+          setFinished((r) => (r?.time === run.time ? null : r));
           setRuns((all) => all.filter((r) => r.time !== run.time));
         },
       },
@@ -487,7 +523,7 @@ function Main() {
       },
       content: (
         <MeasurePage
-          texts={texts} accuracy={accuracy} off={off} running={running} tracker={tracker} runs={runs} cfg={settings} onOpen={open}
+          texts={texts} accuracy={accuracy} off={off} running={running} live={live} finished={finished} runs={runs} cfg={settings} onOpen={open}
           onToggle={off ? start : stop} />
       ),
     },

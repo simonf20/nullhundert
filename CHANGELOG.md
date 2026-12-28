@@ -17,6 +17,11 @@
 
 ### iPhone 1.8.0
 
+- Seite „Messen“ neu geordnet: Die Hauptkarte zeigt immer Zeit und Tempo, während des Laufs die mitlaufende Zeit und darunter die Zeit, die es zu schlagen gilt
+- Ein fertiger Lauf ist klar zu erkennen, ein neuer Bestwert leuchtet lila
+- G-Anzeige zeigt, wohin es einen drückt: beim Gasgeben nach hinten. Daneben die Spitzenwerte des Laufs mit Höchsttempo
+- Unten stehen alle Bestwerte samt Höchsttempo und G-Kräften
+- G-Anzeige fällt bei langem, starkem Beschleunigen nicht mehr aus
 - Hauptkarte zeigt während der Messung die GPS-Genauigkeit und warnt, wenn der Lauf so nicht zählt
 - Jeder Lauf ist gültig oder ungültig. Ungültig sind Läufe mit eindeutig mehr als 1 % Gefälle (beim Bremsen Steigung), GPS schlechter als 15 m oder einer Lücke im GPS. Sie bleiben gespeichert, zählen aber nicht als Bestwert
 - Steigung aus Barometer und GPS zusammen, mit Unsicherheit, auch auf kurzen Strecken
