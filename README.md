@@ -12,8 +12,8 @@ Nur dort testen, wo es erlaubt und die Strecke frei ist.
 
 ## Versionen
 
-- **1.10**.x: Die ersten beiden Zahlen sind auf beiden Plattformen gleich und stehen für den Funktionsstand.
-- 1.10.**x**: Fehlerbehebungen, darf je Plattform abweichen.
+- **1.11**.x: Die ersten beiden Zahlen sind auf beiden Plattformen gleich und stehen für den Funktionsstand.
+- 1.11.**x**: Fehlerbehebungen, darf je Plattform abweichen.
 - Build-Nummern laufen getrennt: `versionCode` bei Android, automatisch durch Expo beim iPhone.
 - Jede Änderung kommt in `CHANGELOG.md`.
 
@@ -37,6 +37,9 @@ Beide Apps rechnen gleich. Wer hier etwas ändert, ändert es auf beiden Seiten:
 | `App.js`, `seiten.js`, `rahmen.ios.js` | `MainActivity.kt`, `Pages.kt` |
 | `anzeige.js` (Farben, Kurve, G-Kreis) | `Theme.kt`, `CurvePainter.kt`, `LivePainter.kt` |
 | `carplay.js` | `MeasureService.kt` |
+| `widget.js`, `fern.js` | – |
+| `modules/uhr`, `targets/uhr` (Apple Watch) | `WatchLink.kt`, `wear/` (Wear OS) |
+| `geraete.js`, `verbindung.js`, `modules/funk` | `Devices.kt`, `Radio.kt` |
 
 Texte der iPhone-App: im Code deutsch, englisch in `sprache.js`, Abfragen von iOS in `sprachen/`.
 Texte der Android-App: englisch in `res/values/strings.xml`, deutsch in `res/values-de/strings.xml`.
