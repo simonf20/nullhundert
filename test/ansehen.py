@@ -96,15 +96,14 @@ def hoch(): [S('input swipe 540 700 540 2000 200') for _ in range(4)]; time.slee
 def runter(): S('input swipe 540 1900 540 600 500'); time.sleep(1.5)
 try:
     def wahl(t):
-        tap('Einstellungen',last=True)
-        for _ in range(4): S('input swipe 540 700 540 2000 200')
-        tap(t,scroll=8); time.sleep(6)
+        S(f'am force-stop {A}'); x=S(f'run-as {A} cat shared_prefs/runs.xml'); x=re.sub(r'\s*<string name="signal">\w+</string>','',x).replace('</map>',f'<string name="signal">{t}</string></map>')
+        S(f'run-as {A} sh -c "cat > shared_prefs/runs.xml"',x.encode()); S(f'am start -W -n {A}/.MainActivity'); time.sleep(4)
     P=S(f'run-as {A} cat shared_prefs/runs.xml'); 
     pic('00_messen'); k=0
-    for t in ['Punkt','Wachsender Rand','Pulsierende Linie','Tempolinie','Leuchtrand','Lauflicht']:
+    for t in ['DOT','GROW','LINE','SPEED','GLOW','SWEEP']:
         wahl(t); demo('Aus dem Stand',4); 
-        for _ in range(7 if t in('Punkt','Wachsender Rand') else 4): pic(f'{10+k}'); k+=1; time.sleep(.9)
-        if t in('Punkt','Tempolinie'): tap('Live',last=True); pic(f'{10+k}'); k+=1; tap('Läufe',last=True); pic(f'{10+k}'); k+=1
+        for _ in range(7 if t in('DOT','GROW') else 4): pic(f'{10+k}'); k+=1; time.sleep(.9)
+        if t in('DOT','SPEED'): tap('Live',last=True); pic(f'{10+k}'); k+=1; tap('Läufe',last=True); pic(f'{10+k}'); k+=1
         time.sleep(14)
     tap('Einstellungen',last=True); pic('70_einst'); tap('Läufe',last=True); runter(); pic('71_laeufe'); S('cmd uimode night yes'); time.sleep(3); demo('Aus dem Stand',9); pic('80'); time.sleep(3); pic('81'); tap('Live',last=True); pic('82')
 except Exception: traceback.print_exc(); pic('99_fehler'); print([x[:2] for x in nodes()][:40])
