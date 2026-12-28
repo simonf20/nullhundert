@@ -227,7 +227,6 @@
     <string name="signal_sweep">Running light</string>
     <string name="signal_speed">Speed line</string>
     <string name="signal_glow">Glowing edge</string>
-    <string name="time">Time</string>
     <string name="g_force">g-force</string>
     <string name="way">Distance</string>
     <string name="moment">Point in time</string>
@@ -462,4 +461,6 @@
     <string name="launch_high">High</string>
     <string name="launch_hint">Low starts the run only with firm throttle. The time still counts from the first movement.</string>
     <string name="g_circle">G circle</string>
+    <string name="mark_set">Difference from here</string>
+    <string name="mark_remove">Remove mark</string>
 </resources>

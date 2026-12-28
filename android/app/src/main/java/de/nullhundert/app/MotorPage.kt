@@ -198,7 +198,10 @@ private fun DrawScope.plot(info: EngineInfo, other: EngineInfo?, colors: List<Co
         write(number(mark), side - 6 * density, at + 4 * density, colors[0].toArgb(), Paint.Align.RIGHT)
     }
     for (mark in scales[1].marks) write(number(mark), size.width - side + 6 * density, y(mark, scales[1]) + 4 * density, colors[1].toArgb(), Paint.Align.LEFT)
-    for (rpm in from..to step if (to - from > 6000) 2000 else 1000) write("$rpm", x(rpm), size.height - 6 * density, palette.soft, Paint.Align.CENTER)
+    for (rpm in from..to step if (to - from > 6000) 2000 else 1000) {
+        drawLine(Color(palette.line), Offset(x(rpm), 14 * density), Offset(x(rpm), bottom), density)
+        write("$rpm", x(rpm), size.height - 6 * density, palette.soft, Paint.Align.CENTER)
+    }
     fun line(rows: List<RpmPoint>, i: Int, dashed: Boolean) {
         val path = Path()
         rows.forEachIndexed { n, p -> if (n == 0) path.moveTo(x(p.rpm), y(p.value, scales[i])) else path.lineTo(x(p.rpm), y(p.value, scales[i])) }
@@ -280,7 +283,7 @@ private fun Health(checks: List<Check>) {
             }
         }
         if (fine.isNotEmpty()) {
-            TextButton({ open = !open }, Modifier.padding(top = 4.dp)) {
+            TextButton({ open = !open }, contentPadding = PaddingValues(0.dp)) {
                 Text(if (open) stringResource(R.string.show_less) else if (fine.size == 1) stringResource(R.string.fine_one) else stringResource(R.string.fine_more, fine.size))
             }
         }

@@ -225,7 +225,6 @@
     <string name="signal_sweep">Lauflicht</string>
     <string name="signal_speed">Tempolinie</string>
     <string name="signal_glow">Leuchtrand</string>
-    <string name="time">Zeit</string>
     <string name="g_force">g-Kraft</string>
     <string name="way">Strecke</string>
     <string name="moment">Zeitpunkt</string>
@@ -460,4 +459,6 @@
     <string name="launch_high">Hoch</string>
     <string name="launch_hint">Niedrig startet die Messung erst bei kräftigem Gas. Die Zeit zählt trotzdem ab dem ersten Anrollen.</string>
     <string name="g_circle">G-Kreis</string>
+    <string name="mark_set">Differenz ab hier</string>
+    <string name="mark_remove">Marke entfernen</string>
 </resources>

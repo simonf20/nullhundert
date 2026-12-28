@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -32,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -120,6 +122,10 @@ class Scale(values: List<Double>, low: Double, high: Double) {
 private fun signed(value: Double, digits: Int) =
     Garage.decimal(if (abs(value) < 0.5 * 10.0.pow(-digits)) 0.0 else value, digits).replace('-', '−')
 
+/** Unterschied zur Differenzmarke, immer mit Vorzeichen. */
+private fun change(value: Double, digits: Int) =
+    if (abs(value) < 0.5 * 10.0.pow(-digits)) "±" + Garage.decimal(0.0, digits) else (if (value > 0) "+" else "") + signed(value, digits)
+
 /** Kurze Zeiten in Sekunden, lange als Minuten:Sekunden. */
 private fun timeText(seconds: Double, long: Boolean, digits: Int): String {
     if (!long) return signed(seconds, digits)
@@ -163,6 +169,8 @@ fun Charts(
     val dark = isSystemInDarkTheme()
     var handle by remember(data) { mutableFloatStateOf(start.coerceIn(0f, count - 1f)) }
     val marker = handle.roundToInt().coerceIn(0, count - 1)
+    var marked by rememberSaveable(count) { mutableStateOf<Int?>(null) } // Differenzmarke
+    val mark = marked
     var mixed by rememberSaveable(picked) { mutableStateOf(picked) }
     val series = remember(data, dark, ghost, Units.mph) {
         Kind.all(data).filter { !it.basic || it.key in basic }.map { it to Series(it.values, if (dark) it.dark else it.light, it, if (it.key == Kind.SPEED) ghost else emptyList()) }
@@ -171,23 +179,39 @@ fun Charts(
     val time = timeText((marker - zero) * data.step, long, 1)
     val colors = MaterialTheme.colorScheme
 
-    Column(Modifier.padding(top = 14.dp)) {
+    Column(Modifier.padding(top = 10.dp)) {
+        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+            Row {
+                Text(time, Modifier.alignByBaseline(), fontWeight = FontWeight.Bold, maxLines = 1, style = MaterialTheme.typography.headlineMedium.digits())
+                if (!long) Text(" s", Modifier.alignByBaseline(), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
+            }
+            Text(
+                when {
+                    mark == null -> ""
+                    long -> (if (marker < mark) "−" else "+") + timeText(abs(marker - mark) * data.step, true, 1)
+                    else -> change((marker - mark) * data.step, 1) + " s"
+                },
+                Modifier.weight(1f), colors.primary, maxLines = 1, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium.digits()
+            )
+            FilledTonalButton({ marked = if (mark == null) marker else null }) {
+                Text(stringResource(if (mark == null) R.string.mark_set else R.string.mark_remove))
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Cell(stringResource(R.string.time), time, if (long) "" else "s", colors.onSurfaceVariant, Modifier.weight(0.85f))
-            for ((kind, one) in series.filter { it.first.basic }) ValueCell(kind, one, marker)
+            for ((kind, one) in series.filter { it.first.basic }) ValueCell(kind, one, marker, mark)
         }
         val extras = series.filter { !it.first.basic }
         val wide = if (extras.size == 4) 4 else 3
         for (row in extras.chunked(wide)) {
             Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for ((kind, one) in row) ValueCell(kind, one, marker)
+                for ((kind, one) in row) ValueCell(kind, one, marker, mark)
                 if (row.size < wide && extras.size > wide) Spacer(Modifier.weight((wide - row.size).toFloat()))
             }
         }
         val palette = cardPalette()
         // Sind die gewählten Größen nicht dabei, etwa bei einem anderen Lauf, steht das Tempo da
         val shown = series.filter { it.first.key in mixed }.ifEmpty { series.take(1) }.map { it.second }
-        Canvas(Modifier.fillMaxWidth().padding(top = 10.dp).height(210.dp)) { plot(shown, zero, data.step, marker, palette) }
+        Canvas(Modifier.fillMaxWidth().padding(top = 10.dp).height(210.dp)) { plot(shown, zero, data.step, marker, mark, palette, colors.primary) }
         val label = stringResource(R.string.moment)
         Slider(
             handle, { handle = it },
@@ -225,13 +249,14 @@ fun Charts(
 }
 
 @Composable
-private fun RowScope.ValueCell(kind: Kind, one: Series, marker: Int) = Cell(
+private fun RowScope.ValueCell(kind: Kind, one: Series, marker: Int, mark: Int?) = Cell(
     stringResource(kind.title), signed(one.values[marker], kind.digits), kind.unit, one.color,
-    Modifier.weight(if (kind.key == Kind.SPEED || kind.key == ObdValue.RPM.key) 1.35f else 1f)
+    Modifier.weight(if (kind.key == Kind.SPEED || kind.key == ObdValue.RPM.key) 1.35f else 1f),
+    mark?.let { change(one.values[marker] - one.values[it], kind.digits) }
 )
 
 @Composable
-private fun Cell(label: String, value: String, unit: String, color: Color, modifier: Modifier) = Column(modifier) {
+private fun Cell(label: String, value: String, unit: String, color: Color, modifier: Modifier, difference: String?) = Column(modifier) {
     Text(label, color = color, maxLines = 1, style = MaterialTheme.typography.labelMedium)
     Row {
         Text(
@@ -243,12 +268,13 @@ private fun Cell(label: String, value: String, unit: String, color: Color, modif
             style = MaterialTheme.typography.labelSmall
         )
     }
+    if (difference != null) Text(difference, color = MaterialTheme.colorScheme.primary, maxLines = 1, style = MaterialTheme.typography.labelLarge.digits())
 }
 
 private val EVERY = listOf(0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 30.0, 60.0, 120.0, 300.0, 600.0, 1200.0, 1800.0)
 
-/** Die erste Größe steht an der linken Achse, die zweite an der rechten. */
-private fun DrawScope.plot(series: List<Series>, zero: Float, step: Double, marker: Int, palette: Palette) {
+/** Die erste Größe steht an der linken Achse, die zweite an der rechten. mark ist die Stelle der Differenzmarke. */
+private fun DrawScope.plot(series: List<Series>, zero: Float, step: Double, marker: Int, mark: Int?, palette: Palette, accent: Color) {
     val count = series.firstOrNull()?.values?.size ?: return
     val left = LEFT * density
     val right = size.width - RIGHT * density
@@ -265,14 +291,17 @@ private fun DrawScope.plot(series: List<Series>, zero: Float, step: Double, mark
     }
 
     val grid = Color(palette.line)
+    val at = x(marker.toFloat())
+    val from = mark?.let { x(it.toFloat()) }
+    if (from != null) drawRect(accent.copy(alpha = 0.12f), Offset(min(from, at), top), Size(abs(at - from), bottom - top))
     series.take(2).forEachIndexed { side, one ->
-        for (mark in one.scale.marks) {
-            val at = y(one, mark)
-            if (side == 0) drawLine(grid, Offset(left, at), Offset(right, at), density)
+        for (value in one.scale.marks) {
+            val level = y(one, value)
+            if (side == 0) drawLine(grid, Offset(left, level), Offset(right, level), density)
             val color = if (series.size > 1) one.color.toArgb() else palette.soft
-            val text = signed(mark, one.scale.digits)
-            if (side == 0) write(text, left - 6 * density, at + 4 * density, color, Paint.Align.RIGHT)
-            else write(text, right + 6 * density, at + 4 * density, color, Paint.Align.LEFT)
+            val text = signed(value, one.scale.digits)
+            if (side == 0) write(text, left - 6 * density, level + 4 * density, color, Paint.Align.RIGHT)
+            else write(text, right + 6 * density, level + 4 * density, color, Paint.Align.LEFT)
         }
     }
     val seconds = (count - 1) * step
@@ -280,7 +309,9 @@ private fun DrawScope.plot(series: List<Series>, zero: Float, step: Double, mark
     var tick = ceil(-zero * step / every) * every
     while (tick <= seconds - zero * step + 1e-6) {
         val text = timeText(tick, seconds > LONG, if (every < 1) 1 else 0)
-        write(text, x((tick / step + zero).toFloat()), size.height - 4 * density, palette.soft, Paint.Align.CENTER)
+        val place = x((tick / step + zero).toFloat())
+        drawLine(grid, Offset(place, top), Offset(place, bottom), density)
+        write(text, place, size.height - 4 * density, palette.soft, Paint.Align.CENTER)
         tick += every
     }
 
@@ -300,7 +331,10 @@ private fun DrawScope.plot(series: List<Series>, zero: Float, step: Double, mark
         one.values.forEachIndexed { i, v -> if (i == 0) path.moveTo(x(0f), y(one, v)) else path.lineTo(x(i.toFloat()), y(one, v)) }
         drawPath(path, one.color, style = Stroke(3 * density, cap = StrokeCap.Round, join = StrokeJoin.Round))
     }
-    val at = x(marker.toFloat())
+    if (mark != null && from != null) {
+        drawLine(accent, Offset(from, top), Offset(from, bottom), 2 * density, pathEffect = PathEffect.dashPathEffect(floatArrayOf(5 * density, 4 * density)))
+        for (one in series) drawCircle(accent, 4 * density, Offset(from, y(one, one.values[mark])))
+    }
     drawLine(Color(palette.ink), Offset(at, top), Offset(at, bottom), 1.5f * density)
     for (one in series) {
         val center = Offset(at, y(one, one.values[marker]))

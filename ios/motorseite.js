@@ -50,6 +50,7 @@ function PowerPlot({ info, other }) {
     <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height: HEIGHT }} accessible accessibilityLabel={t('Leistung und Drehmoment über der Drehzahl')}>
       {width > 0 && (
         <Svg width={width} height={HEIGHT}>
+          {ticks.map((r) => <Line key={r} x1={x(r)} x2={x(r)} y1={14} y2={HEIGHT - 26} stroke={C.line} strokeWidth={1} />)}
           {left.marks.map((m) => <Line key={m} x1={SIDE} x2={width - SIDE} y1={y(m, left)} y2={y(m, left)} stroke={C.line} strokeWidth={1} />)}
           {left.marks.map((m) => <SvgText key={m} x={SIDE - 6} y={y(m, left) + 4} fill={color('torque')} fontSize={12} textAnchor="end">{sign(m, 0)}</SvgText>)}
           {right.marks.map((m) => <SvgText key={m} x={width - SIDE + 6} y={y(m, right) + 4} fill={color('power')} fontSize={12}>{sign(m, 0)}</SvgText>)}
