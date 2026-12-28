@@ -439,8 +439,9 @@ class MeasureService : MediaBrowserService() {
             }
         } else if (snapshot != null) {
             title = "${Units.shown(snapshot.kmh)} ${Units.name}"
-            // Im Stand zählt der Hinweis, in Fahrt die G-Kräfte
-            detail = phase.title(this) + " · " + if (snapshot.aligned && snapshot.kmh > 3 && !Runs.poorGps) {
+            // Im Stand zählt der Hinweis, in Fahrt die G-Kräfte. „Anhalten“ wäre dann eine falsche Anweisung.
+            val driving = snapshot.kmh > 3
+            detail = (if (phase.canGo || !driving) phase.title(this) + " · " else "") + if (snapshot.aligned && driving && !Runs.poorGps) {
                 getString(R.string.car_live_detail, LivePainter.g(snapshot.forward), LivePainter.g(snapshot.right))
             } else {
                 phase.detail(this)
