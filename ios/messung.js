@@ -211,6 +211,7 @@ export class Measurer {
     const spread = Math.sqrt(blocks.reduce((a, b) => a + dot(sub(b, m), sub(b, m)), 0) / blocks.length);
     if (spread < 0.2) {
       this.gravity = m;
+      this.stillSince = now - 1.5;
       this.overSince = null;
       this.rise.reset();
       this.fall.reset();
@@ -237,9 +238,9 @@ export class Measurer {
       return;
     }
     this.overSince = null;
-    // Im Stand die Ruhelage langsam nachführen, etwa wenn sich das Auto setzt
+    // Im Stand die Ruhelage langsam nachführen, etwa wenn sich das Auto setzt. Das Bremsen davor darf nicht einfließen.
     if (++this.count % 50 === 0 && strength < 0.15) {
-      const older = this.samples.filter((q) => q.t < now - 0.5 && q.t >= now - STANDING_HISTORY);
+      const older = this.samples.filter((q) => q.t < now - 0.5 && q.t >= Math.max(this.stillSince, now - STANDING_HISTORY));
       if (older.length) this.gravity = mean(older);
     }
   }
