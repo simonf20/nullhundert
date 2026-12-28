@@ -12,7 +12,8 @@ import { dropPhoto, keepPhoto } from './bilder';
 import { setUnit, shown, unitName } from './einheit';
 import { COLORS, activeCar, carName, ownerOf, readForm, readLoad, runsOf, stamp, toForm, toLoadForm } from './garage';
 import { CarForm, CarPicker, LoadForm, pickerTitle, startPicker } from './garageseiten';
-import { removeRaw, saveRaw, shareRun } from './export';
+import { removeRaw, saveRaw, shareDrive, shareRun } from './export';
+import { DriveRecorder, dropPoints, driveCsv, loadPoints } from './fahrt';
 import {
   MAX_ACCURACY, bestRun, comparison, counted, date, headline, headlineText, headlineUnit, headlineValue, parseSplit, peaks, sortSplits, spoken, summary, thin,
 } from './laeufe';
@@ -23,7 +24,10 @@ import { TrackMap } from './karte';
 import { LiveTracker } from './live';
 import { DEFAULT_SPLITS, Measurer, makeSplit } from './messung';
 import { Rahmen, choose } from './rahmen';
-import { MeasurePage, NewSplit, RunDetails, RunsPage, SettingsPage, SpeedPage, readSplit } from './seiten';
+import {
+  DriveDetails, MeasurePage, NewSplit, RunDetails, RunsPage, SettingsPage, SpeedPage, driveTitle, readSplit,
+} from './seiten';
+import { PREVIEW } from './signal';
 import { Stopwatch } from './stoppuhr';
 import { announce, cleanUp, startSensors } from './sensoren';
 import { setLanguage, t } from './sprache';
@@ -35,6 +39,9 @@ const carplay = requireOptionalNativeModule('ExpoWidgets') ? require('./carplay'
 
 const MAX_RUNS = 50;
 const MAX_DEMOS = 10;
+const MAX_DRIVES = 40;
+const MAX_DEMO_DRIVES = 3;
+const SAVE_DRIVE = 60000; // So oft wird die laufende Fahrt gesichert, falls die App beendet wird
 const SHOW_RESULT = 10000; // So lange steht ein fertiger Lauf mindestens groß da
 const WEATHER_PAUSE = 5 * 60000; // Abstand zwischen zwei Versuchen
 const WEATHER_DAYS = 3 * 86400000;
@@ -65,10 +72,10 @@ function phaseTexts(phase, main, accuracy) {
 const freshLoad = (last) => (last && Date.now() - last.time < LOAD_FRESH ? last.load : undefined);
 
 /** Demos verdrängen keine echten Läufe. */
-function keep(runs) {
+function keep(list, most = MAX_RUNS, mostDemos = MAX_DEMOS) {
   let real = 0;
   let demos = 0;
-  return runs.filter((r) => (r.demo ? ++demos <= MAX_DEMOS : ++real <= MAX_RUNS));
+  return list.filter((r) => (r.demo ? ++demos <= mostDemos : ++real <= most));
 }
 
 function Main() {
@@ -79,7 +86,8 @@ function Main() {
   const [runs, setRuns] = useState([]);
   const [opened, setOpened] = useState(null); // Lauf, dessen Einzelheiten offen sind
   const [draft, setDraft] = useState(null); // Eingaben für einen eigenen Abschnitt
-  const [map, setMap] = useState(false); // Karte des offenen Laufs groß
+  const [map, setMap] = useState(null); // Weg, der gerade groß auf der Karte steht
+  const [openedDrive, setOpenedDrive] = useState(null);
   const [picker, setPicker] = useState(null); // Auswahl aus der Autoliste
   const [form, setForm] = useState(null); // Eingaben für ein Auto
   const [loadForm, setLoadForm] = useState(null); // Beladung eines Laufs, mit dessen time
@@ -88,13 +96,16 @@ function Main() {
   const [demoMax, setDemoMax] = useState(NO_MAX); // Höchstwerte der laufenden Demo, die echten bleiben unberührt
   const [finished, setFinished] = useState(null); // Lauf, der gerade fertig wurde und groß in der Hauptkarte steht
   const [timing, setTiming] = useState(false); // Die Uhr läuft, auch bei Zeiten aus der Fahrt
+  const [preview, setPreview] = useState(0); // Zeitpunkt, seit dem eine Messanzeige zur Probe läuft
   const [snapshot, setSnapshot] = useState(null); // Live-Werte für das Auto
   const [settings, setSettings] = useState({
     splits: DEFAULT_SPLITS, main: makeSplit(0, 100), voice: true, idleMinutes: 10, carLive: false, language: 'auto', unit: 'kmh', rollout: false,
     cars: [], car: null, // Garage und Nummer des ausgewählten Autos, null = Gast
     guest: null, // seit wann der aktuelle Gast fährt
     lastLoad: null, // { load, time }
+    signal: 'dot', // Anzeige auf jeder Seite, solange gemessen wird
     maxima: {}, // Höchstwerte je Profil
+    drives: [], // Eckdaten der Fahrten, neueste zuerst
   });
   const locales = useLocales();
   // Vor allen Texten dieses Durchlaufs
@@ -173,6 +184,23 @@ function Main() {
     saveMax((max) => raise(max, before, fix));
   };
 
+  const recorder = useRef(null); // Aufzeichnung der ganzen Fahrt
+  const savedDrive = useRef(0);
+  function saveDrive() {
+    const info = recorder.current?.summary();
+    savedDrive.current = Date.now();
+    if (!info) return;
+    recorder.current.save().catch((e) => console.warn('Fahrt nicht gespeichert', e));
+    const { settings: cfg } = now.current;
+    const drive = { ...info, demo: demo.current, car: stamp(activeCar(cfg)), guest: cfg.guest ?? undefined };
+    setSettings((s) => {
+      const all = [drive, ...s.drives.filter((d) => d.time !== drive.time)];
+      const drives = keep(all, MAX_DRIVES, MAX_DEMO_DRIVES);
+      all.filter((d) => !drives.includes(d)).forEach((d) => dropPoints(d.time));
+      return { ...s, drives };
+    });
+  }
+
   const target = useMemo(() => {
     let count = 0;
     return {
@@ -191,10 +219,15 @@ function Main() {
         if (++count % 1000 === 0) checkIdle();
         if (count % 100 === 0 && !tracker.current().gps) setAccuracy(null);
       },
-      onAir: (air) => measurer.onAir(air),
+      onAir(air) {
+        measurer.onAir(air);
+        recorder.current?.onAir(air);
+      },
       onFix(fix) {
         tracker.onFix(fix);
         watchMax(fix);
+        recorder.current?.onFix(fix);
+        if (Date.now() - savedDrive.current > SAVE_DRIVE) saveDrive();
         const meters = fix.accuracy === undefined ? null : Math.max(1, Math.round(fix.accuracy));
         // War es im Lauf einmal zu ungenau, bleibt der Hinweis bis zum Ende stehen
         setAccuracy((old) => (measurer.phase === 'RUNNING' && old > MAX_ACCURACY ? Math.max(old, meters) : meters));
@@ -236,7 +269,9 @@ function Main() {
           car: saved.car ?? s.car,
           guest: saved.guest ?? s.guest,
           lastLoad: saved.lastLoad ?? s.lastLoad,
+          signal: saved.signal ?? s.signal,
           maxima: saved.maxima ?? s.maxima,
+          drives: Array.isArray(saved.drives) ? saved.drives : s.drives,
         }));
       } catch {
         // Unlesbare Daten: mit Grundeinstellungen weitermachen
@@ -280,6 +315,12 @@ function Main() {
   const texts = phaseTexts(timing ? 'RUNNING' : phase, main, accuracy);
   const running = phase === 'RUNNING' || timing;
   const off = phase === 'OFF';
+
+  useEffect(() => {
+    if (!preview) return undefined;
+    const id = setTimeout(() => setPreview(0), PREVIEW);
+    return () => clearTimeout(id);
+  }, [preview]);
 
   // Ein fertiger Lauf bleibt groß stehen, bis die App für den nächsten bereit ist
   useEffect(() => {
@@ -335,6 +376,8 @@ function Main() {
   function stop() {
     release.current?.();
     release.current = null;
+    saveDrive();
+    recorder.current = null;
     demo.current = false;
     lastFix.current = null;
     measurer.stop();
@@ -358,6 +401,8 @@ function Main() {
     setTiming(false);
     setFinished(null);
     measurer.begin();
+    recorder.current = new DriveRecorder();
+    savedDrive.current = Date.now();
     const { main: goal, lastLoad } = settings;
     const load = freshLoad(lastLoad);
     release.current = kind ? startDemo(kind, { main: goal, car: activeCar(settings), load }, target, stop) : startSensors(target, () => {
@@ -421,6 +466,20 @@ function Main() {
           setResult((r) => (r?.time === run.time ? null : r));
           setFinished((r) => (r?.time === run.time ? null : r));
           setRuns((all) => all.filter((r) => r.time !== run.time));
+        },
+      },
+    ]);
+  }
+
+  function confirmDeleteDrive(drive) {
+    Alert.alert(t('Diese Fahrt löschen?'), t('Die Läufe darin bleiben erhalten.'), [
+      { text: t('Abbrechen'), style: 'cancel' },
+      {
+        text: t('Löschen'), style: 'destructive',
+        onPress: () => {
+          setOpenedDrive(null);
+          dropPoints(drive.time);
+          setSettings((s) => ({ ...s, drives: s.drives.filter((d) => d.time !== drive.time) }));
         },
       },
     ]);
@@ -501,7 +560,7 @@ function Main() {
   ]);
 
   const open = (run) => {
-    setMap(false);
+    setMap(null);
     setOpened(run.time);
   };
   const chosen = activeCar(settings);
@@ -534,13 +593,18 @@ function Main() {
       ),
     },
     { key: 'speed', title: t('Live'), profile, content: <SpeedPage tracker={tracker} demo={!off && demo.current} max={!off && demo.current ? demoMax : maxOf(settings, runs)} onReset={resetMax} /> },
-    { key: 'runs', title: t('Läufe'), profile, content: <RunsPage runs={runs} cfg={settings} onOpen={open} onDelete={confirmDelete} /> },
+    { key: 'runs', title: t('Läufe'), profile, content: <RunsPage runs={runs} cfg={settings} onOpen={open} onDelete={confirmDelete}
+        drives={settings.drives.filter((d) => d.time !== recorder.current?.time)} onOpenDrive={(d) => setOpenedDrive(d.time)} onDeleteDrive={confirmDeleteDrive} /> },
     {
       key: 'settings',
       title: t('Einstellungen'),
       content: (
         <SettingsPage
           cfg={settings} onChange={change} off={off} onNew={() => setDraft({ from: '', to: '', error: false })}
+          onSignal={(kind) => {
+            change({ signal: kind });
+            setPreview(Date.now());
+          }}
           garage={{
             onEdit: (car) => setForm(toForm(car)),
             onDelete: deleteCar,
@@ -557,8 +621,26 @@ function Main() {
     },
   ];
 
+  const signal = off && !preview ? null : {
+    kind: settings.signal, live, max: (demo.current ? demoMax : maxOf(settings, runs)).speed, preview: off,
+  };
   const run = runs.find((r) => r.time === opened);
   const sheets = [];
+  const drive = settings.drives.find((d) => d.time === openedDrive);
+  if (drive) {
+    sheets.push({
+      key: 'drive',
+      title: driveTitle(drive),
+      onClose: () => setOpenedDrive(null),
+      action: {
+        symbol: 'square.and.arrow.up',
+        label: t('Als CSV teilen'),
+        onPress: () => loadPoints(drive.time).then((points) => shareDrive(drive, driveCsv(points)))
+          .catch((e) => Alert.alert(t('Teilen nicht möglich'), String(e?.message ?? e))),
+      },
+      content: <DriveDetails drive={drive} runs={runs} cfg={settings} onMap={setMap} onOpen={open} onDelete={confirmDeleteDrive} />,
+    });
+  }
   if (run) {
     sheets.push({
       key: 'run',
@@ -569,12 +651,12 @@ function Main() {
         label: t('Als CSV teilen'),
         onPress: () => shareRun(run).catch((e) => Alert.alert(t('Teilen nicht möglich'), String(e?.message ?? e))),
       },
-      content: <RunDetails run={run} runs={runs} cfg={settings} onDelete={confirmDelete} onCar={chooseCarFor} onMap={() => setMap(true)}
+      content: <RunDetails run={run} runs={runs} cfg={settings} onDelete={confirmDelete} onCar={chooseCarFor} onMap={setMap}
           onLoad={(r) => setLoadForm({ ...toLoadForm(r.load ?? settings.lastLoad?.load), time: r.time, measured: r.weather ? r.weather.temperature : null })} />,
     });
   }
-  if (run?.track && map) {
-    sheets.push({ key: 'map', title: t('Karte'), onClose: () => setMap(false), content: <TrackMap track={run.track} interactive /> });
+  if (map && (run || drive)) {
+    sheets.push({ key: 'map', title: t('Karte'), onClose: () => setMap(null), content: <TrackMap track={map} interactive /> });
   }
   if (run && loadForm) {
     sheets.push({
@@ -626,7 +708,7 @@ function Main() {
   return (
     <View style={{ flex: 1, backgroundColor: C.ground }}>
       <StatusBar barStyle="default" />
-      <Rahmen pages={pages} sheets={sheets} active={!off} colors={C} onReady={jump} onSelect={setTab} />
+      <Rahmen pages={pages} sheets={sheets} signal={signal} colors={C} onReady={jump} onSelect={setTab} />
     </View>
   );
 }

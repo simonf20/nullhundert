@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { Alert, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Icon, LinkRow, PageTitle, useTheme } from './anzeige';
+import { Dot, SignalFrame, SignalLine } from './signal';
 import { t } from './sprache';
 
 export const choose = (title, options) => Alert.alert(title, '', options.map(({ title: text, onPress }) => ({ text, onPress })));
@@ -15,7 +16,7 @@ function Button({ label, onPress }) {
   );
 }
 
-export function Rahmen({ pages, sheets, active, colors, onReady, onSelect }) {
+export function Rahmen({ pages, sheets, signal, colors, onReady, onSelect }) {
   const { s } = useTheme();
   const [tab, show] = useState(pages[0].key);
   const setTab = (key) => {
@@ -29,14 +30,18 @@ export function Rahmen({ pages, sheets, active, colors, onReady, onSelect }) {
   return (
     <View style={{ flex: 1, backgroundColor: colors.ground }}>
       <View style={styles.head}>
-        <PageTitle title={page.title} active={active} profile={profile} onPress={() => setChoosing(!choosing)} />
+        <PageTitle title={page.title} profile={profile} onPress={() => setChoosing(!choosing)}>{signal?.kind === 'dot' && <Dot />}</PageTitle>
         {menu && (
           <Button
             label={menu.label}
             onPress={() => menu.items[(menu.items.findIndex((x) => x.selected) + 1) % menu.items.length].onPress()} />
         )}
       </View>
-      <View style={{ flex: 1 }}>{page.content}</View>
+      <View style={{ flex: 1 }}>
+        {page.content}
+        <SignalLine signal={signal} />
+      </View>
+      <SignalFrame signal={signal} />
       {choosing && profile && (
         <View style={[s.list, styles.choice, { borderColor: colors.line }]}>
           {profile.options.map((o, i) => (

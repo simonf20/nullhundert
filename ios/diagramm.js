@@ -15,6 +15,7 @@ const RIGHT = 36;
 const TOP = 10;
 const BOTTOM = 24;
 const HEIGHT = 210;
+const LONG = 120; // s, ab hier stehen Minuten an der Achse
 
 const KINDS = {
   speed: { name: 'Tempo', unit: () => unitName(), digits: 0, color: ['#0060DF', '#4C9BFF'], least: [0, 50] },
@@ -38,8 +39,15 @@ function scaleOf(values, [low, high]) {
 
 const sign = (v, digits) => decimal(Math.abs(v) < 0.5 * 10 ** -digits ? 0 : v, digits).replace('-', '−');
 
-/** series = [{ key, values, ghost, dots }]. Die erste Größe steht an der linken Achse, die zweite an der rechten. */
-function Plot({ series, width, zero, marker }) {
+/** Kurze Zeiten in Sekunden, lange als Minuten:Sekunden. */
+function timeText(seconds, long, digits) {
+  if (!long) return sign(seconds, digits);
+  const whole = Math.round(seconds);
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
+}
+
+/** series = [{ key, values, ghost }]. Die erste Größe steht an der linken Achse, die zweite an der rechten. */
+function Plot({ series, width, zero, step, marker }) {
   const { C, dark } = useTheme();
   const count = series[0]?.values.length ?? 0;
   const x = (i) => LEFT + ((width - LEFT - RIGHT) * i) / Math.max(1, count - 1);
@@ -49,10 +57,10 @@ function Plot({ series, width, zero, marker }) {
     return { ...s, scale, color: KINDS[s.key].color[dark ? 1 : 0], y: (v) => bottom - ((bottom - TOP) * (v - scale.min)) / (scale.max - scale.min) };
   });
   const [first, second] = drawn;
-  const seconds = (count - 1) * CURVE_STEP;
-  const every = [0.5, 1, 2, 5, 10, 20].find((s) => seconds / s <= 6) ?? 20;
+  const seconds = (count - 1) * step;
+  const every = [0.5, 1, 2, 5, 10, 20, 30, 60, 120, 300, 600, 1200, 1800].find((s) => seconds / s <= 6) ?? 3600;
   const ticks = [];
-  for (let s = Math.ceil((-zero * CURVE_STEP) / every) * every; s <= seconds - zero * CURVE_STEP + 1e-6; s += every) ticks.push(s);
+  for (let s = Math.ceil((-zero * step) / every) * every; s <= seconds - zero * step + 1e-6; s += every) ticks.push(s);
   return (
     <Svg width={width} height={HEIGHT}>
       {first?.scale.marks.map((m) => (
@@ -65,7 +73,7 @@ function Plot({ series, width, zero, marker }) {
         <SvgText key={m} x={width - RIGHT + 6} y={second.y(m) + 4} fill={second.color} fontSize={12}>{sign(m, second.scale.digits)}</SvgText>
       ))}
       {ticks.map((s) => (
-        <SvgText key={s} x={x(s / CURVE_STEP + zero)} y={HEIGHT - 4} fill={C.soft} fontSize={12} textAnchor="middle">{sign(s, every < 1 ? 1 : 0)}</SvgText>
+        <SvgText key={s} x={x(s / step + zero)} y={HEIGHT - 4} fill={C.soft} fontSize={12} textAnchor="middle">{timeText(s, seconds > LONG, every < 1 ? 1 : 0)}</SvgText>
       ))}
       {drawn.map(({ key, ghost, y, scale }) => ghost?.length > 1 && (
         <Polyline
@@ -85,23 +93,27 @@ function Plot({ series, width, zero, marker }) {
   );
 }
 
-export function Charts({ run, runs, cfg }) {
+/** Diagramme zu einem Lauf, ab dem Beginn des Hauptwerts gezählt, gestrichelt der bisher beste Lauf. */
+export function RunCharts({ run, runs, cfg }) {
+  const [zero, finish] = headlineSpan(run, cfg);
+  const data = useMemo(() => channels(run, zero), [run, zero]);
+  const { ghost, shift } = curveMarks(run, runs, cfg);
+  return <Charts data={data} step={CURVE_STEP} zero={zero} start={finish} ghost={ghost.map((v, i) => [i + shift, toUnit(v)])} />;
+}
+
+/** data = { speed in km/h, g, height, way } im Abstand step (Sekunden), height darf null sein. start ist die erste Stelle des Griffs. */
+export function Charts({ data: raw, step, zero = 0, start = 0, ghost }) {
   const { C, s, dark } = useTheme();
   const [width, setWidth] = useState(0);
   const [page, setPage] = useState(0);
   const [mixed, setMixed] = useState(['speed', 'g']);
-  const [zero, finish] = headlineSpan(run, cfg);
-  const count = run.curve.length;
-  const [marker, setMarker] = useState(() => Math.min(count - 1, Math.round(finish)));
+  const count = raw.speed.length;
+  const [marker, setMarker] = useState(() => Math.min(count - 1, Math.round(start)));
   const pager = useRef(null);
-
-  const data = useMemo(() => {
-    const all = channels(run, zero);
-    return { ...all, speed: all.speed.map(toUnit) };
-  }, [run, zero]);
+  const data = useMemo(() => ({ ...raw, speed: raw.speed.map(toUnit) }), [raw]);
   const kinds = Object.keys(KINDS).filter((key) => data[key]);
-  const { ghost, shift } = curveMarks(run, runs, cfg);
-  const single = (key) => ({ key, values: data[key], ghost: key === 'speed' ? ghost.map((v, i) => [i + shift, toUnit(v)]) : null });
+  const single = (key) => ({ key, values: data[key], ghost: key === 'speed' ? ghost : null });
+  const long = (count - 1) * step > LONG;
 
   // Der Griff sitzt genau unter dem Strich im Diagramm
   const place = useRef({});
@@ -129,7 +141,7 @@ export function Charts({ run, runs, cfg }) {
   }, []);
   const left = useRef(0);
   const knob = LEFT + ((width - LEFT - RIGHT) * marker) / Math.max(1, count - 1);
-  const time = (marker - zero) * CURVE_STEP;
+  const time = (marker - zero) * step;
   const nudge = (by) => setMarker((m) => Math.max(0, Math.min(count - 1, m + by)));
 
   const cell = (label, value, unit, color, share = 1) => (
@@ -144,7 +156,7 @@ export function Charts({ run, runs, cfg }) {
   return (
     <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ marginTop: 14 }}>
       <View style={styles.cells}>
-        {cell(t('Zeit'), sign(time, 1), 's', null, 0.85)}
+        {cell(t('Zeit'), timeText(time, long, 1), long ? '' : 's', null, 0.85)}
         {kinds.map((key) => cell(t(KINDS[key].name), sign(data[key][marker], KINDS[key].digits), KINDS[key].unit(), KINDS[key].color[dark ? 1 : 0], key === 'speed' ? 1.35 : 1))}
       </View>
       <View style={styles.head}>
@@ -166,13 +178,13 @@ export function Charts({ run, runs, cfg }) {
         <ScrollView
           ref={pager} horizontal pagingEnabled showsHorizontalScrollIndicator={false} scrollEventThrottle={32}
           onScroll={(e) => setPage(Math.max(0, Math.min(kinds.length, Math.round(e.nativeEvent.contentOffset.x / width))))}>
-          {kinds.map((key) => <Plot key={key} series={[single(key)]} width={width} zero={zero} marker={marker} />)}
-          <Plot series={kinds.filter((key) => mixed.includes(key)).map((key) => ({ key, values: data[key] }))} width={width} zero={zero} marker={marker} />
+          {kinds.map((key) => <Plot key={key} series={[single(key)]} width={width} step={step} zero={zero} marker={marker} />)}
+          <Plot series={kinds.filter((key) => mixed.includes(key)).map((key) => ({ key, values: data[key] }))} width={width} step={step} zero={zero} marker={marker} />
         </ScrollView>
       )}
       <View
         {...drag.panHandlers} style={styles.strip} accessible accessibilityRole="adjustable" accessibilityLabel={t('Zeitpunkt')}
-        accessibilityValue={{ text: `${sign(time, 1)} s` }} accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+        accessibilityValue={{ text: `${timeText(time, long, 1)} s` }} accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
         onAccessibilityAction={(e) => nudge(e.nativeEvent.actionName === 'increment' ? 5 : -5)}>
         <View pointerEvents="none" style={[styles.track, { backgroundColor: C.line }]} />
         <View pointerEvents="none" style={[styles.knob, { left: knob - 14, backgroundColor: C.button }]} />

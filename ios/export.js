@@ -19,6 +19,13 @@ export function removeRaw(run) {
   }
 }
 
+/** Teilt eine Fahrt mit genauem Weg. */
+export async function shareDrive(drive, csv) {
+  const target = new File(Paths.cache, fileName(drive).replace('nullhundert_', 'nullhundert_fahrt_'));
+  await target.write(csv);
+  await Sharing.shareAsync(target.uri, { mimeType: 'text/csv', UTI: 'public.comma-separated-values-text' });
+}
+
 export async function shareRun(run) {
   const raw = rawFile(run);
   const target = new File(Paths.cache, fileName(run));

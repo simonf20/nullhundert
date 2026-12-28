@@ -17,6 +17,7 @@
 
 ### iPhone 1.8.0
 
+- Solange die Messung an ist, zeichnet die App die ganze Fahrt auf: mit Karte, Diagrammen, Dauer, Höchstwerten und den Läufen darin. Fahrten stehen unter „Läufe“
 - Laufdetails mit Diagrammen für Tempo, g-Kraft, Höhe und Strecke zum Durchwischen, dazu eine freie Kombination. Ein Griff auf der Zeitachse zeigt alle Werte zu jedem Zeitpunkt
 - Gefahrene Strecke auf Apple Karten. Der genaue Ort bleibt auf dem iPhone
 - Zurückgelegte Strecke, Höhe über dem Meer, Dichtehöhe und Zeiten in 10er-Schritten
@@ -29,7 +30,7 @@
 - Jeder Lauf ist gültig oder ungültig. Ungültig sind Läufe mit eindeutig mehr als 1 % Gefälle (beim Bremsen Steigung), GPS schlechter als 15 m oder einer Lücke im GPS. Sie bleiben gespeichert, zählen aber nicht als Bestwert
 - Steigung aus Barometer und GPS zusammen, mit Unsicherheit, auch auf kurzen Strecken
 - Seite „Tempo“ heißt jetzt „Live“: Tempo im Tacho, der beim Höchsttempo des Profils voll ist, darunter die Höchstwerte
-- Ein roter Punkt neben dem Seitennamen pulsiert, solange die Messung an ist
+- Auf jeder Seite ist zu sehen, dass gemessen wird. Zum Ausprobieren stehen sechs Varianten in den Einstellungen
 - Profilbild auf allen Seiten außer den Einstellungen, und kleiner
 - „Alle Läufe“ lässt sich auf der Seite „Läufe“ immer wählen
 - Schalter in den Einstellungen stehen wieder mittig

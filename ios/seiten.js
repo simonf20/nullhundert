@@ -1,5 +1,5 @@
 // Inhalte der Seiten und der beiden Blätter. Titel und Leisten liefert rahmen.ios.js.
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View,
 } from 'react-native';
@@ -7,14 +7,16 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { Avatar, Chips, Curve, GlassButton, Icon, LinkRow, LiveView, StateCard, SpeedView, SwipeRow, tabular, useTheme } from './anzeige';
 import { activeCar, carName, carOf, current, runsOf, specText, toPs } from './garage';
 import { Garage } from './garageseiten';
-import { Charts } from './diagramm';
+import { Charts, RunCharts } from './diagramm';
 import { UNITS, fromUnit, shown, toUnit, unitName } from './einheit';
 import {
-  bestRun, bestValues, byDay, clock, comparison, counted, gap, headline, headlineSpan, headlineUnit, headlineValue, isBest, peaks, problem, sec, steps, timingFor, timings, usesRollout, withRollout,
+  bestRun, bestValues, byDay, clock, comparison, counted, date, gap, headline, headlineSpan, headlineUnit, headlineValue, isBest, peaks, problem, sec, steps, timingFor, timings, usesRollout, withRollout,
 } from './laeufe';
+import { driveChannels, loadPoints } from './fahrt';
 import { TrackMap } from './karte';
 import { estimate } from './leistung';
 import { makeSplit } from './messung';
+import { SIGNALS } from './signal';
 import { LANGUAGES, decimal, t as text } from './sprache';
 import { channels, densityAltitude } from './verlauf';
 
@@ -245,20 +247,120 @@ export function SpeedPage({ tracker, max, demo, onReset }) {
   );
 }
 
-export function RunsPage({ runs: all, cfg, onOpen, onDelete }) {
+const endOf = (entry) => entry.time + (entry.seconds ?? 0) * 1000;
+const distanceText = (meters) => (meters < 1000 ? `${Math.round(meters)} m` : `${decimal(toUnit(meters / 1000), 1)} ${unitName() === 'mph' ? 'mi' : 'km'}`);
+const span = (drive) => text('{x} Uhr', { x: [...new Set([clock(drive), clock({ time: endOf(drive) })])].join('–') });
+export const driveTitle = (drive) => date(drive);
+
+function DriveRow({ drive, first, cfg, avatar, onPress, onDelete }) {
+  const { C, s } = useTheme();
+  const car = carOf(drive, cfg);
+  return (
+    <SwipeRow label={text('Fahrt')} onDelete={onDelete}>
+      {(actions, press) => (
+        <Pressable
+          {...actions} accessibilityRole="button" onPress={press(onPress)}
+          style={({ pressed }) => [s.row, { minHeight: 60 }, !first && s.divider, pressed && { opacity: 0.5 }]}>
+          {avatar && <View accessible accessibilityLabel={car ? carName(car) : text('Gast')}><Avatar car={car} size={34} /></View>}
+          <View style={{ flex: 1 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Icon name="route" color={C.blue} size={18} />
+              <Text style={s.strong}>{text('Fahrt')}</Text>
+            </View>
+            <Text numberOfLines={1} style={[s.soft, { fontSize: 14 }]}>{span(drive)}{drive.demo ? `, ${text('Demo')}` : ''}</Text>
+          </View>
+          <Text style={s.number}>{distanceText(drive.meters)}</Text>
+        </Pressable>
+      )}
+    </SwipeRow>
+  );
+}
+
+const duration = (seconds) => {
+  const m = Math.floor(seconds / 60);
+  const pad = (n) => String(n).padStart(2, '0');
+  return m >= 60 ? `${Math.floor(m / 60)}:${pad(m % 60)} h` : `${m}:${pad(Math.floor(seconds % 60))} min`;
+};
+
+/** Blatt mit einer ganzen Fahrt. */
+export function DriveDetails({ drive, runs, cfg, onMap, onOpen, onDelete }) {
+  const { C, s } = useTheme();
+  const [points, setPoints] = useState(null);
+  useEffect(() => {
+    let closed = false;
+    loadPoints(drive.time).catch(() => []).then((list) => closed || setPoints(list));
+    return () => {
+      closed = true;
+    };
+  }, [drive.time]);
+  const data = useMemo(() => (points?.length > 1 ? driveChannels(points) : null), [points]);
+  const { max, seconds, meters, climb } = drive;
+  const inside = runs.filter((r) => !r.demo === !drive.demo && r.time >= drive.time && r.time <= endOf(drive) + 2000);
+  const row = (label, value, first) => (
+    <View key={label} style={[s.row, !first && s.divider]}>
+      <Text style={[s.text, { flex: 1 }]}>{label}</Text>
+      <Text style={[s.text, tabular]}>{value}</Text>
+    </View>
+  );
+  const [big, unit] = distanceText(meters).split(' ');
+  return (
+    <Page>
+      <View style={s.card}>
+        <Text style={s.strong}>{text('Fahrt')}, {span(drive)}</Text>
+        <Big value={big} unit={unit} />
+        {data && <Charts data={data} step={data.step} />}
+      </View>
+      {data && (
+        <Pressable accessibilityRole="button" accessibilityLabel={text('Karte groß öffnen')} onPress={() => onMap(points)} style={styles.map}>
+          <TrackMap track={points} height={220} />
+        </Pressable>
+      )}
+      {inside.length > 0 && (
+        <View style={s.list}>
+          {inside.map((r, i) => (
+            <Pressable key={r.time} accessibilityRole="button" onPress={() => onOpen(r)} style={[s.row, i > 0 && s.divider]}>
+              <Text style={[s.text, { flex: 1 }]}>{headline(r, cfg).label} {unitName()}</Text>
+              <Text style={s.number}>{headlineValue(r, cfg)} {headlineUnit(r, cfg)}</Text>
+              <Icon name="next" color={C.soft} size={20} />
+            </Pressable>
+          ))}
+        </View>
+      )}
+      <View style={s.list}>
+        {row(text('Dauer'), duration(seconds), true)}
+        {row(text('Durchschnitt'), `${shown((meters / Math.max(1, seconds)) * 3.6)} ${unitName()}`)}
+        {row(text('Höchsttempo'), `${shown(max.speed)} ${unitName()}`)}
+        {row(text('Max. Gas'), `${decimal(max.gas, 2)} g`)}
+        {row(text('Max. Bremse'), `${decimal(max.brake, 2)} g`)}
+        {row(text('Max. Kurve'), `${decimal(max.side, 2)} g`)}
+        {row(text('Bergauf'), `${climb} m`)}
+      </View>
+      <View style={s.list}><LinkRow first danger label={text('Diese Fahrt löschen')} onPress={() => onDelete(drive)} /></View>
+    </Page>
+  );
+}
+
+export function RunsPage({ runs: all, drives, cfg, onOpen, onDelete, onOpenDrive, onDeleteDrive }) {
   const { C, s } = useTheme();
   const [everything, setEverything] = useState(false);
   const runs = everything ? all : runsOf(all, cfg);
+  // Fahrten und Läufe zusammen, neueste zuerst. Ein Lauf steht über der Fahrt, zu der er gehört.
+  const entries = [...runs, ...(everything ? drives : runsOf(drives, cfg)).map((d) => ({ ...d, drive: d }))]
+    .sort((a, b) => endOf(b) - endOf(a) || (a.drive ? 1 : 0) - (b.drive ? 1 : 0));
   return (
     <Page>
       <Chips value={everything} onChange={setEverything} choices={[[false, text(activeCar(cfg) ? 'Dieses Auto' : 'Gast')], [true, text('Alle Läufe')]]} />
       <BestCard runs={runs} cfg={cfg} />
-      {!runs.length && <View style={s.card}><Text style={s.soft}>{text('Noch keine Läufe. Starte auf der Seite „Messen“.')}</Text></View>}
-      {byDay(runs).map(([day, list]) => (
+      {!entries.length && <View style={s.card}><Text style={s.soft}>{text('Noch keine Läufe. Starte auf der Seite „Messen“.')}</Text></View>}
+      {byDay(entries).map(([day, list]) => (
         <View key={day} style={{ gap: 8 }}>
           <Text accessibilityRole="header" style={s.heading}>{day}</Text>
           <View style={s.list}>
-            {list.map((r, i) => (
+            {list.map((r, i) => (r.drive ? (
+              <DriveRow
+                key={`f${r.time}`} drive={r.drive} first={!i} cfg={cfg} avatar={everything} onPress={() => onOpenDrive(r.drive)}
+                onDelete={() => onDeleteDrive(r.drive)} />
+            ) : (
               <SwipeRow key={r.time} label={text('Lauf {x}', { x: headline(r, cfg).label })} onDelete={() => onDelete(r)}>
                 {(actions, press) => (
                   <Pressable
@@ -277,7 +379,7 @@ export function RunsPage({ runs: all, cfg, onOpen, onDelete }) {
                   </Pressable>
                 )}
               </SwipeRow>
-            ))}
+            )))}
           </View>
         </View>
       ))}
@@ -322,7 +424,7 @@ export function RunDetails({ run, runs, cfg, onDelete, onCar, onLoad, onMap }) {
         <Big value={headlineValue(run, cfg)} unit={headlineUnit(run, cfg)} />
         <Comparison run={run} runs={runs} cfg={cfg} />
         <Weather run={run} />
-        <Charts key={run.time} run={run} runs={runs} cfg={cfg} />
+        <RunCharts key={run.time} run={run} runs={runs} cfg={cfg} />
       </View>
       <View style={s.list}>
         {timings(run, cfg).map(([x, t], i) => (
@@ -340,7 +442,7 @@ export function RunDetails({ run, runs, cfg, onDelete, onCar, onLoad, onMap }) {
       )}
       <Steps run={run} />
       {run.track && (
-        <Pressable accessibilityRole="button" accessibilityLabel={text('Karte groß öffnen')} onPress={onMap} style={styles.map}>
+        <Pressable accessibilityRole="button" accessibilityLabel={text('Karte groß öffnen')} onPress={() => onMap(run.track)} style={styles.map}>
           <TrackMap track={run.track} height={190} />
         </Pressable>
       )}
@@ -413,7 +515,7 @@ export function NewSplit({ draft, onChange }) {
   );
 }
 
-export function SettingsPage({ cfg, onChange, off, onDemo, onNew, garage }) {
+export function SettingsPage({ cfg, onChange, off, onDemo, onNew, onSignal, garage }) {
   const { C, s } = useTheme();
   const { splits, main } = cfg;
 
@@ -456,6 +558,19 @@ export function SettingsPage({ cfg, onChange, off, onDemo, onNew, garage }) {
         <SwitchRow first label={text('1-ft-Rollout')} value={cfg.rollout} onChange={(rollout) => onChange({ rollout })} />
       </View>
       <Text style={[s.soft, styles.hint]}>{text('Zeiten ab 0 zählen erst nach den ersten 30 cm.')}</Text>
+
+      <Text accessibilityRole="header" style={s.heading}>{text('Anzeige beim Messen (Test)')}</Text>
+      <View style={s.list}>
+        {SIGNALS.map(([key, name], i) => (
+          <Pressable
+            key={key} accessibilityRole="radio" accessibilityState={{ selected: cfg.signal === key }} onPress={() => onSignal(key)}
+            style={[s.row, i > 0 && s.divider]}>
+            <Text style={[s.text, { flex: 1 }, cfg.signal === key && { fontWeight: '600' }]}>{text(name)}</Text>
+            {cfg.signal === key && <Icon name="check" color={C.blue} size={22} />}
+          </Pressable>
+        ))}
+      </View>
+      <Text style={[s.soft, styles.hint]}>{text('Antippen zeigt sie kurz zur Probe.')}</Text>
 
       <Text accessibilityRole="header" style={s.heading}>{text('Im Auto')}</Text>
       <View style={s.list}>

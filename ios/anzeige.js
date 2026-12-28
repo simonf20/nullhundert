@@ -47,6 +47,7 @@ const ICONS = {
   speed: 'M5 20a10 10 0 1 1 16 0M13 14l4-5',
   runs: 'M9 7h12M9 13h12M9 19h12M4.5 7h.01M4.5 13h.01M4.5 19h.01',
   settings: 'M4 8h9M19 8h3M4 18h3M13 18h9M13.4 8a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0-5.2 0M7.4 18a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0-5.2 0',
+  route: 'M7 20.5a2.5 2.5 0 1 0 0-5a2.5 2.5 0 0 0 0 5M19 10.5a2.5 2.5 0 1 0 0-5a2.5 2.5 0 0 0 0 5M9.5 18h7a3.5 3.5 0 0 0 0-7h-7a3 3 0 0 1 0-6H16',
   next: 'M10 7l6 6-6 6',
   back: 'M16 7l-6 6 6 6',
   car: 'M4 17.5v-4.5l2.4-5.5h13.2L22 13v4.5zM4 13h18M7 17.5v2.5M19 17.5v2.5',
@@ -74,21 +75,8 @@ export function Avatar({ car, size, uri }) {
   );
 }
 
-/** Pulsiert, solange die Messung an ist. */
-function RecordDot() {
-  const { C } = useTheme();
-  const glow = useRef(new Animated.Value(1)).current;
-  useEffect(() => {
-    const step = (toValue) => Animated.timing(glow, { toValue, duration: 700, useNativeDriver: true });
-    const loop = Animated.loop(Animated.sequence([step(0.25), step(1)]));
-    loop.start();
-    return () => loop.stop();
-  }, [glow]);
-  return <Animated.View accessible accessibilityLabel={t('Messung ist an')} style={[styles.record, { backgroundColor: C.record, opacity: glow }]} />;
-}
-
-/** Kopf einer Seite: Name, davor auf Wunsch das Profilbild zum Umschalten. profile = { car, name, hint } */
-export function PageTitle({ title, profile, onPress, active }) {
+/** Kopf einer Seite: Name, davor auf Wunsch das Profilbild zum Umschalten. profile = { car, name, hint }, children stehen dahinter */
+export function PageTitle({ title, profile, onPress, children }) {
   const { C } = useTheme();
   return (
     <View style={styles.head}>
@@ -98,7 +86,7 @@ export function PageTitle({ title, profile, onPress, active }) {
         </Pressable>
       )}
       <Text accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={1.15} style={[styles.title, { color: C.ink }]}>{title}</Text>
-      {active && <RecordDot />}
+      {children}
     </View>
   );
 }
@@ -268,7 +256,7 @@ const STATES = {
 };
 
 /** Liest die Live-Werte zehnmal pro Sekunde, solange die App zu sehen ist. */
-function useLive(tracker) {
+export function useLive(tracker) {
   const [live, setLive] = useState(() => tracker.current());
   useEffect(() => {
     const id = setInterval(() => {
@@ -439,7 +427,6 @@ const styles = StyleSheet.create({
   speedNumber: { fontWeight: '700', letterSpacing: -5, textAlign: 'center', ...tabular },
   title: { fontSize: 28, fontWeight: '700', letterSpacing: -0.4 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
-  record: { width: 12, height: 12, borderRadius: 6 },
   avatar: { alignItems: 'center', justifyContent: 'center' },
   chips: { flexDirection: 'row', gap: 6, paddingHorizontal: 14, paddingVertical: 14 },
   chip: { flex: 1, minHeight: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },

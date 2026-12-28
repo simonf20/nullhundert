@@ -1,9 +1,10 @@
 // Rahmen der App aus Bausteinen von iOS selbst: Reiterleiste, Titelleisten, Knöpfe, Menü und Blätter.
 // So sieht er immer aus wie im installierten System, ab iOS 26 aus Glas.
 import { useRef, useState } from 'react';
-import { ActionSheetIOS, StyleSheet } from 'react-native';
+import { ActionSheetIOS, StyleSheet, View } from 'react-native';
 import { ScreenStack, ScreenStackHeaderLeftView, ScreenStackItem, Tabs } from 'react-native-screens';
 import { PageTitle } from './anzeige';
+import { Dot, SignalFrame, SignalLine } from './signal';
 import { t } from './sprache';
 
 const SYMBOLS = {
@@ -24,11 +25,11 @@ export function choose(title, options) {
 }
 
 /** Seiten haben den großen Namen links, auf dem gleichen Hintergrund wie der Inhalt. */
-const pageHeader = (colors, title, profile, active) => ({
+const pageHeader = (colors, title, profile, signal) => ({
   ...bar, title: '', backgroundColor: colors.ground,
   children: (
     <ScreenStackHeaderLeftView hidesSharedBackground>
-      <PageTitle title={title} active={active} profile={profile} onPress={() => choose(profile.hint, profile.options)} />
+      <PageTitle title={title} profile={profile} onPress={() => choose(profile.hint, profile.options)}>{signal?.kind === 'dot' && <Dot />}</PageTitle>
     </ScreenStackHeaderLeftView>
   ),
 });
@@ -58,54 +59,58 @@ function menuButton({ title, label, hint, items }) {
 
 /**
  * pages = [{ key, title, menu, profile, content }], sheets = [{ key, title, onClose, action, content }], action darf fehlen.
- * active zeigt auf jeder Seite, dass gemessen wird. onReady.current(key) wechselt die Seite vom Code aus, onSelect(key) meldet jeden Wechsel.
+ * signal = { kind, ... } zeigt auf jeder Seite, dass gemessen wird, sonst null. onReady.current(key) wechselt die Seite vom Code aus, onSelect(key) meldet jeden Wechsel.
  */
-export function Rahmen({ pages, sheets, active, colors, onReady, onSelect }) {
+export function Rahmen({ pages, sheets, signal, colors, onReady, onSelect }) {
   // iOS führt die Auswahl. provenance ist der letzte Stand, den iOS gemeldet hat.
   const provenance = useRef(0);
   const [request, setRequest] = useState({ selectedScreenKey: pages[0].key, baseProvenance: 0 });
   onReady.current = (key) => setRequest({ selectedScreenKey: key, baseProvenance: provenance.current });
 
   return (
-    <ScreenStack style={styles.fill}>
-      <Item id="tabs" colors={colors} config={{ hidden: true }}>
-        <Tabs.Host
-          navStateRequest={request} nativeContainerStyle={{ backgroundColor: colors.ground }}
-          ios={{ tabBarTintColor: colors.blue }}
-          onTabSelected={(e) => {
-            provenance.current = e.nativeEvent.provenance;
-            onSelect(e.nativeEvent.selectedScreenKey);
-          }}>
-          {pages.map(({ key, title, menu, profile, content }) => (
-            <Tabs.Screen
-              key={key} screenKey={key} title={title} style={{ backgroundColor: colors.ground }}
-              ios={{ icon: symbol(SYMBOLS[key][0]), selectedIcon: symbol(SYMBOLS[key][1]) }}>
-              <ScreenStack style={styles.fill}>
-                <Item
-                  id={key} colors={colors}
-                  config={{ ...pageHeader(colors, title, profile, active), headerRightBarButtonItems: menu ? [menuButton(menu)] : undefined }}>
-                  {content}
-                </Item>
-              </ScreenStack>
-            </Tabs.Screen>
-          ))}
-        </Tabs.Host>
-      </Item>
-      {sheets.map(({ key, title, onClose, action, content }) => (
-        <Item
-          key={key} id={key} colors={colors} stackPresentation="pageSheet" onDismissed={onClose}
-          config={{
-            ...sheetHeader(colors, title),
-            headerLeftBarButtonItems: [{ type: 'button', icon: symbol('xmark'), accessibilityLabel: t('Schließen'), onPress: onClose }],
-            headerRightBarButtonItems: action && [{
-              type: 'button', icon: symbol(action.symbol), accessibilityLabel: action.label, onPress: action.onPress,
-              ...(action.prominent ? { variant: 'prominent', tintColor: colors.button } : null),
-            }],
-          }}>
-          {content}
+    <View style={styles.fill}>
+      <ScreenStack style={styles.fill}>
+        <Item id="tabs" colors={colors} config={{ hidden: true }}>
+          <Tabs.Host
+            navStateRequest={request} nativeContainerStyle={{ backgroundColor: colors.ground }}
+            ios={{ tabBarTintColor: colors.blue }}
+            onTabSelected={(e) => {
+              provenance.current = e.nativeEvent.provenance;
+              onSelect(e.nativeEvent.selectedScreenKey);
+            }}>
+            {pages.map(({ key, title, menu, profile, content }) => (
+              <Tabs.Screen
+                key={key} screenKey={key} title={title} style={{ backgroundColor: colors.ground }}
+                ios={{ icon: symbol(SYMBOLS[key][0]), selectedIcon: symbol(SYMBOLS[key][1]) }}>
+                <ScreenStack style={styles.fill}>
+                  <Item
+                    id={key} colors={colors}
+                    config={{ ...pageHeader(colors, title, profile, signal), headerRightBarButtonItems: menu ? [menuButton(menu)] : undefined }}>
+                    {content}
+                    <SignalLine signal={signal} />
+                  </Item>
+                </ScreenStack>
+              </Tabs.Screen>
+            ))}
+          </Tabs.Host>
         </Item>
-      ))}
-    </ScreenStack>
+        {sheets.map(({ key, title, onClose, action, content }) => (
+          <Item
+            key={key} id={key} colors={colors} stackPresentation="pageSheet" onDismissed={onClose}
+            config={{
+              ...sheetHeader(colors, title),
+              headerLeftBarButtonItems: [{ type: 'button', icon: symbol('xmark'), accessibilityLabel: t('Schließen'), onPress: onClose }],
+              headerRightBarButtonItems: action && [{
+                type: 'button', icon: symbol(action.symbol), accessibilityLabel: action.label, onPress: action.onPress,
+                ...(action.prominent ? { variant: 'prominent', tintColor: colors.button } : null),
+              }],
+            }}>
+            {content}
+          </Item>
+        ))}
+      </ScreenStack>
+      <SignalFrame signal={signal} />
+    </View>
   );
 }
 
