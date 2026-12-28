@@ -50,3 +50,10 @@ Jeder Push auf `main`, der etwas in `ios/` ändert, baut über `ios/.eas/workflo
 Änderungen an `.md`-Dateien lösen keinen Build aus.
 
 Bei Expo muss in den GitHub-Einstellungen des Projekts als **Base directory** `ios` stehen. Den Unterordner `ios/ios/` erzeugt Expo beim Bauen selbst, er gehört nicht ins Repo.
+
+## Autoliste
+
+`daten/autoliste.py` baut aus dem offenen niederländischen Zulassungsregister (RDW, CC0) eine Liste mit Marke, Modell,
+Baujahr, Motor, Leistung und Gewicht. Der Ablauf **Autoliste** läuft jeden Monat und veröffentlicht sie über GitHub Pages:
+`https://simonf20.github.io/nullhundert/marken.json` und eine Datei je Marke. Die Apps laden sie nur, wenn man ein Auto auswählt.
+Schaltet GitHub den Zeitplan nach 60 Tagen ohne Änderung im Repo ab, lässt er sich unter **Actions** wieder einschalten.
