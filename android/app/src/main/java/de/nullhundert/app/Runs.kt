@@ -408,10 +408,10 @@ object Runs {
     /** Laufende Messung für die Live-Anzeige, null ohne Messung. */
     var live: LiveTracker? = null
 
-    /** Im Auto Tempo und G-Kräfte statt des Zustands zeigen. */
+    /** Im Auto Tempo und G-Kräfte zeigen. */
     var carLive: Boolean
-        get() = prefs.getBoolean("carLive", false)
-        set(value) = prefs.edit().putBoolean("carLive", value).apply()
+        get() = prefs.getBoolean("carSpeed", true)
+        set(value) = prefs.edit().putBoolean("carSpeed", value).apply()
 
     // --- Geräte und Fahrzeugdaten ---
 

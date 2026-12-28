@@ -207,7 +207,7 @@ class MainActivity : ComponentActivity() {
     private fun refresh() {
         state = UiState(
             Runs.shownPhase, Runs.all, Runs.own, Runs.cars, Runs.car, Runs.highest,
-            Runs.splits, Runs.main, Runs.range, Runs.finished, Runs.shownDrives, Runs.signal, Runs.forces, Runs.hidden, Runs.design, Runs.voice, Runs.stopOnDisconnect, Runs.idleMinutes,
+            Runs.splits, Runs.main, Runs.range, Runs.finished, Runs.shownDrives, Runs.signal, Runs.forces, Runs.hidden, Runs.design, Runs.voice, Runs.carLive, Runs.stopOnDisconnect, Runs.idleMinutes,
             Runs.wallpaper, Runs.language, Runs.mph, Runs.rollout, Runs.launch,
             Runs.demo, Runs.accuracy, Runs.gpsSource, listOfNotNull(Runs.gps, Runs.obd).map { it to Radio.status(it) }, Runs.obdValues, Runs.obdSpeed,
             Radio.found.orEmpty(),
@@ -665,6 +665,7 @@ class MainActivity : ComponentActivity() {
                                 state, padding,
                                 SettingsActions(
                                     voice = { on -> change { Runs.voice = on } },
+                                    carLive = { on -> change { Runs.carLive = on } },
                                     stopOnDisconnect = { on -> change { Runs.stopOnDisconnect = on } },
                                     idleMinutes = { minutes -> change { Runs.idleMinutes = minutes } },
                                     wallpaper = { on -> change { Runs.wallpaper = on } },
