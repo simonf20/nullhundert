@@ -2,7 +2,9 @@ package de.nullhundert.app
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -14,7 +16,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
@@ -39,6 +44,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -46,18 +52,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.text.SimpleDateFormat
 import java.util.Date
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.min
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** Alles, was die Seiten zeigen. Bei jeder Änderung in Runs neu gelesen. */
 class UiState(
@@ -177,16 +187,29 @@ class Fact(val label: String, val value: String, val max: String? = null)
 /** Zwei oder vier Kacheln stehen zu zweit, sonst zu dritt. */
 fun columnsFor(count: Int) = if (count < 5 && count % 2 == 0) 2 else 3
 
-/** Längs- und Querkräfte: groß der aktuelle Wert, darunter das Maximum. */
+/** Tempo und Kräfte: groß der aktuelle Wert, darunter das Maximum. */
 @Composable
 fun forceFacts(live: Live?, max: Maxima): List<Fact> {
-    fun now(value: Double) = if (live?.aligned == true) "${Garage.decimal(max(0.0, value), 2)} g" else "–"
+    val known = live?.aligned == true
+
+    // Der Sensor ist schneller als das GPS, von dem die Maxima kommen. Darum liegt das Maximum nie unter dem aktuellen Wert.
     @Composable
-    fun fact(label: Int, value: Double, most: Double) =
-        Fact(stringResource(label), now(value), stringResource(R.string.max_value, if (most > 0) Garage.decimal(most, 2) else "–"))
+    fun force(label: Int, now: Double, most: Double): Fact {
+        val high = max(most, if (known) now else 0.0)
+        return Fact(
+            stringResource(label), if (known) "${Garage.decimal(max(0.0, now), 2)} g" else "–",
+            stringResource(R.string.max_value, if (high > 0.005) Garage.decimal(high, 2) else "–")
+        )
+    }
+    val kmh = live?.takeIf { it.gps }?.kmh
+    val speed = max(max.speed, kmh ?: 0.0)
     return listOf(
-        fact(R.string.gas, live?.forward ?: 0.0, max.gas), fact(R.string.brake, -(live?.forward ?: 0.0), max.brake),
-        fact(R.string.corner, abs(live?.right ?: 0.0), max.side)
+        Fact(
+            stringResource(R.string.speed), if (kmh != null) "${Units.shown(kmh)} ${Units.name}" else "–",
+            stringResource(R.string.max_value, if (speed > 0) "${Units.shown(speed)}" else "–")
+        ),
+        force(R.string.acceleration, live?.forward ?: 0.0, max.gas), force(R.string.deceleration, -(live?.forward ?: 0.0), max.brake),
+        force(R.string.lateral, abs(live?.right ?: 0.0), max.side)
     )
 }
 
@@ -229,6 +252,38 @@ fun Tiles(facts: List<Fact>, columns: Int = 2, inner: Boolean = true) {
                 }
                 repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
             }
+        }
+    }
+}
+
+/**
+ * Karte mit mehreren Seiten zum Wischen. Links steht der Name der Seite, rechts ein Punkt je Seite.
+ * height gilt für den Inhalt, ohne Angabe bestimmt ihn die höchste Seite.
+ */
+@Composable
+fun SwipeCard(pages: List<Pair<String, @Composable () -> Unit>>, height: Dp? = null) {
+    val pager = rememberPagerState { pages.size }
+    val scope = rememberCoroutineScope()
+    val colors = MaterialTheme.colorScheme
+    val at = min(pager.currentPage, pages.lastIndex)
+    Card(Modifier.fillMaxWidth(), shape = CardShape, colors = CardDefaults.cardColors(containerColor = colors.surfaceBright)) {
+        Row(Modifier.padding(start = 20.dp, end = 14.dp, top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                pages[at].first, Modifier.weight(1f).semantics { heading() }, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.titleMedium
+            )
+            if (pages.size > 1) pages.forEachIndexed { i, (name) ->
+                Box(
+                    Modifier.size(20.dp, 28.dp).clickable(onClickLabel = name) { scope.launch { pager.animateScrollToPage(i) } }
+                        .semantics { contentDescription = name },
+                    contentAlignment = Alignment.Center
+                ) { Box(Modifier.size(8.dp).background(if (i == at) colors.primary else colors.outlineVariant, CircleShape)) }
+            }
+        }
+        HorizontalPager(
+            pager, if (height != null) Modifier.height(height) else Modifier, beyondViewportPageCount = pages.size, verticalAlignment = Alignment.Top
+        ) { i ->
+            Box(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 14.dp)) { pages[i].second() }
         }
     }
 }

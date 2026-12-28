@@ -4,7 +4,7 @@ import {
   Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View,
 } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Avatar, BAND, Chips, Curve, GlassButton, Icon, LinkRow, LiveView, StateCard, SpeedView, SwipeRow, Tiles, columnsFor, forceTiles, obdPeakTiles, obdTiles, tabular, useLive, useTheme } from './anzeige';
+import { Avatar, BAND, Chips, Curve, DialCard, GlassButton, Icon, LinkRow, LiveView, StateCard, SwipeCard, SwipeRow, Tiles, columnsFor, forceTiles, obdPeakTiles, obdTiles, tabular, useLive, useTheme } from './anzeige';
 import { activeCar, carName, carOf, current, runsOf, specText, toPs } from './garage';
 import { Garage } from './garageseiten';
 import { GPS_KINDS } from './geraete';
@@ -12,7 +12,7 @@ import { DeviceSettings } from './geraeteseiten';
 import { Charts, RunCharts } from './diagramm';
 import { UNITS, fromUnit, shown, toUnit, unitName } from './einheit';
 import {
-  bestRun, bestValues, byDay, clock, comparison, counted, date, gap, headline, headlineSpan, headlineUnit, headlineValue, inRuns, isBest, isBestAnywhere, obdPeaks, peaks, problem, reach, sec, steps, timingFor, timings, usesRollout, withRollout,
+  bestRun, bestValues, byDay, clock, comparison, counted, date, gap, headline, headlineSpan, headlineUnit, headlineValue, inRuns, isBest, isBestAnywhere, maximaOf, obdPeaks, problem, reach, sec, steps, timingFor, timings, usesRollout, wayOf, withRollout,
 } from './laeufe';
 import { driveChannels, loadPoints } from './fahrt';
 import { TrackMap } from './karte';
@@ -130,24 +130,32 @@ function Big({ value, unit }) {
   );
 }
 
-/** Bestwerte aller Abschnitte, dazu Höchsttempo und G-Kräfte. */
-function BestCard({ runs, cfg }) {
-  const { s } = useTheme();
-  const valid = counted(runs);
-  const best = bestValues(valid, cfg);
-  if (!best.length) return null;
-  const top = peaks(valid);
+/** Bestwerte zum Wischen: Zeiten, Maxima, kürzeste Wege und Fahrzeugdaten. Leere Seiten fehlen. */
+function BestCard({ runs: allRuns, drives: allDrives, cfg }) {
+  const all = [...allRuns, ...allDrives];
+  if (!all.length) return null;
+  // Demos zählen nur, solange es nichts anderes gibt
+  const demo = all.every((x) => x.demo);
+  const fits = (x) => !x.demo === !demo;
+  const runs = allRuns.filter((r) => fits(r) && !problem(r));
+  const max = maximaOf(runs, allDrives.filter(fits));
+  const times = bestValues(runs, cfg).filter(([x]) => !x.brakes);
+  const ways = cfg.splits.map((x) => [x, Math.min(...runs.map((r) => wayOf(r, x, cfg)).filter((w) => w !== null))]).filter(([, w]) => Number.isFinite(w));
+  const force = (label, v) => ({ label: text(label), value: v > 0 ? decimal(v, 2) : '–', unit: v > 0 ? 'g' : '' });
+  const pages = [
+    ['Bestzeiten', times.map(([x, t]) => ({ label: x.label, value: sec(t.seconds), unit: 's' }))],
+    ['Maxima', [
+      { label: text('Max. Tempo'), value: Math.floor(toUnit(max.speed)), unit: unitName() }, force('Beschleunigung', max.gas), force('Verzögerung', max.brake),
+      force('Querkraft', max.side),
+    ]],
+    ['Kürzeste Wege', ways.map(([x, w]) => ({ label: x.label, value: decimal(w, 1), unit: 'm' }))],
+    ['Fahrzeugdaten', obdPeakTiles(max.obd)],
+  ].filter(([, items]) => items.length);
   return (
-    <View style={[s.card, { gap: 12, paddingHorizontal: 14, paddingVertical: 16 }]}>
-      <Text accessibilityRole="header" style={[s.strong, { paddingHorizontal: 6 }]}>{text('Bestwerte')}{valid[0].demo ? ` (${text('Demo')})` : ''}</Text>
-      <Tiles inner columns={columnsFor(best.length)} items={best.map(([x, t]) => ({ label: x.label, value: splitText(x, t) }))} />
-      <Tiles
-        inner columns={3} size={18}
-        items={[
-          { label: text('Höchsttempo'), value: Math.floor(toUnit(top.speed)), unit: unitName() },
-          { label: text('Max. Gas'), value: decimal(top.gas, 2), unit: 'g' }, { label: text('Max. Bremse'), value: decimal(top.brake, 2), unit: 'g' },
-        ]} />
-    </View>
+    <SwipeCard
+      pages={pages.map(([name, items]) => [
+        `${text(name)}${demo ? ` (${text('Demo')})` : ''}`, <Tiles key={name} inner columns={columnsFor(items.length)} items={items} />,
+      ])} />
   );
 }
 
@@ -182,7 +190,7 @@ function MainCard({ texts, accuracy, gps, off, running, live, finished, runs, cf
   );
 }
 
-export function MeasurePage({ texts, accuracy, gps, off, running, live, finished, runs: all, cfg, onOpen, onToggle }) {
+export function MeasurePage({ texts, accuracy, gps, off, running, live, finished, runs: all, drives, cfg, onOpen, onToggle }) {
   const { C, s } = useTheme();
   const runs = runsOf(all, cfg);
   const run = runs[0];
@@ -205,7 +213,7 @@ export function MeasurePage({ texts, accuracy, gps, off, running, live, finished
           </Pressable>
         )}
         {!running && !run && <View style={s.card}><Text style={s.soft}>{text('Nach dem ersten Lauf stehen hier Kurve und Bestwerte.')}</Text></View>}
-        {!running && <BestCard runs={runs} cfg={cfg} />}
+        {!running && <BestCard runs={runs} drives={runsOf(drives, cfg)} cfg={cfg} />}
       </Page>
       {/* Eigener Provider: Sein unterer Rand schließt die Reiterleiste ein */}
       <SafeAreaProvider style={styles.footer} pointerEvents="box-none">
@@ -215,7 +223,7 @@ export function MeasurePage({ texts, accuracy, gps, off, running, live, finished
   );
 }
 
-/** Tempo so groß wie möglich, darunter Kräfte und Fahrzeugdaten, jeweils mit dem Maximum des Profils. */
+/** Alles in Kacheln: oben Tacho oder G-Kreis, darunter die aktuellen Werte mit dem Maximum des Profils. */
 export function SpeedPage({ live: source, max, demo, onReset }) {
   const { s } = useTheme();
   const live = useLive(source);
@@ -223,20 +231,26 @@ export function SpeedPage({ live: source, max, demo, onReset }) {
   return (
     <SafeAreaProvider style={{ flex: 1 }}>
       {/* Rollt nur, wenn auf kleinen iPhones viele Fahrzeugdaten gewählt sind */}
-      <ScrollView contentContainerStyle={{ flexGrow: 1 }} contentInsetAdjustmentBehavior="never" alwaysBounceVertical={false}>
-        <SpeedView live={live} max={max.speed} />
-        <Footer>
-          <View style={{ gap: 8 }}>
-            <Tiles size={24} columns={3} items={forceTiles(live, max)} />
-            {extra.length > 0 && <Tiles size={24} columns={columnsFor(extra.length)} items={extra} />}
-          </View>
+      <ScrollView
+        contentContainerStyle={{ flexGrow: 1, paddingTop: BAND + 8, paddingHorizontal: 16, gap: 8 }} contentInsetAdjustmentBehavior="never"
+        alwaysBounceVertical={false}>
+        <DialCard live={live} max={max.speed} />
+        <Tiles items={forceTiles(live, max)} />
+        {extra.length > 0 && <Tiles columns={columnsFor(extra.length)} items={extra} />}
+        <Bottom>
           {demo
             ? <View style={styles.reset}><Text style={s.soft}>{text('Demo')}</Text></View>
             : <Pressable accessibilityRole="button" onPress={onReset} style={styles.reset}><Text style={s.link}>{text('Maxima zurücksetzen')}</Text></Pressable>}
-        </Footer>
+        </Bottom>
       </ScrollView>
     </SafeAreaProvider>
   );
+}
+
+/** Abstand bis über die Reiterleiste. */
+function Bottom({ children }) {
+  const { bottom } = useSafeAreaInsets();
+  return <View style={{ paddingBottom: bottom }}>{children}</View>;
 }
 
 /** Höchste Fahrzeugdaten eines Laufs oder einer Fahrt, nichts ohne OBD-Adapter. */
@@ -337,10 +351,10 @@ export function DriveDetails({ drive, runs, cfg: settings, onMap, onOpen, onDele
       <View style={s.list}>
         {row(text('Dauer'), duration(seconds), true)}
         {row(text('Durchschnitt'), `${shown((meters / Math.max(1, seconds)) * 3.6)} ${unitName()}`)}
-        {row(text('Höchsttempo'), `${shown(max.speed)} ${unitName()}`)}
-        {row(text('Max. Gas'), `${decimal(max.gas, 2)} g`)}
-        {row(text('Max. Bremse'), `${decimal(max.brake, 2)} g`)}
-        {row(text('Max. Kurve'), `${decimal(max.side, 2)} g`)}
+        {row(text('Max. Tempo'), `${shown(max.speed)} ${unitName()}`)}
+        {row(text('Beschleunigung'), `${decimal(max.gas, 2)} g`)}
+        {row(text('Verzögerung'), `${decimal(max.brake, 2)} g`)}
+        {row(text('Querkraft'), `${decimal(max.side, 2)} g`)}
         {row(text('Bergauf'), `${climb} m`)}
       </View>
       {(car || cfg.cars.length > 0) && (
@@ -369,7 +383,7 @@ export function RunsPage({ runs: all, drives: allDrives, cfg: settings, onOpen, 
   return (
     <Page tab>
       <Chips value={everything} onChange={setEverything} choices={[[false, text(activeCar(cfg) ? 'Dieses Auto' : 'Gast')], [true, text('Alle Läufe')]]} />
-      <BestCard runs={mine} cfg={cfg} />
+      <BestCard runs={mine} drives={everything ? allDrives : runsOf(allDrives, cfg)} cfg={cfg} />
       {!entries.length && (
         <View style={s.card}>
           <Text style={s.soft}>
@@ -600,7 +614,7 @@ export function SettingsPage({ cfg, onChange, off, onDemo, onNew, onSignal, gara
       </View>
       <Text style={[s.soft, styles.hint]}>{text('Zeiten ab 0 zählen erst nach den ersten 30 cm.')}</Text>
 
-      <Text accessibilityRole="header" style={s.heading}>{text('Anzeige beim Messen (Test)')}</Text>
+      <Text accessibilityRole="header" style={s.heading}>{text('Anzeige beim Messen')}</Text>
       <View style={s.list}>
         {SIGNALS.map(([key, name], i) => (
           <Pressable

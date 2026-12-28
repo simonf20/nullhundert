@@ -33,17 +33,18 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
-/**
- * Zeigt auf jeder Seite, dass gemessen wird. Vorübergehend mehrere Varianten zur Auswahl in den Einstellungen.
- * Die Farbe sagt bei allen dasselbe, siehe zoneColor.
- */
-enum class Signal(@param:StringRes val title: Int) {
-    DOT(R.string.signal_dot), LINE(R.string.signal_line), SWEEP(R.string.signal_sweep), SPEED(R.string.signal_speed),
-    GLOW(R.string.signal_glow), GROW(R.string.signal_grow);
+/** Zeigt auf jeder Seite, dass gemessen wird. Rot heißt außerhalb des Messbereichs, orange darin, grün Ziel erreicht. */
+enum class Signal(@param:StringRes val title: Int, val spot: Spot = Spot.BAND) {
+    LINE(R.string.signal_line), SWEEP(R.string.signal_sweep), SPEED(R.string.signal_speed), MIDDLE(R.string.signal_middle), LEDS(R.string.signal_leds),
+    GLOW(R.string.signal_glow, Spot.FRAME), GROW(R.string.signal_grow, Spot.FRAME), SIDES(R.string.signal_sides, Spot.FRAME),
+    HAZE(R.string.signal_haze, Spot.FRAME), OFF(R.string.none, Spot.NONE);
 
-    /** Läuft im Streifen unter der Titelleiste, sonst am Bildschirmrand. */
-    val inBand get() = this != GLOW && this != GROW
+    /** Im Streifen unter der Titelleiste oder über dem ganzen Bildschirm */
+    enum class Spot { BAND, FRAME, NONE }
+
+    val inBand get() = spot == Spot.BAND
 }
 
 const val PREVIEW = 5000L // ms, so lange läuft eine Probe
@@ -83,7 +84,7 @@ private fun smooth(share: Float): Float {
     return shown
 }
 
-/** Punkt oder Linie im Streifen unter der Titelleiste, waagerecht mittig. since ist der Beginn einer Probe, sonst 0. */
+/** Linie oder Leuchten im Streifen unter der Titelleiste, waagerecht mittig. since ist der Beginn einer Probe, sonst 0. */
 @Composable
 fun SignalBand(signal: Signal, goal: Split, since: Long) {
     val hint = stringResource(R.string.signal_on)
@@ -91,21 +92,16 @@ fun SignalBand(signal: Signal, goal: Split, since: Long) {
     val color = zoneColor(reading.zone)
     val whole = Modifier.fillMaxSize().semantics { contentDescription = hint }
     when (signal) {
-        Signal.DOT -> Dot(color, whole)
         Signal.LINE -> PulseLine(color, whole)
         Signal.SWEEP -> SweepLine(color, whole)
         Signal.SPEED -> SpeedLine(color, smooth(reading.share), whole)
+        Signal.MIDDLE -> MiddleLine(color, smooth(reading.share), whole)
+        Signal.LEDS -> Leds(color, reading, whole)
         else -> Unit
     }
 }
 
 private val THICK = 4.dp
-
-@Composable
-private fun Dot(color: Color, modifier: Modifier) {
-    val pulse by loop(700, back = true)
-    Canvas(modifier) { drawCircle(color, 5.5f * density, alpha = 0.3f + 0.7f * pulse) }
-}
 
 /** Linie der Breite width ab left, in der Mitte des Streifens. */
 private fun DrawScope.bar(color: Color, left: Float, width: Float, alpha: Float = 1f) {
@@ -145,6 +141,61 @@ private fun SpeedLine(color: Color, share: Float, modifier: Modifier) = Canvas(m
     bar(color, 0f, max(8 * density, size.width * share))
 }
 
+/** Wächst mit dem Tempo von der Mitte nach außen. */
+@Composable
+private fun MiddleLine(color: Color, share: Float, modifier: Modifier) = Canvas(modifier) {
+    bar(color, 0f, size.width, 0.18f)
+    val width = max(8 * density, size.width * share)
+    bar(color, (size.width - width) / 2, width)
+}
+
+private const val LEDS = 6 // je Seite
+
+/** Leuchten wie im Rennlenkrad: gehen von außen nach innen an und blinken beim Ziel. */
+@Composable
+private fun Leds(color: Color, reading: Reading, modifier: Modifier) {
+    val blink by loop(140, back = true)
+    Canvas(modifier) {
+        val lit = (reading.share * LEDS).roundToInt()
+        val strength = if (reading.zone == Zone.DONE) 0.15f + 0.85f * blink else 1f
+        val gap = 6 * density
+        val edge = 16 * density
+        val high = 8 * density
+        val width = (size.width - 2 * edge - gap * (2 * LEDS - 1)) / (2 * LEDS)
+        for (i in 0 until 2 * LEDS) {
+            val on = min(i, 2 * LEDS - 1 - i) < lit
+            drawRoundRect(
+                color, Offset(edge + i * (width + gap), (size.height - high) / 2), Size(width, high), CornerRadius(high / 2),
+                alpha = (if (on) 1f else 0.18f) * strength
+            )
+        }
+    }
+}
+
+/** Balken links und rechts, die mit dem Tempo steigen. */
+@Composable
+private fun Sides(color: Color, share: Float, modifier: Modifier) = Canvas(modifier) {
+    val width = 7 * density
+    val top = size.height * 0.12f // die runden Ecken bleiben frei
+    val long = size.height * 0.76f
+    val filled = max(width, long * share)
+    for (x in listOf(0f, size.width - width)) {
+        drawRoundRect(color, Offset(x, top), Size(width, long), CornerRadius(width / 2), alpha = 0.18f)
+        drawRoundRect(color, Offset(x, top + long - filled), Size(width, filled), CornerRadius(width / 2))
+    }
+}
+
+/** Weicher Schein in der Farbe des Zustands, oben und unten. */
+@Composable
+private fun Haze(color: Color, modifier: Modifier) {
+    val pulse by loop(1400, back = true)
+    Canvas(modifier) {
+        val none = color.copy(alpha = 0f)
+        val strong = color.copy(alpha = 0.6f)
+        drawRect(Brush.verticalGradient(0f to strong, 0.22f to none, 0.78f to none, 1f to strong), alpha = 0.45f + 0.55f * pulse)
+    }
+}
+
 private const val CORNER = 40 // dp
 
 /** Der Bildschirmrand leuchtet, ganz oder so weit, wie das Tempo reicht. */
@@ -154,8 +205,13 @@ fun SignalFrame(signal: Signal, goal: Split, since: Long) {
     val reading = rememberReading(goal, since)
     val color = zoneColor(reading.zone)
     val whole = Modifier.fillMaxSize().semantics { contentDescription = hint }
-    if (signal == Signal.GLOW) Glow(color, whole)
-    if (signal == Signal.GROW) Grow(color, smooth(reading.share), whole)
+    when (signal) {
+        Signal.GLOW -> Glow(color, whole)
+        Signal.GROW -> Grow(color, smooth(reading.share), whole)
+        Signal.SIDES -> Sides(color, smooth(reading.share), whole)
+        Signal.HAZE -> Haze(color, whole)
+        else -> Unit
+    }
 }
 
 @Composable

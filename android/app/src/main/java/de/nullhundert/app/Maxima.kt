@@ -52,6 +52,10 @@ data class Maxima(
             return ObdValue.entries.filter { values.has(it.key) }.associateWith { values.getDouble(it.key) }
         }
 
-        fun of(runs: List<SavedRun>) = Peaks(runs).let { Maxima(it.speed, it.gas, it.brake) }
+        /** Die Querkraft kennen nur Fahrten. */
+        fun of(runs: List<SavedRun>, drives: List<Drive> = emptyList()): Maxima {
+            val own = Peaks(runs).let { Maxima(it.speed, it.gas, it.brake) }
+            return drives.fold(runs.fold(own) { max, run -> max.withObd(run.info.obdPeaks) }) { max, drive -> max.with(drive.max) }
+        }
     }
 }

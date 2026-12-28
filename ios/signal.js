@@ -1,14 +1,15 @@
-// Zeigt auf jeder Seite, dass gemessen wird. Vorübergehend mehrere Varianten zur Auswahl in den Einstellungen.
+// Zeigt auf jeder Seite, dass gemessen wird. Welche Anzeige, steht in den Einstellungen.
 // Die Farbe sagt bei allen dasselbe: rot außerhalb des Messbereichs, orange darin, grün mit erreichtem Ziel.
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, AppState, Easing, Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { BAND, useTheme } from './anzeige';
 import { t } from './sprache';
 
 export const SIGNALS = [
-  ['dot', 'Punkt'], ['line', 'Pulsierende Linie'], ['sweep', 'Lauflicht'], ['speed', 'Tempolinie'], ['glow', 'Leuchtrand'], ['grow', 'Wachsender Rand'],
+  ['line', 'Pulsierende Linie'], ['sweep', 'Lauflicht'], ['speed', 'Tempolinie'], ['middle', 'Tempolinie aus der Mitte'], ['leds', 'Schaltblitz'],
+  ['glow', 'Leuchtrand'], ['grow', 'Wachsender Rand'], ['sides', 'Seitenbalken'], ['haze', 'Farbschein'], ['off', 'Keine'],
 ];
 
 export const PREVIEW = 5000; // ms
@@ -58,12 +59,7 @@ function useSignal({ live, goal, preview }) {
     const id = setInterval(() => AppState.currentState === 'active' && setNow(latest.current()), 100);
     return () => clearInterval(id);
   }, []);
-  return { color: { out: C.record, in: C.within, done: C.reached }[now.zone], share: now.share };
-}
-
-function Dot({ color }) {
-  const opacity = useLoop(700, { back: true }).interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] });
-  return <Animated.View style={[styles.dot, { backgroundColor: color, opacity }]} />;
+  return { color: { out: C.record, in: C.within, done: C.reached }[now.zone], share: now.share, done: now.zone === 'done' };
 }
 
 function Line({ color }) {
@@ -110,7 +106,32 @@ function SpeedLine({ width, color, share }) {
   );
 }
 
-const LINES = { dot: Dot, line: Line, sweep: Sweep, speed: SpeedLine };
+/** Wächst mit dem Tempo von der Mitte nach außen. */
+function MiddleLine({ color, share }) {
+  const shown = useSmooth(share, NATIVE);
+  return (
+    <View style={[styles.line, { backgroundColor: `${color}2E`, overflow: 'hidden' }]}>
+      <Animated.View style={{ height: 4, backgroundColor: color, transform: [{ scaleX: shown.interpolate({ inputRange: [0, 1], outputRange: [0.02, 1] }) }] }} />
+    </View>
+  );
+}
+
+const LEDS = 6; // je Seite
+
+/** Leuchten wie im Rennlenkrad: gehen von außen nach innen an und blinken beim Ziel. */
+function Leds({ color, share, done }) {
+  const blink = useLoop(140, { back: true });
+  const lit = Math.round(share * LEDS);
+  return (
+    <Animated.View style={[styles.leds, done && { opacity: blink.interpolate({ inputRange: [0, 1], outputRange: [0.15, 1] }) }]}>
+      {Array.from({ length: 2 * LEDS }, (_, i) => (
+        <View key={i} style={[styles.led, { backgroundColor: color, opacity: Math.min(i, 2 * LEDS - 1 - i) < lit ? 1 : 0.18 }]} />
+      ))}
+    </Animated.View>
+  );
+}
+
+const LINES = { line: Line, sweep: Sweep, speed: SpeedLine, middle: MiddleLine, leds: Leds };
 
 function Below({ signal }) {
   // In einem eigenen Provider schließt der obere Rand die Titelleiste ein
@@ -128,16 +149,54 @@ function Below({ signal }) {
   );
 }
 
-/** Punkt oder Linie im Streifen unter der Titelleiste. signal = { kind, live, goal, preview } */
+/** Linie oder Leuchten im Streifen unter der Titelleiste. signal = { kind, live, goal, preview } */
 export function SignalLine({ signal }) {
   if (!signal || !LINES[signal.kind]) return null;
   return <SafeAreaProvider pointerEvents="none" style={StyleSheet.absoluteFill}><Below key={signal.kind} signal={signal} /></SafeAreaProvider>;
 }
 
-/** Der Bildschirmrand leuchtet, ganz oder so weit, wie das Tempo reicht. */
+/** Anzeigen über dem ganzen Bildschirm, Berührungen gehen hindurch. */
 export function SignalFrame({ signal }) {
-  if (signal?.kind === 'glow') return <Glow signal={signal} />;
-  return signal?.kind === 'grow' ? <Grow signal={signal} /> : null;
+  const Shown = { glow: Glow, grow: Grow, sides: Sides, haze: Haze }[signal?.kind];
+  return Shown ? <Shown signal={signal} /> : null;
+}
+
+/** Balken links und rechts, die mit dem Tempo steigen. */
+function Sides({ signal }) {
+  const { color, share } = useSignal(signal);
+  const [height, setHeight] = useState(0);
+  const shown = useSmooth(share, NATIVE);
+  const long = height * 0.76; // die runden Ecken bleiben frei
+  const y = shown.interpolate({ inputRange: [0, 1], outputRange: [long * 0.97, 0] });
+  return (
+    <View
+      pointerEvents="none" style={[StyleSheet.absoluteFill, { zIndex: 10 }]} onLayout={(e) => setHeight(e.nativeEvent.layout.height)}
+      accessible accessibilityLabel={t('Messung ist an')}>
+      {[{ left: 0 }, { right: 0 }].map((edge, i) => (
+        <View key={i} style={[styles.side, edge, { top: height * 0.12, height: long, backgroundColor: `${color}2E` }]}>
+          <Animated.View style={{ height: long, borderRadius: 3, backgroundColor: color, transform: [{ translateY: y }] }} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** Weicher Schein in der Farbe des Zustands, oben und unten. */
+function Haze({ signal }) {
+  const { color } = useSignal(signal);
+  const opacity = useLoop(1400, { back: true }).interpolate({ inputRange: [0, 1], outputRange: [0.45, 1] });
+  return (
+    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { zIndex: 10, opacity }]} accessible accessibilityLabel={t('Messung ist an')}>
+      <Svg width="100%" height="100%">
+        <Defs>
+          <LinearGradient id="haze" x1="0" y1="0" x2="0" y2="1">
+            {[[0, 0.6], [0.22, 0], [0.78, 0], [1, 0.6]].map(([at, strength]) => <Stop key={at} offset={at} stopColor={color} stopOpacity={strength} />)}
+          </LinearGradient>
+        </Defs>
+        <Rect width="100%" height="100%" fill="url(#haze)" />
+      </Svg>
+    </Animated.View>
+  );
 }
 
 function Glow({ signal }) {
@@ -180,7 +239,9 @@ function Grow({ signal }) {
 
 const styles = StyleSheet.create({
   band: { height: BAND, justifyContent: 'center' },
-  dot: { width: 11, height: 11, borderRadius: 6, alignSelf: 'center' },
+  leds: { flexDirection: 'row', gap: 6, paddingHorizontal: 16 },
+  led: { flex: 1, height: 8, borderRadius: 4 },
+  side: { position: 'absolute', width: 7, borderRadius: 3.5, overflow: 'hidden' },
   line: { height: 4, borderRadius: 2 },
   frame: { borderWidth: 3, borderRadius: CORNER, zIndex: 10 },
 });

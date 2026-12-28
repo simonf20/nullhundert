@@ -472,7 +472,7 @@ class MainActivity : ComponentActivity() {
             delay(PREVIEW)
             preview = 0L
         }
-        val signal = state.signal.takeIf { state.phase != Phase.OFF || preview > 0 }
+        val signal = state.signal.takeIf { it != Signal.OFF && (state.phase != Phase.OFF || preview > 0) }
         BackHandler(!inTab || tab != "measure") { if (inTab) tab = "measure" else back() }
         val watching = page == "speed" && state.phase == Phase.OFF
         DisposableEffect(watching) {
