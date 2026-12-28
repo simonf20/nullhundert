@@ -95,13 +95,17 @@ def zeile(t,oben=900):
 def hoch(): [S('input swipe 540 700 540 2000 200') for _ in range(4)]; time.sleep(1)
 def runter(): S('input swipe 540 1900 540 600 500'); time.sleep(1.5)
 try:
-    demo('Aus dem Stand',27); main('80–120'); demo('Aus der Fahrt',30); demo('Vollbremsung',28); main('0–100'); pic('02_ziel')
-    tap('Läufe',last=True); time.sleep(1); pic('03_minmax')
-    def bereich(x):
-        n=[q for q in nodes() if ('–' in q[0]) and q[2][1]<300 and q[2][0]>600][0][2]; S(f'input tap {(n[0]+n[2])//2} {(n[1]+n[3])//2}'); time.sleep(1); pic('menue_'+x.replace('–','_'))
-        m=[q for q in nodes() if q[0].startswith(x) and q[2][0]>500][-1][2]; S(f'input tap {(m[0]+m[2])//2} {(m[1]+m[3])//2}'); time.sleep(1.2)
-    bereich('0–50'); pic('04_0_50'); zeile('0–50'); time.sleep(3); pic('05_lauf'); runter(); 
-    n=[x for x in nodes() if x[0].startswith('0–100 km/h') and x[2][1]>300]; b=n[0][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(1); pic('06_gewaehlt'); hoch(); pic('07_gewaehlt'); back()
-    bereich('0–200'); pic('08_leer'); S(f'am force-stop {A}'); S(f'am start -W -n {A}/.MainActivity'); time.sleep(4); tap('Läufe',last=True); pic('09_neustart'); bereich('Min–Max'); pic('10_minmax'); tap('Einstellungen',last=True); S('input swipe 540 1900 540 1000 300'); time.sleep(1); pic('11_einst')
+    def wahl(t):
+        tap('Einstellungen',last=True)
+        for _ in range(4): S('input swipe 540 700 540 2000 200')
+        tap(t,scroll=8); time.sleep(6)
+    P=S(f'run-as {A} cat shared_prefs/runs.xml'); 
+    pic('00_messen'); k=0
+    for t in ['Punkt','Wachsender Rand','Pulsierende Linie','Tempolinie','Leuchtrand','Lauflicht']:
+        wahl(t); demo('Aus dem Stand',4); 
+        for _ in range(7 if t in('Punkt','Wachsender Rand') else 4): pic(f'{10+k}'); k+=1; time.sleep(.9)
+        if t in('Punkt','Tempolinie'): tap('Live',last=True); pic(f'{10+k}'); k+=1; tap('Läufe',last=True); pic(f'{10+k}'); k+=1
+        time.sleep(14)
+    tap('Einstellungen',last=True); pic('70_einst'); tap('Läufe',last=True); runter(); pic('71_laeufe'); S('cmd uimode night yes'); time.sleep(3); demo('Aus dem Stand',9); pic('80'); time.sleep(3); pic('81'); tap('Live',last=True); pic('82')
 except Exception: traceback.print_exc(); pic('99_fehler'); print([x[:2] for x in nodes()][:40])
 print(S('logcat -d -s Nullhundert:* AndroidRuntime:E')[-3000:])
