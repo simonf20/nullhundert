@@ -3,7 +3,7 @@ p='android/app/src/main/java/de/nullhundert/app/MeasureService.kt'; c=open(p).re
 a="        val state = if (started && !paused) PlaybackState.STATE_PLAYING"
 assert c.count(a)==1
 c=c.replace(a,"""        session.controller.metadata?.let { m ->
-            val name = "auto_%03d".format(autoCount++)
+            val name = "auto_" + System.currentTimeMillis()
             java.io.File(filesDir, "$name.png").outputStream().use { m.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)?.compress(android.graphics.Bitmap.CompressFormat.PNG, 90, it) }
             java.io.File(filesDir, "$name.txt").writeText(title + "\\n" + detail)
         }
