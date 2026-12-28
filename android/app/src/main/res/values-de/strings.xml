@@ -546,13 +546,16 @@
     <string name="code_volt">Bordspannung zu niedrig</string>
     <string name="code_gearbox">Getriebesteuerung</string>
     <string name="code_lambda">Lambdasonde vor Kat</string>
-    <string-array name="news_1_13">
+    <string-array name="news_1_14">
+        <item>Moderneres Design: durchscheinende Titelleiste, sanfte Verläufe, im dunklen Design schwarzer Hintergrund mit grauen Kacheln</item>
         <item>Laufdetails neu geordnet: Werte zuerst, Tabelle in 10er-Schritten mit Zeiten, Wegen, ⅛ und ¼ Meile</item>
+        <item>„Lauf“ und „Werkzeuge“ sind jetzt Reiter unter der Titelleiste</item>
+    </string-array>
+    <string-array name="news_1_13">
         <item>Werkzeuge unter „Analyse“: korrigierte Zeit, Motorleistung und Fehlerspeicher auslesen und löschen</item>
         <item>Laufdetails zeigen die korrigierte Zeit, umgerechnet auf 0 % Steigung</item>
         <item>Ziel in Android Auto wechseln, mit Vor und Zurück</item>
         <item>Kurzanleitung und Neuerungen in den Einstellungen</item>
-        <item>Dunkles Design mit grauem Hintergrund und schwarzen Kacheln</item>
     </string-array>
     <string-array name="news_1_12">
         <item>Seite „Analyse“: Leistungskurve, Schaltpunkte, Ladedruck, Zustand und Vergleich mit OBD-Adapter</item>

@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react';
 import { ActionSheetIOS, StyleSheet, View } from 'react-native';
 import { ScreenStack, ScreenStackHeaderLeftView, ScreenStackItem, Tabs } from 'react-native-screens';
-import { PageTitle } from './anzeige';
+import { GLASS, PageTitle } from './anzeige';
 import { SignalFrame, SignalLine } from './signal';
 import { t } from './sprache';
 
@@ -14,8 +14,9 @@ const SYMBOLS = {
   runs: ['list.bullet', 'list.bullet'],
 };
 const symbol = (name) => ({ type: 'sfSymbol', name });
-// Ohne eigene Farbe malt iOS die Leiste reinweiß oder reinschwarz mit einer Trennlinie.
-const bar = { hideShadow: true, translucent: true };
+// Der Inhalt rollt sichtbar unter den Leisten durch: ab iOS 26 blendet das System ihn weich aus, davor ist die Leiste milchig.
+const bar = (colors) => ({ hideShadow: true, translucent: true, ...(GLASS ? { backgroundColor: 'transparent' } : { backgroundColor: `${colors.ground}B3`, blurEffect: 'regular' }) });
+const SOFT = GLASS ? { scrollEdgeEffects: { top: 'soft', bottom: 'automatic', left: 'automatic', right: 'automatic' } } : null;
 
 /** Auswahl als Liste von iOS. options = [{ title, selected, onPress }] */
 export function choose(title, options) {
@@ -24,9 +25,9 @@ export function choose(title, options) {
   }, (i) => options[i]?.onPress());
 }
 
-/** Seiten haben den großen Namen links, auf dem gleichen Hintergrund wie der Inhalt. */
+/** Seiten haben den großen Namen links. */
 const pageHeader = (colors, title, profile) => ({
-  ...bar, title: '', backgroundColor: colors.ground,
+  ...bar(colors), title: '',
   children: (
     <ScreenStackHeaderLeftView hidesSharedBackground>
       <PageTitle title={title} profile={profile} onPress={() => choose(profile.hint, profile.options)} />
@@ -34,14 +35,14 @@ const pageHeader = (colors, title, profile) => ({
   ),
 });
 
-/** Blätter haben einen schlichten Kopf in der Farbe des Hintergrunds. */
-const sheetHeader = (colors, title) => ({ ...bar, title, titleColor: colors.ink, backgroundColor: colors.ground });
+/** Blätter haben einen schlichten Kopf. */
+const sheetHeader = (colors, title) => ({ ...bar(colors), title, titleColor: colors.ink });
 
 function Item({ id, colors, config, children, ...rest }) {
   return (
     <ScreenStackItem
       screenId={id} activityState={2} style={StyleSheet.absoluteFill} contentStyle={{ backgroundColor: colors.ground }}
-      headerConfig={config} {...rest}>
+      headerConfig={config} {...SOFT} {...rest}>
       {children}
     </ScreenStackItem>
   );

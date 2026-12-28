@@ -548,13 +548,16 @@
     <string name="code_volt">System voltage low</string>
     <string name="code_gearbox">Transmission control</string>
     <string name="code_lambda">Oxygen sensor before cat</string>
-    <string-array name="news_1_13">
+    <string-array name="news_1_14">
+        <item>More modern design: translucent title bar, soft gradients, black background with gray tiles in the dark design</item>
         <item>Run details reordered: values first, table in steps of 10 with times, distances, ⅛ and ¼ mile</item>
+        <item>“Run” and “Tools” are now tabs below the title bar</item>
+    </string-array>
+    <string-array name="news_1_13">
         <item>Tools under “Analysis”: corrected time, engine power, and reading and clearing fault codes</item>
         <item>Run details show the corrected time, converted to 0 % gradient</item>
         <item>Change the goal in Android Auto with next and previous</item>
         <item>Quick guide and news in the settings</item>
-        <item>Dark design with a gray background and black tiles</item>
     </string-array>
     <string-array name="news_1_12">
         <item>“Analysis” page: power curve, shift points, boost, condition and comparison with an OBD adapter</item>

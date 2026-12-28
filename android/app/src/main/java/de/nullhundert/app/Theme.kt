@@ -32,6 +32,7 @@ private val Light = lightColorScheme(
     surfaceContainerHighest = Color(0xFFE3E2E6)
 )
 
+// Flächen wie in der iPhone-App: Hintergrund schwarz (surfaceContainer), Kachel grau (surfaceBright), Kachel darin heller (surfaceContainerHigh)
 private val Dark = darkColorScheme(
     primary = Color(0xFFAFC6FF), onPrimary = Color(0xFF002D6D),
     primaryContainer = Color(0xFF00429A), onPrimaryContainer = Color(0xFFD9E2FF),
@@ -39,13 +40,13 @@ private val Dark = darkColorScheme(
     secondaryContainer = Color(0xFF3F4759), onSecondaryContainer = Color(0xFFDBE2F9),
     tertiary = Color(0xFFFFB870), onTertiary = Color(0xFF4A2800),
     tertiaryContainer = Color(0xFF693C00), onTertiaryContainer = Color(0xFFFFDCBE),
-    background = Color(0xFF121318), onBackground = Color(0xFFE3E2E6),
+    background = Color.Black, onBackground = Color(0xFFE3E2E6),
     surface = Color(0xFF121318), onSurface = Color(0xFFE3E2E6),
     surfaceVariant = Color(0xFF44474F), onSurfaceVariant = Color(0xFFC5C6D0),
     outline = Color(0xFF8F909A), outlineVariant = Color(0xFF44474F),
-    surfaceBright = Color.Black, surfaceDim = Color(0xFF121318),
+    surfaceBright = Color(0xFF1C1D22), surfaceDim = Color(0xFF121318),
     surfaceContainerLowest = Color(0xFF0D0E13), surfaceContainerLow = Color(0xFF1A1B20),
-    surfaceContainer = Color(0xFF1C1D22), surfaceContainerHigh = Color(0xFF282A2F),
+    surfaceContainer = Color.Black, surfaceContainerHigh = Color(0xFF2C2D33),
     surfaceContainerHighest = Color(0xFF33353A)
 )
 
@@ -59,7 +60,7 @@ fun NullhundertTheme(wallpaper: Boolean, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val colors = when {
         wallpaper && Build.VERSION.SDK_INT >= 31 ->
-            if (dark) dynamicDarkColorScheme(context).copy(surfaceBright = Color.Black) else dynamicLightColorScheme(context)
+            if (dark) dynamicDarkColorScheme(context).let { it.copy(surfaceContainer = Color.Black, surfaceBright = it.surfaceContainer) } else dynamicLightColorScheme(context)
         dark -> Dark
         else -> Light
     }
@@ -67,7 +68,7 @@ fun NullhundertTheme(wallpaper: Boolean, content: @Composable () -> Unit) {
 }
 
 /** Hauptkarte in der Farbe des Zustands, in Hell und Dunkel gleich. curve ist die Linie aus dem Logo. */
-class StateLook(val back: Color, val ink: Color, val curve: Color, val shine: Color? = null)
+class StateLook(val back: Color, val ink: Color, val curve: Color, val shine: Color? = null, val from: Color = back, val to: Color = back)
 
 private val Orange = Color(0xFFFF9F0A)
 
@@ -76,14 +77,14 @@ enum class CardState { OFF, WAIT, READY, RUNNING, DONE, BEST }
 /** Blau aus und fertig, grau warten, grün bereit, orange im Lauf, Gold für den Bestwert. Mit Hintergrundbild-Farben ersetzt die Hauptfarbe das Blau. */
 @Composable
 fun stateLook(state: CardState, wallpaper: Boolean): StateLook = when (state) {
-    CardState.RUNNING -> StateLook(Orange, Color(0xFF1A0F00), Color(0xFFC97800))
-    CardState.READY -> StateLook(Color(0xFF1B7A35), Color.White, Orange)
-    CardState.WAIT -> StateLook(Color(0xFF48484C), Color.White, Orange)
+    CardState.RUNNING -> StateLook(Orange, Color(0xFF1A0F00), Color(0xFFC97800), from = Color(0xFFFFB340), to = Color(0xFFFF9500))
+    CardState.READY -> StateLook(Color(0xFF1B7A35), Color.White, Orange, from = Color(0xFF238842), to = Color(0xFF14662B))
+    CardState.WAIT -> StateLook(Color(0xFF48484C), Color.White, Orange, from = Color(0xFF5C5C62), to = Color(0xFF3A3A3E))
     CardState.BEST -> StateLook(Color(0xFFE8BC3C), Color(0xFF2A1D00), Color(0xFF9A7400), Color(0xFFFBE79A))
     else -> if (wallpaper) {
         MaterialTheme.colorScheme.let { StateLook(it.primaryContainer, it.onPrimaryContainer, it.primary) }
     } else {
-        StateLook(Color(0xFF0060DF), Color.White, Orange)
+        StateLook(Color(0xFF0060DF), Color.White, Orange, from = Color(0xFF1A72EA), to = Color(0xFF004FC0))
     }
 }
 

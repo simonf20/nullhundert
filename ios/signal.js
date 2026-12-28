@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, AppState, Easing, Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
-import { BAND, useTheme } from './anzeige';
+import { BAND, GLASS, useTheme } from './anzeige';
 import { t } from './sprache';
 
 export const SIGNALS = [
@@ -142,7 +142,7 @@ function Below({ signal }) {
   const Shown = LINES[signal.kind];
   return (
     <View
-      style={[styles.band, { marginTop: top, backgroundColor: C.ground }]} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+      style={[styles.band, { marginTop: top, backgroundColor: GLASS ? 'transparent' : C.ground }]} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
       accessible accessibilityLabel={t('Messung ist an')}>
       {width > 0 && <Shown width={width} {...state} />}
     </View>

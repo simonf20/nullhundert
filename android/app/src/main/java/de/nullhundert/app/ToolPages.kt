@@ -332,7 +332,7 @@ private fun CodeGroup(title: Int, codes: List<String>) {
 /** Neuerungen der letzten Versionen. */
 @Composable
 fun NewsPage(version: String, padding: PaddingValues) = Page(padding) {
-    listOf(version to R.array.news_1_13, "1.12" to R.array.news_1_12, "1.11" to R.array.news_1_11).forEach { (name, points) ->
+    listOf(version to R.array.news_1_14, "1.13" to R.array.news_1_13, "1.12" to R.array.news_1_12, "1.11" to R.array.news_1_11).forEach { (name, points) ->
         InfoCard {
             Text(stringResource(R.string.version, name), Modifier.padding(bottom = 6.dp), style = MaterialTheme.typography.titleMedium)
             for (point in stringArrayResource(points)) Row(Modifier.padding(vertical = 4.dp)) {
@@ -410,7 +410,7 @@ fun GuidePage(padding: PaddingValues, onDone: () -> Unit) {
     val pager = rememberPagerState { CARDS.size }
     val scope = rememberCoroutineScope()
     val colors = MaterialTheme.colorScheme
-    val ink = Ink(colors.outlineVariant, colors.onSurfaceVariant, colors.onSurface, colors.surfaceContainer, colors.surfaceContainerLowest, colors.primary)
+    val ink = Ink(colors.outlineVariant, colors.onSurfaceVariant, colors.onSurface, colors.surfaceContainerHigh, colors.surfaceContainerLowest, colors.primary)
     val ready = stringResource(R.string.phase_ready)
     Column(Modifier.fillMaxSize().padding(padding).padding(bottom = 16.dp)) {
         HorizontalPager(pager, Modifier.weight(1f)) { page ->

@@ -7,12 +7,15 @@ import app from './app.json';
 export const VERSION = app.expo.version;
 
 const NEWS = [
-  ['1.13', [
+  ['1.14', [
+    'Moderneres Design: durchscheinende Titelleiste, sanfte Verläufe, im dunklen Design schwarzer Hintergrund mit grauen Kacheln',
     'Laufdetails neu geordnet: Werte zuerst, Tabelle in 10er-Schritten mit Zeiten, Wegen, ⅛ und ¼ Meile',
+    'Umschalter von iOS für Ansichten, Filter und Einstellungen',
+  ]],
+  ['1.13', [
     'Werkzeuge unter „Analyse“: korrigierte Zeit, Motorleistung und Fehlerspeicher auslesen und löschen',
     'Laufdetails zeigen die korrigierte Zeit, umgerechnet auf 0 % Steigung',
     'Widget: zuverlässiges Starten und Beenden, ein zweiter Knopf wechselt das Ziel',
-    'Dunkles Design mit grauem Hintergrund und schwarzen Kacheln',
     'Kurzanleitung und Neuerungen in den Einstellungen',
   ]],
   ['1.12', [
