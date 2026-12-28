@@ -8,8 +8,9 @@ import { Alert, AppState, StatusBar, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { SpeedView, gText, useTheme } from './anzeige';
+import { dropPhoto, keepPhoto } from './bilder';
 import { setUnit, shown, unitName } from './einheit';
-import { activeCar, carName, readForm, readLoad, runsOf, stamp, toForm, toLoadForm } from './garage';
+import { COLORS, activeCar, carName, readForm, readLoad, runsOf, stamp, toForm, toLoadForm } from './garage';
 import { CarForm, CarPicker, LoadForm, pickerTitle, startPicker } from './garageseiten';
 import { removeRaw, saveRaw, shareRun } from './export';
 import {
@@ -371,10 +372,19 @@ function Main() {
   };
   const assign = (matches, car) => setRuns((all) => all.map((r) => (matches(r) ? { ...r, car: stamp(car) } : r)));
 
-  function saveCar() {
+  async function saveCar() {
     const { car, error } = readForm(form);
     if (error) return setForm({ ...form, error });
-    const known = settings.cars.some((c) => c.id === car.id);
+    const old = settings.cars.find((c) => c.id === car.id);
+    if (form.newPhoto) {
+      try {
+        car.photo = await keepPhoto(form.newPhoto, car.id);
+      } catch (e) {
+        return setForm({ ...form, error: t('Das Foto ließ sich nicht sichern.') });
+      }
+    }
+    if (old?.photo && old.photo !== car.photo) dropPhoto(old.photo);
+    const known = !!old;
     change(known ? { cars: settings.cars.map((c) => (c.id === car.id ? car : c)) } : { cars: [...settings.cars, car], car: car.id });
     closeCar();
     const loose = (r) => !r.car && !r.demo;
@@ -391,10 +401,13 @@ function Main() {
       { text: t('Abbrechen'), style: 'cancel' },
       {
         text: t('Löschen'), style: 'destructive',
-        onPress: () => setSettings((s) => {
-          const cars = s.cars.filter((c) => c.id !== car.id);
-          return { ...s, cars, car: s.car === car.id ? cars[0]?.id ?? null : s.car };
-        }),
+        onPress: () => {
+          if (car.photo) dropPhoto(car.photo);
+          setSettings((s) => {
+            const cars = s.cars.filter((c) => c.id !== car.id);
+            return { ...s, cars, car: s.car === car.id ? cars[0]?.id ?? null : s.car };
+          });
+        },
       },
     ]);
   }
@@ -417,7 +430,7 @@ function Main() {
   const open = (run) => setOpened(run.time);
   const chosen = activeCar(settings);
   const profile = {
-    icon: chosen ? 'car' : 'guest',
+    car: chosen,
     name: chosen ? carName(chosen) : t('Gast'),
     hint: t('Wer fährt?'),
     options: [
@@ -445,7 +458,7 @@ function Main() {
       ),
     },
     { key: 'speed', title: t('Tempo'), content: <SpeedView tracker={tracker} /> },
-    { key: 'runs', title: t('Läufe'), profile, content: <RunsPage runs={runs} cfg={settings} profile={profile.name} onOpen={open} onDelete={confirmDelete} /> },
+    { key: 'runs', title: t('Läufe'), profile, content: <RunsPage runs={runs} cfg={settings} onOpen={open} onDelete={confirmDelete} /> },
     {
       key: 'settings',
       title: t('Einstellungen'),
@@ -503,7 +516,7 @@ function Main() {
       key: 'car',
       title: pickerTitle(picker),
       onClose: closeCar,
-      content: <CarPicker picker={picker} onChange={setPicker} onDone={(car) => setForm(toForm(car))} />,
+      content: <CarPicker picker={picker} onChange={setPicker} onDone={(car) => setForm(toForm({ ...car, color: COLORS[settings.cars.length % COLORS.length] }))} />,
     });
   }
   if (draft) {

@@ -19,6 +19,9 @@ const STOCK = {
 const MOD = ['nm', 'rpm', 'kg', 'area', 'cw'];
 const FILL = 0.84; // So viel von Breite mal Höhe nimmt ein Pkw von vorn üblicherweise ein
 
+/** Farben für Profilbilder, alle mit gut lesbarem Weiß darauf. */
+export const COLORS = ['#0060DF', '#C4281C', '#1B7A35', '#8A4FC7', '#B35A00', '#48484C'];
+
 export const DRIVES = [['F', 'Front'], ['R', 'Heck'], ['A', 'Allrad']];
 
 export const toPs = (kw) => kw * PS_PER_KW;
@@ -104,6 +107,7 @@ export function toForm(car) {
   const mod = car.mod ?? {};
   return {
     ...car, ...power(car.kw), ...fields(car, Object.keys(STOCK)), tyre: car.tyre ?? '', drive: car.drive ?? null, tuned: !!car.mod,
+    newPhoto: null, more: false,
     mod: { ...power(mod.kw), ...fields(mod, MOD), tyre: mod.tyre ?? '', note: mod.note ?? '' },
   };
 }
@@ -164,12 +168,12 @@ export function readForm(form) {
     mod = { ...own.values, note: form.mod.note.trim() };
     if (Object.values(mod).every((v) => v === null || v === '')) mod = null;
   }
-  const { id, ccm, fuel, drive, engineKw, electricKw } = form;
-  return { car: { id, make, model, ccm, fuel, drive, engineKw, electricKw, ...stock.values, mod } };
+  const { id, ccm, fuel, drive, engineKw, electricKw, color, photo } = form;
+  return { car: { id, make, model, color, photo, ccm, fuel, drive, engineKw, electricKw, ...stock.values, mod } };
 }
 
 export const emptyCar = () => ({
-  id: String(Date.now()), make: '', model: '', ccm: 0, fuel: null, drive: null, engineKw: null, electricKw: null, kw: null, tyre: '',
+  id: String(Date.now()), color: null, photo: null, make: '', model: '', ccm: 0, fuel: null, drive: null, engineKw: null, electricKw: null, kw: null, tyre: '',
   ...Object.fromEntries(Object.keys(STOCK).map((key) => [key, null])), mod: null,
 });
 

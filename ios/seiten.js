@@ -4,8 +4,8 @@ import {
   Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View,
 } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Chips, Curve, GlassButton, Icon, LinkRow, LiveView, RunningCard, StateCard, SwipeRow, tabular, useTheme } from './anzeige';
-import { carName, carOf, current, runsOf, specText, toPs } from './garage';
+import { Avatar, Chips, Curve, GlassButton, Icon, LinkRow, LiveView, RunningCard, StateCard, SwipeRow, tabular, useTheme } from './anzeige';
+import { activeCar, carName, carOf, current, runsOf, specText, toPs } from './garage';
 import { Garage } from './garageseiten';
 import { UNITS, fromUnit, shown, toUnit, unitName } from './einheit';
 import {
@@ -77,13 +77,10 @@ function PowerCard({ run, runs, cfg, onLoad }) {
       <View style={{ paddingTop: 16, paddingBottom: 14, gap: 3 }}>
         <Text style={s.strong}>{text('Geschätzte Motorleistung')}</Text>
         <Text style={[styles.power, { color: C.ink }]}>{roundPs(kw)} PS</Text>
-        <Text style={s.text}>{text('Wahrscheinlich {x} bis {y} PS', { x: roundPs(low), y: roundPs(high) })}</Text>
-        <Text style={s.soft}>{Math.round(low)}–{Math.round(high)} kW</Text>
-        <Text style={s.soft}>
-          {[paired && text('Aus Hin- und Rückfahrt.'), text('Gilt nur, wenn du Vollgas gegeben hast.'), hint].filter(Boolean).join(' ')}
-        </Text>
+        <Text style={s.text}>{roundPs(low)}–{roundPs(high)} PS</Text>
+        <Text style={s.soft}>{[text(paired ? 'Bei Vollgas, aus Hin- und Rückfahrt.' : 'Bei Vollgas.'), hint].filter(Boolean).join(' ')}</Text>
       </View>
-      <LinkRow label={text(run.load ? 'Beladung und Temperatur ändern' : 'Beladung und Temperatur angeben')} onPress={() => onLoad(run)} />
+      <LinkRow label={text('Beladung und Temperatur')} onPress={() => onLoad(run)} />
     </View>
   );
 }
@@ -155,7 +152,7 @@ export function MeasurePage({ texts, off, running, tracker, runs: all, cfg, onOp
   );
 }
 
-export function RunsPage({ runs: all, cfg, profile, onOpen, onDelete }) {
+export function RunsPage({ runs: all, cfg, onOpen, onDelete }) {
   const { C, s } = useTheme();
   const [everything, setEverything] = useState(false);
   const own = runsOf(all, cfg);
@@ -165,7 +162,7 @@ export function RunsPage({ runs: all, cfg, profile, onOpen, onDelete }) {
   return (
     <Page>
       {own.length < all.length && (
-        <Chips value={everything} onChange={setEverything} choices={[[false, profile], [true, text('Alle Läufe')]]} />
+        <Chips value={everything} onChange={setEverything} choices={[[false, text(activeCar(cfg) ? 'Dieses Auto' : 'Gast')], [true, text('Alle Läufe')]]} />
       )}
       {best.length > 0 && (
         <View style={[s.card, { gap: 10 }]}>
@@ -203,9 +200,12 @@ export function RunsPage({ runs: all, cfg, profile, onOpen, onDelete }) {
                   <Pressable
                     {...actions} accessibilityRole="button" onPress={press(() => onOpen(r))}
                     style={({ pressed }) => [s.row, { minHeight: 60 }, i > 0 && s.divider, pressed && { opacity: 0.5 }]}>
+                    {everything && (
+                      <View accessible accessibilityLabel={r.car ? carName(carOf(r, cfg)) : text('Gast')}><Avatar car={carOf(r, cfg)} size={34} /></View>
+                    )}
                     <View style={{ flex: 1 }}>
                       <Text style={s.strong}>{headline(r, cfg).label}</Text>
-                      <Text numberOfLines={1} style={[s.soft, { fontSize: 14 }]}>{text('{x} Uhr', { x: clock(r) })}{r.demo ? `, ${text('Demo')}` : ''}{everything ? `, ${r.car ? carName(carOf(r, cfg)) : text('Gast')}` : ''}</Text>
+                      <Text numberOfLines={1} style={[s.soft, { fontSize: 14 }]}>{text('{x} Uhr', { x: clock(r) })}{r.demo ? `, ${text('Demo')}` : ''}</Text>
                     </View>
                     {isBest(r, all, cfg) && <Text style={{ color: C.good, fontSize: 14, fontWeight: '600' }}>{text('Bestwert')}</Text>}
                     <Text style={[s.number, { minWidth: 74, textAlign: 'right' }]}>{headlineValue(r, cfg)} {headlineUnit(r, cfg)}</Text>
@@ -347,21 +347,20 @@ export function SettingsPage({ cfg, onChange, off, onDemo, onNew, garage }) {
         })}
         <LinkRow label={text('Eigenen Abschnitt anlegen')} onPress={onNew} />
       </View>
-      <Text style={[s.soft, styles.hint]}>{text('Tippe auf einen Abschnitt, um ihn zum Hauptwert zu machen. Er steht groß im Display und wird angesagt. Zum Löschen nach links wischen.')}</Text>
+      <Text style={[s.soft, styles.hint]}>{text('Antippen macht zum Hauptwert, nach links wischen löscht.')}</Text>
 
       <Text accessibilityRole="header" style={s.heading}>{text('Einheit')}</Text>
       <Chips choices={UNITS} value={cfg.unit} onChange={(unit) => onChange({ unit })} />
-      <Text style={[s.soft, styles.hint]}>{text('Gilt für alle Anzeigen, CarPlay und die Ansage. Deine Läufe bleiben gleich.')}</Text>
 
       <View style={[s.list, { marginTop: 10 }]}>
         <SwitchRow first label={text('1-ft-Rollout')} value={cfg.rollout} onChange={(rollout) => onChange({ rollout })} />
       </View>
-      <Text style={[s.soft, styles.hint]}>{text('Zeiten ab 0 beginnen erst nach dem ersten Fuß Weg (30 cm), wie auf dem Dragstrip üblich. Gilt auch für gespeicherte Läufe.')}</Text>
+      <Text style={[s.soft, styles.hint]}>{text('Zeiten ab 0 zählen erst nach den ersten 30 cm.')}</Text>
 
       <View style={[s.list, { marginTop: 10 }]}>
         <SwitchRow first label={text('Wetter zum Lauf laden')} value={cfg.weather} onChange={(weather) => onChange({ weather })} />
       </View>
-      <Text style={[s.soft, styles.hint]}>{text('Temperatur und Wind vom Deutschen Wetterdienst machen die Leistungsschätzung genauer. Dafür geht der auf etwa 10 km gerundete Ort an den Dienst Bright Sky.')}</Text>
+      <Text style={[s.soft, styles.hint]}>{text('Daten vom DWD. Dafür geht der auf 10 km gerundete Ort an Bright Sky.')}</Text>
 
       <Text accessibilityRole="header" style={s.heading}>{text('Im Auto')}</Text>
       <View style={s.list}>
@@ -373,13 +372,11 @@ export function SettingsPage({ cfg, onChange, off, onDemo, onNew, garage }) {
       <Chips
         value={cfg.idleMinutes} onChange={(idleMinutes) => onChange({ idleMinutes })}
         choices={IDLE_CHOICES.map((m) => (m ? [m, `${m}`, text('{x} Minuten', { x: m })] : [m, text('Nie')]))} />
-      <Text style={[s.soft, styles.hint]}>{text('Die Messung läuft auch bei gesperrtem iPhone weiter. Das automatische Ende schont den Akku.')}</Text>
 
       <Text accessibilityRole="header" style={s.heading}>{text('Sprache')}</Text>
       <Chips
         value={cfg.language} onChange={(language) => onChange({ language })}
         choices={LANGUAGES.map(([key, name]) => [key, key === 'auto' ? text(name) : name])} />
-      <Text style={[s.soft, styles.hint]}>{text('Automatisch richtet sich nach der Sprache deines iPhones.')}</Text>
 
       {off && <View style={[s.list, { marginTop: 10 }]}><LinkRow first label={text('Demo im Stand abspielen')} onPress={onDemo} /></View>}
       <Text style={[s.soft, styles.hint]}>{text('Nur dort testen, wo es erlaubt und die Strecke frei ist.')}</Text>

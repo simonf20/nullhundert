@@ -2,10 +2,12 @@
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { useEffect, useRef, useState } from 'react';
 import {
-  Animated, AppState, PanResponder, Pressable, StyleSheet, Text, View, useColorScheme, useWindowDimensions,
+  Animated, AppState, Image, PanResponder, Pressable, StyleSheet, Text, View, useColorScheme, useWindowDimensions,
 } from 'react-native';
 import Svg, { Circle, Line, Path, Polyline, Text as SvgText } from 'react-native-svg';
+import { photoUri } from './bilder';
 import { fromUnit, shown, toUnit, unitName } from './einheit';
+import { COLORS } from './garage';
 import { curveMarks, sec } from './laeufe';
 import { t } from './sprache';
 
@@ -43,7 +45,6 @@ const ICONS = {
   settings: 'M4 8h9M19 8h3M4 18h3M13 18h9M13.4 8a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0-5.2 0M7.4 18a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0-5.2 0',
   next: 'M10 7l6 6-6 6',
   back: 'M16 7l-6 6 6 6',
-  down: 'M8 10.5l5 5 5-5',
   car: 'M4 17.5v-4.5l2.4-5.5h13.2L22 13v4.5zM4 13h18M7 17.5v2.5M19 17.5v2.5',
   guest: 'M13 12.5a4.2 4.2 0 1 0 0-8.4a4.2 4.2 0 0 0 0 8.4M5 21.5c.8-4 3.8-6 8-6s7.2 2 8 6',
 };
@@ -55,26 +56,32 @@ export function Icon({ name, color, size = 26 }) {
   );
 }
 
-/** Kopf einer Seite: Name, davor auf Wunsch das Profil zum Umschalten. profile = { icon, name, hint } */
+/** Rundes Profilbild: eigenes Foto, sonst ein Auto auf der gewählten Farbe. Ohne Auto ein Gast. uri zeigt ein noch nicht gesichertes Foto. */
+export function Avatar({ car, size, uri }) {
+  const { C } = useTheme();
+  const photo = uri ?? (car?.photo ? photoUri(car.photo) : null);
+  const [broken, setBroken] = useState(null);
+  const round = { width: size, height: size, borderRadius: size / 2 };
+  if (photo && photo !== broken) return <Image source={{ uri: photo }} onError={() => setBroken(photo)} style={round} />;
+  return (
+    <View style={[round, styles.avatar, { backgroundColor: car ? car.color ?? COLORS[0] : C.off }]}>
+      <Icon name={car ? 'car' : 'guest'} color={car ? '#FFFFFF' : C.ink} size={size * 0.6} />
+    </View>
+  );
+}
+
+/** Kopf einer Seite: Name, davor auf Wunsch das Profilbild zum Umschalten. profile = { car, name, hint } */
 export function PageTitle({ title, profile, onPress }) {
   const { C } = useTheme();
-  const name = (size, line) => (
-    <Text accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={1.1} style={[styles.title, { color: C.ink, fontSize: size, lineHeight: line }]}>
-      {title}
-    </Text>
-  );
-  if (!profile) return name(28, 34);
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${title}. ${profile.hint}`} onPress={onPress} style={styles.profile}>
-      <View style={[styles.avatar, { backgroundColor: C.card }]}><Icon name={profile.icon} color={C.blue} size={25} /></View>
-      <View style={{ flexShrink: 1 }}>
-        {name(24, 27)}
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <Text numberOfLines={1} maxFontSizeMultiplier={1.1} style={{ color: C.blue, fontSize: 14, lineHeight: 17, fontWeight: '600', flexShrink: 1 }}>{profile.name}</Text>
-          <Icon name="down" color={C.blue} size={15} />
-        </View>
-      </View>
-    </Pressable>
+    <View style={styles.head}>
+      {profile && (
+        <Pressable accessibilityRole="button" accessibilityLabel={`${profile.hint} ${profile.name}`} onPress={onPress} hitSlop={6}>
+          <Avatar car={profile.car} size={40} />
+        </Pressable>
+      )}
+      <Text accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={1.15} style={[styles.title, { color: C.ink }]}>{title}</Text>
+    </View>
   );
 }
 
@@ -359,9 +366,9 @@ const styles = StyleSheet.create({
   stateNumber: { fontSize: 88, fontWeight: '700', letterSpacing: -3.5, flexShrink: 1, ...tabular },
   speed: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, paddingBottom: 40 },
   speedNumber: { fontWeight: '700', letterSpacing: -6, textAlign: 'center', ...tabular },
-  title: { fontWeight: '700', letterSpacing: -0.4 },
-  profile: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, maxWidth: 250 },
-  avatar: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
+  title: { fontSize: 28, fontWeight: '700', letterSpacing: -0.4 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
+  avatar: { alignItems: 'center', justifyContent: 'center' },
   chips: { flexDirection: 'row', gap: 6, paddingHorizontal: 14, paddingVertical: 14 },
   chip: { flex: 1, minHeight: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   glass: { borderRadius: 27 },

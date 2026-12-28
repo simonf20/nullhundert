@@ -132,9 +132,9 @@ function returnTrip(run, runs) {
 }
 
 const HINTS = {
-  drive: 'Mit der Antriebsart wird es genauer.', rotating: 'Mit Nenndrehzahl und Reifengröße wird es genauer.',
-  load: 'Mit der Beladung wird es genauer.', shape: 'Mit cw-Wert und Stirnfläche wird es genauer.',
-  road: 'Mit einer Fahrt in Gegenrichtung wird es genauer.',
+  drive: 'Genauer mit Antriebsart.', rotating: 'Genauer mit Nenndrehzahl und Reifen.',
+  load: 'Genauer mit Beladung.', shape: 'Genauer mit cw-Wert und Stirnfläche.',
+  road: 'Genauer mit einer Fahrt in Gegenrichtung.',
 };
 
 /**

@@ -26,6 +26,14 @@
         }
       ],
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "Nullhundert nutzt nur das Foto, das du als Profilbild auswählst.",
+          "cameraPermission": "Nullhundert nutzt die Kamera nicht.",
+          "microphonePermission": "Nullhundert nutzt das Mikrofon nicht."
+        }
+      ],
+      [
         "expo-sensors",
         {
           "motionPermission": "Nullhundert misst mit Bewegungssensor und Barometer deine Beschleunigung und die Steigung der Strecke."
