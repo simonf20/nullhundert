@@ -12,7 +12,6 @@ const SYMBOLS = {
   speed: ['speedometer', 'speedometer'],
   engine: ['engine.combustion', 'engine.combustion.fill'],
   runs: ['list.bullet', 'list.bullet'],
-  settings: ['gearshape', 'gearshape.fill'],
 };
 const symbol = (name) => ({ type: 'sfSymbol', name });
 // Ohne eigene Farbe malt iOS die Leiste reinweiß oder reinschwarz mit einer Trennlinie.
@@ -60,9 +59,11 @@ function menuButton({ title, label, hint, items }) {
 
 /**
  * pages = [{ key, title, menu, profile, content }], sheets = [{ key, title, onClose, action, content, band }], action darf fehlen, mit band läuft die Messanzeige auch im Blatt.
- * signal = { kind, ... } zeigt auf jeder Seite, dass gemessen wird, sonst null. onReady.current(key) wechselt die Seite vom Code aus, onSelect(key) meldet jeden Wechsel.
+ * signal = { kind, ... } zeigt auf jeder Seite, dass gemessen wird, sonst null. onReady.current(key) wechselt die Seite vom Code aus, onSelect(key) meldet jeden Wechsel, onSettings das Zahnrad.
  */
-export function Rahmen({ pages, sheets, signal, colors, onReady, onSelect }) {
+export function Rahmen({ pages, sheets, signal, colors, onReady, onSelect, onSettings }) {
+  // Der erste Knopf steht ganz rechts
+  const gear = { type: 'button', icon: symbol('gearshape'), accessibilityLabel: t('Einstellungen'), sharesBackground: false, onPress: onSettings };
   // iOS führt die Auswahl. provenance ist der letzte Stand, den iOS gemeldet hat.
   const provenance = useRef(0);
   const [request, setRequest] = useState({ selectedScreenKey: pages[0].key, baseProvenance: 0 });
@@ -86,7 +87,7 @@ export function Rahmen({ pages, sheets, signal, colors, onReady, onSelect }) {
                 <ScreenStack style={styles.fill}>
                   <Item
                     id={key} colors={colors}
-                    config={{ ...pageHeader(colors, title, profile), headerRightBarButtonItems: menu ? [menuButton(menu)] : undefined }}>
+                    config={{ ...pageHeader(colors, title, profile), headerRightBarButtonItems: menu ? [gear, menuButton(menu)] : [gear] }}>
                     {content}
                     <SignalLine signal={signal} />
                   </Item>

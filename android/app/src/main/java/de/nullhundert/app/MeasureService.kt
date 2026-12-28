@@ -55,7 +55,7 @@ class MeasureService : MediaBrowserService() {
     /** Lauf, der gerade im Auto-Player steht. Sonst zeigt er den Zustand. */
     private var shownRun: SavedRun? = null
 
-    private val measurer = Measurer(splits = { Runs.splits }, onPhase = { onPhase(it) }, onRun = { result, recording -> onRun(result, recording) })
+    private val measurer = Measurer(splits = { Runs.splits }, onPhase = { onPhase(it) }, onRun = { result, recording -> onRun(result, recording) }, launch = { Runs.launch })
     private val live = LiveTracker()
     private var shownSince = 0L
 

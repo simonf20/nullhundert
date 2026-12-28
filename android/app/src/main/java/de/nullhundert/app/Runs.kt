@@ -371,9 +371,13 @@ object Runs {
 
     /** Ausgeblendete Kacheln. */
     var hidden: Set<Tile>
-        get() = prefs.getStringSet("hidden", null).orEmpty().let { names -> Tile.entries.filter { it.name in names }.toSet() }
+        get() {
+            // Den G-Kreis kann man seit 1.12 ausblenden, und so fängt er auch an
+            val names = prefs.getStringSet("tiles", null) ?: (prefs.getStringSet("hidden", null).orEmpty() + Tile.CIRCLE.name)
+            return Tile.entries.filter { it.name in names }.toSet()
+        }
         set(value) {
-            prefs.edit().putStringSet("hidden", value.map { it.name }.toSet()).apply()
+            prefs.edit().putStringSet("tiles", value.map { it.name }.toSet()).apply()
             notifyListeners()
         }
 
@@ -499,6 +503,13 @@ object Runs {
         }
 
     /** Zeiten ab 0 beginnen erst nach dem ersten Fuß Weg. */
+    var launch: Launch
+        get() = Launch.entries.find { it.name == prefs.getString("launch", null) } ?: Launch.NORMAL
+        set(value) {
+            prefs.edit().putString("launch", value.name).apply()
+            notifyListeners()
+        }
+
     var rollout: Boolean
         get() = prefs.getBoolean("rollout", false)
         set(value) {

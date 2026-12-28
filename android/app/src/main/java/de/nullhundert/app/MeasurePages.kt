@@ -193,15 +193,16 @@ private fun Dial(highest: Double, live: Live?) {
     }
 }
 
-/** Messwerte während der Messung mit den Maxima seit dem Beginn des Laufs, daneben der G-Kreis. */
+/** Messwerte während der Messung mit den Maxima seit dem Beginn des Laufs, auf Wunsch mit dem G-Kreis daneben. */
 @Composable
-private fun LiveCard(wanted: Set<Force>) {
+private fun LiveCard(wanted: Set<Force>, circle: Boolean) {
     val now = rememberLive { Runs.live?.current() } ?: return
     val palette = cardPalette()
     val description = stringResource(R.string.live_description)
     val extra = obdFacts(rememberLive(Runs::obdView))
     val forces = forceFacts(now, Maxima(now.peakSpeed, now.peakForward, now.peakBrake, now.peakSide), wanted)
     if (forces.isEmpty() && extra.isEmpty()) return
+    if (!circle) return ValuesCard(forces, extra)
     ValuesCard(forces, extra) {
         Canvas(Modifier.size(104.dp).semantics { contentDescription = description }) {
             drawIntoCanvas { LivePainter.circle(it.nativeCanvas, now, size.width / 2, size.height / 2, size.width / 2 - 2 * density, density, palette) }
@@ -292,7 +293,7 @@ private fun MainCard(state: UiState) {
 fun MeasurePage(state: UiState, padding: PaddingValues, onOpen: (SavedRun) -> Unit) = Page(padding, bottom = 96) {
     val run = state.own.firstOrNull()
     MainCard(state)
-    if (state.phase != Phase.OFF && Tile.LIVE !in state.hidden) LiveCard(state.forces)
+    if (state.phase != Phase.OFF && Tile.LIVE !in state.hidden) LiveCard(state.forces, Tile.CIRCLE !in state.hidden)
     // Während des Laufs zählt nur, was gerade passiert
     if (state.phase == Phase.RUNNING) return@Page
     if (run == null) {
