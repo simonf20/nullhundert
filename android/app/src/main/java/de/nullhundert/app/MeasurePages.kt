@@ -264,29 +264,46 @@ fun MeasurePage(state: UiState, padding: PaddingValues, onOpen: (SavedRun) -> Un
     BestCard(state.own, state.drives.filter { it.owner == SavedRun.ownerOf(state.car, Runs.guest) }, state.splits)
 }
 
-/** Bestwerte zum Wischen: Zeiten, Maxima, kürzeste Wege und Fahrzeugdaten. Leere Seiten fehlen. */
+/** Seiten zum Wischen: Zeiten, Maxima, Wege und Fahrzeugdaten. Leere Seiten fehlen. runs und drives sind schon ausgesucht. */
+@Composable
+private fun ValueCard(runs: List<SavedRun>, drives: List<Drive>, splits: List<Split>, times: List<Fact>, timesName: Int, waysName: Int, mark: String = "") {
+    val top = Maxima.of(runs, drives)
+    val ways = splits.mapNotNull { split -> runs.mapNotNull { it.way(split) }.minOrNull()?.let { Fact(split.label, "${Garage.decimal(it, 1)} m") } }
+    fun force(value: Double) = if (value > 0) "${Garage.decimal(value, 2)} g" else "–"
+    val pages = listOf(
+        timesName to times,
+        R.string.maxima to listOf(
+            Fact(stringResource(R.string.top_speed), "${Units.toUnit(top.speed).toInt()} ${Units.name}"),
+            Fact(stringResource(R.string.acceleration), force(top.gas)), Fact(stringResource(R.string.deceleration), force(top.brake)),
+            Fact(stringResource(R.string.lateral), force(top.side))
+        ),
+        waysName to ways,
+        R.string.obd_data to top.obd.map { (key, value) -> Fact(stringResource(key.title), "${key.text(value)} ${key.unit}") }
+    ).filter { it.second.isNotEmpty() }
+    SwipeCard(pages.map { (title, facts) -> stringResource(title) + mark to { Tiles(facts, columnsFor(facts.size)) } })
+}
+
+/** Bestwerte aus mehreren Läufen und Fahrten. */
 @Composable
 fun BestCard(allRuns: List<SavedRun>, allDrives: List<Drive>, splits: List<Split>) {
     if (allRuns.isEmpty() && allDrives.isEmpty()) return
     // Demos zählen nur, solange es nichts anderes gibt
     val demo = allRuns.all { it.info.demo } && allDrives.all { it.demo }
     val runs = allRuns.filter { it.info.demo == demo && it.valid }
-    val top = Maxima.of(runs, allDrives.filter { it.demo == demo })
     val times = splits.filter { !it.brakes }.mapNotNull { split -> Runs.bestRun(split, runs)?.let { Fact(split.label, it.text(split)) } }
-    val ways = splits.mapNotNull { split -> runs.mapNotNull { it.way(split) }.minOrNull()?.let { Fact(split.label, "${Garage.decimal(it, 1)} m") } }
-    fun force(value: Double) = if (value > 0) "${Garage.decimal(value, 2)} g" else "–"
-    val pages = listOf(
-        R.string.best_times to times,
-        R.string.maxima to listOf(
-            Fact(stringResource(R.string.top_speed), "${Units.toUnit(top.speed).toInt()} ${Units.name}"),
-            Fact(stringResource(R.string.acceleration), force(top.gas)), Fact(stringResource(R.string.deceleration), force(top.brake)),
-            Fact(stringResource(R.string.lateral), force(top.side))
-        ),
-        R.string.shortest_ways to ways,
-        R.string.obd_data to top.obd.map { (key, value) -> Fact(stringResource(key.title), "${key.text(value)} ${key.unit}") }
-    ).filter { it.second.isNotEmpty() }
     val mark = if (demo) " (${stringResource(R.string.demo)})" else ""
-    SwipeCard(pages.map { (title, facts) -> stringResource(title) + mark to { Tiles(facts, columnsFor(facts.size)) } })
+    ValueCard(runs, allDrives.filter { it.demo == demo }, splits, times, R.string.best_times, R.string.shortest_ways, mark)
+}
+
+/** Werte eines Laufs. Die angetippte Zeit steht oben groß und bestimmt die Diagramme. */
+@Composable
+fun RunValues(run: SavedRun, splits: List<Split>, onPick: (Split) -> Unit) {
+    val times = run.timings().map { (split, timing) ->
+        // Zwei Standardabweichungen: Der wahre Wert liegt meist in diesem Bereich.
+        val range = if (timing.sigma.isNaN()) null else "±${SavedRun.seconds(timing.sigma * 2)} s"
+        Fact(split.label, "${SavedRun.seconds(timing.seconds)} s", range, split == run.headline) { onPick(split) }
+    }
+    ValueCard(listOf(run), emptyList(), splits, times, R.string.times, R.string.ways)
 }
 
 @Composable

@@ -12,7 +12,7 @@ import { DeviceSettings } from './geraeteseiten';
 import { Charts, RunCharts } from './diagramm';
 import { UNITS, fromUnit, shown, toUnit, unitName } from './einheit';
 import {
-  bestRun, bestValues, byDay, clock, comparison, counted, date, gap, headline, headlineSpan, headlineUnit, headlineValue, inRuns, isBest, isBestAnywhere, maximaOf, obdPeaks, problem, reach, sec, steps, timingFor, timings, usesRollout, wayOf, withRollout,
+  bestRun, bestValues, byDay, clock, comparison, counted, date, gap, headline, headlineSpan, headlineUnit, headlineValue, inRuns, isBest, isBestAnywhere, maximaOf, problem, reach, sec, steps, timingFor, timings, usesRollout, wayOf, withRollout,
 } from './laeufe';
 import { driveChannels, loadPoints } from './fahrt';
 import { TrackMap } from './karte';
@@ -130,7 +130,24 @@ function Big({ value, unit }) {
   );
 }
 
-/** Bestwerte zum Wischen: Zeiten, Maxima, kürzeste Wege und Fahrzeugdaten. Leere Seiten fehlen. */
+/** Seiten zum Wischen: Zeiten, Maxima, Wege und Fahrzeugdaten. Leere Seiten fehlen. runs und drives sind schon ausgesucht. */
+function ValueCard({ runs, drives, cfg, times, names, mark = '' }) {
+  const max = maximaOf(runs, drives);
+  const ways = cfg.splits.map((x) => [x, Math.min(...runs.map((r) => wayOf(r, x, cfg)).filter((w) => w !== null))]).filter(([, w]) => Number.isFinite(w));
+  const force = (label, v) => ({ label: text(label), value: v > 0 ? decimal(v, 2) : '–', unit: v > 0 ? 'g' : '' });
+  const pages = [
+    [names[0], times],
+    ['Maxima', [
+      { label: text('Max. Tempo'), value: Math.floor(toUnit(max.speed)), unit: unitName() }, force('Beschleunigung', max.gas), force('Verzögerung', max.brake),
+      force('Querkraft', max.side),
+    ]],
+    [names[1], ways.map(([x, w]) => ({ label: x.label, value: decimal(w, 1), unit: 'm' }))],
+    ['Fahrzeugdaten', obdPeakTiles(max.obd)],
+  ].filter(([, items]) => items.length);
+  return <SwipeCard pages={pages.map(([name, items]) => [`${text(name)}${mark}`, <Tiles key={name} inner columns={columnsFor(items.length)} items={items} />])} />;
+}
+
+/** Bestwerte aus mehreren Läufen und Fahrten. */
 function BestCard({ runs: allRuns, drives: allDrives, cfg }) {
   const all = [...allRuns, ...allDrives];
   if (!all.length) return null;
@@ -138,25 +155,16 @@ function BestCard({ runs: allRuns, drives: allDrives, cfg }) {
   const demo = all.every((x) => x.demo);
   const fits = (x) => !x.demo === !demo;
   const runs = allRuns.filter((r) => fits(r) && !problem(r));
-  const max = maximaOf(runs, allDrives.filter(fits));
-  const times = bestValues(runs, cfg).filter(([x]) => !x.brakes);
-  const ways = cfg.splits.map((x) => [x, Math.min(...runs.map((r) => wayOf(r, x, cfg)).filter((w) => w !== null))]).filter(([, w]) => Number.isFinite(w));
-  const force = (label, v) => ({ label: text(label), value: v > 0 ? decimal(v, 2) : '–', unit: v > 0 ? 'g' : '' });
-  const pages = [
-    ['Bestzeiten', times.map(([x, t]) => ({ label: x.label, value: sec(t.seconds), unit: 's' }))],
-    ['Maxima', [
-      { label: text('Max. Tempo'), value: Math.floor(toUnit(max.speed)), unit: unitName() }, force('Beschleunigung', max.gas), force('Verzögerung', max.brake),
-      force('Querkraft', max.side),
-    ]],
-    ['Kürzeste Wege', ways.map(([x, w]) => ({ label: x.label, value: decimal(w, 1), unit: 'm' }))],
-    ['Fahrzeugdaten', obdPeakTiles(max.obd)],
-  ].filter(([, items]) => items.length);
-  return (
-    <SwipeCard
-      pages={pages.map(([name, items]) => [
-        `${text(name)}${demo ? ` (${text('Demo')})` : ''}`, <Tiles key={name} inner columns={columnsFor(items.length)} items={items} />,
-      ])} />
-  );
+  const times = bestValues(runs, cfg).filter(([x]) => !x.brakes).map(([x, t]) => ({ label: x.label, value: sec(t.seconds), unit: 's' }));
+  return <ValueCard runs={runs} drives={allDrives.filter(fits)} cfg={cfg} times={times} names={['Bestzeiten', 'Kürzeste Wege']} mark={demo ? ` (${text('Demo')})` : ''} />;
+}
+
+/** Werte eines Laufs. Die angetippte Zeit steht oben groß und bestimmt die Diagramme. */
+function RunValues({ run, cfg, shownKey, onPick }) {
+  const times = timings(run, cfg).map(([x, t]) => ({
+    label: x.label, value: sec(t.seconds), unit: 's', sub: t.sigma === undefined ? undefined : `±${sec(t.sigma * 2)} s`, selected: x.key === shownKey, onPress: () => onPick(x),
+  }));
+  return <ValueCard runs={[run]} drives={[]} cfg={cfg} times={times} names={['Zeiten', 'Wege']} />;
 }
 
 /**
@@ -250,19 +258,6 @@ function Bottom({ children }) {
   return <View style={{ paddingBottom: bottom }}>{children}</View>;
 }
 
-/** Höchste Fahrzeugdaten eines Laufs oder einer Fahrt, nichts ohne OBD-Adapter. */
-function CarData({ high = {} }) {
-  const { s } = useTheme();
-  const items = obdPeakTiles(high);
-  if (!items.length) return null;
-  return (
-    <View style={[s.card, { gap: 12, paddingHorizontal: 14, paddingVertical: 16 }]}>
-      <Text accessibilityRole="header" style={[s.strong, { paddingHorizontal: 6 }]}>{text('Fahrzeugdaten, Maximum')}</Text>
-      <Tiles inner columns={columnsFor(items.length)} items={items} />
-    </View>
-  );
-}
-
 const endOf = (entry) => entry.time + (entry.seconds ?? 0) * 1000;
 const distanceText = (meters) => (meters < 1000 ? `${Math.round(meters)} m` : `${decimal(toUnit(meters / 1000), 1)} ${unitName() === 'mph' ? 'mi' : 'km'}`);
 const span = (drive) => text('{x} Uhr', { x: [...new Set([clock(drive), clock({ time: endOf(drive) })])].join('–') });
@@ -311,7 +306,7 @@ export function DriveDetails({ drive, runs, cfg: settings, onMap, onOpen, onDele
     };
   }, [drive.time]);
   const data = useMemo(() => (points?.length > 1 ? driveChannels(points, drive.obd) : null), [points]);
-  const { max, seconds, meters, climb } = drive;
+  const { seconds, meters, climb } = drive;
   const car = carOf(drive, cfg);
   const inside = runs.filter((r) => !r.demo === !drive.demo && r.time >= drive.time && r.time <= endOf(drive) + 2000);
   const row = (label, value, first) => (
@@ -333,6 +328,7 @@ export function DriveDetails({ drive, runs, cfg: settings, onMap, onOpen, onDele
           <TrackMap track={points} height={220} />
         </Pressable>
       )}
+      <BestCard runs={inside} drives={[drive]} cfg={cfg} />
       {inside.length > 0 && (
         <View style={s.list}>
           {inside.map((r, i) => (
@@ -344,14 +340,9 @@ export function DriveDetails({ drive, runs, cfg: settings, onMap, onOpen, onDele
           ))}
         </View>
       )}
-      <CarData high={max.obd} />
       <View style={s.list}>
         {row(text('Dauer'), duration(seconds), true)}
         {row(text('Durchschnitt'), `${shown((meters / Math.max(1, seconds)) * 3.6)} ${unitName()}`)}
-        {row(text('Max. Tempo'), `${shown(max.speed)} ${unitName()}`)}
-        {row(text('Beschleunigung'), `${decimal(max.gas, 2)} g`)}
-        {row(text('Verzögerung'), `${decimal(max.brake, 2)} g`)}
-        {row(text('Querkraft'), `${decimal(max.side, 2)} g`)}
         {row(text('Bergauf'), `${climb} m`)}
       </View>
       {(car || cfg.cars.length > 0) && (
@@ -469,19 +460,7 @@ export function RunDetails({ run, runs, cfg: settings, onDelete, onCar, onLoad, 
         <Weather run={run} />
         <RunCharts key={`${run.time} ${shownKey}`} run={run} runs={runs} cfg={cfg} />
       </View>
-      <View style={s.list}>
-        {timings(run, cfg).map(([x, t], i) => (
-          <Pressable
-            key={x.key} accessibilityRole="radio" accessibilityState={{ selected: x.key === shownKey }} onPress={() => setPicked(x)}
-            style={[s.row, i > 0 && s.divider]}>
-            <Text style={[s.text, { flex: 1 }, x.key === shownKey && { color: C.blue, fontWeight: '600' }]}>{x.label} {unitName()}</Text>
-            <Text style={s.number}>{x.brakes ? `${splitText(x, t)}  ` : ''}{sec(t.seconds)} s</Text>
-            <Text style={[s.soft, tabular, { minWidth: 46, textAlign: 'right' }]}>
-              {t.sigma === undefined ? '' : `±${sec(t.sigma * 2)}`}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
+      <RunValues run={run} cfg={cfg} shownKey={shownKey} onPick={setPicked} />
       {timings(run, cfg).length > 1 && <Text style={[s.soft, styles.hint]}>{text('Antippen zeigt den Abschnitt oben und im Diagramm.')}</Text>}
       {timings(run, cfg).some(([x]) => usesRollout(x, cfg)) && (
         <Text style={[s.soft, styles.hint]}>{text('Zeiten ab 0 mit 1-ft-Rollout')}</Text>
@@ -492,7 +471,6 @@ export function RunDetails({ run, runs, cfg: settings, onDelete, onCar, onLoad, 
           <TrackMap track={run.track} height={190} />
         </Pressable>
       )}
-      <CarData high={obdPeaks(run)} />
       <Quality run={run} cfg={cfg} />
       <PowerCard run={run} runs={runs} cfg={cfg} onLoad={onLoad} />
       {(car || cfg.cars.length > 0) && (

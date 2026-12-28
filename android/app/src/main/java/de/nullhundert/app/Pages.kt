@@ -2,6 +2,7 @@ package de.nullhundert.app
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -49,9 +51,12 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -181,8 +186,8 @@ fun Comparison(run: SavedRun) {
     )
 }
 
-/** Ein Wert in einer kleinen Kachel. max steht klein darunter. */
-class Fact(val label: String, val value: String, val max: String? = null)
+/** Ein Wert in einer kleinen Kachel. sub steht klein darunter, etwa das Maximum. Mit onPick lässt sie sich auswählen. */
+class Fact(val label: String, val value: String, val sub: String? = null, val picked: Boolean = false, val onPick: (() -> Unit)? = null)
 
 /** Zwei oder vier Kacheln stehen zu zweit, sonst zu dritt. */
 fun columnsFor(count: Int) = if (count < 5 && count % 2 == 0) 2 else 3
@@ -228,13 +233,17 @@ fun Tiles(facts: List<Fact>, columns: Int = 2, inner: Boolean = true) {
         for (row in facts.chunked(columns)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (fact in row) {
+                    val shape = RoundedCornerShape(if (inner) 14.dp else 20.dp)
+                    val choice = if (fact.onPick == null) Modifier else {
+                        Modifier.clip(shape).border(2.dp, if (fact.picked) colors.primary else Color.Transparent, shape)
+                            .selectable(fact.picked, role = Role.RadioButton, onClick = fact.onPick)
+                    }
                     Column(
-                        Modifier.weight(1f)
-                            .background(if (inner) colors.surfaceContainer else colors.surfaceBright, RoundedCornerShape(if (inner) 14.dp else 20.dp))
+                        Modifier.weight(1f).background(if (inner) colors.surfaceContainer else colors.surfaceBright, shape).then(choice)
                             .padding(horizontal = if (inner) 10.dp else 14.dp, vertical = if (inner) 8.dp else 12.dp)
                     ) {
                         Text(
-                            fact.label, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            fact.label, color = if (fact.picked) colors.primary else colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             style = if (inner) MaterialTheme.typography.labelMedium else MaterialTheme.typography.bodyMedium
                         )
                         BasicText(
@@ -242,9 +251,9 @@ fun Tiles(facts: List<Fact>, columns: Int = 2, inner: Boolean = true) {
                             style = MaterialTheme.typography.titleLarge.digits().copy(fontWeight = FontWeight.SemiBold, color = colors.onSurface),
                             autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = if (inner) 20.sp else 24.sp, stepSize = 1.sp)
                         )
-                        if (fact.max != null) {
+                        if (fact.sub != null) {
                             Text(
-                                fact.max, color = colors.onSurfaceVariant, maxLines = 1,
+                                fact.sub, color = colors.onSurfaceVariant, maxLines = 1,
                                 style = (if (inner) MaterialTheme.typography.labelMedium else MaterialTheme.typography.bodyMedium).digits()
                             )
                         }

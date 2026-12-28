@@ -94,17 +94,24 @@ export function PageTitle({ title, profile, onPress }) {
   );
 }
 
-/** Kleine Kachel mit einem Wert, auf Wunsch mit dem Maximum darunter. inner = true für Kacheln in einer Karte, sonst steht sie für sich. */
-export function Tile({ label, value, unit, max, size = 20, inner }) {
+/** Kleine Kachel mit einem Wert, auf Wunsch mit dem Maximum oder einem Zusatz (sub) darunter. Mit onPress lässt sie sich auswählen. */
+export function Tile({ label, value, unit, max, sub, selected, onPress, size = 20, inner }) {
   const { C, s } = useTheme();
+  const below = sub ?? (max === undefined ? undefined : t('max. {x}', { x: max }));
+  const Frame = onPress ? Pressable : View;
   return (
-    <View style={[styles.tile, inner ? { backgroundColor: C.ground } : { backgroundColor: C.card, borderRadius: 20, padding: 14 }]}>
-      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[s.soft, { fontSize: inner ? 12 : 14 }]}>{label}</Text>
+    <Frame
+      {...(onPress ? { onPress, accessibilityRole: 'radio', accessibilityState: { selected: !!selected } } : null)}
+      style={[
+        styles.tile, inner ? { backgroundColor: C.ground } : { backgroundColor: C.card, borderRadius: 20, padding: 14 },
+        onPress && { borderWidth: 2, borderColor: selected ? C.blue : 'transparent', paddingHorizontal: 8, paddingVertical: 7 },
+      ]}>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[s.soft, { fontSize: inner ? 12 : 14 }, selected && { color: C.blue, fontWeight: '600' }]}>{label}</Text>
       <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: C.ink, fontSize: size, fontWeight: '600', ...tabular }}>
         {value}{unit ? <Text style={{ fontSize: 13, fontWeight: '400', color: C.soft }}> {unit}</Text> : null}
       </Text>
-      {max !== undefined && <Text numberOfLines={1} style={[tabular, { color: C.soft, fontSize: inner ? 12 : 14 }]}>{t('max. {x}', { x: max })}</Text>}
-    </View>
+      {below !== undefined && <Text numberOfLines={1} style={[tabular, { color: C.soft, fontSize: inner ? 12 : 14 }]}>{below}</Text>}
+    </Frame>
   );
 }
 

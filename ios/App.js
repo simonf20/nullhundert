@@ -24,7 +24,7 @@ import { NO_MAX, merge, raise, raiseObd } from './hoechstwerte';
 import { roadOf } from './leistung';
 import { TrackMap } from './karte';
 import { LiveTracker } from './live';
-import { CURVE_STEP, DEFAULT_SPLITS, Measurer, makeSplit } from './messung';
+import { CURVE_STEP, DEFAULT_SPLITS, Measurer, makeSplit, wholeSeconds } from './messung';
 import { Rahmen, choose } from './rahmen';
 import {
   DriveDetails, MeasurePage, NewSplit, RunDetails, RunsPage, SettingsPage, SpeedPage, driveTitle, mainCard, readSplit,
@@ -169,6 +169,7 @@ function Main() {
       const run = {
         ...r, ...pathOf(recording, begin, r.curve.length), time: Date.now(), demo: demo.current, car: stamp(activeCar(now.current.settings)), guest: now.current.settings.guest ?? undefined, road: roadOf(recording, Object.keys(r.timings).some((key) => parseSplit(key).brakes)),
         load: freshLoad(lastLoad), obd: log.during(begin, (r.curve.length - 1) * CURVE_STEP), gps: recording.fixes[recording.fixes.length - 1]?.source,
+        side: wholeSeconds(recording.fixes).reduce(([max, before], fix) => [raise(max, before, fix), fix], [NO_MAX, null])[0].side,
       };
       const all = [run, ...now.current.runs];
       now.current.runs = keep(all);

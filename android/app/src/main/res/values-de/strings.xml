@@ -289,7 +289,6 @@
     <string name="search_missing">Mein OBD-Adapter fehlt</string>
     <string name="search_hint">Koppeln in den Android-Einstellungen ist nicht nötig. Andere Apps wie Car Scanner vorher schließen, das Gerät verbindet sich immer nur mit einer.</string>
     <string name="obd_data">Fahrzeugdaten</string>
-    <string name="obd_max">Fahrzeugdaten, Maximum</string>
     <string name="obd_choose">Fahrzeugdaten auswählen</string>
     <string name="obd_most">Bis zu %1$d Werte. Je weniger, desto schneller kommen sie.</string>
     <string name="obd_offers">Hier stehen nur Werte, die dein Auto liefert.</string>
@@ -329,4 +328,6 @@
     <string name="watch_stop">Beenden</string>
     <string name="watch_open_phone">Öffne Nullhundert auf dem Handy</string>
     <string name="watch_goal">Ziel</string>
+    <string name="times">Zeiten</string>
+    <string name="ways">Wege</string>
 </resources>
