@@ -26,19 +26,19 @@ object LivePainter {
     fun g(value: Double): String = String.format(Language.locale, "%.2f", abs(value))
 
     /** Auto: quadratisches Bild, Tempo oben, Kreis unten. */
-    fun car(live: Live, size: Int): Bitmap {
+    fun car(live: Live, size: Int, colors: Palette = Palette.CAR): Bitmap {
         val s = size.toFloat()
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        canvas.drawColor(Palette.CAR.ground)
-        val speed = text(Palette.CAR.ink, s * 0.34f, bold)
+        canvas.drawColor(colors.ground)
+        val speed = text(colors.ink, s * 0.34f, bold)
         val value = Units.shown(live.kmh).toString()
         canvas.drawText(value, s * 0.07f, s * 0.34f, speed)
-        canvas.drawText(Units.name, s * 0.1f + speed.measureText(value), s * 0.34f, text(Palette.CAR.soft, s * 0.09f))
-        circle(canvas, live, s * 0.7f, s * 0.68f, s * 0.24f, s / 320, Palette.CAR)
+        canvas.drawText(Units.name, s * 0.1f + speed.measureText(value), s * 0.34f, text(colors.soft, s * 0.09f))
+        circle(canvas, live, s * 0.7f, s * 0.68f, s * 0.24f, s / 320, colors)
         if (live.aligned) {
-            canvas.drawText(g(hypot(live.forward, live.right)), s * 0.07f, s * 0.72f, text(Palette.CAR.accent, s * 0.17f, bold))
-            canvas.drawText("g", s * 0.08f, s * 0.84f, text(Palette.CAR.soft, s * 0.09f))
+            canvas.drawText(g(hypot(live.forward, live.right)), s * 0.07f, s * 0.72f, text(colors.accent, s * 0.17f, bold))
+            canvas.drawText("g", s * 0.08f, s * 0.84f, text(colors.soft, s * 0.09f))
         }
         return bitmap
     }

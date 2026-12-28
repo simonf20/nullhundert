@@ -16,6 +16,19 @@ class Palette(val ground: Int, val line: Int, val ink: Int, val soft: Int, val g
             Color.rgb(28, 28, 30), Color.rgb(58, 58, 63), Color.WHITE,
             Color.rgb(165, 165, 173), Color.rgb(119, 119, 127), Color.rgb(255, 159, 10)
         )
+
+        /** Bild im Auto in der Farbe der Hauptkarte am Handy. */
+        fun car(state: CardState): Palette {
+            val (ground, ink) = when (state) {
+                CardState.RUNNING -> Color.rgb(255, 159, 10) to Color.rgb(26, 15, 0)
+                CardState.READY -> Color.rgb(27, 122, 53) to Color.WHITE
+                CardState.BEST -> Color.rgb(232, 188, 60) to Color.rgb(42, 29, 0)
+                CardState.DONE -> Color.rgb(0, 96, 223) to Color.WHITE
+                else -> return CAR
+            }
+            fun faint(alpha: Int) = Color.argb(alpha, Color.red(ink), Color.green(ink), Color.blue(ink))
+            return Palette(ground, faint(70), ink, faint(215), faint(140), ink)
+        }
     }
 }
 
@@ -94,16 +107,17 @@ class CurvePainter(private val unit: Float, private val colors: Palette) {
         private val CAR = Palette.CAR
 
         /** Großes Bild für den Player im Auto. */
-        fun cover(run: SavedRun, size: Int): Bitmap {
+        fun cover(run: SavedRun, size: Int, colors: Palette = CAR): Bitmap {
             val s = size.toFloat()
             val (bitmap, canvas) = blank(size)
+            canvas.drawColor(colors.ground)
             val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = CAR.soft
+                color = colors.soft
                 textSize = s * 0.1f
             }
             canvas.drawText("${run.headline.label} ${Units.name}", s * 0.08f, s * 0.16f, label)
             val number = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = CAR.ink
+                color = colors.ink
                 textSize = s * 0.32f
                 typeface = Typeface.create("sans-serif", Typeface.BOLD)
             }
@@ -112,7 +126,7 @@ class CurvePainter(private val unit: Float, private val colors: Palette) {
             canvas.drawText(run.headlineValue, s * 0.075f, s * 0.46f, number)
             val end = s * 0.075f + number.measureText(run.headlineValue)
             canvas.drawText(run.headlineUnit, end + s * 0.03f, s * 0.46f, label)
-            CurvePainter(s / 320, CAR).draw(canvas, run.result.curve, s * 0.08f, s * 0.54f, s * 0.94f, s * 0.92f, dots(run))
+            CurvePainter(s / 320, colors).draw(canvas, run.result.curve, s * 0.08f, s * 0.54f, s * 0.94f, s * 0.92f, dots(run))
             return bitmap
         }
 

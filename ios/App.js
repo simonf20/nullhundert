@@ -18,7 +18,7 @@ import { DeviceSearch } from './geraeteseiten';
 import { pickFile, removeRaw, saveRaw, shareDrive, shareRun } from './export';
 import { DriveRecorder, dropPoints, loadPoints, savePoints } from './fahrt';
 import {
-  MAX_ACCURACY, bestRun, clock, comparison, counted, date, headline, headlineText, headlineUnit, headlineValue, inRuns, parseSplit, peaks, sortSplits, spoken, summary, thin, timingFor,
+  MAX_ACCURACY, bestRun, clock, comparison, counted, date, gap, headline, headlineText, headlineUnit, headlineValue, inRuns, isBest, parseSplit, peaks, sortSplits, spoken, summary, thin, timingFor,
 } from './laeufe';
 import { DEMOS, startDemo } from './demo';
 import { Remote, STAY, hasPartner } from './fern';
@@ -56,6 +56,15 @@ const SHOW_RESULT = 10000; // So lange steht ein fertiger Lauf mindestens groß 
 const WEATHER_PAUSE = 5 * 60000; // Abstand zwischen zwei Versuchen
 const WEATHER_DAYS = 3 * 86400000;
 const LOAD_FRESH = 3 * 3600000; // so lange gilt die letzte Beladung für neue Läufe
+
+/** Farben der Live-Kachel im Auto, wie die Hauptkarte am Handy. */
+const CAR_LOOKS = {
+  wait: { back: '#1C1C1E', ink: '#FFFFFF', soft: '#A5A5AD', line: '#FF9F0A' },
+  ready: { back: '#1B7A35', ink: '#FFFFFF', soft: '#E3F3E7', line: '#FFFFFF' },
+  running: { back: '#FF9F0A', ink: '#1A0F00', soft: '#3A2400', line: '#1A0F00' },
+  done: { back: '#0060DF', ink: '#FFFFFF', soft: '#DDE9FB', line: '#FFFFFF' },
+  best: { back: '#E8BC3C', ink: '#2A1D00', soft: '#4A3600', line: '#2A1D00' },
+};
 
 const PHASES = {
   OFF: ['Messung ist aus', 'Handy fest einlegen, dann starten'],
@@ -126,7 +135,7 @@ function Main() {
   const [preview, setPreview] = useState(0); // Zeitpunkt, seit dem eine Messanzeige zur Probe läuft
   const [snapshot, setSnapshot] = useState(null); // Live-Werte für das Auto
   const [settings, setSettings] = useState({
-    splits: DEFAULT_SPLITS, main: makeSplit(0, 100), range: null, voice: true, idleMinutes: 10, carLive: false, standby: true, language: 'auto', unit: 'kmh', rollout: false,
+    splits: DEFAULT_SPLITS, main: makeSplit(0, 100), range: null, voice: true, idleMinutes: 10, carLive: true, standby: true, language: 'auto', unit: 'kmh', rollout: false,
     cars: [], car: null, // Garage und Nummer des ausgewählten Autos, null = Gast
     guest: null, // seit wann der aktuelle Gast fährt
     lastLoad: null, // { load, time }
@@ -339,7 +348,8 @@ function Main() {
           range: saved.range ? parseSplit(saved.range) : s.range,
           voice: saved.voice ?? s.voice,
           idleMinutes: saved.idleMinutes ?? s.idleMinutes,
-          carLive: saved.carLive ?? s.carLive,
+          // Bis 1.11 war das Tempo in CarPlay aus und stand auch ohne eigene Wahl so im Speicher
+          carLive: saved.launch ? saved.carLive ?? s.carLive : s.carLive,
           standby: saved.standby ?? s.standby,
           language: saved.language ?? s.language,
           unit: saved.unit ?? s.unit,
@@ -491,31 +501,33 @@ function Main() {
   useEffect(() => {
     if (!carplay) return;
     try {
-      if (off && ready) return carplay.show({ curve: [], fresh: false, goal: 0, active: true, label: main.label, title: t('Startklar'), detail: t('Starten über Widget oder Uhr'), short: t('Startklar') });
+      if (off && ready) return carplay.show({ ...CAR_LOOKS.wait, curve: [], fresh: false, goal: 0, active: true, label: main.label, title: t('Startklar'), detail: t('Starten über Widget oder Uhr'), short: t('Startklar') });
       if (off) return carplay.hide();
       const split = result ? headline(result, settings) : main;
       const { label } = split;
       // Grau der bisher beste Lauf, orange der laufende oder gerade beendete
       const reference = bestRun(main, counted(runsOf(runs, settings)), settings);
       const curve = thin(result?.curve ?? (running ? course.current : reference?.curve ?? []));
-      const look = { curve, fresh: !!result || running, goal: split.brakes ? split.from : split.to, active: texts.canGo };
+      const look = { curve, fresh: !!result || running, goal: split.brakes ? split.from : split.to, active: texts.canGo, ...CAR_LOOKS[running ? 'running' : texts.canGo ? 'ready' : 'wait'] };
       if (result) {
+        const record = isBest(result, runsOf(runs, settings), settings) && gap(result, runsOf(runs, settings), settings) !== null;
         carplay.show({
           ...look,
+          ...CAR_LOOKS[record ? 'best' : 'done'],
           label,
           title: `${headlineValue(result, settings)} ${headlineUnit(result, settings)}`,
           detail: `${label} · ${comparison(result, runs, settings)
             ?? (texts.canGo ? t('Bereit für den nächsten Lauf') : summary(result, settings) || date(result))}`,
           short: `${headlineValue(result, settings)} ${headlineUnit(result, settings)}`,
         });
-      } else if (settings.carLive && snapshot) {
+      } else if (settings.carLive && snapshot?.gps) {
         carplay.show({
           ...look,
           label,
           title: `${shown(snapshot.kmh)} ${unitName()}`,
-          detail: snapshot.aligned
-            ? `${t('Längs {x} g, quer {y} g', { x: gText(snapshot.forward), y: gText(snapshot.right) })} · ${texts.title}`
-            : t('Einmal geradeaus beschleunigen, dann erscheinen die G-Kräfte'),
+          // Im Stand zählt der Hinweis, in Fahrt die G-Kräfte
+          detail: `${texts.title} · ${snapshot.aligned && snapshot.kmh > 3 && !(accuracy > MAX_ACCURACY)
+            ? t('Längs {x} g, quer {y} g', { x: gText(snapshot.forward), y: gText(snapshot.right) }) : texts.detail}`,
           short: `${shown(snapshot.kmh)}`,
         });
       } else {

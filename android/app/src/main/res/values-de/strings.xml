@@ -67,9 +67,8 @@
     <string name="export_failed">Die Datei ließ sich nicht speichern. Versuche einen anderen Ort.</string>
     <string name="live_learning">Einmal geradeaus beschleunigen, dann erscheinen die G-Kräfte</string>
     <string name="live_description">Tempo und G-Kräfte</string>
-    <string name="car_live">Live-Anzeige</string>
-    <string name="car_live_subtitle">Tempo und G-Kräfte</string>
-    <string name="car_live_detail">Längs %1$s g, quer %2$s g · %3$s</string>
+    <string name="car_live">Tempo und G-Kräfte in Android Auto</string>
+    <string name="car_live_detail">Längs %1$s g, quer %2$s g</string>
 
     <string name="settings">Einstellungen</string>
     <string name="in_car">Im Auto</string>
