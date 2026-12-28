@@ -10,6 +10,7 @@ const HILL = 2; // m, kleinere Höhenwechsel sind Rauschen
 
 const key = (time) => `fahrt:${time}`;
 export const loadPoints = async (time) => JSON.parse((await AsyncStorage.getItem(key(time))) ?? '[]');
+export const savePoints = (time, points) => AsyncStorage.setItem(key(time), JSON.stringify(points));
 export const dropPoints = (time) => AsyncStorage.removeItem(key(time)).catch(() => {});
 
 export class DriveRecorder {
@@ -22,7 +23,7 @@ export class DriveRecorder {
     this.climb = 0;
     this.low = null; // tiefste Höhe seit dem letzten Anstieg
     this.air = null;
-    this.ground = null; // GPS-Höhe am Anfang, wenn es kein Barometer gibt
+    this.ground = null; // GPS-Höhe am Anfang, über dem Meer
     this.before = null;
     this.begin = null;
   }
@@ -42,9 +43,9 @@ export class DriveRecorder {
     const seconds = before ? fix.t - before.t : 0;
     if (seconds > 0 && seconds < 5) this.meters += ((fix.speed + before.speed) / 2) * seconds;
     let height = this.air;
-    if (height === null && fix.altitude !== undefined && fix.altitudeSigma < 8) {
+    if (fix.altitude !== undefined && fix.altitudeSigma < 8) {
       this.ground ??= fix.altitude;
-      height = fix.altitude - this.ground;
+      height ??= fix.altitude - this.ground;
     }
     if (height !== null) {
       if (this.low === null || height < this.low) this.low = height;
@@ -71,11 +72,12 @@ export class DriveRecorder {
     if (this.meters < MIN_METERS || this.points.length < 5) return null;
     return {
       time: this.time, seconds: this.points[this.points.length - 1][0], meters: Math.round(this.meters), max: this.max, climb: Math.round(this.climb),
+      altitude: this.ground === null ? null : Math.round(this.ground),
     };
   }
 
   save() {
-    return AsyncStorage.setItem(key(this.time), JSON.stringify(this.points));
+    return savePoints(this.time, this.points);
   }
 }
 
@@ -103,8 +105,4 @@ export function driveChannels(points, most = 400) {
     way.push(mix(ways[i], ways[i + 1]));
   }
   return { step, speed, g, height: height.includes(null) ? null : height.map((h) => h - height[0]), way };
-}
-
-export function driveCsv(points) {
-  return ['t_s,lat,lon,speed_kmh,height_m,accel_g', ...points.map((p) => p.map((v) => v ?? '').join(',')), ''].join('\n');
 }

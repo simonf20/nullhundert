@@ -283,7 +283,7 @@ const duration = (seconds) => {
 };
 
 /** Blatt mit einer ganzen Fahrt. */
-export function DriveDetails({ drive, runs, cfg, onMap, onOpen, onDelete }) {
+export function DriveDetails({ drive, runs, cfg, onMap, onOpen, onDelete, onCar }) {
   const { C, s } = useTheme();
   const [points, setPoints] = useState(null);
   useEffect(() => {
@@ -295,6 +295,7 @@ export function DriveDetails({ drive, runs, cfg, onMap, onOpen, onDelete }) {
   }, [drive.time]);
   const data = useMemo(() => (points?.length > 1 ? driveChannels(points) : null), [points]);
   const { max, seconds, meters, climb } = drive;
+  const car = carOf(drive, cfg);
   const inside = runs.filter((r) => !r.demo === !drive.demo && r.time >= drive.time && r.time <= endOf(drive) + 2000);
   const row = (label, value, first) => (
     <View key={label} style={[s.row, !first && s.divider]}>
@@ -335,12 +336,18 @@ export function DriveDetails({ drive, runs, cfg, onMap, onOpen, onDelete }) {
         {row(text('Max. Kurve'), `${decimal(max.side, 2)} g`)}
         {row(text('Bergauf'), `${climb} m`)}
       </View>
+      {(car || cfg.cars.length > 0) && (
+        <View style={s.list}>
+          {car && <View style={[s.row, { minHeight: 56 }]}><Avatar car={car} size={34} /><Text style={[s.strong, { flex: 1 }]}>{carName(car)}</Text></View>}
+          {cfg.cars.length > 0 && <LinkRow first={!car} label={text(car ? 'Auto neu zuordnen' : 'Auto zuordnen')} onPress={() => onCar(drive)} />}
+        </View>
+      )}
       <View style={s.list}><LinkRow first danger label={text('Diese Fahrt löschen')} onPress={() => onDelete(drive)} /></View>
     </Page>
   );
 }
 
-export function RunsPage({ runs: all, drives, cfg, onOpen, onDelete, onOpenDrive, onDeleteDrive }) {
+export function RunsPage({ runs: all, drives, cfg, onOpen, onDelete, onOpenDrive, onDeleteDrive, onImport }) {
   const { C, s } = useTheme();
   const [everything, setEverything] = useState(false);
   const runs = everything ? all : runsOf(all, cfg);
@@ -383,6 +390,8 @@ export function RunsPage({ runs: all, drives, cfg, onOpen, onDelete, onOpenDrive
           </View>
         </View>
       ))}
+      <View style={[s.list, { marginTop: 10 }]}><LinkRow first label={text('Datei einlesen')} onPress={onImport} /></View>
+      <Text style={[s.soft, styles.hint]}>{text('CSV aus Nullhundert, auch von Android, oder GPX.')}</Text>
     </Page>
   );
 }

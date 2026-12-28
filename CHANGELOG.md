@@ -17,6 +17,7 @@
 
 ### iPhone 1.8.0
 
+- Läufe und Fahrten lassen sich als CSV oder GPX teilen und wieder einlesen, auch zwischen iPhone und Android
 - Solange die Messung an ist, zeichnet die App die ganze Fahrt auf: mit Karte, Diagrammen, Dauer, Höchstwerten und den Läufen darin. Fahrten stehen unter „Läufe“
 - Laufdetails mit Diagrammen für Tempo, g-Kraft, Höhe und Strecke zum Durchwischen, dazu eine freie Kombination. Ein Griff auf der Zeitachse zeigt alle Werte zu jedem Zeitpunkt
 - Gefahrene Strecke auf Apple Karten. Der genaue Ort bleibt auf dem iPhone

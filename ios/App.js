@@ -12,8 +12,8 @@ import { dropPhoto, keepPhoto } from './bilder';
 import { setUnit, shown, unitName } from './einheit';
 import { COLORS, activeCar, carName, ownerOf, readForm, readLoad, runsOf, stamp, toForm, toLoadForm } from './garage';
 import { CarForm, CarPicker, LoadForm, pickerTitle, startPicker } from './garageseiten';
-import { removeRaw, saveRaw, shareDrive, shareRun } from './export';
-import { DriveRecorder, dropPoints, driveCsv, loadPoints } from './fahrt';
+import { pickFile, removeRaw, saveRaw, shareDrive, shareRun } from './export';
+import { DriveRecorder, dropPoints, loadPoints, savePoints } from './fahrt';
 import {
   MAX_ACCURACY, bestRun, comparison, counted, date, headline, headlineText, headlineUnit, headlineValue, parseSplit, peaks, sortSplits, spoken, summary, thin,
 } from './laeufe';
@@ -31,6 +31,7 @@ import { PREVIEW } from './signal';
 import { Stopwatch } from './stoppuhr';
 import { announce, cleanUp, startSensors } from './sensoren';
 import { setLanguage, t } from './sprache';
+import { readFile } from './tausch';
 import { pathOf } from './verlauf';
 import { loadWeather } from './wetter';
 
@@ -485,6 +486,36 @@ function Main() {
     ]);
   }
 
+  /** Fragt nach dem Format. Ohne Weg gibt es nur CSV. */
+  function shareAs(hasTrack, action) {
+    const go = (kind) => Promise.resolve(action(kind)).catch((e) => Alert.alert(t('Teilen nicht möglich'), String(e?.message ?? e)));
+    if (!hasTrack) return go('csv');
+    return choose(t('Als welche Datei teilen?'), [
+      { title: t('CSV, auch zum Einlesen in Nullhundert'), onPress: () => go('csv') }, { title: t('GPX für Karten-Apps'), onPress: () => go('gpx') },
+    ]);
+  }
+
+  async function importFile() {
+    try {
+      const content = await pickFile();
+      if (content === null) return;
+      const found = readFile(content);
+      if (!found) return Alert.alert(t('Datei nicht lesbar'), t('Einlesen lassen sich CSV-Dateien aus Nullhundert und GPX-Dateien.'));
+      const { run, drive, points } = found;
+      const known = run ? runs.some((r) => r.time === run.time) : settings.drives.some((d) => d.time === drive.time);
+      if (run && !known) setRuns((all) => [...all, run].sort((a, b) => b.time - a.time));
+      if (drive && !known) {
+        await savePoints(drive.time, points);
+        setSettings((s) => ({ ...s, drives: [...s.drives, drive].sort((a, b) => b.time - a.time) }));
+      }
+      if (known) Alert.alert(t('Schon vorhanden'), t('Diese Aufzeichnung ist schon in deiner Liste.'));
+      if (run) open(run);
+      else setOpenedDrive(drive.time);
+    } catch (e) {
+      Alert.alert(t('Datei nicht lesbar'), String(e?.message ?? e));
+    }
+  }
+
   // --- Garage ---
 
   const closeCar = () => {
@@ -534,9 +565,12 @@ function Main() {
     ]);
   }
 
-  function chooseCarFor(run) {
-    Alert.alert(t('Mit welchem Auto war der Lauf?'), t('Der Lauf bekommt die aktuellen Werte des Autos.'), [
-      ...settings.cars.map((car) => ({ text: carName(car), onPress: () => assign((r) => r.time === run.time, car) })),
+  function chooseCarFor(entry, isDrive = false) {
+    Alert.alert(t('Mit welchem Auto war das?'), t('Übernommen werden die aktuellen Werte des Autos.'), [
+      ...settings.cars.map((car) => ({ text: carName(car), onPress() {
+        if (!isDrive) return assign((r) => r.time === entry.time, car);
+        return setSettings((s) => ({ ...s, drives: s.drives.map((d) => (d.time === entry.time ? { ...d, car: stamp(car) } : d)) }));
+      } })),
       { text: t('Abbrechen'), style: 'cancel' },
     ]);
   }
@@ -594,7 +628,7 @@ function Main() {
     },
     { key: 'speed', title: t('Live'), profile, content: <SpeedPage tracker={tracker} demo={!off && demo.current} max={!off && demo.current ? demoMax : maxOf(settings, runs)} onReset={resetMax} /> },
     { key: 'runs', title: t('Läufe'), profile, content: <RunsPage runs={runs} cfg={settings} onOpen={open} onDelete={confirmDelete}
-        drives={settings.drives.filter((d) => d.time !== recorder.current?.time)} onOpenDrive={(d) => setOpenedDrive(d.time)} onDeleteDrive={confirmDeleteDrive} /> },
+        drives={settings.drives.filter((d) => d.time !== recorder.current?.time)} onOpenDrive={(d) => setOpenedDrive(d.time)} onDeleteDrive={confirmDeleteDrive} onImport={importFile} /> },
     {
       key: 'settings',
       title: t('Einstellungen'),
@@ -634,11 +668,10 @@ function Main() {
       onClose: () => setOpenedDrive(null),
       action: {
         symbol: 'square.and.arrow.up',
-        label: t('Als CSV teilen'),
-        onPress: () => loadPoints(drive.time).then((points) => shareDrive(drive, driveCsv(points)))
-          .catch((e) => Alert.alert(t('Teilen nicht möglich'), String(e?.message ?? e))),
+        label: t('Teilen'),
+        onPress: () => shareAs(true, async (kind) => shareDrive(drive, await loadPoints(drive.time), kind, `${t('Fahrt')} ${date(drive)}`)),
       },
-      content: <DriveDetails drive={drive} runs={runs} cfg={settings} onMap={setMap} onOpen={open} onDelete={confirmDeleteDrive} />,
+      content: <DriveDetails drive={drive} runs={runs} cfg={settings} onMap={setMap} onOpen={open} onDelete={confirmDeleteDrive} onCar={(d) => chooseCarFor(d, true)} />,
     });
   }
   if (run) {
@@ -648,8 +681,8 @@ function Main() {
       onClose: () => setOpened(null),
       action: {
         symbol: 'square.and.arrow.up',
-        label: t('Als CSV teilen'),
-        onPress: () => shareRun(run).catch((e) => Alert.alert(t('Teilen nicht möglich'), String(e?.message ?? e))),
+        label: t('Teilen'),
+        onPress: () => shareAs(!!run.track, (kind) => shareRun(run, kind, `${headlineText(run, settings)}, ${date(run)}`)),
       },
       content: <RunDetails run={run} runs={runs} cfg={settings} onDelete={confirmDelete} onCar={chooseCarFor} onMap={setMap}
           onLoad={(r) => setLoadForm({ ...toLoadForm(r.load ?? settings.lastLoad?.load), time: r.time, measured: r.weather ? r.weather.temperature : null })} />,
