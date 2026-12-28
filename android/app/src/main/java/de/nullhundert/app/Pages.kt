@@ -55,6 +55,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.text.SimpleDateFormat
 import java.util.Date
+import kotlin.math.abs
+import kotlin.math.max
 import kotlinx.coroutines.delay
 
 /** Alles, was die Seiten zeigen. Bei jeder Änderung in Runs neu gelesen. */
@@ -86,6 +88,14 @@ class UiState(
     val demo: Boolean,
     /** GPS-Genauigkeit in Metern */
     val accuracy: Int?,
+    /** Externes GPS, das gerade misst, null = Handy */
+    val gpsSource: GpsKind?,
+    /** Gemerkte Geräte mit dem, was sie gerade machen */
+    val devices: List<Pair<Device, LinkStatus>>,
+    val obdValues: List<ObdValue>,
+    /** Funde der Suche */
+    val found: List<Found>,
+    val bluetooth: Bluetooth,
     val carStart: Boolean
 )
 
@@ -161,8 +171,31 @@ fun Comparison(run: SavedRun) {
     )
 }
 
-/** Ein Wert in einer kleinen Kachel. */
-class Fact(val label: String, val value: String)
+/** Ein Wert in einer kleinen Kachel. max steht klein darunter. */
+class Fact(val label: String, val value: String, val max: String? = null)
+
+/** Zwei oder vier Kacheln stehen zu zweit, sonst zu dritt. */
+fun columnsFor(count: Int) = if (count < 5 && count % 2 == 0) 2 else 3
+
+/** Längs- und Querkräfte: groß der aktuelle Wert, darunter das Maximum. */
+@Composable
+fun forceFacts(live: Live?, max: Maxima): List<Fact> {
+    fun now(value: Double) = if (live?.aligned == true) "${Garage.decimal(max(0.0, value), 2)} g" else "–"
+    @Composable
+    fun fact(label: Int, value: Double, most: Double) =
+        Fact(stringResource(label), now(value), stringResource(R.string.max_value, if (most > 0) Garage.decimal(most, 2) else "–"))
+    return listOf(
+        fact(R.string.gas, live?.forward ?: 0.0, max.gas), fact(R.string.brake, -(live?.forward ?: 0.0), max.brake),
+        fact(R.string.corner, abs(live?.right ?: 0.0), max.side)
+    )
+}
+
+/** Fahrzeugdaten des OBD-Adapters, leer ohne. Was gerade fehlt, steht als Strich. */
+@Composable
+fun obdFacts(view: ObdView, max: Map<ObdValue, Double> = view.max): List<Fact> = view.keys.map { key ->
+    val most = listOfNotNull(max[key], view.max[key]).maxOrNull()
+    Fact(stringResource(key.title), "${key.text(view.now[key])} ${key.unit}", stringResource(R.string.max_value, key.text(most)))
+}
 
 /** Kacheln in gleich breiten Spalten. inner = true in einer Karte, sonst stehen sie für sich auf der Seite. */
 @Composable
@@ -175,7 +208,7 @@ fun Tiles(facts: List<Fact>, columns: Int = 2, inner: Boolean = true) {
                     Column(
                         Modifier.weight(1f)
                             .background(if (inner) colors.surfaceContainer else colors.surfaceBright, RoundedCornerShape(if (inner) 14.dp else 20.dp))
-                            .padding(horizontal = if (inner) 10.dp else 16.dp, vertical = if (inner) 8.dp else 12.dp)
+                            .padding(horizontal = if (inner) 10.dp else 14.dp, vertical = if (inner) 8.dp else 12.dp)
                     ) {
                         Text(
                             fact.label, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -186,6 +219,12 @@ fun Tiles(facts: List<Fact>, columns: Int = 2, inner: Boolean = true) {
                             style = MaterialTheme.typography.titleLarge.digits().copy(fontWeight = FontWeight.SemiBold, color = colors.onSurface),
                             autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = if (inner) 20.sp else 24.sp, stepSize = 1.sp)
                         )
+                        if (fact.max != null) {
+                            Text(
+                                fact.max, color = colors.onSurfaceVariant, maxLines = 1,
+                                style = (if (inner) MaterialTheme.typography.labelMedium else MaterialTheme.typography.bodyMedium).digits()
+                            )
+                        }
                     }
                 }
                 repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
@@ -268,6 +307,9 @@ class SettingsActions(
     val editCar: (Car) -> Unit,
     val addCar: () -> Unit,
     val carStart: () -> Unit,
+    val addDevice: () -> Unit,
+    val removeDevice: (Device) -> Unit,
+    val chooseValues: () -> Unit,
     val newSplit: () -> Unit
 )
 
@@ -276,6 +318,8 @@ class SettingsActions(
 fun SettingsPage(state: UiState, padding: PaddingValues, actions: SettingsActions) = Page(padding) {
     Heading(stringResource(R.string.garage))
     GarageList(state.cars, actions.editCar, actions.addCar)
+
+    DeviceSettings(state, actions)
 
     Heading(stringResource(R.string.ranges))
     Group {

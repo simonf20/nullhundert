@@ -69,6 +69,7 @@ class Measurer(
     fun onFix(fix: Fix) {
         if (phase == Phase.OFF) return
         fixes.addLast(fix)
+        if (fix.between) return // zählt nur bei der Auswertung
         when (phase) {
             Phase.RUNNING -> {
                 fall.add(fix)

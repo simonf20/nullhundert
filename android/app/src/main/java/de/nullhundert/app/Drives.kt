@@ -5,15 +5,21 @@ import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import org.json.JSONArray
 import org.json.JSONObject
 
-/** Ein Punkt einer Fahrt, t in Sekunden seit dem Start. height gegenüber dem Start in m, along ist die Längsbeschleunigung in g. */
-data class DrivePoint(val t: Double, val lat: Double, val lon: Double, val kmh: Double, val height: Double?, val along: Double)
+/**
+ * Ein Punkt einer Fahrt, t in Sekunden seit dem Start. height gegenüber dem Start in m, along ist die Längsbeschleunigung in g.
+ * obd sind Fahrzeugdaten in der Reihenfolge von Drive.obd.
+ */
+data class DrivePoint(
+    val t: Double, val lat: Double, val lon: Double, val kmh: Double, val height: Double?, val along: Double, val obd: List<Double> = emptyList(),
+)
 
 /** Eckdaten einer aufgezeichneten Fahrt. Die Punkte liegen in einer eigenen Datei. altitude ist die Höhe des Starts über dem Meer. */
 data class Drive(
     val time: Long, val seconds: Double, val meters: Double, val max: Maxima, val climb: Double, val altitude: Double?,
-    val car: Car? = null, val guest: Long = 0, val demo: Boolean = false,
+    val car: Car? = null, val guest: Long = 0, val demo: Boolean = false, val obd: List<ObdValue> = emptyList(),
 ) {
     val end get() = time + (seconds * 1000).toLong()
     /** Mit dem Foto und den Werten von heute, der Umbau bleibt der von damals. */
@@ -23,6 +29,7 @@ data class Drive(
     /** Gleiches Format wie auf dem iPhone, auch für den Export. */
     fun toJson(): JSONObject = JSONObject().put("time", time).put("seconds", seconds).put("meters", meters).put("max", max.toJson())
         .put("climb", climb).put("altitude", altitude).put("car", car?.let(Exchange::carJson)).put("guest", guest).put("demo", demo)
+        .put("obd", if (obd.isEmpty()) null else JSONArray(obd.map { it.key }))
 }
 
 /** Zeichnet die ganze Fahrt auf, solange die Messung an ist. Gleich wie fahrt.js in der iPhone-App. clock liefert die Uhrzeit in ms. */
@@ -42,6 +49,14 @@ class DriveRecorder(private val clock: () -> Long) {
     private var ground: Double? = null
     private var before: Fix? = null
     private var begin = Double.NaN
+
+    /** Letzte Fahrzeugdaten in der Reihenfolge, in der sie zuerst kamen. */
+    private val obd = LinkedHashMap<ObdValue, Double>()
+
+    fun onObd(values: Map<ObdValue, Double>) {
+        obd += values
+        max = max.withObd(values)
+    }
 
     fun onAir(value: Air) {
         air = value.altitude
@@ -74,7 +89,7 @@ class DriveRecorder(private val clock: () -> Long) {
         val along = if (last != null && seconds > 0.5 && seconds < 1.6) (fix.speed - last.speed) / seconds / 9.81 else 0.0
         val point = DrivePoint(
             rounded(fix.t - begin, 1), rounded(at.lat, 6), rounded(at.lon, 6), rounded(fix.speed * 3.6, 1),
-            height?.let { rounded(it, 1) }, rounded(along, 2)
+            height?.let { rounded(it, 1) }, rounded(along, 2), obd.values.map { rounded(it, 2) }
         )
         // Im Stau und an der Ampel reichen Anfang und Ende des Halts
         val n = points.size
@@ -86,7 +101,8 @@ class DriveRecorder(private val clock: () -> Long) {
     fun summary(least: Double = MIN_METERS): Drive? {
         if (meters < least || points.size < 5) return null
         return Drive(
-            time, points.last().t, meters.roundToInt().toDouble(), max, climb.roundToInt().toDouble(), ground?.roundToInt()?.toDouble()
+            time, points.last().t, meters.roundToInt().toDouble(), max, climb.roundToInt().toDouble(), ground?.roundToInt()?.toDouble(),
+            obd = obd.keys.toList()
         )
     }
 
@@ -95,8 +111,8 @@ class DriveRecorder(private val clock: () -> Long) {
         private const val STANDS = 0.7 // m/s
         private const val HILL = 2 // m, kleinere Höhenwechsel sind Rauschen
 
-        /** Werte in gleichen Abständen für die Diagramme. */
-        fun channels(points: List<DrivePoint>, most: Int = 400): Channels {
+        /** Werte in gleichen Abständen für die Diagramme. keys = Namen der Fahrzeugdaten in den Punkten. */
+        fun channels(points: List<DrivePoint>, keys: List<ObdValue> = emptyList(), most: Int = 400): Channels {
             val end = points.last().t
             val count = min(most, ceil(end).toInt() + 1)
             val step = end / (count - 1)
@@ -108,6 +124,7 @@ class DriveRecorder(private val clock: () -> Long) {
             val g = ArrayList<Double>()
             val height = ArrayList<Double>()
             val way = ArrayList<Double>()
+            val obd = keys.associateWith { ArrayList<Double>() }
             var i = 0
             for (n in 0 until count) {
                 val t = n * step
@@ -120,8 +137,13 @@ class DriveRecorder(private val clock: () -> Long) {
                 g += mix(a.along, b.along)
                 if (a.height != null && b.height != null) height += mix(a.height, b.height)
                 way += mix(ways[i], ways[i + 1])
+                keys.forEachIndexed { k, key ->
+                    val x = a.obd.getOrNull(k)
+                    val y = b.obd.getOrNull(k)
+                    obd.getValue(key) += mix(x ?: y ?: 0.0, y ?: x ?: 0.0)
+                }
             }
-            return Channels(step, speed, g, if (height.size == count) height.map { it - height[0] } else null, way)
+            return Channels(step, speed, g, if (height.size == count) height.map { it - height[0] } else null, way, obd)
         }
     }
 }

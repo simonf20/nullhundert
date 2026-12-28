@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -186,7 +187,7 @@ fun DrivePage(
     state: UiState, drive: Drive, padding: PaddingValues, onOpen: (SavedRun) -> Unit, onMap: () -> Unit, onCar: () -> Unit
 ) = Page(padding) {
     val points = rememberPoints(drive)?.takeIf { it.size > 1 }
-    val data = remember(points) { points?.let { DriveRecorder.channels(it) } }
+    val data = remember(points) { points?.let { DriveRecorder.channels(it, drive.obd) } }
     val (meters, unit) = distanceText(drive.meters).split(' ')
     InfoCard {
         Text("${stringResource(R.string.drive_title)}, ${clockSpan(drive)}", style = MaterialTheme.typography.titleMedium)
@@ -197,6 +198,7 @@ fun DrivePage(
     val inside = state.runs.filter { it.info.demo == drive.demo && it.time >= drive.time && it.time <= drive.end + 2000 }
     if (inside.isNotEmpty()) RunLinks(inside.map { it.about(Runs.rangeFocus) }, onOpen)
     val max = drive.max
+    CarData(max.obd)
     Facts(
         listOf(
             stringResource(R.string.duration) to duration(drive.seconds),
@@ -238,6 +240,19 @@ private fun MapCard(track: List<TrackPoint>, onOpen: () -> Unit) {
         TrackMap(track, Modifier.fillMaxSize(), large = false)
         // Fängt alle Berührungen ab, damit die Seite über der Karte rollt
         Box(Modifier.fillMaxSize().clickable(onClickLabel = hint, onClick = onOpen).semantics { contentDescription = hint })
+    }
+}
+
+/** Höchste Fahrzeugdaten eines Laufs oder einer Fahrt, nichts ohne OBD-Adapter. */
+@Composable
+private fun CarData(high: Map<ObdValue, Double>) {
+    if (high.isEmpty()) return
+    InfoCard(inset = 14) {
+        Text(
+            stringResource(R.string.obd_max), Modifier.padding(start = 6.dp, bottom = 12.dp).semantics { heading() },
+            style = MaterialTheme.typography.titleMedium
+        )
+        Tiles(high.map { (key, value) -> Fact(stringResource(key.title), "${key.text(value)} ${key.unit}") }, columnsFor(high.size))
     }
 }
 
@@ -328,6 +343,7 @@ fun RunPage(
     }
     Steps(run)
     if (run.info.track.isNotEmpty()) MapCard(run.info.track, onMap)
+    CarData(run.info.obdPeaks)
     if (run.rated) Quality(run)
     PowerEstimate.of(run, state.runs)?.let { PowerCard(it, onLoad) }
     CarCard(state, run.car, onCar)
@@ -346,7 +362,7 @@ private fun Quality(run: SavedRun) {
     val meters = way[min(way.size - 1, to.roundToInt())]
     val rows = listOfNotNull(
         stringResource(R.string.verdict) to stringResource(if (run.valid) R.string.valid_run else R.string.invalid_run),
-        "GPS" to "±${road.accuracy?.roundToInt()} m",
+        (run.info.gps?.label ?: "GPS") to "±${road.accuracy?.let { if (run.info.gps != null) Garage.decimal(it, 1) else "${it.roundToInt()}" }} m",
         stringResource(R.string.slope) to (slope ?: stringResource(R.string.slope_unknown)),
         stringResource(R.string.way_for, run.headline.label) to "${meters.roundToInt()} m",
         road.altitude?.let { stringResource(R.string.altitude) to "${it.roundToInt()} m" },

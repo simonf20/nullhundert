@@ -3,10 +3,12 @@ package de.nullhundert.app
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -143,12 +145,19 @@ class MainActivity : ComponentActivity() {
         if (hasLocation) updateSpeed() else toast(R.string.permission_needed)
     }
 
+    private val radioPermission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { Radio.update() }
+
+    private fun connect(found: Found) = Runs.saveDevice(Device(found.address, found.name, found.kind))
+
     // Die Seite „Tempo“ misst ohne Dienst selbst, aber nur, solange sie zu sehen ist.
     private val speed = LiveTracker()
-    private val speedSensors by lazy { MotionSensors(this, speed::onImu, {
-            speed.onFix(it)
-            Runs.watchMaxima(it)
-        })
+    private val speedSensors by lazy {
+        MotionSensors(this, speed::onImu, {
+            if (!it.between) {
+                speed.onFix(it)
+                Runs.watchMaxima(it)
+            }
+        }, onObd = Runs.log::add)
     }
     private var showsSpeed = false
     private var visible = false
@@ -162,6 +171,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Runs.init(this)
+        Radio.init(this)
         enableEdgeToEdge()
         refresh()
         setContent {
@@ -173,6 +183,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         Runs.addListener(onChange)
         visible = true
+        Radio.show(true)
         WeatherLoader.update()
         updateSpeed()
     }
@@ -186,6 +197,7 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         Runs.removeListener(onChange)
         visible = false
+        Radio.show(false)
         updateSpeed()
         super.onStop()
     }
@@ -195,7 +207,10 @@ class MainActivity : ComponentActivity() {
             Runs.shownPhase, Runs.all, Runs.own, Runs.cars, Runs.car, Runs.highest,
             Runs.splits, Runs.main, Runs.range, Runs.finished, Runs.shownDrives, Runs.signal, Runs.voice, Runs.stopOnDisconnect, Runs.idleMinutes,
             Runs.wallpaper, Runs.language, Runs.mph, Runs.rollout,
-            Runs.demo, Runs.accuracy, MeasureService.canStartInCar(this)
+            Runs.demo, Runs.accuracy, Runs.gpsSource, listOfNotNull(Runs.gps, Runs.obd).map { it to Radio.status(it) }, Runs.obdValues,
+            Radio.found.orEmpty(),
+            if (!Radio.exists) Bluetooth.MISSING else if (!Radio.allowed) Bluetooth.DENIED else if (!Radio.isOn) Bluetooth.OFF else Bluetooth.ON,
+            MeasureService.canStartInCar(this)
         )
         keepScreenOn()
     }
@@ -213,12 +228,14 @@ class MainActivity : ComponentActivity() {
         if (wanted == speedRuns) return
         if (wanted) {
             speed.reset()
+            Runs.log.reset()
             speedRuns = speedSensors.start()
         }
         if (!wanted || !speedRuns) {
             speedSensors.stop()
             speedRuns = false
         }
+        Runs.viewer = if (speedRuns) speed else null
         keepScreenOn()
     }
 
@@ -239,6 +256,9 @@ class MainActivity : ComponentActivity() {
         Runs.languageChanged()
         recreate()
     }
+
+    /** Nach zweimaligem Ablehnen fragt Android nicht mehr, dann hilft nur diese Seite. */
+    private fun openAppSettings() = startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
 
     private fun toast(text: Int) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
 
@@ -407,6 +427,8 @@ class MainActivity : ComponentActivity() {
         var dialog by rememberSaveable { mutableStateOf("") }
         var openedDrive by rememberSaveable { mutableStateOf(0L) }
         var mapOpen by rememberSaveable { mutableStateOf(false) }
+        /** Seite zu den Geräten: "search", "values" oder leer */
+        var devicePage by rememberSaveable { mutableStateOf("") }
         var preview by remember { mutableStateOf(0L) }
         val opened = state.runs.find { it.time == openedTime }
         val drive = state.drives.find { it.time == openedDrive }
@@ -420,6 +442,7 @@ class MainActivity : ComponentActivity() {
             mapOpen && (opened != null || drive != null) -> "map"
             opened != null -> "run"
             drive != null -> "drive"
+            devicePage.isNotEmpty() -> devicePage
             else -> tab
         }
         val inTab = page == tab
@@ -427,7 +450,8 @@ class MainActivity : ComponentActivity() {
             if (!closeEditing()) when (page) {
                 "map" -> mapOpen = false
                 "run" -> openedTime = 0L // Kam der Lauf aus einer Fahrt, steht die wieder da
-                else -> openedDrive = 0L
+                "drive" -> openedDrive = 0L
+                else -> devicePage = ""
             }
         }
         LaunchedEffect(editing.imported) {
@@ -455,6 +479,13 @@ class MainActivity : ComponentActivity() {
             if (watching) showSpeed(true)
             onDispose { if (watching) showSpeed(false) }
         }
+        DisposableEffect(page == "search") {
+            if (page == "search") {
+                Radio.search(true)
+                if (!Radio.allowed) radioPermission.launch(Radio.permissions)
+            }
+            onDispose { if (Radio.found != null) Radio.search(false) }
+        }
         val ground = MaterialTheme.colorScheme.surfaceContainer
         val scroll = key(page) { TopAppBarDefaults.exitUntilCollapsedScrollBehavior() }
         Box {
@@ -472,6 +503,8 @@ class MainActivity : ComponentActivity() {
                                     page == "map" -> stringResource(R.string.map)
                                     opened != null -> opened.date()
                                     drive != null -> date(drive.time)
+                                    page == "search" -> stringResource(R.string.device_add)
+                                    page == "values" -> stringResource(R.string.obd_data)
                                     else -> stringResource(TABS.first { it.key == tab }.title)
                                 }
                                 Text(name)
@@ -584,6 +617,11 @@ class MainActivity : ComponentActivity() {
                                     editCar(car.copy(color = Garage.COLORS[state.cars.size % Garage.COLORS.size]))
                                 }
                             }
+                            "search" -> SearchPage(state, padding, { openAppSettings() }) {
+                                connect(it)
+                                devicePage = ""
+                            }
+                            "values" -> ValuesPage(state, padding) { Runs.obdValues = it }
                             "load" -> load?.let { LoadPage(it, padding) { next -> editing.load = next } }
                             else -> SettingsPage(
                                 state, padding,
@@ -603,6 +641,9 @@ class MainActivity : ComponentActivity() {
                                     editCar = ::editCar,
                                     addCar = { editing.picker = Picker() },
                                     carStart = { dialog = "car" },
+                                    addDevice = { devicePage = "search" },
+                                    removeDevice = Runs::removeDevice,
+                                    chooseValues = { devicePage = "values" },
                                     newSplit = { dialog = "split" }
                                 )
                             )
