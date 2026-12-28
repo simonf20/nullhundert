@@ -354,8 +354,29 @@ object Runs {
 
     /** Anzeige auf jeder Seite, solange gemessen wird. */
     var signal: Signal
-        get() = Signal.entries.find { it.name == prefs.getString("signal", null) } ?: Signal.LINE
+        get() = Signal.entries.find { it.name == prefs.getString("signal", null) } ?: Signal.SWEEP
         set(value) = prefs.edit().putString("signal", value.name).apply()
+
+    /** Gezeigte Fahrwerte. */
+    var forces: Set<Force>
+        get() = prefs.getStringSet("forces", null)?.let { names -> Force.entries.filter { it.name in names }.toSet() } ?: Force.entries.toSet()
+        set(value) {
+            prefs.edit().putStringSet("forces", value.map { it.name }.toSet()).apply()
+            notifyListeners()
+        }
+
+    /** Ausgeblendete Kacheln. */
+    var hidden: Set<Tile>
+        get() = prefs.getStringSet("hidden", null).orEmpty().let { names -> Tile.entries.filter { it.name in names }.toSet() }
+        set(value) {
+            prefs.edit().putStringSet("hidden", value.map { it.name }.toSet()).apply()
+            notifyListeners()
+        }
+
+    /** Hell, dunkel oder wie das Handy, siehe Design. */
+    var design: Design
+        get() = Design.of(prefs)
+        set(value) = prefs.edit().putString("design", value.name).apply()
 
     /** GPS-Genauigkeit in ganzen Metern, null ohne frisches GPS. */
     var accuracy: Int? = null

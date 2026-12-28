@@ -1,10 +1,13 @@
 // Inhalte der Seiten und der beiden Blätter. Titel und Leisten liefert rahmen.ios.js.
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View,
+  Pressable, ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Avatar, BAND, Chips, Curve, DialCard, GlassButton, Icon, LinkRow, LiveView, StateCard, SwipeCard, SwipeRow, Tiles, columnsFor, forceTiles, obdPeakTiles, obdTiles, tabular, useLive, useTheme } from './anzeige';
+import {
+  Avatar, BAND, Chips, Curve, DESIGNS, DialCard, FORCES, GlassButton, Icon, LinkRow, LiveView, StateCard, SwipeCard, SwipeRow, SwitchRow, Tiles, ValuesCard, columnsFor, forceTiles, obdPeakTiles, obdTiles,
+  tabular, useLive, useTheme,
+} from './anzeige';
 import { activeCar, carName, carOf, current, runsOf, specText, toPs } from './garage';
 import { Garage } from './garageseiten';
 import { GPS_KINDS } from './geraete';
@@ -17,8 +20,8 @@ import {
 import { driveChannels, loadPoints } from './fahrt';
 import { TrackMap } from './karte';
 import { estimate } from './leistung';
+import { ConfigSettings, Hideable } from './konfiguration';
 import { makeSplit } from './messung';
-import { SIGNALS } from './signal';
 import { LANGUAGES, decimal, t as text } from './sprache';
 import { channels, densityAltitude } from './verlauf';
 
@@ -130,20 +133,20 @@ function Big({ value, unit }) {
   );
 }
 
-/** Seiten zum Wischen: Zeiten, Maxima, Wege und Fahrzeugdaten. Leere Seiten fehlen. runs und drives sind schon ausgesucht. */
-function ValueCard({ runs, drives, cfg, times, names, mark = '' }) {
+/** Seiten zum Wischen: Zeiten, Maxima, Wege und Fahrzeugdaten. Leere Seiten fehlen. runs und drives sind schon ausgesucht, forces und obdValues die gewünschten Messwerte. */
+function ValueCard({ runs, drives, cfg, times, names, mark = '', forces = Object.keys(FORCES), obdValues }) {
   const max = maximaOf(runs, drives);
   const ways = cfg.splits.map((x) => [x, Math.min(...runs.map((r) => wayOf(r, x, cfg)).filter((w) => w !== null))]).filter(([, w]) => Number.isFinite(w));
-  const force = (label, v) => ({ label: text(label), value: v > 0 ? decimal(v, 2) : '–', unit: v > 0 ? 'g' : '' });
+  const force = (key) => (
+    key === 'speed' ? { label: text('Max. Tempo'), value: Math.floor(toUnit(max.speed)), unit: unitName() }
+      : { label: text(FORCES[key]), value: max[key] > 0 ? decimal(max[key], 2) : '–', unit: max[key] > 0 ? 'g' : '' });
   const pages = [
     [names[0], times],
-    ['Maxima', [
-      { label: text('Max. Tempo'), value: Math.floor(toUnit(max.speed)), unit: unitName() }, force('Beschleunigung', max.gas), force('Verzögerung', max.brake),
-      force('Querkraft', max.side),
-    ]],
+    ['Maxima', Object.keys(FORCES).filter((key) => forces.includes(key)).map(force)],
     [names[1], ways.map(([x, w]) => ({ label: x.label, value: decimal(w, 1), unit: 'm' }))],
-    ['Fahrzeugdaten', obdPeakTiles(max.obd)],
+    ['Fahrzeugdaten', obdPeakTiles(Object.fromEntries(Object.entries(max.obd).filter(([key]) => !obdValues || obdValues.includes(key))))],
   ].filter(([, items]) => items.length);
+  if (!pages.length) return null;
   return <SwipeCard pages={pages.map(([name, items]) => [`${text(name)}${mark}`, <Tiles key={name} inner columns={columnsFor(items.length)} items={items} />])} />;
 }
 
@@ -156,7 +159,7 @@ function BestCard({ runs: allRuns, drives: allDrives, cfg }) {
   const fits = (x) => !x.demo === !demo;
   const runs = allRuns.filter((r) => fits(r) && !problem(r));
   const times = bestValues(runs, cfg).filter(([x]) => !x.brakes).map(([x, t]) => ({ label: x.label, value: sec(t.seconds), unit: 's' }));
-  return <ValueCard runs={runs} drives={allDrives.filter(fits)} cfg={cfg} times={times} names={['Bestzeiten', 'Kürzeste Wege']} mark={demo ? ` (${text('Demo')})` : ''} />;
+  return <ValueCard runs={runs} drives={allDrives.filter(fits)} cfg={cfg} times={times} names={['Bestzeiten', 'Kürzeste Wege']} forces={cfg.forces} obdValues={cfg.obdValues} mark={demo ? ` (${text('Demo')})` : ''} />;
 }
 
 /** Werte eines Laufs. Die angetippte Zeit steht oben groß und bestimmt die Diagramme. */
@@ -195,18 +198,19 @@ export function mainCard({ texts, off, running, finished, runs, cfg }) {
   };
 }
 
-export function MeasurePage({ texts, accuracy, gps, off, running, live, finished, runs: all, drives, cfg, onOpen, onToggle }) {
+export function MeasurePage({ texts, accuracy, gps, off, running, live, finished, runs: all, drives, cfg, onOpen, onToggle, onChange, onValues }) {
   const { C, s } = useTheme();
   const runs = runsOf(all, cfg);
   const run = runs[0];
+  const tile = { cfg, onChange };
   return (
     <>
       <Page tab bottom={90}>
         <StateCard {...mainCard({ texts, off, running, finished, runs, cfg })} accuracy={accuracy} gps={GPS_KINDS[gps]?.label} live={off ? null : live} />
-        {!off && <LiveView live={live} />}
+        {!off && <Hideable tile="live" onValues={onValues} {...tile}><LiveView live={live} forces={cfg.forces} /></Hideable>}
         {/* Während des Laufs zählt nur, was gerade passiert */}
         {!running && run && (
-          <Pressable accessibilityRole="button" accessibilityLabel={text('Letzter Lauf, Einzelheiten öffnen')} onPress={() => onOpen(run)} style={s.card}>
+          <Hideable tile="last" label={text('Letzter Lauf, Einzelheiten öffnen')} onPress={() => onOpen(run)} style={s.card} {...tile}>
             <View style={styles.between}>
               <Text style={[s.strong, { flex: 1 }]}>{text(run.demo ? 'Demo' : 'Letzter Lauf')}, {headline(run, cfg).label}</Text>
               <Text style={s.number}>{headlineValue(run, cfg)} {headlineUnit(run, cfg)}</Text>
@@ -215,10 +219,10 @@ export function MeasurePage({ texts, accuracy, gps, off, running, live, finished
             {/* Steht sonst schon in der Hauptkarte */}
             {finished?.time !== run.time && <Comparison run={run} runs={runs} cfg={cfg} />}
             <Curve run={run} runs={runs} cfg={cfg} />
-          </Pressable>
+          </Hideable>
         )}
-        {!running && !run && <View style={s.card}><Text style={s.soft}>{text('Nach dem ersten Lauf stehen hier Kurve und Bestwerte.')}</Text></View>}
-        {!running && <BestCard runs={runs} drives={runsOf(drives, cfg)} cfg={cfg} />}
+        {!running && !run && !(cfg.hidden.includes('last') && cfg.hidden.includes('best')) && <View style={s.card}><Text style={s.soft}>{text('Nach dem ersten Lauf stehen hier Kurve und Bestwerte.')}</Text></View>}
+        {!running && <Hideable tile="best" onValues={onValues} {...tile}><BestCard runs={runs} drives={runsOf(drives, cfg)} cfg={cfg} /></Hideable>}
       </Page>
       {/* Eigener Provider: Sein unterer Rand schließt die Reiterleiste ein */}
       <SafeAreaProvider style={styles.footer} pointerEvents="box-none">
@@ -228,20 +232,21 @@ export function MeasurePage({ texts, accuracy, gps, off, running, live, finished
   );
 }
 
-/** Alles in Kacheln: oben Tacho oder G-Kreis, darunter die aktuellen Werte mit dem Maximum des Profils. */
-export function SpeedPage({ live: source, max, demo, onReset }) {
+/** Oben Tacho oder G-Kreis, darunter eine Kachel mit den ausgewählten Messwerten und dem Maximum des Profils. */
+export function SpeedPage({ live: source, max, demo, cfg, onChange, onValues, onReset }) {
   const { s } = useTheme();
   const live = useLive(source);
   const extra = obdTiles(live, max.obd ?? {});
+  const forces = forceTiles(live, max, cfg.forces);
+  const values = !cfg.hidden.includes('values') && forces.length + extra.length > 0;
   return (
     <SafeAreaProvider style={{ flex: 1 }}>
       {/* Rollt nur, wenn auf kleinen iPhones viele Fahrzeugdaten gewählt sind */}
       <ScrollView
-        contentContainerStyle={{ flexGrow: 1, paddingTop: BAND + 8, paddingHorizontal: 16, gap: 8 }} contentInsetAdjustmentBehavior="never"
+        contentContainerStyle={{ flexGrow: 1, paddingTop: BAND + 8, paddingHorizontal: 16, gap: 12 }} contentInsetAdjustmentBehavior="never"
         alwaysBounceVertical={false}>
-        <DialCard live={live} max={max.speed} />
-        <Tiles items={forceTiles(live, max)} />
-        {extra.length > 0 && <Tiles columns={columnsFor(extra.length)} items={extra} />}
+        <DialCard live={live} max={max} small={values} />
+        {values && <Hideable tile="values" cfg={cfg} onChange={onChange} onValues={onValues}><ValuesCard live={live} forces={forces} extra={extra} /></Hideable>}
         <Bottom>
           {demo
             ? <View style={styles.reset}><Text style={s.soft}>{text('Demo')}</Text></View>
@@ -490,18 +495,6 @@ export function RunDetails({ run, runs, cfg: settings, onDelete, onCar, onLoad, 
   );
 }
 
-function SwitchRow({ label, value, onChange, first }) {
-  const { C, s } = useTheme();
-  return (
-    <View style={[s.row, { minHeight: 56 }, !first && s.divider]}>
-      <Text style={[s.text, { flex: 1 }]}>{label}</Text>
-      <Switch
-        accessibilityLabel={label} value={value} onValueChange={onChange} style={styles.switch}
-        trackColor={{ true: C.button, false: C.off }} />
-    </View>
-  );
-}
-
 const maxSpeed = () => Math.floor(toUnit(MAX_SPEED));
 
 /** Prüft die Eingabe für einen eigenen Abschnitt, null heißt ungültig. */
@@ -540,7 +533,7 @@ export function NewSplit({ draft, onChange }) {
   );
 }
 
-export function SettingsPage({ cfg, onChange, off, onDemo, onNew, onSignal, garage, devices }) {
+export function SettingsPage({ cfg, onChange, off, onDemo, onNew, onConfig, garage, devices }) {
   const { C, s } = useTheme();
   const { splits, main } = cfg;
 
@@ -559,6 +552,8 @@ export function SettingsPage({ cfg, onChange, off, onDemo, onNew, onSignal, gara
       <Garage cfg={cfg} {...garage} />
 
       <DeviceSettings cfg={cfg} {...devices} />
+
+      <ConfigSettings cfg={cfg} onOpen={onConfig} />
 
       <Text accessibilityRole="header" style={s.heading}>{text('Abschnitte')}</Text>
       <View style={s.list}>
@@ -589,19 +584,6 @@ export function SettingsPage({ cfg, onChange, off, onDemo, onNew, onSignal, gara
       </View>
       <Text style={[s.soft, styles.hint]}>{text('Zeiten ab 0 zählen erst nach den ersten 30 cm.')}</Text>
 
-      <Text accessibilityRole="header" style={s.heading}>{text('Anzeige beim Messen')}</Text>
-      <View style={s.list}>
-        {SIGNALS.map(([key, name], i) => (
-          <Pressable
-            key={key} accessibilityRole="radio" accessibilityState={{ selected: cfg.signal === key }} onPress={() => onSignal(key)}
-            style={[s.row, i > 0 && s.divider]}>
-            <Text style={[s.text, { flex: 1 }, cfg.signal === key && { fontWeight: '600' }]}>{text(name)}</Text>
-            {cfg.signal === key && <Icon name="check" color={C.blue} size={22} />}
-          </Pressable>
-        ))}
-      </View>
-      <Text style={[s.soft, styles.hint]}>{text('Rot heißt außerhalb des Messbereichs, orange darin, grün Ziel erreicht. Antippen zeigt eine Probe.')}</Text>
-
       <Text accessibilityRole="header" style={s.heading}>{text('Im Auto')}</Text>
       <View style={s.list}>
         <SwitchRow first label={text('Zeiten ansagen')} value={cfg.voice} onChange={(voice) => onChange({ voice })} />
@@ -614,6 +596,9 @@ export function SettingsPage({ cfg, onChange, off, onDemo, onNew, onSignal, gara
       <Chips
         value={cfg.idleMinutes} onChange={(idleMinutes) => onChange({ idleMinutes })}
         choices={IDLE_CHOICES.map((m) => (m ? [m, `${m}`, text('{x} Minuten', { x: m })] : [m, text('Nie')]))} />
+
+      <Text accessibilityRole="header" style={s.heading}>{text('Design')}</Text>
+      <Chips value={cfg.design} onChange={(design) => onChange({ design })} choices={DESIGNS.map(([key, name]) => [key, text(name)])} />
 
       <Text accessibilityRole="header" style={s.heading}>{text('Sprache')}</Text>
       <Chips
@@ -636,7 +621,6 @@ const styles = StyleSheet.create({
   hint: { paddingHorizontal: 4, fontSize: 14 },
   step: { minHeight: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   map: { borderRadius: 24, overflow: 'hidden' },
-  switch: { alignSelf: 'center' }, // React Native setzt sonst flex-start
   reset: { minHeight: 44, justifyContent: 'center', alignSelf: 'center' },
   input: { width: 90, minHeight: 48, fontSize: 20, textAlign: 'right', ...tabular },
   footer: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 190, justifyContent: 'flex-end' },

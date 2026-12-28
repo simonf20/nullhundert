@@ -2,12 +2,13 @@
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { useEffect, useRef, useState } from 'react';
 import {
-  Animated, AppState, Image, PanResponder, Pressable, ScrollView, StyleSheet, Text, View, useColorScheme, useWindowDimensions,
+  Animated, AppState, Appearance, Image, PanResponder, Pressable, ScrollView, StyleSheet, Switch, Text, View, useColorScheme, useWindowDimensions,
 } from 'react-native';
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Polyline, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { photoUri } from './bilder';
 import { fromUnit, shown, toUnit, unitName } from './einheit';
 import { COLORS } from './garage';
+import { NO_MAX } from './hoechstwerte';
 import { VALUES } from './obd';
 import { curveMarks, sec } from './laeufe';
 import { decimal, t, unitText } from './sprache';
@@ -39,7 +40,10 @@ const makeStyles = (C) => StyleSheet.create({
   link: { color: C.blue, fontSize: 17 },
 });
 const THEMES = { light: { C: LIGHT, s: makeStyles(LIGHT) }, dark: { C: DARK, s: makeStyles(DARK) } };
-/** Farben und Stile passend zu Hell oder Dunkel am iPhone. */
+export const DESIGNS = [['auto', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']];
+/** Gilt auch für Leisten, Menüs und Karten von iOS. auto folgt dem iPhone. */
+export const setDesign = (design) => Appearance.setColorScheme(design);
+/** Farben und Stile passend zu Hell oder Dunkel. */
 export function useTheme() {
   const dark = useColorScheme() === 'dark';
   return { ...THEMES[dark ? 'dark' : 'light'], dark };
@@ -131,18 +135,22 @@ export function Tiles({ items, columns = 2, ...rest }) {
   );
 }
 
-/** Tempo und Kräfte: groß der aktuelle Wert, darunter das Maximum aus max = { speed in km/h, gas, brake, side }. */
-export function forceTiles(live, max) {
+/** Fahrwerte vom Handy oder dem GPS-Gerät, die sich zeigen oder ausblenden lassen. */
+export const FORCES = { speed: 'Tempo', gas: 'Beschleunigung', brake: 'Verzögerung', side: 'Querkraft' };
+
+/** Die gewünschten Fahrwerte: groß der aktuelle Wert, darunter das Maximum aus max = { speed in km/h, gas, brake, side }. */
+export function forceTiles(live, max, keys) {
   // Der Sensor ist schneller als das GPS, von dem die Maxima kommen. Darum liegt das Maximum nie unter dem aktuellen Wert.
-  const force = (label, now, most) => {
-    const high = Math.max(most, live.aligned ? now : 0);
-    return { label: t(label), value: live.aligned ? gText(Math.max(0, now)) : '–', unit: 'g', max: high > 0.005 ? gText(high) : '–' };
+  const force = (key, now) => {
+    const high = Math.max(max[key], live.aligned ? now : 0);
+    return { label: t(FORCES[key]), value: live.aligned ? gText(Math.max(0, now)) : '–', unit: 'g', max: high > 0.005 ? gText(high) : '–' };
   };
   const speed = Math.max(max.speed, live.gps ? live.kmh : 0);
-  return [
-    { label: t('Tempo'), value: live.gps ? shown(live.kmh) : '–', unit: unitName(), max: speed > 0 ? shown(speed) : '–' },
-    force('Beschleunigung', live.forward, max.gas), force('Verzögerung', -live.forward, max.brake), force('Querkraft', Math.abs(live.right), max.side),
-  ];
+  const tiles = {
+    speed: { label: t(FORCES.speed), value: live.gps ? shown(live.kmh) : '–', unit: unitName(), max: speed > 0 ? shown(speed) : '–' },
+    gas: force('gas', live.forward), brake: force('brake', -live.forward), side: force('side', Math.abs(live.right)),
+  };
+  return Object.keys(tiles).filter((key) => keys.includes(key)).map((key) => tiles[key]);
 }
 
 const higher = (a, b) => (a === undefined || b > a ? b : a);
@@ -158,8 +166,8 @@ export const obdPeakTiles = (high) => Object.entries(high).map(([key, v]) => (
   { label: t(VALUES[key].name), value: decimal(v, VALUES[key].digits).replace('-', '−'), unit: unitText(VALUES[key].unit) }
 ));
 
-/** Zwei oder vier Kacheln stehen zu zweit, sonst zu dritt. */
-export const columnsFor = (count) => (count < 5 && count % 2 === 0 ? 2 : 3);
+/** Zwei oder vier Kacheln stehen zu zweit, eine allein, sonst zu dritt. */
+export const columnsFor = (count) => (count === 1 ? 1 : count < 5 && count % 2 === 0 ? 2 : 3);
 
 /** Antippbare Zeile in einer Karte. */
 export function LinkRow({ label, onPress, first, danger }) {
@@ -170,6 +178,18 @@ export function LinkRow({ label, onPress, first, danger }) {
       style={({ pressed }) => [s.row, !first && s.divider, pressed && { opacity: 0.5 }]}>
       <Text style={[s.link, danger && { color: C.bad }]}>{label}</Text>
     </Pressable>
+  );
+}
+
+export function SwitchRow({ label, value, onChange, first }) {
+  const { C, s } = useTheme();
+  return (
+    <View style={[s.row, { minHeight: 56 }, !first && s.divider]}>
+      <Text style={[s.text, { flex: 1 }]}>{label}</Text>
+      <Switch
+        accessibilityLabel={label} value={value} onValueChange={onChange} style={{ alignSelf: 'center' } /* React Native setzt sonst flex-start */}
+        trackColor={{ true: C.button, false: C.off }} />
+    </View>
   );
 }
 
@@ -457,28 +477,41 @@ export function SwipeCard({ pages, fill, style }) {
   );
 }
 
-/** Tempo im Tacho. Voll ist er bei max, dem höchsten Tempo des Profils in km/h. */
+/** Tempo im Tacho. Voll ist er bei max, dem höchsten Tempo des Profils in km/h. Es steht rechts am Ende des Bogens. */
 function Dial({ live, max, size }) {
   const { C } = useTheme();
   const kmh = live.gps ? live.kmh : 0;
   const top = Math.max(max, kmh);
   const share = top > 0 ? kmh / top : 0;
   const center = size / 2;
-  const radius = center - 10;
+  const radius = center - 8;
+  const end = center + radius * Math.SQRT1_2; // Ende des Bogens, waagerecht wie senkrecht
   return (
     <View
       style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}
       accessible accessibilityLabel={live.gps ? t('Tempo {x} {u}', { x: shown(live.kmh) }) : t('Warte auf GPS')}>
       <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
-        <Path d={arc(center, radius, 1)} fill="none" stroke={C.track} strokeWidth={18} strokeLinecap="round" />
-        {share > 0.005 && <Path d={arc(center, radius, share)} fill="none" stroke={C.blue} strokeWidth={18} strokeLinecap="round" />}
+        <Path d={arc(center, radius, 1)} fill="none" stroke={C.track} strokeWidth={16} strokeLinecap="round" />
+        {share > 0.005 && <Path d={arc(center, radius, share)} fill="none" stroke={C.blue} strokeWidth={16} strokeLinecap="round" />}
       </Svg>
       <Text
         style={[styles.speedNumber, { color: C.ink, fontSize: size * 0.38, lineHeight: size * 0.43 }]} numberOfLines={1}
         adjustsFontSizeToFit allowFontScaling={false}>
         {live.gps ? shown(live.kmh) : '–'}
       </Text>
-      <Text style={{ color: C.soft, fontSize: live.gps ? 24 : 18, fontWeight: '600' }}>{live.gps ? unitName() : t('Warte auf GPS')}</Text>
+      <Text style={{ color: C.soft, fontSize: live.gps ? 20 : 16, fontWeight: '600' }}>{live.gps ? unitName() : t('Warte auf GPS')}</Text>
+      {top > 0 && <MaxText value={shown(top)} style={{ position: 'absolute', left: end + 24, top: end - 12, width: 72 }} />}
+    </View>
+  );
+}
+
+/** Höchstwert neben Tacho oder G-Kreis: klein „max.“, darunter die Zahl. */
+function MaxText({ value, style, align = 'left' }) {
+  const { C } = useTheme();
+  return (
+    <View style={style} accessible accessibilityLabel={t('max. {x}', { x: value })}>
+      <Text allowFontScaling={false} style={{ color: C.soft, fontSize: 12, textAlign: align }}>{t('max.')}</Text>
+      <Text allowFontScaling={false} numberOfLines={1} style={[tabular, { color: C.ink, fontSize: 19, fontWeight: '600', textAlign: align }]}>{value}</Text>
     </View>
   );
 }
@@ -501,39 +534,76 @@ function GCircle({ live, size = 104 }) {
   );
 }
 
-/** Große Kachel der Seite „Live“: Tacho, nach dem Wischen der G-Kreis. */
-export function DialCard({ live, max }) {
-  const { s } = useTheme();
-  const centered = (content) => ({ width, height }) => (
-    <View style={{ height, alignItems: 'center', justifyContent: 'center' }}>{height > 0 && content(Math.min(width, height, 380))}</View>
+const SIDE = 56; // Platz neben dem G-Kreis für die Höchstwerte
+
+/** Großer G-Kreis, außen die Höchstwerte in der Richtung, in die der Punkt dann zeigt. */
+function GDial({ live, max, width, height }) {
+  const size = Math.min(width - 2 * SIDE, height - 40, 340);
+  const high = (key, now) => {
+    const value = Math.max(max[key] ?? 0, live.aligned ? now : 0);
+    return value > 0.005 ? gText(value) : '–';
+  };
+  const { C } = useTheme();
+  const line = (key, now) => (
+    <Text allowFontScaling={false} style={[tabular, { color: C.ink, fontSize: 17, lineHeight: 20, fontWeight: '600' }]} accessibilityLabel={`${t(FORCES[key])} ${t('max. {x}', { x: high(key, now) })}`}>
+      <Text style={{ color: C.soft, fontSize: 12, fontWeight: '400' }}>{t('max.')} </Text>{high(key, now)}
+    </Text>
   );
   return (
+    <View style={{ alignItems: 'center' }}>
+      {line('brake', -live.forward)}
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        {/* In der Rechtskurve drückt es nach links */}
+        <MaxText align="right" value={high('right', live.right)} style={{ width: SIDE - 8, marginRight: 8 }} />
+        <GCircle live={live} size={size} />
+        <MaxText value={high('left', -live.right)} style={{ width: SIDE - 8, marginLeft: 8 }} />
+      </View>
+      {line('gas', live.forward)}
+    </View>
+  );
+}
+
+/** Oberste Kachel der Seite „Live“: Tacho, nach dem Wischen der G-Kreis. small lässt Platz für die Messwerte darunter. */
+export function DialCard({ live, max = NO_MAX, small }) {
+  const centered = (content) => ({ width, height }) => (
+    <View style={{ height, alignItems: 'center', justifyContent: 'center' }}>{height > 0 && content(width, height)}</View>
+  );
+  const { s } = useTheme();
+  return (
     <SwipeCard
-      fill style={{ flex: 1, minHeight: 280 }}
+      fill style={[{ flexGrow: 1, minHeight: 236 }, small && { maxHeight: 290 }]}
       pages={[
-        [t('Tempo'), centered((size) => <Dial live={live} max={max} size={size} />)],
-        [t('G-Kräfte'), centered((size) => (live.aligned ? <GCircle live={live} size={size} />
+        [t('Tempo'), centered((width, height) => <Dial live={live} max={max.speed} size={Math.min(width, height, 380)} />)],
+        [t('G-Kräfte'), centered((width, height) => (live.aligned ? <GDial live={live} max={max} width={width} height={height} />
           : <Text style={[s.soft, { textAlign: 'center' }]}>{t('Einmal geradeaus beschleunigen, dann erscheinen die G-Kräfte')}</Text>))],
       ]} />
   );
 }
 
-/** G-Kreis und die Maxima seit dem Beginn des Laufs. */
-export function LiveView({ live: source }) {
+/** Eine Karte mit den ausgewählten Messwerten. circle zeigt daneben den kleinen G-Kreis. */
+export function ValuesCard({ live, forces, extra, circle }) {
   const { s } = useTheme();
-  const live = useLive(source);
-  const extra = obdTiles(live);
-  const peaks = { speed: live.peakSpeed, gas: live.peakForward, brake: live.peakBrake, side: live.peakSide };
+  if (!forces.length && !extra.length) return null;
+  const learning = circle && forces.length > 0 && !live.aligned;
   return (
-    <View style={[s.card, { gap: 10, paddingHorizontal: 14, paddingVertical: 14 }]}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <GCircle live={live} />
-        <View style={{ flex: 1 }}><Tiles inner items={forceTiles(live, peaks)} /></View>
-      </View>
+    <View style={[s.card, { gap: 8, paddingHorizontal: 14, paddingVertical: 14 }]}>
+      {forces.length > 0 && (circle ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <GCircle live={live} />
+          <View style={{ flex: 1 }}><Tiles inner columns={forces.length < 3 ? 1 : 2} items={forces} /></View>
+        </View>
+      ) : <Tiles inner columns={columnsFor(forces.length)} items={forces} />)}
       {extra.length > 0 && <Tiles inner columns={columnsFor(extra.length)} items={extra} />}
-      {!live.aligned && <Text style={s.soft}>{t('Einmal geradeaus beschleunigen, dann erscheinen die G-Kräfte')}</Text>}
+      {learning && <Text style={s.soft}>{t('Einmal geradeaus beschleunigen, dann erscheinen die G-Kräfte')}</Text>}
     </View>
   );
+}
+
+/** Messwerte während der Messung, mit den Maxima seit dem Beginn des Laufs. */
+export function LiveView({ live: source, forces }) {
+  const live = useLive(source);
+  const peaks = { speed: live.peakSpeed, gas: live.peakForward, brake: live.peakBrake, side: live.peakSide };
+  return <ValuesCard circle live={live} forces={forceTiles(live, peaks, forces)} extra={obdTiles(live)} />;
 }
 
 const styles = StyleSheet.create({

@@ -92,6 +92,10 @@ class UiState(
     val finished: SavedRun?,
     val drives: List<Drive>,
     val signal: Signal,
+    /** Gezeigte Fahrwerte und ausgeblendete Kacheln */
+    val forces: Set<Force>,
+    val hidden: Set<Tile>,
+    val design: Design,
     val voice: Boolean,
     val stopOnDisconnect: Boolean,
     val idleMinutes: Int,
@@ -189,33 +193,36 @@ fun Comparison(run: SavedRun) {
 /** Ein Wert in einer kleinen Kachel. sub steht klein darunter, etwa das Maximum. Mit onPick lässt sie sich auswählen. */
 class Fact(val label: String, val value: String, val sub: String? = null, val picked: Boolean = false, val onPick: (() -> Unit)? = null)
 
-/** Zwei oder vier Kacheln stehen zu zweit, sonst zu dritt. */
-fun columnsFor(count: Int) = if (count < 5 && count % 2 == 0) 2 else 3
+/** Zwei oder vier Kacheln stehen zu zweit, eine allein, sonst zu dritt. */
+fun columnsFor(count: Int) = if (count == 1) 1 else if (count < 5 && count % 2 == 0) 2 else 3
 
-/** Tempo und Kräfte: groß der aktuelle Wert, darunter das Maximum. */
+/** Die gewünschten Fahrwerte: groß der aktuelle Wert, darunter das Maximum. */
 @Composable
-fun forceFacts(live: Live?, max: Maxima): List<Fact> {
+fun forceFacts(live: Live?, max: Maxima, wanted: Set<Force>): List<Fact> {
     val known = live?.aligned == true
 
     // Der Sensor ist schneller als das GPS, von dem die Maxima kommen. Darum liegt das Maximum nie unter dem aktuellen Wert.
     @Composable
-    fun force(label: Int, now: Double, most: Double): Fact {
+    fun fact(force: Force, now: Double, most: Double): Fact {
         val high = max(most, if (known) now else 0.0)
         return Fact(
-            stringResource(label), if (known) "${Garage.decimal(max(0.0, now), 2)} g" else "–",
+            stringResource(force.title), if (known) "${Garage.decimal(max(0.0, now), 2)} g" else "–",
             stringResource(R.string.max_value, if (high > 0.005) Garage.decimal(high, 2) else "–")
         )
     }
     val kmh = live?.takeIf { it.gps }?.kmh
     val speed = max(max.speed, kmh ?: 0.0)
-    return listOf(
-        Fact(
-            stringResource(R.string.speed), if (kmh != null) "${Units.shown(kmh)} ${Units.name}" else "–",
-            stringResource(R.string.max_value, if (speed > 0) "${Units.shown(speed)}" else "–")
-        ),
-        force(R.string.acceleration, live?.forward ?: 0.0, max.gas), force(R.string.deceleration, -(live?.forward ?: 0.0), max.brake),
-        force(R.string.lateral, abs(live?.right ?: 0.0), max.side)
-    )
+    return Force.entries.filter { it in wanted }.map {
+        when (it) {
+            Force.SPEED -> Fact(
+                stringResource(it.title), if (kmh != null) "${Units.shown(kmh)} ${Units.name}" else "–",
+                stringResource(R.string.max_value, if (speed > 0) "${Units.shown(speed)}" else "–")
+            )
+            Force.GAS -> fact(it, live?.forward ?: 0.0, max.gas)
+            Force.BRAKE -> fact(it, -(live?.forward ?: 0.0), max.brake)
+            Force.SIDE -> fact(it, abs(live?.right ?: 0.0), max.side)
+        }
+    }
 }
 
 /** Fahrzeugdaten des OBD-Adapters, leer ohne. Was gerade fehlt, steht als Strich. */
@@ -366,14 +373,16 @@ class SettingsActions(
     val language: (String) -> Unit,
     val mph: (Boolean) -> Unit,
     val rollout: (Boolean) -> Unit,
-    val signal: (Signal) -> Unit,
+    val design: (Design) -> Unit,
+    /** Öffnet "values", "tiles" oder "signal". */
+    val configure: (String) -> Unit,
     val demo: () -> Unit,
     val editCar: (Car) -> Unit,
     val addCar: () -> Unit,
     val carStart: () -> Unit,
-    val addDevice: () -> Unit,
+    /** true = externes GPS, false = OBD-Adapter */
+    val addDevice: (Boolean) -> Unit,
     val removeDevice: (Device) -> Unit,
-    val chooseValues: () -> Unit,
     val newSplit: () -> Unit
 )
 
@@ -384,6 +393,8 @@ fun SettingsPage(state: UiState, padding: PaddingValues, actions: SettingsAction
     GarageList(state.cars, actions.editCar, actions.addCar)
 
     DeviceSettings(state, actions)
+
+    ConfigSettings(state, actions.configure)
 
     Heading(stringResource(R.string.ranges))
     Group {
@@ -416,18 +427,6 @@ fun SettingsPage(state: UiState, padding: PaddingValues, actions: SettingsAction
     Choice(listOf(false, true), state.mph, actions.mph) { if (it) "mph" else "km/h" }
     SwitchItem(stringResource(R.string.rollout), stringResource(R.string.rollout_detail), state.rollout, 0, 1, actions.rollout)
 
-    Heading(stringResource(R.string.signal_heading))
-    Group {
-        Signal.entries.forEachIndexed { i, signal ->
-            SegmentedListItem(
-                selected = signal == state.signal, onClick = { actions.signal(signal) },
-                shapes = ListItemDefaults.segmentedShapes(i, Signal.entries.size), colors = listColors(),
-                trailingContent = if (signal != state.signal) null else { { Icon(painterResource(R.drawable.check), null) } }
-            ) { Text(stringResource(signal.title)) }
-        }
-    }
-    Soft(stringResource(R.string.signal_hint), Modifier.padding(horizontal = 4.dp))
-
     Heading(stringResource(R.string.in_car))
     Group {
         val count = if (state.carStart) 2 else 3
@@ -457,8 +456,15 @@ fun SettingsPage(state: UiState, padding: PaddingValues, actions: SettingsAction
         }
     }
 
+    Heading(stringResource(R.string.look))
+    Choice(Design.entries, state.design, actions.design) {
+        stringResource(when (it) {
+            Design.AUTO -> R.string.language_auto
+            Design.LIGHT -> R.string.design_light
+            Design.DARK -> R.string.design_dark
+        })
+    }
     if (canUseWallpaperColors) {
-        Heading(stringResource(R.string.look))
         SwitchItem(
             stringResource(R.string.wallpaper), stringResource(R.string.wallpaper_detail), state.wallpaper, 0, 1, actions.wallpaper
         )
