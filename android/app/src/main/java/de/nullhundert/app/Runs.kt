@@ -30,6 +30,8 @@ data class RunInfo(
     /** Externes GPS, null = Handy */
     val gps: GpsKind? = null,
     val obd: Map<ObdValue, List<ObdPoint>> = emptyMap(),
+    /** Höchste Querkraft in g, 0 bei Läufen von vor 1.11 */
+    val side: Double = 0.0,
 ) {
     /** Höchste Fahrzeugdaten des Laufs. */
     val obdPeaks get() = obd.mapValues { (_, points) -> points.maxOf { it.value } }
@@ -46,7 +48,7 @@ data class RunInfo(
                 .put("accuracy", accuracy).put("gap", gap)
         })
         .put("heights", jsonRows(heights.map { listOf(it.t, it.height) }))
-        .put("track", jsonRows(track.map { listOf(it.t, it.lat, it.lon) })).put("gps", gps?.key).put("obd", obdJson())
+        .put("track", jsonRows(track.map { listOf(it.t, it.lat, it.lon) })).put("gps", gps?.key).put("obd", obdJson()).put("side", side)
 
     companion object {
         fun parse(o: JSONObject) = RunInfo(
@@ -66,7 +68,8 @@ data class RunInfo(
             GpsKind.byKey(o.text("gps")),
             o.optJSONObject("obd")?.let { obd ->
                 ObdValue.entries.filter { obd.has(it.key) }.associateWith { key -> obd.getJSONArray(key.key).rows().map { ObdPoint(it.getDouble(0), it.getDouble(1)) } }
-            }.orEmpty()
+            }.orEmpty(),
+            o.number("side") ?: 0.0
         )
     }
 }
@@ -279,6 +282,10 @@ class SavedRun(val time: Long, val result: RunResult, val info: RunInfo = RunInf
         return (i - 1 + (kmh - curve[i - 1]) / (curve[i] - curve[i - 1])).toFloat()
     }
 
+    /** Viertelmeile aus dem Stand, null, wenn der Lauf kürzer ist. */
+    fun quarter(): DistanceTime? = (if (brakes) null else Motor.distanceTime(result.curve))
+        ?.let { if (Runs.rollout) DistanceTime(it.seconds - rollout, it.kmh) else it }
+
     fun date(): String =
         DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, Language.locale).format(Date(time))
 
@@ -351,8 +358,33 @@ object Runs {
 
     /** Anzeige auf jeder Seite, solange gemessen wird. */
     var signal: Signal
-        get() = Signal.entries.find { it.name == prefs.getString("signal", null) } ?: Signal.LINE
+        get() = Signal.entries.find { it.name == prefs.getString("signal", null) } ?: Signal.SWEEP
         set(value) = prefs.edit().putString("signal", value.name).apply()
+
+    /** Gezeigte Fahrwerte. */
+    var forces: Set<Force>
+        get() = prefs.getStringSet("forces", null)?.let { names -> Force.entries.filter { it.name in names }.toSet() } ?: Force.entries.toSet()
+        set(value) {
+            prefs.edit().putStringSet("forces", value.map { it.name }.toSet()).apply()
+            notifyListeners()
+        }
+
+    /** Ausgeblendete Kacheln. */
+    var hidden: Set<Tile>
+        get() {
+            // Den G-Kreis kann man seit 1.12 ausblenden, und so fängt er auch an
+            val names = prefs.getStringSet("tiles", null) ?: (prefs.getStringSet("hidden", null).orEmpty() + Tile.CIRCLE.name)
+            return Tile.entries.filter { it.name in names }.toSet()
+        }
+        set(value) {
+            prefs.edit().putStringSet("tiles", value.map { it.name }.toSet()).apply()
+            notifyListeners()
+        }
+
+    /** Hell, dunkel oder wie das Handy, siehe Design. */
+    var design: Design
+        get() = Design.of(prefs)
+        set(value) = prefs.edit().putString("design", value.name).apply()
 
     /** GPS-Genauigkeit in ganzen Metern, null ohne frisches GPS. */
     var accuracy: Int? = null
@@ -412,6 +444,16 @@ object Runs {
     /** Misst nur für die Seite „Live“, ohne Messung. */
     var viewer: LiveTracker? = null
 
+    /** Tempo vom OBD-Adapter statt vom Handy-GPS. */
+    var obdSpeed: Boolean
+        get() = prefs.getBoolean("obdSpeed", false)
+        set(value) = prefs.edit().putBoolean("obdSpeed", value).apply()
+
+    /** Gelerntes je Auto, siehe CarData. */
+    var learned: String?
+        get() = prefs.getString("learned", null)
+        set(value) = prefs.edit().putString("learned", value).apply()
+
     /** Merkt sich ein Gerät, je Platz eines. */
     fun saveDevice(device: Device) {
         if (device.kind != null) gps = device else obd = device
@@ -425,10 +467,10 @@ object Runs {
     }
 
     /** Ab jetzt stehen nur noch Werte zur Wahl, die das Auto kennt. */
-    fun saveOffers(offers: List<ObdValue>) {
+    fun saveOffers(offers: List<ObdValue>, codes: List<String>?) {
         val now = obd ?: return
-        if (now.offers == offers) return
-        obd = now.copy(offers = offers)
+        if (now.offers == offers && now.codes == codes) return
+        obd = now.copy(offers = offers, codes = codes)
         storeDevices()
     }
 
@@ -461,6 +503,13 @@ object Runs {
         }
 
     /** Zeiten ab 0 beginnen erst nach dem ersten Fuß Weg. */
+    var launch: Launch
+        get() = Launch.entries.find { it.name == prefs.getString("launch", null) } ?: Launch.NORMAL
+        set(value) {
+            prefs.edit().putString("launch", value.name).apply()
+            notifyListeners()
+        }
+
     var rollout: Boolean
         get() = prefs.getBoolean("rollout", false)
         set(value) {
@@ -545,6 +594,7 @@ object Runs {
         guest = System.currentTimeMillis()
         // Höchstwerte früherer Gäste zeigt keine Seite mehr
         saveMaxima(maxima.filterKeys { !it.startsWith("guest") })
+        CarData.forget { it.startsWith("guest") }
         saveGarage(cars, null)
     }
 
@@ -558,6 +608,7 @@ object Runs {
 
     fun removeCar(old: Car) = (cars.filter { it.id != old.id }).let { rest ->
         saveMaxima(maxima - old.id)
+        CarData.forget { it == old.id }
         saveGarage(rest, if (car?.id == old.id) rest.firstOrNull() else car)
     }
 
@@ -702,7 +753,8 @@ object Runs {
         val info = RunInfo(
             car, guest, PowerEstimate.roadOf(recording, result.timings.keys.any { it.brakes }), freshLoad, demo = demo,
             heights = Track.heightsOf(recording, result.begin, count), track = Track.trackOf(recording, result.begin, count),
-            gps = recording.fixes.lastOrNull()?.source, obd = log.during(result.begin, (count - 1) * 0.1)
+            gps = recording.fixes.lastOrNull()?.source, obd = log.during(result.begin, (count - 1) * 0.1),
+            side = recording.fixes.whole().zipWithNext().fold(Maxima()) { max, (a, b) -> max.with(a, b) }.side
         )
         val run = SavedRun(now, result, info)
         writeRaw(run, recording)

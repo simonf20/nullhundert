@@ -16,7 +16,7 @@ function Button({ label, onPress }) {
   );
 }
 
-export function Rahmen({ pages, sheets, signal, colors, onReady, onSelect }) {
+export function Rahmen({ pages, sheets, signal, colors, onReady, onSelect, onSettings }) {
   const { s } = useTheme();
   const [tab, show] = useState(pages[0].key);
   const setTab = (key) => {
@@ -31,11 +31,16 @@ export function Rahmen({ pages, sheets, signal, colors, onReady, onSelect }) {
     <View style={{ flex: 1, backgroundColor: colors.ground }}>
       <View style={styles.head}>
         <PageTitle title={page.title} profile={profile} onPress={() => setChoosing(!choosing)} />
-        {menu && (
-          <Button
-            label={menu.label}
-            onPress={() => menu.items[(menu.items.findIndex((x) => x.selected) + 1) % menu.items.length].onPress()} />
-        )}
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          {menu && (
+            <Button
+              label={menu.label}
+              onPress={() => menu.items[(menu.items.findIndex((x) => x.selected) + 1) % menu.items.length].onPress()} />
+          )}
+          <Pressable accessibilityRole="button" accessibilityLabel={t('Einstellungen')} onPress={onSettings} style={[styles.button, { backgroundColor: colors.card, paddingHorizontal: 11 }]}>
+            <Icon name="settings" color={colors.blue} size={22} />
+          </Pressable>
+        </View>
       </View>
       <View style={{ flex: 1 }}>
         {page.content}
@@ -65,7 +70,7 @@ export function Rahmen({ pages, sheets, signal, colors, onReady, onSelect }) {
           );
         })}
       </View>
-      {sheets.map(({ key, title, onClose, action, content }) => (
+      {sheets.map(({ key, title, onClose, action, content, band }) => (
         <Modal key={key} visible animationType="slide" onRequestClose={onClose}>
           <View style={{ flex: 1, backgroundColor: colors.ground }}>
             <View style={styles.head}>
@@ -73,7 +78,10 @@ export function Rahmen({ pages, sheets, signal, colors, onReady, onSelect }) {
               <Text style={s.strong}>{title}</Text>
               {action ? <Button label={action.label} onPress={action.onPress} /> : <View style={{ width: 90 }} />}
             </View>
-            {content}
+            <View style={{ flex: 1 }}>
+              {content}
+              {band && <SignalLine signal={signal} />}
+            </View>
           </View>
         </Modal>
       ))}

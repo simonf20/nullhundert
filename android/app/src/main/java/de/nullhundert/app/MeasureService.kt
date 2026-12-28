@@ -55,7 +55,7 @@ class MeasureService : MediaBrowserService() {
     /** Lauf, der gerade im Auto-Player steht. Sonst zeigt er den Zustand. */
     private var shownRun: SavedRun? = null
 
-    private val measurer = Measurer(splits = { Runs.splits }, onPhase = { onPhase(it) }, onRun = { result, recording -> onRun(result, recording) })
+    private val measurer = Measurer(splits = { Runs.splits }, onPhase = { onPhase(it) }, onRun = { result, recording -> onRun(result, recording) }, launch = { Runs.launch })
     private val live = LiveTracker()
     private var shownSince = 0L
 
@@ -123,12 +123,14 @@ class MeasureService : MediaBrowserService() {
     }
 
     private fun onObd(t: Double, values: Map<ObdValue, Double>) {
-        Runs.log.add(t, values)
-        recorder?.onObd(values)
+        val fix = CarData.take(t, values)
+        recorder?.onObd(CarData.latest, Runs.shownValues())
+        if (fix != null) measurer.onFix(fix)
     }
 
-    private fun onFix(fix: Fix) {
-        if (fix.between) return measurer.onFix(fix)
+    private fun onFix(raw: Fix) {
+        if (raw.between) return measurer.onFix(raw)
+        val fix = CarData.fix(raw)
         Runs.gpsSource = fix.source
         live.onFix(fix)
         Runs.watchMaxima(fix)
@@ -252,7 +254,7 @@ class MeasureService : MediaBrowserService() {
         val fresh = !started
         val kind = intent?.getStringExtra(EXTRA_DEMO)
         if (fresh && kind != null) {
-            demo = Demo(DemoKind.valueOf(kind), Runs.main, Runs.car, Runs.freshLoad, { onImu(it) }, ::onFix, ::onAir, Runs.obdValues, ::onObd)
+            demo = Demo(DemoKind.valueOf(kind), Runs.main, Runs.car, Runs.freshLoad, { onImu(it) }, ::onFix, ::onAir, ::onObd)
             Runs.demo = true
         }
         prepare()
@@ -327,6 +329,7 @@ class MeasureService : MediaBrowserService() {
         handler.removeCallbacks(autoStopTick)
         if (wasStarted) notifyChildrenChanged(TAB_MEASURE)
         paused = false
+        if (wasStarted) CarData.remember()
         Runs.live = null
         shownRun = null
         Runs.demo = false
@@ -356,6 +359,7 @@ class MeasureService : MediaBrowserService() {
             }
             live.reset()
             Runs.log.reset()
+            CarData.recall()
             Runs.live = live
             if (recorder == null) {
                 recorder = DriveRecorder(System::currentTimeMillis)
@@ -373,6 +377,7 @@ class MeasureService : MediaBrowserService() {
             sensors.stop()
             measurer.stop()
             saveDrive()
+            CarData.remember()
             stopWatch()
             Runs.live = null
             Runs.accuracy = null

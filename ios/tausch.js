@@ -123,13 +123,14 @@ function readRun(o) {
   if (o.heights) run.heights = list(o.heights, MAX_CURVE).map(([t, h]) => [num(t), num(h, -10000, 10000)]);
   if (o.track) run.track = list(o.track, MAX_CURVE).map(([t, lat, lon]) => [num(t), num(lat, -90, 90), num(lon, -180, 180)]);
   if (o.gps in GPS_KINDS) run.gps = o.gps;
+  if (o.side !== undefined && o.side !== null) run.side = num(o.side, 0, 10);
   const obd = Object.entries(o.obd ?? {}).filter(([key]) => VALUES[key]);
   if (obd.length) run.obd = Object.fromEntries(obd.map(([key, rows]) => [key, list(rows, 20000).map(([t, v]) => [num(t), num(v, -1e5, 1e5)])]));
   return run;
 }
 
 function readDrive(o, rows) {
-  const keys = Array.isArray(o.obd) ? o.obd.slice(0, 20) : [];
+  const keys = Array.isArray(o.obd) ? o.obd.slice(0, 40) : [];
   if (!keys.every((k) => VALUES[k])) fail();
   const points = rows.map((row) => {
     const p = row.split(',').map((v) => (v.trim() === '' ? null : Number(v)));

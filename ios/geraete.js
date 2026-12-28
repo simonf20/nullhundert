@@ -12,6 +12,8 @@ export const GPS_KINDS = {
     name: /^(DRG70|DRG71|DRGPR|DRGLT)/i, service: '0000fd00-0000-1000-8000-00805f9b34fb', notify: '0000fd02-0000-1000-8000-00805f9b34fb',
     shake: '0000fd03-0000-1000-8000-00805f9b34fb',
   },
+  // Tempo vom OBD-Adapter, Ort vom Handy (autotempo.js). Kein eigenes Gerät.
+  obd: { label: 'OBD + GPS', name: /(?!)/ },
 };
 export const kindOf = (name) => Object.keys(GPS_KINDS).find((k) => GPS_KINDS[k].name.test(name ?? '')) ?? null;
 

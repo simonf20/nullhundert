@@ -2,7 +2,10 @@ package de.nullhundert.app
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -40,7 +44,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,9 +56,14 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -87,6 +99,10 @@ class UiState(
     val finished: SavedRun?,
     val drives: List<Drive>,
     val signal: Signal,
+    /** Gezeigte Fahrwerte und ausgeblendete Kacheln */
+    val forces: Set<Force>,
+    val hidden: Set<Tile>,
+    val design: Design,
     val voice: Boolean,
     val stopOnDisconnect: Boolean,
     val idleMinutes: Int,
@@ -94,6 +110,7 @@ class UiState(
     val language: String,
     val mph: Boolean,
     val rollout: Boolean,
+    val launch: Launch,
     /** Gerade läuft eine Demo. */
     val demo: Boolean,
     /** GPS-Genauigkeit in Metern */
@@ -103,6 +120,8 @@ class UiState(
     /** Gemerkte Geräte mit dem, was sie gerade machen */
     val devices: List<Pair<Device, LinkStatus>>,
     val obdValues: List<ObdValue>,
+    /** Tempo vom OBD-Adapter statt vom Handy-GPS */
+    val obdSpeed: Boolean,
     /** Funde der Suche */
     val found: List<Found>,
     val bluetooth: Bluetooth,
@@ -117,17 +136,40 @@ fun TextStyle.digits() = copy(fontFeatureSettings = "tnum")
 
 fun format(pattern: String, time: Long): String = SimpleDateFormat(pattern, Language.locale).format(Date(time))
 
+/** Gesetzt, solange an einem Regler gezogen wird. Dann rollt die Seite nicht. */
+private val LocalHold = compositionLocalOf<MutableState<Boolean>?> { null }
+
+/** Für Regler: Vom Berühren bis zum Loslassen bleibt die Seite stehen. */
+@Composable
+fun Modifier.holdsPage(): Modifier {
+    val hold = LocalHold.current ?: return this
+    return pointerInput(hold) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            hold.value = true
+            try {
+                do { val event = awaitPointerEvent(PointerEventPass.Final) } while (event.changes.any { it.pressed })
+            } finally {
+                hold.value = false
+            }
+        }
+    }
+}
+
 /** form = true hält Eingabefelder über der Tastatur. */
 @Composable
 fun Page(padding: PaddingValues, bottom: Int = 24, form: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        (if (form) Modifier.consumeWindowInsets(padding).imePadding() else Modifier)
-            .verticalScroll(rememberScrollState())
-            .padding(padding)
-            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottom.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        content = content
-    )
+    val hold = remember { mutableStateOf(false) }
+    CompositionLocalProvider(LocalHold provides hold) {
+        Column(
+            (if (form) Modifier.consumeWindowInsets(padding).imePadding() else Modifier)
+                .verticalScroll(rememberScrollState(), enabled = !hold.value)
+                .padding(padding)
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottom.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            content = content
+        )
+    }
 }
 
 @Composable
@@ -181,36 +223,39 @@ fun Comparison(run: SavedRun) {
     )
 }
 
-/** Ein Wert in einer kleinen Kachel. max steht klein darunter. */
-class Fact(val label: String, val value: String, val max: String? = null)
+/** Ein Wert in einer kleinen Kachel. sub steht klein darunter, etwa das Maximum. Mit onPick lässt sie sich auswählen. */
+class Fact(val label: String, val value: String, val sub: String? = null, val picked: Boolean = false, val onPick: (() -> Unit)? = null)
 
-/** Zwei oder vier Kacheln stehen zu zweit, sonst zu dritt. */
-fun columnsFor(count: Int) = if (count < 5 && count % 2 == 0) 2 else 3
+/** Zwei oder vier Kacheln stehen zu zweit, eine allein, sonst zu dritt. */
+fun columnsFor(count: Int) = if (count == 1) 1 else if (count < 5 && count % 2 == 0) 2 else 3
 
-/** Tempo und Kräfte: groß der aktuelle Wert, darunter das Maximum. */
+/** Die gewünschten Fahrwerte: groß der aktuelle Wert, darunter das Maximum. */
 @Composable
-fun forceFacts(live: Live?, max: Maxima): List<Fact> {
+fun forceFacts(live: Live?, max: Maxima, wanted: Set<Force>): List<Fact> {
     val known = live?.aligned == true
 
     // Der Sensor ist schneller als das GPS, von dem die Maxima kommen. Darum liegt das Maximum nie unter dem aktuellen Wert.
     @Composable
-    fun force(label: Int, now: Double, most: Double): Fact {
+    fun fact(force: Force, now: Double, most: Double): Fact {
         val high = max(most, if (known) now else 0.0)
         return Fact(
-            stringResource(label), if (known) "${Garage.decimal(max(0.0, now), 2)} g" else "–",
+            stringResource(force.title), if (known) "${Garage.decimal(max(0.0, now), 2)} g" else "–",
             stringResource(R.string.max_value, if (high > 0.005) Garage.decimal(high, 2) else "–")
         )
     }
     val kmh = live?.takeIf { it.gps }?.kmh
     val speed = max(max.speed, kmh ?: 0.0)
-    return listOf(
-        Fact(
-            stringResource(R.string.speed), if (kmh != null) "${Units.shown(kmh)} ${Units.name}" else "–",
-            stringResource(R.string.max_value, if (speed > 0) "${Units.shown(speed)}" else "–")
-        ),
-        force(R.string.acceleration, live?.forward ?: 0.0, max.gas), force(R.string.deceleration, -(live?.forward ?: 0.0), max.brake),
-        force(R.string.lateral, abs(live?.right ?: 0.0), max.side)
-    )
+    return Force.entries.filter { it in wanted }.map {
+        when (it) {
+            Force.SPEED -> Fact(
+                stringResource(it.title), if (kmh != null) "${Units.shown(kmh)} ${Units.name}" else "–",
+                stringResource(R.string.max_value, if (speed > 0) "${Units.shown(speed)}" else "–")
+            )
+            Force.GAS -> fact(it, live?.forward ?: 0.0, max.gas)
+            Force.BRAKE -> fact(it, -(live?.forward ?: 0.0), max.brake)
+            Force.SIDE -> fact(it, abs(live?.right ?: 0.0), max.side)
+        }
+    }
 }
 
 /** Fahrzeugdaten des OBD-Adapters, leer ohne. Was gerade fehlt, steht als Strich. */
@@ -228,13 +273,17 @@ fun Tiles(facts: List<Fact>, columns: Int = 2, inner: Boolean = true) {
         for (row in facts.chunked(columns)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (fact in row) {
+                    val shape = RoundedCornerShape(if (inner) 14.dp else 20.dp)
+                    val choice = if (fact.onPick == null) Modifier else {
+                        Modifier.clip(shape).border(2.dp, if (fact.picked) colors.primary else Color.Transparent, shape)
+                            .selectable(fact.picked, role = Role.RadioButton, onClick = fact.onPick)
+                    }
                     Column(
-                        Modifier.weight(1f)
-                            .background(if (inner) colors.surfaceContainer else colors.surfaceBright, RoundedCornerShape(if (inner) 14.dp else 20.dp))
+                        Modifier.weight(1f).background(if (inner) colors.surfaceContainer else colors.surfaceBright, shape).then(choice)
                             .padding(horizontal = if (inner) 10.dp else 14.dp, vertical = if (inner) 8.dp else 12.dp)
                     ) {
                         Text(
-                            fact.label, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            fact.label, color = if (fact.picked) colors.primary else colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             style = if (inner) MaterialTheme.typography.labelMedium else MaterialTheme.typography.bodyMedium
                         )
                         BasicText(
@@ -242,9 +291,9 @@ fun Tiles(facts: List<Fact>, columns: Int = 2, inner: Boolean = true) {
                             style = MaterialTheme.typography.titleLarge.digits().copy(fontWeight = FontWeight.SemiBold, color = colors.onSurface),
                             autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = if (inner) 20.sp else 24.sp, stepSize = 1.sp)
                         )
-                        if (fact.max != null) {
+                        if (fact.sub != null) {
                             Text(
-                                fact.max, color = colors.onSurfaceVariant, maxLines = 1,
+                                fact.sub, color = colors.onSurfaceVariant, maxLines = 1,
                                 style = (if (inner) MaterialTheme.typography.labelMedium else MaterialTheme.typography.bodyMedium).digits()
                             )
                         }
@@ -357,14 +406,18 @@ class SettingsActions(
     val language: (String) -> Unit,
     val mph: (Boolean) -> Unit,
     val rollout: (Boolean) -> Unit,
-    val signal: (Signal) -> Unit,
+    val launch: (Launch) -> Unit,
+    val design: (Design) -> Unit,
+    /** Öffnet "values", "tiles" oder "signal". */
+    val configure: (String) -> Unit,
     val demo: () -> Unit,
     val editCar: (Car) -> Unit,
     val addCar: () -> Unit,
     val carStart: () -> Unit,
-    val addDevice: () -> Unit,
+    /** true = externes GPS, false = OBD-Adapter */
+    val addDevice: (Boolean) -> Unit,
     val removeDevice: (Device) -> Unit,
-    val chooseValues: () -> Unit,
+    val obdSpeed: (Boolean) -> Unit,
     val newSplit: () -> Unit
 )
 
@@ -375,6 +428,22 @@ fun SettingsPage(state: UiState, padding: PaddingValues, actions: SettingsAction
     GarageList(state.cars, actions.editCar, actions.addCar)
 
     DeviceSettings(state, actions)
+
+    ConfigSettings(state, actions.configure)
+
+    Heading(stringResource(R.string.unit))
+    Choice(listOf(false, true), state.mph, actions.mph) { if (it) "mph" else "km/h" }
+    SwitchItem(stringResource(R.string.rollout), stringResource(R.string.rollout_detail), state.rollout, 0, 1, actions.rollout)
+
+    Heading(stringResource(R.string.launch))
+    Choice(Launch.entries, state.launch, actions.launch) {
+        stringResource(when (it) {
+            Launch.LOW -> R.string.launch_low
+            Launch.NORMAL -> R.string.launch_normal
+            Launch.HIGH -> R.string.launch_high
+        })
+    }
+    Soft(stringResource(R.string.launch_hint), Modifier.padding(horizontal = 4.dp))
 
     Heading(stringResource(R.string.ranges))
     Group {
@@ -402,22 +471,6 @@ fun SettingsPage(state: UiState, padding: PaddingValues, actions: SettingsAction
         ) { Text(stringResource(R.string.range_add)) }
     }
     Soft(stringResource(R.string.ranges_hint), Modifier.padding(horizontal = 4.dp))
-
-    Heading(stringResource(R.string.unit))
-    Choice(listOf(false, true), state.mph, actions.mph) { if (it) "mph" else "km/h" }
-    SwitchItem(stringResource(R.string.rollout), stringResource(R.string.rollout_detail), state.rollout, 0, 1, actions.rollout)
-
-    Heading(stringResource(R.string.signal_heading))
-    Group {
-        Signal.entries.forEachIndexed { i, signal ->
-            SegmentedListItem(
-                selected = signal == state.signal, onClick = { actions.signal(signal) },
-                shapes = ListItemDefaults.segmentedShapes(i, Signal.entries.size), colors = listColors(),
-                trailingContent = if (signal != state.signal) null else { { Icon(painterResource(R.drawable.check), null) } }
-            ) { Text(stringResource(signal.title)) }
-        }
-    }
-    Soft(stringResource(R.string.signal_hint), Modifier.padding(horizontal = 4.dp))
 
     Heading(stringResource(R.string.in_car))
     Group {
@@ -448,8 +501,15 @@ fun SettingsPage(state: UiState, padding: PaddingValues, actions: SettingsAction
         }
     }
 
+    Heading(stringResource(R.string.look))
+    Choice(Design.entries, state.design, actions.design) {
+        stringResource(when (it) {
+            Design.AUTO -> R.string.language_auto
+            Design.LIGHT -> R.string.design_light
+            Design.DARK -> R.string.design_dark
+        })
+    }
     if (canUseWallpaperColors) {
-        Heading(stringResource(R.string.look))
         SwitchItem(
             stringResource(R.string.wallpaper), stringResource(R.string.wallpaper_detail), state.wallpaper, 0, 1, actions.wallpaper
         )
@@ -465,7 +525,7 @@ data class Tab(val key: String, val title: Int, @param:DrawableRes val icon: Int
 val TABS = listOf(
     Tab("measure", R.string.car_tab_measure, R.drawable.tab_measure),
     Tab("speed", R.string.live, R.drawable.tab_speed),
-    Tab("runs", R.string.runs, R.drawable.tab_runs),
-    Tab("settings", R.string.settings, R.drawable.tab_settings)
+    Tab("motor", R.string.motor, R.drawable.tab_motor),
+    Tab("runs", R.string.runs, R.drawable.tab_runs)
 )
 val IconSize = Modifier.size(24.dp)

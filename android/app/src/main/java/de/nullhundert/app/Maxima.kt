@@ -8,14 +8,19 @@ import org.json.JSONObject
 
 /**
  * Höchstwerte je Profil für die Seite „Tempo“, gleich wie hoechstwerte.js in der iPhone-App. speed in km/h, der Rest in g, dazu Fahrzeugdaten.
+ * side ist aufgeteilt in left und right: in der Links- und Rechtskurve.
  * Alles außer obd kommt vom GPS. Der Sensor würde auch zählen, wenn jemand das Handy bewegt.
  */
 data class Maxima(
     val speed: Double = 0.0, val gas: Double = 0.0, val brake: Double = 0.0, val side: Double = 0.0, val obd: Map<ObdValue, Double> = emptyMap(),
+    val left: Double = 0.0, val right: Double = 0.0
 ) {
 
     fun with(other: Maxima) =
-        Maxima(max(speed, other.speed), max(gas, other.gas), max(brake, other.brake), max(side, other.side), higher(other.obd))
+        Maxima(
+            max(speed, other.speed), max(gas, other.gas), max(brake, other.brake), max(side, other.side), higher(other.obd),
+            max(left, other.left), max(right, other.right)
+        )
 
     fun withObd(values: Map<ObdValue, Double>) = copy(obd = higher(values))
 
@@ -27,17 +32,18 @@ data class Maxima(
         if (seconds < 0.5 || seconds > 1.6 || fix.sigma > MAX_SIGMA || before.sigma > MAX_SIGMA) return this
         val along = (fix.speed - before.speed) / seconds / G
         val mean = (fix.speed + before.speed) / 2
-        var across = 0.0
+        var across = 0.0 // nach rechts positiv
         if (mean > 5 && fix.course != null && before.course != null) {
             val turn = (fix.course - before.course + 540) % 360 - 180
-            across = abs(mean * turn) * PI / 180 / seconds / G
+            across = mean * turn * PI / 180 / seconds / G
         }
-        if (abs(along) > MAX_G || across > MAX_G) return this
+        if (abs(along) > MAX_G || abs(across) > MAX_G) return this
         // Der kleinere von beiden, damit ein einzelner Ausreißer nicht zählt
-        return with(Maxima(min(fix.speed, before.speed) * 3.6, along, -along, across))
+        return with(Maxima(min(fix.speed, before.speed) * 3.6, along, -along, abs(across), left = -across, right = across))
     }
 
     fun toJson(): JSONObject = JSONObject().put("speed", speed).put("gas", gas).put("brake", brake).put("side", side)
+        .put("left", left).put("right", right)
         .put("obd", if (obd.isEmpty()) null else JSONObject().also { for ((key, value) in obd) it.put(key.key, value) })
 
     companion object {
@@ -45,16 +51,16 @@ data class Maxima(
         private const val MAX_SIGMA = 0.8 // m/s, ungenauere Werte zählen nicht
         private const val MAX_G = 2.5 // mehr schafft kein Straßenauto, dann war es ein Messfehler
 
-        fun parse(o: JSONObject) = Maxima(o.getDouble("speed"), o.getDouble("gas"), o.getDouble("brake"), o.getDouble("side"), obdOf(o))
+        fun parse(o: JSONObject) = Maxima(o.getDouble("speed"), o.getDouble("gas"), o.getDouble("brake"), o.getDouble("side"), obdOf(o), o.optDouble("left", 0.0), o.optDouble("right", 0.0))
 
         fun obdOf(o: JSONObject): Map<ObdValue, Double> {
             val values = o.optJSONObject("obd") ?: return emptyMap()
             return ObdValue.entries.filter { values.has(it.key) }.associateWith { values.getDouble(it.key) }
         }
 
-        /** Die Querkraft kennen nur Fahrten. */
+        /** Läufe von vor 1.11 kennen keine Querkraft. */
         fun of(runs: List<SavedRun>, drives: List<Drive> = emptyList()): Maxima {
-            val own = Peaks(runs).let { Maxima(it.speed, it.gas, it.brake) }
+            val own = Peaks(runs).let { Maxima(it.speed, it.gas, it.brake, runs.maxOfOrNull { run -> run.info.side } ?: 0.0) }
             return drives.fold(runs.fold(own) { max, run -> max.withObd(run.info.obdPeaks) }) { max, drive -> max.with(drive.max) }
         }
     }

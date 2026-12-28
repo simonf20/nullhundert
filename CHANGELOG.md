@@ -1,5 +1,73 @@
 # Änderungen
 
+## 1.12
+
+### Android 1.12.0
+
+- Neue Seite „Motor“ mit OBD-Adapter: Leistungskurve, Schaltpunkte mit bester Schaltdrehzahl, Schaltzeit, Ladedruckaufbau, Zustand, Fehlerspeicher (nur lesen) und Vergleich vor und nach einem Umbau
+- „Mit einer KI besprechen“ teilt Frage und Messwerte als Text
+- Mehr OBD-Werte: Gang, Lambda, Gemischkorrektur, Kraftstoffdruck, Einspritzbeginn, Kat-Temperaturen, Verbrauch
+- „Tempo vom OBD-Adapter“ ersetzt auf Wunsch das Tempo vom Handy-GPS
+- ¼ Meile in den Läufen
+- Koordinaten von Start und Ende kopieren oder in einer Karten-App öffnen
+- Diagramme zeigen eine freie Auswahl und beginnen mit Tempo. Beim Ziehen des Reglers rollt die Seite nicht mehr mit
+- Einstellungen stehen jetzt oben rechts auf jeder Seite
+- „Empfindlichkeit beim Anfahren“ einstellbar, Voreinstellung weniger empfindlich als bisher
+- Der G-Kreis auf „Messen“ ist ausgeblendet, einschalten unter „Kacheln“
+- Kacheln lassen sich nur noch in den Einstellungen ausblenden, damit das Wischen wieder zuverlässig geht
+
+### iPhone 1.12.0
+
+- Neue Seite „Motor“ mit OBD-Adapter: Leistungskurve, Schaltpunkte mit bester Schaltdrehzahl, Schaltzeit, Ladedruckaufbau, Zustand, Fehlerspeicher (nur lesen) und Vergleich vor und nach einem Umbau
+- „Mit einer KI besprechen“ teilt Frage und Messwerte als Text
+- Mehr OBD-Werte: Gang, Lambda, Gemischkorrektur, Kraftstoffdruck, Einspritzbeginn, Kat-Temperaturen, Verbrauch
+- „Tempo vom OBD-Adapter“ ersetzt auf Wunsch das Tempo vom Handy-GPS
+- ¼ Meile in den Läufen
+- Koordinaten von Start und Ende kopieren oder in einer Karten-App öffnen
+- Diagramme zeigen eine freie Auswahl und beginnen mit Tempo. Beim Ziehen des Reglers rollt die Seite nicht mehr mit
+- Einstellungen stehen jetzt oben rechts auf jeder Seite
+- „Empfindlichkeit beim Anfahren“ einstellbar, Voreinstellung weniger empfindlich als bisher
+- Der G-Kreis auf „Messen“ ist ausgeblendet, einschalten unter „Kacheln“
+- Kacheln lassen sich nur noch in den Einstellungen ausblenden, damit das Wischen wieder zuverlässig geht
+
+## 1.11
+
+### Android 1.11.1
+
+- „Live“ aufgeräumt: Tempo und G-Kräfte sind kleiner, das höchste Tempo steht am Ende des Bogens, die höchsten G-Kräfte rund um den Kreis, links und rechts getrennt. Alle Werte darunter liegen in einer Kachel
+- Neuer Bereich „Konfiguration“: Messwerte auswählen (auch Tempo und G-Kräfte), Kacheln ein- und ausblenden, Anzeige beim Messen
+- Kacheln auf „Messen“ und „Live“ lange drücken, um sie auszublenden. Die oberste bleibt
+- Externes GPS und OBD-Adapter werden getrennt verbunden
+- Design wählbar: Automatisch, Hell oder Dunkel
+- „Lauflicht“ ist die neue Voreinstellung beim Messen
+
+### iPhone 1.11.1
+
+- „Live“ aufgeräumt: Tempo und G-Kräfte sind kleiner, das höchste Tempo steht am Ende des Bogens, die höchsten G-Kräfte rund um den Kreis, links und rechts getrennt. Alle Werte darunter liegen in einer Kachel
+- Neuer Bereich „Konfiguration“: Messwerte auswählen (auch Tempo und G-Kräfte), Kacheln ein- und ausblenden, Anzeige beim Messen
+- Kacheln auf „Messen“ und „Live“ lange drücken, um sie auszublenden. Die oberste bleibt
+- Externes GPS und OBD-Adapter werden getrennt verbunden
+- Design wählbar: Automatisch, Hell oder Dunkel
+- „Lauflicht“ ist die neue Voreinstellung beim Messen
+
+### Android 1.11.0
+
+- RaceBox und dragy geprüft: Mit nachgebildeten Geräten nutzt die App nur deren GPS und keinen Wert vom Handy. Fällt das Gerät im Lauf aus, übernimmt das Handy
+- Neue Demos „Aus dem Stand mit RaceBox“ und „mit dragy“ über den echten Leseweg der Geräte
+- Details von Läufen und Fahrten: Zeiten, Maxima, Wege und Fahrzeugdaten in einer Kachel zum Wischen. Eine Zeit antippen zeigt sie oben und im Diagramm
+- Neue Läufe speichern ihre höchste Querkraft
+- App für Wear OS: Starten, Beenden, Ziel wählen, laufendes Tempo und Ergebnis mit Vibration. Gemessen wird auf dem Handy
+- Android Auto: neue Liste mit Bestwerten, Ansage im Auto ein- und ausschalten
+
+### iPhone 1.11.0
+
+- RaceBox und dragy geprüft: Mit nachgebildeten Geräten nutzt die App nur deren GPS und keinen Wert vom Handy. Fällt das Gerät im Lauf aus, übernimmt das Handy
+- Neue Demos „Aus dem Stand mit RaceBox“ und „mit dragy“ über den echten Leseweg der Geräte
+- Details von Läufen und Fahrten: Zeiten, Maxima, Wege und Fahrzeugdaten in einer Kachel zum Wischen. Eine Zeit antippen zeigt sie oben und im Diagramm
+- Neue Läufe speichern ihre höchste Querkraft
+- Widget für CarPlay und Home-Bildschirm: letzte Zeit sehen, Messung starten und beenden
+- „Startklar bleiben“: Mit CarPlay hält sich die App nach dem Verlassen noch 30 Minuten bereit, danach muss sie am iPhone geöffnet werden
+
 ## 1.10
 
 ### Android 1.10.0

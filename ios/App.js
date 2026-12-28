@@ -4,32 +4,37 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useLocales } from 'expo-localization';
 import { getForegroundPermissionsAsync, requestForegroundPermissionsAsync } from 'expo-location';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, AppState, StatusBar, View } from 'react-native';
+import { Alert, AppState, Share, StatusBar, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { gText, useTheme } from './anzeige';
+import { DESIGNS, FORCES, gText, setDesign, useTheme } from './anzeige';
+import { CarSpeed } from './autotempo';
 import { dropPhoto, keepPhoto } from './bilder';
 import { setUnit, shown, unitName } from './einheit';
-import { COLORS, activeCar, carName, ownerOf, readForm, readLoad, runsOf, stamp, toForm, toLoadForm } from './garage';
+import { GearBox } from './gaenge';
+import { COLORS, activeCar, carName, carOf, ownerOf, readForm, readLoad, runsOf, stamp, toForm, toLoadForm } from './garage';
 import { CarForm, CarPicker, LoadForm, pickerTitle, startPicker } from './garageseiten';
-import { DeviceSearch, ValuePicker } from './geraeteseiten';
+import { DeviceSearch } from './geraeteseiten';
 import { pickFile, removeRaw, saveRaw, shareDrive, shareRun } from './export';
 import { DriveRecorder, dropPoints, loadPoints, savePoints } from './fahrt';
 import {
-  MAX_ACCURACY, bestRun, comparison, counted, date, headline, headlineText, headlineUnit, headlineValue, inRuns, parseSplit, peaks, sortSplits, spoken, summary, thin,
+  MAX_ACCURACY, bestRun, clock, comparison, counted, date, headline, headlineText, headlineUnit, headlineValue, inRuns, parseSplit, peaks, sortSplits, spoken, summary, thin, timingFor,
 } from './laeufe';
 import { DEMOS, startDemo } from './demo';
 import { Remote, STAY, hasPartner } from './fern';
 import { NO_MAX, merge, raise, raiseObd } from './hoechstwerte';
+import { HIDDEN, SignalPicker, TilePicker, ValuePicker, isTile } from './konfiguration';
 import { roadOf } from './leistung';
 import { TrackMap } from './karte';
 import { LiveTracker } from './live';
-import { CURVE_STEP, DEFAULT_SPLITS, Measurer, makeSplit } from './messung';
+import { CURVE_STEP, DEFAULT_SPLITS, LAUNCH, Measurer, makeSplit, wholeSeconds } from './messung';
+import { hasEngine, partnerFor } from './motor';
+import { promptFor } from './motortext';
 import { Rahmen, choose } from './rahmen';
 import {
-  DriveDetails, MeasurePage, NewSplit, RunDetails, RunsPage, SettingsPage, SpeedPage, driveTitle, mainCard, readSplit,
+  DriveDetails, EnginePage, MeasurePage, NewSplit, RunDetails, RunsPage, SettingsPage, SpeedPage, driveTitle, mainCard, readSplit,
 } from './seiten';
-import { DEFAULT_VALUES, ObdLog, VALUES } from './obd';
+import { ANALYSIS, DEFAULT_VALUES, ObdLog, VALUES } from './obd';
 import { PREVIEW, SIGNALS } from './signal';
 import { Stopwatch } from './stoppuhr';
 import { announce, cleanUp, deviceFix, deviceValues, setStandby, startSensors } from './sensoren';
@@ -87,6 +92,13 @@ function keep(list, most = MAX_RUNS, mostDemos = MAX_DEMOS) {
 const shownValues = ({ devices, obdValues }, isDemo) => (isDemo ? obdValues
   : devices.obd ? obdValues.filter((key) => !devices.obd.offers || devices.obd.offers.includes(key)) : []);
 
+/** Was der Adapter abfragt: das Angezeigte, beim Messen alles für die Motoranalyse. Der Gang entsteht aus Drehzahl und Tempo. */
+const askedValues = (cfg, measuring) => {
+  const shownOnes = shownValues(cfg, false);
+  const extra = [...(measuring ? ANALYSIS : []), ...(shownOnes.includes('gear') ? ['rpm', 'car'] : []), ...(cfg.obdSpeed ? ['car'] : [])];
+  return [...new Set([...shownOnes, ...extra])];
+};
+
 function Main() {
   const { C } = useTheme();
   const jump = useRef(null); // wechselt den Reiter
@@ -104,8 +116,11 @@ function Main() {
   const [accuracy, setAccuracy] = useState(null); // GPS-Genauigkeit in ganzen Metern
   const [source, setSource] = useState(null); // externes GPS, das gerade misst: racebox, dragy oder null
   const [status, setStatus] = useState({}); // je Platz (gps, obd), was das Gerät gerade macht
-  const [deviceSheet, setDeviceSheet] = useState(null); // 'search' oder 'values'
+  const [search, setSearch] = useState(null); // 'gps' oder 'obd', solange nach einem Gerät gesucht wird
+  const [setup, setSetup] = useState(false); // Einstellungen offen
+  const [config, setConfig] = useState(null); // offenes Blatt der Konfiguration: 'values', 'tiles' oder 'signal'
   const [demoMax, setDemoMax] = useState(NO_MAX); // Höchstwerte der laufenden Demo, die echten bleiben unberührt
+  const [engine, setEngine] = useState({ run: null, partner: null }); // gewählte Läufe der Seite „Motor“
   const [finished, setFinished] = useState(null); // Lauf, der gerade fertig wurde und groß in der Hauptkarte steht
   const [timing, setTiming] = useState(false); // Die Uhr läuft, auch bei Zeiten aus der Fahrt
   const [preview, setPreview] = useState(0); // Zeitpunkt, seit dem eine Messanzeige zur Probe läuft
@@ -117,7 +132,13 @@ function Main() {
     lastLoad: null, // { load, time }
     devices: {}, // { gps: { id, name, kind }, obd: { id, name, offers } }
     obdValues: DEFAULT_VALUES,
-    signal: 'line', // Anzeige auf jeder Seite, solange gemessen wird
+    obdSpeed: false, // Tempo vom OBD-Adapter statt vom Handy-GPS
+    learned: {}, // je Profil gelernt: { gears: [[Verhältnis, Anzahl]], speed: { factor, delay } }
+    forces: Object.keys(FORCES), // gezeigte Fahrwerte
+    hidden: HIDDEN, // ausgeblendete Kacheln
+    launch: 'normal', // Empfindlichkeit beim Anfahren, siehe LAUNCH
+    design: 'auto', // hell, dunkel oder wie das iPhone
+    signal: 'sweep', // Anzeige auf jeder Seite, solange gemessen wird
     maxima: {}, // Höchstwerte je Profil
     drives: [], // Eckdaten der Fahrten, neueste zuerst
   });
@@ -140,6 +161,8 @@ function Main() {
   const tracker = useMemo(() => new LiveTracker(), []);
   const watch = useMemo(() => new Stopwatch(), []);
   const log = useMemo(() => new ObdLog(), []); // Fahrzeugdaten
+  const box = useRef(new GearBox());
+  const carSpeed = useRef(new CarSpeed());
   /** Alles, was die Seite „Messen“ laufend neu liest. */
   const live = useMemo(() => ({ current: () => ({
     ...tracker.current(), seconds: watch.seconds, zone: watch.zone, obd: log.view(shownValues(now.current.settings, demo.current), tracker.last?.t ?? 0),
@@ -169,6 +192,7 @@ function Main() {
       const run = {
         ...r, ...pathOf(recording, begin, r.curve.length), time: Date.now(), demo: demo.current, car: stamp(activeCar(now.current.settings)), guest: now.current.settings.guest ?? undefined, road: roadOf(recording, Object.keys(r.timings).some((key) => parseSplit(key).brakes)),
         load: freshLoad(lastLoad), obd: log.during(begin, (r.curve.length - 1) * CURVE_STEP), gps: recording.fixes[recording.fixes.length - 1]?.source,
+        side: wholeSeconds(recording.fixes).reduce(([max, before], fix) => [raise(max, before, fix), fix], [NO_MAX, null])[0].side,
       };
       const all = [run, ...now.current.runs];
       now.current.runs = keep(all);
@@ -181,7 +205,8 @@ function Main() {
       saveMax((max) => merge(max, peaks([run])));
       saveRaw(run, recording).catch((e) => console.warn('Rohdaten nicht gespeichert', e));
       if (now.current.settings.voice) announce(spoken(run, now.current.runs, now.current.settings));
-    }
+    },
+    () => LAUNCH[now.current.settings.launch],
   ), []);
 
   /** Höchstwerte des gewählten Profils. Solange es keine gibt, gelten die aus seinen Läufen. */
@@ -200,6 +225,31 @@ function Main() {
     const before = lastFix.current;
     lastFix.current = fix;
     saveMax((max) => raiseObd(raise(max, before, fix), log.max));
+  };
+
+  /** Gelerntes über das Auto: Gänge und wie genau sein Tempo ist. Die Demo hat ihr eigenes Auto. */
+  const learnedKey = () => (demo.current ? 'demo' : ownerOf({ car: activeCar(now.current.settings), guest: now.current.settings.guest }));
+  function recall() {
+    const known = now.current.settings.learned[learnedKey()];
+    box.current = new GearBox(known?.gears);
+    carSpeed.current = new CarSpeed(known?.speed);
+  }
+  function remember() {
+    const key = learnedKey();
+    const gears = box.current.table;
+    if (gears.length) setSettings((s) => ({ ...s, learned: { ...s.learned, [key]: { gears, speed: carSpeed.current.known } } }));
+  }
+  /** Ergänzt den Gang und merkt sich die Werte. Liefert das Tempo als Messwert, wenn es vom Adapter kommen soll. */
+  function takeObd(t, values) {
+    const gear = values.rpm !== undefined && values.car !== undefined ? box.current.add(t, values.rpm, values.car) : undefined;
+    const all = gear === undefined ? values : { ...values, gear };
+    log.add(t, all);
+    const fix = values.car === undefined ? null : carSpeed.current.onObd(t, values.car);
+    return { all, fix: now.current.settings.obdSpeed ? fix : null };
+  }
+  const takeFix = (fix) => {
+    const mixed = carSpeed.current.onFix(fix);
+    return now.current.settings.obdSpeed ? mixed : fix;
   };
 
   const recorder = useRef(null); // Aufzeichnung der ganzen Fahrt
@@ -242,11 +292,13 @@ function Main() {
         recorder.current?.onAir(air);
       },
       onObd(t, values) {
-        log.add(t, values);
-        recorder.current?.onObd(values);
+        const { all, fix } = takeObd(t, values);
+        recorder.current?.onObd(all, shownValues(now.current.settings, demo.current));
+        if (fix) measurer.onFix(fix);
       },
-      onFix(fix) {
-        if (fix.between) return measurer.onFix(fix);
+      onFix(raw) {
+        if (raw.between) return measurer.onFix(raw);
+        const fix = takeFix(raw);
         setSource(fix.source ?? null);
         tracker.onFix(fix);
         watchMax(fix);
@@ -297,8 +349,16 @@ function Main() {
           guest: saved.guest ?? s.guest,
           lastLoad: saved.lastLoad ?? s.lastLoad,
           devices: saved.devices ?? s.devices,
+          obdSpeed: saved.obdSpeed ?? s.obdSpeed,
+          learned: saved.learned ?? s.learned,
           obdValues: Array.isArray(saved.obdValues) ? saved.obdValues.filter((key) => VALUES[key]) : s.obdValues,
-          signal: SIGNALS.some(([key]) => key === saved.signal) ? saved.signal : s.signal,
+          forces: Array.isArray(saved.forces) ? saved.forces.filter((key) => FORCES[key]) : s.forces,
+          // Den G-Kreis kann man seit 1.12 ausblenden, und so fängt er auch an
+          hidden: Array.isArray(saved.hidden) ? [...saved.hidden.filter(isTile), ...(saved.launch ? [] : HIDDEN)] : s.hidden,
+          launch: LAUNCH[saved.launch] ? saved.launch : s.launch,
+          design: DESIGNS.some(([key]) => key === saved.design) ? saved.design : s.design,
+          // Bis 1.11 war „Pulsierende Linie“ die Voreinstellung und stand auch ohne eigene Wahl im Speicher
+          signal: SIGNALS.some(([key]) => key === saved.signal) && !(saved.signal === 'line' && !saved.design) ? saved.signal : s.signal,
           maxima: saved.maxima ?? s.maxima,
           drives: Array.isArray(saved.drives) ? saved.drives : s.drives,
         }));
@@ -344,13 +404,17 @@ function Main() {
   const radio = useMemo(() => (hasRadio ? new Devices({
     onFix: deviceFix,
     onValues: deviceValues,
-    wanted: () => shownValues(now.current.settings, false),
+    wanted: () => askedValues(now.current.settings, measurer.phase !== 'OFF'),
     onStatus(slot, next) {
       setStatus((old) => ({ ...old, [slot]: next }));
       const { obd } = now.current.settings.devices;
-      if (next?.offers && obd && obd.offers?.join() !== next.offers.join()) setSettings((s) => ({ ...s, devices: { ...s.devices, obd: { ...obd, offers: next.offers } } }));
+      if (next?.offers && obd) setSettings((s) => ({ ...s, devices: { ...s.devices, obd: { ...obd, offers: next.offers, codes: next.codes ?? undefined } } }));
     },
   }) : null), []);
+  useEffect(() => {
+    if (loaded) setDesign(settings.design);
+  }, [loaded, settings.design]);
+
   const { devices } = settings;
   const needed = loaded && (inFront || phase !== 'OFF');
   useEffect(() => radio?.use(needed ? devices : {}), [needed, devices.gps?.id, devices.obd?.id]);
@@ -472,6 +536,7 @@ function Main() {
     release.current?.();
     release.current = null;
     saveDrive();
+    remember();
     recorder.current = null;
     demo.current = false;
     lastFix.current = null;
@@ -490,6 +555,7 @@ function Main() {
   function begin(kind) {
     if (release.current) return;
     demo.current = !!kind;
+    recall();
     lastFix.current = null;
     setDemoMax(NO_MAX);
     lastUse.current = Date.now();
@@ -503,7 +569,7 @@ function Main() {
     savedDrive.current = Date.now();
     const { main: goal, lastLoad } = settings;
     const load = freshLoad(lastLoad);
-    release.current = kind ? startDemo(kind, { main: goal, car: activeCar(settings), load, wanted: settings.obdValues }, target, stop) : startSensors(target, () => {
+    release.current = kind ? startDemo(kind, { main: goal, car: activeCar(settings), load }, target, stop) : startSensors(target, () => {
       stop();
       Alert.alert(t('GPS nicht verfügbar'), t('Prüfe, ob die Ortungsdienste eingeschaltet sind, und starte neu.'));
     });
@@ -535,10 +601,12 @@ function Main() {
     let end = null;
     tracker.reset();
     log.reset();
+    recall();
     mayLocate().then((ok) => {
       if (!ok || closed) return;
-      const viewer = { isRunning: () => false, onImu: (s) => tracker.onImu(s), onObd: (t, values) => log.add(t, values), onFix(fix) {
-        if (fix.between) return;
+      const viewer = { isRunning: () => false, onImu: (s) => tracker.onImu(s), onObd: takeObd, onFix(raw) {
+        if (raw.between) return;
+        const fix = takeFix(raw);
         tracker.onFix(fix);
         watchMax(fix);
       } };
@@ -549,6 +617,7 @@ function Main() {
     return () => {
       closed = true;
       end?.();
+      remember();
       deactivateKeepAwake('tempo').catch(() => {});
     };
   }, [watching]);
@@ -657,7 +726,8 @@ function Main() {
           setSettings((s) => {
             const cars = s.cars.filter((c) => c.id !== car.id);
             const { [car.id]: _, ...maxima } = s.maxima;
-            return { ...s, cars, maxima, car: s.car === car.id ? cars[0]?.id ?? null : s.car };
+            const { [car.id]: __, ...learned } = s.learned;
+            return { ...s, cars, maxima, learned, car: s.car === car.id ? cars[0]?.id ?? null : s.car };
           });
         },
       },
@@ -683,9 +753,8 @@ function Main() {
   }
 
   /** Fängt ohne Bestwerte an. Höchstwerte früherer Gäste zeigt keine Seite mehr. */
-  const newGuest = () => setSettings((s) => ({
-    ...s, car: null, guest: Date.now(), maxima: Object.fromEntries(Object.entries(s.maxima).filter(([key]) => !key.startsWith('guest'))),
-  }));
+  const withoutGuests = (o) => Object.fromEntries(Object.entries(o).filter(([key]) => !key.startsWith('guest')));
+  const newGuest = () => setSettings((s) => ({ ...s, car: null, guest: Date.now(), maxima: withoutGuests(s.maxima), learned: withoutGuests(s.learned) }));
 
   const resetMax = () => Alert.alert(t('Höchstwerte zurücksetzen?'), t('Deine Läufe bleiben erhalten.'), [
     { text: t('Abbrechen'), style: 'cancel' },
@@ -708,7 +777,7 @@ function Main() {
       ...settings.cars.map((car) => ({ title: carName(car), selected: car.id === chosen?.id, onPress: () => change({ car: car.id }) })),
       // Ein neuer Gast fängt ohne Bestwerte an
       { title: t('Gast'), selected: !chosen, onPress: () => chosen && newGuest() },
-      { title: t(settings.cars.length ? 'Garage öffnen' : 'Auto hinzufügen'), onPress: () => (settings.cars.length ? jump.current?.('settings') : setPicker(startPicker())) },
+      { title: t(settings.cars.length ? 'Garage öffnen' : 'Auto hinzufügen'), onPress: () => (settings.cars.length ? setSetup(true) : setPicker(startPicker())) },
     ],
   };
   // Eigene Auswahl für die Seite „Läufe“. Das Ziel von „Messen“ bleibt davon unberührt.
@@ -721,6 +790,28 @@ function Main() {
       title: x ? `${x.label} ${unitName()}` : t('Min–Max'), selected: x?.key === range?.key, onPress: () => change({ range: x }),
     })),
   };
+  // Motoranalyse: der gewählte Lauf, sonst der neueste, und der Lauf zum Vergleichen
+  const engineRuns = runsOf(runs, settings).filter(hasEngine);
+  const engineRun = engineRuns.find((r) => r.time === engine.run) ?? engineRuns[0] ?? null;
+  const comparable = engineRuns.filter((r) => r.time !== engineRun?.time);
+  const about = (r) => `${headline(r, inRuns(settings)).label}, ${headlineValue(r, inRuns(settings))} ${headlineUnit(r, inRuns(settings))}`;
+  const rating = (r) => {
+    const split = headline(engineRun, inRuns(settings));
+    return bestRun(split, [r], settings) ? timingFor(r, split, settings).seconds : null;
+  };
+  const partner = engineRun && (comparable.find((r) => r.time === engine.partner) ?? partnerFor(engineRun, comparable, rating));
+  const engineMenu = engineRuns.length > 1 ? {
+    title: t('Lauf auswerten'), label: clock(engineRun), hint: t('Lauf {x}, ändern', { x: date(engineRun) }),
+    items: engineRuns.slice(0, 20).map((r) => ({ title: `${date(r)}: ${about(r)}`, selected: r.time === engineRun.time, onPress: () => setEngine({ run: r.time, partner: null }) })),
+  } : undefined;
+  const playDemo = () => choose(t('Welche Demo?'), DEMOS.map(([kind, name]) => ({
+    title: t(name),
+    onPress() {
+      setSetup(false);
+      jump.current?.(kind === 'curves' ? 'speed' : 'measure');
+      begin(kind);
+    },
+  })));
   const shownDrives = settings.drives.filter((d) => d.time !== recorder.current?.time);
   const pages = [
     {
@@ -739,39 +830,22 @@ function Main() {
           onToggle={off ? start : stop} />
       ),
     },
-    { key: 'speed', title: t('Live'), profile, content: <SpeedPage live={live} demo={!off && demo.current} max={!off && demo.current ? demoMax : maxOf(settings, runs)} onReset={resetMax} /> },
-    { key: 'runs', title: t('Läufe'), profile, menu: rangeMenu, content: <RunsPage runs={runs} cfg={settings} onOpen={open} onDelete={confirmDelete}
-        drives={shownDrives} onOpenDrive={(d) => setOpenedDrive(d.time)} onDeleteDrive={confirmDeleteDrive} onImport={importFile} /> },
+    { key: 'speed', title: t('Live'), profile, content: <SpeedPage cfg={settings} live={live} demo={!off && demo.current} max={!off && demo.current ? demoMax : maxOf(settings, runs)} onReset={resetMax} /> },
     {
-      key: 'settings',
-      title: t('Einstellungen'),
+      key: 'engine',
+      title: t('Motor'),
+      profile,
+      menu: engineMenu,
       content: (
-        <SettingsPage
-          cfg={settings} onChange={change} off={off} onNew={() => setDraft({ from: '', to: '', error: false })}
-          onSignal={(kind) => {
-            change({ signal: kind });
-            setPreview(Date.now());
-          }}
-          garage={{
-            onEdit: (car) => setForm(toForm(car)),
-            onDelete: deleteCar,
-            onAdd: () => setPicker(startPicker()),
-          }}
-          devices={{
-            status,
-            onAdd: () => setDeviceSheet('search'),
-            onRemove: (slot) => setSettings((s) => ({ ...s, devices: { ...s.devices, [slot]: undefined } })),
-            onValues: () => setDeviceSheet('values'),
-          }}
-          onDemo={() => choose(t('Welche Demo?'), DEMOS.map(([kind, name]) => ({
-            title: t(name),
-            onPress() {
-              jump.current?.(kind === 'curves' ? 'speed' : 'measure');
-              begin(kind);
-            },
-          })))} />
+        <EnginePage
+          run={engineRun} partner={partner} runs={runsOf(runs, settings)} cfg={{ ...settings, main: inRuns(settings).main }} codes={settings.devices.obd?.codes} onOpen={open}
+          onChoose={() => choose(t('Womit vergleichen?'), comparable.slice(0, 20).map((r) => ({ title: `${date(r)}: ${about(r)}`, selected: r.time === partner?.time, onPress: () => setEngine({ run: engineRun.time, partner: r.time }) })))}
+          onShare={(info) => Share.share({ message: promptFor(engineRun, info, carOf(engineRun, settings), inRuns(settings)) }).catch((e) => Alert.alert(t('Teilen nicht möglich'), String(e?.message ?? e)))}
+          onDemo={playDemo} onConnect={() => setSearch('obd')} />
       ),
     },
+    { key: 'runs', title: t('Läufe'), profile, menu: rangeMenu, content: <RunsPage runs={runs} cfg={settings} onOpen={open} onDelete={confirmDelete}
+        drives={shownDrives} onOpenDrive={(d) => setOpenedDrive(d.time)} onDeleteDrive={confirmDeleteDrive} onImport={importFile} /> },
   ];
 
   const signal = (off && !preview) || settings.signal === 'off' ? null : {
@@ -779,6 +853,29 @@ function Main() {
   };
   const run = runs.find((r) => r.time === opened);
   const sheets = [];
+  if (setup) {
+    sheets.push({
+      key: 'settings',
+      title: t('Einstellungen'),
+      onClose: () => setSetup(false),
+      content: (
+        <SettingsPage
+          cfg={settings} onChange={change} off={off} onNew={() => setDraft({ from: '', to: '', error: false })}
+          onConfig={setConfig}
+          garage={{
+            onEdit: (car) => setForm(toForm(car)),
+            onDelete: deleteCar,
+            onAdd: () => setPicker(startPicker()),
+          }}
+          devices={{
+            status,
+            onAdd: setSearch,
+            onRemove: (slot) => setSettings((s) => ({ ...s, devices: { ...s.devices, [slot]: undefined } })),
+          }}
+          onDemo={playDemo} />
+      ),
+    });
+  }
   const drive = settings.drives.find((d) => d.time === openedDrive);
   if (drive) {
     sheets.push({
@@ -804,6 +901,11 @@ function Main() {
         onPress: () => shareAs(!!run.track, (kind) => shareRun(run, kind, `${headlineText(run, inRuns(settings))}, ${date(run)}`)),
       },
       content: <RunDetails run={run} runs={runs} cfg={settings} onDelete={confirmDelete} onCar={chooseCarFor} onMap={setMap}
+          onEngine={hasEngine(run) && !openedDrive ? () => {
+            setOpened(null);
+            setEngine({ run: run.time, partner: null });
+            jump.current?.('engine');
+          } : undefined}
           onLoad={(r) => setLoadForm({ ...toLoadForm(r.load ?? settings.lastLoad?.load), time: r.time, measured: r.weather ? r.weather.temperature : null })} />,
     });
   }
@@ -835,23 +937,28 @@ function Main() {
       content: <CarPicker picker={picker} onChange={setPicker} onDone={(car) => setForm(toForm({ ...car, color: COLORS[settings.cars.length % COLORS.length] }))} />,
     });
   }
-  if (deviceSheet === 'search') {
+  if (search) {
     sheets.push({
       key: 'search',
-      title: t('Gerät verbinden'),
-      onClose: () => setDeviceSheet(null),
-      content: <DeviceSearch radio={radio} cfg={settings} onPick={({ slot, id, name, kind }) => {
+      title: t(search === 'gps' ? 'Externes GPS' : 'OBD-Adapter'),
+      onClose: () => setSearch(null),
+      content: <DeviceSearch radio={radio} slot={search} cfg={settings} onPick={({ slot, id, name, kind }) => {
         setSettings((s) => ({ ...s, devices: { ...s.devices, [slot]: { id, name, kind } } }));
-        setDeviceSheet(null);
+        setSearch(null);
       }} />,
     });
-  } else if (deviceSheet === 'values') {
-    sheets.push({
-      key: 'values',
-      title: t('Fahrzeugdaten'),
-      onClose: () => setDeviceSheet(null),
-      content: <ValuePicker cfg={settings} onChange={(obdValues) => change({ obdValues })} />,
-    });
+  }
+  if (config) {
+    const pick = (kind) => {
+      change({ signal: kind });
+      setPreview(Date.now());
+    };
+    const [title, content] = {
+      values: ['Messwerte', <ValuePicker cfg={settings} onChange={change} />],
+      tiles: ['Kacheln', <TilePicker cfg={settings} onChange={change} />],
+      signal: ['Anzeige beim Messen', <SignalPicker cfg={settings} onPick={pick} />],
+    }[config];
+    sheets.push({ key: config, title: t(title), onClose: () => setConfig(null), content, band: config === 'signal' });
   }
   if (draft) {
     sheets.push({
@@ -878,7 +985,7 @@ function Main() {
   return (
     <View style={{ flex: 1, backgroundColor: C.ground }}>
       <StatusBar barStyle="default" />
-      <Rahmen pages={pages} sheets={sheets} signal={signal} colors={C} onReady={jump} onSelect={setTab} />
+      <Rahmen pages={pages} sheets={sheets} signal={signal} colors={C} onReady={jump} onSelect={setTab} onSettings={() => setSetup(true)} />
     </View>
   );
 }

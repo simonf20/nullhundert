@@ -1,5 +1,12 @@
 package de.nullhundert.app
 
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,6 +19,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -32,10 +41,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -63,7 +72,7 @@ fun RunsPage(
     Choice(listOf(false, true), everything, { everything = it }) {
         stringResource(if (it) R.string.all_runs else if (state.car != null) R.string.this_car else R.string.guest)
     }
-    BestCard(mine, if (everything) state.drives else state.drives.filter { it.owner == owner }, state.splits)
+    BestCard(mine, if (everything) state.drives else state.drives.filter { it.owner == owner }, state)
     if (runs.isEmpty() && drives.isEmpty()) InfoCard {
         Soft(if (mine.isEmpty() || range == null) stringResource(R.string.runs_empty) else stringResource(R.string.range_none, range.label, Units.name))
     }
@@ -194,19 +203,17 @@ fun DrivePage(
         Hero(meters, unit)
         if (data != null) Charts(data)
     }
-    if (points != null) MapCard(remember(points) { points.track() }, onMap)
+    if (points != null) {
+        MapCard(remember(points) { points.track() }, onMap)
+        Places(points.first().let { Place(it.lat, it.lon) }, points.last().let { Place(it.lat, it.lon) })
+    }
     val inside = state.runs.filter { it.info.demo == drive.demo && it.time >= drive.time && it.time <= drive.end + 2000 }
+    BestCard(inside, listOf(drive), state)
     if (inside.isNotEmpty()) RunLinks(inside.map { it.about(Runs.rangeFocus) }, onOpen)
-    val max = drive.max
-    CarData(max.obd)
     Facts(
         listOf(
             stringResource(R.string.duration) to duration(drive.seconds),
             stringResource(R.string.average) to "${Units.shown(drive.meters / max(1.0, drive.seconds) * 3.6)} ${Units.name}",
-            stringResource(R.string.top_speed) to "${Units.shown(max.speed)} ${Units.name}",
-            stringResource(R.string.acceleration) to "${Garage.decimal(max.gas, 2)} g",
-            stringResource(R.string.deceleration) to "${Garage.decimal(max.brake, 2)} g",
-            stringResource(R.string.lateral) to "${Garage.decimal(max.side, 2)} g",
             stringResource(R.string.climb) to "${drive.climb.roundToInt()} m"
         )
     )
@@ -243,16 +250,42 @@ private fun MapCard(track: List<TrackPoint>, onOpen: () -> Unit) {
     }
 }
 
-/** Höchste Fahrzeugdaten eines Laufs oder einer Fahrt, nichts ohne OBD-Adapter. */
+/** Koordinaten von Start und Ende zum Kopieren oder Öffnen in einer Karten-App. */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun CarData(high: Map<ObdValue, Double>) {
-    if (high.isEmpty()) return
-    InfoCard(inset = 14) {
-        Text(
-            stringResource(R.string.obd_max), Modifier.padding(start = 6.dp, bottom = 12.dp).semantics { heading() },
-            style = MaterialTheme.typography.titleMedium
-        )
-        Tiles(high.map { (key, value) -> Fact(stringResource(key.title), "${key.text(value)} ${key.unit}") }, columnsFor(high.size))
+private fun Places(start: Place, end: Place) = Group {
+    val context = LocalContext.current
+    listOf(R.string.place_start to start, R.string.place_end to end).forEachIndexed { i, (name, place) ->
+        var open by remember { mutableStateOf(false) }
+        val at = String.format(Locale.ROOT, "%.6f,%.6f", place.lat, place.lon)
+        val label = stringResource(name)
+        fun show(link: String) = try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(context, R.string.place_no_app, Toast.LENGTH_LONG).show()
+        }
+        Box {
+            SegmentedListItem(
+                onClick = { open = true }, shapes = ListItemDefaults.segmentedShapes(i, 2), colors = listColors(),
+                trailingContent = { Text(at.replace(",", ", "), style = MaterialTheme.typography.bodyMedium.digits()) }
+            ) { Text(label) }
+            DropdownMenu(open, { open = false }) {
+                DropdownMenuItem(text = { Text(stringResource(R.string.place_copy)) }, onClick = {
+                    open = false
+                    context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(label, at))
+                    // Ab Android 13 zeigt das System selbst, was kopiert wurde
+                    if (Build.VERSION.SDK_INT < 33) Toast.makeText(context, R.string.place_copied, Toast.LENGTH_SHORT).show()
+                })
+                DropdownMenuItem(text = { Text(stringResource(R.string.place_google)) }, onClick = {
+                    open = false
+                    show("https://www.google.com/maps/search/?api=1&query=$at")
+                })
+                DropdownMenuItem(text = { Text(stringResource(R.string.place_other)) }, onClick = {
+                    open = false
+                    show("geo:$at?q=$at")
+                })
+            }
+        }
     }
 }
 
@@ -305,7 +338,7 @@ private fun dayName(time: Long): String {
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun RunPage(
-    state: UiState, opened: SavedRun, padding: PaddingValues, onLoad: () -> Unit, onCar: () -> Unit, onMap: () -> Unit
+    state: UiState, opened: SavedRun, padding: PaddingValues, onLoad: () -> Unit, onCar: () -> Unit, onMap: () -> Unit, onEngine: (() -> Unit)?
 ) = Page(padding) {
     // Angetippter Abschnitt, er bestimmt die große Zahl und die Diagramme
     var picked by rememberSaveable(opened.time) { mutableStateOf<String?>(null) }
@@ -315,35 +348,21 @@ fun RunPage(
         Hero(run.headlineValue, run.headlineUnit)
         Comparison(run)
         run.info.weather?.let { Soft(weatherText(it)) }
-        RunCharts(run)
+        RunCharts(run, state.obdValues)
     }
     val timings = run.timings().toList()
-    Group {
-        timings.forEachIndexed { i, (split, timing) ->
-            SegmentedListItem(
-                selected = split == run.headline, onClick = { picked = split.key },
-                shapes = ListItemDefaults.segmentedShapes(i, timings.size),
-                colors = listColors(),
-                // Zwei Standardabweichungen: Der wahre Wert liegt meist in diesem Bereich.
-                supportingContent = if (timing.sigma.isNaN()) null else {
-                    { Text(String.format(Language.locale, "±%.2f s", timing.sigma * 2)) }
-                },
-                trailingContent = {
-                    Text(
-                        (if (split.brakes) "${run.text(split)}  " else "") + "${SavedRun.seconds(timing.seconds)} s",
-                        color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleLarge.digits()
-                    )
-                }
-            ) { Text("${split.label} ${Units.name}") }
-        }
-    }
+    RunValues(run, state.splits) { picked = it.key }
     if (timings.size > 1) Soft(stringResource(R.string.range_tap), Modifier.padding(horizontal = 4.dp))
     if (timings.any { (split) -> Runs.usesRollout(split) }) {
         Soft(stringResource(R.string.rollout_used), Modifier.padding(horizontal = 4.dp))
     }
+    if (onEngine != null) LinkItem(stringResource(R.string.motor_open), onEngine)
     Steps(run)
-    if (run.info.track.isNotEmpty()) MapCard(run.info.track, onMap)
-    CarData(run.info.obdPeaks)
+    if (run.info.track.isNotEmpty()) {
+        MapCard(run.info.track, onMap)
+        val (from, to) = run.span()
+        Places(Track.placeAt(run.info.track, from * 0.1), Track.placeAt(run.info.track, to * 0.1))
+    }
     if (run.rated) Quality(run)
     PowerEstimate.of(run, state.runs)?.let { PowerCard(it, onLoad) }
     CarCard(state, run.car, onCar)

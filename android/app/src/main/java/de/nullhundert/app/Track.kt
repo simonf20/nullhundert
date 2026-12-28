@@ -58,6 +58,10 @@ object Track {
 
     fun heightAt(points: List<HeightPoint>, t: Double) = valueAt(points, t, { it.t }, { it.height })
 
+    /** Ort zur Zeit t in Sekunden. */
+    fun placeAt(track: List<TrackPoint>, t: Double) =
+        Place(valueAt(track, t, { it.t }, { it.lat }), valueAt(track, t, { it.t }, { it.lon }))
+
     private inline fun <T> valueAt(points: List<T>, t: Double, time: (T) -> Double, value: (T) -> Double): Double {
         val i = points.indexOfFirst { time(it) >= t }
         if (i < 0) return value(points.last())

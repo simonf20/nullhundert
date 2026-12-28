@@ -1,0 +1,76 @@
+// Texte zur Motoranalyse und der Text, den man an Claude oder eine andere KI weitergeben kann.
+import { shown, unitName } from './einheit';
+import { carName, current } from './garage';
+import { headline, headlineUnit, headlineValue } from './laeufe';
+import { CURVE_STEP } from './messung';
+import { VALUES } from './obd';
+import { decimal, t, unitText } from './sprache';
+import { channels } from './verlauf';
+
+/** Häufige Fehlercodes in Worten. */
+const CODES = {
+  P0299: 'Ladedruck zu niedrig', P0234: 'Ladedruck zu hoch', P0171: 'Gemisch zu mager', P0172: 'Gemisch zu fett', P0420: 'Katalysator zu schwach',
+  P0300: 'Zündaussetzer', P0301: 'Zündaussetzer Zylinder 1', P0302: 'Zündaussetzer Zylinder 2', P0303: 'Zündaussetzer Zylinder 3', P0304: 'Zündaussetzer Zylinder 4',
+  P0305: 'Zündaussetzer Zylinder 5', P0306: 'Zündaussetzer Zylinder 6', P0087: 'Kraftstoffdruck zu niedrig', P0128: 'Kühlwasser wird nicht warm genug', P0325: 'Klopfsensor',
+};
+export const codeText = (code) => (CODES[code] ? `${code} (${t(CODES[code])})` : code);
+
+const whole = (v) => decimal(v, 0).replace('-', '−');
+const one = (v) => decimal(v, 1).replace('-', '−');
+const two = (v) => decimal(v, 2);
+const warmth = ({ state, value: x, extra: y }) => (
+  state !== 'good' && y < 70 ? t('Erst {x} °C, noch nicht warm', { x: whole(y) }) : t(state === 'good' ? 'Bis {x} °C' : 'Bis {x} °C, zu heiß', { x: whole(x) }));
+
+/** Je Hinweis Überschrift und Satz. */
+const CHECKS = {
+  codes: ['Fehlerspeicher', ({ value, extra }) => (value ? extra.map(codeText).join(', ') : t('Keine Fehler gespeichert'))],
+  mix: ['Gemisch bei Vollgas', ({ state, value: x }) => t(state === 'good' ? 'Lambda bis {x}' : 'Lambda bis {x}, eher mager', { x: two(x) })],
+  mixGoal: ['Gemisch gegen Vorgabe', ({ value: x, extra: y }) => t('Ist {x}, Soll {y}', { x: two(x), y: two(y) })],
+  trim: ['Gemischkorrektur', ({ state, value: x }) => t(state === 'good' ? '{x} %' : '{x} %, mehr als üblich', { x: one(x) })],
+  retard: ['Zündung', ({ state, value: x, extra: y }) => (state === 'good' ? t('Kein Einbruch bei Vollgas')
+    : t('{x}° zurückgenommen bei {y} U/min, kann Klopfen sein', { x: whole(x), y: whole(Math.round(y / 50) * 50) }))],
+  rail: ['Kraftstoffdruck', ({ state, value: x, extra: y }) => t(state === 'good' ? '{x}–{y} bar bei Vollgas' : 'Fällt bei Vollgas von {y} auf {x} bar', { x: whole(x), y: whole(y) })],
+  coolant: ['Kühlwasser', warmth],
+  oil: ['Öl', warmth],
+  intake: ['Ansaugluft', ({ state, value: x, extra: y }) => t(state === 'good' ? 'Von {y} auf {x} °C' : 'Von {y} auf {x} °C, kostet Leistung', { x: whole(x), y: whole(y) })],
+  cat: ['Katalysator', ({ value: x }) => t('Bis {x} °C', { x: whole(x) })],
+  volt: ['Bordspannung', ({ value: x, extra: y }) => t('{x}–{y} V', { x: one(x), y: one(y) })],
+};
+export const checkTitle = ({ key }) => t(CHECKS[key][0]);
+export const checkText = (check) => CHECKS[check.key][1](check);
+
+export const shiftName = ({ from, to }) => `${from ?? '?'} → ${to ?? '?'}`;
+
+const PROMPT = `Du bist Kfz-Meister und Motorentechniker. Unten stehen OBD-Werte aus einem Beschleunigungslauf, aufgezeichnet mit der App Nullhundert.
+
+Bitte beurteile:
+1. Wie gesund wirkt der Motor? Nenne Auffälligkeiten bei Zündung, Gemisch, Ladedruck, Kraftstoffdruck und Temperaturen.
+2. Sind Schaltpunkte und Leistungsentfaltung stimmig?
+3. Was sollte ich prüfen lassen, was ist unbedenklich, und welche Messung würde mehr Klarheit bringen?
+
+Trenne klar zwischen dem, was die Werte belegen, und Vermutungen. Ist eine Angabe für dieses Auto unbekannt, sag das.`;
+
+/** Der Text zum Teilen: Frage, Auto, Kennwerte und Messwerte als Tabelle. */
+export function promptFor(run, info, car, cfg) {
+  const lines = [t(PROMPT), ''];
+  const row = (name, value) => value && lines.push(`${t(name)}: ${value}`);
+  if (car) {
+    const { kw, nm, kg } = current(car);
+    row('Auto', [carName(car), car.year, car.ccm && `${car.ccm} cm³`, kw && `${Math.round(kw)} kW`, nm && `${Math.round(nm)} Nm`, kg && `${kg} kg`, car.mod && (car.mod.note || t('Umgebaut'))].filter(Boolean).join(', '));
+  }
+  row('Lauf', `${headline(run, cfg).label} ${unitName()}, ${headlineValue(run, cfg)} ${headlineUnit(run, cfg)}`);
+  if (run.weather) row('Außentemperatur', `${whole(run.weather.temperature)} °C`);
+  if (info.peakPower) row(info.measured ? 'Leistung laut Steuergerät' : 'Leistung, geschätzt', `${whole(info.peakPower[1])} PS, ${info.peakPower[0]} ${unitText('U/min')}`);
+  if (info.peakTorque) row('Drehmoment', `${whole(info.peakTorque[1])} Nm, ${info.plateau.join('–')} ${unitText('U/min')}`);
+  for (const s of info.shifts) row('Schaltvorgang', `${shiftName(s)}, ${shown(s.kmh)} ${unitName()}, ${whole(s.rpm)} ${unitText('U/min')}`);
+  for (const c of info.checks) lines.push(`${checkTitle(c)}: ${checkText(c)}`);
+  const keys = Object.keys(run.obd);
+  const { obd } = channels(run);
+  // Fünf Zeilen pro Sekunde, bei langen Läufen weniger, damit der Text handlich bleibt
+  const every = Math.max(2, Math.ceil(run.curve.length / 160));
+  lines.push('', ['s', 'km/h', ...keys.map((key) => `${t(VALUES[key].name)}${VALUES[key].unit ? ` [${unitText(VALUES[key].unit)}]` : ''}`)].join(';'));
+  for (let i = 0; i < run.curve.length; i += every) {
+    lines.push([(i * CURVE_STEP).toFixed(1), run.curve[i].toFixed(1), ...keys.map((key) => obd[key][i].toFixed(VALUES[key].digits))].join(';'));
+  }
+  return lines.join('\n');
+}

@@ -3,6 +3,7 @@
 import { fromUnit, shown } from './einheit';
 import { carName, current, ownerOf } from './garage';
 import { CURVE_STEP, ONE_FOOT, makeSplit } from './messung';
+import { distanceTime } from './motor';
 import { decimal, longDate, shortDate, t as text } from './sprache';
 
 export const sec = (v) => decimal(v, 2);
@@ -235,9 +236,9 @@ export function wayOf(run, split, cfg) {
   return meters;
 }
 
-/** Höchstwerte aus Läufen und Fahrten. Die Querkraft kennen nur Fahrten. */
+/** Höchstwerte aus Läufen und Fahrten. Läufe von vor 1.11 kennen keine Querkraft. */
 export function maximaOf(runs, drives) {
-  const max = { ...peaks(runs), side: 0, obd: {} };
+  const max = { ...peaks(runs), side: Math.max(0, ...runs.map((r) => r.side ?? 0)), obd: {} };
   for (const { max: m } of drives) for (const key of ['speed', 'gas', 'brake', 'side']) max[key] = Math.max(max[key], m[key]);
   for (const obd of [...runs.map(obdPeaks), ...drives.map((d) => d.max.obd ?? {})]) {
     for (const [key, v] of Object.entries(obd)) max.obd[key] = Math.max(max.obd[key] ?? -Infinity, v);
@@ -247,6 +248,12 @@ export function maximaOf(runs, drives) {
 
 /** Höchste Fahrzeugdaten eines Laufs als { rpm: 6800, … }. */
 export const obdPeaks = ({ obd }) => Object.fromEntries(Object.entries(obd ?? {}).map(([key, rows]) => [key, rows.reduce((a, [, v]) => Math.max(a, v), -Infinity)]));
+
+/** Viertelmeile aus dem Stand: { seconds, kmh }, null, wenn der Lauf kürzer ist. */
+export function quarterOf(run, cfg) {
+  const found = brakes(run) ? null : distanceTime(run);
+  return found && cfg.rollout ? { ...found, seconds: found.seconds - rolloutOf(run) } : found;
+}
 
 /** Bester Wert je Abschnitt als [split, timing]. */
 export function bestValues(runs, cfg) {

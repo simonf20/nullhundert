@@ -17,7 +17,10 @@ enum class GpsKind(val label: String, val rate: Int, private val pattern: String
     RACEBOX("RaceBox", 25, "^RaceBox.*", UUID.fromString("6e400003-b5a3-f393-e0a9-e50e24dcca9e")),
 
     /** Sendet erst, wenn die App zwei zufällige Bytes richtig beantwortet. */
-    DRAGY("dragy", 10, "^(DRG70|DRG71|DRGPR|DRGLT).*", shortUuid("fd02"), shortUuid("fd03"));
+    DRAGY("dragy", 10, "^(DRG70|DRG71|DRGPR|DRGLT).*", shortUuid("fd02"), shortUuid("fd03")),
+
+    /** Tempo vom OBD-Adapter, Ort vom Handy, siehe CarSpeed. Kein eigenes Gerät. */
+    OBD("OBD + GPS", 10, "(?!)", shortUuid("0000"));
 
     val key get() = name.lowercase()
 
@@ -183,16 +186,19 @@ class GpsStream(kind: GpsKind, private val onFix: (Fix) -> Unit, private val onS
     }
 }
 
-/** Gemerktes Gerät. kind = null heißt OBD-Adapter. offers = Werte, die das Auto kennt, null = noch unbekannt. */
-data class Device(val address: String, val name: String, val kind: GpsKind? = null, val offers: List<ObdValue>? = null) {
+/** Gemerktes Gerät. kind = null heißt OBD-Adapter. offers = Werte, die das Auto kennt, codes = gespeicherte Fehler, null = noch unbekannt. */
+data class Device(
+    val address: String, val name: String, val kind: GpsKind? = null, val offers: List<ObdValue>? = null, val codes: List<String>? = null,
+) {
 
     fun toJson(): JSONObject = JSONObject().put("address", address).put("name", name).put("kind", kind?.key)
-        .put("offers", offers?.let { list -> JSONArray(list.map { it.key }) })
+        .put("offers", offers?.let { list -> JSONArray(list.map { it.key }) }).put("codes", codes?.let { JSONArray(it) })
 
     companion object {
         fun parse(o: JSONObject) = Device(
             o.getString("address"), o.getString("name"), GpsKind.byKey(o.text("kind")),
-            o.optJSONArray("offers")?.let { list -> List(list.length()) { list.getString(it) }.mapNotNull(ObdValue::of) }
+            o.optJSONArray("offers")?.let { list -> List(list.length()) { list.getString(it) }.mapNotNull(ObdValue::of) },
+            o.optJSONArray("codes")?.let { list -> List(list.length()) { list.getString(it) } }
         )
     }
 }

@@ -5,7 +5,6 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,8 +16,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
@@ -29,7 +26,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -63,7 +59,6 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.roundToInt
-import kotlinx.coroutines.launch
 
 private const val LEFT = 36f // dp
 private const val RIGHT = 36f
@@ -102,7 +97,7 @@ private class Kind(
 }
 
 /** Runde Teilung für eine Achse mit etwa vier Strichen. */
-private class Scale(values: List<Double>, low: Double, high: Double) {
+class Scale(values: List<Double>, low: Double, high: Double) {
     private val step: Double
     val min: Double
     val max: Double
@@ -136,33 +131,42 @@ private class Series(val values: List<Double>, val color: Color, kind: Kind, val
     val scale = Scale(values, kind.low, kind.high)
 }
 
-/** Diagramme zu einem Lauf, ab dem Beginn des Abschnitts gezählt, gestrichelt der bisher beste Lauf. */
+/** Diagramm zu einem Lauf, ab dem Beginn des Abschnitts gezählt, gestrichelt der bisher beste Lauf. Von den Fahrzeugdaten nur die ausgewählten. */
 @Composable
-fun RunCharts(run: SavedRun) {
+fun RunCharts(run: SavedRun, wanted: List<ObdValue>) {
     val (zero, finish) = run.span()
-    val data = remember(run, zero) { Track.channels(run, zero) }
+    val data = remember(run, zero, wanted) { Track.channels(run, zero).only { it in wanted } }
     val best = run.best()
     val shift = if (best != null) zero - best.crossingOf(run.headline) else 0f
     val ghost = best?.result?.curve.orEmpty().mapIndexed { i, v -> Offset(i + shift, Units.toUnit(v.toDouble()).toFloat()) }
     Charts(data, zero, finish, ghost)
 }
 
+private fun Channels.only(test: (ObdValue) -> Boolean) = Channels(step, speed, g, height, way, obd.filterKeys(test))
+
+/** Fahrzeugdaten eines Laufs mit Tempo, für die Motoranalyse. Vorausgewählt ist die wichtigste Größe der Gruppe, das Tempo dazu. */
+@Composable
+fun EngineCharts(run: SavedRun, keys: List<ObdValue>) {
+    val data = remember(run.time, keys) { Track.channels(run, 0f).only { it in keys } }
+    Charts(data, start = (data.speed.size - 1) / 2f, picked = listOf(keys[0].key, Kind.SPEED), basic = listOf(Kind.SPEED))
+}
+
 /**
- * Eine Seite je Größe zum Durchwischen, zuletzt eine mit freier Auswahl. Darunter der Griff auf der Zeitachse.
- * zero ist die Stelle mit Zeit 0, start die erste Stelle des Griffs.
+ * Diagramm mit freier Auswahl der Größen, darunter der Griff auf der Zeitachse.
+ * zero ist die Stelle mit Zeit 0, start die erste Stelle des Griffs, picked die Vorauswahl. basic sind die Größen außer den Fahrzeugdaten.
  */
 @Composable
-fun Charts(data: Channels, zero: Float = 0f, start: Float = 0f, ghost: List<Offset> = emptyList()) {
+fun Charts(
+    data: Channels, zero: Float = 0f, start: Float = 0f, ghost: List<Offset> = emptyList(), picked: List<String> = listOf("speed"), basic: List<String> = listOf("speed", "g", "height", "way")
+) {
     val count = data.speed.size
     val dark = isSystemInDarkTheme()
-    val scope = rememberCoroutineScope()
     var handle by remember(data) { mutableFloatStateOf(start.coerceIn(0f, count - 1f)) }
     val marker = handle.roundToInt().coerceIn(0, count - 1)
-    var mixed by rememberSaveable { mutableStateOf(listOf(Kind.SPEED, Kind.G)) }
+    var mixed by rememberSaveable(picked) { mutableStateOf(picked) }
     val series = remember(data, dark, ghost, Units.mph) {
-        Kind.all(data).map { it to Series(it.values, if (dark) it.dark else it.light, it, if (it.key == Kind.SPEED) ghost else emptyList()) }
+        Kind.all(data).filter { !it.basic || it.key in basic }.map { it to Series(it.values, if (dark) it.dark else it.light, it, if (it.key == Kind.SPEED) ghost else emptyList()) }
     }
-    val pager = rememberPagerState { series.size + 1 }
     val long = (count - 1) * data.step > LONG
     val time = timeText((marker - zero) * data.step, long, 1)
     val colors = MaterialTheme.colorScheme
@@ -180,41 +184,22 @@ fun Charts(data: Channels, zero: Float = 0f, start: Float = 0f, ghost: List<Offs
                 if (row.size < wide && extras.size > wide) Spacer(Modifier.weight((wide - row.size).toFloat()))
             }
         }
-        Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            val page = pager.currentPage
-            Text(
-                stringResource(series.getOrNull(page)?.first?.title ?: R.string.own_chart), Modifier.weight(1f),
-                style = MaterialTheme.typography.titleMedium
-            )
-            for (i in 0..series.size) {
-                val name = stringResource(series.getOrNull(i)?.first?.title ?: R.string.own_chart)
-                Box(
-                    Modifier.size(20.dp, 36.dp).clickable(onClickLabel = name) { scope.launch { pager.animateScrollToPage(i) } }
-                        .semantics { contentDescription = name },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Box(Modifier.size(8.dp).background(if (i == page) colors.primary else colors.outlineVariant, CircleShape))
-                }
-            }
-        }
-        HorizontalPager(pager) { page ->
-            val shown = series.getOrNull(page)?.let { listOf(it.second) }
-                ?: series.filter { it.first.key in mixed }.map { Series(it.second.values, it.second.color, it.first) }
-            val palette = cardPalette()
-            Canvas(Modifier.fillMaxWidth().height(210.dp)) { plot(shown, zero, data.step, marker, palette) }
-        }
+        val palette = cardPalette()
+        // Sind die gewählten Größen nicht dabei, etwa bei einem anderen Lauf, steht das Tempo da
+        val shown = series.filter { it.first.key in mixed }.ifEmpty { series.take(1) }.map { it.second }
+        Canvas(Modifier.fillMaxWidth().padding(top = 10.dp).height(210.dp)) { plot(shown, zero, data.step, marker, palette) }
         val label = stringResource(R.string.moment)
         Slider(
             handle, { handle = it },
-            Modifier.fillMaxWidth().padding(start = LEFT.dp, end = RIGHT.dp).semantics {
+            Modifier.fillMaxWidth().padding(start = LEFT.dp, end = RIGHT.dp).holdsPage().semantics {
                 contentDescription = label
                 stateDescription = if (long) time else "$time s"
             },
             valueRange = 0f..count - 1f
         )
-        if (pager.currentPage == series.size) {
+        if (series.size > 1) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (row in series.chunked(4)) {
+                for (row in series.chunked(3)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         for ((kind, one) in row) {
                             val on = kind.key in mixed
@@ -231,7 +216,7 @@ fun Charts(data: Channels, zero: Float = 0f, start: Float = 0f, ghost: List<Offs
                                 )
                             }
                         }
-                        if (row.size < 4 && series.size > 4) Spacer(Modifier.weight((4 - row.size).toFloat()))
+                        if (row.size < 3 && series.size > 3) Spacer(Modifier.weight((3 - row.size).toFloat()))
                     }
                 }
             }

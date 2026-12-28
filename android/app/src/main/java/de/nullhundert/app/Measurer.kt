@@ -6,6 +6,9 @@ import kotlin.math.sqrt
 /** Rohdaten eines Laufs, für den Export. */
 class Recording(val samples: List<Imu>, val fixes: List<Fix>, val air: List<Air> = emptyList())
 
+/** Empfindlichkeit beim Anfahren: ab dieser Beschleunigung in m/s² startet die Messung. Die Zeit zählt davon unabhängig ab dem ersten Anrollen. */
+enum class Launch(val limit: Double) { LOW(3.0), NORMAL(2.0), HIGH(1.2) }
+
 enum class Phase { OFF, NO_GPS, WAIT_STOP, SETTLING, READY, RUNNING }
 
 /** Erkennt Stillstand, Start und Ende eines Laufs. Kennt kein Android und lässt sich am Rechner testen. */
@@ -13,6 +16,7 @@ class Measurer(
     private val splits: () -> List<Split>,
     private val onPhase: (Phase) -> Unit,
     private val onRun: (RunResult, Recording) -> Unit,
+    private val launch: () -> Launch = { Launch.NORMAL },
 ) {
 
     var phase = Phase.OFF
@@ -190,7 +194,7 @@ class Measurer(
         val rest = gravity ?: return
         val now = sample.t
         val flat = flatten(mean(tail(now, 0.06)), rest)
-        if (flat.length > TRIGGER) {
+        if (flat.length > launch().limit) {
             if (overThresholdSince.isNaN()) overThresholdSince = now
             if (now - overThresholdSince > 0.25) launch(now, rest)
             return
@@ -301,7 +305,6 @@ class Measurer(
         const val LEAD = 5.0
         const val MIN_CHANGE = 1.5
         const val STILL = 0.8
-        const val TRIGGER = 1.2
         const val ONSET = 0.3
     }
 }

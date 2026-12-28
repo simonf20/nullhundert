@@ -1,10 +1,10 @@
-// Diagramme in den Laufdetails: eine Seite je Größe zum Durchwischen, zuletzt eine mit freier Auswahl.
-// Darunter der Griff auf der Zeitachse. Er liegt außerhalb der Diagramme, damit Ziehen und Wischen sich nicht stören.
+// Diagramm in den Laufdetails mit freier Auswahl der Größen, darunter der Griff auf der Zeitachse.
 import { useMemo, useRef, useState } from 'react';
-import { PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Polyline, Text as SvgText } from 'react-native-svg';
 import { tabular, useTheme } from './anzeige';
 import { toUnit, unitName } from './einheit';
+import { Grip } from './griff';
 import { curveMarks, headlineSpan } from './laeufe';
 import { CURVE_STEP } from './messung';
 import { VALUES } from './obd';
@@ -32,7 +32,7 @@ const kindFor = (key, keys) => KINDS[key] ?? {
 };
 
 /** Runde Teilung für eine Achse mit etwa vier Strichen. */
-function scaleOf(values, [low, high]) {
+export function scaleOf(values, [low, high]) {
   const min = Math.min(low, ...values);
   const max = Math.max(high, ...values);
   const raw = (max - min) / 4;
@@ -44,7 +44,7 @@ function scaleOf(values, [low, high]) {
   return { min: from, max: marks[marks.length - 1], marks, digits: [0, 1].find((d) => Math.abs(step * 10 ** d - Math.round(step * 10 ** d)) < 1e-6) ?? 2 };
 }
 
-const sign = (v, digits) => decimal(Math.abs(v) < 0.5 * 10 ** -digits ? 0 : v, digits).replace('-', '−');
+export const sign = (v, digits) => decimal(Math.abs(v) < 0.5 * 10 ** -digits ? 0 : v, digits).replace('-', '−');
 
 /** Kurze Zeiten in Sekunden, lange als Minuten:Sekunden. */
 function timeText(seconds, long, digits) {
@@ -100,30 +100,36 @@ function Plot({ series, width, zero, step, marker, kind }) {
   );
 }
 
-/** Diagramme zu einem Lauf, ab dem Beginn des Abschnitts gezählt, gestrichelt der bisher beste Lauf. */
+/** Diagramme zu einem Lauf, ab dem Beginn des Abschnitts gezählt, gestrichelt der bisher beste Lauf. Von den Fahrzeugdaten nur die ausgewählten. */
 export function RunCharts({ run, runs, cfg }) {
   const [zero, finish] = headlineSpan(run, cfg);
-  const data = useMemo(() => channels(run, zero), [run, zero]);
+  const data = useMemo(() => channels({ ...run, obd: only(run.obd, cfg.obdValues) }, zero), [run, zero, cfg.obdValues]);
   const { ghost, shift } = curveMarks(run, runs, cfg);
   return <Charts data={data} step={CURVE_STEP} zero={zero} start={finish} ghost={ghost.map((v, i) => [i + shift, toUnit(v)])} />;
 }
 
-/** data = { speed in km/h, g, height, way } im Abstand step (Sekunden), height darf null sein. start ist die erste Stelle des Griffs. */
-export function Charts({ data: raw, step, zero = 0, start = 0, ghost }) {
-  const { C, s, dark } = useTheme();
+const only = (obd, keys) => obd && Object.fromEntries(Object.entries(obd).filter(([key]) => keys.includes(key)));
+
+/** Fahrzeugdaten eines Laufs mit Tempo, für die Motoranalyse. */
+export function EngineCharts({ run, keys }) {
+  // Vorausgewählt ist die wichtigste Größe der Gruppe, das Tempo dazu
+  const data = useMemo(() => ({ speed: run.curve, obd: channels({ ...run, obd: only(run.obd, keys) }).obd }), [run, keys]);
+  return <Charts data={data} step={CURVE_STEP} start={(run.curve.length - 1) / 2} picked={[keys[0], 'speed']} />;
+}
+
+/** data = { speed in km/h, g, height, way } im Abstand step (Sekunden), height darf null sein. start ist die erste Stelle des Griffs, picked die Vorauswahl. */
+export function Charts({ data: raw, step, zero = 0, start = 0, ghost, picked = ['speed'] }) {
+  const { C, dark } = useTheme();
   const [width, setWidth] = useState(0);
-  const [page, setPage] = useState(0);
-  const [mixed, setMixed] = useState(['speed', 'g']);
+  const [mixed, setMixed] = useState(picked);
   const count = raw.speed.length;
   const [marker, setMarker] = useState(() => Math.min(count - 1, Math.round(start)));
-  const pager = useRef(null);
   const data = useMemo(() => ({ ...raw, ...raw.obd, speed: raw.speed.map(toUnit) }), [raw]);
   const extras = Object.keys(raw.obd ?? {});
   const wide = extras.length === 4 ? 4 : 3; // Werte pro Zeile
   const kinds = [...Object.keys(KINDS).filter((key) => data[key]), ...extras];
   const kind = (key) => kindFor(key, extras);
   const valueCell = (key) => cell(t(kind(key).name), sign(data[key][marker], kind(key).digits), kind(key).unit(), kind(key).color[dark ? 1 : 0], key === 'speed' || key === 'rpm' ? 1.35 : 1);
-  const single = (key) => ({ key, values: data[key], ghost: key === 'speed' ? ghost : null });
   const long = (count - 1) * step > LONG;
 
   // Der Griff sitzt genau unter dem Strich im Diagramm
@@ -163,7 +169,6 @@ export function Charts({ data: raw, step, zero = 0, start = 0, ghost }) {
       </Text>
     </View>
   );
-  const isMix = page === kinds.length;
   return (
     <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ marginTop: 14 }}>
       <View style={styles.cells}>
@@ -176,37 +181,24 @@ export function Charts({ data: raw, step, zero = 0, start = 0, ghost }) {
           {from > 0 && extras.length < from + wide && <View style={{ flex: from + wide - extras.length }} />}
         </View>
       ))}
-      <View style={styles.head}>
-        <Text accessibilityRole="header" style={s.strong}>{isMix ? t('Eigene Auswahl') : t(kind(kinds[page]).name)}</Text>
-        <View style={{ flexDirection: 'row', gap: 6 }}>
-          {[...kinds, 'mix'].map((key, i) => (
-            <Pressable
-              key={key} accessibilityRole="button" accessibilityLabel={key === 'mix' ? t('Eigene Auswahl') : t(kind(key).name)} hitSlop={{ top: 14, bottom: 14, left: 3, right: 3 }}
-              onPress={() => {
-                setPage(i);
-                pager.current?.scrollTo({ x: i * width, animated: true });
-              }}>
-              <View style={[styles.dot, { backgroundColor: i === page ? C.blue : C.line }]} />
-            </Pressable>
-          ))}
-        </View>
-      </View>
       {width > 0 && (
-        <ScrollView
-          ref={pager} horizontal pagingEnabled showsHorizontalScrollIndicator={false} scrollEventThrottle={32}
-          onScroll={(e) => setPage(Math.max(0, Math.min(kinds.length, Math.round(e.nativeEvent.contentOffset.x / width))))}>
-          {kinds.map((key) => <Plot key={key} kind={kind} series={[single(key)]} width={width} step={step} zero={zero} marker={marker} />)}
-          <Plot kind={kind} series={kinds.filter((key) => mixed.includes(key)).map((key) => ({ key, values: data[key] }))} width={width} step={step} zero={zero} marker={marker} />
-        </ScrollView>
+        <Plot
+          kind={kind} width={width} step={step} zero={zero} marker={marker}
+          series={mixed.filter((key) => data[key]).map((key) => ({ key, values: data[key], ghost: key === 'speed' ? ghost : null }))} />
       )}
-      <View
-        {...drag.panHandlers} style={styles.strip} accessible accessibilityRole="adjustable" accessibilityLabel={t('Zeitpunkt')}
-        accessibilityValue={{ text: `${timeText(time, long, 1)} s` }} accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-        onAccessibilityAction={(e) => nudge(e.nativeEvent.actionName === 'increment' ? 5 : -5)}>
-        <View pointerEvents="none" style={[styles.track, { backgroundColor: C.line }]} />
-        <View pointerEvents="none" style={[styles.knob, { left: knob - 14, backgroundColor: C.button }]} />
-      </View>
-      {isMix && (
+      <Grip>
+        {(hold) => (
+          <View
+            {...drag.panHandlers} onTouchStart={() => hold(true)} onTouchEnd={() => hold(false)} onTouchCancel={() => hold(false)}
+            style={styles.strip} accessible accessibilityRole="adjustable" accessibilityLabel={t('Zeitpunkt')}
+            accessibilityValue={{ text: `${timeText(time, long, 1)} s` }} accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+            onAccessibilityAction={(e) => nudge(e.nativeEvent.actionName === 'increment' ? 5 : -5)}>
+            <View pointerEvents="none" style={[styles.track, { backgroundColor: C.line }]} />
+            <View pointerEvents="none" style={[styles.knob, { left: knob - 14, backgroundColor: C.button }]} />
+          </View>
+        )}
+      </Grip>
+      {kinds.length > 1 && (
         <View style={styles.choice}>
           {kinds.map((key) => {
             const on = mixed.includes(key);
@@ -228,11 +220,9 @@ export function Charts({ data: raw, step, zero = 0, start = 0, ghost }) {
 
 const styles = StyleSheet.create({
   cells: { flexDirection: 'row', gap: 6, marginBottom: 14 },
-  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 },
-  dot: { width: 8, height: 8, borderRadius: 4 },
   strip: { height: 44, justifyContent: 'center' },
   track: { position: 'absolute', left: LEFT, right: RIGHT, height: 4, borderRadius: 2 },
   knob: { position: 'absolute', width: 28, height: 28, borderRadius: 14 },
   choice: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 },
-  pick: { flexGrow: 1, flexBasis: '22%', paddingHorizontal: 6, minHeight: 44, borderRadius: 22, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  pick: { flexGrow: 1, flexBasis: '30%', paddingHorizontal: 6, minHeight: 44, borderRadius: 22, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
 });
