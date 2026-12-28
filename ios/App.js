@@ -348,7 +348,8 @@ function Main() {
     if (known || settings.cars.length || !runs.some(loose)) return;
     Alert.alert(t('Bisherige Läufe übernehmen?'), t('Sollen deine gespeicherten Läufe zu {x} gehören?', { x: carName(car) }), [
       { text: t('Nein'), style: 'cancel' },
-      { text: t('Ja, übernehmen'), onPress: () => assign(loose, car) },
+      ...(car.mod ? [{ text: t('Ja, im Serienzustand'), onPress: () => assign(loose, { ...car, mod: null }) }] : []),
+      { text: t(car.mod ? 'Ja, mit dem Umbau' : 'Ja, übernehmen'), onPress: () => assign(loose, car) },
     ]);
   }
 
@@ -366,7 +367,7 @@ function Main() {
   }
 
   function chooseCarFor(run) {
-    Alert.alert(t('Mit welchem Auto war der Lauf?'), undefined, [
+    Alert.alert(t('Mit welchem Auto war der Lauf?'), t('Der Lauf bekommt die aktuellen Werte des Autos.'), [
       ...settings.cars.map((car) => ({ text: carName(car), onPress: () => assign((r) => r.time === run.time, car) })),
       { text: t('Abbrechen'), style: 'cancel' },
     ]);

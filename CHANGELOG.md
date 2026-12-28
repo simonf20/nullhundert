@@ -6,8 +6,9 @@
 
 - Garage in den Einstellungen: mehrere Autos, Auswahl nach Marke, Modell, Baujahr und Motor oder selbst eingetragen
 - Autoliste aus dem Netz, monatlich neu, der letzte Stand bleibt ohne Verbindung nutzbar
-- Umbauten: Leistung, Drehmoment und Gewicht abweichend von der Serie, mit Notiz
-- Läufe merken sich Auto und Werte, Bestwerte zählen für jedes Auto getrennt
+- Umbauten abweichend von der Serie, mit Notiz. Sie gelten nur für neue Läufe, berichtigte Serienwerte auch für alte
+- Angaben für die spätere Leistungsschätzung: Antrieb, Drehzahl, Reifen, Maße, Stirnfläche und cw-Wert
+- Läufe merken sich ihr Auto, Bestwerte zählen für jedes Auto getrennt
 
 ## 1.6
 

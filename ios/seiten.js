@@ -4,7 +4,7 @@ import {
 } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Curve, GlassButton, Icon, LinkRow, LiveView, RunningCard, StateCard, SwipeRow, tabular, useTheme } from './anzeige';
-import { activeCar, carName, current, powerText, runsOf, specText } from './garage';
+import { activeCar, carName, carOf, current, powerText, runsOf, specText } from './garage';
 import { Garage } from './garageseiten';
 import { UNITS, fromUnit, toUnit, unitName } from './einheit';
 import {
@@ -145,7 +145,7 @@ export function RunsPage({ runs, cfg, onOpen, onDelete }) {
                     style={({ pressed }) => [s.row, { minHeight: 60 }, i > 0 && s.divider, pressed && { opacity: 0.5 }]}>
                     <View style={{ flex: 1 }}>
                       <Text style={s.strong}>{headline(r, cfg).label}</Text>
-                      <Text numberOfLines={1} style={[s.soft, { fontSize: 14 }]}>{text('{x} Uhr', { x: clock(r) })}{r.demo ? `, ${text('Demo')}` : ''}{r.car ? `, ${r.car.name}` : ''}</Text>
+                      <Text numberOfLines={1} style={[s.soft, { fontSize: 14 }]}>{text('{x} Uhr', { x: clock(r) })}{r.demo ? `, ${text('Demo')}` : ''}{r.car ? `, ${carName(carOf(r, cfg))}` : ''}</Text>
                     </View>
                     {isBest(r, runs, cfg) && <Text style={{ color: C.good, fontSize: 14, fontWeight: '600' }}>{text('Bestwert')}</Text>}
                     <Text style={[s.number, { minWidth: 74, textAlign: 'right' }]}>{headlineValue(r, cfg)} {headlineUnit(r, cfg)}</Text>
@@ -163,7 +163,7 @@ export function RunsPage({ runs, cfg, onOpen, onDelete }) {
 /** Blatt mit den Einzelheiten eines Laufs. */
 export function RunDetails({ run, runs, cfg, onDelete, onCar }) {
   const { s } = useTheme();
-  const zero = cfg.cars.find((c) => c.id === run.car?.id)?.zero;
+  const car = carOf(run, cfg);
   return (
     <Page>
       <View style={s.card}>
@@ -186,16 +186,16 @@ export function RunDetails({ run, runs, cfg, onDelete, onCar }) {
       {timings(run, cfg).some(([x]) => usesRollout(x, cfg)) && (
         <Text style={[s.soft, styles.hint]}>{text('Zeiten ab 0 mit 1-ft-Rollout')}</Text>
       )}
-      {(run.car || cfg.cars.length > 0) && (
+      {(car || cfg.cars.length > 0) && (
         <View style={s.list}>
-          {run.car && (
+          {car && (
             <View style={{ paddingVertical: 14, gap: 2 }}>
-              <Text style={s.strong}>{run.car.name}</Text>
-              <Text style={s.soft}>{[specText(run.car), run.car.tuned && text('Umgebaut')].filter(Boolean).join(' · ')}</Text>
-              {zero ? <Text style={s.soft}>{text('0–100 laut Hersteller: {x} s', { x: decimal(zero, 1) })}</Text> : null}
+              <Text style={s.strong}>{carName(car)}</Text>
+              <Text style={s.soft}>{[specText(current(car)), car.mod && (car.mod.note || text('Umgebaut'))].filter(Boolean).join(' · ')}</Text>
+              {car.zero ? <Text style={s.soft}>{text('0–100 laut Hersteller: {x} s', { x: decimal(car.zero, 1) })}</Text> : null}
             </View>
           )}
-          {cfg.cars.length > 0 && <LinkRow first={!run.car} label={text(run.car ? 'Anderem Auto zuordnen' : 'Auto zuordnen')} onPress={() => onCar(run)} />}
+          {cfg.cars.length > 0 && <LinkRow first={!car} label={text(car ? 'Auto neu zuordnen' : 'Auto zuordnen')} onPress={() => onCar(run)} />}
         </View>
       )}
       <View style={s.list}><LinkRow first danger label={text('Diesen Lauf löschen')} onPress={() => onDelete(run)} /></View>

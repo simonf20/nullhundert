@@ -1,6 +1,6 @@
 // Autos, Umbauten und die Autoliste aus dem Netz.
-// auto = { id, make, model, year, ccm, fuel, kw, nm, kg, zero, engineKw, electricKw, mod: null | { kw, nm, kg, note } }
-// Leere Werte sind null. mod enthält nur, was von der Serie abweicht.
+// auto = { id, make, model, year, ccm, fuel, kw, zero, drive, engineKw, electricKw, ...VALUES, tyre, mod }
+// mod = null oder { kw, ...VALUES, tyre, note } mit allem, was von der Serie abweicht. Leere Werte sind null.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { decimal, t } from './sprache';
 
@@ -8,6 +8,18 @@ const LIST = 'https://simonf20.github.io/nullhundert/';
 const FRESH = 14 * 86400000; // danach fragt die App nach einer neuen Liste
 const PS_PER_KW = 1.35962;
 const FUELS = { B: 'Benzin', D: 'Diesel', E: 'Elektro', G: 'Gas', H: 'Hybrid', W: 'Wasserstoff' };
+
+// Zahlenfelder: Name im Formular, kleinster und größter erlaubter Wert
+const STOCK = {
+  nm: ['Drehmoment', 10, 20000], rpm: ['Nenndrehzahl', 500, 25000], kg: ['Gewicht', 100, 10000],
+  width: ['Breite', 100, 300], height: ['Höhe', 80, 400], area: ['Stirnfläche', 0.3, 12], cw: ['cw-Wert', 0.1, 1.5],
+  zero: ['0–100 laut Hersteller', 1, 60], year: ['Baujahr', 1885, 2100],
+};
+/** Was sich durch einen Umbau ändern kann, dazu Leistung und Reifen. */
+const MOD = ['nm', 'rpm', 'kg', 'area', 'cw'];
+const FILL = 0.84; // So viel von Breite mal Höhe nimmt ein Pkw von vorn üblicherweise ein
+
+export const DRIVES = [['F', 'Front'], ['R', 'Heck'], ['A', 'Allrad']];
 
 export const toPs = (kw) => kw * PS_PER_KW;
 export const fromPs = (ps) => ps / PS_PER_KW;
@@ -17,7 +29,14 @@ export const carName = (car) => [car.make, car.model].filter(Boolean).join(' ');
 /** Werte, mit denen das Auto gerade fährt: Serie, darüber die Abweichungen. */
 export function current(car) {
   const { mod } = car;
-  return { kw: mod?.kw ?? car.kw, nm: mod?.nm ?? car.nm, kg: mod?.kg ?? car.kg };
+  const values = { kw: mod?.kw ?? car.kw, tyre: mod?.tyre || car.tyre };
+  for (const key of MOD) values[key] = mod?.[key] ?? car[key];
+  return { ...values, area: mod?.area ?? frontalArea(car) };
+}
+
+/** Stirnfläche in m², eingetragen oder aus Breite und Höhe geschätzt. */
+export function frontalArea({ area, width, height }) {
+  return area ?? (width && height ? (width * height * FILL) / 10000 : null);
 }
 
 export const powerText = (kw) => `${Math.round(kw)} kW (${Math.round(toPs(kw))} PS)`;
@@ -30,9 +49,14 @@ export function specText({ kw, nm, kg }) {
   ].filter(Boolean).join(' · ');
 }
 
-/** Was ein Lauf über sein Auto behält, auch wenn es später umgebaut oder gelöscht wird. */
-export function stamp(car) {
-  return car ? { id: car.id, name: carName(car), ...current(car), tuned: !!car.mod } : undefined;
+/** Ein Lauf behält eine Kopie seines Autos, falls es später umgebaut oder gelöscht wird. */
+export const stamp = (car) => (car ? { ...car } : undefined);
+
+/** Das Auto eines Laufs: berichtigte Serienwerte gelten auch für alte Läufe, der Umbau bleibt der von damals. */
+export function carOf(run, cfg) {
+  if (!run.car) return null;
+  const known = cfg.cars.find((c) => c.id === run.car.id);
+  return known ? { ...known, mod: run.car.mod } : run.car;
 }
 
 export const activeCar = (cfg) => cfg.cars.find((c) => c.id === cfg.car) ?? null;
@@ -42,16 +66,28 @@ export const runsOf = (runs, cfg) => (activeCar(cfg) ? runs.filter((r) => r.car?
 
 // --- Eingabe ---
 
-const text = (v, digits = 0) => (v === null || v === undefined ? '' : decimal(v, digits));
-const power = (kw) => ({ kw: text(kw), ps: kw ? text(toPs(kw)) : '', exactKw: kw ?? null });
+const text = (v) => {
+  if (v === null || v === undefined) return '';
+  const plain = String(Math.round(v * 1000) / 1000);
+  return decimal(v, plain.split('.')[1]?.length ?? 0);
+};
+const whole = (v) => text(v === null || v === undefined ? v : Math.round(v));
+const power = (kw) => ({ kw: whole(kw), ps: kw ? whole(toPs(kw)) : '', exactKw: kw ?? null });
+const fields = (from, keys) => Object.fromEntries(keys.map((key) => [key, text(from[key])]));
 
 /** Felder des Formulars. exactKw merkt sich die ungerundete Leistung, damit 450 PS auch 450 PS bleiben. */
 export function toForm(car) {
   const mod = car.mod ?? {};
   return {
-    ...car, year: text(car.year), ...power(car.kw), nm: text(car.nm), kg: text(car.kg), zero: text(car.zero, 1), tuned: !!car.mod,
-    mod: { ...power(mod.kw), nm: text(mod.nm), kg: text(mod.kg), note: mod.note ?? '' },
+    ...car, ...power(car.kw), ...fields(car, Object.keys(STOCK)), tyre: car.tyre ?? '', drive: car.drive ?? null, tuned: !!car.mod,
+    mod: { ...power(mod.kw), ...fields(mod, MOD), tyre: mod.tyre ?? '', note: mod.note ?? '' },
   };
+}
+
+/** Geschätzte Stirnfläche zu den eingetippten Maßen, als Vorschlag im leeren Feld. */
+export function suggestedArea(form) {
+  const area = frontalArea({ area: null, width: parse(form.width), height: parse(form.height) });
+  return area ? decimal(area, 2) : '';
 }
 
 /** kW und PS gehören zusammen: Wer das eine ändert, ändert das andere mit. */
@@ -59,7 +95,7 @@ export function editPower(form, key, value) {
   const number = parse(value);
   const kw = Number.isFinite(number) ? (key === 'kw' ? number : fromPs(number)) : null;
   const other = key === 'kw' ? 'ps' : 'kw';
-  return { ...form, [key]: value, [other]: kw === null ? '' : text(key === 'kw' ? toPs(kw) : kw), exactKw: kw };
+  return { ...form, [key]: value, [other]: kw === null ? '' : whole(key === 'kw' ? toPs(kw) : kw), exactKw: kw };
 }
 
 function parse(value) {
@@ -68,38 +104,54 @@ function parse(value) {
   return /^\d+(\.\d+)?$/.test(clean) ? Number(clean) : NaN;
 }
 
-const inRange = (v, min, max) => v === null || (v >= min && v <= max);
+/** Reifengröße wie 225/45 R17 einheitlich geschrieben, null bei unlesbarer Eingabe. */
+function readTyre(value) {
+  const m = /^(\d{3})\s*\/\s*(\d{2})\s*[-/ ]?\s*(?:Z?R)?\s*(\d{2})\b/i.exec(value.trim());
+  return m ? `${m[1]}/${m[2]} R${m[3]}` : null;
+}
+
+/** Liest Leistung, Zahlen und Reifen. Bei einem Fehler nennt error das Feld. */
+function readValues(form, keys) {
+  const kw = form.kw.trim() || form.ps.trim() ? form.exactKw ?? NaN : null;
+  if (kw !== null && !(kw >= 3 && kw <= 3000)) return { error: t('Leistung') };
+  const values = { kw };
+  for (const key of keys) {
+    const [label, min, max] = STOCK[key];
+    const v = parse(form[key]);
+    if (v !== null && !(v >= min && v <= max)) return { error: t(label) };
+    values[key] = v;
+  }
+  const tyre = form.tyre.trim() ? readTyre(form.tyre) : '';
+  if (tyre === null) return { error: t('Reifen') };
+  return { values: { ...values, tyre } };
+}
 
 /** Prüft das Formular. Liefert { car } oder { error }. */
 export function readForm(form) {
   const make = form.make.trim();
   const model = form.model.trim();
   if (!make && !model) return { error: t('Gib mindestens Marke oder Modell ein.') };
-  const read = (f) => ({ kw: f.kw.trim() || f.ps.trim() ? f.exactKw ?? NaN : null, nm: parse(f.nm), kg: parse(f.kg) });
-  const okay = (v) => inRange(v.kw, 3, 3000) && inRange(v.nm, 10, 20000) && inRange(v.kg, 100, 10000);
-  const stock = read(form);
-  const year = parse(form.year);
-  const zero = parse(form.zero);
-  if (!okay(stock) || !inRange(year, 1885, 2100) || !inRange(zero, 1, 60)) return { error: t('Prüfe die Serienwerte. Mindestens eine Zahl passt nicht.') };
+  const stock = readValues(form, Object.keys(STOCK));
+  if (stock.error) return { error: t('Der Wert bei „{x}“ passt nicht.', { x: stock.error }) };
   let mod = null;
   if (form.tuned) {
-    const own = read(form.mod);
-    if (!okay(own)) return { error: t('Prüfe die abweichenden Werte. Mindestens eine Zahl passt nicht.') };
-    mod = { ...own, note: form.mod.note.trim() };
-    if (own.kw === null && own.nm === null && own.kg === null && !mod.note) mod = null;
+    const own = readValues(form.mod, MOD);
+    if (own.error) return { error: t('Der abweichende Wert bei „{x}“ passt nicht.', { x: own.error }) };
+    mod = { ...own.values, note: form.mod.note.trim() };
+    if (Object.values(mod).every((v) => v === null || v === '')) mod = null;
   }
-  const { id, ccm, fuel, engineKw, electricKw } = form;
-  return { car: { id, make, model, year, ccm, fuel, ...stock, zero, engineKw, electricKw, mod } };
+  const { id, ccm, fuel, drive, engineKw, electricKw } = form;
+  return { car: { id, make, model, ccm, fuel, drive, engineKw, electricKw, ...stock.values, mod } };
 }
 
 export const emptyCar = () => ({
-  id: String(Date.now()), make: '', model: '', year: null, ccm: 0, fuel: null, kw: null, nm: null, kg: null, zero: null,
-  engineKw: null, electricKw: null, mod: null,
+  id: String(Date.now()), make: '', model: '', ccm: 0, fuel: null, drive: null, engineKw: null, electricKw: null, kw: null, tyre: '',
+  ...Object.fromEntries(Object.keys(STOCK).map((key) => [key, null])), mod: null,
 });
 
-/** Zeile der Liste [Baujahr, Antrieb, Hubraum, kW, kW elektrisch, kg] als Auto. */
-export function fromList(make, model, [year, fuel, ccm, kw, electric, kg]) {
-  const car = { ...emptyCar(), make, model, year, fuel, ccm, kw, kg };
+/** Zeile der Liste [Baujahr, Antrieb, Hubraum, kW, kW elektrisch, kg, Breite, Höhe] als Auto. */
+export function fromList(make, model, [year, fuel, ccm, kw, electric, kg, width, height]) {
+  const car = { ...emptyCar(), make, model, year, fuel, ccm, kw, kg, width: width || null, height: height || null };
   // Das Register kennt bei Hybriden nur die einzelnen Motoren, nicht die gemeinsame Leistung
   return electric ? { ...car, engineKw: kw, electricKw: electric } : car;
 }

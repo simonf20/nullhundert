@@ -3,7 +3,7 @@
 Aus Millionen einzelner Autos wird je Marke, Modell, Baujahr und Motor eine Zeile. Kennzeichen bleiben draußen.
 
 liste/marken.json   {"stand": "2026-12-28", "marken": [["audi", "Audi"], ...]}
-liste/audi.json     [["RS 3 Sportback", [[Baujahr, Antrieb, Hubraum, kW, kW elektrisch, kg], ...]], ...]
+liste/audi.json     [["RS 3 Sportback", [[Baujahr, Antrieb, Hubraum, kW, kW elektrisch, kg, Breite cm, Höhe cm], ...]], ...]
 Antrieb: B Benzin, D Diesel, E Elektro, G Gas, H Hybrid, W Wasserstoff. Leere Werte sind 0.
 """
 import datetime, json, os, re, sys, time, unicodedata, urllib.parse, urllib.request
@@ -75,7 +75,7 @@ def drive(fuel, kw_e):
     return 'D' if 'Diesel' in fuel else 'B' if 'Benzine' in fuel or 'Alcohol' in fuel else 'G'
 
 
-load('m9d7-ebf2', 'autos.csv', 'kenteken,merk,handelsbenaming,inrichting,datum_eerste_toelating,cilinderinhoud,massa_rijklaar', "voertuigsoort='Personenauto'")
+load('m9d7-ebf2', 'autos.csv', 'kenteken,merk,handelsbenaming,inrichting,datum_eerste_toelating,cilinderinhoud,massa_rijklaar,breedte,hoogte_voertuig', "voertuigsoort='Personenauto'")
 load('8ys7-d773', 'antrieb.csv', 'kenteken,brandstof_omschrijving,nettomaximumvermogen,netto_max_vermogen_elektrisch')
 
 db = duckdb.connect()
@@ -86,7 +86,9 @@ with antrieb as (
   from read_csv('antrieb.csv', all_varchar=true, header=true) group by kenteken)
 select upper(trim(merk)), upper(trim(handelsbenaming)), try_cast(left(datum_eerste_toelating, 4) as int) as year, fuel,
   coalesce(try_cast(cilinderinhoud as int), 0) as ccm, round(kw)::int as kw, round(kw_e)::int as kw_e,
-  median(try_cast(massa_rijklaar as int)) as kg, count(*) as n
+  median(try_cast(massa_rijklaar as int)) as kg, count(*) as n,
+  median(case when try_cast(breedte as double) between 120 and 230 then try_cast(breedte as double) end) as width,
+  median(case when try_cast(hoogte_voertuig as double) between 95 and 230 then try_cast(hoogte_voertuig as double) end) as height
 from read_csv('autos.csv', all_varchar=true, header=true) join antrieb using (kenteken)
 where merk is not null and handelsbenaming is not null and fuel is not null and year >= 1950
   and lower(coalesce(inrichting, '')) not in ('kampeerwagen', 'lijkwagen', 'ambulance', 'brandweerwagen', 'gepantserd voertuig')
@@ -95,7 +97,7 @@ group by 1, 2, 3, 4, 5, 6, 7
 
 spellings = defaultdict(Counter)
 variants = defaultdict(list)
-for make, name, year, fuel, ccm, kw, kw_e, kg, n in groups:
+for make, name, year, fuel, ccm, kw, kw_e, kg, n, width, height in groups:
     make = SAME_MAKE.get(make, make)
     name = clean(name, make)
     kind = drive(fuel, kw_e)
@@ -105,7 +107,23 @@ for make, name, year, fuel, ccm, kw, kw_e, kg, n in groups:
     # „RS3“ und „RS 3“ sind dasselbe Modell
     model = (make, re.sub(r'[^A-Z0-9]', '', name) or name)
     spellings[model][name] += n
-    variants[model, (year, kind, ccm if kind != 'E' else 0, kw, kw_e)].append((kg, n))
+    variants[model, (year, kind, ccm if kind != 'E' else 0, kw, kw_e)].append((kg, n, width, height))
+
+def mean(rows, column):
+    known = [(r[column], r[1]) for r in rows if r[column]]
+    return round(sum(v * n for v, n in known) / sum(n for _, n in known)) if known else 0
+
+
+def fill(rows):
+    """Fehlende Maße vom selben Modell aus höchstens zwei Jahren Abstand übernehmen."""
+    for column in (6, 7):
+        known = [(r[0], r[column]) for r in rows if r[column]]
+        for r in rows:
+            near = min(known, key=lambda k: abs(k[0] - r[0]), default=None)
+            if not r[column] and near and abs(near[0] - r[0]) <= 2:
+                r[column] = near[1]
+    return rows
+
 
 makes = defaultdict(dict)
 count = Counter()
@@ -113,8 +131,7 @@ for (model, v), rows in variants.items():
     n = sum(r[1] for r in rows)
     count[model[0]] += n
     if n >= MIN_VARIANT and sum(spellings[model].values()) >= MIN_MODEL:
-        kg = round(sum(k * m for k, m in rows) / n)
-        makes[model[0]].setdefault(model, []).append([*v, kg])
+        makes[model[0]].setdefault(model, []).append([*v, mean(rows, 0), mean(rows, 2), mean(rows, 3)])
 
 os.makedirs(OUT, exist_ok=True)
 index = []
@@ -125,7 +142,7 @@ for make, models in makes.items():
     slug = re.sub(r'[^a-z0-9]+', '-', unicodedata.normalize('NFKD', make).encode('ascii', 'ignore').decode().lower()).strip('-')
     label = MAKE_NAMES.get(make, pretty(make))
     natural = lambda m: [int(p) if p.isdigit() else p for p in re.split(r'(\d+)', m[0].upper())]
-    data = sorted(([pretty(spellings[m].most_common(1)[0][0]), sorted(v, key=lambda x: (-x[0], x[1:]))] for m, v in models.items()),
+    data = sorted(([pretty(spellings[m].most_common(1)[0][0]), sorted(fill(v), key=lambda x: (-x[0], x[1:]))] for m, v in models.items()),
                   key=lambda m: [(isinstance(p, str), p) for p in natural(m)])
     total += sum(len(m[1]) for m in data)
     index.append([slug, label])
@@ -150,6 +167,9 @@ for slug, part in [('audi', 'RS 3'), ('volkswagen', 'Golf'), ('bmw', 'M3'), ('te
     print(f'\n{slug}: {len(read(slug))} Modelle, mit „{part}“: {[m[0] for m in found][:50]}')
     for m in found[:3]:
         print('  ', m[0], m[1][:6])
+
+every = [v for slug, _ in index for m in read(slug) for v in m[1]]
+print('Mit Breite', sum(v[6] > 0 for v in every), 'mit Höhe', sum(v[7] > 0 for v in every), 'von', len(every))
 
 # Eine kaputte Liste darf die letzte gute nicht ersetzen
 rs3 = [v for m in read('audi') if m[0].upper().startswith('RS 3') for v in m[1]]

@@ -3,9 +3,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Icon, LinkRow, SwipeRow, tabular, useTheme } from './anzeige';
 import {
-  carName, current, editPower, emptyCar, engineText, fromList, loadMakes, loadModels, powerText, specText, toForm,
+  DRIVES, carName, current, editPower, emptyCar, engineText, fromList, loadMakes, loadModels, powerText, specText, suggestedArea, toForm,
 } from './garage';
-import { t } from './sprache';
+import { decimal, t } from './sprache';
 
 /** Liste der Autos. Tippen wählt aus, der Stift öffnet das Formular. */
 export function Garage({ cfg, onChoose, onEdit, onDelete, onAdd }) {
@@ -222,11 +222,40 @@ export function CarForm({ form, onChange }) {
         <Field numeric label={t('Gewicht')} unit="kg" value={form.kg} onChange={set('kg')} />
         <Field numeric label={t('0–100 laut Hersteller')} unit="s" value={form.zero} onChange={set('zero')} />
       </View>
+      <Text style={[s.soft, styles.hint]}>{t('Berichtigst du hier etwas, gilt es auch für gespeicherte Läufe mit diesem Auto.')}</Text>
       {form.electricKw ? (
         <Text style={[s.soft, styles.hint]}>
           {t('Hybrid: Im Register stehen {x} kW Verbrenner und {y} kW E-Motor. Trage als Leistung die Systemleistung ein.', { x: Math.round(form.engineKw), y: Math.round(form.electricKw) })}
         </Text>
       ) : null}
+
+      <Text accessibilityRole="header" style={s.heading}>{t('Für die Leistungsschätzung')}</Text>
+      <View style={s.list}>
+        <View style={[s.row, { minHeight: 60 }]}>
+          <Text style={s.text}>{t('Antrieb')}</Text>
+          <View style={styles.drives}>
+            {DRIVES.map(([key, label]) => {
+              const on = form.drive === key;
+              return (
+                <Pressable
+                  key={key} accessibilityRole="radio" accessibilityState={{ selected: on }} onPress={() => set('drive')(on ? null : key)}
+                  style={[styles.drive, { backgroundColor: on ? C.button : C.ground }]}>
+                  <Text style={{ color: on ? '#FFFFFF' : C.ink, fontSize: 15, fontWeight: '600' }}>{t(label)}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+        <Field numeric label={t('Nenndrehzahl')} unit="1/min" value={form.rpm} onChange={set('rpm')} />
+        <Field label={t('Reifen')} value={form.tyre} onChange={set('tyre')} placeholder={t('z. B. {x}', { x: '225/45 R17' })} />
+        <Field numeric label={t('Breite')} unit="cm" value={form.width} onChange={set('width')} />
+        <Field numeric label={t('Höhe')} unit="cm" value={form.height} onChange={set('height')} />
+        <Field numeric label={t('Stirnfläche')} unit="m²" value={form.area} onChange={set('area')} placeholder={suggestedArea(form)} />
+        <Field numeric label={t('cw-Wert')} value={form.cw} onChange={set('cw')} placeholder={t('z. B. {x}', { x: decimal(0.32, 2) })} />
+      </View>
+      <Text style={[s.soft, styles.hint]}>
+        {t('Alles freiwillig. Die Schätzung kommt mit einer der nächsten Versionen und wird mit jedem Wert genauer. Breite ohne Spiegel.')}
+      </Text>
 
       <View style={[s.list, { marginTop: 10 }]}>
         <View style={[s.row, { minHeight: 56 }]}>
@@ -239,14 +268,18 @@ export function CarForm({ form, onChange }) {
           <>
             <Power form={form.mod} stock={form} onChange={(mod) => onChange({ ...form, mod, error: null })} />
             <Field numeric label={t('Drehmoment')} unit="Nm" value={form.mod.nm} onChange={setMod('nm')} placeholder={form.nm} />
+            <Field numeric label={t('Nenndrehzahl')} unit="1/min" value={form.mod.rpm} onChange={setMod('rpm')} placeholder={form.rpm} />
             <Field numeric label={t('Gewicht')} unit="kg" value={form.mod.kg} onChange={setMod('kg')} placeholder={form.kg} />
-            <Field label={t('Umbau')} value={form.mod.note} onChange={setMod('note')} placeholder={t('z. B. Stage 1')} />
+            <Field label={t('Reifen')} value={form.mod.tyre} onChange={setMod('tyre')} placeholder={form.tyre} />
+            <Field numeric label={t('Stirnfläche')} unit="m²" value={form.mod.area} onChange={setMod('area')} placeholder={form.area || suggestedArea(form)} />
+            <Field numeric label={t('cw-Wert')} value={form.mod.cw} onChange={setMod('cw')} placeholder={form.cw} />
+            <Field label={t('Notiz')} value={form.mod.note} onChange={setMod('note')} placeholder={t('z. B. {x}', { x: 'Stage 1' })} />
           </>
         )}
       </View>
       <Text style={[s.soft, styles.hint]}>
         {form.tuned
-          ? t('Leere Felder bleiben wie in der Serie. Jeder Lauf merkt sich, mit welchen Werten er gefahren wurde.')
+          ? t('Leere Felder bleiben wie in der Serie. Änderungen hier gelten nur für neue Läufe, alte behalten den Stand von damals.')
           : t('Für Tuning, leichtere Felgen oder andere Umbauten. Die Serienwerte bleiben erhalten.')}
       </Text>
     </ScrollView>
@@ -266,5 +299,7 @@ const styles = StyleSheet.create({
   first: { borderTopLeftRadius: 24, borderTopRightRadius: 24 },
   last: { borderBottomLeftRadius: 24, borderBottomRightRadius: 24 },
   input: { flex: 1, minWidth: 0, minHeight: 48, fontSize: 17, textAlign: 'right', ...tabular },
+  drives: { flex: 1, flexDirection: 'row', justifyContent: 'flex-end', gap: 6 },
+  drive: { minHeight: 44, borderRadius: 22, paddingHorizontal: 13, justifyContent: 'center' },
   power: { width: 62, minHeight: 48, fontSize: 17, textAlign: 'right', ...tabular },
 });

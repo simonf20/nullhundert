@@ -1,6 +1,7 @@
 // Auswertung und Texte zu gespeicherten Läufen, gleich wie Runs.kt und CsvExport.kt in der Android-App.
 // cfg = { splits, main, rollout }: gewünschte Abschnitte, Hauptwert und ob der erste Fuß bei Zeiten ab 0 wegfällt.
 import { shown } from './einheit';
+import { carName, current } from './garage';
 import { CURVE_STEP, ONE_FOOT, makeSplit } from './messung';
 import { decimal, longDate, shortDate, t as text } from './sprache';
 
@@ -195,7 +196,10 @@ function csvHeader(run) {
     const t = run.timings[s.key];
     lines.push(`# ${s.key} km/h: ${n(t.seconds)} s, sigma ${n(t.sigma)} s${t.meters === undefined ? '' : `, ${n(t.meters)} m`}`);
   }
-  if (run.car) lines.push(`# car: ${run.car.name}${run.car.tuned ? ', modified' : ''}, ${run.car.kw ? Math.round(run.car.kw) : '?'} kW, ${run.car.kg ?? '?'} kg`);
+  if (run.car) {
+    const { kw, kg } = current(run.car);
+    lines.push(`# car: ${carName(run.car)}${run.car.mod ? ', modified' : ''}, ${kw ? Math.round(kw) : '?'} kW, ${kg ?? '?'} kg`);
+  }
   if (run.rollout !== undefined) lines.push(`# 1 ft rollout: ${n(run.rollout)} s, not subtracted`);
   return lines;
 }
