@@ -100,7 +100,7 @@ try:
     def wahl(t):
         S(f'am force-stop {A}'); x=S(f'run-as {A} cat shared_prefs/runs.xml'); x=re.sub(r'\s*<string name="signal">\w+</string>','',x).replace('</map>',f'<string name="signal">{t}</string></map>')
         S(f'run-as {A} sh -c "cat > shared_prefs/runs.xml"',x.encode()); S(f'am start -W -n {A}/.MainActivity'); time.sleep(4)
-    demo('Aus dem Stand mit RaceBox',27); tap('Läufe',last=True); hoch(); zeile('0–106',1200); pic('10'); runter(); pic('11')
+    demo('Aus dem Stand mit RaceBox',27,shots=[(6,'20'),(7.5,'21'),(9,'22')]); tap('Läufe',last=True); hoch(); zeile('0–106',1200); pic('10')
     def seite(x):
         n=[y for y in nodes() if y[1].startswith(x)]
         if n: b=n[0][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(1.5); pic('12'+x[:3])
