@@ -110,11 +110,9 @@ try:
         n=[y for y in nodes() if y[1].startswith(x)]
         if n: b=n[0][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(1.5)
         else: print('FEHLT',x)
-    import threading
-    def medien():
-        time.sleep(4); S('cmd media_session dispatch next'); time.sleep(4.5); S('cmd media_session dispatch next'); time.sleep(4.5); S('cmd media_session dispatch previous')
+    def skip(n): print('skip',n,S(f'run-as {A} am start-foreground-service --user 0 -n {A}/.MeasureService -a TEST --ei skip {n}').strip()[-200:]); time.sleep(1.2)
     zahnrad(); [S('input swipe 540 1900 540 300 200') for _ in range(5)]; tap('Dunkel',scroll=1); time.sleep(4); back(); time.sleep(1); pic('10')
-    th=threading.Thread(target=medien); demo('Aus dem Stand',30,shots=[(1,'10b'),(9,'11')]) if not th.start() else None; th.join(); pic('12')
+    demo('Aus dem Stand',2,shots=[(1,'10b')]); skip(1); pic('11'); time.sleep(3.5); skip(1); time.sleep(3.5); skip(-1); pic('11b'); time.sleep(14); pic('12')
     tap('Analyse',last=True); pic('13'); tap('Live',last=True); time.sleep(1); pic('14')
     tap('L\u00e4ufe',last=True); time.sleep(1); hoch()
     n=[x for x in nodes() if '\u2013' in x[0] and 'km/h' in x[0] and x[2][1]>900]; b=n[0][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(2)
@@ -129,5 +127,6 @@ try:
         if t!=last and (t.startswith('Ziel') or k<3):
             open(f'test/out/{x}.png','wb').write(sp.run(['adb','exec-out','run-as',A,'cat',f'files/{x}.png'],capture_output=True).stdout); print(x,repr(t)); k+=1
         last=t
+    print(len(names),'Bilder')
 except Exception: traceback.print_exc(); pic('99_fehler'); print([x[:2] for x in nodes()][:40])
 print(S('logcat -d -s Nullhundert:* AndroidRuntime:E')[-3000:])

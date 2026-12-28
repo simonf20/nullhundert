@@ -9,3 +9,10 @@ c=c.replace(a,"""        session.controller.metadata?.let { m ->
         }
 """+a).replace("    // --- Anzeige im Auto ---\n","    // --- Anzeige im Auto ---\n\n    private var autoCount = 0\n",1)
 open(p,'w').write(c)
+# Nur im Testbau: Vor und Zurueck wie Android Auto direkt ueber die Sitzung ausloesen
+c=open(p).read(); a="    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {\n"; assert c.count(a)==1
+c=c.replace(a,a+"""        if (intent?.action == "TEST") {
+            session.controller.transportControls.run { if (intent.getIntExtra("skip", 1) > 0) skipToNext() else skipToPrevious() }
+            return START_NOT_STICKY
+        }
+"""); open(p,'w').write(c)
