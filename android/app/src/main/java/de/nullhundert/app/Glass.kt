@@ -22,7 +22,7 @@ private val CAN_BLUR = Build.VERSION.SDK_INT >= 31
 @Composable
 fun rememberGlass() = Glass(rememberGraphicsLayer(), rememberGraphicsLayer())
 
-/** Für die Seite, sie beginnt wie die Leiste ganz oben am Bildschirm. */
+/** Für die Fläche mit den Seiten. Sie beginnt wie die Leiste ganz oben am Bildschirm und darf nur einmal vorkommen, auch beim Wechsel der Seiten. */
 fun Modifier.glassUnder(glass: Glass, ground: Color) = if (!CAN_BLUR) this else drawWithContent {
     glass.page.record {
         drawRect(ground)
