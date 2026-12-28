@@ -74,30 +74,64 @@ function plan(kind, main, pull, grade) {
   };
 }
 
-const GEARS = [58, 98, 145, 190, 240, 330]; // km/h bei Höchstdrehzahl
-const REV_LIMIT = 6900;
+const RATIOS = [119, 81, 55, 41, 32.5, 27, 22.5]; // U/min je km/h
+const SHIFT = 0.15; // s
 
-/** Fahrzeugdaten wie von einem OBD-Adapter, passend zu Tempo und Gas. */
-function engine(v, a, car) {
-  const own = car ? current(car) : {};
-  const speed = v * 3.6;
-  const gear = GEARS.find((top) => speed < top * 0.97) ?? GEARS[GEARS.length - 1];
-  const rpm = Math.max(850, (speed / gear) * REV_LIMIT);
-  const pedal = a > 2 ? 100 : a > 0.3 ? 35 : 0;
-  const most = (own.kw ?? 294) * 1.35962 * Math.min(1, rpm / 5600);
-  const power = pedal === 100 ? most * Math.min(1, a / 2) : pedal ? most * 0.25 : 5;
-  return {
-    rpm, power, torque: (power * 7023.5) / rpm, boost: pedal === 100 ? 1.45 * Math.min(1, rpm / 2600) : pedal ? 0.2 : -0.5, pedal, throttle: pedal,
-    load: pedal || 18, car: speed, maf: power * 0.75, timing: pedal === 100 ? 8 : 25, lambda: pedal === 100 ? 0.86 : 1, oil: 92, coolant: 88, intake: 24,
-    outside: 8, volt: 14.2,
-  };
+/** Motor mit Turbo und Doppelkupplungsgetriebe. next(t, v, a) liefert Fahrzeugdaten wie ein OBD-Adapter, passend zu Tempo und Gas. */
+class Engine {
+  constructor(car) {
+    const own = car ? current(car) : {};
+    this.ps = (own.kw ?? 294) * 1.35962;
+    this.nm = own.nm ?? this.ps * 1.25;
+    this.gear = null;
+    this.shifted = { t: -9, rpm: 0 };
+    this.pushed = null; // seit wann Vollgas
+    this.heat = 0;
+    this.last = 0;
+  }
+
+  /** Volllast-Drehmoment */
+  most(rpm) {
+    const rise = Math.min(1, 0.4 + (0.6 * Math.max(0, rpm - 1500)) / 1400);
+    return Math.min(this.nm * rise, ((this.ps * 7023.5) / rpm) * (rpm > 6400 ? 1 - (rpm - 6400) / 4500 : 1));
+  }
+
+  next(t, v, a) {
+    const speed = v * 3.6;
+    const full = a > 2 || (a > 0.5 && speed > 120);
+    const pedal = full ? 100 : a > 0.3 ? 35 : 0;
+    const sync = () => speed * RATIOS[this.gear];
+    if (this.gear === null) this.gear = Math.max(0, RATIOS.findIndex((r) => speed * r < 4500));
+    if (sync() > 6750 && a > 0 && this.gear < RATIOS.length - 1) {
+      this.shifted = { t, rpm: sync() };
+      this.gear++;
+    } else if (this.gear > 0 && sync() < 1500) this.gear--;
+    const part = (t - this.shifted.t) / SHIFT;
+    const slip = full && this.gear === 0 ? 2600 : 850;
+    const rpm = part < 1 ? this.shifted.rpm + (sync() - this.shifted.rpm) * part : Math.max(slip, sync());
+    if (!full) this.pushed = null;
+    else this.pushed ??= t;
+    const spool = full ? Math.min(1, (t - this.pushed) / 0.9) * Math.min(1, rpm / 2500) : 0;
+    const torque = full ? this.most(rpm) * (0.4 + 0.6 * spool) * (part < 1 ? 0.75 : 1) : pedal ? this.most(rpm) * 0.3 : 12;
+    const power = (torque * rpm) / 7023.5;
+    this.heat = Math.max(0, this.heat + (t - this.last) * (full ? 0.7 : -0.1));
+    this.last = t;
+    // Im dritten Gang nimmt der Motor kurz Zündung zurück, damit die Analyse etwas zu melden hat
+    const knock = full && this.gear === 2 && rpm > 5600 && rpm < 6000;
+    return {
+      rpm, torque, power, boost: full ? -0.5 + 1.95 * spool : pedal ? 0.2 : -0.5, pedal, throttle: pedal, load: pedal || 18, car: Math.round(speed),
+      timing: full ? 5 + rpm / 1400 - (knock ? 5.5 : 0) : 25, inject: full ? 292 : 280, rail: full ? 245 : 90, fuel: power * 0.24 + 1, maf: power * 0.75,
+      mix: full ? 0.86 : 1, lambda: full ? 0.85 : 1, trimShort: 1.6, trimLong: 2.3, intake: 24 + this.heat, coolant: 88, oil: 94 + this.heat / 2,
+      catFront: 640 + this.heat * 12, catRear: 590 + this.heat * 8, outside: 8, volt: 14.2,
+    };
+  }
 }
 
 /**
  * Spielt eine Fahrt in Echtzeit ab. Liegt die App im Hintergrund, macht die Demo dort Pause und danach weiter.
  * onEnd kommt ein paar Sekunden nach dem Ende. Liefert eine Funktion zum Abbrechen.
  */
-export function startDemo(kind, { main, car, load, wanted = [] }, target, onEnd) {
+export function startDemo(kind, { main, car, load }, target, onEnd) {
   const grade = kind === 'back' ? -0.025 : 0.005; // bergab zählt der Lauf nicht
   const drive = plan(kind, main, fullThrottle(car, load), grade);
   let { v } = drive;
@@ -108,6 +142,7 @@ export function startDemo(kind, { main, car, load, wanted = [] }, target, onEnd)
   let step = 0;
   let clock = 0;
   let last = Date.now();
+  const engine = new Engine(car);
   // RaceBox und dragy: Die Demo packt ihre Werte wie das Gerät in Bluetooth-Stücke und liest sie wieder aus
   const device = GPS_KINDS[kind];
   const stream = device && new GpsStream(kind, ({ time, ...fix }) => target.onFix({ ...fix, t: time, place: [48.7, 11.5] }));
@@ -129,10 +164,7 @@ export function startDemo(kind, { main, car, load, wanted = [] }, target, onEnd)
       lon += (v * STEP * Math.sin((course * Math.PI) / 180)) / (111320 * Math.cos((lat * Math.PI) / 180));
       if (v > 1) course = (course + ((side / v) * STEP * 180) / Math.PI + 360) % 360;
       target.onImu({ t, x: side + noise(0.1), y: a + G * grade + noise(0.1), z: G + noise(0.1) });
-      if (step % 12 === 0 && wanted.length) {
-        const all = engine(v, a, car);
-        target.onObd(t, Object.fromEntries(wanted.map((k) => [k, all[k]])));
-      }
+      if (step % 10 === 0) target.onObd(t, engine.next(t, v, a));
       if (device && step % (100 / device.rate) === 0) {
         const bytes = packMessage(kind, 200000 + t, {
           speed: Math.max(0, v + (v > 0 ? noise(0.03) : 0)), sigma: 0.05, accuracy: 0.4, altitude: 370 + height, altitudeSigma: 0.7, course, lat, lon,

@@ -1,41 +1,65 @@
 // Fahrzeugdaten über einen OBD-Adapter mit ELM327-Befehlen, gleich wie Obd.kt in der Android-App.
-// Die App liest nur (Dienst 01), sie ändert nichts am Auto.
+// Die App liest nur (Dienste 01 und 03), sie ändert nichts am Auto und löscht keine Fehler.
 
 const word = (b, i = 0) => b[i] * 256 + b[i + 1];
 const temp = (b) => b[0] - 40;
 const percent = (b) => (b[0] * 100) / 255;
+const trim = (b) => (b[0] * 100) / 128 - 100;
+const ratio = (b) => word(b) / 32768;
+const hot = (b) => word(b) / 10 - 40;
 
 /** Einzelwerte des Autos: [Länge in Bytes, Umrechnung]. */
 const PIDS = {
-  0x04: [1, percent], 0x05: [1, temp], 0x0b: [1, (b) => b[0]], 0x0c: [2, (b) => word(b) / 4], 0x0d: [1, (b) => b[0]], 0x0e: [1, (b) => b[0] / 2 - 64],
-  0x0f: [1, temp], 0x10: [2, (b) => word(b) / 100], 0x11: [1, percent], 0x33: [1, (b) => b[0]], 0x42: [2, (b) => word(b) / 1000],
-  0x44: [2, (b) => word(b) / 32768], 0x46: [1, temp], 0x49: [1, percent], 0x5c: [1, temp], 0x62: [1, (b) => b[0] - 125], 0x63: [2, (b) => word(b)],
+  0x04: [1, percent], 0x05: [1, temp], 0x06: [1, trim], 0x07: [1, trim], 0x0b: [1, (b) => b[0]], 0x0c: [2, (b) => word(b) / 4], 0x0d: [1, (b) => b[0]],
+  0x0e: [1, (b) => b[0] / 2 - 64], 0x0f: [1, temp], 0x10: [2, (b) => word(b) / 100], 0x11: [1, percent], 0x23: [2, (b) => word(b) / 10], 0x24: [4, ratio],
+  0x33: [1, (b) => b[0]], 0x34: [4, ratio], 0x3c: [2, hot], 0x3e: [2, hot], 0x42: [2, (b) => word(b) / 1000], 0x44: [2, ratio], 0x46: [1, temp], 0x49: [1, percent],
+  0x4f: [4, (b) => b[3] * 10], 0x59: [2, (b) => word(b) / 10], 0x5c: [1, temp], 0x5d: [2, (b) => word(b) / 128 - 210], 0x5e: [2, (b) => word(b) / 20],
+  0x62: [1, (b) => b[0] - 125], 0x63: [2, (b) => word(b)], 0x87: [5, (b) => word(b, 1) / 32],
 };
 
 /**
- * Was sich anzeigen lässt. from = benötigte Einzelwerte, once = davon reicht einer am Anfang, slow = ändert sich langsam.
+ * Was sich anzeigen lässt. from = benötigte Einzelwerte, once = davon reicht einer am Anfang, or = andere Wege, falls dem Auto Einzelwerte fehlen.
+ * Ohne Angabe kommt der Wert so oft wie möglich, mit pace 'mid' seltener und mit 'slow' alle paar Sekunden.
  * least ist der Bereich, den die Achse im Diagramm immer zeigt.
  */
+const same = (a) => a;
+const bar = (kpa, air) => (kpa - air) / 100;
 export const VALUES = {
-  rpm: { name: 'Drehzahl', unit: 'U/min', digits: 0, from: [0x0c], calc: (a) => a, least: [0, 3000] },
+  rpm: { name: 'Drehzahl', unit: 'U/min', digits: 0, from: [0x0c], calc: same, least: [0, 3000] },
   torque: { name: 'Drehmoment', unit: 'Nm', digits: 0, from: [0x62], once: [0x63], calc: (a, ref) => (a / 100) * ref, least: [0, 200] },
   power: { name: 'Leistung', unit: 'PS', digits: 0, from: [0x62, 0x0c], once: [0x63], calc: (a, rpm, ref) => ((a / 100) * ref * rpm) / 7023.5, least: [0, 100] },
-  boost: { name: 'Ladedruck', unit: 'bar', digits: 2, from: [0x0b], once: [0x33], calc: (map, air) => (map - air) / 100, least: [0, 1] },
-  pedal: { name: 'Gaspedal', unit: '%', digits: 0, from: [0x49], calc: (a) => a, least: [0, 100] },
-  throttle: { name: 'Drosselklappe', unit: '%', digits: 0, from: [0x11], calc: (a) => a, least: [0, 100] },
-  load: { name: 'Motorlast', unit: '%', digits: 0, from: [0x04], calc: (a) => a, least: [0, 100] },
-  car: { name: 'Tempo laut Auto', unit: 'km/h', digits: 0, from: [0x0d], calc: (a) => a, least: [0, 50] },
-  maf: { name: 'Luftmasse', unit: 'g/s', digits: 0, from: [0x10], calc: (a) => a, least: [0, 100] },
-  timing: { name: 'Zündwinkel', unit: '°', digits: 1, from: [0x0e], calc: (a) => a, least: [0, 20] },
-  lambda: { name: 'Lambda (Soll)', unit: 'λ', digits: 2, from: [0x44], calc: (a) => a, least: [0.8, 1.2] },
-  oil: { name: 'Öltemperatur', unit: '°C', digits: 0, from: [0x5c], calc: (a) => a, slow: true, least: [20, 120] },
-  coolant: { name: 'Kühlwasser', unit: '°C', digits: 0, from: [0x05], calc: (a) => a, slow: true, least: [20, 110] },
-  intake: { name: 'Ansaugluft', unit: '°C', digits: 0, from: [0x0f], calc: (a) => a, slow: true, least: [0, 60] },
-  outside: { name: 'Außentemperatur', unit: '°C', digits: 0, from: [0x46], calc: (a) => a, slow: true, least: [0, 30] },
-  volt: { name: 'Bordspannung', unit: 'V', digits: 1, from: [0x42], calc: (a) => a, slow: true, least: [11, 15] },
+  // Der Gang steht in keiner Norm, die App rechnet ihn aus Drehzahl und Tempo aus (gaenge.js)
+  gear: { name: 'Gang', unit: '', digits: 0, from: [0x0c, 0x0d], calc: () => undefined, least: [0, 7] },
+  boost: {
+    name: 'Ladedruck', unit: 'bar', digits: 2, from: [0x87], once: [0x33], calc: bar, least: [0, 1],
+    // 0x0b endet bei 2,55 bar absolut. Autos mit mehr Druck nennen in 0x4f, wofür der höchste Wert steht.
+    or: [{ from: [0x0b], once: [0x33, 0x4f], calc: (map, air, top) => bar(top ? (map * top) / 255 : map, air) }, { from: [0x0b], once: [0x33], calc: bar }],
+  },
+  pedal: { name: 'Gaspedal', unit: '%', digits: 0, from: [0x49], calc: same, least: [0, 100] },
+  throttle: { name: 'Drosselklappe', unit: '%', digits: 0, from: [0x11], calc: same, pace: 'mid', least: [0, 100] },
+  load: { name: 'Motorlast', unit: '%', digits: 0, from: [0x04], calc: same, pace: 'mid', least: [0, 100] },
+  car: { name: 'Tempo laut Auto', unit: 'km/h', digits: 0, from: [0x0d], calc: same, least: [0, 50] },
+  timing: { name: 'Zündwinkel', unit: '°', digits: 1, from: [0x0e], calc: same, least: [0, 20] },
+  inject: { name: 'Einspritzbeginn', unit: '°', digits: 1, from: [0x5d], calc: same, pace: 'mid', least: [0, 20] },
+  rail: { name: 'Kraftstoffdruck', unit: 'bar', digits: 0, from: [0x23], calc: same, pace: 'mid', least: [0, 200], or: [{ from: [0x59], calc: same }] },
+  fuel: { name: 'Verbrauch', unit: 'l/h', digits: 1, from: [0x5e], calc: same, pace: 'mid', least: [0, 20] },
+  maf: { name: 'Luftmasse', unit: 'g/s', digits: 0, from: [0x10], calc: same, pace: 'mid', least: [0, 100] },
+  mix: { name: 'Lambda', unit: 'λ', digits: 2, from: [0x34], calc: same, pace: 'mid', least: [0.8, 1.2], or: [{ from: [0x24], calc: same }] },
+  lambda: { name: 'Lambda (Soll)', unit: 'λ', digits: 2, from: [0x44], calc: same, pace: 'mid', least: [0.8, 1.2] },
+  trimShort: { name: 'Gemischkorrektur kurz', unit: '%', digits: 1, from: [0x06], calc: same, pace: 'mid', least: [-10, 10] },
+  trimLong: { name: 'Gemischkorrektur lang', unit: '%', digits: 1, from: [0x07], calc: same, pace: 'slow', least: [-10, 10] },
+  intake: { name: 'Ansaugluft', unit: '°C', digits: 0, from: [0x0f], calc: same, pace: 'slow', least: [0, 60] },
+  coolant: { name: 'Kühlwasser', unit: '°C', digits: 0, from: [0x05], calc: same, pace: 'slow', least: [20, 110] },
+  oil: { name: 'Öltemperatur', unit: '°C', digits: 0, from: [0x5c], calc: same, pace: 'slow', least: [20, 120] },
+  catFront: { name: 'Kat vorn', unit: '°C', digits: 0, from: [0x3c], calc: same, pace: 'slow', least: [200, 800] },
+  catRear: { name: 'Kat hinten', unit: '°C', digits: 0, from: [0x3e], calc: same, pace: 'slow', least: [200, 800] },
+  outside: { name: 'Außentemperatur', unit: '°C', digits: 0, from: [0x46], calc: same, pace: 'slow', least: [0, 30] },
+  volt: { name: 'Bordspannung', unit: 'V', digits: 1, from: [0x42], calc: same, pace: 'slow', least: [11, 15] },
 };
 export const DEFAULT_VALUES = ['rpm', 'torque', 'power', 'boost'];
-export const MOST_VALUES = 6;
+export const MOST_VALUES = 12;
+/** Das braucht die Motoranalyse. Während der Messung fragt die App diese Werte immer mit ab. */
+export const ANALYSIS = Object.keys(VALUES).filter((key) => !['throttle', 'outside', 'gear'].includes(key));
 
 // Bluetooth-Merkmale gängiger Adapter: [Antworten, Befehle]. Der Veepeak nutzt das erste Paar.
 const uuid = (short) => `0000${short}-0000-1000-8000-00805f9b34fb`;
@@ -46,8 +70,31 @@ export const LINES = [
 const OBD_NAME = /obd|elm|vee?peak|v-?link|vgate|icar|carista|kiwi/i;
 export const isObdName = (name) => OBD_NAME.test(name ?? '');
 
+const has = (way, pids) => [...way.from, ...(way.once ?? [])].every((p) => pids.has(p));
+/** Der erste Weg zum Wert, für den das Auto alles liefert: { from, once, calc }, sonst undefined. */
+const wayTo = (key, pids) => [VALUES[key], ...(VALUES[key].or ?? [])].find((way) => has(way, pids));
 /** Ob das Auto alles liefert, was der Wert braucht. pids = null heißt: noch unbekannt. */
-export const isOffered = (key, pids) => !pids || [...VALUES[key].from, ...(VALUES[key].once ?? [])].every((p) => pids.has(p));
+export const isOffered = (key, pids) => !pids || !!wayTo(key, pids);
+
+/** Fehlercodes aus der Antwort auf „03“, etwa ['P0299']. null, wenn das Auto nicht geantwortet hat. */
+export function readCodes(text, batch) {
+  const lines = text.split(/[\r\n]+/).map((l) => l.replace(/\s/g, '').toUpperCase()).filter(Boolean);
+  const long = lines.filter((l) => /^[0-9A-F]:[0-9A-F]+$/.test(l)).map((l) => l.slice(2)).join('');
+  const parts = [...lines.filter((l) => /^43[0-9A-F]*$/.test(l)), ...(long.startsWith('43') ? [long] : [])];
+  if (!parts.length) return null;
+  const codes = new Set();
+  for (const part of parts) {
+    // Bei CAN steht nach der 43 erst die Anzahl
+    const body = part.slice(batch > 1 ? 4 : 2);
+    const most = batch > 1 ? parseInt(part.slice(2, 4) || '0', 16) : 99;
+    for (const code of (body.match(/.{4}/g) ?? []).slice(0, most)) {
+      if (code === '0000') continue;
+      const first = parseInt(code[0], 16);
+      codes.add(`${'PCBU'[first >> 2]}${first & 3}${code.slice(1)}`);
+    }
+  }
+  return [...codes];
+}
 
 /** Datenbytes aus der Antwort des Adapters, auch über mehrere Zeilen. null bei Fehlern wie „NO DATA“. */
 export function answerBytes(text) {
@@ -92,7 +139,7 @@ const SLOW = 3; // s zwischen langsamen Werten
 
 /**
  * Fragt reihum die gewünschten Werte ab. write(text) schickt an den Adapter, seine Antworten kommen über receive(text) zurück.
- * onValues({ rpm: 3000, … }) bekommt jede neue Runde, onReady(pids) einmal die Liste der Werte, die das Auto kennt.
+ * onValues({ rpm: 3000, … }) bekommt jede neue Runde, onReady(pids, codes) einmal die Liste der Werte, die das Auto kennt, und die gespeicherten Fehler.
  */
 export class Elm {
   constructor(write, wanted, onValues, onReady) {
@@ -140,35 +187,44 @@ export class Elm {
       if (first.length) pids = new Set(first);
       else await wait(2000); // Zündung noch aus
     }
-    for (const base of [0x20, 0x40, 0x60]) {
+    for (const base of [0x20, 0x40, 0x60, 0x80]) {
       if (!pids?.has(base)) break;
       supported(answerBytes(await this.ask(`01${hex(base)}`)), base).forEach((p) => pids.add(p));
     }
     if (this.closed) return;
     // Nur CAN-Autos beantworten mehrere Werte auf einmal
     this.batch = /[6-9]/.test((await this.ask('ATDPN')).replace(/^\s*A?/, '')) ? 6 : 1;
-    this.onReady(pids);
+    this.onReady(pids, readCodes(await this.ask('03', 3000), this.batch));
+    if (this.closed) return;
     await this.poll(pids);
   }
 
   async poll(pids) {
     let slowAt = 0;
     let slowNext = 0;
+    let midNext = 0;
+    let count = 0;
     let misses = 0;
     while (!this.closed) {
-      const keys = this.wanted().filter((k) => isOffered(k, pids));
-      const fast = new Set();
-      const slow = new Set();
-      for (const key of keys) {
-        const { from, once = [], slow: lazy } = VALUES[key];
-        from.forEach((p) => (lazy ? slow : fast).add(p));
-        once.filter((p) => !this.known.has(p)).forEach((p) => fast.add(p));
+      const ways = this.wanted().filter((k) => isOffered(k, pids)).map((key) => ({ key, pace: VALUES[key].pace, ...wayTo(key, pids) }));
+      const lists = { fast: new Set(), mid: new Set(), slow: new Set() };
+      for (const { from, once = [], pace = 'fast' } of ways) {
+        from.forEach((p) => lists[pace].add(p));
+        once.filter((p) => !this.known.has(p)).forEach((p) => lists.fast.add(p));
       }
+      const { fast } = lists;
+      const mid = [...lists.mid].filter((p) => !fast.has(p));
+      const slow = [...lists.slow].filter((p) => !fast.has(p));
       const round = [...fast];
-      if (slow.size && Date.now() - slowAt > (SLOW * 1000) / slow.size) {
-        round.push([...slow][slowNext++ % slow.size]);
+      if (slow.length && Date.now() - slowAt > (SLOW * 1000) / slow.length) {
+        round.push(slow[slowNext++ % slow.length]);
         slowAt = Date.now();
       }
+      // Seltenere Werte füllen freie Plätze der Sammelanfrage, sonst bekommen sie jede dritte Runde eine eigene
+      const free = (this.batch - (round.length % this.batch)) % this.batch;
+      const room = Math.min(mid.length, free || (count % 3 === 0 || !fast.size ? this.batch : 0));
+      for (let i = 0; i < room; i++) round.push(mid[midNext++ % mid.length]);
+      count++;
       if (!round.length) {
         await wait(300);
         continue;
@@ -187,10 +243,11 @@ export class Elm {
       if (misses === 3 && this.batch > 1) this.batch = 1;
       if (misses > 3) await wait(500);
       const values = {};
-      for (const key of keys) {
-        const { from, once = [], calc } = VALUES[key];
+      for (const { key, from, once = [], calc } of ways) {
         const all = [...from, ...once];
-        if (from.some((p) => fresh.has(p)) && all.every((p) => this.known.has(p))) values[key] = calc(...all.map((p) => this.known.get(p)));
+        if (!from.some((p) => fresh.has(p)) || !all.every((p) => this.known.has(p))) continue;
+        const value = calc(...all.map((p) => this.known.get(p)));
+        if (value !== undefined) values[key] = value;
       }
       if (Object.keys(values).length && !this.closed) this.onValues(values);
     }
@@ -238,7 +295,15 @@ export class ObdLog {
     const found = {};
     for (const [t, values] of this.rows) {
       if (t < begin - 1 || t > begin + seconds + 1) continue;
-      for (const [key, v] of Object.entries(values)) (found[key] ??= []).push([Math.round((t - begin) * 100) / 100, Math.round(v * 100) / 100]);
+      for (const [key, v] of Object.entries(values)) {
+        const fine = 10 ** Math.min(2, VALUES[key].digits + (VALUES[key].digits ? 1 : 0));
+        const row = [Math.round((t - begin) * 100) / 100, Math.round(v * fine) / fine];
+        const list = (found[key] ??= []);
+        const n = list.length;
+        // Bleibt ein Wert gleich, reichen Anfang und Ende
+        if (n > 1 && list[n - 1][1] === row[1] && list[n - 2][1] === row[1]) list[n - 1] = row;
+        else list.push(row);
+      }
     }
     for (const key of Object.keys(found)) if (found[key].length < 2) delete found[key];
     return Object.keys(found).length ? found : undefined;

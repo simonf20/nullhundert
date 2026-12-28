@@ -51,6 +51,9 @@ export function channels({ curve, heights, obd }, zero = 0) {
   };
 }
 
+/** Ort zur Zeit t in Sekunden als [Breite, Länge]. track = [[t, Breite, Länge], …] */
+export const placeAt = (track, t) => [1, 2].map((i) => interpolate(track.map((p) => [p[0], p[i]]), t));
+
 /** Dichtehöhe in m: So hoch läge ein Ort mit gleich dichter Luft bei Normalwetter. null ohne Luftdruck oder Temperatur. */
 export function densityAltitude({ road, load, weather }) {
   const temperature = load?.temperature ?? weather?.temperature ?? null;

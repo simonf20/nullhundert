@@ -1,0 +1,304 @@
+// Seite „Motor“: wertet nach einem Lauf aus, was der OBD-Adapter mitgeschrieben hat.
+import { useMemo, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Svg, { Line, Polyline, Text as SvgText } from 'react-native-svg';
+import { Chips, Icon, LinkRow, Tiles, columnsFor, tabular, useTheme } from './anzeige';
+import { EngineCharts, scaleOf, sign } from './diagramm';
+import { shown, unitName } from './einheit';
+import { carOf, current, ownerOf, toPs } from './garage';
+import { date, headline, headlineUnit, headlineValue, quarterOf, timingFor } from './laeufe';
+import { estimate } from './leistung';
+import { analyse, hasEngine, headFigures, heatEffect } from './motor';
+import { checkText, checkTitle, shiftName } from './motortext';
+import { decimal, t, unitText } from './sprache';
+
+const number = (v, digits = 0) => decimal(v, digits).replace('-', '−');
+const rpmUnit = () => unitText('U/min');
+
+/** Wertet einen Lauf aus. cfg.learned = gelernte Verhältnisse je Profil. */
+export function engineOf(run, cfg, codes) {
+  const car = carOf(run, cfg);
+  const kg = car && current(car).kg ? current(car).kg + 75 * ((run.load?.people ?? 1) - 1) + (run.load?.extra ?? 0) : null;
+  return analyse(run, { kg, fuel: car?.fuel ?? null, codes, gears: cfg.learned[run.demo ? 'demo' : ownerOf(run)]?.gears });
+}
+
+const COLORS = { torque: ['#00707A', '#4FD5E0'], power: ['#A3195B', '#FF7DB4'] };
+const HEIGHT = 230;
+const SIDE = 40;
+
+/** Leistung und Drehmoment über der Drehzahl, gestrichelt der Vergleichslauf. */
+function PowerPlot({ info, other }) {
+  const { C, dark } = useTheme();
+  const [width, setWidth] = useState(0);
+  const color = (key) => COLORS[key][dark ? 1 : 0];
+  const all = (key) => [...info[key], ...(other?.[key] ?? [])];
+  const rpms = all('torque').map((p) => p[0]);
+  const [from, to] = [Math.floor(Math.min(...rpms) / 1000) * 1000, Math.ceil(Math.max(...rpms) / 1000) * 1000];
+  const left = scaleOf(all('torque').map((p) => p[1]), [0, 100]);
+  const right = scaleOf(all('power').map((p) => p[1]), [0, 100]);
+  const x = (rpm) => SIDE + ((width - 2 * SIDE) * (rpm - from)) / (to - from);
+  const y = (v, scale) => HEIGHT - 26 - ((HEIGHT - 40) * (v - scale.min)) / (scale.max - scale.min);
+  const line = (rows, scale, key, dashed) => (
+    <Polyline
+      key={`${key}${dashed}`} points={rows.map(([rpm, v]) => `${x(rpm)},${y(v, scale)}`).join(' ')} fill="none" stroke={color(key)} strokeWidth={dashed ? 2 : 3}
+      strokeOpacity={dashed ? 0.7 : 1} strokeDasharray={dashed ? '4 5' : undefined} strokeLinejoin="round" strokeLinecap="round" />
+  );
+  const step = to - from > 6000 ? 2000 : 1000;
+  const ticks = Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => from + i * step);
+  return (
+    <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height: HEIGHT }} accessible accessibilityLabel={t('Leistung und Drehmoment über der Drehzahl')}>
+      {width > 0 && (
+        <Svg width={width} height={HEIGHT}>
+          {left.marks.map((m) => <Line key={m} x1={SIDE} x2={width - SIDE} y1={y(m, left)} y2={y(m, left)} stroke={C.line} strokeWidth={1} />)}
+          {left.marks.map((m) => <SvgText key={m} x={SIDE - 6} y={y(m, left) + 4} fill={color('torque')} fontSize={12} textAnchor="end">{sign(m, 0)}</SvgText>)}
+          {right.marks.map((m) => <SvgText key={m} x={width - SIDE + 6} y={y(m, right) + 4} fill={color('power')} fontSize={12}>{sign(m, 0)}</SvgText>)}
+          {ticks.map((r) => <SvgText key={r} x={x(r)} y={HEIGHT - 6} fill={C.soft} fontSize={12} textAnchor="middle">{r}</SvgText>)}
+          {other && [line(other.torque, left, 'torque', true), line(other.power, right, 'power', true)]}
+          {line(info.torque, left, 'torque', false)}
+          {line(info.power, right, 'power', false)}
+        </Svg>
+      )}
+    </View>
+  );
+}
+
+function Legend({ name, value, color }) {
+  const { C, s } = useTheme();
+  return (
+    <View style={{ flex: 1, gap: 1 }}>
+      <Text style={{ color, fontSize: 14, fontWeight: '600' }}>{name}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit style={[tabular, { color: C.ink, fontSize: 20, fontWeight: '600' }]}>{value[0]}</Text>
+      <Text style={[s.soft, { fontSize: 14 }]}>{value[1]}</Text>
+    </View>
+  );
+}
+
+function PowerCurve({ info, other, heat }) {
+  const { s, dark } = useTheme();
+  if (!info.torque.length) {
+    return <View style={s.card}><Text style={s.strong}>{t('Leistungskurve')}</Text><Text style={s.soft}>{t('Dafür fehlen Werte bei Vollgas. Ohne Drehmoment vom Auto braucht die App das Gewicht in der Garage.')}</Text></View>;
+  }
+  const { peakPower, peakTorque, plateau } = info;
+  const at = (a, b) => t(a === b ? 'bei {x} U/min' : 'bei {x}–{y} U/min', { x: a, y: b });
+  return (
+    <View style={[s.card, { gap: 12 }]}>
+      <Text accessibilityRole="header" style={s.strong}>{t('Leistungskurve')}</Text>
+      <View style={{ flexDirection: 'row', gap: 12 }}>
+        <Legend name={t('Drehmoment')} color={COLORS.torque[dark ? 1 : 0]} value={[`${number(peakTorque[1])} Nm`, at(...plateau)]} />
+        <Legend name={t('Leistung')} color={COLORS.power[dark ? 1 : 0]} value={[`${number(peakPower[1])} PS`, at(peakPower[0], peakPower[0])]} />
+      </View>
+      <PowerPlot info={info} other={other} />
+      <Text style={[s.soft, { fontSize: 14 }]}>
+        {[t(info.measured ? 'So meldet es das Steuergerät.' : 'Geschätzt aus Beschleunigung und Gewicht.'), other && t('Gestrichelt der Vergleichslauf.'),
+          heat && heat.per10 < -1 && t('Je 10 °C wärmerer Ansaugluft fehlen etwa {x} PS (aus {y} Läufen).', { x: number(-heat.per10), y: heat.count })].filter(Boolean).join(' ')}
+      </Text>
+    </View>
+  );
+}
+
+const DOTS = { good: 'good', watch: 'within', bad: 'bad' };
+const WORDS = { good: 'Unauffällig', watch: 'Beobachten', bad: 'Prüfen' };
+
+/** Hinweise zum Zustand. Auffälliges steht oben, der Rest klappt auf. */
+function Health({ checks }) {
+  const { C, s } = useTheme();
+  const [open, setOpen] = useState(false);
+  const odd = checks.filter((c) => c.state !== 'good').sort((a, b) => (a.state === 'bad' ? 0 : 1) - (b.state === 'bad' ? 0 : 1));
+  const fine = checks.filter((c) => c.state === 'good');
+  const row = (check, first) => (
+    <View key={check.key} accessible accessibilityLabel={`${checkTitle(check)}, ${t(WORDS[check.state])}, ${checkText(check)}`} style={[s.row, { minHeight: 56, alignItems: 'flex-start', paddingVertical: 10 }, !first && s.divider]}>
+      <View style={[styles.dot, { backgroundColor: C[DOTS[check.state]] }]} />
+      <View style={{ flex: 1 }}>
+        <Text style={s.text}>{checkTitle(check)}</Text>
+        <Text style={[s.soft, { fontSize: 14 }]}>{checkText(check)}</Text>
+      </View>
+      {check.state !== 'good' && <Text style={[s.soft, { fontSize: 14, fontWeight: '600' }]}>{t(WORDS[check.state])}</Text>}
+    </View>
+  );
+  return (
+    <View style={s.list}>
+      <View style={[s.row, { minHeight: 56 }]}>
+        <Text accessibilityRole="header" style={[s.strong, { flex: 1 }]}>{t('Zustand')}</Text>
+        {!odd.length && fine.length > 0 && <Text style={{ color: C.good, fontSize: 15, fontWeight: '600' }}>{t('Unauffällig')}</Text>}
+      </View>
+      {!checks.length && <Text style={[s.soft, { paddingBottom: 16 }]}>{t('Dein Auto hat dafür zu wenig Werte geliefert.')}</Text>}
+      {odd.map((c) => row(c, false))}
+      {open && fine.map((c) => row(c, false))}
+      {fine.length > 0 && <LinkRow label={open ? t('Weniger anzeigen') : t(fine.length === 1 ? '1 Wert unauffällig' : '{x} Werte unauffällig', { x: fine.length })} onPress={() => setOpen(!open)} />}
+    </View>
+  );
+}
+
+function Shifts({ info }) {
+  const { C, s } = useTheme();
+  const { shifts, shiftTime } = info;
+  if (!shifts.length) return null;
+  return (
+    <View style={s.list}>
+      <View style={[s.row, { minHeight: 56 }]}>
+        <Text accessibilityRole="header" style={[s.strong, { flex: 1 }]}>{t('Schaltpunkte')}</Text>
+        {shiftTime !== null && <Text style={[s.soft, tabular]}>{shiftTime < 0.05 ? t('unter 0,1 s je Gang') : t('etwa {x} s je Gang', { x: number(shiftTime, 1) })}</Text>}
+      </View>
+      {shifts.map((x) => {
+        const early = x.best && x.best.rpm - x.rpm > 250;
+        const late = x.best && !x.best.late && x.rpm - x.best.rpm > 250;
+        return (
+          <View key={x.t} style={[s.row, s.divider, { minHeight: 60, gap: 14 }]}>
+            <Text style={[s.strong, tabular, { width: 54 }]}>{shiftName(x)}</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={[s.text, tabular]}>{number(x.rpm)} {rpmUnit()}</Text>
+              <Text style={[s.soft, tabular, { fontSize: 14 }]}>{shown(x.kmh)} {unitName()}{x.load !== null ? `, ${t('Last {x} %', { x: number(x.load) })}` : ''}</Text>
+            </View>
+            {x.best && (
+              <View style={{ alignItems: 'flex-end' }}>
+                <Text style={[s.soft, { fontSize: 14 }, (early || late) && { color: C.ink, fontWeight: '600' }]}>{t(early ? 'später schalten' : late ? 'früher schalten' : 'passt')}</Text>
+                <Text style={[s.soft, tabular, { fontSize: 14 }]}>{x.best.late ? t('ab {x}', { x: x.best.rpm }) : t('ideal {x}', { x: x.best.rpm })}</Text>
+              </View>
+            )}
+          </View>
+        );
+      })}
+      <Text style={[s.soft, { fontSize: 14, paddingBottom: 14 }]}>{t('Ideal ist die Drehzahl, ab der der nächste Gang mehr Zug bringt.')}</Text>
+    </View>
+  );
+}
+
+function Boost({ boost }) {
+  const { s } = useTheme();
+  if (!boost) return null;
+  const items = [
+    { label: t('Höchster Druck'), value: number(boost.max, 2), unit: 'bar' }, { label: t('bei Drehzahl'), value: number(boost.rpm), unit: rpmUnit() },
+    ...(boost.build === null ? [] : [{ label: t('Aufbau bis 90 %'), value: number(boost.build, 1), unit: 's' }, { label: t('Voll da ab'), value: number(boost.buildRpm), unit: rpmUnit() }]),
+  ];
+  return (
+    <View style={[s.card, { gap: 10, paddingHorizontal: 14, paddingVertical: 14 }]}>
+      <Text accessibilityRole="header" style={[s.strong, { paddingHorizontal: 6 }]}>{t('Ladedruck')}</Text>
+      <Tiles inner columns={columnsFor(items.length)} items={items} />
+    </View>
+  );
+}
+
+const GROUPS = [
+  ['drive', 'Antrieb', ['rpm', 'gear', 'torque', 'power', 'boost', 'pedal']],
+  ['burn', 'Verbrennung', ['timing', 'mix', 'lambda', 'rail', 'inject', 'trimShort', 'fuel', 'maf', 'load']],
+  ['heat', 'Wärme', ['intake', 'coolant', 'oil', 'catFront', 'catRear']],
+];
+
+function Values({ run }) {
+  const { s } = useTheme();
+  const groups = GROUPS.map(([key, name, keys]) => [key, name, keys.filter((k) => run.obd[k])]).filter(([, , keys]) => keys.length);
+  const [picked, setPicked] = useState('drive');
+  const [key, , keys] = groups.find(([k]) => k === picked) ?? groups[0];
+  return (
+    <>
+      <Text accessibilityRole="header" style={s.heading}>{t('Verläufe')}</Text>
+      {groups.length > 1 && <Chips value={key} onChange={setPicked} choices={groups.map(([k, name]) => [k, t(name)])} />}
+      <View style={s.card}><EngineCharts key={`${run.time}${key}`} run={run} keys={keys} /></View>
+    </>
+  );
+}
+
+const stateName = (run) => (run.car?.mod ? run.car.mod.note || t('Umgebaut') : t('Serie'));
+
+function Compare({ run, info, partner, other, runs, cfg, onChoose }) {
+  const { C, s } = useTheme();
+  if (!partner) {
+    return <View style={s.card}><Text style={s.strong}>{t('Vergleich')}</Text><Text style={s.soft}>{t('Mit einem zweiten Lauf mit OBD-Werten siehst du hier den Unterschied, etwa vor und nach einem Umbau.')}</Text></View>;
+  }
+  const [a, b] = [headFigures(run, info), headFigures(partner, other)];
+  const split = headline(run, cfg);
+  const [qa, qb] = [quarterOf(run, cfg), quarterOf(partner, cfg)];
+  const driven = (r) => {
+    const found = estimate(r, runs, cfg);
+    return found?.kw ? toPs(found.kw) : null;
+  };
+  const changed = JSON.stringify(run.car?.mod ?? null) !== JSON.stringify(partner.car?.mod ?? null);
+  // [Name, dieser Lauf, der andere, Einheit, Nachkommastellen, mehr ist besser]
+  const rows = [
+    [`${split.label}`, timingFor(run, split, cfg)?.seconds, timingFor(partner, split, cfg)?.seconds, 's', 2, false],
+    [t('¼ Meile'), qa?.seconds, qb?.seconds, 's', 2, false],
+    [t('Leistung'), a.ps, b.ps, 'PS', 0, true], [t('Leistung aus der Fahrt'), driven(run), driven(partner), 'PS', 0, true], [t('Drehmoment'), a.nm, b.nm, 'Nm', 0, true],
+    [t('Ladedruck'), a.boost, b.boost, 'bar', 2, null], [t('Druckaufbau'), a.build, b.build, 's', 1, false], [t('Ansaugluft'), a.intake, b.intake, '°C', 0, null],
+  ].filter(([, x, y]) => x !== null && x !== undefined && y !== null && y !== undefined);
+  return (
+    <View style={s.list}>
+      <Pressable accessibilityRole="button" onPress={onChoose} style={[s.row, { minHeight: 64 }]}>
+        <View style={{ flex: 1 }}>
+          <Text style={s.strong}>{t('Vergleich')}</Text>
+          <Text numberOfLines={1} style={[s.soft, { fontSize: 14 }]}>{date(partner)}{changed ? `, ${stateName(partner)}` : ''}</Text>
+        </View>
+        <Text style={s.link}>{t('Ändern')}</Text>
+      </Pressable>
+      <View style={[s.row, s.divider, { minHeight: 36 }]}>
+        <View style={{ flex: 1.5 }} />
+        {[changed ? stateName(run) : t('Dieser'), changed ? stateName(partner) : t('Anderer'), t('Differenz')].map((name, i) => <Text key={i} numberOfLines={1} style={[s.soft, styles.cell]}>{name}</Text>)}
+      </View>
+      {rows.map(([name, x, y, unit, digits, more]) => {
+        const difference = x - y;
+        const level = Math.abs(difference) < 0.5 * 10 ** -digits;
+        const better = more !== null && !level && difference > 0 === more;
+        return (
+          <View key={name} style={[s.row, s.divider, { minHeight: 46 }]}>
+            <Text numberOfLines={2} style={[s.text, { flex: 1.5, fontSize: 15 }]}>{name}</Text>
+            <Text style={[s.text, tabular, styles.cell, { fontWeight: '600' }]}>{number(x, digits)}</Text>
+            <Text style={[s.text, tabular, styles.cell]}>{number(y, digits)}</Text>
+            <Text style={[s.text, tabular, styles.cell, better && { color: C.good, fontWeight: '600' }]}>{level ? '±0' : `${difference > 0 ? '+' : ''}${number(difference, digits)}`} {unit}</Text>
+          </View>
+        );
+      })}
+      {changed && <Text style={[s.soft, { fontSize: 14, paddingVertical: 12 }]}>{t('Nach einer neuen Motorsoftware kann das gemeldete Drehmoment falsch sein. „Leistung aus der Fahrt“ ist davon unabhängig.')}</Text>}
+    </View>
+  );
+}
+
+export { hasEngine };
+
+/** run und partner sind schon ausgesucht, null ohne passende Läufe. runs = alle Läufe des Profils. */
+export function EngineView({ run, partner, runs, cfg, codes, onOpen, onChoose, onShare, onDemo, onConnect }) {
+  const { C, s } = useTheme();
+  const info = useMemo(() => run && engineOf(run, cfg, run.demo ? [] : codes), [run, codes, cfg.learned, cfg.cars]);
+  const other = useMemo(() => partner && engineOf(partner, cfg), [partner, cfg.learned, cfg.cars]);
+  const heat = useMemo(() => heatEffect(runs.filter((r) => run && hasEngine(r) && !r.demo === !run.demo && r.obd.intake && stateName(r) === stateName(run)).slice(0, 12)
+    .map((r) => ({ intake: r.obd.intake[0][1], ps: engineOf(r, cfg).peakPower?.[1] })).filter((e) => e.ps)), [runs, run]);
+  if (!run) {
+    return (
+      <>
+        <View style={[s.card, { gap: 8 }]}>
+          <Text style={s.strong}>{t('Was macht der Motor beim Beschleunigen?')}</Text>
+          <Text style={s.soft}>{t('Mit einem OBD-Adapter wertet die App hier jeden Lauf aus: Leistungskurve, Schaltpunkte, Ladedruck, Zustand und den Vergleich vor und nach einem Umbau.')}</Text>
+        </View>
+        <View style={s.list}>
+          {!cfg.devices.obd && <LinkRow first label={t('OBD-Adapter verbinden')} onPress={onConnect} />}
+          <LinkRow first={!!cfg.devices.obd} label={t('Mit einer Demo ansehen')} onPress={onDemo} />
+        </View>
+      </>
+    );
+  }
+  return (
+    <>
+      <Pressable accessibilityRole="button" onPress={() => onOpen(run)} style={[s.card, { flexDirection: 'row', alignItems: 'center', gap: 8 }]}>
+        <View style={{ flex: 1 }}>
+          <Text style={s.strong}>{headline(run, cfg).label} {unitName()}</Text>
+          <Text style={[s.soft, { fontSize: 14 }]}>{date(run)}</Text>
+        </View>
+        <Text style={s.number}>{headlineValue(run, cfg)} {headlineUnit(run, cfg)}</Text>
+        <Icon name="next" color={C.soft} size={20} />
+      </Pressable>
+      <Health checks={info.checks} />
+      <PowerCurve info={info} other={other?.torque.length ? other : null} heat={heat} />
+      <Shifts info={info} />
+      <Boost boost={info.boost} />
+      <Compare run={run} info={info} partner={partner} other={other} runs={runs} cfg={cfg} onChoose={onChoose} />
+      <Values run={run} />
+      <View style={s.list}><LinkRow first label={t('Mit einer KI besprechen')} onPress={() => onShare(info)} /></View>
+      <Text style={[s.soft, styles.hint]}>{t('Teilt Frage und Messwerte als Text, etwa an die Claude-App. Vorher geht nichts ins Netz.')}</Text>
+      <Text style={[s.soft, styles.hint]}>{t('Hinweise aus Messwerten, keine Diagnose. Bei Warnleuchten oder ungewohnten Geräuschen in die Werkstatt.')}</Text>
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  hint: { paddingHorizontal: 4, fontSize: 14 },
+  dot: { width: 10, height: 10, borderRadius: 5, marginTop: 6 },
+  cell: { flex: 1, textAlign: 'right', fontSize: 15 },
+});

@@ -3,6 +3,7 @@
 import { fromUnit, shown } from './einheit';
 import { carName, current, ownerOf } from './garage';
 import { CURVE_STEP, ONE_FOOT, makeSplit } from './messung';
+import { distanceTime } from './motor';
 import { decimal, longDate, shortDate, t as text } from './sprache';
 
 export const sec = (v) => decimal(v, 2);
@@ -247,6 +248,12 @@ export function maximaOf(runs, drives) {
 
 /** Höchste Fahrzeugdaten eines Laufs als { rpm: 6800, … }. */
 export const obdPeaks = ({ obd }) => Object.fromEntries(Object.entries(obd ?? {}).map(([key, rows]) => [key, rows.reduce((a, [, v]) => Math.max(a, v), -Infinity)]));
+
+/** Viertelmeile aus dem Stand: { seconds, kmh }, null, wenn der Lauf kürzer ist. */
+export function quarterOf(run, cfg) {
+  const found = brakes(run) ? null : distanceTime(run);
+  return found && cfg.rollout ? { ...found, seconds: found.seconds - rolloutOf(run) } : found;
+}
 
 /** Bester Wert je Abschnitt als [split, timing]. */
 export function bestValues(runs, cfg) {

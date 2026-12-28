@@ -5,7 +5,7 @@ import { Icon, LinkRow, PageTitle, useTheme } from './anzeige';
 import { SignalFrame, SignalLine } from './signal';
 import { t } from './sprache';
 
-export const choose = (title, options, message = '') => Alert.alert(title, message, options.map(({ title: text, onPress }) => ({ text, onPress })));
+export const choose = (title, options) => Alert.alert(title, '', options.map(({ title: text, onPress }) => ({ text, onPress })));
 
 function Button({ label, onPress }) {
   const { C } = useTheme();
