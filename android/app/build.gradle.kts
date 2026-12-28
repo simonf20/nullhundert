@@ -17,8 +17,8 @@ android {
         applicationId = "de.nullhundert.app"
         minSdk = 28
         targetSdk = 34
-        versionCode = 13
-        versionName = "1.8.0"
+        versionCode = 14
+        versionName = "1.9.0"
         ndk {
             // Handys und Emulator, die Karte bringt je Prozessor eigenen Code mit
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")

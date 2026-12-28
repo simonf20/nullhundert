@@ -62,7 +62,7 @@ object Track {
         return a.height + (b.height - a.height) * (t - a.t) / (b.t - a.t)
     }
 
-    /** zero ist die Stelle, an der der Hauptwert beginnt. Dort sind Höhe und Strecke 0. */
+    /** zero ist die Stelle, an der der Abschnitt beginnt. Dort sind Höhe und Strecke 0. */
     fun channels(run: SavedRun, zero: Float): Channels {
         val curve = run.result.curve
         val last = curve.size - 1

@@ -4,7 +4,7 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Mitlaufende Zeit für den Hauptwert, gleich wie stoppuhr.js in der iPhone-App.
+ * Mitlaufende Zeit für das Ziel, gleich wie stoppuhr.js in der iPhone-App.
  * Nur für die Anzeige während der Fahrt. Die genaue Zeit rechnet danach RunAnalyzer aus der ganzen Aufzeichnung.
  */
 class Stopwatch {
@@ -83,7 +83,7 @@ class Stopwatch {
         }
         if (sign * (kmh - if (main.brakes) max(main.to, 0.5) else main.to) >= 0) {
             end = t
-        } else if (t - peakTime > STALL || sign * (kmh - peak) < -3) {
+        } else if (t - peakTime > (if (kmh > FAST) 2 else 1) * STALL || sign * (kmh - peak) < -3) {
             begin = null
         }
     }
@@ -92,5 +92,6 @@ class Stopwatch {
         const val FIRST_FOOT = 0.35 // s, so lange dauert der erste Fuß etwa
         const val SURE = 2 // km/h über dem Startwert, erst dann gilt er als durchfahren
         const val STALL = 1.5 // s ohne Fortschritt, dann war es kein Lauf
+        const val FAST = 150 // km/h, darüber geht es langsamer voran und STALL gilt doppelt
     }
 }

@@ -1,5 +1,23 @@
 # Änderungen
 
+## 1.9 (noch nicht veröffentlicht)
+
+### Android 1.9.0
+
+- Beschleunigen über 200 km/h: Die Grenze bei 206 km/h ist weg, ein Lauf darf jetzt bis zu 4 Minuten dauern. Damit gehen auch 0–250, 200–280 und eigene Abschnitte bis 350 km/h
+- Lange Läufe sind genauer, weil sich die Steigung unterwegs ändern darf
+- „Hauptwert“ heißt jetzt „Ziel“ und gilt nur für die Seite „Messen“
+- Die Seite „Läufe“ hat eine eigene Auswahl. „Min–Max“ zeigt bei jedem Lauf den gefahrenen Bereich, ein fester Abschnitt nur Läufe, die ihn enthalten, mit Zeit
+- In einem Lauf bestimmt der angetippte Abschnitt die große Zahl und die Diagramme
+
+### iPhone 1.9.0
+
+- Beschleunigen über 200 km/h: Die Grenze bei 206 km/h ist weg, ein Lauf darf jetzt bis zu 4 Minuten dauern. Damit gehen auch 0–250, 200–280 und eigene Abschnitte bis 350 km/h
+- Lange Läufe sind genauer, weil sich die Steigung unterwegs ändern darf
+- „Hauptwert“ heißt jetzt „Ziel“ und gilt nur für die Seite „Messen“
+- Die Seite „Läufe“ hat eine eigene Auswahl. „Min–Max“ zeigt bei jedem Lauf den gefahrenen Bereich, ein fester Abschnitt nur Läufe, die ihn enthalten, mit Zeit
+- In einem Lauf bestimmt der angetippte Abschnitt die große Zahl und die Diagramme
+
 ## 1.8
 
 ### Android 1.8.0

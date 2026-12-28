@@ -4,7 +4,7 @@ import android.content.Context
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** Während der Fahrt ist die App bereit, wenn der Hauptwert nicht im Stand beginnt. */
+/** Während der Fahrt ist die App bereit, wenn das Ziel nicht im Stand beginnt. */
 private val Phase.waitsForRise get() = this == Phase.WAIT_STOP && Runs.main.from > 0
 
 val Phase.canGo get() = this == Phase.READY || this == Phase.RUNNING || waitsForRise

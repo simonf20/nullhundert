@@ -139,7 +139,7 @@ class Measurer(
         val begin = from.t - LEAD
         val result = RunAnalyzer.rolling(begin, samples.toList(), fixes.toList(), splits()) ?: return
         val strong = result.timings.any { (split, timing) ->
-            split.mean(timing) > if (split.from >= 100) 0.7 else 1.0
+            split.mean(timing) > if (split.from >= 200) 0.3 else if (split.from >= 100) 0.7 else 1.0
         }
         if (strong) onRun(result, record(begin))
     }
@@ -220,7 +220,7 @@ class Measurer(
         val lifted = fix.speed < top - max(1.0, 2 * fix.sigma)
         when {
             elapsed > 3.5 && top < 3 -> finish(save = false)
-            lifted || elapsed > 60 || top > 206 / 3.6 -> finish(save = true)
+            lifted || elapsed > LONGEST -> finish(save = true)
         }
     }
 
@@ -288,7 +288,8 @@ class Measurer(
 
     private companion object {
         const val STANDING_HISTORY = 4.0
-        const val DRIVING_HISTORY = 75.0
+        const val DRIVING_HISTORY = 180.0
+        const val LONGEST = 240 // s, Notbremse, falls das Ende eines Laufs nicht erkannt wird
         const val AIR_HISTORY = 300.0
 
         /** So viele Sekunden vor dem Gasgeben fließen mit ein. */
