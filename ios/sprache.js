@@ -281,6 +281,56 @@ const EN = {
   '{x} auf {y} in {z} Sekunden': '{x} to {y} in {z} seconds',
   '{x} auf {y} in {z} Metern': '{x} to {y} in {z} meters',
   'Neuer Bestwert.': 'New best.',
+
+  // Geräte und Fahrzeugdaten
+  'Bremse': 'Brakes',
+  'Kurve': 'Cornering',
+  'Maxima zurücksetzen': 'Reset maximums',
+  'Fahrzeugdaten': 'Vehicle data',
+  'Fahrzeugdaten, Maximum': 'Vehicle data, maximum',
+  'Fahrzeugdaten auswählen': 'Choose vehicle data',
+  'Geräte': 'Devices',
+  'Gerät verbinden': 'Connect a device',
+  'Weiteres Gerät verbinden': 'Connect another device',
+  'Verbinden': 'Connect',
+  'Verbunden': 'Connected',
+  'Entfernen': 'Remove',
+  '{x} entfernen?': 'Remove {x}?',
+  'Du kannst es jederzeit wieder verbinden.': 'You can connect it again at any time.',
+  'Keine': 'None',
+  'RaceBox oder dragy machen die Zeiten genauer. Ein OBD-Adapter mit Bluetooth LE liest Werte wie Drehmoment und Ladedruck aus dem Auto.': 'RaceBox or dragy make times more precise. An OBD adapter with Bluetooth LE reads values such as torque and boost from the car.',
+  'Bluetooth ist aus': 'Bluetooth is off',
+  'Bluetooth ist in den iPhone-Einstellungen nicht erlaubt': 'Bluetooth is not allowed in the iPhone settings',
+  'Dieser Adapter wird nicht unterstützt': 'This adapter is not supported',
+  'Verbunden, wartet auf das Auto. Ist die Zündung an?': 'Connected, waiting for the car. Is the ignition on?',
+  'Verbunden, {x} Satelliten': 'Connected, {x} satellites',
+  'Verbunden, sucht noch Satelliten': 'Connected, still looking for satellites',
+  'Wird gesucht. Ist es eingeschaltet?': 'Looking for it. Is it switched on?',
+  'Bluetooth gibt es hier nicht, nur in der installierten App.': 'Bluetooth is not available here, only in the installed app.',
+  'Schalte Bluetooth ein, dann beginnt die Suche.': 'Turn on Bluetooth to start the search.',
+  'Erlaube Bluetooth in den iPhone-Einstellungen unter Nullhundert.': 'Allow Bluetooth in the iPhone settings under Nullhundert.',
+  '{x}, genaues GPS': '{x}, precise GPS',
+  'OBD-Adapter': 'OBD adapter',
+  'Mein OBD-Adapter fehlt': 'My OBD adapter is missing',
+  'Alle Geräte in der Nähe. Tippe deinen OBD-Adapter an.': 'All nearby devices. Tap your OBD adapter.',
+  'Suche läuft. Schalte das Gerät ein und halte es in die Nähe. Einen OBD-Adapter ins Auto stecken und die Zündung einschalten.': 'Searching. Turn on the device and keep it nearby. Plug an OBD adapter into the car and switch on the ignition.',
+  'Koppeln in den iPhone-Einstellungen ist nicht nötig. Andere Apps wie Car Scanner vorher schließen, das Gerät verbindet sich immer nur mit einer.': 'No pairing in the iPhone settings needed. Close other apps such as Car Scanner first, the device connects to only one at a time.',
+  'Bis zu {x} Werte. Je weniger, desto schneller kommen sie.': 'Up to {x} values. The fewer, the faster they arrive.',
+  'Hier stehen nur Werte, die dein Auto liefert.': 'Only values your car provides are listed.',
+  'Nicht jedes Auto liefert alles. Nach dem ersten Verbinden stehen hier nur noch die Werte deines Autos.': 'Not every car provides everything. After the first connection, only the values of your car are listed.',
+  'Drehzahl': 'Engine speed',
+  'Ladedruck': 'Boost',
+  'Gaspedal': 'Pedal',
+  'Drosselklappe': 'Throttle',
+  'Motorlast': 'Engine load',
+  'Tempo laut Auto': 'Speed from car',
+  'Luftmasse': 'Air mass',
+  'Zündwinkel': 'Ignition timing',
+  'Lambda (Soll)': 'Lambda (target)',
+  'Öltemperatur': 'Oil temperature',
+  'Kühlwasser': 'Coolant',
+  'Ansaugluft': 'Intake air',
+  'Bordspannung': 'Battery voltage',
 };
 
 const DAYS = { de: ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
@@ -299,6 +349,9 @@ export function t(text, values = {}) {
   if (found === undefined) console.warn('Übersetzung fehlt:', text);
   return (found ?? text).replace(/\{(\w)\}/g, (_, key) => (key === 'u' ? unitName() : values[key]));
 }
+
+/** Einheiten der Fahrzeugdaten. */
+export const unitText = (unit) => (unit === 'U/min' && language !== 'de' ? 'rpm' : unit);
 
 /** Zahl mit Komma oder Punkt. */
 export const decimal = (value, digits) => (language === 'de' ? value.toFixed(digits).replace('.', ',') : value.toFixed(digits));

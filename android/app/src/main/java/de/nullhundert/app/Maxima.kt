@@ -7,13 +7,19 @@ import kotlin.math.min
 import org.json.JSONObject
 
 /**
- * Höchstwerte je Profil für die Seite „Tempo“, gleich wie hoechstwerte.js in der iPhone-App. speed in km/h, der Rest in g.
- * Alles kommt vom GPS. Der Sensor würde auch zählen, wenn jemand das Handy bewegt.
+ * Höchstwerte je Profil für die Seite „Tempo“, gleich wie hoechstwerte.js in der iPhone-App. speed in km/h, der Rest in g, dazu Fahrzeugdaten.
+ * Alles außer obd kommt vom GPS. Der Sensor würde auch zählen, wenn jemand das Handy bewegt.
  */
-data class Maxima(val speed: Double = 0.0, val gas: Double = 0.0, val brake: Double = 0.0, val side: Double = 0.0) {
+data class Maxima(
+    val speed: Double = 0.0, val gas: Double = 0.0, val brake: Double = 0.0, val side: Double = 0.0, val obd: Map<ObdValue, Double> = emptyMap(),
+) {
 
     fun with(other: Maxima) =
-        Maxima(max(speed, other.speed), max(gas, other.gas), max(brake, other.brake), max(side, other.side))
+        Maxima(max(speed, other.speed), max(gas, other.gas), max(brake, other.brake), max(side, other.side), higher(other.obd))
+
+    fun withObd(values: Map<ObdValue, Double>) = copy(obd = higher(values))
+
+    private fun higher(values: Map<ObdValue, Double>) = obd + values.mapValues { (key, value) -> max(value, obd[key] ?: value) }
 
     /** Nimmt die Werte aus zwei aufeinanderfolgenden GPS-Meldungen auf. */
     fun with(before: Fix, fix: Fix): Maxima {
@@ -32,13 +38,19 @@ data class Maxima(val speed: Double = 0.0, val gas: Double = 0.0, val brake: Dou
     }
 
     fun toJson(): JSONObject = JSONObject().put("speed", speed).put("gas", gas).put("brake", brake).put("side", side)
+        .put("obd", if (obd.isEmpty()) null else JSONObject().also { for ((key, value) in obd) it.put(key.key, value) })
 
     companion object {
         private const val G = 9.81
         private const val MAX_SIGMA = 0.8 // m/s, ungenauere Werte zählen nicht
         private const val MAX_G = 2.5 // mehr schafft kein Straßenauto, dann war es ein Messfehler
 
-        fun parse(o: JSONObject) = Maxima(o.getDouble("speed"), o.getDouble("gas"), o.getDouble("brake"), o.getDouble("side"))
+        fun parse(o: JSONObject) = Maxima(o.getDouble("speed"), o.getDouble("gas"), o.getDouble("brake"), o.getDouble("side"), obdOf(o))
+
+        fun obdOf(o: JSONObject): Map<ObdValue, Double> {
+            val values = o.optJSONObject("obd") ?: return emptyMap()
+            return ObdValue.entries.filter { values.has(it.key) }.associateWith { values.getDouble(it.key) }
+        }
 
         fun of(runs: List<SavedRun>) = Peaks(runs).let { Maxima(it.speed, it.gas, it.brake) }
     }

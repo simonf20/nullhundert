@@ -168,6 +168,9 @@ class LiveTracker {
         )
     }
 
+    /** Zeit des letzten Sensorwerts. */
+    val time get() = last?.t ?: 0.0
+
     fun current(): Live {
         val fix = lastFix
         val gps = fix != null && (last?.t ?: fix.t) - fix.t < 4

@@ -232,7 +232,7 @@ object PowerEstimate {
      * Beim Beschleunigen zählt alles bis zum höchsten Tempo, beim Bremsen die ganze Aufzeichnung.
      */
     fun roadOf(recording: Recording, brakes: Boolean = false): Road {
-        val fixes = recording.fixes
+        val fixes = recording.fixes.whole()
         val peak = fixes.indices.maxByOrNull { fixes[it].speed }
         val drive = if (brakes) fixes else fixes.take(peak?.plus(1) ?: 0)
         val way = DoubleArray(drive.size)

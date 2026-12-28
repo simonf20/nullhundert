@@ -17,6 +17,10 @@ class Fix(
     val accuracy: Double? = null,
     /** Genauer Ort, bleibt auf dem Handy */
     val position: Place? = null,
+    /** Externes Gerät, null = GPS vom Handy */
+    val source: GpsKind? = null,
+    /** Zwischenwert eines externen Geräts, siehe DeviceClock */
+    val between: Boolean = false,
 )
 
 /** Luftdruck in hPa und Höhe in Metern gegenüber dem Start der Messung. */
@@ -78,17 +82,21 @@ class RunResult(
  *  - b: konstanter Fehler, zum Beispiel durch Steigung
  *  - d: Verzögerung der GPS-Werte
  *  - v: Anfangsgeschwindigkeit, nur bei Läufen aus der Fahrt
- * Bei langen Läufen ändert sich die Steigung unterwegs. Dann darf sich b alle BEND Sekunden etwas ändern.
+ * Bei langen Läufen ändert sich die Steigung unterwegs. Dann darf sich b in Abständen etwas ändern.
  */
 object RunAnalyzer {
 
     private val PRIOR = doubleArrayOf(1.0, 0.0, 0.1, 0.0)
     private val STANDING_SIGMA = doubleArrayOf(0.08, 0.12, 0.2, 0.001)
     private val ROLLING_SIGMA = doubleArrayOf(0.12, 0.5, 0.2, 1000.0)
-    private const val BEND = 10.0 // s
-    private const val LONG_RUN = 20 // s, kürzere Läufe kommen mit einem Wert für b aus
+    /** Alle wie viele Sekunden sich b ändern darf, und ab welcher Dauer. Externes GPS ist dicht genug für engere Abstände. */
+    private val BENDS_PHONE = 10.0 to 20.0
+    private val BENDS_EXTERNAL = 3.0 to 6.0
     private const val BEND_SIGMA = 0.15 // m/s², etwa 1,5 % Steigung
     private const val MIN_GPS_SIGMA = 0.2
+
+    /** Externe Geräte melden bis zu 25 Werte pro Sekunde. Nachbarwerte haben fast den gleichen Fehler, darum zählt jeder einzelne weniger. */
+    private const val EXTERNAL_FACTOR = 10
     private const val START_SIGMA = 0.03
     private const val CURVE_STEP = 0.1
     const val ONE_FOOT = 0.3048
@@ -112,7 +120,7 @@ object RunAnalyzer {
         val rise = used.filter { it.t <= used.first { f -> f.speed == top }.t }
         return analyze(
             used.first().t, rise.last().t, from + CURVE_LEAD, used, samples, splits.filter { !it.brakes }, rolling = true
-        ) { run -> forwardFromGps(run, rise) }
+        ) { run -> forwardFromGps(run, rise.whole()) }
     }
 
     /** Bremsung. high ist der Zeitpunkt, an dem das Tempo zu fallen beginnt. */
@@ -121,8 +129,10 @@ object RunAnalyzer {
         if (used.size < 4) return null
         return analyze(
             used.first().t, used.last().t, high - 1, used, samples, splits.filter { it.brakes }, rolling = true
-        ) { run -> forwardFromGps(run, used) }
+        ) { run -> forwardFromGps(run, used.whole()) }
     }
+
+    private val Fix.weightSigma get() = if (source != null) max(sigma, 0.03) * EXTERNAL_FACTOR else max(sigma, MIN_GPS_SIGMA)
 
     private fun analyze(
         start: Double,
@@ -144,8 +154,9 @@ object RunAnalyzer {
             integral[i] = integral[i - 1] + (accel[i] + accel[i - 1]) / 2 * (times[i] - times[i - 1])
         }
 
-        val bends = if (end - start <= LONG_RUN) emptyList() else {
-            generateSequence(BEND) { it + BEND }.takeWhile { it <= end - start - BEND / 2 }.toList()
+        val (gap, least) = if (used.any { it.source != null }) BENDS_EXTERNAL else BENDS_PHONE
+        val bends = if (end - start <= least) emptyList() else {
+            generateSequence(gap) { it + gap }.takeWhile { it <= end - start - gap / 2 }.toList()
         }
         val params = PRIOR.size + bends.size
         val prior = PRIOR + DoubleArray(bends.size)
@@ -168,7 +179,7 @@ object RunAnalyzer {
         val stop = if (used.last().speed < 0.8 && splits.any { it.brakes }) stopIndex(times, accel, integral) else null
         val rows = used.filter { it.t <= end }.map { fix ->
             val i = indexAt(times, fix.t - start)
-            Triple(rowAt(i, -slope(times, integral, i)), fix.speed, max(fix.sigma, MIN_GPS_SIGMA))
+            Triple(rowAt(i, -slope(times, integral, i)), fix.speed, fix.weightSigma)
         }.toMutableList()
         if (stop != null) rows += Triple(rowAt(stop), 0.0, 0.1)
         for ((row, speed, sigma) in rows) {

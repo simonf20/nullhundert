@@ -5,7 +5,7 @@
 //
 // Alle Unsicherheiten sind Standardabweichungen. Fehlt eine Angabe, gilt ein üblicher Wert mit größerer Unsicherheit.
 import { carOf, current } from './garage';
-import { CURVE_STEP } from './messung';
+import { CURVE_STEP, wholeSeconds } from './messung';
 import { t } from './sprache';
 
 const G = 9.81;
@@ -199,7 +199,8 @@ function combine(list) {
  * Was die Aufzeichnung über die Strecke verrät: Steigung, Luftdruck, Höhe, Fahrtrichtung und wie gut das GPS war.
  * Beim Beschleunigen zählt alles bis zum höchsten Tempo, beim Bremsen die ganze Aufzeichnung. Leere Werte sind null.
  */
-export function roadOf({ fixes, air }, brakes = false) {
+export function roadOf({ fixes: every, air }, brakes = false) {
+  const fixes = wholeSeconds(every);
   let peak = 0;
   fixes.forEach((f, i) => {
     if (f.speed > fixes[peak].speed) peak = i;

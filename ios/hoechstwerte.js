@@ -1,5 +1,5 @@
 // Höchstwerte je Profil für die Seite „Tempo“, gleich wie Maxima.kt in der Android-App.
-// max = { speed in km/h, gas, brake, side in g }. Alles kommt vom GPS. Der Sensor würde auch zählen, wenn jemand das Handy bewegt.
+// max = { speed in km/h, gas, brake, side in g, obd: { rpm, … } }. Alles außer obd kommt vom GPS. Der Sensor würde auch zählen, wenn jemand das Handy bewegt.
 const G = 9.81;
 const MAX_SIGMA = 0.8; // m/s, ungenauere Werte zählen nicht
 const MAX_G = 2.5; // mehr schafft kein Straßenauto, dann war es ein Messfehler
@@ -26,5 +26,11 @@ export function raise(max, before, fix) {
 export function merge(max, other) {
   const next = {};
   for (const key of Object.keys(NO_MAX)) next[key] = Math.max(max[key], other[key] ?? 0);
-  return Object.keys(next).some((key) => next[key] > max[key]) ? next : max;
+  return Object.keys(next).some((key) => next[key] > max[key]) ? { ...max, ...next } : max;
+}
+
+/** Nimmt Fahrzeugdaten auf, etwa { rpm: 3000 }. */
+export function raiseObd(max, values) {
+  const higher = Object.entries(values).filter(([key, v]) => !(max.obd?.[key] >= v));
+  return higher.length ? { ...max, obd: { ...max.obd, ...Object.fromEntries(higher) } } : max;
 }

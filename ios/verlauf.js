@@ -1,10 +1,11 @@
 // Alles, was sich zu einem Lauf über die Zeit zeigen lässt: Tempo, G-Kraft, Höhe, Strecke und Ort.
-import { CURVE_STEP } from './messung';
+import { CURVE_STEP, wholeSeconds } from './messung';
 
 const G = 9.81;
 
 /** Höhe und Weg eines Laufs, Zeiten ab dem Anfang der Kurve. Jeweils ein Wert pro Sekunde, leer ohne Daten. */
-export function pathOf({ fixes, air }, begin, count) {
+export function pathOf({ fixes: every, air }, begin, count) {
+  const fixes = wholeSeconds(every);
   const end = (count - 1) * CURVE_STEP;
   const inside = (list) => {
     const rel = list.map(([t, ...rest]) => [Math.round((t - begin) * 100) / 100, ...rest]);
@@ -31,7 +32,7 @@ function interpolate(points, t) {
  * Werte im Raster der Kurve: speed in km/h, g, height und way in m. zero ist die Stelle, an der der Abschnitt beginnt,
  * dort sind Höhe und Strecke 0. height ist null ohne Höhendaten.
  */
-export function channels({ curve, heights }, zero = 0) {
+export function channels({ curve, heights, obd }, zero = 0) {
   const last = curve.length - 1;
   const g = curve.map((_, i) => {
     const a = Math.max(0, i - 3);
@@ -44,6 +45,8 @@ export function channels({ curve, heights }, zero = 0) {
   const level = heights && interpolate(heights, from * CURVE_STEP);
   return {
     speed: curve, g, way: way.map((w) => w - way[from]),
+    // Fahrzeugdaten kommen mehrmals pro Sekunde und werden aufs Raster der Kurve gebracht
+    obd: Object.fromEntries(Object.entries(obd ?? {}).map(([key, list]) => [key, curve.map((_, i) => interpolate(list, i * CURVE_STEP))])),
     height: heights ? curve.map((_, i) => interpolate(heights, i * CURVE_STEP) - level) : null,
   };
 }

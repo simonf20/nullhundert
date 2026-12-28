@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -50,6 +52,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.util.Locale
 import kotlin.math.abs
@@ -68,22 +71,33 @@ private const val TOP = 10f
 private const val BOTTOM = 24f
 private const val LONG = 120 // s, ab hier stehen Minuten an der Achse
 
-/** Größen, die sich über die Zeit zeigen lassen. low bis high ist auf der Achse immer zu sehen. */
-private enum class Kind(
-    @param:StringRes val title: Int, val digits: Int, val light: Color, val dark: Color, val low: Double, val high: Double
+/** Eine Größe, die sich über die Zeit zeigen lässt. low bis high ist auf der Achse immer zu sehen. */
+private class Kind(
+    val key: String, @param:StringRes val title: Int, val unit: String, val digits: Int, val light: Color, val dark: Color,
+    val low: Double, val high: Double, val values: List<Double>
 ) {
-    SPEED(R.string.speed, 0, Color(0xFF0060DF), Color(0xFFAFC6FF), 0.0, 50.0),
-    G(R.string.g_force, 2, Color(0xFFB35A00), Color(0xFFFF9F0A), 0.0, 0.5),
-    HEIGHT(R.string.height, 1, Color(0xFF1B7A35), Color(0xFF7BDB8E), -2.0, 2.0),
-    WAY(R.string.way, 0, Color(0xFF7A3FC2), Color(0xFFD3B4FF), 0.0, 20.0);
+    val basic get() = key in BASIC
 
-    val unit get() = if (this == SPEED) Units.name else if (this == G) "g" else "m"
+    companion object {
+        const val SPEED = "speed"
+        const val G = "g"
+        val BASIC = listOf(SPEED, G, "height", "way")
 
-    fun values(data: Channels) = when (this) {
-        SPEED -> data.speed.map { Units.toUnit(it) }
-        G -> data.g
-        HEIGHT -> data.height
-        WAY -> data.way
+        /** Farben der Fahrzeugdaten, der Reihe nach */
+        private val OBD = listOf(
+            0xFFC4281C to 0xFFFF9A91, 0xFF00707A to 0xFF4FD5E0, 0xFFA3195B to 0xFFFF7DB4, 0xFF5B5F00 to 0xFFD3D84A,
+            0xFF3D4F9E to 0xFFA9B6FF, 0xFF6B4A2B to 0xFFD9AE84
+        )
+
+        fun all(data: Channels): List<Kind> = listOfNotNull(
+            Kind(SPEED, R.string.speed, Units.name, 0, Color(0xFF0060DF), Color(0xFFAFC6FF), 0.0, 50.0, data.speed.map { Units.toUnit(it) }),
+            Kind(G, R.string.g_force, "g", 2, Color(0xFFB35A00), Color(0xFFFF9F0A), 0.0, 0.5, data.g),
+            data.height?.let { Kind("height", R.string.height, "m", 1, Color(0xFF1B7A35), Color(0xFF7BDB8E), -2.0, 2.0, it) },
+            Kind("way", R.string.way, "m", 0, Color(0xFF7A3FC2), Color(0xFFD3B4FF), 0.0, 20.0, data.way)
+        ) + data.obd.entries.mapIndexed { i, (key, values) ->
+            val (light, dark) = OBD[i % OBD.size]
+            Kind(key.key, key.title, key.unit, key.digits, Color(light), Color(dark), key.low, key.high, values)
+        }
     }
 }
 
@@ -144,11 +158,9 @@ fun Charts(data: Channels, zero: Float = 0f, start: Float = 0f, ghost: List<Offs
     val scope = rememberCoroutineScope()
     var handle by remember(data) { mutableFloatStateOf(start.coerceIn(0f, count - 1f)) }
     val marker = handle.roundToInt().coerceIn(0, count - 1)
-    var mixed by rememberSaveable { mutableStateOf(listOf(Kind.SPEED.name, Kind.G.name)) }
+    var mixed by rememberSaveable { mutableStateOf(listOf(Kind.SPEED, Kind.G)) }
     val series = remember(data, dark, ghost, Units.mph) {
-        Kind.entries.mapNotNull { kind ->
-            kind.values(data)?.let { kind to Series(it, if (dark) kind.dark else kind.light, kind, if (kind == Kind.SPEED) ghost else emptyList()) }
-        }
+        Kind.all(data).map { it to Series(it.values, if (dark) it.dark else it.light, it, if (it.key == Kind.SPEED) ghost else emptyList()) }
     }
     val pager = rememberPagerState { series.size + 1 }
     val long = (count - 1) * data.step > LONG
@@ -158,11 +170,14 @@ fun Charts(data: Channels, zero: Float = 0f, start: Float = 0f, ghost: List<Offs
     Column(Modifier.padding(top = 14.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Cell(stringResource(R.string.time), time, if (long) "" else "s", colors.onSurfaceVariant, Modifier.weight(0.85f))
-            for ((kind, one) in series) {
-                Cell(
-                    stringResource(kind.title), signed(one.values[marker], kind.digits), kind.unit, one.color,
-                    Modifier.weight(if (kind == Kind.SPEED) 1.35f else 1f)
-                )
+            for ((kind, one) in series.filter { it.first.basic }) ValueCell(kind, one, marker)
+        }
+        val extras = series.filter { !it.first.basic }
+        val wide = if (extras.size == 4) 4 else 3
+        for (row in extras.chunked(wide)) {
+            Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for ((kind, one) in row) ValueCell(kind, one, marker)
+                if (row.size < wide && extras.size > wide) Spacer(Modifier.weight((wide - row.size).toFloat()))
             }
         }
         Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -184,7 +199,7 @@ fun Charts(data: Channels, zero: Float = 0f, start: Float = 0f, ghost: List<Offs
         }
         HorizontalPager(pager) { page ->
             val shown = series.getOrNull(page)?.let { listOf(it.second) }
-                ?: series.filter { it.first.name in mixed }.map { Series(it.second.values, it.second.color, it.first) }
+                ?: series.filter { it.first.key in mixed }.map { Series(it.second.values, it.second.color, it.first) }
             val palette = cardPalette()
             Canvas(Modifier.fillMaxWidth().height(210.dp)) { plot(shown, zero, data.step, marker, palette) }
         }
@@ -198,25 +213,37 @@ fun Charts(data: Channels, zero: Float = 0f, start: Float = 0f, ghost: List<Offs
             valueRange = 0f..count - 1f
         )
         if (pager.currentPage == series.size) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for ((kind, one) in series) {
-                    val on = kind.name in mixed
-                    Box(
-                        Modifier.weight(1f).height(44.dp).clip(CircleShape).background(colors.surfaceContainer)
-                            .border(2.dp, if (on) one.color else Color.Transparent, CircleShape)
-                            .toggleable(on, role = Role.Checkbox) { mixed = if (it) mixed + kind.name else (mixed - kind.name).ifEmpty { mixed } },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            stringResource(kind.title), color = if (on) one.color else colors.onSurfaceVariant, maxLines = 1,
-                            style = MaterialTheme.typography.labelLarge
-                        )
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (row in series.chunked(4)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        for ((kind, one) in row) {
+                            val on = kind.key in mixed
+                            Box(
+                                Modifier.weight(1f).height(44.dp).clip(CircleShape).background(colors.surfaceContainer)
+                                    .border(2.dp, if (on) one.color else Color.Transparent, CircleShape)
+                                    .toggleable(on, role = Role.Checkbox) { mixed = if (it) mixed + kind.key else (mixed - kind.key).ifEmpty { mixed } }
+                                    .padding(horizontal = 8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    stringResource(kind.title), color = if (on) one.color else colors.onSurfaceVariant, maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge
+                                )
+                            }
+                        }
+                        if (row.size < 4 && series.size > 4) Spacer(Modifier.weight((4 - row.size).toFloat()))
                     }
                 }
             }
         }
     }
 }
+
+@Composable
+private fun RowScope.ValueCell(kind: Kind, one: Series, marker: Int) = Cell(
+    stringResource(kind.title), signed(one.values[marker], kind.digits), kind.unit, one.color,
+    Modifier.weight(if (kind.key == Kind.SPEED || kind.key == ObdValue.RPM.key) 1.35f else 1f)
+)
 
 @Composable
 private fun Cell(label: String, value: String, unit: String, color: Color, modifier: Modifier) = Column(modifier) {

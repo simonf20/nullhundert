@@ -152,6 +152,7 @@ export class Measurer {
   onFix(fix) {
     if (this.phase === 'OFF') return;
     this.fixes.push(fix);
+    if (fix.between) return; // Zwischenwerte externer Geräte zählen nur bei der Auswertung
     if (this.phase === 'RUNNING') {
       this.fall.add(fix);
       this.checkEnd(fix);
@@ -293,15 +294,19 @@ function someSplit(result, test) {
  * Der Sensor liefert den genauen zeitlichen Verlauf, das GPS die richtige Höhe. Ausgeglichen werden:
  * k: Maßstab, etwa durch Neigung, b: konstanter Fehler, etwa Steigung,
  * d: Verzögerung der GPS-Werte, v: Anfangsgeschwindigkeit (nur aus der Fahrt)
- * Bei langen Läufen ändert sich die Steigung unterwegs. Dann darf sich b alle BEND Sekunden etwas ändern.
+ * Bei langen Läufen ändert sich die Steigung unterwegs. Dann darf sich b in Abständen etwas ändern.
  */
 const PRIOR = [1, 0, 0.1, 0];
 const STANDING_SIGMA = [0.08, 0.12, 0.2, 0.001];
 const ROLLING_SIGMA = [0.12, 0.5, 0.2, 1000];
-const BEND = 10; // s
-const LONG_RUN = 20; // s, kürzere Läufe kommen mit einem Wert für b aus
+// Alle wie viele Sekunden sich b ändern darf, und ab welcher Dauer. Externes GPS ist dicht genug für engere Abstände.
+const BENDS = { phone: [10, 20], external: [3, 6] };
 const BEND_SIGMA = 0.15; // m/s², etwa 1,5 % Steigung
 const MIN_GPS_SIGMA = 0.2;
+// Externe Geräte melden bis zu 25 Werte pro Sekunde. Nachbarwerte haben fast den gleichen Fehler, darum zählt jeder einzelne weniger.
+const EXTERNAL_FACTOR = 10;
+const sigmaOf = (fix) => (fix.external ? Math.max(fix.sigma, 0.03) * EXTERNAL_FACTOR : Math.max(fix.sigma, MIN_GPS_SIGMA));
+export const wholeSeconds = (fixes) => fixes.filter((f) => !f.between);
 const START_SIGMA = 0.03;
 export const CURVE_STEP = 0.1;
 export const ONE_FOOT = 0.3048; // Meter
@@ -322,7 +327,7 @@ export function rolling(from, samples, fixes, splits) {
   const top = used.reduce((a, b) => (b.speed > a.speed ? b : a));
   const rise = used.filter((f) => f.t <= top.t);
   return solve(used[0].t, top.t, from + CURVE_LEAD, used, samples, splits.filter((s) => !s.brakes), true,
-    (run) => forwardFromGps(run, rise));
+    (run) => forwardFromGps(run, wholeSeconds(rise)));
 }
 
 /** Bremsung. high ist der Zeitpunkt, an dem das Tempo zu fallen beginnt. */
@@ -330,7 +335,7 @@ export function braking(from, high, samples, fixes, splits) {
   const used = fixes.filter((f) => f.t >= from);
   if (used.length < 4) return null;
   return solve(used[0].t, used[used.length - 1].t, high - 1, used, samples, splits.filter((s) => s.brakes), true,
-    (run) => forwardFromGps(run, used));
+    (run) => forwardFromGps(run, wholeSeconds(used)));
 }
 
 function solve(start, end, curveFrom, used, samples, splits, isRolling, accelerationOf) {
@@ -345,7 +350,8 @@ function solve(start, end, curveFrom, used, samples, splits, isRolling, accelera
   }
 
   const bends = [];
-  for (let t = BEND; end - start > LONG_RUN && t <= end - start - BEND / 2; t += BEND) bends.push(t);
+  const [gapTime, least] = used.some((f) => f.external) ? BENDS.external : BENDS.phone;
+  for (let t = gapTime; end - start > least && t <= end - start - gapTime / 2; t += gapTime) bends.push(t);
   const PARAMS = [...PRIOR, ...bends].map((_, i) => i);
   const prior = [...PRIOR, ...bends.map(() => 0)];
   const priorSigma = [...(isRolling ? ROLLING_SIGMA : STANDING_SIGMA), ...bends.map(() => BEND_SIGMA)];
@@ -360,7 +366,7 @@ function solve(start, end, curveFrom, used, samples, splits, isRolling, accelera
     ? stopIndex(times, accel, integral) : null;
   const rows = used.filter((f) => f.t <= end).map((f) => {
     const i = indexAt(times, f.t - start);
-    return { row: rowAt(i, -slope(times, integral, i)), speed: f.speed, sigma: Math.max(f.sigma, MIN_GPS_SIGMA) };
+    return { row: rowAt(i, -slope(times, integral, i)), speed: f.speed, sigma: sigmaOf(f) };
   });
   if (stop !== null) rows.push({ row: rowAt(stop), speed: 0, sigma: 0.1 });
   for (const { row, speed, sigma } of rows) {

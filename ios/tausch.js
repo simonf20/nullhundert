@@ -2,7 +2,9 @@
 // CSV: Messwerte, dazu in einer Kommentarzeile alles, was die App zum Wiederherstellen braucht (JSON nach MARK_RUN oder MARK_DRIVE).
 // GPX: der Weg mit Höhe, Zeit und Tempo für Karten-Apps. Fremde GPX-Dateien lassen sich als Fahrt einlesen.
 import { DriveRecorder } from './fahrt';
+import { GPS_KINDS } from './geraete';
 import { CURVE_STEP } from './messung';
+import { VALUES } from './obd';
 
 const MARK_RUN = '# nullhundert-run: ';
 const MARK_DRIVE = '# nullhundert-drive: ';
@@ -20,7 +22,7 @@ export const runLine = (run) => line(MARK_RUN, { ...run, car: plainCar(run.car),
 export function driveCsv(drive, points) {
   return [
     line(MARK_DRIVE, { ...drive, car: plainCar(drive.car) }),
-    't_s,lat,lon,speed_kmh,height_m,accel_g', ...points.map((p) => p.map((v) => v ?? '').join(',')), '',
+    ['t_s,lat,lon,speed_kmh,height_m,accel_g', ...(drive.obd ?? [])].join(','), ...points.map((p) => p.map((v) => v ?? '').join(',')), '',
   ].join('\n');
 }
 
@@ -120,13 +122,18 @@ function readRun(o) {
   }
   if (o.heights) run.heights = list(o.heights, MAX_CURVE).map(([t, h]) => [num(t), num(h, -10000, 10000)]);
   if (o.track) run.track = list(o.track, MAX_CURVE).map(([t, lat, lon]) => [num(t), num(lat, -90, 90), num(lon, -180, 180)]);
+  if (o.gps in GPS_KINDS) run.gps = o.gps;
+  const obd = Object.entries(o.obd ?? {}).filter(([key]) => VALUES[key]);
+  if (obd.length) run.obd = Object.fromEntries(obd.map(([key, rows]) => [key, list(rows, 20000).map(([t, v]) => [num(t), num(v, -1e5, 1e5)])]));
   return run;
 }
 
 function readDrive(o, rows) {
+  const keys = Array.isArray(o.obd) ? o.obd.slice(0, 20) : [];
+  if (!keys.every((k) => VALUES[k])) fail();
   const points = rows.map((row) => {
     const p = row.split(',').map((v) => (v.trim() === '' ? null : Number(v)));
-    return [num(p[0], 0, 1e7), num(p[1], -90, 90), num(p[2], -180, 180), num(p[3], 0, 1000), opt(p[4], -10000, 10000), opt(p[5], -10, 10) ?? 0];
+    return [num(p[0], 0, 1e7), num(p[1], -90, 90), num(p[2], -180, 180), num(p[3], 0, 1000), opt(p[4], -10000, 10000), opt(p[5], -10, 10) ?? 0, ...keys.map((_, i) => opt(p[6 + i], -1e5, 1e5) ?? 0)];
   });
   if (points.length < 2 || points.length > MAX_POINTS) fail();
   const drive = {
@@ -135,6 +142,10 @@ function readDrive(o, rows) {
     max: { speed: num(o.max.speed, 0, 1000), gas: num(o.max.gas, 0, 10), brake: num(o.max.brake, 0, 10), side: num(o.max.side, 0, 10) },
   };
   if (typeof o.guest === 'number') drive.guest = o.guest;
+  if (keys.length) {
+    drive.obd = keys;
+    drive.max.obd = Object.fromEntries(Object.entries(o.max.obd ?? {}).filter(([key]) => VALUES[key]).map(([key, v]) => [key, num(v, -1e5, 1e5)]));
+  }
   return { drive, points };
 }
 

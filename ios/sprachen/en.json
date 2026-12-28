@@ -3,5 +3,6 @@
   "NSMotionUsageDescription": "Nullhundert uses the motion sensor and barometer to measure your acceleration and the slope of the road.",
   "NSMicrophoneUsageDescription": "Nullhundert does not use the microphone.",
   "NSPhotoLibraryUsageDescription": "Nullhundert only uses the photo you choose as a profile picture.",
-  "NSCameraUsageDescription": "Nullhundert does not use the camera."
+  "NSCameraUsageDescription": "Nullhundert does not use the camera.",
+  "NSBluetoothAlwaysUsageDescription": "Nullhundert connects to GPS devices and OBD adapters that you choose."
 }

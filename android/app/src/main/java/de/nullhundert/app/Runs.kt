@@ -25,7 +25,17 @@ data class RunInfo(
     val demo: Boolean = false,
     val heights: List<HeightPoint> = emptyList(),
     val track: List<TrackPoint> = emptyList(),
+    /** Externes GPS, null = Handy */
+    val gps: GpsKind? = null,
+    val obd: Map<ObdValue, List<ObdPoint>> = emptyMap(),
 ) {
+    /** Höchste Fahrzeugdaten des Laufs. */
+    val obdPeaks get() = obd.mapValues { (_, points) -> points.maxOf { it.value } }
+
+    fun obdJson(): JSONObject? = if (obd.isEmpty()) null else JSONObject().also {
+        for ((key, points) in obd) it.put(key.key, jsonRows(points.map { p -> listOf(p.t, p.value) }))
+    }
+
     fun toJson(): JSONObject = JSONObject().put("car", car?.toJson()).put("guest", guest).put("demo", demo)
         .put("load", load?.toJson()).put("weather", weather?.toJson())
         .put("road", road?.run {
@@ -34,7 +44,7 @@ data class RunInfo(
                 .put("accuracy", accuracy).put("gap", gap)
         })
         .put("heights", jsonRows(heights.map { listOf(it.t, it.height) }))
-        .put("track", jsonRows(track.map { listOf(it.t, it.lat, it.lon) }))
+        .put("track", jsonRows(track.map { listOf(it.t, it.lat, it.lon) })).put("gps", gps?.key).put("obd", obdJson())
 
     companion object {
         fun parse(o: JSONObject) = RunInfo(
@@ -50,7 +60,11 @@ data class RunInfo(
             o.optJSONObject("load")?.let(Load::parse), o.optJSONObject("weather")?.let(Weather::parse),
             o.optBoolean("demo"),
             o.optJSONArray("heights")?.rows().orEmpty().map { HeightPoint(it.getDouble(0), it.getDouble(1)) },
-            o.optJSONArray("track")?.rows().orEmpty().map { TrackPoint(it.getDouble(0), it.getDouble(1), it.getDouble(2)) }
+            o.optJSONArray("track")?.rows().orEmpty().map { TrackPoint(it.getDouble(0), it.getDouble(1), it.getDouble(2)) },
+            GpsKind.byKey(o.text("gps")),
+            o.optJSONObject("obd")?.let { obd ->
+                ObdValue.entries.filter { obd.has(it.key) }.associateWith { key -> obd.getJSONArray(key.key).rows().map { ObdPoint(it.getDouble(0), it.getDouble(1)) } }
+            }.orEmpty()
         )
     }
 }
@@ -330,6 +344,14 @@ object Runs {
             notifyListeners()
         }
 
+    /** Externes GPS, das gerade misst, null = Handy. */
+    var gpsSource: GpsKind? = null
+        set(value) {
+            if (value == field) return
+            field = value
+            notifyListeners()
+        }
+
     /** So zählt ein Lauf nicht. */
     val poorGps: Boolean get() = (accuracy ?: 0) > SavedRun.MAX_ACCURACY
 
@@ -340,6 +362,64 @@ object Runs {
     var carLive: Boolean
         get() = prefs.getBoolean("carLive", false)
         set(value) = prefs.edit().putBoolean("carLive", value).apply()
+
+    // --- Geräte und Fahrzeugdaten ---
+
+    /** Gemerktes GPS-Gerät und gemerkter OBD-Adapter. */
+    var gps: Device? = null
+        private set
+    var obd: Device? = null
+        private set
+
+    /** Laufende Fahrzeugdaten. */
+    val log = ObdLog()
+
+    /** Gewünschte Fahrzeugdaten in der Reihenfolge der Auswahl. */
+    var obdValues: List<ObdValue>
+        get() = prefs.getString("obdValues", null)?.split(",")?.mapNotNull(ObdValue::of) ?: ObdValue.DEFAULTS
+        set(value) {
+            prefs.edit().putString("obdValues", value.joinToString(",") { it.key }).apply()
+            notifyListeners()
+        }
+
+    /** Was gerade zu sehen ist. Die Demo zeigt die Werte auch ohne Adapter. */
+    fun shownValues(isDemo: Boolean = demo): List<ObdValue> {
+        if (isDemo) return obdValues
+        val offers = (obd ?: return emptyList()).offers
+        return obdValues.filter { offers == null || it in offers }
+    }
+
+    fun obdView() = log.view(shownValues(), (live?.time ?: viewer?.time) ?: 0.0)
+
+    /** Misst nur für die Seite „Live“, ohne Messung. */
+    var viewer: LiveTracker? = null
+
+    /** Merkt sich ein Gerät, je Platz eines. */
+    fun saveDevice(device: Device) {
+        if (device.kind != null) gps = device else obd = device
+        storeDevices()
+    }
+
+    fun removeDevice(device: Device) {
+        if (device.address == gps?.address) gps = null
+        if (device.address == obd?.address) obd = null
+        storeDevices()
+    }
+
+    /** Ab jetzt stehen nur noch Werte zur Wahl, die das Auto kennt. */
+    fun saveOffers(offers: List<ObdValue>) {
+        val now = obd ?: return
+        if (now.offers == offers) return
+        obd = now.copy(offers = offers)
+        storeDevices()
+    }
+
+    private fun storeDevices() {
+        prefs.edit().putString("gpsDevice", gps?.toJson()?.toString()).putString("obdDevice", obd?.toJson()?.toString()).apply()
+        Radio.update()
+    }
+
+    fun devicesChanged() = notifyListeners()
 
     var stopOnDisconnect: Boolean
         get() = prefs.getBoolean("stopOnDisconnect", true)
@@ -413,10 +493,14 @@ object Runs {
     fun watchMaxima(fix: Fix) {
         val before = lastFix
         lastFix = fix
-        if (before != null) saveHighest(highest.with(before, fix))
+        // Fahrzeugdaten kommen viel öfter, einmal pro GPS-Wert reicht zum Speichern
+        saveHighest((if (before != null) highest.with(before, fix) else highest).withObd(log.max))
     }
 
-    fun resetHighest() = saveHighest(Maxima())
+    fun resetHighest() {
+        log.resetPeaks()
+        saveHighest(Maxima())
+    }
 
     private fun saveHighest(value: Maxima) {
         if (demo) {
@@ -563,6 +647,8 @@ object Runs {
             lastLoad = prefs.getString("load", null)?.let { Load.parse(JSONObject(it)) }
             val highs = JSONObject(prefs.getString("maxima", null) ?: "{}")
             maxima = highs.keys().asSequence().associateWith { Maxima.parse(highs.getJSONObject(it)) }
+            gps = prefs.getString("gpsDevice", null)?.let { Device.parse(JSONObject(it)) }
+            obd = prefs.getString("obdDevice", null)?.let { Device.parse(JSONObject(it)) }
         } catch (e: JSONException) {
             Log.w("Nullhundert", "Garage unlesbar", e)
         }
@@ -597,7 +683,8 @@ object Runs {
         val count = result.curve.size
         val info = RunInfo(
             car, guest, PowerEstimate.roadOf(recording, result.timings.keys.any { it.brakes }), freshLoad, demo = demo,
-            heights = Track.heightsOf(recording, result.begin, count), track = Track.trackOf(recording, result.begin, count)
+            heights = Track.heightsOf(recording, result.begin, count), track = Track.trackOf(recording, result.begin, count),
+            gps = recording.fixes.lastOrNull()?.source, obd = log.during(result.begin, (count - 1) * 0.1)
         )
         val run = SavedRun(now, result, info)
         writeRaw(run, recording)
