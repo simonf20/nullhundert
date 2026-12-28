@@ -109,21 +109,14 @@ try:
         n=[y for y in nodes() if y[1].startswith(x)]
         if n: b=n[0][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(1.5)
         else: print('FEHLT',x)
-    pic('10'); zahnrad(); pic('11'); tap('Kacheln',scroll=9); pic('12'); back(); 
-    for _ in range(2): runter()
-    pic('13'); hoch(); back(); pic('14')
-    demo('Aus dem Stand',27,shots=[(9,'15')]); pic('16')
-    tap('Analyse',last=True); time.sleep(2); pic('17')
-    tap('Läufe',last=True); time.sleep(1); hoch(); pic('18')
-    n=[x for x in nodes() if '–' in x[0] and 'km/h' in x[0] and x[2][1]>900]; print([x[0] for x in n][:8])
-    b=n[0][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(2); pic('19')
-    n=[x for x in nodes() if x[1]=='Zeitpunkt' or 'SeekBar' in x[3]]; print(n[:2]); y=(n[0][2][1]+n[0][2][3])//2
-    tap('Differenz ab hier',scroll=0); n=[x for x in nodes() if x[1]=='Zeitpunkt' or 'SeekBar' in x[3]]; y=(n[0][2][1]+n[0][2][3])//2
-    S(f'input swipe 700 {y} 400 {y-300} 900'); time.sleep(1); pic('20_regler')
-    for k in range(5): S('input swipe 200 1100 200 300 500'); time.sleep(1.2); pic(f'20_{k}')
-    if [x for x in nodes() if x[0]=='Start']: tap('Start',scroll=0); time.sleep(1); pic('21'); back()
-    else: hoch(); tap('Start',scroll=8); time.sleep(1); pic('21'); back()
-    zurueck=[x for x in nodes() if x[1]=='Zurück']; tap('Zurück',desc=True,scroll=0)
-    tap('Live',last=True); time.sleep(2); pic('22'); zahnrad(); tap('OBD-Adapter',scroll=9); pic('23'); back(); pic('24'); back(); pic('25')
+    S('input swipe 540 1900 540 300 200'); zahnrad(); [S('input swipe 540 1900 540 1000 400') for _ in range(3)]; tap('Tempo und G-Kr',scroll=0) if False else None; tap('Zeiten ansagen',scroll=6); time.sleep(1); pic('10'); back()
+    demo('Aus dem Stand',45,shots=[(9,'11')]); pic('12')
+    demo('Kurvige Strecke',26); pic('13')
+    names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); print(len(names)); last=None; k=0
+    for x in names:
+        t=S(f'run-as {A} cat files/{x}.txt'); print(x,repr(t))
+        if t!=last and k<60:
+            open(f'test/out/{x}.png','wb').write(sp.run(['adb','exec-out','run-as',A,'cat',f'files/{x}.png'],capture_output=True).stdout); open(f'test/out/{x}.txt','w').write(t); k+=1
+        last=t
 except Exception: traceback.print_exc(); pic('99_fehler'); print([x[:2] for x in nodes()][:40])
 print(S('logcat -d -s Nullhundert:* AndroidRuntime:E')[-3000:])
