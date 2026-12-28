@@ -12,8 +12,8 @@ Nur dort testen, wo es erlaubt und die Strecke frei ist.
 
 ## Versionen
 
-- **1.9**.x: Die ersten beiden Zahlen sind auf beiden Plattformen gleich und stehen für den Funktionsstand.
-- 1.9.**x**: Fehlerbehebungen, darf je Plattform abweichen.
+- **1.10**.x: Die ersten beiden Zahlen sind auf beiden Plattformen gleich und stehen für den Funktionsstand.
+- 1.10.**x**: Fehlerbehebungen, darf je Plattform abweichen.
 - Build-Nummern laufen getrennt: `versionCode` bei Android, automatisch durch Expo beim iPhone.
 - Jede Änderung kommt in `CHANGELOG.md`.
 
