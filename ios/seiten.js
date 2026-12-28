@@ -28,7 +28,7 @@ import { ConfigSettings } from './konfiguration';
 import { CURVE_STEP, makeSplit } from './messung';
 import { choose } from './rahmen';
 import { LANGUAGES, decimal, t as text } from './sprache';
-import { channels, densityAltitude, placeAt } from './verlauf';
+import { densityAltitude, placeAt } from './verlauf';
 
 const MIN_SPAN = 10; // in der gewählten Einheit
 const MAX_SPEED = 350; // km/h
@@ -107,34 +107,26 @@ function Quality({ run, cfg }) {
   const reason = problem(run);
   if (reason === undefined) return null;
   const { accuracy, grade, gradeSigma, altitude } = run.road;
-  const [from, to] = headlineSpan(run, cfg);
-  const { way } = channels(run, from);
-  const meters = way[Math.min(way.length - 1, Math.round(to))];
   const thin = densityAltitude(run);
   const level = levelTime(run, cfg);
-  const row = (label, value, color) => (
-    <View style={[s.row, color ? null : s.divider]}>
-      <Text style={[s.text, { flex: 1 }]}>{label}</Text>
+  const row = (label, value, { color, note } = {}) => (
+    <View style={[s.row, color ? null : s.divider, note && { minHeight: 60, paddingVertical: 8 }]}>
+      <View style={{ flex: 1 }}>
+        <Text style={s.text}>{label}</Text>
+        {note && <Text style={[s.soft, { fontSize: 14 }]}>{note}</Text>}
+      </View>
       <Text style={[s.text, tabular, color && { color, fontWeight: '600' }]}>{value}</Text>
     </View>
   );
+  const height = (m) => `${m < -0.5 ? '−' : ''}${Math.abs(Math.round(m))} m`;
+  const thinText = thin !== null && height(Math.round(thin / 10) * 10);
   return (
     <View style={s.list}>
-      {row(text('Wertung'), reason ? text('Ungültig') : text('Gültig'), reason ? C.bad : C.good)}
+      {row(text('Wertung'), reason ? text('Ungültig') : text('Gültig'), { color: reason ? C.bad : C.good })}
       {row(GPS_KINDS[run.gps]?.label ?? 'GPS', `±${run.gps ? decimal(accuracy, 1) : Math.round(accuracy)} m`)}
       {row(text('Steigung'), grade === null ? text('unbekannt') : `${grade < 0 ? '−' : '+'}${decimal(Math.abs(grade) * 100, 1)} % ±${decimal(gradeSigma * 100, 1)}`)}
-      {level && (
-        <View style={[s.row, s.divider, { minHeight: 60, paddingVertical: 8 }]}>
-          <View style={{ flex: 1 }}>
-            <Text style={s.text}>{text('Korrigierte Zeit')}</Text>
-            <Text style={[s.soft, { fontSize: 14 }]}>{text('(auf 0 % Steigung umgerechnet)')}</Text>
-          </View>
-          <Text style={[s.text, tabular]}>{sec(level.seconds)} s ±{sec(level.sigma)}</Text>
-        </View>
-      )}
-      {row(text('Strecke für {x}', { x: headline(run, cfg).label }), `${Math.round(meters)} m`)}
-      {altitude !== null && row(text('Höhe über dem Meer'), `${Math.round(altitude)} m`)}
-      {thin !== null && row(text('Dichtehöhe'), `${Math.round(thin / 10) * 10} m`)}
+      {level && row(text('Korrigierte Zeit'), `${sec(level.seconds)} s ±${sec(level.sigma)}`, { note: text('(auf 0 % Steigung umgerechnet)') })}
+      {altitude !== null && row(text('Höhe über dem Meer'), height(altitude), { note: thinText && text('(Luft so dicht wie auf {x})', { x: thinText }) })}
     </View>
   );
 }
@@ -174,17 +166,17 @@ function Big({ value, unit }) {
   );
 }
 
-/** Seiten zum Wischen: Zeiten, Maxima, Wege und Fahrzeugdaten. Leere Seiten fehlen. runs und drives sind schon ausgesucht, forces und obdValues die gewünschten Messwerte. */
+/** Seiten zum Wischen: Zeiten, Wege, höchste Werte der Fahrdynamik und Fahrzeugdaten. Leere Seiten fehlen. runs und drives sind schon ausgesucht, forces und obdValues die gewünschten Messwerte. */
 function ValueCard({ runs, drives, cfg, times, names, mark = '', forces = Object.keys(FORCES), obdValues }) {
   const max = maximaOf(runs, drives);
   const ways = cfg.splits.map((x) => [x, Math.min(...runs.map((r) => wayOf(r, x, cfg)).filter((w) => w !== null))]).filter(([, w]) => Number.isFinite(w));
   const force = (key) => (
     key === 'speed' ? { label: text('Max. Tempo'), value: Math.floor(toUnit(max.speed)), unit: unitName() }
-      : { label: text(FORCES[key]), value: max[key] > 0 ? decimal(max[key], 2) : '–', unit: max[key] > 0 ? 'g' : '' });
+      : { label: text('Max. {x}', { x: text(FORCES[key]) }), value: max[key] > 0 ? decimal(max[key], 2) : '–', unit: max[key] > 0 ? 'g' : '' });
   const pages = [
     [names[0], times],
-    ['Maxima', Object.keys(FORCES).filter((key) => forces.includes(key)).map(force)],
     [names[1], ways.map(([x, w]) => ({ label: x.label, value: decimal(w, 1), unit: 'm' }))],
+    ['Fahrdynamik', Object.keys(FORCES).filter((key) => forces.includes(key)).map(force)],
     ['Fahrzeugdaten', obdPeakTiles(Object.fromEntries(Object.entries(max.obd).filter(([key]) => !obdValues || obdValues.includes(key))))],
   ].filter(([, items]) => items.length);
   if (!pages.length) return null;
@@ -207,7 +199,7 @@ function BestCard({ runs: allRuns, drives: allDrives, cfg }) {
   return <ValueCard runs={runs} drives={allDrives.filter(fits)} cfg={cfg} times={times} names={['Bestzeiten', 'Kürzeste Wege']} forces={cfg.forces} obdValues={cfg.obdValues} mark={demo ? ` (${text('Demo')})` : ''} />;
 }
 
-/** Werte eines Laufs. Die angetippte Zeit steht oben groß und bestimmt die Diagramme. */
+/** Werte eines Laufs. Die angetippte Zeit bestimmt das Diagramm darunter. */
 function RunValues({ run, cfg, shownKey, onPick }) {
   const times = [...timings(run, cfg).map(([x, t]) => ({
     label: x.label, value: sec(t.seconds), unit: 's', sub: t.sigma === undefined ? undefined : `±${sec(t.sigma * 2)} s`, selected: x.key === shownKey, onPress: () => onPick(x),
@@ -479,29 +471,41 @@ export function RunsPage({ runs: all, drives: allDrives, cfg: settings, onOpen, 
   );
 }
 
-/** Zeiten in 10er-Schritten, erst auf Wunsch. */
+/** Zeiten und Wege in 10er-Schritten, dazu Achtel- und Viertelmeile. */
 function Steps({ run }) {
   const { s } = useTheme();
-  const [open, setOpen] = useState(false);
   const list = steps(run);
   if (list.length < 3) return null;
-  if (!open) return <View style={s.list}><LinkRow first label={text('Zeiten in 10er-Schritten')} onPress={() => setOpen(true)} /></View>;
   const rollout = withRollout(run);
-  const rows = rollout === null ? list : [...list, [`${makeSplit(0, 100).label} (1 ft)`, rollout]];
-  const half = Math.ceil(rows.length / 2);
-  return (
-    <View style={[s.card, { flexDirection: 'row', gap: 24 }]}>
-      {[rows.slice(0, half), rows.slice(half)].map((part, side) => (
-        <View key={side} style={{ flex: 1 }}>
-          {part.map(([label, seconds], i) => (
-            <View key={label} style={[styles.step, i > 0 && s.divider]}>
-              <Text style={s.soft}>{label}</Text>
-              <Text style={[s.text, tabular]}>{sec(seconds)} s</Text>
-            </View>
-          ))}
-        </View>
-      ))}
+  const far = miles(run);
+  const row = ([label, value], i) => (
+    <View key={label} style={[styles.step, i > 0 && s.divider]}>
+      <Text style={s.soft}>{label}</Text>
+      <Text style={[s.text, tabular]}>{value}</Text>
     </View>
+  );
+  const table = (rows) => {
+    const half = Math.ceil(rows.length / 2);
+    return (
+      <View style={{ flexDirection: 'row', gap: 24, paddingHorizontal: 6 }}>
+        {[rows.slice(0, half), rows.slice(half)].map((part, side) => <View key={side} style={{ flex: 1 }}>{part.map(row)}</View>)}
+      </View>
+    );
+  };
+  const times = [...list.map(([label, seconds]) => [label, seconds]), ...(rollout === null ? [] : [[`${makeSplit(0, 100).label} (1 ft)`, rollout]]), ...far.map((x) => [text(x.name), x.seconds])];
+  return (
+    <SwipeCard
+      pages={[
+        [text('Zeiten in 10er-Schritten'), table(times.map(([label, seconds]) => [label, `${sec(seconds)} s`]))],
+        [text('Wege in 10er-Schritten'), (
+          <View>
+            {table(list.map(([label, , meters]) => [label, `${decimal(meters, 1)} m`]))}
+            <View style={{ paddingHorizontal: 6 }}>
+              {far.map((x) => row([`${text(x.name)} (${Math.round(x.meters)} m)`, text('mit {x} {u}', { x: shown(x.kmh) })], 1))}
+            </View>
+          </View>
+        )],
+      ]} />
   );
 }
 
@@ -514,27 +518,31 @@ export function RunDetails({ run, runs, cfg: settings, onDelete, onCar, onLoad, 
   const car = carOf(run, cfg);
   return (
     <Page>
-      <View style={s.card}>
-        <Text style={s.strong}>{headline(run, cfg).label} {unitName()}</Text>
-        <Big value={headlineValue(run, cfg)} unit={headlineUnit(run, cfg)} />
-        <Comparison run={run} runs={runs} cfg={cfg} />
-        <Weather run={run} />
-        <RunCharts key={`${run.time} ${shownKey}`} run={run} runs={runs} cfg={cfg} />
-      </View>
       <RunValues run={run} cfg={cfg} shownKey={shownKey} onPick={setPicked} />
-      {timings(run, cfg).length > 1 && <Text style={[s.soft, styles.hint]}>{text('Antippen zeigt den Abschnitt oben und im Diagramm.')}</Text>}
       {timings(run, cfg).some(([x]) => usesRollout(x, cfg)) && (
         <Text style={[s.soft, styles.hint]}>{text('Zeiten ab 0 mit 1-ft-Rollout')}</Text>
       )}
-      {onEngine && <View style={s.list}><LinkRow first label={text('Analyse öffnen')} onPress={onEngine} /></View>}
+      <View style={s.card}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={s.strong}>{headline(run, cfg).label} {unitName()}</Text>
+            <Comparison run={run} runs={runs} cfg={cfg} />
+          </View>
+          <Text style={[styles.runTime, { color: C.ink }]}>{headlineValue(run, cfg)}<Text style={{ fontSize: 17, color: C.soft }}> {headlineUnit(run, cfg)}</Text></Text>
+        </View>
+        <Weather run={run} />
+        <RunCharts key={`${run.time} ${shownKey}`} run={run} runs={runs} cfg={cfg} />
+      </View>
+      {timings(run, cfg).length > 1 && <Text style={[s.soft, styles.hint]}>{text('Tippe oben eine Zeit an, dann zeigt das Diagramm diesen Abschnitt.')}</Text>}
       <Steps run={run} />
+      {onEngine && <View style={s.list}><LinkRow first label={text('Analyse öffnen')} onPress={onEngine} /></View>}
+      <Quality run={run} cfg={cfg} />
       {run.track && (
         <Pressable accessibilityRole="button" accessibilityLabel={text('Karte groß öffnen')} onPress={() => onMap(run.track)} style={styles.map}>
           <TrackMap track={run.track} height={190} />
         </Pressable>
       )}
       {run.track && <Places places={headlineSpan(run, cfg).map((i, n) => [n ? 'Ende' : 'Start', ...placeAt(run.track, i * CURVE_STEP)])} />}
-      <Quality run={run} cfg={cfg} />
       <PowerCard run={run} runs={runs} cfg={cfg} onLoad={onLoad} />
       {(car || cfg.cars.length > 0) && (
         <View style={s.list}>
@@ -687,6 +695,7 @@ const styles = StyleSheet.create({
   page: { paddingHorizontal: 16, paddingTop: 8, gap: 12 },
   bigRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   big: { fontSize: 88, fontWeight: '700', letterSpacing: -3.5, flexShrink: 1, ...tabular },
+  runTime: { fontSize: 32, fontWeight: '700', letterSpacing: -0.8, ...tabular },
   power: { fontSize: 40, fontWeight: '700', letterSpacing: -1, ...tabular },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   hint: { paddingHorizontal: 4, fontSize: 14 },

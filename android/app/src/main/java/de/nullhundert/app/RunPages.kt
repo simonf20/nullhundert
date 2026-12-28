@@ -52,7 +52,6 @@ import java.util.Calendar
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -301,28 +300,39 @@ private fun CarCard(state: UiState, car: Car?, onCar: () -> Unit) {
     if (state.cars.isNotEmpty()) LinkItem(stringResource(if (car == null) R.string.car_assign else R.string.car_reassign), onCar)
 }
 
-/** Zeiten in 10er-Schritten, erst auf Wunsch. */
+/** Zeiten und Wege in 10er-Schritten, dazu Achtel- und Viertelmeile. */
 @Composable
 private fun Steps(run: SavedRun) {
-    var open by rememberSaveable(run.time) { mutableStateOf(false) }
     val list = run.steps()
     if (list.size < 3) return
-    if (!open) return LinkItem(stringResource(R.string.steps)) { open = true }
-    val rows = list + listOfNotNull(run.withRollout()?.let { "${Split(0, 100).label} (1 ft)" to it })
-    InfoCard {
-        Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            for (part in rows.chunked((rows.size + 1) / 2)) {
-                Column(Modifier.weight(1f)) {
-                    for ((label, seconds) in part) {
-                        Row(Modifier.padding(vertical = 6.dp)) {
-                            Soft(label, Modifier.weight(1f))
-                            Text("${SavedRun.seconds(seconds)} s", style = MaterialTheme.typography.bodyLarge.digits())
-                        }
+    val far = listOf(R.string.eighth to Motor.QUARTER_MILE / 2, R.string.quarter to Motor.QUARTER_MILE)
+        .mapNotNull { (name, meters) -> run.after(meters)?.let { Triple(stringResource(name), meters, it) } }
+    val times = list.map { it.first to it.second } + listOfNotNull(run.withRollout()?.let { "${Split(0, 100).label} (1 ft)" to it }) +
+        far.map { (name, _, it) -> name to it.seconds }
+    SwipeCard(
+        listOf(
+            stringResource(R.string.steps) to { StepTable(times.map { (label, seconds) -> label to "${SavedRun.seconds(seconds)} s" }) },
+            stringResource(R.string.step_ways) to {
+                Column {
+                    StepTable(list.map { (label, _, meters) -> label to "${Garage.decimal(meters, 1)} m" })
+                    for ((name, meters, end) in far) {
+                        StepRow("$name (${meters.roundToInt()} m)", stringResource(R.string.with_speed, "${Units.shown(end.kmh)}", Units.name), Modifier.padding(horizontal = 6.dp))
                     }
                 }
             }
-        }
-    }
+        )
+    )
+}
+
+@Composable
+private fun StepTable(rows: List<Pair<String, String>>) = Row(Modifier.padding(horizontal = 6.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+    for (part in rows.chunked((rows.size + 1) / 2)) Column(Modifier.weight(1f)) { for ((label, value) in part) StepRow(label, value) }
+}
+
+@Composable
+private fun StepRow(label: String, value: String, modifier: Modifier = Modifier) = Row(modifier.padding(vertical = 6.dp)) {
+    Soft(label, Modifier.weight(1f))
+    Text(value, style = MaterialTheme.typography.bodyLarge.digits())
 }
 
 @Composable
@@ -343,27 +353,31 @@ fun RunPage(
     // Angetippter Abschnitt, er bestimmt die große Zahl und die Diagramme
     var picked by rememberSaveable(opened.time) { mutableStateOf<String?>(null) }
     val run = opened.about(picked?.let(Split::parse) ?: Runs.rangeFocus)
-    InfoCard {
-        Text("${run.headline.label} ${Units.name}", style = MaterialTheme.typography.titleMedium)
-        Hero(run.headlineValue, run.headlineUnit)
-        Comparison(run)
-        run.info.weather?.let { Soft(weatherText(it)) }
-        RunCharts(run, state.obdValues)
-    }
     val timings = run.timings().toList()
     RunValues(run, state.splits) { picked = it.key }
-    if (timings.size > 1) Soft(stringResource(R.string.range_tap), Modifier.padding(horizontal = 4.dp))
     if (timings.any { (split) -> Runs.usesRollout(split) }) {
         Soft(stringResource(R.string.rollout_used), Modifier.padding(horizontal = 4.dp))
     }
-    if (onEngine != null) LinkItem(stringResource(R.string.motor_open), onEngine)
+    InfoCard {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("${run.headline.label} ${Units.name}", style = MaterialTheme.typography.titleMedium)
+                Comparison(run)
+            }
+            Text("${run.headlineValue} ${run.headlineUnit}", style = MaterialTheme.typography.headlineLarge.digits(), fontWeight = FontWeight.Bold, maxLines = 1)
+        }
+        run.info.weather?.let { Soft(weatherText(it)) }
+        RunCharts(run, state.obdValues)
+    }
+    if (timings.size > 1) Soft(stringResource(R.string.range_tap), Modifier.padding(horizontal = 4.dp))
     Steps(run)
+    if (onEngine != null) LinkItem(stringResource(R.string.motor_open), onEngine)
+    if (run.rated) Quality(run)
     if (run.info.track.isNotEmpty()) {
         MapCard(run.info.track, onMap)
         val (from, to) = run.span()
         Places(Track.placeAt(run.info.track, from * 0.1), Track.placeAt(run.info.track, to * 0.1))
     }
-    if (run.rated) Quality(run)
     PowerEstimate.of(run, state.runs)?.let { PowerCard(it, onLoad) }
     CarCard(state, run.car, onCar)
 }
@@ -376,17 +390,14 @@ private fun Quality(run: SavedRun) {
         val sign = if (it < 0) "−" else "+"
         "$sign${Garage.decimal(abs(it) * 100, 1)} % ±${Garage.decimal(road.gradeSigma * 100, 1)}"
     }
-    val (from, to) = run.span()
-    val way = Track.channels(run, from).way
-    val meters = way[min(way.size - 1, to.roundToInt())]
+    fun height(meters: Int) = "${if (meters < 0) "−" else ""}${abs(meters)} m"
+    val thin = Track.densityAltitude(run.info)?.let { "\n" + stringResource(R.string.air_like, height((it / 10).roundToInt() * 10)) }.orEmpty()
     val rows = listOfNotNull(
         stringResource(R.string.verdict) to stringResource(if (run.valid) R.string.valid_run else R.string.invalid_run),
         (run.info.gps?.label ?: "GPS") to "±${road.accuracy?.let { if (run.info.gps != null) Garage.decimal(it, 1) else "${it.roundToInt()}" }} m",
         stringResource(R.string.slope) to (slope ?: stringResource(R.string.slope_unknown)),
         Tools.level(run)?.let { "${stringResource(R.string.level_time)}\n${stringResource(R.string.level_note)}" to "${SavedRun.seconds(it.seconds)} s ±${SavedRun.seconds(it.sigma)}" },
-        stringResource(R.string.way_for, run.headline.label) to "${meters.roundToInt()} m",
-        road.altitude?.let { stringResource(R.string.altitude) to "${it.roundToInt()} m" },
-        Track.densityAltitude(run.info)?.let { stringResource(R.string.density_altitude) to "${(it / 10).roundToInt() * 10} m" }
+        road.altitude?.let { stringResource(R.string.altitude) + thin to height(it.roundToInt()) }
     )
     Facts(rows, if (run.valid) goodColor else MaterialTheme.colorScheme.error)
 }
