@@ -206,7 +206,7 @@ class MainActivity : ComponentActivity() {
     private fun refresh() {
         state = UiState(
             Runs.shownPhase, Runs.all, Runs.own, Runs.cars, Runs.car, Runs.highest,
-            Runs.splits, Runs.main, Runs.range, Runs.finished, Runs.shownDrives, Runs.signal, Runs.voice, Runs.stopOnDisconnect, Runs.idleMinutes,
+            Runs.splits, Runs.main, Runs.range, Runs.finished, Runs.shownDrives, Runs.signal, Runs.forces, Runs.hidden, Runs.design, Runs.voice, Runs.stopOnDisconnect, Runs.idleMinutes,
             Runs.wallpaper, Runs.language, Runs.mph, Runs.rollout,
             Runs.demo, Runs.accuracy, Runs.gpsSource, listOfNotNull(Runs.gps, Runs.obd).map { it to Radio.status(it) }, Runs.obdValues,
             Radio.found.orEmpty(),
@@ -255,6 +255,12 @@ class MainActivity : ComponentActivity() {
         Runs.language = choice
         Language.wrap(applicationContext)
         Runs.languageChanged()
+        recreate()
+    }
+
+    private fun chooseDesign(design: Design) {
+        if (design == Runs.design) return
+        Runs.design = design
         recreate()
     }
 
@@ -428,8 +434,8 @@ class MainActivity : ComponentActivity() {
         var dialog by rememberSaveable { mutableStateOf("") }
         var openedDrive by rememberSaveable { mutableStateOf(0L) }
         var mapOpen by rememberSaveable { mutableStateOf(false) }
-        /** Seite zu den Geräten: "search", "values" oder leer */
-        var devicePage by rememberSaveable { mutableStateOf("") }
+        /** Seite aus den Einstellungen: "gps", "obd", "values", "tiles", "signal" oder leer */
+        var sub by rememberSaveable { mutableStateOf("") }
         var preview by remember { mutableStateOf(0L) }
         val opened = state.runs.find { it.time == openedTime }
         val drive = state.drives.find { it.time == openedDrive }
@@ -443,7 +449,7 @@ class MainActivity : ComponentActivity() {
             mapOpen && (opened != null || drive != null) -> "map"
             opened != null -> "run"
             drive != null -> "drive"
-            devicePage.isNotEmpty() -> devicePage
+            sub.isNotEmpty() -> sub
             else -> tab
         }
         val inTab = page == tab
@@ -452,7 +458,7 @@ class MainActivity : ComponentActivity() {
                 "map" -> mapOpen = false
                 "run" -> openedTime = 0L // Kam der Lauf aus einer Fahrt, steht die wieder da
                 "drive" -> openedDrive = 0L
-                else -> devicePage = ""
+                else -> sub = ""
             }
         }
         LaunchedEffect(editing.imported) {
@@ -480,8 +486,9 @@ class MainActivity : ComponentActivity() {
             if (watching) showSpeed(true)
             onDispose { if (watching) showSpeed(false) }
         }
-        DisposableEffect(page == "search") {
-            if (page == "search") {
+        val searching = page == "gps" || page == "obd"
+        DisposableEffect(searching) {
+            if (searching) {
                 Radio.search(true)
                 if (!Radio.allowed) radioPermission.launch(Radio.permissions)
             }
@@ -504,8 +511,7 @@ class MainActivity : ComponentActivity() {
                                     page == "map" -> stringResource(R.string.map)
                                     opened != null -> opened.date()
                                     drive != null -> date(drive.time)
-                                    page == "search" -> stringResource(R.string.device_add)
-                                    page == "values" -> stringResource(R.string.obd_data)
+                                    page in SUB_TITLES -> stringResource(SUB_TITLES.getValue(page))
                                     else -> stringResource(TABS.first { it.key == tab }.title)
                                 }
                                 Text(name)
@@ -556,7 +562,7 @@ class MainActivity : ComponentActivity() {
                             scrollBehavior = scroll
                         )
                         // Eigener Streifen für die Messanzeige in der Farbe der Titelleiste
-                        if (inTab) {
+                        if (inTab || page == "signal") {
                             val lifted = FastOutLinearInEasing.transform(scroll.state.collapsedFraction)
                             Box(Modifier.fillMaxWidth().height(BAND).background(lerp(ground, MaterialTheme.colorScheme.surfaceContainerHigh, lifted))) {
                                 if (signal != null) SignalBand(signal, state.main, preview)
@@ -585,13 +591,13 @@ class MainActivity : ComponentActivity() {
                     Box(Modifier.fillMaxSize()) {
                         when (shown) {
                             "measure" -> {
-                                MeasurePage(state, padding) { openedTime = it.time }
+                                MeasurePage(state, padding, { sub = "values" }) { openedTime = it.time }
                                 ToggleMeasuring(
                                     state.phase == Phase.OFF,
                                     Modifier.align(Alignment.BottomCenter).padding(bottom = padding.calculateBottomPadding())
                                 )
                             }
-                            "speed" -> LivePage(state, padding, { dialog = "maxima" }) { (Runs.live ?: speed).current() }
+                            "speed" -> LivePage(state, padding, { sub = "values" }, { dialog = "maxima" }) { (Runs.live ?: speed).current() }
                             "runs" -> RunsPage(state, padding, { openedTime = it.time }, { openedDrive = it.time }, ::chooseFile)
                             "run" -> opened?.let { run ->
                                 RunPage(
@@ -618,11 +624,16 @@ class MainActivity : ComponentActivity() {
                                     editCar(car.copy(color = Garage.COLORS[state.cars.size % Garage.COLORS.size]))
                                 }
                             }
-                            "search" -> SearchPage(state, padding, { openAppSettings() }) {
+                            "gps", "obd" -> SearchPage(state, shown == "gps", padding, { openAppSettings() }) {
                                 connect(it)
-                                devicePage = ""
+                                sub = ""
                             }
-                            "values" -> ValuesPage(state, padding) { Runs.obdValues = it }
+                            "values" -> ValuesPage(state, padding)
+                            "tiles" -> TilesPage(state, padding)
+                            "signal" -> SignalPage(state, padding) { chosen ->
+                                change { Runs.signal = chosen }
+                                preview = System.currentTimeMillis()
+                            }
                             "load" -> load?.let { LoadPage(it, padding) { next -> editing.load = next } }
                             else -> SettingsPage(
                                 state, padding,
@@ -634,17 +645,14 @@ class MainActivity : ComponentActivity() {
                                     language = ::chooseLanguage,
                                     mph = { on -> change { Runs.mph = on } },
                                     rollout = { on -> change { Runs.rollout = on } },
-                                    signal = { chosen ->
-                                        change { Runs.signal = chosen }
-                                        preview = System.currentTimeMillis()
-                                    },
+                                    design = ::chooseDesign,
+                                    configure = { sub = it },
                                     demo = { dialog = "demo" },
                                     editCar = ::editCar,
                                     addCar = { editing.picker = Picker() },
                                     carStart = { dialog = "car" },
-                                    addDevice = { devicePage = "search" },
+                                    addDevice = { gps -> sub = if (gps) "gps" else "obd" },
                                     removeDevice = Runs::removeDevice,
-                                    chooseValues = { devicePage = "values" },
                                     newSplit = { dialog = "split" }
                                 )
                             )
@@ -896,6 +904,10 @@ class MainActivity : ComponentActivity() {
         )
 
     private companion object {
+        val SUB_TITLES = mapOf(
+            "gps" to R.string.device_external, "obd" to R.string.device_obd, "values" to R.string.values, "tiles" to R.string.tiles,
+            "signal" to R.string.signal_heading
+        )
         val DEMOS = listOf(
             DemoKind.LAUNCH to R.string.demo_launch, DemoKind.BACK to R.string.demo_back, DemoKind.ROLLING to R.string.demo_rolling,
             DemoKind.BRAKE to R.string.demo_brake, DemoKind.CURVES to R.string.demo_curves,

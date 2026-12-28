@@ -62,7 +62,7 @@ fun RunsPage(
     Choice(listOf(false, true), everything, { everything = it }) {
         stringResource(if (it) R.string.all_runs else if (state.car != null) R.string.this_car else R.string.guest)
     }
-    BestCard(mine, if (everything) state.drives else state.drives.filter { it.owner == owner }, state.splits)
+    BestCard(mine, if (everything) state.drives else state.drives.filter { it.owner == owner }, state)
     if (runs.isEmpty() && drives.isEmpty()) InfoCard {
         Soft(if (mine.isEmpty() || range == null) stringResource(R.string.runs_empty) else stringResource(R.string.range_none, range.label, Units.name))
     }
@@ -195,7 +195,7 @@ fun DrivePage(
     }
     if (points != null) MapCard(remember(points) { points.track() }, onMap)
     val inside = state.runs.filter { it.info.demo == drive.demo && it.time >= drive.time && it.time <= drive.end + 2000 }
-    BestCard(inside, listOf(drive), state.splits)
+    BestCard(inside, listOf(drive), state)
     if (inside.isNotEmpty()) RunLinks(inside.map { it.about(Runs.rangeFocus) }, onOpen)
     Facts(
         listOf(

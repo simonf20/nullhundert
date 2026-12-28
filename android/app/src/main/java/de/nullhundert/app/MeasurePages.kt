@@ -13,8 +13,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -58,36 +61,59 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.floor
 import kotlin.math.max
 
-/** Alles in Kacheln: oben Tacho oder G-Kreis, darunter die aktuellen Werte mit dem Maximum des Profils. */
+/** Oben Tacho oder G-Kreis, darunter eine Kachel mit den ausgewählten Messwerten und dem Maximum des Profils. */
 @Composable
-fun LivePage(state: UiState, padding: PaddingValues, onReset: () -> Unit, read: () -> Live?) = BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
-    val live = rememberLive(read)
-    val extra = obdFacts(rememberLive(Runs::obdView), state.highest.obd)
-    val rows = 2 + (extra.size + columnsFor(extra.size) - 1) / columnsFor(extra.size)
-    // Rollt nur, wenn auf kleinen Handys viele Fahrzeugdaten gewählt sind
-    val dial = max(maxHeight - 56.dp - 56.dp - 94.dp * rows, 200.dp)
-    Column(
-        Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        SwipeCard(
-            listOf(
-                stringResource(R.string.speed) to { Dial(state.highest.speed, live?.takeIf { it.gps }) },
-                stringResource(R.string.g_forces) to { GDial(live) }
-            ),
-            dial
-        )
-        Tiles(forceFacts(live, state.highest), inner = false)
-        if (extra.isNotEmpty()) Tiles(extra, columnsFor(extra.size), inner = false)
-        Box(Modifier.height(48.dp), contentAlignment = Alignment.Center) {
-            if (state.demo) Soft(stringResource(R.string.demo)) else TextButton(onReset) { Text(stringResource(R.string.reset_max)) }
+fun LivePage(state: UiState, padding: PaddingValues, onValues: () -> Unit, onReset: () -> Unit, read: () -> Live?) =
+    BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
+        val live = rememberLive(read)
+        val extra = obdFacts(rememberLive(Runs::obdView), state.highest.obd)
+        val forces = forceFacts(live, state.highest, state.forces)
+        val values = Tile.VALUES !in state.hidden && forces.size + extra.size > 0
+        val rows = listOf(forces.size, extra.size).sumOf { (it + columnsFor(it) - 1) / columnsFor(it) }
+        // Der Tacho nimmt, was die Messwerte übrig lassen. Gerollt wird nur auf kleinen Handys mit vielen Fahrzeugdaten.
+        val free = maxHeight - 56.dp - 64.dp
+        val dial = if (values) (free - 32.dp - 78.dp * rows).coerceIn(180.dp, 236.dp) else free.coerceIn(180.dp, 440.dp)
+        Column(
+            Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            SwipeCard(
+                listOf(
+                    stringResource(R.string.speed) to { Dial(state.highest.speed, live?.takeIf { it.gps }) },
+                    stringResource(R.string.g_forces) to { GDial(live, state.highest) }
+                ),
+                dial
+            )
+            if (values) Hideable(Tile.VALUES, state, onValues) { ValuesCard(forces, extra) }
+            Box(Modifier.height(48.dp), contentAlignment = Alignment.Center) {
+                if (state.demo) Soft(stringResource(R.string.demo)) else TextButton(onReset) { Text(stringResource(R.string.reset_max)) }
+            }
         }
     }
+
+/** Eine Karte mit den ausgewählten Messwerten. circle ist der kleine G-Kreis daneben. */
+@Composable
+private fun ValuesCard(forces: List<Fact>, extra: List<Fact>, circle: (@Composable () -> Unit)? = null) = InfoCard(inset = 14) {
+    if (forces.isNotEmpty()) {
+        if (circle == null) Tiles(forces, columnsFor(forces.size)) else Row(verticalAlignment = Alignment.CenterVertically) {
+            circle()
+            Box(Modifier.weight(1f).padding(start = 10.dp)) { Tiles(forces, if (forces.size < 3) 1 else 2) }
+        }
+    }
+    if (forces.isNotEmpty() && extra.isNotEmpty()) Spacer(Modifier.height(8.dp))
+    if (extra.isNotEmpty()) Tiles(extra, columnsFor(extra.size))
 }
 
-/** Großer G-Kreis. Erst nach dem ersten Beschleunigen ist die Fahrtrichtung bekannt. */
+/** Höchstwert neben Tacho oder G-Kreis: klein „max.“, darunter die Zahl. */
 @Composable
-private fun GDial(live: Live?) = BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+private fun MaxText(value: String, modifier: Modifier, align: Alignment.Horizontal = Alignment.Start) = Column(modifier, horizontalAlignment = align) {
+    Text(stringResource(R.string.max_value, "").trim(), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+    Text(value, maxLines = 1, softWrap = false, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium.digits())
+}
+
+/** Großer G-Kreis, außen die Höchstwerte in der Richtung, in die der Punkt dann zeigt. Erst nach dem ersten Beschleunigen ist die Fahrtrichtung bekannt. */
+@Composable
+private fun GDial(live: Live?, highest: Maxima) = BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
     if (live?.aligned != true) {
         Text(
             stringResource(R.string.live_learning), Modifier.padding(horizontal = 16.dp), MaterialTheme.colorScheme.onSurfaceVariant,
@@ -97,14 +123,36 @@ private fun GDial(live: Live?) = BoxWithConstraints(Modifier.fillMaxSize(), cont
     }
     val palette = cardPalette()
     val description = stringResource(R.string.live_description)
-    Canvas(Modifier.size(minOf(maxWidth, maxHeight, 380.dp)).semantics { contentDescription = description }) {
-        drawIntoCanvas { LivePainter.circle(it.nativeCanvas, live, size.width / 2, size.height / 2, size.width / 2 - 2 * density, density, palette) }
+    // Der Sensor ist schneller als das GPS, von dem die Höchstwerte kommen
+    fun high(most: Double, now: Double) = max(most, now).let { if (it > 0.005) Garage.decimal(it, 2) else "–" }
+
+    @Composable
+    fun line(value: String) = Row(Modifier.height(24.dp)) {
+        Text(
+            stringResource(R.string.max_value, ""), Modifier.alignByBaseline(), MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.labelMedium
+        )
+        Text(value, Modifier.alignByBaseline().padding(start = 2.dp), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium.digits())
+    }
+    val side = 56.dp
+    val size = minOf(maxWidth - side * 2, maxHeight - 48.dp, 340.dp)
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        line(high(highest.brake, -live.forward))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            // In der Rechtskurve drückt es nach links
+            MaxText(high(highest.right, live.right), Modifier.width(side).padding(end = 8.dp), Alignment.End)
+            Canvas(Modifier.size(size).semantics { contentDescription = description }) {
+                drawIntoCanvas { LivePainter.circle(it.nativeCanvas, live, this.size.width / 2, this.size.height / 2, this.size.width / 2 - 2 * density, density, palette) }
+            }
+            MaxText(high(highest.left, -live.right), Modifier.width(side).padding(start = 8.dp))
+        }
+        line(high(highest.gas, live.forward))
     }
 }
 
 private const val SWEEP = 270f // Grad, unten bleibt der Bogen offen wie beim Tacho im Logo
 
-/** Voll ist der Tacho bei highest, dem höchsten Tempo des Profils in km/h. */
+/** Voll ist der Tacho bei highest, dem höchsten Tempo des Profils in km/h. Es steht rechts am Ende des Bogens. */
 @Composable
 private fun Dial(highest: Double, live: Live?) {
     val kmh = live?.kmh ?: 0.0
@@ -114,8 +162,8 @@ private fun Dial(highest: Double, live: Live?) {
         val size = minOf(maxWidth, maxHeight, 380.dp)
         Box(Modifier.size(size), contentAlignment = Alignment.Center) {
             Canvas(Modifier.fillMaxSize()) {
-                val stroke = Stroke(18.dp.toPx(), cap = StrokeCap.Round)
-                val inset = 10.dp.toPx()
+                val stroke = Stroke(16.dp.toPx(), cap = StrokeCap.Round)
+                val inset = 8.dp.toPx()
                 val area = Size(this.size.width - 2 * inset, this.size.height - 2 * inset)
                 fun arc(color: Color, share: Float) =
                     drawArc(color, 90 + (360 - SWEEP) / 2, SWEEP * share, false, Offset(inset, inset), area, style = stroke)
@@ -131,34 +179,33 @@ private fun Dial(highest: Double, live: Live?) {
                 )
                 Text(
                     if (live == null) stringResource(R.string.phase_no_gps) else Units.name, color = colors.onSurfaceVariant,
-                    style = if (live == null) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineSmall
+                    style = if (live == null) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge
+                )
+            }
+            if (top > 0) {
+                val end = size / 2 + (size / 2 - 8.dp) * 0.707f // Ende des Bogens, waagerecht wie senkrecht
+                MaxText(
+                    "${Units.shown(top)}",
+                    Modifier.align(Alignment.TopStart).wrapContentSize(Alignment.TopStart, unbounded = true).offset(end + 24.dp, end - 14.dp)
                 )
             }
         }
     }
 }
 
-/** G-Kreis, aktuelle Werte und Maxima seit dem Beginn des Laufs. */
+/** Messwerte während der Messung mit den Maxima seit dem Beginn des Laufs, daneben der G-Kreis. */
 @Composable
-private fun LiveCard() {
+private fun LiveCard(wanted: Set<Force>) {
     val now = rememberLive { Runs.live?.current() } ?: return
     val palette = cardPalette()
     val description = stringResource(R.string.live_description)
     val extra = obdFacts(rememberLive(Runs::obdView))
-    InfoCard(inset = 14) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Canvas(Modifier.size(104.dp).semantics { contentDescription = description }) {
-                drawIntoCanvas { LivePainter.circle(it.nativeCanvas, now, size.width / 2, size.height / 2, size.width / 2 - 2 * density, density, palette) }
-            }
-            Box(Modifier.weight(1f).padding(start = 10.dp)) {
-                Tiles(forceFacts(now, Maxima(now.peakSpeed, now.peakForward, now.peakBrake, now.peakSide)))
-            }
+    val forces = forceFacts(now, Maxima(now.peakSpeed, now.peakForward, now.peakBrake, now.peakSide), wanted)
+    if (forces.isEmpty() && extra.isEmpty()) return
+    ValuesCard(forces, extra) {
+        Canvas(Modifier.size(104.dp).semantics { contentDescription = description }) {
+            drawIntoCanvas { LivePainter.circle(it.nativeCanvas, now, size.width / 2, size.height / 2, size.width / 2 - 2 * density, density, palette) }
         }
-        if (extra.isNotEmpty()) {
-            Spacer(Modifier.height(8.dp))
-            Tiles(extra, columnsFor(extra.size))
-        }
-        if (!now.aligned) Soft(stringResource(R.string.live_learning), Modifier.padding(top = 10.dp))
     }
 }
 
@@ -242,65 +289,76 @@ private fun MainCard(state: UiState) {
 }
 
 @Composable
-fun MeasurePage(state: UiState, padding: PaddingValues, onOpen: (SavedRun) -> Unit) = Page(padding, bottom = 96) {
+fun MeasurePage(state: UiState, padding: PaddingValues, onValues: () -> Unit, onOpen: (SavedRun) -> Unit) = Page(padding, bottom = 96) {
     val run = state.own.firstOrNull()
     MainCard(state)
-    if (state.phase != Phase.OFF) LiveCard()
+    if (state.phase != Phase.OFF) Hideable(Tile.LIVE, state, onValues) { LiveCard(state.forces) }
     // Während des Laufs zählt nur, was gerade passiert
     if (state.phase == Phase.RUNNING) return@Page
     if (run == null) {
-        InfoCard { Soft(stringResource(R.string.no_runs)) }
+        if (Tile.LAST !in state.hidden || Tile.BEST !in state.hidden) InfoCard { Soft(stringResource(R.string.no_runs)) }
         return@Page
     }
-    InfoCard(onClick = { onOpen(run) }) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                if (run.info.demo) "${stringResource(R.string.demo)}, ${run.headline.label}" else stringResource(R.string.last_run, run.headline.label),
-                Modifier.weight(1f),
-                style = MaterialTheme.typography.titleMedium
-            )
-            Text(
-                "${run.headlineValue} ${run.headlineUnit}", fontWeight = FontWeight.SemiBold, maxLines = 1,
-                style = MaterialTheme.typography.titleLarge.digits()
-            )
-            Icon(painterResource(R.drawable.chevron_next), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    Hideable(Tile.LAST, state, onClick = { onOpen(run) }) {
+        InfoCard {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    if (run.info.demo) "${stringResource(R.string.demo)}, ${run.headline.label}" else stringResource(R.string.last_run, run.headline.label),
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Text(
+                    "${run.headlineValue} ${run.headlineUnit}", fontWeight = FontWeight.SemiBold, maxLines = 1,
+                    style = MaterialTheme.typography.titleLarge.digits()
+                )
+                Icon(painterResource(R.drawable.chevron_next), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            // Steht sonst schon in der Hauptkarte
+            if (state.finished?.time != run.time) Comparison(run)
+            Curve(run, 160)
         }
-        // Steht sonst schon in der Hauptkarte
-        if (state.finished?.time != run.time) Comparison(run)
-        Curve(run, 160)
     }
-    BestCard(state.own, state.drives.filter { it.owner == SavedRun.ownerOf(state.car, Runs.guest) }, state.splits)
+    Hideable(Tile.BEST, state, onValues) {
+        BestCard(state.own, state.drives.filter { it.owner == SavedRun.ownerOf(state.car, Runs.guest) }, state)
+    }
 }
 
-/** Seiten zum Wischen: Zeiten, Maxima, Wege und Fahrzeugdaten. Leere Seiten fehlen. runs und drives sind schon ausgesucht. */
+/** Seiten zum Wischen: Zeiten, Maxima, Wege und Fahrzeugdaten. Leere Seiten fehlen. runs und drives sind schon ausgesucht, forces und obdValues die gewünschten Messwerte. */
 @Composable
-private fun ValueCard(runs: List<SavedRun>, drives: List<Drive>, splits: List<Split>, times: List<Fact>, timesName: Int, waysName: Int, mark: String = "") {
+private fun ValueCard(
+    runs: List<SavedRun>, drives: List<Drive>, splits: List<Split>, times: List<Fact>, timesName: Int, waysName: Int, mark: String = "",
+    forces: Set<Force> = Force.entries.toSet(), obdValues: List<ObdValue> = ObdValue.entries
+) {
     val top = Maxima.of(runs, drives)
     val ways = splits.mapNotNull { split -> runs.mapNotNull { it.way(split) }.minOrNull()?.let { Fact(split.label, "${Garage.decimal(it, 1)} m") } }
     fun force(value: Double) = if (value > 0) "${Garage.decimal(value, 2)} g" else "–"
     val pages = listOf(
         timesName to times,
-        R.string.maxima to listOf(
-            Fact(stringResource(R.string.top_speed), "${Units.toUnit(top.speed).toInt()} ${Units.name}"),
-            Fact(stringResource(R.string.acceleration), force(top.gas)), Fact(stringResource(R.string.deceleration), force(top.brake)),
-            Fact(stringResource(R.string.lateral), force(top.side))
-        ),
+        R.string.maxima to Force.entries.filter { it in forces }.map {
+            when (it) {
+                Force.SPEED -> Fact(stringResource(R.string.top_speed), "${Units.toUnit(top.speed).toInt()} ${Units.name}")
+                Force.GAS -> Fact(stringResource(it.title), force(top.gas))
+                Force.BRAKE -> Fact(stringResource(it.title), force(top.brake))
+                Force.SIDE -> Fact(stringResource(it.title), force(top.side))
+            }
+        },
         waysName to ways,
-        R.string.obd_data to top.obd.map { (key, value) -> Fact(stringResource(key.title), "${key.text(value)} ${key.unit}") }
+        R.string.obd_data to top.obd.filterKeys { it in obdValues }.map { (key, value) -> Fact(stringResource(key.title), "${key.text(value)} ${key.unit}") }
     ).filter { it.second.isNotEmpty() }
+    if (pages.isEmpty()) return
     SwipeCard(pages.map { (title, facts) -> stringResource(title) + mark to { Tiles(facts, columnsFor(facts.size)) } })
 }
 
 /** Bestwerte aus mehreren Läufen und Fahrten. */
 @Composable
-fun BestCard(allRuns: List<SavedRun>, allDrives: List<Drive>, splits: List<Split>) {
+fun BestCard(allRuns: List<SavedRun>, allDrives: List<Drive>, state: UiState) {
     if (allRuns.isEmpty() && allDrives.isEmpty()) return
     // Demos zählen nur, solange es nichts anderes gibt
     val demo = allRuns.all { it.info.demo } && allDrives.all { it.demo }
     val runs = allRuns.filter { it.info.demo == demo && it.valid }
-    val times = splits.filter { !it.brakes }.mapNotNull { split -> Runs.bestRun(split, runs)?.let { Fact(split.label, it.text(split)) } }
+    val times = state.splits.filter { !it.brakes }.mapNotNull { split -> Runs.bestRun(split, runs)?.let { Fact(split.label, it.text(split)) } }
     val mark = if (demo) " (${stringResource(R.string.demo)})" else ""
-    ValueCard(runs, allDrives.filter { it.demo == demo }, splits, times, R.string.best_times, R.string.shortest_ways, mark)
+    ValueCard(runs, allDrives.filter { it.demo == demo }, state.splits, times, R.string.best_times, R.string.shortest_ways, mark, state.forces, state.obdValues)
 }
 
 /** Werte eines Laufs. Die angetippte Zeit steht oben groß und bestimmt die Diagramme. */
