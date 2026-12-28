@@ -159,35 +159,32 @@ function BestCard({ runs: allRuns, drives: allDrives, cfg }) {
   );
 }
 
-/** Was in der Hauptkarte steht: der fertige Lauf, die laufende Zeit oder die Zeit, die es zu schlagen gilt. */
-function MainCard({ texts, accuracy, gps, off, running, live, finished, runs, cfg }) {
-  const shared = { accuracy, gps: GPS_KINDS[gps]?.label, live: off ? null : live };
+/**
+ * Was in der Hauptkarte steht: der fertige Lauf, die laufende Zeit oder die Zeit, die es zu schlagen gilt.
+ * Widget und Uhr zeigen dasselbe. Liefert { state, title, value, unit, label, detail }.
+ */
+export function mainCard({ texts, off, running, finished, runs, cfg }) {
   if (finished && !running) {
     const difference = gap(finished, runs, cfg);
     const record = isBest(finished, runs, cfg) && difference !== null;
     const split = headline(finished, cfg);
     const amount = record && (split.brakes ? `${decimal(-difference, 1)} m` : `${sec(-difference)} s`);
-    return (
-      <StateCard
-        {...shared} state={record ? 'best' : 'done'} title={text(record ? 'Neuer Bestwert' : 'Lauf fertig')}
-        value={headlineValue(finished, cfg)} unit={headlineUnit(finished, cfg)} label={`${split.label} ${unitName()}`}
-        detail={record ? text('{x} besser als bisher', { x: amount }) : comparison(finished, runs, cfg)} />
-    );
+    return {
+      state: record ? 'best' : 'done', title: text(record ? 'Neuer Bestwert' : 'Lauf fertig'), value: headlineValue(finished, cfg),
+      unit: headlineUnit(finished, cfg), label: `${split.label} ${unitName()}`,
+      detail: record ? text('{x} besser als bisher', { x: amount }) : comparison(finished, runs, cfg),
+    };
   }
   const { main } = cfg;
   const target = bestRun(main, counted(runs), cfg);
   const value = target && splitText(main, timingFor(target, main, cfg));
   const known = text(main.brakes ? 'Kürzester Bremsweg' : 'Bisherige Bestzeit');
+  if (running) return { state: 'running', title: texts.title, detail: texts.detail, label: value ? `${known}: ${value}` : `${main.label} ${unitName()}` };
   const [number, unit] = value ? value.split(' ') : ['–', main.brakes ? 'm' : 's'];
-  if (running) {
-    return <StateCard {...shared} state="running" title={texts.title} detail={texts.detail}
-      label={value ? `${known}: ${value}` : `${main.label} ${unitName()}`} />;
-  }
-  return (
-    <StateCard
-      {...shared} state={off ? 'off' : texts.canGo ? 'ready' : 'wait'} title={texts.title} detail={texts.detail} value={number} unit={unit}
-      label={value ? `${known}, ${main.label}` : `${main.label} ${unitName()}`} />
-  );
+  return {
+    state: off ? 'off' : texts.canGo ? 'ready' : 'wait', title: texts.title, detail: texts.detail, value: number, unit,
+    label: value ? `${known}, ${main.label}` : `${main.label} ${unitName()}`,
+  };
 }
 
 export function MeasurePage({ texts, accuracy, gps, off, running, live, finished, runs: all, drives, cfg, onOpen, onToggle }) {
@@ -197,7 +194,7 @@ export function MeasurePage({ texts, accuracy, gps, off, running, live, finished
   return (
     <>
       <Page tab bottom={90}>
-        <MainCard {...{ texts, accuracy, gps, off, running, live, finished, runs, cfg }} />
+        <StateCard {...mainCard({ texts, off, running, finished, runs, cfg })} accuracy={accuracy} gps={GPS_KINDS[gps]?.label} live={off ? null : live} />
         {!off && <LiveView live={live} />}
         {/* Während des Laufs zählt nur, was gerade passiert */}
         {!running && run && (
@@ -631,7 +628,9 @@ export function SettingsPage({ cfg, onChange, off, onDemo, onNew, onSignal, gara
       <View style={s.list}>
         <SwitchRow first label={text('Zeiten ansagen')} value={cfg.voice} onChange={(voice) => onChange({ voice })} />
         <SwitchRow label={text('Tempo und G-Kräfte in CarPlay')} value={cfg.carLive} onChange={(carLive) => onChange({ carLive })} />
+        <SwitchRow label={text('Startklar bleiben')} value={cfg.standby} onChange={(standby) => onChange({ standby })} />
       </View>
+      <Text style={[s.soft, styles.hint]}>{text('Mit CarPlay oder offener Uhr-App lässt sich die Messung nach dem Verlassen noch 30 Minuten über Widget und Uhr starten.')}</Text>
 
       <Text accessibilityRole="header" style={s.heading}>{text('Im Stand beenden nach Minuten')}</Text>
       <Chips

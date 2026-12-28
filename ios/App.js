@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { requireOptionalNativeModule } from 'expo';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useLocales } from 'expo-localization';
-import { requestForegroundPermissionsAsync } from 'expo-location';
+import { getForegroundPermissionsAsync, requestForegroundPermissionsAsync } from 'expo-location';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState, StatusBar, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -19,6 +19,7 @@ import {
   MAX_ACCURACY, bestRun, comparison, counted, date, headline, headlineText, headlineUnit, headlineValue, inRuns, parseSplit, peaks, sortSplits, spoken, summary, thin,
 } from './laeufe';
 import { DEMOS, startDemo } from './demo';
+import { Remote, STAY, hasPartner } from './fern';
 import { NO_MAX, merge, raise, raiseObd } from './hoechstwerte';
 import { roadOf } from './leistung';
 import { TrackMap } from './karte';
@@ -26,13 +27,13 @@ import { LiveTracker } from './live';
 import { CURVE_STEP, DEFAULT_SPLITS, Measurer, makeSplit } from './messung';
 import { Rahmen, choose } from './rahmen';
 import {
-  DriveDetails, MeasurePage, NewSplit, RunDetails, RunsPage, SettingsPage, SpeedPage, driveTitle, readSplit,
+  DriveDetails, MeasurePage, NewSplit, RunDetails, RunsPage, SettingsPage, SpeedPage, driveTitle, mainCard, readSplit,
 } from './seiten';
 import { DEFAULT_VALUES, ObdLog, VALUES } from './obd';
 import { PREVIEW, SIGNALS } from './signal';
 import { Stopwatch } from './stoppuhr';
-import { announce, cleanUp, deviceFix, deviceValues, startSensors } from './sensoren';
-import { setLanguage, t } from './sprache';
+import { announce, cleanUp, deviceFix, deviceValues, setStandby, startSensors } from './sensoren';
+import { decimal, setLanguage, t } from './sprache';
 import { readFile } from './tausch';
 import { Devices, hasRadio } from './verbindung';
 import { pathOf } from './verlauf';
@@ -110,7 +111,7 @@ function Main() {
   const [preview, setPreview] = useState(0); // Zeitpunkt, seit dem eine Messanzeige zur Probe läuft
   const [snapshot, setSnapshot] = useState(null); // Live-Werte für das Auto
   const [settings, setSettings] = useState({
-    splits: DEFAULT_SPLITS, main: makeSplit(0, 100), range: null, voice: true, idleMinutes: 10, carLive: false, language: 'auto', unit: 'kmh', rollout: false,
+    splits: DEFAULT_SPLITS, main: makeSplit(0, 100), range: null, voice: true, idleMinutes: 10, carLive: false, standby: true, language: 'auto', unit: 'kmh', rollout: false,
     cars: [], car: null, // Garage und Nummer des ausgewählten Autos, null = Gast
     guest: null, // seit wann der aktuelle Gast fährt
     lastLoad: null, // { load, time }
@@ -287,6 +288,7 @@ function Main() {
           voice: saved.voice ?? s.voice,
           idleMinutes: saved.idleMinutes ?? s.idleMinutes,
           carLive: saved.carLive ?? s.carLive,
+          standby: saved.standby ?? s.standby,
           language: saved.language ?? s.language,
           unit: saved.unit ?? s.unit,
           rollout: saved.rollout ?? s.rollout,
@@ -371,10 +373,61 @@ function Main() {
     return () => clearTimeout(id);
   }, [finished, running, off, texts.canGo]);
 
+  // Startklar bleiben: Mit CarPlay oder offener Uhr-App hält eine sparsame Ortung die App noch eine Weile wach.
+  const [ready, setReady] = useState(false);
+  const leftAt = useRef(Date.now());
+  useEffect(() => {
+    const check = () => {
+      if (inFront || !off) leftAt.current = Date.now();
+      const stay = settings.standby && loaded && hasPartner() && Date.now() - leftAt.current < STAY;
+      // Einschalten geht nur, solange die App zu sehen ist, und ohne nach dem Standort zu fragen
+      if (!stay || ready) return stay ? undefined : setReady(false);
+      return inFront && getForegroundPermissionsAsync().then((p) => p.granted && setReady(true)).catch(() => {});
+    };
+    check();
+    const id = setInterval(check, 5000);
+    return () => clearInterval(id);
+  }, [inFront, off, ready, loaded, settings.standby]);
+  useEffect(() => setStandby(ready), [ready]);
+
+  // Widget und Apple Watch
+  const remote = useRef(null);
+  const control = useRef(null);
+  control.current = async (command, index) => {
+    if (command === 'goal' && splits[index]) return change({ main: splits[index] });
+    if (command === 'stop' && !off) return stop();
+    if (command !== 'start' || !off) return undefined;
+    leftAt.current = Date.now();
+    if (inFront || ready) return begin();
+    // iOS erlaubt den Start der Ortung nur aus der offenen App
+    return publish(t('Nullhundert auf dem iPhone öffnen'));
+  };
+  const publish = (hint) => remote.current?.publish(mainCard({ texts, off, running, finished, runs: runsOf(runs, settings), cfg: settings }), {
+    on: !off, until: inFront || ready ? Date.now() + STAY : 0, goals: splits.map((x) => `${x.label} ${unitName()}`), goal: splits.findIndex((x) => x.key === main.key), hint,
+  });
+  useEffect(() => {
+    remote.current = new Remote((command, index) => control.current(command, index));
+    return () => remote.current.close();
+  }, []);
+  useEffect(() => {
+    if (loaded) publish();
+  }, [loaded, phase, timing, finished, runs, settings, inFront, ready, accuracy > MAX_ACCURACY]);
+  useEffect(() => {
+    if (off) return undefined;
+    const id = setInterval(() => {
+      const { kmh, gps } = tracker.current();
+      remote.current?.live({
+        speed: gps ? `${shown(kmh)}` : '–', speedUnit: unitName(), seconds: watch.seconds === null ? '' : `${decimal(Math.floor(watch.seconds * 10) / 10, 1)} s`,
+      });
+    }, 250);
+    return () => clearInterval(id);
+  }, [off]);
+
   // Anzeige in CarPlay
   useEffect(() => {
     if (!carplay) return;
     try {
+      if (off && ready) return carplay.show({ curve: [], fresh: false, goal: 0, active: true, label: main.label, title: t('Startklar'), detail: t('Starten über Widget oder Uhr'), short: t('Startklar') });
       if (off) return carplay.hide();
       const split = result ? headline(result, settings) : main;
       const { label } = split;
@@ -413,7 +466,7 @@ function Main() {
     } catch (e) {
       console.warn('CarPlay-Anzeige nicht verfügbar', e); // etwa in den Einstellungen abgeschaltet
     }
-  }, [phase, speed, result, snapshot, settings, runs, accuracy]);
+  }, [phase, speed, result, snapshot, settings, runs, accuracy, ready]);
 
   function stop() {
     release.current?.();

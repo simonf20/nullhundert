@@ -4,3 +4,6 @@ dist/
 # erzeugt Expo beim Bauen
 /ios/
 /android/
+# erzeugt @bacons/apple-targets beim Bauen
+/targets/*/Info.plist
+/targets/*/Assets.xcassets/

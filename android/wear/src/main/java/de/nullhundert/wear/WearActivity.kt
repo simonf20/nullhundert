@@ -1,0 +1,161 @@
+package de.nullhundert.wear
+
+import android.os.Bundle
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
+import androidx.wear.compose.foundation.lazy.items
+import androidx.wear.compose.material3.Button
+import androidx.wear.compose.material3.ButtonDefaults
+import androidx.wear.compose.material3.ListHeader
+import androidx.wear.compose.material3.MaterialTheme
+import androidx.wear.compose.material3.RadioButton
+import androidx.wear.compose.material3.Text
+
+class WearActivity : ComponentActivity() {
+
+    private val phone by lazy { Phone(this) }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { MaterialTheme { WearApp(phone) } }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        phone.open()
+    }
+
+    override fun onStop() {
+        phone.close()
+        super.onStop()
+    }
+}
+
+private val Blue = Color(0xFF4C9BFF)
+
+/** Farben wie die Hauptkarte auf dem Handy, auf schwarzem Grund. */
+private fun colorOf(mode: String) = when (mode) {
+    "running" -> Color(0xFFFF9F0A)
+    "ready" -> Color(0xFF32D76B)
+    "best" -> Color(0xFFF2C037)
+    "wait" -> Color(0xFFA5A5AD)
+    else -> Blue
+}
+
+@Composable
+fun WearApp(phone: Phone) {
+    var goals by rememberSaveable { mutableStateOf(false) }
+    val view = LocalView.current
+    // Solange gemessen wird, bleibt das Display an
+    LaunchedEffect(phone.card.on) {
+        val window = (view.context as ComponentActivity).window
+        if (phone.card.on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+    BackHandler(goals) { goals = false }
+    if (goals) {
+        GoalList(phone.card) {
+            phone.choose(it)
+            goals = false
+        }
+    } else {
+        Measure(phone) { goals = true }
+    }
+}
+
+private fun style(size: Int, weight: FontWeight = FontWeight.SemiBold) = TextStyle(fontSize = size.sp, fontWeight = weight, fontFeatureSettings = "tnum")
+
+@Composable
+private fun Measure(phone: Phone, onGoals: () -> Unit) {
+    val card = phone.card
+    val now = phone.now
+    val running = card.mode == "running"
+    val color by animateColorAsState(colorOf(card.mode), label = "Zustand")
+    // Der Ring füllt sich im Lauf bis zum Ziel
+    val share by animateFloatAsState(if (running) now.share else 1f, label = "Ring")
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        Canvas(Modifier.fillMaxSize().padding(3.dp)) {
+            val stroke = Stroke(6.dp.toPx(), cap = StrokeCap.Round)
+            val inset = 3.dp.toPx()
+            val area = Size(size.width - 2 * inset, size.height - 2 * inset)
+            drawArc(color, 0f, 360f, false, Offset(inset, inset), area, alpha = 0.25f, style = stroke)
+            drawArc(color, -90f, 360 * share, false, Offset(inset, inset), area, style = stroke)
+        }
+        Column(
+            Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 20.dp), Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+            Alignment.CenterHorizontally
+        ) {
+            Text(card.title, color = color, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis, style = style(14))
+            // Im Lauf zählt das Tempo, sonst die Zeit
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(if (running) now.speed else card.value, Modifier.alignByBaseline(), Color.White, maxLines = 1, style = style(46, FontWeight.Bold))
+                Text(if (running) now.unit else card.unit, Modifier.alignByBaseline(), Color(0xFFA5A5AD), maxLines = 1, style = style(15))
+            }
+            Text(
+                if (running && now.seconds.isNotEmpty()) now.seconds else card.label, color = if (running) Color.White else Color(0xFFC8C8CE),
+                textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                style = if (running) style(22, FontWeight.Bold) else style(12, FontWeight.Normal)
+            )
+            if (card.hint != null) {
+                Text(card.hint, Modifier.padding(top = 4.dp), Color.White, textAlign = TextAlign.Center, style = style(12))
+            }
+            Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(6.dp)) {
+                val filled = ButtonDefaults.buttonColors(containerColor = if (card.on) Color(0xFF3A3A3E) else Color(0xFF0060DF), contentColor = Color.White)
+                Button(
+                    phone::toggle, Modifier.height(40.dp), enabled = !phone.waiting, colors = filled, contentPadding = PaddingValues(horizontal = 16.dp)
+                ) { Text(if (phone.waiting) "…" else card.button ?: stringResource(R.string.start), style = style(15)) }
+                if (!card.on && card.goals.isNotEmpty()) {
+                    Button(
+                        onGoals, Modifier.height(40.dp), contentPadding = PaddingValues(horizontal = 12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A2E), contentColor = Color.White)
+                    ) { Text(stringResource(R.string.goal), style = style(15)) }
+                }
+            }
+        }
+    }
+}
+
+/** Auswahl, was beim Messen groß dasteht. */
+@Composable
+private fun GoalList(card: Card, onChoose: (Int) -> Unit) = ScalingLazyColumn(Modifier.fillMaxSize().background(Color.Black)) {
+    item { ListHeader { Text(stringResource(R.string.goal)) } }
+    items(card.goals.withIndex().toList()) { (i, name) ->
+        RadioButton(selected = i == card.goal, onSelect = { onChoose(i) }, modifier = Modifier.fillMaxWidth()) { Text(name) }
+    }
+}

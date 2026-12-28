@@ -19,8 +19,18 @@ TaskManager.defineTask(TASK, async ({ data, error }) => {
   for (const location of data?.locations ?? []) onLocation?.(location);
 });
 
+let standby = false;
+/** Startklar bleiben: Eine sparsame Ortung hält die App im Hintergrund wach. Beginnen darf sie nur, solange die App zu sehen ist. */
+export const setStandby = (on) => {
+  if (on === standby) return;
+  standby = on;
+  enqueue(() => (onLocation ? undefined : stopGps())).catch(() => {});
+};
+
 async function stopGps() {
-  if (await Location.hasStartedLocationUpdatesAsync(TASK)) await Location.stopLocationUpdatesAsync(TASK);
+  if (standby) {
+    await Location.startLocationUpdatesAsync(TASK, { accuracy: Location.Accuracy.Lowest, pausesUpdatesAutomatically: false, showsBackgroundLocationIndicator: true });
+  } else if (await Location.hasStartedLocationUpdatesAsync(TASK)) await Location.stopLocationUpdatesAsync(TASK);
 }
 
 // GPS-Befehle nacheinander ausführen, damit schnelles Aus- und Einschalten nichts durcheinanderbringt.

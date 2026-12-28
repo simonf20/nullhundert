@@ -172,6 +172,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         Runs.init(this)
         Radio.init(this)
+        WatchLink.init(this)
         enableEdgeToEdge()
         refresh()
         setContent {

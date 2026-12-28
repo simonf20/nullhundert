@@ -1,0 +1,101 @@
+import SwiftUI
+import WatchConnectivity
+import WatchKit
+
+/// Stand der Messung auf dem iPhone. Alle Texte kommen fertig von dort, auch die Sprache.
+@MainActor
+final class Phone: NSObject, ObservableObject {
+  /// off, wait, ready, running, done oder best
+  @Published private(set) var mode = "off"
+  @Published private(set) var title = "Nullhundert"
+  @Published private(set) var value = "–"
+  @Published private(set) var unit = "s"
+  @Published private(set) var label = ""
+  @Published private(set) var isOn = false
+  @Published private(set) var button = Phone.german ? "Starten" : "Start"
+  @Published private(set) var goals: [String] = []
+  @Published private(set) var goal = 0
+  /// Laufende Werte, etwa „74“, „km/h“ und „3,5“
+  @Published private(set) var speed = ""
+  @Published private(set) var speedUnit = "km/h"
+  @Published private(set) var seconds = ""
+  /// Hinweis statt des Knopfs, wenn das iPhone nicht mitspielt
+  @Published private(set) var hint: String?
+  @Published private(set) var waiting = false
+
+  private static let german = Locale.preferredLanguages.first?.hasPrefix("de") ?? false
+  private static let openPhone = german ? "Öffne Nullhundert auf dem iPhone" : "Open Nullhundert on your iPhone"
+
+  override init() {
+    super.init()
+    WCSession.default.delegate = self
+    WCSession.default.activate()
+  }
+
+  func toggle() { command(["command": isOn ? "stop" : "start"]) }
+  func choose(_ index: Int) { command(["command": "goal", "index": index]) }
+
+  private func command(_ message: [String: Any]) {
+    hint = nil
+    waiting = true
+    WCSession.default.sendMessage(message, replyHandler: { _ in
+      Task { @MainActor in
+        // Die Antwort heißt nur: angekommen. Bleibt der neue Stand aus, darf iOS die App nicht starten.
+        try? await Task.sleep(for: .seconds(4))
+        if self.waiting { self.fail() }
+      }
+    }, errorHandler: { _ in
+      Task { @MainActor in self.fail() }
+    })
+  }
+
+  private func fail() {
+    waiting = false
+    hint = Self.openPhone
+    WKInterfaceDevice.current().play(.failure)
+  }
+
+  func take(_ values: [String: Any]) {
+    if let text = values["speed"] as? String { speed = text }
+    if let text = values["speedUnit"] as? String { speedUnit = text }
+    if let text = values["seconds"] as? String { seconds = text }
+    guard let next = values["mode"] as? String else { return }
+    waiting = false
+    hint = values["hint"] as? String
+    title = values["title"] as? String ?? title
+    value = values["value"] as? String ?? "–"
+    unit = values["unit"] as? String ?? "s"
+    label = values["label"] as? String ?? ""
+    isOn = values["on"] as? Bool ?? false
+    button = values["button"] as? String ?? button
+    goals = values["goals"] as? [String] ?? []
+    goal = values["goal"] as? Int ?? 0
+    if next != mode { buzz(next) }
+    mode = next
+  }
+
+  private func buzz(_ next: String) {
+    switch next {
+    case "running": WKInterfaceDevice.current().play(.start)
+    case "best": WKInterfaceDevice.current().play(.notification)
+    case "done": WKInterfaceDevice.current().play(.success)
+    case "ready" where mode == "wait": WKInterfaceDevice.current().play(.click)
+    default: break
+    }
+  }
+}
+
+extension Phone: WCSessionDelegate {
+  nonisolated func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
+    let latest = session.receivedApplicationContext
+    Task { @MainActor in self.take(latest) }
+  }
+
+  nonisolated func session(_ session: WCSession, didReceiveApplicationContext context: [String: Any]) {
+    Task { @MainActor in self.take(context) }
+  }
+
+  nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
+    Task { @MainActor in self.take(message) }
+  }
+}
