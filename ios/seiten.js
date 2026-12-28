@@ -227,7 +227,7 @@ export function SpeedPage({ tracker, max, demo, onReset }) {
   const g = (v) => (v ? `${decimal(v, 2)} g` : '–');
   return (
     <SafeAreaProvider style={{ flex: 1 }}>
-      <SpeedView tracker={tracker} />
+      <SpeedView tracker={tracker} max={max.speed} />
       <Footer>
         <View style={[s.card, { paddingBottom: 6 }]}>
           <View style={styles.bests}>

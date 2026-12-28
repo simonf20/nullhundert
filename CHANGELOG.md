@@ -28,7 +28,8 @@
 - Hauptkarte zeigt während der Messung die GPS-Genauigkeit und warnt, wenn der Lauf so nicht zählt
 - Jeder Lauf ist gültig oder ungültig. Ungültig sind Läufe mit eindeutig mehr als 1 % Gefälle (beim Bremsen Steigung), GPS schlechter als 15 m oder einer Lücke im GPS. Sie bleiben gespeichert, zählen aber nicht als Bestwert
 - Steigung aus Barometer und GPS zusammen, mit Unsicherheit, auch auf kurzen Strecken
-- Seite „Tempo“ mit Höchstwerten je Profil: Tempo, Gas, Bremse und Kurve
+- Seite „Tempo“ heißt jetzt „Live“: Tempo im Tacho, der beim Höchsttempo des Profils voll ist, darunter die Höchstwerte
+- Ein roter Punkt neben dem Seitennamen pulsiert, solange die Messung an ist
 - Profilbild auf allen Seiten außer den Einstellungen, und kleiner
 - „Alle Läufe“ lässt sich auf der Seite „Läufe“ immer wählen
 - Schalter in den Einstellungen stehen wieder mittig

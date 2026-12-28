@@ -13,11 +13,11 @@ import { decimal, t } from './sprache';
 
 const LIGHT = {
   ground: '#F2F2F7', card: '#FFFFFF', bar: '#FBFBFD', line: '#E3E3E8', ink: '#111113', soft: '#66666B',
-  blue: '#0060DF', button: '#0060DF', good: '#1B7A35', bad: '#C4281C', delete: '#D92D20', ghost: '#A9A9B0', off: '#C9C9D0',
+  blue: '#0060DF', button: '#0060DF', good: '#1B7A35', bad: '#C4281C', delete: '#D92D20', ghost: '#A9A9B0', track: '#DADAE0', record: '#E0281C', off: '#C9C9D0',
 };
 const DARK = {
   ground: '#000000', card: '#1C1C1E', bar: '#111113', line: '#38383C', ink: '#FFFFFF', soft: '#A5A5AD',
-  blue: '#4C9BFF', button: '#0060DF', good: '#32D76B', bad: '#FF6961', delete: '#D92D20', ghost: '#77777F', off: '#48484C',
+  blue: '#4C9BFF', button: '#0060DF', good: '#32D76B', bad: '#FF6961', delete: '#D92D20', ghost: '#77777F', track: '#2C2C30', record: '#FF453A', off: '#48484C',
 };
 export const tabular = { fontVariant: ['tabular-nums'] };
 export const gText = (v) => sec(Math.abs(v));
@@ -74,8 +74,21 @@ export function Avatar({ car, size, uri }) {
   );
 }
 
+/** Pulsiert, solange die Messung an ist. */
+function RecordDot() {
+  const { C } = useTheme();
+  const glow = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    const step = (toValue) => Animated.timing(glow, { toValue, duration: 700, useNativeDriver: true });
+    const loop = Animated.loop(Animated.sequence([step(0.25), step(1)]));
+    loop.start();
+    return () => loop.stop();
+  }, [glow]);
+  return <Animated.View accessible accessibilityLabel={t('Messung ist an')} style={[styles.record, { backgroundColor: C.record, opacity: glow }]} />;
+}
+
 /** Kopf einer Seite: Name, davor auf Wunsch das Profilbild zum Umschalten. profile = { car, name, hint } */
-export function PageTitle({ title, profile, onPress }) {
+export function PageTitle({ title, profile, onPress, active }) {
   const { C } = useTheme();
   return (
     <View style={styles.head}>
@@ -85,6 +98,7 @@ export function PageTitle({ title, profile, onPress }) {
         </Pressable>
       )}
       <Text accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={1.15} style={[styles.title, { color: C.ink }]}>{title}</Text>
+      {active && <RecordDot />}
     </View>
   );
 }
@@ -325,21 +339,49 @@ function LiveNumbers({ live, style }) {
   );
 }
 
-/** Nur das Tempo, so groß wie möglich. */
-export function SpeedView({ tracker }) {
+const SWEEP = 270; // Grad, unten bleibt der Bogen offen wie beim Tacho im Logo
+
+/** Bogen vom Anfang des Tachos bis share (0 bis 1). */
+function arc(center, radius, share) {
+  const at = (deg) => {
+    const rad = ((deg + 90 + (360 - SWEEP) / 2) * Math.PI) / 180;
+    return `${center + radius * Math.cos(rad)} ${center + radius * Math.sin(rad)}`;
+  };
+  const deg = SWEEP * Math.min(1, share);
+  return `M${at(0)}A${radius} ${radius} 0 ${deg > 180 ? 1 : 0} 1 ${at(deg)}`;
+}
+
+/** Tempo im Tacho. Voll ist er bei max, dem höchsten Tempo des Profils in km/h. */
+export function SpeedView({ tracker, max }) {
   const { C } = useTheme();
-  const { width } = useWindowDimensions();
+  const [size, setSize] = useState(0);
   const live = useLive(tracker);
+  const kmh = live.gps ? live.kmh : 0;
+  const top = Math.max(max, kmh);
+  const share = top > 0 ? kmh / top : 0;
+  const center = size / 2;
+  const radius = center - 14;
   return (
     <View
-      accessible accessibilityLabel={live.gps ? t('Tempo {x} {u}', { x: shown(live.kmh) }) : t('Warte auf GPS')}
-      style={styles.speed}>
-      <Text
-        style={[styles.speedNumber, { color: C.ink, fontSize: width * 0.5, lineHeight: width * 0.56 }]} numberOfLines={1}
-        adjustsFontSizeToFit allowFontScaling={false}>
-        {live.gps ? shown(live.kmh) : '–'}
-      </Text>
-      <Text style={{ color: C.soft, fontSize: 32, fontWeight: '600' }}>{live.gps ? unitName() : t('Warte auf GPS')}</Text>
+      onLayout={({ nativeEvent: { layout } }) => setSize(Math.min(layout.width - 40, layout.height - 16, 420))} style={styles.speed}
+      accessible accessibilityLabel={live.gps ? t('Tempo {x} {u}', { x: shown(live.kmh) }) : t('Warte auf GPS')}>
+      {size > 0 && (
+        <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+          <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
+            <Path d={arc(center, radius, 1)} fill="none" stroke={C.track} strokeWidth={18} strokeLinecap="round" />
+            {share > 0.005 && <Path d={arc(center, radius, share)} fill="none" stroke={C.blue} strokeWidth={18} strokeLinecap="round" />}
+          </Svg>
+          <Text
+            style={[styles.speedNumber, { color: C.ink, fontSize: size * 0.4, lineHeight: size * 0.45 }]} numberOfLines={1}
+            adjustsFontSizeToFit allowFontScaling={false}>
+            {live.gps ? shown(live.kmh) : '–'}
+          </Text>
+          <Text style={{ color: C.soft, fontSize: live.gps ? 26 : 20, fontWeight: '600' }}>{live.gps ? unitName() : t('Warte auf GPS')}</Text>
+          {max > 0 && (
+            <Text style={[styles.top, { color: C.soft, left: size * 0.66, bottom: size * 0.05 }]}>{t('max. {x}', { x: shown(top) })}</Text>
+          )}
+        </View>
+      )}
     </View>
   );
 }
@@ -393,9 +435,11 @@ const styles = StyleSheet.create({
   stateUnit: { fontSize: 24, fontWeight: '600' },
   stateNumber: { fontSize: 88, fontWeight: '700', letterSpacing: -3.5, flexShrink: 1, ...tabular },
   speed: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
-  speedNumber: { fontWeight: '700', letterSpacing: -6, textAlign: 'center', ...tabular },
+  top: { position: 'absolute', fontSize: 15, fontWeight: '600', ...tabular },
+  speedNumber: { fontWeight: '700', letterSpacing: -5, textAlign: 'center', ...tabular },
   title: { fontSize: 28, fontWeight: '700', letterSpacing: -0.4 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
+  record: { width: 12, height: 12, borderRadius: 6 },
   avatar: { alignItems: 'center', justifyContent: 'center' },
   chips: { flexDirection: 'row', gap: 6, paddingHorizontal: 14, paddingVertical: 14 },
   chip: { flex: 1, minHeight: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },

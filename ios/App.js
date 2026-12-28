@@ -533,7 +533,7 @@ function Main() {
           onToggle={off ? start : stop} />
       ),
     },
-    { key: 'speed', title: t('Tempo'), profile, content: <SpeedPage tracker={tracker} demo={!off && demo.current} max={!off && demo.current ? demoMax : maxOf(settings, runs)} onReset={resetMax} /> },
+    { key: 'speed', title: t('Live'), profile, content: <SpeedPage tracker={tracker} demo={!off && demo.current} max={!off && demo.current ? demoMax : maxOf(settings, runs)} onReset={resetMax} /> },
     { key: 'runs', title: t('Läufe'), profile, content: <RunsPage runs={runs} cfg={settings} onOpen={open} onDelete={confirmDelete} /> },
     {
       key: 'settings',
@@ -626,7 +626,7 @@ function Main() {
   return (
     <View style={{ flex: 1, backgroundColor: C.ground }}>
       <StatusBar barStyle="default" />
-      <Rahmen pages={pages} sheets={sheets} colors={C} onReady={jump} onSelect={setTab} />
+      <Rahmen pages={pages} sheets={sheets} active={!off} colors={C} onReady={jump} onSelect={setTab} />
     </View>
   );
 }

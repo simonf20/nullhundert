@@ -15,7 +15,7 @@ function Button({ label, onPress }) {
   );
 }
 
-export function Rahmen({ pages, sheets, colors, onReady, onSelect }) {
+export function Rahmen({ pages, sheets, active, colors, onReady, onSelect }) {
   const { s } = useTheme();
   const [tab, show] = useState(pages[0].key);
   const setTab = (key) => {
@@ -29,7 +29,7 @@ export function Rahmen({ pages, sheets, colors, onReady, onSelect }) {
   return (
     <View style={{ flex: 1, backgroundColor: colors.ground }}>
       <View style={styles.head}>
-        <PageTitle title={page.title} profile={profile} onPress={() => setChoosing(!choosing)} />
+        <PageTitle title={page.title} active={active} profile={profile} onPress={() => setChoosing(!choosing)} />
         {menu && (
           <Button
             label={menu.label}

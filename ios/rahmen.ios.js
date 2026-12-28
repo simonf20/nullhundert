@@ -24,11 +24,11 @@ export function choose(title, options) {
 }
 
 /** Seiten haben den großen Namen links, auf dem gleichen Hintergrund wie der Inhalt. */
-const pageHeader = (colors, title, profile) => ({
+const pageHeader = (colors, title, profile, active) => ({
   ...bar, title: '', backgroundColor: colors.ground,
   children: (
     <ScreenStackHeaderLeftView hidesSharedBackground>
-      <PageTitle title={title} profile={profile} onPress={() => choose(profile.hint, profile.options)} />
+      <PageTitle title={title} active={active} profile={profile} onPress={() => choose(profile.hint, profile.options)} />
     </ScreenStackHeaderLeftView>
   ),
 });
@@ -58,9 +58,9 @@ function menuButton({ title, label, hint, items }) {
 
 /**
  * pages = [{ key, title, menu, profile, content }], sheets = [{ key, title, onClose, action, content }], action darf fehlen.
- * onReady.current(key) wechselt die Seite vom Code aus, onSelect(key) meldet jeden Wechsel.
+ * active zeigt auf jeder Seite, dass gemessen wird. onReady.current(key) wechselt die Seite vom Code aus, onSelect(key) meldet jeden Wechsel.
  */
-export function Rahmen({ pages, sheets, colors, onReady, onSelect }) {
+export function Rahmen({ pages, sheets, active, colors, onReady, onSelect }) {
   // iOS führt die Auswahl. provenance ist der letzte Stand, den iOS gemeldet hat.
   const provenance = useRef(0);
   const [request, setRequest] = useState({ selectedScreenKey: pages[0].key, baseProvenance: 0 });
@@ -83,7 +83,7 @@ export function Rahmen({ pages, sheets, colors, onReady, onSelect }) {
               <ScreenStack style={styles.fill}>
                 <Item
                   id={key} colors={colors}
-                  config={{ ...pageHeader(colors, title, profile), headerRightBarButtonItems: menu ? [menuButton(menu)] : undefined }}>
+                  config={{ ...pageHeader(colors, title, profile, active), headerRightBarButtonItems: menu ? [menuButton(menu)] : undefined }}>
                   {content}
                 </Item>
               </ScreenStack>
