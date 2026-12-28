@@ -10,7 +10,11 @@ concurrency:
 jobs:
   sim:
     name: Simulator
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-15, macos-26]
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 75
     continue-on-error: true
     steps:
@@ -28,6 +32,6 @@ jobs:
           cd "$HOME/bilder"
           grep -E "error:|FEHLER|SCHRITT|Exception|warning: .*Funk" log.txt | sort -u | head -80 > kurz.txt || true
           tail -c 300000 log.txt > ende.txt; rm log.txt
-          git init -q -b bilder-ios; git config user.name bot; git config user.email bot@users.noreply.github.com
+          git init -q -b bilder-${{ matrix.mac }}; git config user.name bot; git config user.email bot@users.noreply.github.com
           git add -A; git commit -qm Bilder
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" bilder-ios
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" bilder-${{ matrix.mac }}
