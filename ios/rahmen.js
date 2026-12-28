@@ -1,7 +1,7 @@
 // Einfacher Rahmen für die Vorschau im Browser. Auf dem iPhone gilt rahmen.ios.js.
 import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Icon, useTheme } from './anzeige';
+import { Icon, LinkRow, PageTitle, useTheme } from './anzeige';
 import { t } from './sprache';
 
 function Button({ label, onPress }) {
@@ -22,11 +22,12 @@ export function Rahmen({ pages, sheets, colors, onReady, onSelect }) {
   };
   onReady.current = setTab;
   const page = pages.find((p) => p.key === tab);
-  const { menu } = page;
+  const { menu, profile } = page;
+  const [choosing, setChoosing] = useState(false);
   return (
     <View style={{ flex: 1, backgroundColor: colors.ground }}>
       <View style={styles.head}>
-        <Text style={{ color: colors.ink, fontSize: 28, fontWeight: '700' }}>{page.title}</Text>
+        <PageTitle title={page.title} profile={profile} onPress={() => setChoosing(!choosing)} />
         {menu && (
           <Button
             label={menu.label}
@@ -34,6 +35,16 @@ export function Rahmen({ pages, sheets, colors, onReady, onSelect }) {
         )}
       </View>
       <View style={{ flex: 1 }}>{page.content}</View>
+      {choosing && profile && (
+        <View style={[s.list, styles.choice, { borderColor: colors.line }]}>
+          {profile.options.map((o, i) => (
+            <LinkRow key={o.title} first={!i} label={o.selected ? `✓ ${o.title}` : o.title} onPress={() => {
+              setChoosing(false);
+              o.onPress();
+            }} />
+          ))}
+        </View>
+      )}
       <View accessibilityRole="tablist" style={[styles.tabs, { backgroundColor: colors.bar, borderTopColor: colors.line }]}>
         {pages.map(({ key, title }) => {
           const color = key === tab ? colors.blue : colors.soft;
@@ -65,6 +76,7 @@ export function Rahmen({ pages, sheets, colors, onReady, onSelect }) {
 
 const styles = StyleSheet.create({
   head: { minHeight: 60, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20 },
+  choice: { position: 'absolute', left: 16, right: 60, top: 62, borderWidth: 1, zIndex: 5 },
   button: { minHeight: 44, justifyContent: 'center', borderRadius: 22, paddingHorizontal: 16 },
   tabs: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: 6 },
   tab: { flex: 1, minHeight: 48, alignItems: 'center', gap: 2 },

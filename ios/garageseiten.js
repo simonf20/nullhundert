@@ -7,42 +7,31 @@ import {
 } from './garage';
 import { decimal, t } from './sprache';
 
-/** Liste der Autos. Tippen wählt aus, der Stift öffnet das Formular. */
-export function Garage({ cfg, onChoose, onEdit, onDelete, onAdd }) {
+/** Liste der Autos zum Bearbeiten. Welches gerade fährt, steht oben auf „Messen“. */
+export function Garage({ cfg, onEdit, onDelete, onAdd }) {
   const { C, s } = useTheme();
   return (
     <>
       <View style={s.list}>
-        {cfg.cars.map((car, i) => {
-          const chosen = car.id === cfg.car;
-          return (
-            <SwipeRow key={car.id} label={carName(car)} onDelete={() => onDelete(car)}>
-              {(actions, press) => (
-                <View style={[s.row, { minHeight: 64 }, i > 0 && s.divider]}>
-                  <Pressable
-                    {...actions} accessibilityRole="radio" accessibilityState={{ selected: chosen }}
-                    onPress={press(() => onChoose(car))} style={styles.car}>
-                    <Text style={[s.text, chosen && { fontWeight: '600' }]}>{carName(car)}</Text>
-                    <Text style={[s.soft, styles.small]}>{specText(current(car)) || t('Noch keine Werte')}</Text>
-                    {(chosen || car.mod) && (
-                      <Text style={[styles.small, { color: C.blue, fontWeight: '600' }]}>
-                        {[chosen && t('Ausgewählt'), car.mod && t('Umgebaut')].filter(Boolean).join(' · ')}
-                      </Text>
-                    )}
-                  </Pressable>
-                  <Pressable
-                    accessibilityRole="button" accessibilityLabel={t('{x} bearbeiten', { x: carName(car) })}
-                    onPress={press(() => onEdit(car))} style={styles.edit}>
-                    <Icon name="edit" color={C.blue} size={24} />
-                  </Pressable>
+        {cfg.cars.map((car, i) => (
+          <SwipeRow key={car.id} label={carName(car)} onDelete={() => onDelete(car)}>
+            {(actions, press) => (
+              <Pressable
+                {...actions} accessibilityRole="button" accessibilityHint={t('Öffnet die Angaben')} onPress={press(() => onEdit(car))}
+                style={({ pressed }) => [s.row, { minHeight: 64 }, i > 0 && s.divider, pressed && { opacity: 0.5 }]}>
+                <View style={{ flex: 1, paddingVertical: 8 }}>
+                  <Text style={s.text}>{carName(car)}</Text>
+                  <Text style={[s.soft, styles.small]}>{specText(current(car)) || t('Noch keine Werte')}</Text>
+                  {car.mod && <Text style={[styles.small, { color: C.blue, fontWeight: '600' }]}>{car.mod.note || t('Umgebaut')}</Text>}
                 </View>
-              )}
-            </SwipeRow>
-          );
-        })}
+                <Icon name="next" color={C.soft} size={20} />
+              </Pressable>
+            )}
+          </SwipeRow>
+        ))}
         <LinkRow first={!cfg.cars.length} label={t('Auto hinzufügen')} onPress={onAdd} />
       </View>
-      <Text style={[s.soft, styles.hint]}>{t('Neue Läufe gehören zum ausgewählten Auto. Bestwerte zählen für jedes Auto getrennt.')}</Text>
+      <Text style={[s.soft, styles.hint]}>{t('Mit welchem Auto du gerade fährst, wählst du oben links auf „Messen“.')}</Text>
     </>
   );
 }
@@ -313,8 +302,6 @@ const styles = StyleSheet.create({
   page: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 30 },
   hint: { paddingHorizontal: 4, fontSize: 14 },
   small: { fontSize: 14, marginTop: 1 },
-  car: { flex: 1, minHeight: 64, justifyContent: 'center', paddingVertical: 8 },
-  edit: { width: 48, height: 48, alignItems: 'flex-end', justifyContent: 'center' },
   back: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 4 },
   retry: { minHeight: 44, justifyContent: 'center' },
   search: { minHeight: 46, borderRadius: 23, paddingHorizontal: 18, fontSize: 17 },

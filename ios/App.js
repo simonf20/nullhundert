@@ -90,7 +90,8 @@ function Main() {
   const [snapshot, setSnapshot] = useState(null); // Live-Werte für das Auto
   const [settings, setSettings] = useState({
     splits: DEFAULT_SPLITS, main: makeSplit(0, 100), voice: true, idleMinutes: 10, carLive: false, language: 'auto', unit: 'kmh', rollout: false,
-    cars: [], car: null, // Garage und Nummer des ausgewählten Autos
+    cars: [], car: null, // Garage und Nummer des ausgewählten Autos, null = Gast
+    guest: null, // seit wann der aktuelle Gast fährt
     lastLoad: null, // { load, time }
     weather: true,
   });
@@ -126,7 +127,7 @@ function Main() {
       shownSince.current = Date.now();
       const { lastLoad } = now.current.settings;
       const run = {
-        ...r, time: Date.now(), demo: demo.current, car: stamp(activeCar(now.current.settings)), road: roadOf(recording),
+        ...r, time: Date.now(), demo: demo.current, car: stamp(activeCar(now.current.settings)), guest: now.current.settings.guest ?? undefined, road: roadOf(recording),
         load: lastLoad && Date.now() - lastLoad.time < LOAD_FRESH ? lastLoad.load : undefined,
       };
       const all = [run, ...now.current.runs];
@@ -188,6 +189,7 @@ function Main() {
           rollout: saved.rollout ?? s.rollout,
           cars: Array.isArray(saved.cars) ? saved.cars : s.cars,
           car: saved.car ?? s.car,
+          guest: saved.guest ?? s.guest,
           lastLoad: saved.lastLoad ?? s.lastLoad,
           weather: saved.weather ?? s.weather,
         }));
@@ -413,10 +415,23 @@ function Main() {
   }
 
   const open = (run) => setOpened(run.time);
+  const chosen = activeCar(settings);
+  const profile = {
+    icon: chosen ? 'car' : 'guest',
+    name: chosen ? carName(chosen) : t('Gast'),
+    hint: t('Wer fährt?'),
+    options: [
+      ...settings.cars.map((car) => ({ title: carName(car), selected: car.id === chosen?.id, onPress: () => change({ car: car.id }) })),
+      // Ein neuer Gast fängt ohne Bestwerte an
+      { title: t('Gast'), selected: !chosen, onPress: () => chosen && change({ car: null, guest: Date.now() }) },
+      { title: t(settings.cars.length ? 'Garage öffnen' : 'Auto hinzufügen'), onPress: () => (settings.cars.length ? jump.current?.('settings') : setPicker(startPicker())) },
+    ],
+  };
   const pages = [
     {
       key: 'measure',
       title: t('Messen'),
+      profile,
       menu: {
         title: t('Hauptwert'),
         label: main.label,
@@ -426,11 +441,11 @@ function Main() {
       content: (
         <MeasurePage
           texts={texts} off={off} running={running} tracker={tracker} runs={runs} cfg={settings} onOpen={open}
-          onToggle={off ? start : stop} onGarage={() => jump.current?.('settings')} />
+          onToggle={off ? start : stop} />
       ),
     },
     { key: 'speed', title: t('Tempo'), content: <SpeedView tracker={tracker} /> },
-    { key: 'runs', title: t('Läufe'), content: <RunsPage runs={runs} cfg={settings} onOpen={open} onDelete={confirmDelete} /> },
+    { key: 'runs', title: t('Läufe'), profile, content: <RunsPage runs={runs} cfg={settings} profile={profile.name} onOpen={open} onDelete={confirmDelete} /> },
     {
       key: 'settings',
       title: t('Einstellungen'),
@@ -438,7 +453,6 @@ function Main() {
         <SettingsPage
           cfg={settings} onChange={change} off={off} onNew={() => setDraft({ from: '', to: '', error: false })}
           garage={{
-            onChoose: (car) => change({ car: car.id }),
             onEdit: (car) => setForm(toForm(car)),
             onDelete: deleteCar,
             onAdd: () => setPicker(startPicker()),

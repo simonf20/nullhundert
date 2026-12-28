@@ -11,7 +11,8 @@
 - Angaben, die sie genauer machen: Beladung, Temperatur, Antrieb, Drehzahl, Reifen, Maße, Stirnfläche und cw-Wert
 - Luftdruck und Höhe werden aufgezeichnet und stehen im CSV-Export
 - Temperatur und Wind zum Lauf vom Deutschen Wetterdienst, abschaltbar
-- Läufe merken sich ihr Auto, Bestwerte zählen für jedes Auto getrennt
+- Profil oben links: Auto aus der Garage oder Gast. Letzter Lauf und Bestwerte richten sich danach, „Alle Läufe“ zeigt alles
+- Höchsttempo, stärkste Beschleunigung und Bremsung bei den Bestwerten
 
 ## 1.6
 

@@ -1,8 +1,9 @@
 // Rahmen der App aus Bausteinen von iOS selbst: Reiterleiste, Titelleisten, Knöpfe, Menü und Blätter.
 // So sieht er immer aus wie im installierten System, ab iOS 26 aus Glas.
 import { useRef, useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { ActionSheetIOS, StyleSheet } from 'react-native';
 import { ScreenStack, ScreenStackHeaderLeftView, ScreenStackItem, Tabs } from 'react-native-screens';
+import { PageTitle } from './anzeige';
 import { t } from './sprache';
 
 const SYMBOLS = {
@@ -15,12 +16,19 @@ const symbol = (name) => ({ type: 'sfSymbol', name });
 // Ohne eigene Farbe malt iOS die Leiste reinweiß oder reinschwarz mit einer Trennlinie.
 const bar = { hideShadow: true, translucent: true };
 
+/** Auswahl des Profils als Liste von iOS. */
+function openProfile({ hint, options }) {
+  ActionSheetIOS.showActionSheetWithOptions({
+    title: hint, options: [...options.map((o) => (o.selected ? `✓ ${o.title}` : o.title)), t('Abbrechen')], cancelButtonIndex: options.length,
+  }, (i) => options[i]?.onPress());
+}
+
 /** Seiten haben den großen Namen links, auf dem gleichen Hintergrund wie der Inhalt. */
-const pageHeader = (colors, title) => ({
+const pageHeader = (colors, title, profile) => ({
   ...bar, title: '', backgroundColor: colors.ground,
   children: (
     <ScreenStackHeaderLeftView hidesSharedBackground>
-      <Text accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={1.15} style={[styles.title, { color: colors.ink }]}>{title}</Text>
+      <PageTitle title={title} profile={profile} onPress={() => openProfile(profile)} />
     </ScreenStackHeaderLeftView>
   ),
 });
@@ -49,7 +57,7 @@ function menuButton({ title, label, hint, items }) {
 }
 
 /**
- * pages = [{ key, title, menu, content }], sheets = [{ key, title, onClose, action, content }], action darf fehlen.
+ * pages = [{ key, title, menu, profile, content }], sheets = [{ key, title, onClose, action, content }], action darf fehlen.
  * onReady.current(key) wechselt die Seite vom Code aus, onSelect(key) meldet jeden Wechsel.
  */
 export function Rahmen({ pages, sheets, colors, onReady, onSelect }) {
@@ -68,14 +76,14 @@ export function Rahmen({ pages, sheets, colors, onReady, onSelect }) {
             provenance.current = e.nativeEvent.provenance;
             onSelect(e.nativeEvent.selectedScreenKey);
           }}>
-          {pages.map(({ key, title, menu, content }) => (
+          {pages.map(({ key, title, menu, profile, content }) => (
             <Tabs.Screen
               key={key} screenKey={key} title={title} style={{ backgroundColor: colors.ground }}
               ios={{ icon: symbol(SYMBOLS[key][0]), selectedIcon: symbol(SYMBOLS[key][1]) }}>
               <ScreenStack style={styles.fill}>
                 <Item
                   id={key} colors={colors}
-                  config={{ ...pageHeader(colors, title), headerRightBarButtonItems: menu ? [menuButton(menu)] : undefined }}>
+                  config={{ ...pageHeader(colors, title, profile), headerRightBarButtonItems: menu ? [menuButton(menu)] : undefined }}>
                   {content}
                 </Item>
               </ScreenStack>
@@ -103,5 +111,4 @@ export function Rahmen({ pages, sheets, colors, onReady, onSelect }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  title: { fontSize: 28, fontWeight: '700', letterSpacing: -0.4 },
 });

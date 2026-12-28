@@ -1,14 +1,15 @@
 // Inhalte der Seiten und der beiden Blätter. Titel und Leisten liefert rahmen.ios.js.
+import { useState } from 'react';
 import {
   Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View,
 } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Chips, Curve, GlassButton, Icon, LinkRow, LiveView, RunningCard, StateCard, SwipeRow, tabular, useTheme } from './anzeige';
-import { activeCar, carName, carOf, current, powerText, runsOf, specText, toPs } from './garage';
+import { carName, carOf, current, runsOf, specText, toPs } from './garage';
 import { Garage } from './garageseiten';
 import { UNITS, fromUnit, shown, toUnit, unitName } from './einheit';
 import {
-  bestValues, byDay, clock, comparison, gap, headline, headlineUnit, headlineValue, isBest, sec, timings, usesRollout,
+  bestValues, byDay, clock, comparison, gap, headline, headlineUnit, headlineValue, isBest, peaks, sec, timings, usesRollout,
 } from './laeufe';
 import { estimate } from './leistung';
 import { makeSplit } from './messung';
@@ -97,9 +98,8 @@ function Big({ value, unit }) {
   );
 }
 
-export function MeasurePage({ texts, off, running, tracker, runs: all, cfg, onOpen, onToggle, onGarage }) {
+export function MeasurePage({ texts, off, running, tracker, runs: all, cfg, onOpen, onToggle }) {
   const { C, s } = useTheme();
-  const car = activeCar(cfg);
   const runs = runsOf(all, cfg);
   const run = runs[0];
   const main = run ? headline(run, cfg) : cfg.main;
@@ -114,16 +114,6 @@ export function MeasurePage({ texts, off, running, tracker, runs: all, cfg, onOp
               state={off ? 'off' : texts.canGo ? 'ready' : 'wait'} title={texts.title} detail={texts.detail}
               value={run ? headlineValue(run, cfg) : '–'} unit={main.brakes ? 'm' : 's'} />
           )}
-
-        {off && car && (
-          <Pressable
-            accessibilityRole="button" accessibilityLabel={text('Auto {x}, Garage öffnen', { x: carName(car) })} onPress={onGarage}
-            style={[s.card, styles.between, { paddingVertical: 14 }]}>
-            <Text style={[s.strong, { flex: 1 }]} numberOfLines={1}>{carName(car)}</Text>
-            {current(car).kw ? <Text style={s.soft}>{powerText(current(car).kw)}</Text> : null}
-            <Icon name="next" color={C.soft} size={20} />
-          </Pressable>
-        )}
 
         {!off && <LiveView tracker={tracker} running={running} />}
 
@@ -165,15 +155,21 @@ export function MeasurePage({ texts, off, running, tracker, runs: all, cfg, onOp
   );
 }
 
-export function RunsPage({ runs, cfg, onOpen, onDelete }) {
+export function RunsPage({ runs: all, cfg, profile, onOpen, onDelete }) {
   const { C, s } = useTheme();
-  const car = activeCar(cfg);
-  const best = bestValues(runsOf(runs, cfg), cfg);
+  const [everything, setEverything] = useState(false);
+  const own = runsOf(all, cfg);
+  const runs = everything ? all : own;
+  const best = bestValues(runs, cfg);
+  const top = peaks(runs);
   return (
     <Page>
+      {own.length < all.length && (
+        <Chips value={everything} onChange={setEverything} choices={[[false, profile], [true, text('Alle Läufe')]]} />
+      )}
       {best.length > 0 && (
         <View style={[s.card, { gap: 10 }]}>
-          <Text accessibilityRole="header" style={s.strong}>{car ? text('Bestwerte, {x}', { x: carName(car) }) : text('Bestwerte')}</Text>
+          <Text accessibilityRole="header" style={s.strong}>{text('Bestwerte')}</Text>
           <View style={styles.bests}>
             {best.map(([x, t]) => (
               <View key={x.key} style={{ width: '33.33%' }}>
@@ -181,6 +177,16 @@ export function RunsPage({ runs, cfg, onOpen, onDelete }) {
                 <Text style={{ color: C.ink, fontSize: 22, fontWeight: '700', ...tabular }} numberOfLines={1} adjustsFontSizeToFit>
                   {splitText(x, t)}
                 </Text>
+              </View>
+            ))}
+          </View>
+          <View style={[styles.bests, s.divider, { paddingTop: 12 }]}>
+            {[
+              ['Höchsttempo', `${Math.floor(toUnit(top.speed))} ${unitName()}`], ['Max. Gas', `${decimal(top.gas, 2)} g`], ['Max. Bremse', `${decimal(top.brake, 2)} g`],
+            ].map(([label, value]) => (
+              <View key={label} style={{ width: '33.33%' }}>
+                <Text style={s.soft}>{text(label)}</Text>
+                <Text style={{ color: C.ink, fontSize: 20, fontWeight: '600', ...tabular }} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
               </View>
             ))}
           </View>
@@ -199,9 +205,9 @@ export function RunsPage({ runs, cfg, onOpen, onDelete }) {
                     style={({ pressed }) => [s.row, { minHeight: 60 }, i > 0 && s.divider, pressed && { opacity: 0.5 }]}>
                     <View style={{ flex: 1 }}>
                       <Text style={s.strong}>{headline(r, cfg).label}</Text>
-                      <Text numberOfLines={1} style={[s.soft, { fontSize: 14 }]}>{text('{x} Uhr', { x: clock(r) })}{r.demo ? `, ${text('Demo')}` : ''}{r.car ? `, ${carName(carOf(r, cfg))}` : ''}</Text>
+                      <Text numberOfLines={1} style={[s.soft, { fontSize: 14 }]}>{text('{x} Uhr', { x: clock(r) })}{r.demo ? `, ${text('Demo')}` : ''}{everything ? `, ${r.car ? carName(carOf(r, cfg)) : text('Gast')}` : ''}</Text>
                     </View>
-                    {isBest(r, runs, cfg) && <Text style={{ color: C.good, fontSize: 14, fontWeight: '600' }}>{text('Bestwert')}</Text>}
+                    {isBest(r, all, cfg) && <Text style={{ color: C.good, fontSize: 14, fontWeight: '600' }}>{text('Bestwert')}</Text>}
                     <Text style={[s.number, { minWidth: 74, textAlign: 'right' }]}>{headlineValue(r, cfg)} {headlineUnit(r, cfg)}</Text>
                   </Pressable>
                 )}

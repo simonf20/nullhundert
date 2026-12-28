@@ -61,8 +61,14 @@ export function carOf(run, cfg) {
 
 export const activeCar = (cfg) => cfg.cars.find((c) => c.id === cfg.car) ?? null;
 
-/** Läufe des gewählten Autos. Ohne Garage gehören alle zusammen. */
-export const runsOf = (runs, cfg) => (activeCar(cfg) ? runs.filter((r) => r.car?.id === cfg.car) : runs);
+/** Zu wem ein Lauf gehört. Jeder Gast zählt für sich, ab dem Moment, in dem „Gast“ gewählt wurde. */
+export const ownerOf = (run) => run.car?.id ?? `guest${run.guest ?? ''}`;
+
+/** Läufe des gewählten Profils. */
+export function runsOf(runs, cfg) {
+  const owner = ownerOf({ car: activeCar(cfg), guest: cfg.guest });
+  return runs.filter((r) => ownerOf(r) === owner);
+}
 
 // --- Beladung ---
 

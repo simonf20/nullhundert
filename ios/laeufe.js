@@ -1,7 +1,7 @@
 // Auswertung und Texte zu gespeicherten Läufen, gleich wie Runs.kt und CsvExport.kt in der Android-App.
 // cfg = { splits, main, rollout }: gewünschte Abschnitte, Hauptwert und ob der erste Fuß bei Zeiten ab 0 wegfällt.
 import { shown } from './einheit';
-import { carName, current } from './garage';
+import { carName, current, ownerOf } from './garage';
 import { CURVE_STEP, ONE_FOOT, makeSplit } from './messung';
 import { decimal, longDate, shortDate, t as text } from './sprache';
 
@@ -95,7 +95,7 @@ export function bestRun(split, runs, cfg) {
 
 /** Der beste andere Lauf mit demselben Auto im selben Abschnitt. */
 export function best(run, runs, cfg) {
-  return run.demo ? null : bestRun(headline(run, cfg), runs.filter((r) => r.time !== run.time && r.car?.id === run.car?.id), cfg);
+  return run.demo ? null : bestRun(headline(run, cfg), runs.filter((r) => r.time !== run.time && ownerOf(r) === ownerOf(run)), cfg);
 }
 
 /** Unterschied zum besten anderen Lauf. Negativ heißt besser, null heißt kein Vergleich. */
@@ -128,6 +128,22 @@ export function spoken(run, runs, cfg) {
   const news = (gap(run, runs, cfg) ?? 0) < 0 ? `. ${text('Neuer Bestwert.')}` : '';
   const values = { x: shown(s.from), y: shown(s.to), z: headlineValue(run, cfg) };
   return text(s.brakes ? '{x} auf {y} in {z} Metern' : '{x} auf {y} in {z} Sekunden', values) + news;
+}
+
+/** Höchste Werte über alle Läufe: Tempo in km/h, Beschleunigung und Verzögerung in g. Demos zählen nicht. */
+export function peaks(runs) {
+  const real = runs.filter((r) => !r.demo);
+  let gas = 0;
+  let brake = 0;
+  for (const { curve } of real) {
+    // Über 0,6 s gemittelt, damit einzelne Ausreißer nicht zählen
+    for (let i = 6; i < curve.length; i++) {
+      const g = (curve[i] - curve[i - 6]) / 3.6 / (6 * CURVE_STEP) / 9.81;
+      gas = Math.max(gas, g);
+      brake = Math.max(brake, -g);
+    }
+  }
+  return { speed: Math.max(0, ...real.map((r) => r.topSpeed)), gas, brake };
 }
 
 /** Bester Wert je Abschnitt als [split, timing]. */
