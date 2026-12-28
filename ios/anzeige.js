@@ -495,7 +495,7 @@ function Dial({ live, max, size }) {
         {share > 0.005 && <Path d={arc(center, radius, share)} fill="none" stroke={C.blue} strokeWidth={16} strokeLinecap="round" />}
       </Svg>
       <Text
-        style={[styles.speedNumber, { color: C.ink, fontSize: size * 0.38, lineHeight: size * 0.43 }]} numberOfLines={1}
+        style={[styles.speedNumber, { color: C.ink, fontSize: size * 0.38, lineHeight: size * 0.43, letterSpacing: size * -0.014, paddingHorizontal: 6 }]} numberOfLines={1}
         adjustsFontSizeToFit allowFontScaling={false}>
         {live.gps ? shown(live.kmh) : '–'}
       </Text>
@@ -614,7 +614,7 @@ const styles = StyleSheet.create({
   stateNumber: { fontSize: 88, fontWeight: '700', letterSpacing: -3.5, flexShrink: 1, ...tabular },
   tile: { flex: 1, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 9, gap: 1 },
   swipeHead: { flexDirection: 'row', alignItems: 'center', paddingLeft: 20, paddingRight: 14 },
-  speedNumber: { fontWeight: '700', letterSpacing: -5, textAlign: 'center', ...tabular },
+  speedNumber: { fontWeight: '700', textAlign: 'center', ...tabular },
   title: { fontSize: 28, fontWeight: '700', letterSpacing: -0.4 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
   avatar: { alignItems: 'center', justifyContent: 'center' },
