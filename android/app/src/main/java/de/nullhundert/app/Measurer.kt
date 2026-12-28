@@ -24,6 +24,9 @@ class Measurer(
     /** Luftdruck und Höhe, nur für die Aufzeichnung */
     private val air = ArrayDeque<Air>()
     private var gravity: Vec? = null
+
+    /** Seit wann das Auto sicher steht. */
+    private var stillSince = 0.0
     /** Beginn des laufenden Laufs aus dem Stand. */
     var start = 0.0
         private set
@@ -172,6 +175,7 @@ class Measurer(
         val spread = sqrt(blocks.sumOf { (it - mean).let { d -> d dot d } } / blocks.size)
         if (spread < 0.2) {
             gravity = mean
+            stillSince = now - 1.5
             overThresholdSince = Double.NaN
             rise.reset()
             fall.reset()
@@ -192,9 +196,9 @@ class Measurer(
         }
         overThresholdSince = Double.NaN
 
-        // Im Stand die Ruhelage langsam nachführen, etwa wenn sich das Auto setzt
+        // Im Stand die Ruhelage langsam nachführen, etwa wenn sich das Auto setzt. Das Bremsen davor darf nicht einfließen.
         if (++sampleCount % 50 == 0 && flat.length < 0.15) {
-            gravity = mean(samples.filter { it.t < now - 0.5 }.ifEmpty { return })
+            gravity = mean(samples.filter { it.t < now - 0.5 && it.t >= stillSince }.ifEmpty { return })
         }
     }
 

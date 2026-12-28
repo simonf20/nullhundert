@@ -14,6 +14,7 @@
 - Höchstwerte und Bestwerte stehen in einzelnen Kacheln, der Tacho sitzt tiefer
 - Ein neuer Bestwert leuchtet golden
 - „Bisherige Bestzeit“ statt „Zu schlagen“ in der Hauptkarte
+- Behoben: Kurz nach dem Anhalten konnte die App einen Start erkennen, obwohl das Auto stand
 
 ### iPhone 1.9.0
 
@@ -27,6 +28,7 @@
 - Höchstwerte und Bestwerte stehen in einzelnen Kacheln, der Tacho sitzt tiefer
 - Ein neuer Bestwert leuchtet golden
 - „Bisherige Bestzeit“ statt „Zu schlagen“ in der Hauptkarte
+- Behoben: Kurz nach dem Anhalten konnte die App einen Start erkennen, obwohl das Auto stand
 
 ## 1.8
 
