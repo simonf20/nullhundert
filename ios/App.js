@@ -19,6 +19,7 @@ import {
 import { DEMOS, startDemo } from './demo';
 import { NO_MAX, merge, raise } from './hoechstwerte';
 import { roadOf } from './leistung';
+import { TrackMap } from './karte';
 import { LiveTracker } from './live';
 import { DEFAULT_SPLITS, Measurer, makeSplit } from './messung';
 import { Rahmen, choose } from './rahmen';
@@ -26,6 +27,7 @@ import { MeasurePage, NewSplit, RunDetails, RunsPage, SettingsPage, SpeedPage, r
 import { Stopwatch } from './stoppuhr';
 import { announce, cleanUp, startSensors } from './sensoren';
 import { setLanguage, t } from './sprache';
+import { pathOf } from './verlauf';
 import { loadWeather } from './wetter';
 
 // Die CarPlay-Anzeige gibt es nur im echten Build, nicht in Expo Go.
@@ -77,6 +79,7 @@ function Main() {
   const [runs, setRuns] = useState([]);
   const [opened, setOpened] = useState(null); // Lauf, dessen Einzelheiten offen sind
   const [draft, setDraft] = useState(null); // Eingaben für einen eigenen Abschnitt
+  const [map, setMap] = useState(false); // Karte des offenen Laufs groß
   const [picker, setPicker] = useState(null); // Auswahl aus der Autoliste
   const [form, setForm] = useState(null); // Eingaben für ein Auto
   const [loadForm, setLoadForm] = useState(null); // Beladung eines Laufs, mit dessen time
@@ -130,12 +133,12 @@ function Main() {
         fresh();
       }
     },
-    (r, recording) => {
+    ({ begin, ...r }, recording) => {
       lastUse.current = Date.now();
       shownSince.current = Date.now();
       const { lastLoad } = now.current.settings;
       const run = {
-        ...r, time: Date.now(), demo: demo.current, car: stamp(activeCar(now.current.settings)), guest: now.current.settings.guest ?? undefined, road: roadOf(recording, Object.keys(r.timings).some((key) => parseSplit(key).brakes)),
+        ...r, ...pathOf(recording, begin, r.curve.length), time: Date.now(), demo: demo.current, car: stamp(activeCar(now.current.settings)), guest: now.current.settings.guest ?? undefined, road: roadOf(recording, Object.keys(r.timings).some((key) => parseSplit(key).brakes)),
         load: freshLoad(lastLoad),
       };
       const all = [run, ...now.current.runs];
@@ -497,7 +500,10 @@ function Main() {
     { text: t('Zurücksetzen'), style: 'destructive', onPress: () => saveMax(() => ({ ...NO_MAX })) },
   ]);
 
-  const open = (run) => setOpened(run.time);
+  const open = (run) => {
+    setMap(false);
+    setOpened(run.time);
+  };
   const chosen = activeCar(settings);
   const profile = {
     car: chosen,
@@ -563,9 +569,12 @@ function Main() {
         label: t('Als CSV teilen'),
         onPress: () => shareRun(run).catch((e) => Alert.alert(t('Teilen nicht möglich'), String(e?.message ?? e))),
       },
-      content: <RunDetails run={run} runs={runs} cfg={settings} onDelete={confirmDelete} onCar={chooseCarFor}
+      content: <RunDetails run={run} runs={runs} cfg={settings} onDelete={confirmDelete} onCar={chooseCarFor} onMap={() => setMap(true)}
           onLoad={(r) => setLoadForm({ ...toLoadForm(r.load ?? settings.lastLoad?.load), time: r.time, measured: r.weather ? r.weather.temperature : null })} />,
     });
+  }
+  if (run?.track && map) {
+    sheets.push({ key: 'map', title: t('Karte'), onClose: () => setMap(false), content: <TrackMap track={run.track} interactive /> });
   }
   if (run && loadForm) {
     sheets.push({

@@ -1,6 +1,6 @@
 // Auswertung und Texte zu gespeicherten Läufen, gleich wie Runs.kt und CsvExport.kt in der Android-App.
 // cfg = { splits, main, rollout }: gewünschte Abschnitte, Hauptwert und ob der erste Fuß bei Zeiten ab 0 wegfällt.
-import { shown } from './einheit';
+import { fromUnit, shown } from './einheit';
 import { carName, current, ownerOf } from './garage';
 import { CURVE_STEP, ONE_FOOT, makeSplit } from './messung';
 import { decimal, longDate, shortDate, t as text } from './sprache';
@@ -63,6 +63,32 @@ function timingOf(run, split, cfg) {
   return timing && usesRollout(split, cfg) ? { ...timing, seconds: timing.seconds - rolloutOf(run) } : timing;
 }
 export const timingFor = timingOf;
+
+/** Anfang und Ende des Hauptwerts als Stellen in der Kurve. */
+export function headlineSpan(run, cfg) {
+  const { from, to, brakes: down } = headline(run, cfg);
+  const start = from === 0 ? 0 : crossing(run, from) ?? 0;
+  const stop = down && to === 0 ? run.curve.findIndex((v) => v < 1) : crossing(run, to);
+  return [start, stop === null || stop < 0 ? run.curve.length - 1 : stop];
+}
+
+/** Zeiten in 10er-Schritten ab 0 als [Name, Sekunden], leer bei Läufen aus der Fahrt. Ohne 1-ft-Rollout. */
+export function steps(run) {
+  if (brakes(run) || run.curve[0] >= 3) return [];
+  const list = [];
+  for (let v = 10; fromUnit(v) <= run.topSpeed; v += 10) {
+    const split = makeSplit(0, fromUnit(v));
+    const timing = timingOf(run, split, {});
+    if (timing) list.push([split.label, timing.seconds]);
+  }
+  return list;
+}
+
+/** 0–100 mit Rollout, wenn der Lauf es enthält. */
+export function withRollout(run) {
+  const split = makeSplit(0, 100);
+  return timingOf(run, split, { rollout: true })?.seconds ?? null;
+}
 const measure = (split, t) => (split.brakes ? t.meters : t.seconds);
 const valueText = (split, t) => (split.brakes ? decimal(t.meters, 1) : sec(t.seconds));
 

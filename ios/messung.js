@@ -449,7 +449,8 @@ function solve(start, end, curveFrom, used, samples, splits, isRolling, accelera
   for (let i = 0; first + i * CURVE_STEP <= last; i++) {
     curve.push(Math.round(Math.max(0, valueAt(times, speed, first + i * CURVE_STEP)) * 36) / 10);
   }
-  return { timings, rollout, curve, topSpeed: speed.reduce((a, b) => Math.max(a, b), 0) * 3.6 };
+  // begin gehört zur Uhr der Sensoren und verbindet die Kurve mit Höhe und Ort
+  return { begin: start + first, timings, rollout, curve, topSpeed: speed.reduce((a, b) => Math.max(a, b), 0) * 3.6 };
 }
 
 /** Beschleunigung in Fahrtrichtung. Die Richtung ergibt sich aus dem Lauf selbst, die Handylage ist egal. */

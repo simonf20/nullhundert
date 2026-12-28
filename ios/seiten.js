@@ -7,13 +7,16 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { Avatar, Chips, Curve, GlassButton, Icon, LinkRow, LiveView, StateCard, SpeedView, SwipeRow, tabular, useTheme } from './anzeige';
 import { activeCar, carName, carOf, current, runsOf, specText, toPs } from './garage';
 import { Garage } from './garageseiten';
+import { Charts } from './diagramm';
 import { UNITS, fromUnit, shown, toUnit, unitName } from './einheit';
 import {
-  bestRun, bestValues, byDay, clock, comparison, counted, gap, headline, headlineUnit, headlineValue, isBest, peaks, problem, sec, slopeText, timingFor, timings, usesRollout,
+  bestRun, bestValues, byDay, clock, comparison, counted, gap, headline, headlineSpan, headlineUnit, headlineValue, isBest, peaks, problem, sec, steps, timingFor, timings, usesRollout, withRollout,
 } from './laeufe';
+import { TrackMap } from './karte';
 import { estimate } from './leistung';
 import { makeSplit } from './messung';
 import { LANGUAGES, decimal, t as text } from './sprache';
+import { channels, densityAltitude } from './verlauf';
 
 const MIN_SPAN = 10; // in der gewählten Einheit
 const MAX_SPEED = 350; // km/h
@@ -86,11 +89,15 @@ function PowerCard({ run, runs, cfg, onLoad }) {
 }
 
 /** Ob der Lauf zählt, dazu GPS und Steigung. Läufe von früher haben die Angaben nicht. */
-function Quality({ run }) {
+function Quality({ run, cfg }) {
   const { C, s } = useTheme();
   const reason = problem(run);
   if (reason === undefined) return null;
-  const { accuracy, grade, gradeSigma } = run.road;
+  const { accuracy, grade, gradeSigma, altitude } = run.road;
+  const [from, to] = headlineSpan(run, cfg);
+  const { way } = channels(run, from);
+  const meters = way[Math.min(way.length - 1, Math.round(to))];
+  const thin = densityAltitude(run);
   const row = (label, value, color) => (
     <View style={[s.row, color ? null : s.divider]}>
       <Text style={[s.text, { flex: 1 }]}>{label}</Text>
@@ -101,7 +108,10 @@ function Quality({ run }) {
     <View style={s.list}>
       {row(text('Wertung'), reason ? text('Ungültig') : text('Gültig'), reason ? C.bad : C.good)}
       {row('GPS', `±${Math.round(accuracy)} m`)}
-      {row(text('Strecke'), grade === null ? text('Steigung unbekannt') : `${slopeText(grade)} ±${decimal(gradeSigma * 100, 1)}`)}
+      {row(text('Steigung'), grade === null ? text('unbekannt') : `${grade < 0 ? '−' : '+'}${decimal(Math.abs(grade) * 100, 1)} % ±${decimal(gradeSigma * 100, 1)}`)}
+      {row(text('Strecke für {x}', { x: headline(run, cfg).label }), `${Math.round(meters)} m`)}
+      {altitude !== null && row(text('Höhe über dem Meer'), `${Math.round(altitude)} m`)}
+      {thin !== null && row(text('Dichtehöhe'), `${Math.round(thin / 10) * 10} m`)}
     </View>
   );
 }
@@ -162,7 +172,7 @@ function MainCard({ texts, accuracy, off, running, live, finished, runs, cfg }) 
   const value = target && splitText(main, timingFor(target, main, cfg));
   const [number, unit] = value ? value.split(' ') : ['–', main.brakes ? 'm' : 's'];
   if (running) {
-    return <StateCard {...shared} state="running" title={texts.title} unit="s" detail={texts.detail}
+    return <StateCard {...shared} state="running" title={texts.title} detail={texts.detail}
       label={value ? text('Zu schlagen: {x}', { x: value }) : `${main.label} ${unitName()}`} />;
   }
   return (
@@ -276,7 +286,33 @@ export function RunsPage({ runs: all, cfg, onOpen, onDelete }) {
 }
 
 /** Blatt mit den Einzelheiten eines Laufs. */
-export function RunDetails({ run, runs, cfg, onDelete, onCar, onLoad }) {
+/** Zeiten in 10er-Schritten, erst auf Wunsch. */
+function Steps({ run }) {
+  const { s } = useTheme();
+  const [open, setOpen] = useState(false);
+  const list = steps(run);
+  if (list.length < 3) return null;
+  if (!open) return <View style={s.list}><LinkRow first label={text('Zeiten in 10er-Schritten')} onPress={() => setOpen(true)} /></View>;
+  const rollout = withRollout(run);
+  const rows = rollout === null ? list : [...list, [`${makeSplit(0, 100).label} (1 ft)`, rollout]];
+  const half = Math.ceil(rows.length / 2);
+  return (
+    <View style={[s.card, { flexDirection: 'row', gap: 24 }]}>
+      {[rows.slice(0, half), rows.slice(half)].map((part, side) => (
+        <View key={side} style={{ flex: 1 }}>
+          {part.map(([label, seconds], i) => (
+            <View key={label} style={[styles.step, i > 0 && s.divider]}>
+              <Text style={s.soft}>{label}</Text>
+              <Text style={[s.text, tabular]}>{sec(seconds)} s</Text>
+            </View>
+          ))}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+export function RunDetails({ run, runs, cfg, onDelete, onCar, onLoad, onMap }) {
   const { s } = useTheme();
   const car = carOf(run, cfg);
   return (
@@ -286,7 +322,7 @@ export function RunDetails({ run, runs, cfg, onDelete, onCar, onLoad }) {
         <Big value={headlineValue(run, cfg)} unit={headlineUnit(run, cfg)} />
         <Comparison run={run} runs={runs} cfg={cfg} />
         <Weather run={run} />
-        <Curve run={run} runs={runs} cfg={cfg} height={200} />
+        <Charts key={run.time} run={run} runs={runs} cfg={cfg} />
       </View>
       <View style={s.list}>
         {timings(run, cfg).map(([x, t], i) => (
@@ -302,7 +338,13 @@ export function RunDetails({ run, runs, cfg, onDelete, onCar, onLoad }) {
       {timings(run, cfg).some(([x]) => usesRollout(x, cfg)) && (
         <Text style={[s.soft, styles.hint]}>{text('Zeiten ab 0 mit 1-ft-Rollout')}</Text>
       )}
-      <Quality run={run} />
+      <Steps run={run} />
+      {run.track && (
+        <Pressable accessibilityRole="button" accessibilityLabel={text('Karte groß öffnen')} onPress={onMap} style={styles.map}>
+          <TrackMap track={run.track} height={190} />
+        </Pressable>
+      )}
+      <Quality run={run} cfg={cfg} />
       <PowerCard run={run} runs={runs} cfg={cfg} onLoad={onLoad} />
       {(car || cfg.cars.length > 0) && (
         <View style={s.list}>
@@ -446,6 +488,8 @@ const styles = StyleSheet.create({
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   bests: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 12 },
   hint: { paddingHorizontal: 4, fontSize: 14 },
+  step: { minHeight: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  map: { borderRadius: 24, overflow: 'hidden' },
   switch: { alignSelf: 'center' }, // React Native setzt sonst flex-start
   reset: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
   input: { width: 90, minHeight: 48, fontSize: 20, textAlign: 'right', ...tabular },

@@ -36,7 +36,10 @@ const makeStyles = (C) => StyleSheet.create({
 });
 const THEMES = { light: { C: LIGHT, s: makeStyles(LIGHT) }, dark: { C: DARK, s: makeStyles(DARK) } };
 /** Farben und Stile passend zu Hell oder Dunkel am iPhone. */
-export const useTheme = () => THEMES[useColorScheme() === 'dark' ? 'dark' : 'light'];
+export function useTheme() {
+  const dark = useColorScheme() === 'dark';
+  return { ...THEMES[dark ? 'dark' : 'light'], dark };
+}
 
 const ICONS = {
   measure: 'M4.5 15a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0-17 0M13 15v-4.5M10.5 3h5M13 3v3.5',
@@ -264,7 +267,7 @@ function useLive(tracker) {
 
 /**
  * Hauptkarte: Zustand, große Zahl, darunter was sie bedeutet, und ein Hinweis. Dahinter die Kurve aus dem Logo.
- * state = Schlüssel aus STATES. Mit live steht rechts das Tempo statt der Kurve, während des Laufs ist die große Zahl die laufende Zeit.
+ * state = Schlüssel aus STATES. Mit live steht rechts das Tempo statt der Kurve, während des Laufs sind Tempo und Zeit vertauscht.
  */
 export function StateCard({ state, title, label, detail, value, unit, accuracy, live }) {
   const { back, ink, curve } = STATES[state];
@@ -283,31 +286,41 @@ export function StateCard({ state, title, label, detail, value, unit, accuracy, 
         <Text accessibilityLiveRegion="polite" style={[text, { fontSize: 17, fontWeight: '600', flex: 1 }]}>{title}</Text>
         {accuracy ? <Text style={[text, tabular, { fontSize: 15, fontWeight: '600' }]}>{t('GPS ±{x} m', { x: accuracy })}</Text> : null}
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
-        <Text style={[text, styles.stateNumber]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>
-          {live && state === 'running' ? <LiveTime live={live} /> : value}
-        </Text>
-        <Text style={[text, { fontSize: 24, fontWeight: '600' }]}>{unit}</Text>
-        {live && <LiveSpeed live={live} style={text} />}
-      </View>
+      {live && state === 'running' ? <LiveNumbers live={live} style={text} /> : (
+        <View style={styles.numbers}>
+          <Text style={[text, styles.stateNumber]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>{value}</Text>
+          <Text style={[text, styles.stateUnit]}>{unit}</Text>
+          {live && <LiveSpeed live={live} style={text} />}
+        </View>
+      )}
       <Text style={[text, { fontSize: 17, fontWeight: '600' }]}>{label}</Text>
       {detail ? <Text style={[text, { fontSize: 15, marginTop: 2, maxWidth: live ? '100%' : '65%' }]}>{detail}</Text> : null}
     </View>
   );
 }
 
-/** Zehntel reichen beim Mitlaufen, die Hundertstel kommen mit dem Ergebnis. */
-function LiveTime({ live }) {
-  const { seconds } = useLive(live);
-  return seconds === null ? '–' : decimal(Math.floor(seconds * 10) / 10, 1);
-}
+/** Der kleinere Wert rechts neben der großen Zahl. */
+const Beside = ({ value, unit, label, style }) => (
+  <View style={{ marginLeft: 'auto', alignItems: 'flex-end' }} accessible accessibilityLabel={label}>
+    <Text style={[style, tabular, { fontSize: 40, fontWeight: '700', letterSpacing: -1 }]}>{value}</Text>
+    <Text style={[style, { fontSize: 15, fontWeight: '600' }]}>{unit}</Text>
+  </View>
+);
 
 function LiveSpeed({ live, style }) {
   const { kmh } = useLive(live);
+  return <Beside value={shown(kmh)} unit={unitName()} label={t('Tempo {x} {u}', { x: shown(kmh) })} style={style} />;
+}
+
+/** Während des Laufs steht das Tempo groß da und die Zeit läuft daneben mit. Zehntel reichen, die Hundertstel kommen mit dem Ergebnis. */
+function LiveNumbers({ live, style }) {
+  const { kmh, seconds } = useLive(live);
+  const time = seconds === null ? '–' : decimal(Math.floor(seconds * 10) / 10, 1);
   return (
-    <View style={{ marginLeft: 'auto', alignItems: 'flex-end' }} accessible accessibilityLabel={t('Tempo {x} {u}', { x: shown(kmh) })}>
-      <Text style={[style, tabular, { fontSize: 40, fontWeight: '700', letterSpacing: -1 }]}>{shown(kmh)}</Text>
-      <Text style={[style, { fontSize: 15, fontWeight: '600' }]}>{unitName()}</Text>
+    <View style={styles.numbers}>
+      <Text style={[style, styles.stateNumber]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>{shown(kmh)}</Text>
+      <Text style={[style, styles.stateUnit]}>{unitName()}</Text>
+      <Beside value={time} unit="s" label={`${time} s`} style={style} />
     </View>
   );
 }
@@ -376,6 +389,8 @@ export function LiveView({ live: source }) {
 const styles = StyleSheet.create({
   state: { borderRadius: 28, padding: 20, minHeight: 190, overflow: 'hidden' },
   stateCurve: { position: 'absolute', right: -6, bottom: 0 },
+  numbers: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+  stateUnit: { fontSize: 24, fontWeight: '600' },
   stateNumber: { fontSize: 88, fontWeight: '700', letterSpacing: -3.5, flexShrink: 1, ...tabular },
   speed: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
   speedNumber: { fontWeight: '700', letterSpacing: -6, textAlign: 'center', ...tabular },

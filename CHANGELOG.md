@@ -17,7 +17,10 @@
 
 ### iPhone 1.8.0
 
-- Seite „Messen“ neu geordnet: Die Hauptkarte zeigt immer Zeit und Tempo, während des Laufs die mitlaufende Zeit und darunter die Zeit, die es zu schlagen gilt
+- Laufdetails mit Diagrammen für Tempo, g-Kraft, Höhe und Strecke zum Durchwischen, dazu eine freie Kombination. Ein Griff auf der Zeitachse zeigt alle Werte zu jedem Zeitpunkt
+- Gefahrene Strecke auf Apple Karten. Der genaue Ort bleibt auf dem iPhone
+- Zurückgelegte Strecke, Höhe über dem Meer, Dichtehöhe und Zeiten in 10er-Schritten
+- Seite „Messen“ neu geordnet: Die Hauptkarte zeigt immer Tempo und Zeit, während des Laufs das Tempo groß und darunter die Zeit, die es zu schlagen gilt
 - Ein fertiger Lauf ist klar zu erkennen, ein neuer Bestwert leuchtet lila
 - G-Anzeige zeigt, wohin es einen drückt: beim Gasgeben nach hinten. Daneben die Spitzenwerte des Laufs mit Höchsttempo
 - Unten stehen alle Bestwerte samt Höchsttempo und G-Kräften

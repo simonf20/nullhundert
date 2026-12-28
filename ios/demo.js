@@ -14,7 +14,7 @@ const STAND = 5; // s im Stand vor dem Start
 const CRUISE = 8; // s gleichmäßige Fahrt vor Gas oder Bremse
 const TAIL = 6; // s nach dem Ende, bis die Messung ausgeht
 const GRIP = { F: 0.55, R: 0.75, A: 1 }; // g beim Beschleunigen
-const PLACE = [48.8, 11.4];
+const START = [48.7118, 11.5165]; // Flugplatz Manching, dort steht der Demo niemand im Weg
 const kmh = (v) => v / 3.6;
 const noise = (size) => (Math.random() - 0.5) * 2 * size;
 
@@ -81,8 +81,9 @@ export function startDemo(kind, { main, car, load }, target, onEnd) {
   const grade = kind === 'back' ? -0.025 : 0.005; // bergab zählt der Lauf nicht
   const drive = plan(kind, main, fullThrottle(car, load), grade);
   let { v } = drive;
-  let course = kind === 'back' ? 270 : 90;
+  let course = kind === 'back' ? 249 : 69;
   let height = 0;
+  let [lat, lon] = START;
   let ended = null;
   let step = 0;
   let clock = 0;
@@ -101,12 +102,14 @@ export function startDemo(kind, { main, car, load }, target, onEnd) {
       const side = ended === null ? drive.turn?.(t) ?? 0 : 0;
       v = Math.max(0, v + a * STEP);
       height += v * grade * STEP;
+      lat += (v * STEP * Math.cos((course * Math.PI) / 180)) / 111320;
+      lon += (v * STEP * Math.sin((course * Math.PI) / 180)) / (111320 * Math.cos((lat * Math.PI) / 180));
       if (v > 1) course = (course + ((side / v) * STEP * 180) / Math.PI + 360) % 360;
       target.onImu({ t, x: side + noise(0.1), y: a + G * grade + noise(0.1), z: G + noise(0.1) });
       if (step % 100 === 0) {
         const speed = Math.max(0, v + (v > 0 ? noise(0.05) : 0));
         target.onAir({ t, pressure: 970 - height / 8.3, altitude: height });
-        target.onFix({ t, speed, sigma: 0.4, accuracy: (kind === 'poor' && t > STAND + 1 ? 22 : 4) + Math.random() * 2, altitude: 370 + height, altitudeSigma: 3, course, place: PLACE });
+        target.onFix({ t, speed, sigma: 0.4, accuracy: (kind === 'poor' && t > STAND + 1 ? 22 : 4) + Math.random() * 2, altitude: 370 + height, altitudeSigma: 3, course, lat, lon, place: [48.7, 11.5] });
       }
       if (ended !== null && t > ended + TAIL) {
         clearInterval(id);

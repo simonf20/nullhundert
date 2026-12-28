@@ -56,7 +56,9 @@ export function startSensors(target, onError, background = true) {
     // Negative Genauigkeit heißt bei iOS: Höhe unbekannt
     if (coords.altitude != null && coords.altitudeAccuracy > 0) Object.assign(fix, { altitude: coords.altitude, altitudeSigma: coords.altitudeAccuracy });
     if (coords.heading != null && coords.heading >= 0) fix.course = coords.heading;
-    // Nur auf etwa 10 km genau, das reicht für das Wetter
+    // Der genaue Ort bleibt auf dem iPhone, für das Wetter reichen etwa 10 km
+    fix.lat = coords.latitude;
+    fix.lon = coords.longitude;
     fix.place = [coords.latitude, coords.longitude].map((x) => Math.round(x * 10) / 10);
     target.onFix(fix);
   };
