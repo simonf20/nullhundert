@@ -1,3 +1,4 @@
+import sys; sys.path.insert(0,'test'); import geraete as G
 import subprocess as sp, time, re, os, math, socket, threading, traceback
 from xml.sax.saxutils import escape
 os.makedirs('test/out',exist_ok=True); A='de.nullhundert.app'
@@ -42,6 +43,7 @@ def seed(): S(f'run-as {A} sh -c "mkdir -p shared_prefs && cat > shared_prefs/ru
 S(f'am start -W -n {A}/.MainActivity'); time.sleep(3); S(f'am force-stop {A}'); seed()
 S(f'am start -W -n {A}/.MainActivity'); time.sleep(5); pic('01_messen_gast')
 sh('push','test/foto.jpg','/sdcard/Pictures/foto.jpg'); S('am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/foto.jpg'); S('content call --uri content://media --method scan_volume --arg external_primary')
+falsch=0
 def drive():
     s=socket.create_connection(('localhost',5554)); s.settimeout(.01)
     def say(x):
@@ -53,10 +55,10 @@ def drive():
     while time.time()-t0<48:
         t=time.time()-t0; dt=time.time()-last; last=time.time()
         a=9*math.exp(-(t-25)/4) if 25<t<33 else (-2 if t>=33 and v>0 else 0)
-        v=max(0,v+a*dt); lat+=v*dt/111320
+        v=max(0,v+a*dt); G.state.update(v=v,lat=lat); lat+=v*dt/111320
         say(f'sensor set acceleration 0:{a:.3f}:9.81'); 
         if t>=nextg:
-            say(f'geo fix 11.42 {lat:.6f} {370+(lat-48.76)*111320*.01:.2f} 10 {v*1.94384:.3f}'); say(f'sensor set pressure {970-(lat-48.76)*111320*.01/8.3:.3f}'); nextg+=1
+            say(f'geo fix 11.42 {lat:.6f} {370+(lat-48.76)*111320*.01:.2f} 10 {(v+falsch*(v>0))*1.94384:.3f}'); say(f'sensor set pressure {970-(lat-48.76)*111320*.01/8.3:.3f}'); nextg+=1
         time.sleep(.02)
     s.close()
 
@@ -98,17 +100,18 @@ try:
     def wahl(t):
         S(f'am force-stop {A}'); x=S(f'run-as {A} cat shared_prefs/runs.xml'); x=re.sub(r'\s*<string name="signal">\w+</string>','',x).replace('</map>',f'<string name="signal">{t}</string></map>')
         S(f'run-as {A} sh -c "cat > shared_prefs/runs.xml"',x.encode()); S(f'am start -W -n {A}/.MainActivity'); time.sleep(4)
-    demo('Kurvige Strecke',12); pic('10'); 
-    n=[x for x in nodes() if x[1]=='G-Kräfte'][0][2]; S(f'input tap {(n[0]+n[2])//2} {(n[1]+n[3])//2}'); time.sleep(1.5); pic('11'); time.sleep(30)
-    demo('Aus dem Stand',9); pic('12'); time.sleep(16)
-    tap('Messen',last=True); hoch(); runter(); pic('13'); tap('Läufe',last=True); hoch(); pic('14')
-    for k,x in enumerate(('Maxima','Kürzeste Wege','Fahrzeugdaten')):
-        n=[y for y in nodes() if y[1].startswith(x)]
-        if n: b=n[0][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(1.5); pic(f'15{k}')
-        else: print('FEHLT',x)
-    for q in ('MIDDLE','LEDS','SIDES','HAZE'):
-        wahl(q); demo('Aus dem Stand',7.5); pic('16'+q); time.sleep(3); 
-    tap('Einstellungen',last=True); hoch(); tap('Anzeige beim Messen',scroll=6); S('input swipe 540 1700 540 900 500'); time.sleep(1); pic('17')
-    S('cmd uimode night yes'); time.sleep(3); tap('Live',last=True); time.sleep(1); pic('18')
+    S('cmd bluetooth_manager enable'); time.sleep(3); G.start(); time.sleep(6)
+    def verbinde(name):
+        tap('Einstellungen',last=True); hoch(); tap('Gerät verbinden',scroll=2) if [x for x in nodes() if x[0]=='Gerät verbinden'] else tap('Weiteres Gerät',scroll=2)
+        time.sleep(5); pic('20'+name[:4]); tap(name,scroll=0); time.sleep(6); pic('21'+name[:4])
+    verbinde('RaceBox'); verbinde('VEEPEAK'); time.sleep(4); pic('22')
+    falsch=8
+    def messen(k):
+        tap('Messen',last=True); time.sleep(1); tap('Messung starten',scroll=0); time.sleep(1); th=threading.Thread(target=drive); th.start(); time.sleep(14); pic(f'3{k}a'); time.sleep(13.5); pic(f'3{k}b'); th.join(); pic(f'3{k}c'); tap('Messung beenden',scroll=0)
+        x=S(f'run-as {A} cat shared_prefs/runs.xml'); m=re.search(r'name="list">([^<]*)',x)[1].split('&#10;')[0].replace('&quot;','"'); print('LAUF',m[:60],re.findall(r'S0_100:[^,|]*',m),re.findall(r'"gps":"\w+"|"accuracy":[\d.]+',m),[k for k in re.findall(r'"(rpm|torque|power|boost)":',m)])
+    messen(0); tap('Einstellungen',last=True); hoch()
+    n=[x for x in nodes() if x[1].startswith('RaceBox') and 'entfernen' in x[1]][0][2]; S(f'input tap {(n[0]+n[2])//2} {(n[1]+n[3])//2}'); time.sleep(2)
+    verbinde('DRG70'); messen(1)
+    print('\n'.join(G.state['log']))
 except Exception: traceback.print_exc(); pic('99_fehler'); print([x[:2] for x in nodes()][:40])
 print(S('logcat -d -s Nullhundert:* AndroidRuntime:E')[-3000:])
