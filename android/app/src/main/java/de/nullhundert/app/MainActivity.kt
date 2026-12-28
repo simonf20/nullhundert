@@ -44,9 +44,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ShortNavigationBar
 import androidx.compose.material3.ShortNavigationBarItem
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
@@ -591,6 +593,14 @@ class MainActivity : ComponentActivity() {
                             Box(Modifier.fillMaxWidth().height(BAND).background(lerp(ground, MaterialTheme.colorScheme.surfaceContainerHigh, lifted))) {
                                 if (signal != null) SignalBand(signal, state.main, preview)
                             }
+                            // Zwei Ansichten der Seite „Analyse“. Hier oben bleiben sie beim Rollen stehen.
+                            if (page == "motor") PrimaryTabRow(
+                                if (tools) 1 else 0, containerColor = lerp(ground, MaterialTheme.colorScheme.surfaceContainerHigh, lifted)
+                            ) {
+                                listOf(R.string.run_word, R.string.tools).forEachIndexed { i, name ->
+                                    Tab(selected = tools == (i == 1), onClick = { tools = i == 1 }, text = { Text(stringResource(name), style = MaterialTheme.typography.titleMedium) })
+                                }
+                            }
                         }
                     }
                 },
@@ -622,7 +632,7 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
                             "speed" -> LivePage(state, padding, { dialog = "maxima" }) { (Runs.live ?: speed).current() }
-                            "motor" -> MotorPage(state, padding, engineRun, { openedTime = it.time }, ::shareText, { dialog = "demo" }, { sub = "obd" }, tools, { tools = it }) { sub = it }
+                            "motor" -> MotorPage(state, padding, engineRun, { openedTime = it.time }, ::shareText, { dialog = "demo" }, { sub = "obd" }, tools) { sub = it }
                             "runs" -> RunsPage(state, padding, { openedTime = it.time }, { openedDrive = it.time }, ::chooseFile)
                             "run" -> opened?.let { run ->
                                 RunPage(
