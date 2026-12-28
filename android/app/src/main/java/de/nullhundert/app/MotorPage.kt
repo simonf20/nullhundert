@@ -189,8 +189,8 @@ fun promptFor(context: Context, run: SavedRun, info: EngineInfo): String = build
     }
 }.trimEnd()
 
-private val TORQUE = Color(0xFF00707A) to Color(0xFF4FD5E0)
-private val POWER = Color(0xFFA3195B) to Color(0xFFFF7DB4)
+private val TORQUE = Color(0xFFB35A00) to Color(0xFFFF9F0A)
+private val POWER = Color(0xFF0060DF) to Color(0xFF4C9BFF)
 
 @Composable
 private fun Title(text: String, modifier: Modifier = Modifier) = Text(text, modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
