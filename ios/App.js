@@ -289,7 +289,7 @@ function Main() {
           ...look,
           label,
           title: running ? `${speed} ${unitName()}` : texts.title,
-          detail: running ? texts.title : texts.detail,
+          detail: running && !(accuracy > MAX_ACCURACY) ? texts.title : texts.detail,
           short: running ? `${speed}` : texts.canGo ? t('Bereit') : '…',
         });
       }
