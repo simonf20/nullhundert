@@ -25,6 +25,11 @@ android {
         }
     }
 
+    // Gepackter Code macht die APK beim Laden halb so groß
+    packaging {
+        jniLibs.useLegacyPackaging = true
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

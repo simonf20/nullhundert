@@ -224,7 +224,7 @@ private fun MainCard(state: UiState) {
         val record = finished.isBest && gap != null
         val split = finished.headline
         val better = if (!record) null else {
-            if (split.brakes) "${Garage.decimal(-gap!!, 1)} m" else "${SavedRun.seconds(-gap!!)} s"
+            if (split.brakes) "${Garage.decimal(-gap, 1)} m" else "${SavedRun.seconds(-gap)} s"
         }
         StateCard(
             if (record) CardState.BEST else CardState.DONE, state,
