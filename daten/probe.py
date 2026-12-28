@@ -1,40 +1,34 @@
-"""Prüft, wie die EU-Fahrzeugdaten (EEA, CC BY 4.0) abgefragt werden und wie sauber sie sind."""
-import json, re, time, urllib.parse, urllib.request
-
-T = '[CO2Emission].[latest].[co2cars_2023Fv28]'
+"""Prüft offene Fahrzeugdaten: RDW (Niederlande) und ADEME (Frankreich)."""
+import json, time, urllib.parse, urllib.request
 
 
-def ask(sql, hits=60):
-    url = 'https://discodata.eea.europa.eu/sql?' + urllib.parse.urlencode({'query': sql, 'p': 1, 'nrOfHits': hits})
+def get(name, url, limit=6000, **params):
+    if params:
+        url += '?' + urllib.parse.urlencode(params)
     start = time.time()
     try:
-        with urllib.request.urlopen(url, timeout=280) as r:
-            text = r.read().decode()
+        with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'nullhundert'}), timeout=200) as r:
+            data = json.loads(r.read())
     except Exception as e:
-        text = f'{type(e).__name__}: {e}' + (e.read().decode()[:300] if hasattr(e, 'read') else '')
-    print(f'\n### {sql}\n({time.time() - start:.0f} s)')
-    try:
-        rows = json.loads(text).get('results')
-        for row in rows or [text[:500]]:
-            print(json.dumps(row, ensure_ascii=False) if isinstance(row, dict) else row)
-    except ValueError:
-        print(text[:500])
+        data = f'{type(e).__name__}: {e} ' + (e.read().decode(errors='replace')[:400] if hasattr(e, 'read') else '')
+    print(f'\n### {name} ({time.time() - start:.0f} s)')
+    for row in (data if isinstance(data, list) else [data]):
+        print(json.dumps(row, ensure_ascii=False)[:limit])
 
 
-for host in ('https://discodata.eea.europa.eu/', 'https://www.eea.europa.eu/', 'https://sdi.eea.europa.eu/', 'https://co2cars.apps.eea.europa.eu/'):
-    try:
-        with urllib.request.urlopen(host, timeout=30) as r:
-            code, body = r.status, r.read().decode(errors='replace')
-    except Exception as e:
-        code, body = getattr(e, 'code', e), e.read().decode(errors='replace') if hasattr(e, 'read') else ''
-    text = re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', ' ', re.sub(r'<(style|script).*?</\1>', '', body, flags=re.S)))
-    print(host, code, text[:1200])
-
-ask(f"SELECT TOP 2 * FROM {T}")
-ask(f"SELECT TOP 5 [Cn] AS model, [ep (KW)] AS kw, [m (kg)] AS kg FROM {T} WHERE [Cn] = 'RS3'")
-GROUP = "[year] AS jahr, [Cn] AS model, [ep (KW)] AS kw, [ec (cm3)] AS ccm, [Ft] AS fuel, MIN([m (kg)]) AS kg_min, MAX([m (kg)]) AS kg_max, COUNT(*) AS n"
-BY = "[year], [Cn], [ep (KW)], [ec (cm3)], [Ft]"
-ask(f"SELECT {GROUP} FROM {T} WHERE [Mk] = 'AUDI' AND [Cn] LIKE '%RS3%' GROUP BY {BY}")
-ask(f"SELECT {GROUP} FROM {T} WHERE [Mk] = 'AUDI' AND [Cn] LIKE '%RS 3%' GROUP BY {BY}")
-ask(f"SELECT [year] AS jahr, [Status] AS status, COUNT(*) AS n FROM {T} GROUP BY [year], [Status]")
-ask("SELECT TABLE_SCHEMA AS s, TABLE_NAME AS t FROM [CO2Emission].INFORMATION_SCHEMA.TABLES", 200)
+CARS = 'https://opendata.rdw.nl/resource/m9d7-ebf2.json'
+FUEL = 'https://opendata.rdw.nl/resource/8ys7-d773.json'
+year = "substring(datum_eerste_toelating,1,4)"
+get('RDW Lizenz', 'https://opendata.rdw.nl/api/views/m9d7-ebf2.json', 1500)
+get('RDW Zahl der Pkw', CARS, **{'$select': 'count(*)', '$where': "voertuigsoort='Personenauto'"})
+get('RDW RS3', CARS, **{'$select': f"handelsbenaming,{year} as jahr,cilinderinhoud,min(massa_rijklaar),max(massa_rijklaar),count(*)",
+    '$where': "merk='AUDI' and handelsbenaming like '%RS%3%'", '$group': 'handelsbenaming,jahr,cilinderinhoud', '$order': 'count(*) desc', '$limit': 40})
+get('RDW GOLF Namen', CARS, **{'$select': 'handelsbenaming,count(*)', '$where': "merk='VOLKSWAGEN' and handelsbenaming like '%GOLF%'",
+    '$group': 'handelsbenaming', '$order': 'count(*) desc', '$limit': 25})
+get('RDW ein RS3', CARS, **{'$where': "merk='AUDI' and handelsbenaming like 'RS3%' and datum_eerste_toelating>'20240101'", '$limit': 1})
+get('RDW Kraftstoff', FUEL, **{'$limit': 2, '$where': 'nettomaximumvermogen>250'})
+get('RDW Leistung vorhanden', FUEL, **{'$select': 'brandstof_omschrijving,count(*),count(nettomaximumvermogen)', '$group': 'brandstof_omschrijving'})
+A = 'https://data.ademe.fr/data-fair/api/v1/datasets'
+get('ADEME Suche', A, 5000, q='car labelling', size=10, select='id,title,updatedAt,dataUpdatedAt,count,license')
+for d in ('ademe-car-labelling',):
+    get(d, f'{A}/{d}/lines', 6000, q='RS3', size=4)
