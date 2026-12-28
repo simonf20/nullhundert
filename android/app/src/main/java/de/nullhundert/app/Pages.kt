@@ -104,6 +104,7 @@ class UiState(
     val hidden: Set<Tile>,
     val design: Design,
     val voice: Boolean,
+    val carLive: Boolean,
     val stopOnDisconnect: Boolean,
     val idleMinutes: Int,
     val wallpaper: Boolean,
@@ -400,6 +401,7 @@ fun <T> Choice(items: List<T>, chosen: T, onChoose: (T) -> Unit, label: @Composa
 
 class SettingsActions(
     val voice: (Boolean) -> Unit,
+    val carLive: (Boolean) -> Unit,
     val stopOnDisconnect: (Boolean) -> Unit,
     val idleMinutes: (Int) -> Unit,
     val wallpaper: (Boolean) -> Unit,
@@ -474,12 +476,13 @@ fun SettingsPage(state: UiState, padding: PaddingValues, actions: SettingsAction
 
     Heading(stringResource(R.string.in_car))
     Group {
-        val count = if (state.carStart) 2 else 3
+        val count = if (state.carStart) 3 else 4
         SwitchItem(stringResource(R.string.voice), null, state.voice, 0, count, actions.voice)
-        SwitchItem(stringResource(R.string.stop_on_disconnect), null, state.stopOnDisconnect, 1, count, actions.stopOnDisconnect)
+        SwitchItem(stringResource(R.string.car_live), null, state.carLive, 1, count, actions.carLive)
+        SwitchItem(stringResource(R.string.stop_on_disconnect), null, state.stopOnDisconnect, 2, count, actions.stopOnDisconnect)
         if (!state.carStart) {
             SegmentedListItem(
-                onClick = actions.carStart, shapes = ListItemDefaults.segmentedShapes(2, count), colors = listColors(),
+                onClick = actions.carStart, shapes = ListItemDefaults.segmentedShapes(3, count), colors = listColors(),
                 supportingContent = { Text(stringResource(R.string.car_start_off)) },
                 trailingContent = { Icon(painterResource(R.drawable.chevron_next), null) }
             ) { Text(stringResource(R.string.car_start_button)) }

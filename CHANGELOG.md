@@ -12,6 +12,7 @@
 - Koordinaten von Start und Ende kopieren oder in einer Karten-App öffnen
 - Diagramme zeigen eine freie Auswahl und beginnen mit Tempo. Beim Ziehen des Reglers rollt die Seite nicht mehr mit
 - Differenzmarke im Diagramm: Marke setzen, Regler ziehen, und alle Werte zeigen den Unterschied. Gitter jetzt auch senkrecht, die Zeit steht groß darüber
+- Android Auto zeigt nach dem Start sofort das Tempo, das Bild hat die Farbe der Hauptkarte: grün bereit, orange im Lauf, gold bei neuem Bestwert
 - Einstellungen stehen jetzt oben rechts auf jeder Seite
 - „Empfindlichkeit beim Anfahren“ einstellbar, Voreinstellung weniger empfindlich als bisher
 - Der G-Kreis auf „Messen“ ist ausgeblendet, einschalten unter „Kacheln“
@@ -27,6 +28,7 @@
 - Koordinaten von Start und Ende kopieren oder in einer Karten-App öffnen
 - Diagramme zeigen eine freie Auswahl und beginnen mit Tempo. Beim Ziehen des Reglers rollt die Seite nicht mehr mit
 - Differenzmarke im Diagramm: Marke setzen, Regler ziehen, und alle Werte zeigen den Unterschied. Gitter jetzt auch senkrecht, die Zeit steht groß darüber
+- CarPlay zeigt nach dem Start sofort das Tempo, die Live-Kachel hat die Farbe der Hauptkarte: grün bereit, orange im Lauf, gold bei neuem Bestwert
 - Einstellungen stehen jetzt oben rechts auf jeder Seite
 - „Empfindlichkeit beim Anfahren“ einstellbar, Voreinstellung weniger empfindlich als bisher
 - Der G-Kreis auf „Messen“ ist ausgeblendet, einschalten unter „Kacheln“

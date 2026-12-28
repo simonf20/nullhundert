@@ -8,18 +8,18 @@ import { createLiveActivity } from 'expo-widgets';
 
 const Anzeige = (props) => {
   'widget';
-  const ink = '#FFFFFF';
-  const soft = '#A5A5AD';
-  const accent = props.active ? '#FF9F0A' : soft;
-  const title = (size) => (
+  const { ink, soft, back, line } = props;
+  // Dynamic Island ist immer schwarz
+  const accent = props.active ? '#FF9F0A' : '#A5A5AD';
+  const title = (size, color) => (
     <Text modifiers={[
-      font({ size, weight: 'bold' }), foregroundStyle(ink), monospacedDigit(), lineLimit(1), minimumScaleFactor(0.5),
+      font({ size, weight: 'bold' }), foregroundStyle(color), monospacedDigit(), lineLimit(1), minimumScaleFactor(0.5),
     ]}>
       {props.title}
     </Text>
   );
-  const detail = (
-    <Text modifiers={[font({ size: 14 }), foregroundStyle(soft), lineLimit(2), minimumScaleFactor(0.7)]}>
+  const detail = (color) => (
+    <Text modifiers={[font({ size: 14 }), foregroundStyle(color), lineLimit(2), minimumScaleFactor(0.7)]}>
       {props.detail}
     </Text>
   );
@@ -28,16 +28,16 @@ const Anzeige = (props) => {
     <Chart
       type="line" showGrid={false} animate={false}
       data={props.curve.map((y, x) => ({ x, y }))}
-      lineStyle={{ color: props.fresh ? '#FF9F0A' : '#77777F', width: 4, pointSize: 0 }}
+      lineStyle={{ color: props.fresh ? line : soft, width: 4, pointSize: 0 }}
       referenceLines={[{ x: 'Ziel', y: props.goal }]}
-      ruleStyle={{ color: '#77777F', lineWidth: 1.5, dashArray: [3, 4] }}
+      ruleStyle={{ color: soft, lineWidth: 1.5, dashArray: [3, 4] }}
       modifiers={[frame({ width: 76, height: 48 })]} />
   ) : null;
   const block = (size) => (
-    <HStack modifiers={[padding({ all: 14 }), activityBackgroundTint('#1C1C1E')]}>
+    <HStack modifiers={[padding({ all: 14 }), activityBackgroundTint(back)]}>
       <VStack alignment="leading" spacing={3}>
-        {title(size)}
-        {detail}
+        {title(size, ink)}
+        {detail(soft)}
       </VStack>
       <Spacer />
       {curve}
@@ -49,13 +49,13 @@ const Anzeige = (props) => {
     </Text>
   );
   return {
-    banner: block(28),
-    bannerSmall: block(24),
-    compactLeading: <Text modifiers={[font({ size: 13 }), foregroundStyle(soft)]}>{props.label}</Text>,
+    banner: block(32),
+    bannerSmall: block(30),
+    compactLeading: <Text modifiers={[font({ size: 13 }), foregroundStyle('#A5A5AD')]}>{props.label}</Text>,
     compactTrailing: short,
     minimal: short,
-    expandedCenter: title(26),
-    expandedBottom: detail,
+    expandedCenter: title(26, '#FFFFFF'),
+    expandedBottom: detail('#A5A5AD'),
   };
 };
 

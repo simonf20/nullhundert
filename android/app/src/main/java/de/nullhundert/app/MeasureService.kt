@@ -199,15 +199,13 @@ class MeasureService : MediaBrowserService() {
                     endFromCar()
                     return
                 }
-                if (mediaId == VOICE_ID) {
+                if (mediaId == VOICE_ID || mediaId == LIVE_ID) {
                     // Nur umschalten, die Messung bleibt, wie sie ist
-                    Runs.voice = !Runs.voice
+                    if (mediaId == VOICE_ID) Runs.voice = !Runs.voice else Runs.carLive = !Runs.carLive
                     notifyChildrenChanged(TAB_MEASURE)
                     showInCar()
                     return
                 }
-                if (mediaId == LIVE_ID) Runs.carLive = true
-                if (mediaId == STATUS_ID) Runs.carLive = false
                 val split = Runs.splits.find { it.key == mediaId }
                 if (split != null) Runs.chooseMain(split)
                 val run = mediaId?.let { Runs.find(it) }
@@ -421,7 +419,15 @@ class MeasureService : MediaBrowserService() {
 
     private fun showInCar() {
         val run = shownRun
-        val snapshot = if (run == null && Runs.carLive && started && !paused) live.current() else null
+        val snapshot = if (run == null && Runs.carLive && started && !paused) live.current().takeIf { it.gps } else null
+        val phase = Runs.shownPhase
+        val look = when {
+            run != null -> if (run.isBest && run.gap() != null) CardState.BEST else CardState.DONE
+            !started || paused -> CardState.WAIT
+            phase == Phase.RUNNING -> CardState.RUNNING
+            phase.canGo -> CardState.READY
+            else -> CardState.WAIT
+        }
         carDrawn = SystemClock.elapsedRealtime()
         val title: String
         val detail: String
@@ -433,13 +439,11 @@ class MeasureService : MediaBrowserService() {
             }
         } else if (snapshot != null) {
             title = "${Units.shown(snapshot.kmh)} ${Units.name}"
-            detail = if (snapshot.aligned) {
-                getString(
-                    R.string.car_live_detail, LivePainter.g(snapshot.forward), LivePainter.g(snapshot.right),
-                    Runs.shownPhase.title(this)
-                )
+            // Im Stand zählt der Hinweis, in Fahrt die G-Kräfte
+            detail = phase.title(this) + " · " + if (snapshot.aligned && snapshot.kmh > 3 && !Runs.poorGps) {
+                getString(R.string.car_live_detail, LivePainter.g(snapshot.forward), LivePainter.g(snapshot.right))
             } else {
-                getString(R.string.live_learning)
+                phase.detail(this)
             }
         } else if (!started && !carStartFailed && canStartInCar(this)) {
             title = getString(R.string.phase_off)
@@ -462,8 +466,8 @@ class MeasureService : MediaBrowserService() {
                 .putBitmap(
                     MediaMetadata.METADATA_KEY_ALBUM_ART,
                     when {
-                        run != null -> CurvePainter.cover(run, 320)
-                        snapshot != null -> LivePainter.car(snapshot, 320)
+                        run != null -> CurvePainter.cover(run, 480, Palette.car(look))
+                        snapshot != null -> LivePainter.car(snapshot, 480, Palette.car(look))
                         else -> CurvePainter.status(Runs.shownPhase.canGo, 320)
                     }
                 )
@@ -510,8 +514,8 @@ class MeasureService : MediaBrowserService() {
                     MediaDescription.Builder()
                         .setMediaId(LIVE_ID)
                         .setTitle(getString(R.string.car_live))
-                        .setSubtitle(getString(R.string.car_live_subtitle))
-                        .setIconBitmap(LivePainter.car(Live(88.0, true, 0.4, 0.5, 0.0, 0.0, 0.0), 128))
+                        .setSubtitle(getString(if (Runs.carLive) R.string.car_on else R.string.car_off))
+                        .setIconBitmap(CurvePainter.status(Runs.carLive, 128))
                         .build(),
                     MediaItem.FLAG_PLAYABLE
                 )
