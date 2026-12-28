@@ -1,0 +1,7 @@
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-modules-jsi/apple/Sources/ExpoModulesJSI/Runtime/Values/JavaScriptObject.swift:946:36: error: sending 'slot' risks causing data races
+FEHLER 65
+SCHRITT npm
+SCHRITT pods
+SCHRITT prebuild
+SCHRITT Xcode /Applications/Xcode_26.3.0.app/Contents/Developer
+SCHRITT xcodebuild
