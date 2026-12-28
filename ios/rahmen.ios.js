@@ -49,7 +49,7 @@ function Item({ id, colors, config, children, ...rest }) {
 
 function menuButton({ title, label, hint, items }) {
   return {
-    type: 'menu', title: label, accessibilityLabel: hint,
+    type: 'menu', title: `${label} ▾`, accessibilityLabel: hint,
     menu: {
       title, singleSelection: true,
       items: items.map((x) => ({ type: 'action', title: x.title, state: x.selected ? 'on' : 'off', onPress: x.onPress })),

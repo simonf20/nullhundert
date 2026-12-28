@@ -43,9 +43,9 @@ private val Dark = darkColorScheme(
     surface = Color(0xFF121318), onSurface = Color(0xFFE3E2E6),
     surfaceVariant = Color(0xFF44474F), onSurfaceVariant = Color(0xFFC5C6D0),
     outline = Color(0xFF8F909A), outlineVariant = Color(0xFF44474F),
-    surfaceBright = Color(0xFF2B2C33), surfaceDim = Color(0xFF121318),
+    surfaceBright = Color.Black, surfaceDim = Color(0xFF121318),
     surfaceContainerLowest = Color(0xFF0D0E13), surfaceContainerLow = Color(0xFF1A1B20),
-    surfaceContainer = Color(0xFF16171C), surfaceContainerHigh = Color(0xFF282A2F),
+    surfaceContainer = Color(0xFF1C1D22), surfaceContainerHigh = Color(0xFF282A2F),
     surfaceContainerHighest = Color(0xFF33353A)
 )
 
@@ -59,7 +59,7 @@ fun NullhundertTheme(wallpaper: Boolean, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val colors = when {
         wallpaper && Build.VERSION.SDK_INT >= 31 ->
-            if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+            if (dark) dynamicDarkColorScheme(context).copy(surfaceBright = Color.Black) else dynamicLightColorScheme(context)
         dark -> Dark
         else -> Light
     }

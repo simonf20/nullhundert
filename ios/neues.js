@@ -10,12 +10,13 @@ const NEWS = [
   ['1.13', [
     'Werkzeuge unter „Analyse“: korrigierte Zeit, Motorleistung und Fehlerspeicher auslesen und löschen',
     'Laufdetails zeigen die korrigierte Zeit, umgerechnet auf 0 % Steigung',
-    'Ziel direkt in CarPlay wechseln, über das Widget',
+    'Widget: zuverlässiges Starten und Beenden, ein zweiter Knopf wechselt das Ziel',
+    'Dunkles Design mit grauem Hintergrund und schwarzen Kacheln',
     'Kurzanleitung und Neuerungen in den Einstellungen',
   ]],
   ['1.12', [
     'Seite „Analyse“: Leistungskurve, Schaltpunkte, Ladedruck, Zustand und Vergleich mit OBD-Adapter',
-    'CarPlay zeigt nach dem Start sofort das Tempo, mit Farben für bereit, Lauf und Bestwert',
+    'CarPlay zeigt nach dem Start sofort das Tempo',
     'Differenzmarke und freie Auswahl im Diagramm, Koordinaten von Start und Ende',
     'Empfindlichkeit beim Anfahren einstellbar',
   ]],

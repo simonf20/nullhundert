@@ -34,7 +34,7 @@ export function Rahmen({ pages, sheets, signal, colors, onReady, onSelect, onSet
         <View style={{ flexDirection: 'row', gap: 8 }}>
           {menu && (
             <Button
-              label={menu.label}
+              label={`${menu.label} ▾`}
               onPress={() => menu.items[(menu.items.findIndex((x) => x.selected) + 1) % menu.items.length].onPress()} />
           )}
           <Pressable accessibilityRole="button" accessibilityLabel={t('Einstellungen')} onPress={onSettings} style={[styles.button, { backgroundColor: colors.card, paddingHorizontal: 11 }]}>
