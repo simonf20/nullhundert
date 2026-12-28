@@ -230,13 +230,12 @@
     <string name="beat">To beat: %1$s</string>
     <string name="beat_split">To beat, %1$s</string>
     <string name="signal_heading">Measuring indicator (test)</string>
-    <string name="signal_hint">Tap to preview it briefly.</string>
+    <string name="signal_hint">Red means outside the measured range, orange inside, green goal reached. Tap for a preview.</string>
     <string name="signal_on">Measuring is on</string>
     <string name="signal_dot">Dot</string>
     <string name="signal_line">Pulsing line</string>
     <string name="signal_sweep">Running light</string>
     <string name="signal_speed">Speed line</string>
-    <string name="signal_heart">Heartbeat</string>
     <string name="signal_glow">Glowing edge</string>
     <string name="time">Time</string>
     <string name="g_force">g-force</string>
@@ -271,4 +270,5 @@
     <string name="change_range">Range %1$s, change</string>
     <string name="range_none">No run contains %1$s %2$s.</string>
     <string name="range_tap">Tap a range to show it above and in the charts.</string>
+    <string name="signal_grow">Growing edge</string>
 </resources>

@@ -27,7 +27,7 @@ import { Rahmen, choose } from './rahmen';
 import {
   DriveDetails, MeasurePage, NewSplit, RunDetails, RunsPage, SettingsPage, SpeedPage, driveTitle, readSplit,
 } from './seiten';
-import { PREVIEW } from './signal';
+import { PREVIEW, SIGNALS } from './signal';
 import { Stopwatch } from './stoppuhr';
 import { announce, cleanUp, startSensors } from './sensoren';
 import { setLanguage, t } from './sprache';
@@ -127,7 +127,7 @@ function Main() {
   const tracker = useMemo(() => new LiveTracker(), []);
   const watch = useMemo(() => new Stopwatch(), []);
   /** Alles, was die Seite „Messen“ laufend neu liest. */
-  const live = useMemo(() => ({ current: () => ({ ...tracker.current(), seconds: watch.seconds }) }), []);
+  const live = useMemo(() => ({ current: () => ({ ...tracker.current(), seconds: watch.seconds, zone: watch.zone }) }), []);
 
   /** Ein neuer Lauf beginnt: altes Ergebnis weg, Spitzenwerte von vorn. */
   function fresh() {
@@ -271,7 +271,7 @@ function Main() {
           car: saved.car ?? s.car,
           guest: saved.guest ?? s.guest,
           lastLoad: saved.lastLoad ?? s.lastLoad,
-          signal: saved.signal ?? s.signal,
+          signal: SIGNALS.some(([key]) => key === saved.signal) ? saved.signal : s.signal,
           maxima: saved.maxima ?? s.maxima,
           drives: Array.isArray(saved.drives) ? saved.drives : s.drives,
         }));

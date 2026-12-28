@@ -13,13 +13,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -32,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -58,24 +57,22 @@ import kotlin.math.max
 
 /** Tempo im Tacho, darunter die Höchstwerte des Profils. */
 @Composable
-fun LivePage(state: UiState, padding: PaddingValues, onReset: () -> Unit, read: () -> Live?) = Column(Modifier.fillMaxSize().padding(padding)) {
+fun LivePage(state: UiState, padding: PaddingValues, onReset: () -> Unit, read: () -> Live?) = Column(
+    Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally
+) {
     Gauge(Modifier.weight(1f), state.highest.speed, read)
-    InfoCard(Modifier.padding(16.dp)) {
-        fun g(value: Double) = if (value > 0) "${Garage.decimal(value, 2)} g" else "–"
-        val (speed, gas, brake, side) = state.highest
-        Row {
-            Value(stringResource(R.string.peak_speed), if (speed > 0) "${Units.shown(speed)} ${Units.name}" else "–", Modifier.weight(1f))
-            Value(stringResource(R.string.peak_gas), g(gas), Modifier.weight(1f))
-        }
-        Row(Modifier.padding(top = 12.dp)) {
-            Value(stringResource(R.string.peak_brake), g(brake), Modifier.weight(1f))
-            Value(stringResource(R.string.peak_side), g(side), Modifier.weight(1f))
-        }
-        if (state.demo) {
-            Soft(stringResource(R.string.demo), Modifier.padding(top = 12.dp))
-        } else {
-            TextButton(onReset, Modifier.offset(x = (-12).dp)) { Text(stringResource(R.string.reset)) }
-        }
+    fun g(value: Double) = if (value > 0) "${Garage.decimal(value, 2)} g" else "–"
+    val (speed, gas, brake, side) = state.highest
+    Tiles(
+        listOf(
+            Fact(stringResource(R.string.peak_speed), if (speed > 0) "${Units.shown(speed)} ${Units.name}" else "–"),
+            Fact(stringResource(R.string.peak_gas), g(gas)), Fact(stringResource(R.string.peak_brake), g(brake)),
+            Fact(stringResource(R.string.peak_side), g(side))
+        ),
+        inner = false
+    )
+    Box(Modifier.height(56.dp), contentAlignment = Alignment.Center) {
+        if (state.demo) Soft(stringResource(R.string.demo)) else TextButton(onReset) { Text(stringResource(R.string.reset)) }
     }
 }
 
@@ -88,7 +85,7 @@ private fun Gauge(modifier: Modifier, highest: Double, read: () -> Live?) {
     val kmh = live?.kmh ?: 0.0
     val top = max(highest, kmh)
     val colors = MaterialTheme.colorScheme
-    BoxWithConstraints(modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+    BoxWithConstraints(modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), contentAlignment = Alignment.BottomCenter) {
         val size = minOf(maxWidth, maxHeight, 420.dp)
         Box(Modifier.size(size), contentAlignment = Alignment.Center) {
             Canvas(Modifier.fillMaxSize()) {
@@ -129,20 +126,19 @@ private fun LiveCard() {
     val palette = cardPalette()
     val description = stringResource(R.string.live_description)
     fun g(value: Double) = if (now.aligned) "${LivePainter.g(value)} g" else "–"
-    InfoCard {
+    InfoCard(inset = 14) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Canvas(Modifier.size(128.dp).semantics { contentDescription = description }) {
+            Canvas(Modifier.size(116.dp).semantics { contentDescription = description }) {
                 drawIntoCanvas { LivePainter.circle(it.nativeCanvas, now, size.width / 2, size.height / 2, size.width / 2 - 2 * density, density, palette) }
             }
-            Column(Modifier.weight(1f).padding(start = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Row {
-                    Value(stringResource(R.string.peak_speed), "${Units.shown(now.peakSpeed)}", Modifier.weight(1f))
-                    Value(stringResource(R.string.peak_gas), g(now.peakForward), Modifier.weight(1f))
-                }
-                Row {
-                    Value(stringResource(R.string.peak_brake), g(now.peakBrake), Modifier.weight(1f))
-                    Value(stringResource(R.string.peak_side), g(now.peakSide), Modifier.weight(1f))
-                }
+            Box(Modifier.weight(1f).padding(start = 12.dp)) {
+                Tiles(
+                    listOf(
+                        Fact(stringResource(R.string.peak_speed), "${Units.shown(now.peakSpeed)} ${Units.name}"),
+                        Fact(stringResource(R.string.peak_gas), g(now.peakForward)), Fact(stringResource(R.string.peak_brake), g(now.peakBrake)),
+                        Fact(stringResource(R.string.peak_side), g(now.peakSide))
+                    )
+                )
             }
         }
         if (!now.aligned) Soft(stringResource(R.string.live_learning), Modifier.padding(top = 10.dp))
@@ -169,6 +165,7 @@ private fun StateCard(card: CardState, state: UiState, title: String, value: Str
     Card(Modifier.fillMaxWidth(), shape = CardShape, colors = CardDefaults.cardColors(back, ink)) {
         Column(
             Modifier.fillMaxWidth().drawBehind {
+                look.shine?.let { drawRect(Brush.linearGradient(0f to look.back, 0.45f to it, 1f to look.back)) }
                 if (measuring) return@drawBehind
                 val path = Path().apply {
                     moveTo(8f, 116f)
@@ -286,22 +283,24 @@ fun BestCard(runs: List<SavedRun>, splits: List<Split>) {
     val valid = Runs.counted(runs)
     val best = splits.mapNotNull { split -> Runs.bestRun(split, valid)?.let { split to it.text(split) } }
     if (best.isEmpty()) return
-    InfoCard {
+    InfoCard(inset = 14) {
         val mark = if (valid.first().info.demo) " (${stringResource(R.string.demo)})" else ""
-        Text(stringResource(R.string.best_values) + mark, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-        for (part in best.chunked(3)) {
-            Row(Modifier.padding(top = 12.dp)) {
-                for ((split, text) in part) Value(split.label, text, Modifier.weight(1f))
-                if (part.size < 3) Spacer(Modifier.weight((3 - part.size).toFloat()))
-            }
-        }
+        Text(
+            stringResource(R.string.best_values) + mark, Modifier.padding(start = 6.dp, bottom = 12.dp).semantics { heading() },
+            style = MaterialTheme.typography.titleMedium
+        )
+        // Zwei oder vier Kacheln stehen zu zweit, sonst zu dritt
+        Tiles(best.map { (split, text) -> Fact(split.label, text) }, if (best.size < 5 && best.size % 2 == 0) 2 else 3)
         val top = Peaks(valid)
-        HorizontalDivider(Modifier.padding(top = 12.dp))
-        Row(Modifier.padding(top = 12.dp)) {
-            Value(stringResource(R.string.top_speed), "${Units.toUnit(top.speed).toInt()} ${Units.name}", Modifier.weight(1f))
-            Value(stringResource(R.string.peak_gas), "${Garage.decimal(top.gas, 2)} g", Modifier.weight(1f))
-            Value(stringResource(R.string.peak_brake), "${Garage.decimal(top.brake, 2)} g", Modifier.weight(1f))
-        }
+        Spacer(Modifier.height(16.dp))
+        Tiles(
+            listOf(
+                Fact(stringResource(R.string.top_speed), "${Units.toUnit(top.speed).toInt()} ${Units.name}"),
+                Fact(stringResource(R.string.peak_gas), "${Garage.decimal(top.gas, 2)} g"),
+                Fact(stringResource(R.string.peak_brake), "${Garage.decimal(top.brake, 2)} g")
+            ),
+            3
+        )
     }
 }
 

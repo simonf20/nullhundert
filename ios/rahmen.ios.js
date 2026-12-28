@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import { ActionSheetIOS, StyleSheet, View } from 'react-native';
 import { ScreenStack, ScreenStackHeaderLeftView, ScreenStackItem, Tabs } from 'react-native-screens';
 import { PageTitle } from './anzeige';
-import { Dot, SignalFrame, SignalLine } from './signal';
+import { SignalFrame, SignalLine } from './signal';
 import { t } from './sprache';
 
 const SYMBOLS = {
@@ -25,11 +25,11 @@ export function choose(title, options) {
 }
 
 /** Seiten haben den großen Namen links, auf dem gleichen Hintergrund wie der Inhalt. */
-const pageHeader = (colors, title, profile, signal) => ({
+const pageHeader = (colors, title, profile) => ({
   ...bar, title: '', backgroundColor: colors.ground,
   children: (
     <ScreenStackHeaderLeftView hidesSharedBackground>
-      <PageTitle title={title} profile={profile} onPress={() => choose(profile.hint, profile.options)}>{signal?.kind === 'dot' && <Dot />}</PageTitle>
+      <PageTitle title={title} profile={profile} onPress={() => choose(profile.hint, profile.options)} />
     </ScreenStackHeaderLeftView>
   ),
 });
@@ -85,7 +85,7 @@ export function Rahmen({ pages, sheets, signal, colors, onReady, onSelect }) {
                 <ScreenStack style={styles.fill}>
                   <Item
                     id={key} colors={colors}
-                    config={{ ...pageHeader(colors, title, profile, signal), headerRightBarButtonItems: menu ? [menuButton(menu)] : undefined }}>
+                    config={{ ...pageHeader(colors, title, profile), headerRightBarButtonItems: menu ? [menuButton(menu)] : undefined }}>
                     {content}
                     <SignalLine signal={signal} />
                   </Item>

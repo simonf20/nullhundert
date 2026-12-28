@@ -10,7 +10,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -23,26 +22,34 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.PathMeasure
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import kotlin.math.PI
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.sin
 
-/** Zeigt auf jeder Seite, dass gemessen wird. Vorübergehend mehrere Varianten zur Auswahl in den Einstellungen. */
+/**
+ * Zeigt auf jeder Seite, dass gemessen wird. Vorübergehend mehrere Varianten zur Auswahl in den Einstellungen.
+ * Die Farbe sagt bei allen dasselbe, siehe zoneColor.
+ */
 enum class Signal(@param:StringRes val title: Int) {
     DOT(R.string.signal_dot), LINE(R.string.signal_line), SWEEP(R.string.signal_sweep), SPEED(R.string.signal_speed),
-    HEART(R.string.signal_heart), GLOW(R.string.signal_glow)
+    GLOW(R.string.signal_glow), GROW(R.string.signal_grow);
+
+    /** Läuft im Streifen unter der Titelleiste, sonst am Bildschirmrand. */
+    val inBand get() = this != GLOW && this != GROW
 }
 
-const val PREVIEW = 4000L // ms, so lange läuft eine Probe
+const val PREVIEW = 5000L // ms, so lange läuft eine Probe
+
+/** Höhe des Streifens unter der Titelleiste. Die Kacheln beginnen erst darunter. */
+val BAND = 14.dp
 
 /** Läuft endlos von 0 bis 1, mit back hin und zurück. Ohne Animationen im System steht der Wert still. */
 @Composable
@@ -54,107 +61,134 @@ private fun loop(duration: Int, back: Boolean = false): State<Float> = rememberI
     label = "Messung"
 )
 
-/** Neben dem Seitennamen. */
-@Composable
-fun SignalDot(modifier: Modifier) {
-    val pulse by loop(700, back = true)
-    val color = recordColor
-    val hint = stringResource(R.string.signal_on)
-    Canvas(modifier.size(12.dp).semantics { contentDescription = hint }) { drawCircle(color, alpha = 0.25f + 0.75f * pulse) }
-}
+private class Reading(val zone: Zone, val share: Float)
 
-/** Linie direkt unter der Titelleiste. since ist der Beginn einer Probe, sonst 0. */
+/** Zustand und Füllstand (voll beim Höchsttempo des Profils). Eine Probe ab since spielt alle drei Farben einmal durch. */
 @Composable
-fun SignalLine(signal: Signal, highest: Double, since: Long, modifier: Modifier) {
-    val hint = stringResource(R.string.signal_on)
-    val whole = modifier.fillMaxWidth().semantics { contentDescription = hint }
-    when (signal) {
-        Signal.LINE -> PulseLine(whole)
-        Signal.SWEEP -> SweepLine(whole)
-        Signal.SPEED -> SpeedLine(highest, since, whole)
-        Signal.HEART -> HeartLine(whole)
-        else -> Unit
+private fun rememberReading(highest: Double, since: Long): Reading = rememberLive {
+    if (since > 0) {
+        val part = min(1f, (System.currentTimeMillis() - since) / PREVIEW.toFloat())
+        Reading(if (part < 0.3f) Zone.OUT else if (part < 0.7f) Zone.IN else Zone.DONE, min(1f, part / 0.8f))
+    } else {
+        val kmh = Runs.live?.current()?.kmh ?: 0.0
+        Reading(Runs.watch.zone, (kmh / max(30.0, max(highest, kmh))).toFloat())
     }
 }
 
 @Composable
-private fun PulseLine(modifier: Modifier) {
+private fun smooth(share: Float): Float {
+    val shown by animateFloatAsState(share, tween(120, easing = LinearEasing), label = "Tempo")
+    return shown
+}
+
+/** Punkt oder Linie im Streifen unter der Titelleiste, waagerecht mittig. since ist der Beginn einer Probe, sonst 0. */
+@Composable
+fun SignalBand(signal: Signal, highest: Double, since: Long) {
+    val hint = stringResource(R.string.signal_on)
+    val reading = rememberReading(highest, since)
+    val color = zoneColor(reading.zone)
+    val whole = Modifier.fillMaxSize().semantics { contentDescription = hint }
+    when (signal) {
+        Signal.DOT -> Dot(color, whole)
+        Signal.LINE -> PulseLine(color, whole)
+        Signal.SWEEP -> SweepLine(color, whole)
+        Signal.SPEED -> SpeedLine(color, smooth(reading.share), whole)
+        else -> Unit
+    }
+}
+
+private val THICK = 4.dp
+
+@Composable
+private fun Dot(color: Color, modifier: Modifier) {
+    val pulse by loop(700, back = true)
+    Canvas(modifier) { drawCircle(color, 5.5f * density, alpha = 0.3f + 0.7f * pulse) }
+}
+
+/** Linie der Breite width ab left, in der Mitte des Streifens. */
+private fun DrawScope.bar(color: Color, left: Float, width: Float, alpha: Float = 1f) {
+    val high = THICK.toPx()
+    drawRoundRect(color, Offset(left, (size.height - high) / 2), Size(width, high), CornerRadius(high / 2), alpha = alpha)
+}
+
+@Composable
+private fun PulseLine(color: Color, modifier: Modifier) {
     val pulse by loop(800, back = true)
-    val color = recordColor
-    Canvas(modifier.height(4.dp)) {
+    Canvas(modifier) {
         val width = size.width * (0.55f + 0.45f * pulse)
-        drawRoundRect(
-            color, Offset((size.width - width) / 2, 0f), Size(width, size.height), CornerRadius(size.height / 2), alpha = 0.25f + 0.75f * pulse
-        )
+        bar(color, (size.width - width) / 2, width, 0.3f + 0.7f * pulse)
     }
 }
 
 /** Ein Licht mit Schweif wandert von links nach rechts. */
 @Composable
-private fun SweepLine(modifier: Modifier) {
+private fun SweepLine(color: Color, modifier: Modifier) {
     val way by loop(1500)
-    val color = recordColor
-    Canvas(modifier.height(4.dp).clipToBounds()) {
-        drawRect(color, alpha = 0.18f)
+    Canvas(modifier.clipToBounds()) {
+        bar(color, 0f, size.width, 0.18f)
         val tail = size.width / 2
         val from = -tail + (size.width + tail) * way
-        drawRect(Brush.horizontalGradient(listOf(color.copy(alpha = 0f), color), from, from + tail), Offset(from, 0f), Size(tail, size.height))
+        val high = THICK.toPx()
+        drawRect(
+            Brush.horizontalGradient(listOf(color.copy(alpha = 0f), color), from, from + tail),
+            Offset(from, (size.height - high) / 2), Size(tail, high)
+        )
     }
 }
 
-/** Wächst mit dem Tempo, voll beim Höchsttempo des Profils. */
+/** Wächst mit dem Tempo. */
 @Composable
-private fun SpeedLine(highest: Double, since: Long, modifier: Modifier) {
-    val color = recordColor
-    val wanted = rememberLive {
-        if (since > 0) {
-            sin(min(1.0, (System.currentTimeMillis() - since) / PREVIEW.toDouble()) * PI).toFloat()
-        } else {
-            val kmh = Runs.live?.current()?.kmh ?: 0.0
-            (kmh / max(30.0, max(highest, kmh))).toFloat()
-        }
-    }
-    val share by animateFloatAsState(wanted, tween(120, easing = LinearEasing), label = "Tempo")
-    Canvas(modifier.height(4.dp)) {
-        drawRect(color, alpha = 0.18f)
-        drawRoundRect(color, Offset.Zero, Size(max(8 * density, size.width * share), size.height), CornerRadius(size.height / 2))
-    }
+private fun SpeedLine(color: Color, share: Float, modifier: Modifier) = Canvas(modifier) {
+    bar(color, 0f, size.width, 0.18f)
+    bar(color, 0f, max(8 * density, size.width * share))
 }
 
-/** Ein Schlag, 180 × 24 Punkte. */
-private val BEAT = listOf(
-    70f to 0f, 6f to -4f, 6f to 4f, 8f to 0f, 5f to 4f, 7f to -20f, 8f to 22f, 5f to -6f, 12f to 0f, 7f to -5f, 8f to 5f, 38f to 0f
-)
+private const val CORNER = 40 // dp
 
+/** Der Bildschirmrand leuchtet, ganz oder so weit, wie das Tempo reicht. */
 @Composable
-private fun HeartLine(modifier: Modifier) {
-    val way by loop(1100)
-    val color = recordColor
-    val path = remember { Path() }
-    Canvas(modifier.height(15.dp).clipToBounds()) {
-        path.reset()
-        var x = -180 * way
-        path.moveTo(x * density, 18 / 24f * size.height)
-        while (x * density < size.width) {
-            for ((dx, dy) in BEAT) {
-                x += dx
-                path.relativeLineTo(dx * density, dy / 24f * size.height)
-            }
-        }
-        drawPath(path, color, style = Stroke(2.5f * density, cap = StrokeCap.Round, join = StrokeJoin.Round))
-    }
-}
-
-/** Der ganze Bildschirmrand leuchtet. */
-@Composable
-fun SignalFrame() {
-    val pulse by loop(1100, back = true)
-    val color = recordColor
+fun SignalFrame(signal: Signal, highest: Double, since: Long) {
     val hint = stringResource(R.string.signal_on)
-    Canvas(Modifier.fillMaxSize().semantics { contentDescription = hint }) {
+    val reading = rememberReading(highest, since)
+    val color = zoneColor(reading.zone)
+    val whole = Modifier.fillMaxSize().semantics { contentDescription = hint }
+    if (signal == Signal.GLOW) Glow(color, whole)
+    if (signal == Signal.GROW) Grow(color, smooth(reading.share), whole)
+}
+
+@Composable
+private fun Glow(color: Color, modifier: Modifier) {
+    val pulse by loop(1100, back = true)
+    Canvas(modifier) {
         val strength = 0.35f + 0.65f * pulse
-        val corner = CornerRadius(40 * density)
+        val corner = CornerRadius(CORNER * density)
         for (width in listOf(6f, 14f, 24f, 36f, 50f)) drawRoundRect(color, cornerRadius = corner, style = Stroke(width * density), alpha = 0.13f * strength)
         drawRoundRect(color, cornerRadius = corner, style = Stroke(6 * density), alpha = strength)
+    }
+}
+
+/** Beginnt unten in der Mitte und wächst auf beiden Seiten nach oben, bis er sich oben schließt. */
+@Composable
+private fun Grow(color: Color, share: Float, modifier: Modifier) {
+    val measure = remember { PathMeasure() }
+    Canvas(modifier) {
+        val middle = size.width / 2
+        val r = min(CORNER * density, middle)
+        for (right in listOf(true, false)) {
+            val x = if (right) size.width else 0f
+            val inner = if (right) x - r else x + r
+            val whole = Path().apply {
+                moveTo(middle, size.height)
+                lineTo(inner, size.height)
+                quadraticTo(x, size.height, x, size.height - r)
+                lineTo(x, r)
+                quadraticTo(x, 0f, inner, 0f)
+                lineTo(middle, 0f)
+            }
+            measure.setPath(whole, false)
+            val part = Path()
+            measure.getSegment(0f, measure.length * max(0.02f, share), part, true)
+            for ((width, alpha) in listOf(30f to 0.12f, 18f to 0.22f, 8f to 1f)) drawPath(part, color, alpha, Stroke(width * density))
+        }
     }
 }

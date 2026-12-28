@@ -1,18 +1,19 @@
 // Zeigt auf jeder Seite, dass gemessen wird. Vorübergehend mehrere Varianten zur Auswahl in den Einstellungen.
+// Die Farbe sagt bei allen dasselbe: rot außerhalb des Messbereichs, orange darin, grün mit erreichtem Ziel.
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Animated, AppState, Easing, Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
-import { useLive, useTheme } from './anzeige';
+import { BAND, useTheme } from './anzeige';
 import { t } from './sprache';
 
 export const SIGNALS = [
-  ['dot', 'Punkt'], ['line', 'Pulsierende Linie'], ['sweep', 'Lauflicht'], ['speed', 'Tempolinie'], ['heart', 'Herzschlag'], ['glow', 'Leuchtrand'],
+  ['dot', 'Punkt'], ['line', 'Pulsierende Linie'], ['sweep', 'Lauflicht'], ['speed', 'Tempolinie'], ['glow', 'Leuchtrand'], ['grow', 'Wachsender Rand'],
 ];
 
+export const PREVIEW = 5000; // ms
 const NATIVE = Platform.OS !== 'web';
-const HEART = 15; // Höhe der Herzschlaglinie, passt zwischen Titel und Inhalt
-const BEAT = 180; // Breite eines Schlags
+const CORNER = 55;
 
 /** Läuft endlos von 0 bis 1. Mit „Bewegung reduzieren“ steht der Wert still auf rest. back = true pendelt hin und zurück. */
 function useLoop(duration, { back = false, rest = 1 } = {}) {
@@ -37,111 +38,148 @@ function useLoop(duration, { back = false, rest = 1 } = {}) {
   return value;
 }
 
-/** Neben dem Seitennamen. */
-export function Dot() {
+/** Farbe und Füllstand (0 bis 1, voll beim Höchsttempo des Profils). Eine Probe spielt alle drei Farben einmal durch. */
+function useSignal({ live, max, preview }) {
   const { C } = useTheme();
-  const opacity = useLoop(700, { back: true }).interpolate({ inputRange: [0, 1], outputRange: [0.25, 1] });
-  return <Animated.View accessible accessibilityLabel={t('Messung ist an')} style={[styles.dot, { backgroundColor: C.record, opacity }]} />;
+  const [begin] = useState(Date.now);
+  const read = () => {
+    if (preview) {
+      const part = Math.min(1, (Date.now() - begin) / PREVIEW);
+      return { zone: part < 0.3 ? 'out' : part < 0.7 ? 'in' : 'done', share: Math.min(1, part / 0.8) };
+    }
+    const { kmh, zone } = live.current();
+    return { zone, share: kmh / Math.max(max, kmh, 30) };
+  };
+  const [now, setNow] = useState(read);
+  const latest = useRef(read);
+  latest.current = read;
+  useEffect(() => {
+    const id = setInterval(() => AppState.currentState === 'active' && setNow(latest.current()), 100);
+    return () => clearInterval(id);
+  }, []);
+  return { color: { out: C.record, in: C.within, done: C.reached }[now.zone], share: now.share };
 }
 
-function Line() {
-  const { C } = useTheme();
+function Dot({ color }) {
+  const opacity = useLoop(700, { back: true }).interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] });
+  return <Animated.View style={[styles.dot, { backgroundColor: color, opacity }]} />;
+}
+
+function Line({ color }) {
   const pulse = useLoop(800, { back: true });
   return (
     <Animated.View
       style={[styles.line, {
-        backgroundColor: C.record, opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.25, 1] }),
+        backgroundColor: color, opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] }),
         transform: [{ scaleX: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.55, 1] }) }],
       }]} />
   );
 }
 
 /** Ein Licht mit Schweif wandert von links nach rechts. */
-function Sweep({ width }) {
-  const { C } = useTheme();
+function Sweep({ width, color }) {
   const way = useLoop(1500, { rest: 0.5 });
   const tail = width * 0.5;
   return (
-    <View style={[styles.line, { backgroundColor: `${C.record}2E`, overflow: 'hidden' }]}>
+    <View style={[styles.line, { backgroundColor: `${color}2E`, overflow: 'hidden' }]}>
       <Animated.View style={{ flexDirection: 'row', width: tail, height: 4, transform: [{ translateX: way.interpolate({ inputRange: [0, 1], outputRange: [-tail, width] }) }] }}>
-        {Array.from({ length: 24 }, (_, i) => <View key={i} style={{ flex: 1, backgroundColor: C.record, opacity: ((i + 1) / 24) ** 2 }} />)}
+        {Array.from({ length: 24 }, (_, i) => <View key={i} style={{ flex: 1, backgroundColor: color, opacity: ((i + 1) / 24) ** 2 }} />)}
       </Animated.View>
     </View>
   );
 }
 
-/** Wächst mit dem Tempo, voll beim Höchsttempo des Profils. */
-function SpeedLine({ live, max, preview, width }) {
-  const { C } = useTheme();
-  const { kmh } = useLive(live);
-  const [begin] = useState(Date.now);
-  const share = preview ? Math.sin((Math.min(1, (Date.now() - begin) / PREVIEW) * Math.PI)) : kmh / Math.max(max, kmh, 30);
+/** Gleitet zum neuen Füllstand, statt zu springen. */
+function useSmooth(share, native) {
   const shown = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    Animated.timing(shown, { toValue: share, duration: 140, easing: Easing.linear, useNativeDriver: NATIVE }).start();
+    Animated.timing(shown, { toValue: share, duration: 140, easing: Easing.linear, useNativeDriver: native }).start();
   }, [share]);
+  return shown;
+}
+
+/** Wächst mit dem Tempo. */
+function SpeedLine({ width, color, share }) {
+  const shown = useSmooth(share, NATIVE);
   return (
-    <View style={[styles.line, { backgroundColor: `${C.record}2E`, overflow: 'hidden' }]}>
+    <View style={[styles.line, { backgroundColor: `${color}2E`, overflow: 'hidden' }]}>
       <Animated.View
-        style={{ width, height: 4, borderRadius: 2, backgroundColor: C.record, transform: [{ translateX: shown.interpolate({ inputRange: [0, 1], outputRange: [8 - width, 0] }) }] }} />
+        style={{ width, height: 4, borderRadius: 2, backgroundColor: color, transform: [{ translateX: shown.interpolate({ inputRange: [0, 1], outputRange: [8 - width, 0] }) }] }} />
     </View>
   );
 }
 
-function Heart({ width }) {
-  const { C } = useTheme();
-  const way = useLoop(1100, { rest: 0 });
-  const beats = Math.ceil(width / BEAT) + 1;
-  const path = Array.from({ length: beats }, (_, i) => `h70l6 -4l6 4h8l5 4l7 -20l8 22l5 -6h12l7 -5l8 5h${BEAT - 142}`).join('');
-  return (
-    <View style={{ height: HEART, marginTop: -4, overflow: 'hidden' }}>
-      <Animated.View style={{ transform: [{ translateX: way.interpolate({ inputRange: [0, 1], outputRange: [0, -BEAT] }) }] }}>
-        <Svg width={beats * BEAT} height={HEART} viewBox={`0 0 ${beats * BEAT} 24`} preserveAspectRatio="none">
-          <Path d={`M0 18${path}`} fill="none" stroke={C.record} strokeWidth={3} strokeLinejoin="round" strokeLinecap="round" />
-        </Svg>
-      </Animated.View>
-    </View>
-  );
-}
+const LINES = { dot: Dot, line: Line, sweep: Sweep, speed: SpeedLine };
 
-const LINES = { line: Line, sweep: Sweep, speed: SpeedLine, heart: Heart };
-export const PREVIEW = 4000; // ms
-
-function Below({ kind, ...rest }) {
+function Below({ signal }) {
   // In einem eigenen Provider schließt der obere Rand die Titelleiste ein
   const { top } = useSafeAreaInsets();
+  const { C } = useTheme();
   const [width, setWidth] = useState(0);
-  const Shown = LINES[kind];
+  const state = useSignal(signal);
+  const Shown = LINES[signal.kind];
   return (
-    <View style={{ marginTop: top }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)} accessible accessibilityLabel={t('Messung ist an')}>
-      {width > 0 && <Shown width={width} {...rest} />}
+    <View
+      style={[styles.band, { marginTop: top, backgroundColor: C.ground }]} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+      accessible accessibilityLabel={t('Messung ist an')}>
+      {width > 0 && <Shown width={width} {...state} />}
     </View>
   );
 }
 
-/** Linie direkt unter der Titelleiste, über dem Inhalt. signal = { kind, live, max, preview } */
+/** Punkt oder Linie im Streifen unter der Titelleiste. signal = { kind, live, max, preview } */
 export function SignalLine({ signal }) {
   if (!signal || !LINES[signal.kind]) return null;
-  return <SafeAreaProvider pointerEvents="none" style={StyleSheet.absoluteFill}><Below {...signal} /></SafeAreaProvider>;
+  return <SafeAreaProvider pointerEvents="none" style={StyleSheet.absoluteFill}><Below key={signal.kind} signal={signal} /></SafeAreaProvider>;
 }
 
-/** Der ganze Bildschirmrand leuchtet. */
+/** Der Bildschirmrand leuchtet, ganz oder so weit, wie das Tempo reicht. */
 export function SignalFrame({ signal }) {
-  return signal?.kind === 'glow' ? <Frame /> : null;
+  if (signal?.kind === 'glow') return <Glow signal={signal} />;
+  return signal?.kind === 'grow' ? <Grow signal={signal} /> : null;
 }
 
-function Frame() {
-  const { C } = useTheme();
+function Glow({ signal }) {
+  const { color } = useSignal(signal);
   const opacity = useLoop(1100, { back: true }).interpolate({ inputRange: [0, 1], outputRange: [0.35, 1] });
   return (
     <Animated.View
       pointerEvents="none" accessible accessibilityLabel={t('Messung ist an')}
-      style={[StyleSheet.absoluteFill, styles.frame, { borderColor: C.record, boxShadow: `inset 0px 0px 26px 2px ${C.record}`, opacity }]} />
+      style={[StyleSheet.absoluteFill, styles.frame, { borderColor: color, boxShadow: `inset 0px 0px 26px 2px ${color}`, opacity }]} />
+  );
+}
+
+const AnimatedPath = Animated.createAnimatedComponent(Path);
+
+/** Beginnt unten in der Mitte und wächst auf beiden Seiten nach oben, bis er sich oben schließt. */
+function Grow({ signal }) {
+  const { color, share } = useSignal(signal);
+  const [{ width, height }, setSize] = useState({ width: 0, height: 0 });
+  const shown = useSmooth(share, false);
+  const half = width / 2;
+  const r = Math.min(CORNER, half);
+  const length = Math.max(1, 2 * (half - r) + (height - 2 * r) + Math.PI * r);
+  const side = (dir, x) => `M${half} ${height}H${x - dir * r}A${r} ${r} 0 0 ${dir > 0 ? 0 : 1} ${x} ${height - r}V${r}A${r} ${r} 0 0 ${dir > 0 ? 0 : 1} ${x - dir * r} 0H${half}`;
+  return (
+    <View
+      pointerEvents="none" style={[StyleSheet.absoluteFill, { zIndex: 10 }]} onLayout={(e) => setSize(e.nativeEvent.layout)}
+      accessible accessibilityLabel={t('Messung ist an')}>
+      {width > 0 && (
+        <Svg width={width} height={height}>
+          {[side(1, width), side(-1, 0)].map((d) => [[30, 0.12], [18, 0.22], [8, 1]].map(([w, opacity]) => (
+            <AnimatedPath
+              key={`${d}${w}`} d={d} fill="none" stroke={color} strokeWidth={w} strokeOpacity={opacity} strokeDasharray={[length, length]}
+              strokeDashoffset={shown.interpolate({ inputRange: [0, 1], outputRange: [length * 0.98, 0] })} />
+          )))}
+        </Svg>
+      )}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  dot: { width: 12, height: 12, borderRadius: 6 },
+  band: { height: BAND, justifyContent: 'center' },
+  dot: { width: 11, height: 11, borderRadius: 6, alignSelf: 'center' },
   line: { height: 4, borderRadius: 2 },
-  frame: { borderWidth: 3, borderRadius: 55, zIndex: 10 },
+  frame: { borderWidth: 3, borderRadius: CORNER, zIndex: 10 },
 });

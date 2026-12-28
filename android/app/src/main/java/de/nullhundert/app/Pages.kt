@@ -1,11 +1,13 @@
 package de.nullhundert.app
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -112,10 +114,11 @@ fun Page(padding: PaddingValues, bottom: Int = 24, form: Boolean = false, conten
 fun InfoCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
+    inset: Int = 20,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceBright)
-    val inner: @Composable ColumnScope.() -> Unit = { Column(Modifier.padding(20.dp), content = content) }
+    val inner: @Composable ColumnScope.() -> Unit = { Column(Modifier.padding(inset.dp), content = content) }
     if (onClick == null) {
         Card(modifier.fillMaxWidth(), shape = CardShape, colors = colors, content = inner)
     } else {
@@ -158,10 +161,37 @@ fun Comparison(run: SavedRun) {
     )
 }
 
+/** Ein Wert in einer kleinen Kachel. */
+class Fact(val label: String, val value: String)
+
+/** Kacheln in gleich breiten Spalten. inner = true in einer Karte, sonst stehen sie für sich auf der Seite. */
 @Composable
-fun Value(label: String, value: String, modifier: Modifier = Modifier) = Column(modifier) {
-    Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
-    Text(value, maxLines = 1, style = MaterialTheme.typography.titleLarge.digits(), fontWeight = FontWeight.SemiBold)
+fun Tiles(facts: List<Fact>, columns: Int = 2, inner: Boolean = true) {
+    val colors = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (row in facts.chunked(columns)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (fact in row) {
+                    Column(
+                        Modifier.weight(1f)
+                            .background(if (inner) colors.surfaceContainer else colors.surfaceBright, RoundedCornerShape(if (inner) 14.dp else 20.dp))
+                            .padding(horizontal = if (inner) 10.dp else 16.dp, vertical = if (inner) 8.dp else 12.dp)
+                    ) {
+                        Text(
+                            fact.label, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            style = if (inner) MaterialTheme.typography.labelMedium else MaterialTheme.typography.bodyMedium
+                        )
+                        BasicText(
+                            fact.value, maxLines = 1, softWrap = false,
+                            style = MaterialTheme.typography.titleLarge.digits().copy(fontWeight = FontWeight.SemiBold, color = colors.onSurface),
+                            autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = if (inner) 20.sp else 24.sp, stepSize = 1.sp)
+                        )
+                    }
+                }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
 }
 
 /** Liest einen laufend veränderten Wert zwanzigmal pro Sekunde. */
