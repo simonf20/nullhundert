@@ -13,6 +13,7 @@
 - Tempolinie ist voll, wenn das Ziel erreicht ist. Neu ist der wachsende Rand, der Herzschlag entfällt
 - Höchstwerte und Bestwerte stehen in einzelnen Kacheln, der Tacho sitzt tiefer
 - Ein neuer Bestwert leuchtet golden
+- „Bisherige Bestzeit“ statt „Zu schlagen“ in der Hauptkarte
 
 ### iPhone 1.9.0
 
@@ -25,6 +26,7 @@
 - Tempolinie ist voll, wenn das Ziel erreicht ist. Neu ist der wachsende Rand, der Herzschlag entfällt
 - Höchstwerte und Bestwerte stehen in einzelnen Kacheln, der Tacho sitzt tiefer
 - Ein neuer Bestwert leuchtet golden
+- „Bisherige Bestzeit“ statt „Zu schlagen“ in der Hauptkarte
 
 ## 1.8
 

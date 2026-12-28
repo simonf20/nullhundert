@@ -232,17 +232,18 @@ private fun MainCard(state: UiState) {
     }
     val main = state.main
     val target = Runs.bestRun(main, Runs.counted(state.own))?.text(main)
+    val known = stringResource(if (main.brakes) R.string.best_braking else R.string.best_time)
     val title = state.phase.title(context)
     val detail = state.phase.detail(context)
     val plain = "${main.label} ${Units.name}"
     if (running) {
-        StateCard(CardState.RUNNING, state, title, "", "", target?.let { stringResource(R.string.beat, it) } ?: plain, detail)
+        StateCard(CardState.RUNNING, state, title, "", "", target?.let { "$known: $it" } ?: plain, detail)
         return
     }
     val card = if (state.phase == Phase.OFF) CardState.OFF else if (state.phase.canGo) CardState.READY else CardState.WAIT
     StateCard(
         card, state, title, target?.substringBefore(' ') ?: "–", if (main.brakes) "m" else "s",
-        if (target != null) stringResource(R.string.beat_split, main.label) else plain, detail
+        if (target != null) "$known, ${main.label}" else plain, detail
     )
 }
 
