@@ -116,9 +116,16 @@ try:
     tap('Analyse',last=True); pic('13'); tap('Live',last=True); time.sleep(1); pic('14')
     tap('L\u00e4ufe',last=True); time.sleep(1); hoch()
     n=[x for x in nodes() if '\u2013' in x[0] and 'km/h' in x[0] and x[2][1]>900]; b=n[0][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(2)
+    pic('15'); S('input swipe 900 700 150 700 250'); time.sleep(1); pic('15b'); S('input swipe 900 700 150 700 250'); time.sleep(1); pic('15c')
     for k in range(9):
-        if [x for x in nodes() if x[0]=='Wertung' and x[2][1]<1500]: break
-        S('input swipe 200 1100 200 500 500'); time.sleep(.8)
+        n=[x for x in nodes() if x[0].startswith('Zeiten in 10er')]
+        if n and n[0][2][1]<900: break
+        S('input swipe 200 1500 200 1000 500'); time.sleep(.8)
+    pic('16')
+    if n: y=n[0][2][1]+350; S(f'input swipe 900 {y} 150 {y} 250'); time.sleep(1); pic('17')
+    for k in range(9):
+        if [x for x in nodes() if x[0]=='Wertung' and x[2][1]<1000]: break
+        S('input swipe 200 1500 200 1000 500'); time.sleep(.8)
     pic('18'); tap('Zur\u00fcck',desc=True,scroll=0)
     zahnrad(); [S('input swipe 540 1900 540 300 200') for _ in range(5)]; time.sleep(1); pic('19'); tap('Neu in dieser',scroll=1); pic('20'); back(); back()
     names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
