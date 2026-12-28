@@ -1,0 +1,17 @@
+name: Fahrzeugdaten
+
+on:
+  push:
+    branches: [fahrzeugdaten]
+    paths: ['daten/**', '.github/workflows/fahrzeugdaten.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -u daten/probe.py
