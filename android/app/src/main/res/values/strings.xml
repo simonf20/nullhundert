@@ -551,6 +551,7 @@
         <item>Run details show the corrected time, converted to 0 % gradient</item>
         <item>Change the goal in Android Auto with next and previous</item>
         <item>Quick guide and news in the settings</item>
+        <item>Dark design with a gray background and black tiles</item>
     </string-array>
     <string-array name="news_1_12">
         <item>“Analysis” page: power curve, shift points, boost, condition and comparison with an OBD adapter</item>

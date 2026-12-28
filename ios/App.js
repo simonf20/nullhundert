@@ -18,7 +18,7 @@ import { DeviceSearch } from './geraeteseiten';
 import { pickFile, removeRaw, saveRaw, shareDrive, shareRun } from './export';
 import { DriveRecorder, dropPoints, loadPoints, savePoints } from './fahrt';
 import {
-  MAX_ACCURACY, bestRun, clock, comparison, counted, date, gap, headline, headlineText, headlineUnit, headlineValue, inRuns, isBest, parseSplit, peaks, sortSplits, spoken, summary, thin, timingFor,
+  MAX_ACCURACY, bestRun, clock, comparison, counted, date, headline, headlineText, headlineUnit, headlineValue, inRuns, parseSplit, peaks, sortSplits, spoken, summary, thin, timingFor,
 } from './laeufe';
 import { DEMOS, startDemo } from './demo';
 import { Remote, STAY, hasPartner } from './fern';
@@ -59,15 +59,6 @@ const SHOW_RESULT = 10000; // So lange steht ein fertiger Lauf mindestens groß 
 const WEATHER_PAUSE = 5 * 60000; // Abstand zwischen zwei Versuchen
 const WEATHER_DAYS = 3 * 86400000;
 const LOAD_FRESH = 3 * 3600000; // so lange gilt die letzte Beladung für neue Läufe
-
-/** Farben der Live-Kachel im Auto, wie die Hauptkarte am Handy. */
-const CAR_LOOKS = {
-  wait: { back: '#1C1C1E', ink: '#FFFFFF', soft: '#A5A5AD', line: '#FF9F0A' },
-  ready: { back: '#1B7A35', ink: '#FFFFFF', soft: '#E3F3E7', line: '#FFFFFF' },
-  running: { back: '#FF9F0A', ink: '#1A0F00', soft: '#3A2400', line: '#1A0F00' },
-  done: { back: '#0060DF', ink: '#FFFFFF', soft: '#DDE9FB', line: '#FFFFFF' },
-  best: { back: '#E8BC3C', ink: '#2A1D00', soft: '#4A3600', line: '#2A1D00' },
-};
 
 const PHASES = {
   OFF: ['Messung ist aus', 'Handy fest einlegen, dann starten'],
@@ -485,7 +476,10 @@ function Main() {
     return publish(t('Nullhundert auf dem iPhone öffnen'));
   };
   const publish = (hint) => remote.current?.publish(mainCard({ texts, off, running, finished, runs: runsOf(runs, settings), cfg: settings }), {
-    on: !off, until: inFront || ready ? Date.now() + STAY : 0, goals: splits.map((x) => `${x.label} ${unitName()}`), goal: splits.findIndex((x) => x.key === main.key), hint,
+    on: !off, until: inFront ? Date.now() + STAY : ready ? leftAt.current + STAY : 0, hint,
+    goals: splits.map((x) => `${x.label} ${unitName()}`), goal: splits.findIndex((x) => x.key === main.key),
+    // Was das Widget zeigt, wenn die Messung aus ist, je Ziel
+    idle: splits.map((x) => mainCard({ texts: { ...texts, title: t('Messung ist aus') }, off: true, runs: runsOf(runs, settings), cfg: { ...settings, main: x } })).map(({ value, unit, label }) => ({ value: value || '–', unit, label })),
   });
   useEffect(() => {
     remote.current = new Remote((command, index) => control.current(command, index));
@@ -509,19 +503,17 @@ function Main() {
   useEffect(() => {
     if (!carplay) return;
     try {
-      if (off && ready) return carplay.show({ ...CAR_LOOKS.wait, curve: [], fresh: false, goal: 0, active: true, label: main.label, title: t('Startklar'), detail: t('Starten über Widget oder Uhr'), short: t('Startklar') });
+      if (off && ready) return carplay.show({ curve: [], fresh: false, goal: 0, active: true, label: main.label, title: t('Startklar'), detail: t('Starten über Widget oder Uhr'), short: t('Startklar') });
       if (off) return carplay.hide();
       const split = result ? headline(result, settings) : main;
       const { label } = split;
       // Grau der bisher beste Lauf, orange der laufende oder gerade beendete
       const reference = bestRun(main, counted(runsOf(runs, settings)), settings);
       const curve = thin(result?.curve ?? (running ? course.current : reference?.curve ?? []));
-      const look = { curve, fresh: !!result || running, goal: split.brakes ? split.from : split.to, active: texts.canGo, ...CAR_LOOKS[running ? 'running' : texts.canGo ? 'ready' : 'wait'] };
+      const look = { curve, fresh: !!result || running, goal: split.brakes ? split.from : split.to, active: texts.canGo };
       if (result) {
-        const record = isBest(result, runsOf(runs, settings), settings) && gap(result, runsOf(runs, settings), settings) !== null;
         carplay.show({
           ...look,
-          ...CAR_LOOKS[record ? 'best' : 'done'],
           label,
           title: `${headlineValue(result, settings)} ${headlineUnit(result, settings)}`,
           detail: `${label} · ${comparison(result, runs, settings)

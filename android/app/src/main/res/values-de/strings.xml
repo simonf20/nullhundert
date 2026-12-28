@@ -549,6 +549,7 @@
         <item>Laufdetails zeigen die korrigierte Zeit, umgerechnet auf 0 % Steigung</item>
         <item>Ziel in Android Auto wechseln, mit Vor und Zurück</item>
         <item>Kurzanleitung und Neuerungen in den Einstellungen</item>
+        <item>Dunkles Design mit grauem Hintergrund und schwarzen Kacheln</item>
     </string-array>
     <string-array name="news_1_12">
         <item>Seite „Analyse“: Leistungskurve, Schaltpunkte, Ladedruck, Zustand und Vergleich mit OBD-Adapter</item>

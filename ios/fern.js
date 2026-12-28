@@ -28,22 +28,42 @@ export class Remote {
   }
 
   close() {
+    clearTimeout(this.check);
     this.subs.forEach((s) => s.remove());
   }
 
+  /** Sucht einen neuen Tipp im Speicher des Widgets. Liefert true, wenn einer da war. */
   async look() {
     const entries = await widget.getTimeline().catch(() => []);
     const wish = entries.map((e) => e.props).filter((p) => p?.wish && p.at > this.seen).sort((a, b) => b.at - a.at)[0];
-    if (!wish) return;
-    this.seen = Date.now();
-    this.onCommand(wish.wish, wish.goal);
+    if (!wish) return false;
+    this.seen = wish.at;
+    this.told2 = ''; // Das Widget zeigt schon den gewünschten Zustand. Kommt es anders, muss es das erfahren.
+    // Auch ein Zielwechsel kurz vor dem Start zählt
+    if (wish.goal !== this.goal) this.onCommand('goal', wish.goal);
+    if (wish.wish !== 'goal') this.onCommand(wish.wish);
+    clearTimeout(this.check);
+    this.check = setTimeout(() => this.write(), 1500);
+    return true;
+  }
+
+  /** Schreibt den letzten Stand ins Widget, außer es wartet dort noch ein Tipp. */
+  async write() {
+    if (!this.next || this.next.key === this.told2 || (await this.look())) return;
+    const { key, entries } = this.next;
+    this.told2 = key;
+    try {
+      widget.updateTimeline(entries);
+    } catch (e) {
+      console.warn('Widget nicht aktualisiert', e);
+    }
   }
 
   /**
    * card = { state, title, value, unit, label } wie die Hauptkarte, on = Messung an, until = bis wann die App wach bleibt (ms).
-   * goals sind die Namen aller Abschnitte, goal der gewählte. hint steht auf der Uhr statt eines Fehlers.
+   * goals sind die Namen aller Abschnitte, goal der gewählte, idle je Abschnitt { value, unit, label } ohne Messung. hint steht auf der Uhr statt eines Fehlers.
    */
-  publish(card, { on, until, goals, goal, hint }) {
+  publish(card, { on, until, goals, goal, idle, hint }) {
     const button = t(on ? 'Beenden' : 'Starten');
     const { state: mode, title, label } = card;
     const [value, unit] = [card.value ?? '', card.unit ?? ''];
@@ -53,24 +73,21 @@ export class Remote {
       if (key !== this.told || hint) watch.state({ ...next, stamp: Date.now() });
       this.told = key;
     }
+    this.goal = goal;
     if (!widget || mode === 'running') return;
     // iOS begrenzt, wie oft sich ein Widget ändern darf. Zwischenstände wie „Anhalten“ zeigt die Live-Kachel.
     const shown = mode === 'best' || mode === 'done' ? mode : on ? 'running' : 'off';
     const props = {
-      mode: shown, on, value: value || '–', unit, label, button, wait: '…', goals, goal, change: t('Ziel wechseln'), asleep: until <= Date.now(), hint: t('Nullhundert auf dem iPhone öffnen'),
+      mode: shown, on, value: value || '–', unit, label, goal, idle, start: t('Starten'), stop: t('Beenden'), titleOn: t('Messung ist an'), titleOff: t('Messung ist aus'),
+      change: t('Ziel wechseln'), asleep: until <= Date.now(), hint: t('Nullhundert auf dem iPhone öffnen'),
       title: shown === mode || !on ? title : t('Messung ist an'),
     };
     // Bis wann die App wach bleibt, darf sich um ein paar Minuten verschieben, ohne das Widget neu zu zeichnen
     const key = JSON.stringify([props, on ? 0 : Math.round(until / 300000)]);
-    if (key === this.told2) return;
-    this.told2 = key;
     const entries = [{ date: new Date(), props }];
     if (!props.asleep) entries.push({ date: new Date(on ? Date.now() + STAY * 8 : until), props: { ...props, on: false, mode: 'off', asleep: true } });
-    try {
-      widget.updateTimeline(entries);
-    } catch (e) {
-      console.warn('Widget nicht aktualisiert', e);
-    }
+    this.next = { key, entries };
+    this.write();
   }
 
   live(values) {
