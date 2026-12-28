@@ -1,17 +1,18 @@
-// Inhalte der drei Seiten und der beiden Blätter. Titel und Leisten liefert rahmen.ios.js.
+// Inhalte der Seiten und der beiden Blätter. Titel und Leisten liefert rahmen.ios.js.
 import {
   Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View,
 } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Curve, GlassButton, Icon, LinkRow, LiveView, RunningCard, StateCard, SwipeRow, tabular, useTheme } from './anzeige';
+import { UNITS, fromUnit, toUnit, unitName } from './einheit';
 import {
-  bestValues, byDay, clock, comparison, gap, headline, headlineUnit, headlineValue, isBest, sec, timings,
+  bestValues, byDay, clock, comparison, gap, headline, headlineUnit, headlineValue, isBest, sec, timings, usesRollout,
 } from './laeufe';
 import { makeSplit } from './messung';
 import { LANGUAGES, decimal, t as text } from './sprache';
 
-const MIN_SPAN = 10;
-const MAX_SPEED = 350;
+const MIN_SPAN = 10; // in der gewählten Einheit
+const MAX_SPEED = 350; // km/h
 const IDLE_CHOICES = [2, 5, 10, 20, 30, 0]; // Minuten, 0 = nie
 
 /** Die ScrollView muss ganz außen stehen, damit iOS die Ränder für Titel und Reiter selbst setzt. */
@@ -150,7 +151,7 @@ export function RunDetails({ run, runs, cfg, onDelete }) {
   return (
     <Page>
       <View style={s.card}>
-        <Text style={s.strong}>{headline(run, cfg).label} km/h</Text>
+        <Text style={s.strong}>{headline(run, cfg).label} {unitName()}</Text>
         <Big value={headlineValue(run, cfg)} unit={headlineUnit(run, cfg)} />
         <Comparison run={run} runs={runs} cfg={cfg} />
         <Curve run={run} runs={runs} cfg={cfg} height={200} />
@@ -158,7 +159,7 @@ export function RunDetails({ run, runs, cfg, onDelete }) {
       <View style={s.list}>
         {timings(run, cfg).map(([x, t], i) => (
           <View key={x.key} style={[s.row, i > 0 && s.divider]}>
-            <Text style={[s.text, { flex: 1 }]}>{x.label} km/h</Text>
+            <Text style={[s.text, { flex: 1 }]}>{x.label} {unitName()}</Text>
             <Text style={s.number}>{x.brakes ? `${splitText(x, t)}  ` : ''}{sec(t.seconds)} s</Text>
             <Text style={[s.soft, tabular, { minWidth: 46, textAlign: 'right' }]}>
               {t.sigma === undefined ? '' : `±${sec(t.sigma * 2)}`}
@@ -166,8 +167,32 @@ export function RunDetails({ run, runs, cfg, onDelete }) {
           </View>
         ))}
       </View>
+      {timings(run, cfg).some(([x]) => usesRollout(x, cfg)) && (
+        <Text style={[s.soft, styles.hint]}>{text('Zeiten ab 0 mit 1-ft-Rollout')}</Text>
+      )}
       <View style={s.list}><LinkRow first danger label={text('Diesen Lauf löschen')} onPress={() => onDelete(run)} /></View>
     </Page>
+  );
+}
+
+/** Auswahl als Reihe von Knöpfen. choices = [[Wert, Text, Text für VoiceOver]] */
+function Chips({ choices, value, onChange }) {
+  const { C, s } = useTheme();
+  return (
+    <View style={[s.card, styles.chips]}>
+      {choices.map(([key, label, spoken]) => {
+        const on = key === value;
+        return (
+          <Pressable
+            key={key} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={spoken ?? label}
+            onPress={() => onChange(key)} style={[styles.chip, { backgroundColor: on ? C.button : C.ground }]}>
+            <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: on ? '#FFFFFF' : C.ink, fontSize: 16, fontWeight: '600' }}>
+              {label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }
 
@@ -181,11 +206,13 @@ function SwitchRow({ label, value, onChange, first }) {
   );
 }
 
+const maxSpeed = () => Math.floor(toUnit(MAX_SPEED));
+
 /** Prüft die Eingabe für einen eigenen Abschnitt, null heißt ungültig. */
 export function readSplit({ from, to }) {
   const a = /^\d+$/.test(from) ? Number(from) : NaN;
   const b = /^\d+$/.test(to) ? Number(to) : NaN;
-  return Math.max(a, b) <= MAX_SPEED && Math.abs(a - b) >= MIN_SPAN ? makeSplit(a, b) : null;
+  return Math.max(a, b) <= maxSpeed() && Math.abs(a - b) >= MIN_SPAN ? makeSplit(fromUnit(a), fromUnit(b)) : null;
 }
 
 /** Blatt für einen eigenen Abschnitt. draft = { from, to, error } */
@@ -195,10 +222,10 @@ export function NewSplit({ draft, onChange }) {
     <View style={[s.row, { minHeight: 56 }, !first && s.divider]}>
       <Text style={[s.text, { flex: 1 }]}>{label}</Text>
       <TextInput
-        accessibilityLabel={text('{x} in km/h', { x: label })} value={draft[key]} autoFocus={first} keyboardType="number-pad" maxLength={3}
+        accessibilityLabel={text('{x} in {u}', { x: label })} value={draft[key]} autoFocus={first} keyboardType="number-pad" maxLength={3}
         onChangeText={(value) => onChange({ ...draft, [key]: value, error: false })}
         placeholder={first ? '0' : '100'} placeholderTextColor={C.soft} style={[styles.input, { color: C.ink }]} />
-      <Text style={s.soft}>km/h</Text>
+      <Text style={s.soft}>{unitName()}</Text>
     </View>
   );
   return (
@@ -209,7 +236,7 @@ export function NewSplit({ draft, onChange }) {
       </View>
       {draft.error && (
         <Text accessibilityLiveRegion="assertive" style={[s.soft, styles.hint, { color: C.bad }]}>
-          {text('Start und Ziel müssen mindestens {x} km/h auseinanderliegen und dürfen höchstens {y} km/h betragen.', { x: MIN_SPAN, y: MAX_SPEED })}
+          {text('Start und Ziel müssen mindestens {x} {u} auseinanderliegen und dürfen höchstens {y} {u} betragen.', { x: MIN_SPAN, y: maxSpeed() })}
         </Text>
       )}
       <Text style={[s.soft, styles.hint]}>{text('Ist das Ziel kleiner als der Start, misst die App den Bremsweg.')}</Text>
@@ -239,7 +266,7 @@ export function SettingsPage({ cfg, onChange, off, onDemo, onNew }) {
                 <Pressable
                   {...actions} accessibilityRole="radio" accessibilityState={{ selected: isMain }} onPress={press(() => onChange({ main: x }))}
                   style={[s.row, i > 0 && s.divider]}>
-                  <Text style={[s.text, { flex: 1 }, isMain && { fontWeight: '600' }]}>{x.label} km/h</Text>
+                  <Text style={[s.text, { flex: 1 }, isMain && { fontWeight: '600' }]}>{x.label} {unitName()}</Text>
                   {isMain && <Text style={{ color: C.blue, fontSize: 15, fontWeight: '600' }}>{text('Hauptwert')}</Text>}
                 </Pressable>
               )}
@@ -250,6 +277,15 @@ export function SettingsPage({ cfg, onChange, off, onDemo, onNew }) {
       </View>
       <Text style={[s.soft, styles.hint]}>{text('Tippe auf einen Abschnitt, um ihn zum Hauptwert zu machen. Er steht groß im Display und wird angesagt. Zum Löschen nach links wischen.')}</Text>
 
+      <Text accessibilityRole="header" style={s.heading}>{text('Einheit')}</Text>
+      <Chips choices={UNITS} value={cfg.unit} onChange={(unit) => onChange({ unit })} />
+      <Text style={[s.soft, styles.hint]}>{text('Gilt für alle Anzeigen, CarPlay und die Ansage. Deine Läufe bleiben gleich.')}</Text>
+
+      <View style={[s.list, { marginTop: 10 }]}>
+        <SwitchRow first label={text('1-ft-Rollout')} value={cfg.rollout} onChange={(rollout) => onChange({ rollout })} />
+      </View>
+      <Text style={[s.soft, styles.hint]}>{text('Zeiten ab 0 beginnen erst nach dem ersten Fuß Weg (30 cm), wie auf dem Dragstrip üblich. Gilt auch für gespeicherte Läufe.')}</Text>
+
       <Text accessibilityRole="header" style={s.heading}>{text('Im Auto')}</Text>
       <View style={s.list}>
         <SwitchRow first label={text('Zeiten ansagen')} value={cfg.voice} onChange={(voice) => onChange({ voice })} />
@@ -257,36 +293,15 @@ export function SettingsPage({ cfg, onChange, off, onDemo, onNew }) {
       </View>
 
       <Text accessibilityRole="header" style={s.heading}>{text('Im Stand beenden nach Minuten')}</Text>
-      <View style={[s.card, styles.chips]}>
-        {IDLE_CHOICES.map((m) => {
-          const on = m === cfg.idleMinutes;
-          return (
-            <Pressable
-              key={m} accessibilityRole="radio" accessibilityState={{ selected: on }}
-              accessibilityLabel={m ? text('{x} Minuten', { x: m }) : text('Nie')} onPress={() => onChange({ idleMinutes: m })}
-              style={[styles.chip, { backgroundColor: on ? C.button : C.ground }]}>
-              <Text style={{ color: on ? '#FFFFFF' : C.ink, fontSize: 16, fontWeight: '600' }}>{m || text('Nie')}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      <Chips
+        value={cfg.idleMinutes} onChange={(idleMinutes) => onChange({ idleMinutes })}
+        choices={IDLE_CHOICES.map((m) => (m ? [m, `${m}`, text('{x} Minuten', { x: m })] : [m, text('Nie')]))} />
       <Text style={[s.soft, styles.hint]}>{text('Die Messung läuft auch bei gesperrtem iPhone weiter. Das automatische Ende schont den Akku.')}</Text>
 
       <Text accessibilityRole="header" style={s.heading}>{text('Sprache')}</Text>
-      <View style={[s.card, styles.chips]}>
-        {LANGUAGES.map(([key, name]) => {
-          const on = key === cfg.language;
-          return (
-            <Pressable
-              key={key} accessibilityRole="radio" accessibilityState={{ selected: on }} onPress={() => onChange({ language: key })}
-              style={[styles.chip, { backgroundColor: on ? C.button : C.ground }]}>
-              <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: on ? '#FFFFFF' : C.ink, fontSize: 15, fontWeight: '600' }}>
-                {key === 'auto' ? text(name) : name}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      <Chips
+        value={cfg.language} onChange={(language) => onChange({ language })}
+        choices={LANGUAGES.map(([key, name]) => [key, key === 'auto' ? text(name) : name])} />
       <Text style={[s.soft, styles.hint]}>{text('Automatisch richtet sich nach der Sprache deines iPhones.')}</Text>
 
       {off && <View style={[s.list, { marginTop: 10 }]}><LinkRow first label={text('Demo im Stand abspielen')} onPress={onDemo} /></View>}

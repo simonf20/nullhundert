@@ -38,18 +38,22 @@ export const cleanUp = () => enqueue(stopGps).catch(() => {});
 const sigmaFrom = (accuracy) =>
   (accuracy == null || accuracy < 0 || accuracy > 35 ? 3 : accuracy > 12 ? 0.8 : 0.4);
 
-/** target bekommt onImu(sample) und onFix(fix), isRunning() meldet, ob gerade ein Lauf gemessen wird. */
-export function startSensors(target, onError) {
+/**
+ * target bekommt onImu(sample) und onFix(fix), isRunning() meldet, ob gerade ein Lauf gemessen wird.
+ * Mit background = false endet das GPS, sobald die App nicht mehr zu sehen ist.
+ */
+export function startSensors(target, onError, background = true) {
   let closed = false;
   // Der Sensor zählt ab dem Einschalten, das GPS nach Uhrzeit. Der kleinste Abstand passt am besten.
   let offset = null;
-  onLocation = ({ coords, timestamp }) => {
+  const receive = ({ coords, timestamp }) => {
     if (closed || offset === null) return;
     const valid = coords.speed != null && coords.speed >= 0;
     if (!valid && target.isRunning()) return;
     const speed = valid ? coords.speed : 0;
     target.onFix({ t: timestamp / 1000 - offset, speed, sigma: sigmaFrom(coords.accuracy) });
   };
+  if (background) onLocation = receive;
   Accelerometer.setUpdateInterval(10);
   const imu = Accelerometer.addListener((a) => {
     const diff = Date.now() / 1000 - a.timestamp;
@@ -57,14 +61,24 @@ export function startSensors(target, onError) {
     // iOS zählt umgekehrt zu Android. Mit dem Minus passen Rohdaten und Richtungen beider Apps zusammen.
     target.onImu({ t: a.timestamp, x: -a.x * G, y: -a.y * G, z: -a.z * G });
   });
+  const failed = (e) => {
+    if (!closed) onError(e);
+  };
+  if (!background) {
+    const watch = Location.watchPositionAsync({ accuracy: Location.Accuracy.BestForNavigation }, receive);
+    watch.catch(failed);
+    return () => {
+      closed = true;
+      imu.remove();
+      watch.then((w) => w.remove()).catch(() => {});
+    };
+  }
   enqueue(() => (closed ? undefined : Location.startLocationUpdatesAsync(TASK, {
     accuracy: Location.Accuracy.BestForNavigation,
     activityType: Location.ActivityType.AutomotiveNavigation,
     pausesUpdatesAutomatically: false,
     showsBackgroundLocationIndicator: true,
-  }))).catch((e) => {
-    if (!closed) onError(e);
-  });
+  }))).catch(failed);
   return () => {
     closed = true;
     onLocation = null;

@@ -1,5 +1,14 @@
 # Änderungen
 
+## 1.6
+
+### iPhone 1.6.0
+
+- Neue Seite „Tempo“, die nur die Geschwindigkeit zeigt, auch ohne laufende Messung
+- Einheit wählbar: km/h oder mph, auch für CarPlay und Ansage
+- 1-ft-Rollout für Zeiten ab 0, auch für gespeicherte Läufe
+- Die Seite „Messen“ hat jetzt eine Stoppuhr als Symbol
+
 ## 1.5
 
 ### iPhone 1.5.2

@@ -2,9 +2,10 @@
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { useEffect, useRef, useState } from 'react';
 import {
-  Animated, AppState, PanResponder, Pressable, StyleSheet, Text, View, useColorScheme,
+  Animated, AppState, PanResponder, Pressable, StyleSheet, Text, View, useColorScheme, useWindowDimensions,
 } from 'react-native';
 import Svg, { Circle, Line, Path, Polyline, Text as SvgText } from 'react-native-svg';
+import { fromUnit, shown, toUnit, unitName } from './einheit';
 import { curveMarks, sec } from './laeufe';
 import { t } from './sprache';
 
@@ -36,7 +37,8 @@ const THEMES = { light: { C: LIGHT, s: makeStyles(LIGHT) }, dark: { C: DARK, s: 
 export const useTheme = () => THEMES[useColorScheme() === 'dark' ? 'dark' : 'light'];
 
 const ICONS = {
-  measure: 'M5 20a10 10 0 1 1 16 0M13 14l4-5',
+  measure: 'M4.5 15a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0-17 0M13 15v-4.5M10.5 3h5M13 3v3.5',
+  speed: 'M5 20a10 10 0 1 1 16 0M13 14l4-5',
   runs: 'M9 7h12M9 13h12M9 19h12M4.5 7h.01M4.5 13h.01M4.5 19h.01',
   settings: 'M4 8h9M19 8h3M4 18h3M13 18h9M13.4 8a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0-5.2 0M7.4 18a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0-5.2 0',
   next: 'M10 7l6 6-6 6',
@@ -140,7 +142,10 @@ export function Curve({ run, runs, cfg, height = 160 }) {
   const bottom = height - 8;
   const y = (v) => bottom - ((bottom - 8) * v) / max;
   const x = (i) => left + ((width - left - 6) * i) / Math.max(1, curve.length - 1);
-  const marks = (max > 160 ? [0, 100, 200, 300] : [0, 50, 100, 150]).filter((m) => m <= max);
+  // Runde Werte in der gewählten Einheit
+  const top = toUnit(max);
+  const step = top > 160 ? 100 : top > 100 ? 50 : 30;
+  const marks = [0, 1, 2, 3, 4].map((i) => i * step).filter((m) => m <= top);
   const { dots, ghost, shift } = run ? curveMarks(run, runs, cfg) : { dots: [], ghost: [], shift: 0 };
   const line = (points, color, w, dash) => (
     <Polyline
@@ -152,14 +157,14 @@ export function Curve({ run, runs, cfg, height = 160 }) {
   return (
     <View
       accessible onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height, marginTop: 10 }}
-      accessibilityLabel={run ? t('Geschwindigkeitsverlauf, Spitze {x} km/h', { x: Math.floor(Math.max(...curve)) }) : t('Noch kein Verlauf')}>
+      accessibilityLabel={run ? t('Geschwindigkeitsverlauf, Spitze {x} {u}', { x: Math.floor(toUnit(Math.max(...curve))) }) : t('Noch kein Verlauf')}>
       {width > 0 && (
         <Svg width={width} height={height}>
           {marks.map((m) => (
-            <Line key={`l${m}`} x1={left} x2={width} y1={y(m)} y2={y(m)} stroke={C.line} strokeWidth={1} />
+            <Line key={`l${m}`} x1={left} x2={width} y1={y(fromUnit(m))} y2={y(fromUnit(m))} stroke={C.line} strokeWidth={1} />
           ))}
           {marks.map((m) => (
-            <SvgText key={`t${m}`} x={0} y={y(m) + 4.5} fill={C.soft} fontSize={13}>{m}</SvgText>
+            <SvgText key={`t${m}`} x={0} y={y(fromUnit(m)) + 4.5} fill={C.soft} fontSize={13}>{m}</SvgText>
           ))}
           {ghostPoints.length > 1 && line(ghostPoints.join(' '), C.ghost, 2, '4 5')}
           {curve.length > 1 && line(curve.map((v, i) => `${x(i)},${y(v)}`).join(' '), C.blue, 4)}
@@ -224,7 +229,26 @@ export function StateCard({ state, title, detail, value, unit }) {
 /** Dieselbe Karte während des Laufs, mit dem aktuellen Tempo. */
 export function RunningCard({ tracker, ...rest }) {
   const live = useLive(tracker);
-  return <StateCard state="running" value={`${Math.round(live.kmh)}`} unit="km/h" {...rest} />;
+  return <StateCard state="running" value={`${shown(live.kmh)}`} unit={unitName()} {...rest} />;
+}
+
+/** Nur das Tempo, so groß wie möglich. */
+export function SpeedView({ tracker }) {
+  const { C } = useTheme();
+  const { width } = useWindowDimensions();
+  const live = useLive(tracker);
+  return (
+    <View
+      accessible accessibilityLabel={live.gps ? t('Tempo {x} {u}', { x: shown(live.kmh) }) : t('Warte auf GPS')}
+      style={styles.speed}>
+      <Text
+        style={[styles.speedNumber, { color: C.ink, fontSize: width * 0.5, lineHeight: width * 0.56 }]} numberOfLines={1}
+        adjustsFontSizeToFit allowFontScaling={false}>
+        {live.gps ? shown(live.kmh) : '–'}
+      </Text>
+      <Text style={{ color: C.soft, fontSize: 32, fontWeight: '600' }}>{live.gps ? unitName() : t('Warte auf GPS')}</Text>
+    </View>
+  );
 }
 
 /** Tempo und G-Kreis. Oben ist Gas, unten Bremse. Während des Laufs steht das Tempo schon in der Hauptkarte. */
@@ -244,14 +268,14 @@ export function LiveView({ tracker, running }) {
   );
   return (
     <View style={[s.card, { gap: 12 }]}>
-      <View style={{ flexDirection: 'row', alignItems: 'center' }} accessible accessibilityLabel={t('Tempo {x} km/h', { x: Math.round(live.kmh) })}>
+      <View style={{ flexDirection: 'row', alignItems: 'center' }} accessible accessibilityLabel={t('Tempo {x} {u}', { x: shown(live.kmh) })}>
         <View style={{ flex: 1 }}>
           <Text
             style={{ color: C.ink, fontSize: 72, fontWeight: '700', letterSpacing: -2, ...tabular }} numberOfLines={1}
             adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>
-            {!running ? Math.round(live.kmh) : live.aligned ? gText(total) : '–'}
+            {!running ? shown(live.kmh) : live.aligned ? gText(total) : '–'}
           </Text>
-          <Text style={s.soft}>{running ? 'g' : `km/h${live.aligned ? `   ${gText(total)} g` : ''}`}</Text>
+          <Text style={s.soft}>{running ? 'g' : `${unitName()}${live.aligned ? `   ${gText(total)} g` : ''}`}</Text>
         </View>
         <Svg width={128} height={128}>
           {[60, 60 / RANGE, 30 / RANGE].map((r) => (
@@ -285,6 +309,8 @@ const styles = StyleSheet.create({
   state: { borderRadius: 28, padding: 20, minHeight: 190, overflow: 'hidden' },
   stateCurve: { position: 'absolute', right: -6, bottom: 0 },
   stateNumber: { fontSize: 88, fontWeight: '700', letterSpacing: -3.5, flexShrink: 1, ...tabular },
+  speed: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, paddingBottom: 40 },
+  speedNumber: { fontWeight: '700', letterSpacing: -6, textAlign: 'center', ...tabular },
   glass: { borderRadius: 27 },
   flat: { shadowColor: '#000000', shadowOpacity: 0.25, shadowRadius: 12, shadowOffset: { width: 0, height: 3 } },
   glassInner: { minHeight: 54, alignItems: 'center', justifyContent: 'center' },

@@ -1,9 +1,13 @@
 // Texte auf Deutsch und Englisch. Im Code steht der deutsche Text, t() liefert ihn in der gewählten Sprache.
+// {u} wird immer durch die Einheit ersetzt.
+import { unitName } from './einheit';
+
 export const LANGUAGES = [['auto', 'Automatisch'], ['de', 'Deutsch'], ['en', 'English']];
 
 const EN = {
   // Seiten und Knöpfe
   Messen: 'Measure',
+  Tempo: 'Speed',
   'Läufe': 'Runs',
   Einstellungen: 'Settings',
   'Messung starten': 'Start measuring',
@@ -28,8 +32,8 @@ const EN = {
   'Losfahren startet die Messung': 'Drive off to start the run',
   'Messung läuft': 'Measuring',
   'Endet, sobald du vom Gas gehst': 'Ends when you lift off the throttle',
-  'Schneller als {x} km/h fahren, dann bremsen': 'Go faster than {x} km/h, then brake',
-  'Etwas unter {x} km/h beginnen, dann Gas geben': 'Start just below {x} km/h, then accelerate',
+  'Schneller als {x} {u} fahren, dann bremsen': 'Go faster than {x} {u}, then brake',
+  'Etwas unter {x} {u} beginnen, dann Gas geben': 'Start just below {x} {u}, then accelerate',
 
   // Messen
   Hauptwert: 'Main range',
@@ -38,9 +42,9 @@ const EN = {
   'Letzter Lauf': 'Last run',
   'Letzter Lauf, Einzelheiten öffnen': 'Last run, open details',
   'Nach dem ersten Lauf steht hier deine Zeit mit der Kurve.': 'Your time and curve appear here after the first run.',
-  'Geschwindigkeitsverlauf, Spitze {x} km/h': 'Speed curve, peak {x} km/h',
+  'Geschwindigkeitsverlauf, Spitze {x} {u}': 'Speed curve, peak {x} {u}',
   'Noch kein Verlauf': 'No curve yet',
-  'Tempo {x} km/h': 'Speed {x} km/h',
+  'Tempo {x} {u}': 'Speed {x} {u}',
   'Max. Gas': 'Max. accel.',
   'Max. Bremse': 'Max. brake',
   'Max. Kurve': 'Max. corner',
@@ -69,9 +73,9 @@ const EN = {
     'Tap a range to make it the main one. It is shown large and read aloud. Swipe left to delete.',
   Start: 'Start',
   Ziel: 'Target',
-  '{x} in km/h': '{x} in km/h',
-  'Start und Ziel müssen mindestens {x} km/h auseinanderliegen und dürfen höchstens {y} km/h betragen.':
-    'Start and target must be at least {x} km/h apart and no higher than {y} km/h.',
+  '{x} in {u}': '{x} in {u}',
+  'Start und Ziel müssen mindestens {x} {u} auseinanderliegen und dürfen höchstens {y} {u} betragen.':
+    'Start and target must be at least {x} {u} apart and no higher than {y} {u}.',
   'Ist das Ziel kleiner als der Start, misst die App den Bremsweg.':
     'If the target is lower than the start, the app measures the braking distance.',
   'Im Auto': 'In the car',
@@ -82,6 +86,13 @@ const EN = {
   Nie: 'Never',
   'Die Messung läuft auch bei gesperrtem iPhone weiter. Das automatische Ende schont den Akku.':
     'Measuring continues while your iPhone is locked. Stopping automatically saves battery.',
+  Einheit: 'Unit',
+  'Gilt für alle Anzeigen, CarPlay und die Ansage. Deine Läufe bleiben gleich.':
+    'Applies to every display, CarPlay and spoken times. Your runs stay the same.',
+  '1-ft-Rollout': '1 ft rollout',
+  'Zeiten ab 0 beginnen erst nach dem ersten Fuß Weg (30 cm), wie auf dem Dragstrip üblich. Gilt auch für gespeicherte Läufe.':
+    'Times from 0 start after the first foot of travel (30 cm), as on a drag strip. Also applies to saved runs.',
+  'Zeiten ab 0 mit 1-ft-Rollout': 'Times from 0 with 1 ft rollout',
   Sprache: 'Language',
   Automatisch: 'Automatic',
   'Automatisch richtet sich nach der Sprache deines iPhones.': 'Automatic follows the language of your iPhone.',
@@ -121,7 +132,7 @@ export function setLanguage(choice, device) {
 export function t(text, values = {}) {
   const found = language === 'de' ? text : EN[text];
   if (found === undefined) console.warn('Übersetzung fehlt:', text);
-  return (found ?? text).replace(/\{(\w)\}/g, (_, key) => values[key]);
+  return (found ?? text).replace(/\{(\w)\}/g, (_, key) => (key === 'u' ? unitName() : values[key]));
 }
 
 /** Zahl mit Komma oder Punkt. */

@@ -13,9 +13,13 @@ function Button({ label, onPress }) {
   );
 }
 
-export function Rahmen({ pages, sheets, colors, onReady }) {
+export function Rahmen({ pages, sheets, colors, onReady, onSelect }) {
   const { s } = useTheme();
-  const [tab, setTab] = useState(pages[0].key);
+  const [tab, show] = useState(pages[0].key);
+  const setTab = (key) => {
+    show(key);
+    onSelect(key);
+  };
   onReady.current = setTab;
   const page = pages.find((p) => p.key === tab);
   const { menu } = page;

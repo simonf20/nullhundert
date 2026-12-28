@@ -7,7 +7,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState, StatusBar, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { gText, useTheme } from './anzeige';
+import { SpeedView, gText, useTheme } from './anzeige';
+import { setUnit, shown, unitName } from './einheit';
 import { removeRaw, saveRaw, shareRun } from './export';
 import {
   bestRun, comparison, date, headline, headlineText, headlineUnit, headlineValue, parseSplit, sortSplits, spoken, summary, thin,
@@ -41,8 +42,8 @@ function phaseTexts(phase, main) {
     canGo: rolling || phase === 'READY' || phase === 'RUNNING',
     title: t(rolling ? 'Bereit' : title),
     detail: !rolling ? t(detail) : main.brakes
-      ? t('Schneller als {x} km/h fahren, dann bremsen', { x: main.from })
-      : t('Etwas unter {x} km/h beginnen, dann Gas geben', { x: main.from }),
+      ? t('Schneller als {x} {u} fahren, dann bremsen', { x: shown(main.from) })
+      : t('Etwas unter {x} {u} beginnen, dann Gas geben', { x: shown(main.from) }),
   };
 }
 
@@ -78,10 +79,14 @@ function Main() {
   const [result, setResult] = useState(null); // Lauf, der im Auto stehen bleibt
   const [snapshot, setSnapshot] = useState(null); // Live-Werte für das Auto
   const [settings, setSettings] = useState({
-    splits: DEFAULT_SPLITS, main: makeSplit(0, 100), voice: true, idleMinutes: 10, carLive: false, language: 'auto',
+    splits: DEFAULT_SPLITS, main: makeSplit(0, 100), voice: true, idleMinutes: 10, carLive: false, language: 'auto', unit: 'kmh', rollout: false,
   });
   const locales = useLocales();
-  setLanguage(settings.language, locales[0]?.languageCode); // vor allen Texten dieses Durchlaufs
+  // Vor allen Texten dieses Durchlaufs
+  setLanguage(settings.language, locales[0]?.languageCode);
+  setUnit(settings.unit);
+  const [tab, setTab] = useState('measure');
+  const [inFront, setInFront] = useState(true);
   const [loaded, setLoaded] = useState(false);
 
   // Messung und Sensoren laufen außerhalb von React und brauchen immer den neuesten Stand.
@@ -132,7 +137,7 @@ function Main() {
         if (fix.speed > 2) lastUse.current = Date.now();
         measurer.onFix(fix);
         if (measurer.phase === 'RUNNING') course.current.push(fix.speed * 3.6);
-        setSpeed(Math.round(fix.speed * 3.6));
+        setSpeed(shown(fix.speed * 3.6));
         if (now.current.settings.carLive) {
           setSnapshot(tracker.current());
           // Ein Ergebnis bleibt zehn Sekunden stehen
@@ -161,6 +166,8 @@ function Main() {
           idleMinutes: saved.idleMinutes ?? s.idleMinutes,
           carLive: saved.carLive ?? s.carLive,
           language: saved.language ?? s.language,
+          unit: saved.unit ?? s.unit,
+          rollout: saved.rollout ?? s.rollout,
         }));
       } catch {
         // Unlesbare Daten: mit Grundeinstellungen weitermachen
@@ -182,6 +189,7 @@ function Main() {
   // Eine echte Messung läuft im Hintergrund weiter, die Demo nicht.
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
+      setInFront(state !== 'background');
       if (state === 'background' && demo.current) stop();
     });
     return () => sub.remove();
@@ -200,7 +208,7 @@ function Main() {
       const split = result ? headline(result, settings) : main;
       const { label } = split;
       // Grau der bisher beste Lauf, orange der laufende oder gerade beendete
-      const reference = bestRun(main, runs);
+      const reference = bestRun(main, runs, settings);
       const curve = thin(result?.curve ?? (running ? course.current : reference?.curve ?? []));
       const look = { curve, fresh: !!result || running, goal: split.brakes ? split.from : split.to, active: texts.canGo };
       if (result) {
@@ -216,17 +224,17 @@ function Main() {
         carplay.show({
           ...look,
           label,
-          title: `${Math.round(snapshot.kmh)} km/h`,
+          title: `${shown(snapshot.kmh)} ${unitName()}`,
           detail: snapshot.aligned
             ? `${t('Längs {x} g, quer {y} g', { x: gText(snapshot.forward), y: gText(snapshot.right) })} · ${texts.title}`
             : t('Einmal geradeaus beschleunigen, dann erscheinen die G-Kräfte'),
-          short: `${Math.round(snapshot.kmh)}`,
+          short: `${shown(snapshot.kmh)}`,
         });
       } else {
         carplay.show({
           ...look,
           label,
-          title: running ? `${speed} km/h` : texts.title,
+          title: running ? `${speed} ${unitName()}` : texts.title,
           detail: running ? texts.title : texts.detail,
           short: running ? `${speed}` : texts.canGo ? t('Bereit') : '…',
         });
@@ -260,19 +268,43 @@ function Main() {
     activateKeepAwakeAsync('messung').catch(() => {});
   }
 
-  async function start() {
+  /** Fragt nach dem genauen Standort und erklärt, wenn er fehlt. */
+  async function mayLocate() {
     try {
       const p = await requestForegroundPermissionsAsync();
-      if (!p.granted || p.ios?.accuracy === 'reduced') {
-        Alert.alert(t('Genauer Standort fehlt'),
-          t('Ohne genauen Standort kann die App nicht messen. Erlaube ihn in den iPhone-Einstellungen unter Nullhundert.'));
-        return;
-      }
-      begin(false);
+      if (p.granted && p.ios?.accuracy !== 'reduced') return true;
+      Alert.alert(t('Genauer Standort fehlt'),
+        t('Ohne genauen Standort kann die App nicht messen. Erlaube ihn in den iPhone-Einstellungen unter Nullhundert.'));
     } catch (e) {
       Alert.alert(t('Start nicht möglich'), String(e?.message ?? e));
     }
+    return false;
   }
+
+  async function start() {
+    if (await mayLocate()) begin(false);
+  }
+
+  // Die Seite „Tempo“ zeigt das Tempo auch ohne Messung, dann aber nur, solange sie zu sehen ist.
+  const watching = tab === 'speed' && off && inFront;
+  useEffect(() => {
+    if (!watching) return undefined;
+    let closed = false;
+    let end = null;
+    tracker.reset();
+    mayLocate().then((ok) => {
+      if (!ok || closed) return;
+      const viewer = { isRunning: () => false, onImu: (s) => tracker.onImu(s), onFix: (fix) => tracker.onFix(fix) };
+      end = startSensors(viewer, () =>
+        Alert.alert(t('GPS nicht verfügbar'), t('Prüfe, ob die Ortungsdienste eingeschaltet sind, und starte neu.')), false);
+      activateKeepAwakeAsync('tempo').catch(() => {});
+    });
+    return () => {
+      closed = true;
+      end?.();
+      deactivateKeepAwake('tempo').catch(() => {});
+    };
+  }, [watching]);
 
   const change = (patch) => setSettings((s) => ({ ...s, ...patch }));
 
@@ -300,7 +332,7 @@ function Main() {
         title: t('Hauptwert'),
         label: main.label,
         hint: t('Hauptwert {x}, ändern', { x: main.label }),
-        items: splits.map((x) => ({ title: `${x.label} km/h`, selected: x.key === main.key, onPress: () => change({ main: x }) })),
+        items: splits.map((x) => ({ title: `${x.label} ${unitName()}`, selected: x.key === main.key, onPress: () => change({ main: x }) })),
       },
       content: (
         <MeasurePage
@@ -308,6 +340,7 @@ function Main() {
           onToggle={off ? start : stop} />
       ),
     },
+    { key: 'speed', title: t('Tempo'), content: <SpeedView tracker={tracker} /> },
     { key: 'runs', title: t('Läufe'), content: <RunsPage runs={runs} cfg={settings} onOpen={open} onDelete={confirmDelete} /> },
     {
       key: 'settings',
@@ -350,7 +383,9 @@ function Main() {
         onPress: () => {
           const split = readSplit(draft);
           if (!split) return setDraft({ ...draft, error: true });
-          change({ splits: sortSplits([...splits, split]), main: split });
+          // Gleicher Name, etwa 0–100 km/h und 0–62 mph: den vorhandenen nehmen
+          const same = splits.find((x) => x.label === split.label);
+          change(same ? { main: same } : { splits: sortSplits([...splits, split]), main: split });
           setDraft(null);
         },
       },
@@ -361,7 +396,7 @@ function Main() {
   return (
     <View style={{ flex: 1, backgroundColor: C.ground }}>
       <StatusBar barStyle="default" />
-      <Rahmen pages={pages} sheets={sheets} colors={C} onReady={jump} />
+      <Rahmen pages={pages} sheets={sheets} colors={C} onReady={jump} onSelect={setTab} />
     </View>
   );
 }

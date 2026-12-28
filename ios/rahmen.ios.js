@@ -6,7 +6,8 @@ import { ScreenStack, ScreenStackHeaderLeftView, ScreenStackItem, Tabs } from 'r
 import { t } from './sprache';
 
 const SYMBOLS = {
-  measure: ['speedometer', 'speedometer'],
+  measure: ['stopwatch', 'stopwatch.fill'],
+  speed: ['speedometer', 'speedometer'],
   runs: ['list.bullet', 'list.bullet'],
   settings: ['gearshape', 'gearshape.fill'],
 };
@@ -49,9 +50,9 @@ function menuButton({ title, label, hint, items }) {
 
 /**
  * pages = [{ key, title, menu, content }], sheets = [{ key, title, onClose, action, content }].
- * onReady.current(key) wechselt die Seite vom Code aus.
+ * onReady.current(key) wechselt die Seite vom Code aus, onSelect(key) meldet jeden Wechsel.
  */
-export function Rahmen({ pages, sheets, colors, onReady }) {
+export function Rahmen({ pages, sheets, colors, onReady, onSelect }) {
   // iOS führt die Auswahl. provenance ist der letzte Stand, den iOS gemeldet hat.
   const provenance = useRef(0);
   const [request, setRequest] = useState({ selectedScreenKey: pages[0].key, baseProvenance: 0 });
@@ -65,6 +66,7 @@ export function Rahmen({ pages, sheets, colors, onReady }) {
           ios={{ tabBarTintColor: colors.blue }}
           onTabSelected={(e) => {
             provenance.current = e.nativeEvent.provenance;
+            onSelect(e.nativeEvent.selectedScreenKey);
           }}>
           {pages.map(({ key, title, menu, content }) => (
             <Tabs.Screen

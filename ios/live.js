@@ -119,7 +119,9 @@ export class LiveTracker {
 
   /** forward und right in g, right nach rechts positiv. aligned: Fahrtrichtung ist bekannt. */
   current() {
-    const base = { kmh: this.speed * 3.6, aligned: !!this.axes, forward: 0, right: 0 };
+    // Ohne frisches GPS, etwa im Tunnel, ist das Tempo nicht verlässlich
+    const gps = !!this.lastFix && (this.last?.t ?? this.lastFix.t) - this.lastFix.t < 4;
+    const base = { kmh: this.speed * 3.6, gps, aligned: !!this.axes, forward: 0, right: 0 };
     if (this.axes) {
       const d = sub(this.smooth, this.axes.rest);
       base.forward = dot(d, this.axes.ahead) / G;

@@ -1,6 +1,7 @@
 // Auswertung und Texte zu gespeicherten Läufen, gleich wie Runs.kt und CsvExport.kt in der Android-App.
-// cfg = { splits, main }: gewünschte Abschnitte und Hauptwert.
-import { CURVE_STEP, makeSplit } from './messung';
+// cfg = { splits, main, rollout }: gewünschte Abschnitte, Hauptwert und ob der erste Fuß bei Zeiten ab 0 wegfällt.
+import { shown } from './einheit';
+import { CURVE_STEP, ONE_FOOT, makeSplit } from './messung';
 import { decimal, longDate, shortDate, t as text } from './sprache';
 
 export const sec = (v) => decimal(v, 2);
@@ -42,41 +43,58 @@ function fromCurve(run, split) {
   return timing;
 }
 
-const timingOf = (run, split) => run.timings[split.key] ?? fromCurve(run, split);
+/** Sekunden für den ersten Fuß. Läufe vor Version 1.6 haben den Wert nicht, dort hilft die Kurve. */
+function rolloutOf(run) {
+  if (run.rollout !== undefined) return run.rollout;
+  const { curve } = run;
+  for (let i = 1, way = 0; i < curve.length; i++) {
+    const step = ((curve[i] + curve[i - 1]) / 7.2) * CURVE_STEP;
+    if (way + step >= ONE_FOOT) return (i - 1 + (ONE_FOOT - way) / step) * CURVE_STEP;
+    way += step;
+  }
+  return 0;
+}
+
+export const usesRollout = (split, cfg) => !!cfg.rollout && split.from === 0 && !split.brakes;
+
+function timingOf(run, split, cfg) {
+  const timing = run.timings[split.key] ?? fromCurve(run, split);
+  return timing && usesRollout(split, cfg) ? { ...timing, seconds: timing.seconds - rolloutOf(run) } : timing;
+}
 const measure = (split, t) => (split.brakes ? t.meters : t.seconds);
 const valueText = (split, t) => (split.brakes ? decimal(t.meters, 1) : sec(t.seconds));
 
 /** Der Hauptwert, wenn der Lauf ihn enthält, sonst 0–100, sonst der größte gemessene Abschnitt. */
 export function headline(run, cfg) {
-  if (timingOf(run, cfg.main)) return cfg.main;
+  if (timingOf(run, cfg.main, cfg)) return cfg.main;
   if (run.timings['0-100']) return makeSplit(0, 100);
   return splitsOf(run).reduce((a, b) => (Math.abs(b.to - b.from) > Math.abs(a.to - a.from) ? b : a));
 }
 
-export const headlineValue = (run, cfg) => valueText(headline(run, cfg), timingOf(run, headline(run, cfg)));
+export const headlineValue = (run, cfg) => valueText(headline(run, cfg), timingOf(run, headline(run, cfg), cfg));
 export const headlineUnit = (run, cfg) => (headline(run, cfg).brakes ? 'm' : 's');
 export const headlineText = (run, cfg) =>
   text('{x} in {y}', { x: headline(run, cfg).label, y: `${headlineValue(run, cfg)} ${headlineUnit(run, cfg)}` });
 
 /** Alle aktuellen Abschnitte, die dieser Lauf enthält, als [split, timing]. */
 export function timings(run, cfg) {
-  const current = cfg.splits.map((s) => [s, timingOf(run, s)]).filter(([, t]) => t);
-  return current.length ? current : splitsOf(run).map((s) => [s, run.timings[s.key]]);
+  const current = cfg.splits.map((s) => [s, timingOf(run, s, cfg)]).filter(([, t]) => t);
+  return current.length ? current : splitsOf(run).map((s) => [s, timingOf(run, s, cfg)]);
 }
 
 /** Der beste Lauf in einem Abschnitt. Demos zählen nicht. */
-export function bestRun(split, runs) {
+export function bestRun(split, runs, cfg) {
   let found = null;
   for (const run of runs) {
-    const t = !run.demo && timingOf(run, split);
-    if (t && (!found || measure(split, t) < measure(split, timingOf(found, split)))) found = run;
+    const t = !run.demo && timingOf(run, split, cfg);
+    if (t && (!found || measure(split, t) < measure(split, timingOf(found, split, cfg)))) found = run;
   }
   return found;
 }
 
 /** Der beste andere Lauf im selben Abschnitt. */
 export function best(run, runs, cfg) {
-  return run.demo ? null : bestRun(headline(run, cfg), runs.filter((r) => r.time !== run.time));
+  return run.demo ? null : bestRun(headline(run, cfg), runs.filter((r) => r.time !== run.time), cfg);
 }
 
 /** Unterschied zum besten anderen Lauf. Negativ heißt besser, null heißt kein Vergleich. */
@@ -84,7 +102,7 @@ export function gap(run, runs, cfg) {
   const other = best(run, runs, cfg);
   if (!other) return null;
   const split = headline(run, cfg);
-  return measure(split, timingOf(run, split)) - measure(split, timingOf(other, split));
+  return measure(split, timingOf(run, split, cfg)) - measure(split, timingOf(other, split, cfg));
 }
 
 export function comparison(run, runs, cfg) {
@@ -97,7 +115,7 @@ export function comparison(run, runs, cfg) {
 
 export function summary(run, cfg) {
   const main = headline(run, cfg);
-  const parts = main.brakes ? [`${sec(timingOf(run, main).seconds)} s`] : [];
+  const parts = main.brakes ? [`${sec(timingOf(run, main, cfg).seconds)} s`] : [];
   for (const [s, t] of timings(run, cfg)) {
     if (s.key !== main.key) parts.push(`${s.label}: ${valueText(s, t)} ${s.brakes ? 'm' : 's'}`);
   }
@@ -107,13 +125,13 @@ export function summary(run, cfg) {
 export function spoken(run, runs, cfg) {
   const s = headline(run, cfg);
   const news = (gap(run, runs, cfg) ?? 0) < 0 ? `. ${text('Neuer Bestwert.')}` : '';
-  const values = { x: s.from, y: s.to, z: headlineValue(run, cfg) };
+  const values = { x: shown(s.from), y: shown(s.to), z: headlineValue(run, cfg) };
   return text(s.brakes ? '{x} auf {y} in {z} Metern' : '{x} auf {y} in {z} Sekunden', values) + news;
 }
 
 /** Bester Wert je Abschnitt als [split, timing]. */
 export function bestValues(runs, cfg) {
-  return cfg.splits.map((s) => [s, bestRun(s, runs)]).filter(([, r]) => r).map(([s, r]) => [s, timingOf(r, s)]);
+  return cfg.splits.map((s) => [s, bestRun(s, runs, cfg)]).filter(([, r]) => r).map(([s, r]) => [s, timingOf(r, s, cfg)]);
 }
 
 export function isBest(run, runs, cfg) {
@@ -177,6 +195,7 @@ function csvHeader(run) {
     const t = run.timings[s.key];
     lines.push(`# ${s.key} km/h: ${n(t.seconds)} s, sigma ${n(t.sigma)} s${t.meters === undefined ? '' : `, ${n(t.meters)} m`}`);
   }
+  if (run.rollout !== undefined) lines.push(`# 1 ft rollout: ${n(run.rollout)} s, not subtracted`);
   return lines;
 }
 

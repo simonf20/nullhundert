@@ -1,10 +1,17 @@
 // Messlogik, gleich wie in der Android-App (Measurer.kt und RunAnalyzer.kt).
 // Änderungen bitte immer in beiden Apps machen.
 // Zeiten in Sekunden, Beschleunigung in m/s², Geschwindigkeit in m/s.
+import { shown } from './einheit';
 
 /** Abschnitt in km/h. from = 0 heißt: ab Stillstand. Ist to kleiner als from, geht es ums Bremsen. */
 export function makeSplit(from, to) {
-  return { key: `${from}-${to}`, label: `${from}–${to}`, from, to, brakes: to < from };
+  return {
+    key: `${from}-${to}`, from, to, brakes: to < from,
+    /** Name in der gewählten Einheit */
+    get label() {
+      return `${shown(from)}–${shown(to)}`;
+    },
+  };
 }
 
 export const DEFAULT_SPLITS = [[0, 50], [0, 100], [80, 120], [0, 200], [100, 200], [100, 0]]
@@ -281,6 +288,7 @@ const ROLLING_SIGMA = [0.12, 0.5, 0.2, 1000];
 const MIN_GPS_SIGMA = 0.2;
 const START_SIGMA = 0.03;
 export const CURVE_STEP = 0.1;
+export const ONE_FOOT = 0.3048; // Meter
 const CURVE_LEAD = 3.5; // so viel vom Vorlauf bleibt aus der Kurve draußen
 
 /** Lauf aus dem Stand. Die Ruhelage ist bekannt. */
@@ -416,13 +424,21 @@ function solve(start, end, curveFrom, used, samples, splits, isRolling, accelera
     };
   }
 
+  // Zeit für den ersten Fuß Weg, nur aus dem Stand
+  let rollout;
+  for (let i = 1, way = 0; !isRolling && i < speed.length && rollout === undefined; i++) {
+    const step = Math.max(0, (speed[i] + speed[i - 1]) / 2) * (times[i] - times[i - 1]);
+    if (way + step >= ONE_FOOT) rollout = times[i - 1] + ((ONE_FOOT - way) / step) * (times[i] - times[i - 1]);
+    way += step;
+  }
+
   const curve = [];
   const last = times[times.length - 1];
   const first = Math.max(0, curveFrom - start);
   for (let i = 0; first + i * CURVE_STEP <= last; i++) {
     curve.push(Math.round(Math.max(0, valueAt(times, speed, first + i * CURVE_STEP)) * 36) / 10);
   }
-  return { timings, curve, topSpeed: speed.reduce((a, b) => Math.max(a, b), 0) * 3.6 };
+  return { timings, rollout, curve, topSpeed: speed.reduce((a, b) => Math.max(a, b), 0) * 3.6 };
 }
 
 /** Beschleunigung in Fahrtrichtung. Die Richtung ergibt sich aus dem Lauf selbst, die Handylage ist egal. */
