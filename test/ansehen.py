@@ -1,0 +1,79 @@
+import subprocess as sp, time, re, os, math, socket, threading, traceback
+from xml.sax.saxutils import escape
+os.makedirs('test/out',exist_ok=True); A='de.nullhundert.app'
+def sh(*a,inp=None): return sp.run(['adb',*a],input=inp,capture_output=True).stdout.decode(errors='replace')
+def S(c,inp=None): return sh('shell',c,inp=inp)
+def nodes():
+    for _ in range(4):
+        S('uiautomator dump /sdcard/u.xml'); x=S('cat /sdcard/u.xml')
+        if '<node' in x: break
+        time.sleep(1)
+    r=[]
+    for m in re.finditer(r'<node [^>]*>',x):
+        g=lambda k:re.search(rf' {k}="([^"]*)"',m[0])
+        b=[int(v) for v in re.findall(r'\d+',g('bounds')[1])]
+        r.append((g('text')[1],g('content-desc')[1],b,g('class')[1]))
+    return r
+def tap(t,last=False,desc=False,scroll=6,field=False):
+    for i in range(scroll+1):
+        n=[x for x in nodes() if (x[1] if desc else x[0]).startswith(t) and x[2][3]>x[2][1] and x[2][1]<(2400 if last else 2200)]
+        if n:
+            b=n[-1 if last else 0][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(1.2); return True
+        S('input swipe 540 1700 540 1000 300'); time.sleep(.6)
+    print('NICHT GEFUNDEN',t); pic('fehlt_'+re.sub(r'\W','',t)); return False
+def pic(n):
+    open(f'test/out/{n}.png','wb').write(sp.run(['adb','exec-out','screencap','-p'],capture_output=True).stdout)
+    f=S('logcat -d -s AndroidRuntime:E')
+    if 'FATAL' in f: print('ABSTURZ bei',n,f[-3000:]); S('logcat -c')
+def type_(s): S(f'input text "{s}"'); time.sleep(.5)
+def back(): S('input keyevent BACK'); time.sleep(1)
+S('settings put global hide_error_dialogs 1'); time.sleep(25)
+sh('install','-r','-g','test/app.apk'); S(f'pm grant {A} android.permission.POST_NOTIFICATIONS')
+now=int(time.time()*1000)
+def run(ago,k,v0=165):
+    c=[v0*(1-math.exp(-i/10/k)) for i in range(200)]; c=[x for x in c if x<118]+[117.8,116.5]
+    t=lambda v:-k*math.log(1-v/v0)
+    return f"{now-ago}|118.2|S0_50:{t(50):.3f}:0.04:NaN,S0_100:{t(100):.3f}:0.04:NaN|{','.join(f'{x:.1f}' for x in c)}|0.21"
+br=[110-i*3.3 for i in range(34)]+[0,0]
+runs=[run(36e5,3.55),run(40e5,3.7),f"{int(now-42e5)}|110.0|S100_0:2.9:0.05:41.8|{','.join(f'{x:.1f}' for x in br)}|NaN",run(90e6,3.8),run(200e6,4.0)]
+runs=[re.sub(r'^(\d+)\.0',r'\1',r) for r in runs]
+xml='<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n<map><string name="language">de</string><string name="list">'+escape('\n'.join(runs)).replace('\n','&#10;')+'</string></map>'
+def seed(): S(f'run-as {A} sh -c "mkdir -p shared_prefs && cat > shared_prefs/runs.xml"',xml.encode())
+S(f'am start -W -n {A}/.MainActivity'); time.sleep(3); S(f'am force-stop {A}'); seed()
+S(f'am start -W -n {A}/.MainActivity'); time.sleep(5); pic('01_messen_gast')
+sh('push','test/foto.jpg','/sdcard/Pictures/foto.jpg'); S('am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/foto.jpg'); S('content call --uri content://media --method scan_volume --arg external_primary')
+def drive():
+    s=socket.create_connection(('localhost',5554)); s.settimeout(.01)
+    def say(x):
+        s.sendall((x+'\n').encode())
+        try: s.recv(9999)
+        except OSError: pass
+    say('auth '+open(os.path.expanduser('~/.emulator_console_auth_token')).read().strip())
+    t0=time.time(); v=0; lat=48.76; nextg=0; last=t0
+    while time.time()-t0<48:
+        t=time.time()-t0; dt=time.time()-last; last=time.time()
+        a=9*math.exp(-(t-25)/4) if 25<t<33 else (-2 if t>=33 and v>0 else 0)
+        v=max(0,v+a*dt); lat+=v*dt/111320
+        say(f'sensor set acceleration 0:{a:.3f}:9.81'); 
+        if t>=nextg:
+            say(f'geo fix 11.42 {lat:.6f} {370+(lat-48.76)*111320*.01:.2f} 10 {v*1.94384:.3f}'); say(f'sensor set pressure {970-(lat-48.76)*111320*.01/8.3:.3f}'); nextg+=1
+        time.sleep(.02)
+    s.close()
+try:
+    def demo(name,wait,shots=()):
+        tap('Einstellungen',last=True); S('input swipe 540 1900 540 300 200'); S('input swipe 540 1900 540 300 200'); time.sleep(1); 
+        if name=='Aus dem Stand': pic('33_einst')
+        tap('Demo im Stand'); 
+        if name=='Aus dem Stand': pic('34_demos')
+        n=[x for x in nodes() if x[0]==name][0][2]; S(f'input tap {(n[0]+n[2])//2} {(n[1]+n[3])//2}'); t=time.time()
+        for at,q in shots:
+            time.sleep(max(0,at-(time.time()-t))); 
+            if q=='leiste': S('cmd statusbar expand-notifications'); time.sleep(1.5); S('cmd statusbar collapse'); 
+            else: pic(q)
+        time.sleep(max(0,wait-(time.time()-t)))
+    demo('Aus dem Stand',36,[(3.5,'35_bereit')]); demo('Aus dem Stand, Gegenrichtung',34); pic('36_ungueltig'); tap('Läufe',last=True); pic('37_laeufe'); tap('Ungültig'); pic('38_lauf'); S('input swipe 540 1800 540 700 400'); time.sleep(1); pic('39_wertung')
+    p=S(f'run-as {A} cat shared_prefs/runs.xml'); m=re.search(r'"list">(.*?)</string>',p,re.S); print('NEUER LAUF',m[1].split('\n')[0].replace('&quot;','"').split('|')[-1][:1500])
+    print(S(f'run-as {A} sh -c "ls -l files/* ; head -c 700 files/raw/*.csv; grep -h ^air files/raw/*.csv | tail -3; grep -h ^gps files/raw/*.csv | tail -3"'))
+    S(f'am force-stop {A}'); S(f'am start -W -n {A}/.MainActivity'); time.sleep(4); pic('40_neustart')
+except Exception: traceback.print_exc(); pic('99_fehler')
+print(S('logcat -d -s Nullhundert:* AndroidRuntime:E')[-3000:])
