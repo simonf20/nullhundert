@@ -8,6 +8,7 @@
 - Fehlerspeicher mit OBD-Adapter auslesen und auf Wunsch löschen, nur bei stehendem Motor
 - Laufdetails: „Korrigierte Zeit (auf 0 % Steigung umgerechnet)“, sobald die Steigung bekannt ist
 - Android Auto: Vor und Zurück wechseln das Ziel
+- Dunkles Design: grauer Hintergrund, schwarze Kacheln
 - Kurzanleitung beim ersten Öffnen, später in den Einstellungen. Dort stehen auch Version und Neuerungen
 
 ### iPhone 1.13.1
@@ -16,6 +17,9 @@
 - Fehlerspeicher mit OBD-Adapter auslesen und auf Wunsch löschen, nur bei stehendem Motor
 - Laufdetails: „Korrigierte Zeit (auf 0 % Steigung umgerechnet)“, sobald die Steigung bekannt ist
 - Widget für CarPlay und Home-Bildschirm: zweiter Knopf wechselt das Ziel
+- Fehler behoben: Starten und Beenden im Widget lief verkehrt herum, wenn iOS das Widget verspätet neu gezeichnet hatte
+- Live-Kachel in CarPlay wieder mit weißer Schrift, der farbige Hintergrund kam dort nicht an
+- Dunkles Design: grauer Hintergrund, schwarze Kacheln
 - Kurzanleitung beim ersten Öffnen, später in den Einstellungen. Dort stehen auch Version und Neuerungen
 
 ## 1.12
