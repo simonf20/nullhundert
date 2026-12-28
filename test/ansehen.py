@@ -35,7 +35,7 @@ def run(ago,k,v0=165):
     t=lambda v:-k*math.log(1-v/v0)
     return f"{now-ago}|118.2|S0_50:{t(50):.3f}:0.04:NaN,S0_100:{t(100):.3f}:0.04:NaN|{','.join(f'{x:.1f}' for x in c)}|0.21"
 br=[110-i*3.3 for i in range(34)]+[0,0]
-runs=[run(36e5,3.55),run(40e5,3.7),f"{int(now-42e5)}|110.0|S100_0:2.9:0.05:41.8|{','.join(f'{x:.1f}' for x in br)}|NaN",run(90e6,3.8),run(200e6,4.0)]
+runs=[run(36e5,3.55),run(40e5,3.7),f"{int(now-42e5)}|110.0|S100_0:2.9:0.05:41.8|{','.join(f'{x:.1f}' for x in br)}|NaN",run(90e6,3.8),run(200e6,4.0),run(5e6,5.2)+'|{"demo":true,"guest":0}']
 runs=[re.sub(r'^(\d+)\.0',r'\1',r) for r in runs]
 xml='<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n<map><string name="language">de</string><string name="list">'+escape('\n'.join(runs)).replace('\n','&#10;')+'</string></map>'
 def seed(): S(f'run-as {A} sh -c "mkdir -p shared_prefs && cat > shared_prefs/runs.xml"',xml.encode())
@@ -99,12 +99,8 @@ try:
         S(f'am force-stop {A}'); x=S(f'run-as {A} cat shared_prefs/runs.xml'); x=re.sub(r'\s*<string name="signal">\w+</string>','',x).replace('</map>',f'<string name="signal">{t}</string></map>')
         S(f'run-as {A} sh -c "cat > shared_prefs/runs.xml"',x.encode()); S(f'am start -W -n {A}/.MainActivity'); time.sleep(4)
     P=S(f'run-as {A} cat shared_prefs/runs.xml'); 
-    pic('00_messen'); k=0
-    for t in ['DOT','GROW','LINE','SPEED','GLOW','SWEEP']:
-        wahl(t); demo('Aus dem Stand',4); 
-        for _ in range(7 if t in('DOT','GROW') else 4): pic(f'{10+k}'); k+=1; time.sleep(.9)
-        if t in('DOT','SPEED'): tap('Live',last=True); pic(f'{10+k}'); k+=1; tap('Läufe',last=True); pic(f'{10+k}'); k+=1
-        time.sleep(14)
-    tap('Einstellungen',last=True); pic('70_einst'); tap('Läufe',last=True); runter(); pic('71_laeufe'); S('cmd uimode night yes'); time.sleep(3); demo('Aus dem Stand',9); pic('80'); time.sleep(3); pic('81'); tap('Live',last=True); pic('82')
+    demo('Aus dem Stand',9); 
+    for k in range(9): pic(f'1{k}'); time.sleep(.5)
+    time.sleep(8); tap('Läufe',last=True); pic('30')
 except Exception: traceback.print_exc(); pic('99_fehler'); print([x[:2] for x in nodes()][:40])
 print(S('logcat -d -s Nullhundert:* AndroidRuntime:E')[-3000:])
