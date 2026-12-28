@@ -3,17 +3,21 @@ package de.nullhundert.app
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonGroupDefaults
@@ -35,13 +39,21 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -52,6 +64,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -69,6 +82,8 @@ class UiState(
     val idleMinutes: Int,
     val wallpaper: Boolean,
     val language: String,
+    val mph: Boolean,
+    val rollout: Boolean,
     val carStart: Boolean
 )
 
@@ -95,11 +110,10 @@ private fun Page(padding: PaddingValues, bottom: Int = 24, content: @Composable 
 @Composable
 private fun InfoCard(
     modifier: Modifier = Modifier,
-    color: Color = MaterialTheme.colorScheme.surfaceBright,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val colors = CardDefaults.cardColors(containerColor = color)
+    val colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceBright)
     val inner: @Composable ColumnScope.() -> Unit = { Column(Modifier.padding(20.dp), content = content) }
     if (onClick == null) {
         Card(modifier.fillMaxWidth(), shape = CardShape, colors = colors, content = inner)
@@ -140,7 +154,7 @@ private fun Comparison(run: SavedRun) {
 @Composable
 private fun Curve(run: SavedRun, height: Int) {
     val palette = cardPalette()
-    val description = stringResource(R.string.curve_description, run.result.topSpeed.toInt())
+    val description = stringResource(R.string.curve_description, Units.toUnit(run.result.topSpeed).toInt(), Units.name)
     Canvas(
         Modifier.fillMaxWidth().padding(top = 12.dp).height(height.dp).semantics { contentDescription = description }
     ) {
@@ -161,22 +175,50 @@ private fun Value(label: String, value: String, modifier: Modifier = Modifier) =
     Text(value, maxLines = 1, style = MaterialTheme.typography.titleLarge.digits(), fontWeight = FontWeight.SemiBold)
 }
 
+/** Liest die Live-Werte zwanzigmal pro Sekunde. */
 @Composable
-private fun LiveCard() {
-    var live by remember { mutableStateOf(Runs.live?.current()) }
+private fun rememberLive(read: () -> Live?): Live? {
+    val latest by rememberUpdatedState(read)
+    var live by remember { mutableStateOf(read()) }
     LaunchedEffect(Unit) {
         while (true) {
-            live = Runs.live?.current()
+            live = latest()
             delay(50)
         }
     }
-    val now = live ?: return
+    return live
+}
+
+/** Nur das Tempo, so groß wie möglich. */
+@Composable
+fun SpeedPage(padding: PaddingValues, read: () -> Live?) {
+    val live = rememberLive(read)?.takeIf { it.gps }
+    val waiting = stringResource(R.string.phase_no_gps)
+    BoxWithConstraints(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+        val size = with(LocalDensity.current) { (maxWidth * 0.48f).toSp() }
+        Column(Modifier.semantics(mergeDescendants = true) {}, horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                live?.let { "${Units.shown(it.kmh)}" } ?: "–", maxLines = 1, softWrap = false, fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.displayLarge.digits()
+                    .copy(fontSize = size, lineHeight = size * 1.1f, letterSpacing = (-0.03).em)
+            )
+            Text(
+                if (live == null) waiting else Units.name, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.headlineLarge
+            )
+        }
+    }
+}
+
+@Composable
+private fun LiveCard(running: Boolean) {
+    val now = rememberLive { Runs.live?.current() } ?: return
     val palette = cardPalette()
     val hint = stringResource(R.string.live_learning_short)
     val description = stringResource(R.string.live_description)
     InfoCard {
         Canvas(Modifier.fillMaxWidth().height(150.dp).semantics { contentDescription = description }) {
-            drawIntoCanvas { LivePainter.phone(it.nativeCanvas, now, size.width, size.height, density, hint, palette) }
+            drawIntoCanvas { LivePainter.phone(it.nativeCanvas, now, size.width, size.height, density, hint, palette, running) }
         }
         if (now.aligned) {
             Row(Modifier.padding(top = 12.dp)) {
@@ -191,25 +233,51 @@ private fun LiveCard() {
     }
 }
 
+/** Zustand, große Zahl und Hinweis, dahinter die Kurve aus dem Logo. */
+@Composable
+private fun StateCard(look: StateLook, title: String, detail: String, number: @Composable () -> Unit) {
+    val back by animateColorAsState(look.back, label = "Fläche")
+    val ink by animateColorAsState(look.ink, label = "Schrift")
+    val curve by animateColorAsState(look.curve, label = "Kurve")
+    Card(Modifier.fillMaxWidth(), shape = CardShape, colors = CardDefaults.cardColors(back, ink)) {
+        Column(
+            Modifier.fillMaxWidth().drawBehind {
+                val path = Path().apply {
+                    moveTo(8f, 116f)
+                    cubicTo(30f, 72f, 72f, 44f, 156f, 28f)
+                }
+                translate(size.width - 144 * density, size.height - 120 * density) {
+                    scale(density, Offset.Zero) { drawPath(path, curve, style = Stroke(7f, cap = StrokeCap.Round)) }
+                }
+            }.padding(20.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Spacer(Modifier.size(10.dp).background(ink, CircleShape))
+                Text(
+                    title, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium
+                )
+            }
+            number()
+            Text(detail, Modifier.fillMaxWidth(0.6f), style = MaterialTheme.typography.bodyLarge)
+        }
+    }
+}
+
 @Composable
 fun MeasurePage(state: UiState, padding: PaddingValues, onOpen: (SavedRun) -> Unit) = Page(padding, bottom = 96) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
     val run = state.runs.firstOrNull()
-    val ready = state.phase.canGo
-    val color by animateColorAsState(if (ready) colors.primaryContainer else colors.surfaceBright, label = "Zustand")
-    InfoCard(color = color) {
-        Text(
-            state.phase.title(context), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleLarge
-        )
-        // Während des Laufs zählt nur das Tempo in der Live-Anzeige
-        if (state.phase != Phase.RUNNING) {
+    val running = state.phase == Phase.RUNNING
+    StateCard(stateLook(state.phase, state.wallpaper), state.phase.title(context), state.phase.detail(context)) {
+        if (running) {
+            Hero(rememberLive { Runs.live?.current() }?.let { "${Units.shown(it.kmh)}" } ?: "–", Units.name)
+        } else {
             Hero(run?.headlineValue ?: "–", run?.headlineUnit ?: if (state.main.brakes) "m" else "s")
         }
-        Text(state.phase.detail(context), style = MaterialTheme.typography.bodyLarge)
     }
-    if (state.phase != Phase.OFF) LiveCard()
+    if (state.phase != Phase.OFF) LiveCard(running)
     if (run == null) {
         InfoCard { Soft(stringResource(R.string.no_runs)) }
         return@Page
@@ -298,7 +366,7 @@ private fun dayName(time: Long): String {
 @Composable
 fun RunPage(run: SavedRun, padding: PaddingValues) = Page(padding) {
     InfoCard {
-        Text("${run.headline.label} km/h", style = MaterialTheme.typography.titleMedium)
+        Text("${run.headline.label} ${Units.name}", style = MaterialTheme.typography.titleMedium)
         Hero(run.headlineValue, run.headlineUnit)
         Comparison(run)
         Curve(run, 200)
@@ -319,8 +387,11 @@ fun RunPage(run: SavedRun, padding: PaddingValues) = Page(padding) {
                         color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleLarge.digits()
                     )
                 }
-            ) { Text("${split.label} km/h") }
+            ) { Text("${split.label} ${Units.name}") }
         }
+    }
+    if (timings.any { (split) -> Runs.usesRollout(split) }) {
+        Soft(stringResource(R.string.rollout_used), Modifier.padding(horizontal = 4.dp))
     }
 }
 
@@ -360,6 +431,8 @@ class SettingsActions(
     val idleMinutes: (Int) -> Unit,
     val wallpaper: (Boolean) -> Unit,
     val language: (String) -> Unit,
+    val mph: (Boolean) -> Unit,
+    val rollout: (Boolean) -> Unit,
     val carStart: () -> Unit,
     val newSplit: () -> Unit
 )
@@ -383,7 +456,7 @@ fun SettingsPage(state: UiState, padding: PaddingValues, actions: SettingsAction
                         }
                     }
                 }
-            ) { Text("${split.label} km/h") }
+            ) { Text("${split.label} ${Units.name}") }
         }
         SegmentedListItem(
             onClick = actions.newSplit,
@@ -393,6 +466,11 @@ fun SettingsPage(state: UiState, padding: PaddingValues, actions: SettingsAction
         ) { Text(stringResource(R.string.range_add)) }
     }
     Soft(stringResource(R.string.ranges_hint), Modifier.padding(horizontal = 4.dp))
+
+    Heading(stringResource(R.string.unit))
+    Choice(listOf(false, true), state.mph, actions.mph) { if (it) "mph" else "km/h" }
+    Soft(stringResource(R.string.unit_hint), Modifier.padding(horizontal = 4.dp))
+    SwitchItem(stringResource(R.string.rollout), stringResource(R.string.rollout_detail), state.rollout, 0, 1, actions.rollout)
 
     Heading(stringResource(R.string.in_car))
     Group {
@@ -437,6 +515,7 @@ data class Tab(val key: String, val title: Int, @param:DrawableRes val icon: Int
 
 val TABS = listOf(
     Tab("measure", R.string.car_tab_measure, R.drawable.tab_measure),
+    Tab("speed", R.string.speed, R.drawable.tab_speed),
     Tab("runs", R.string.runs, R.drawable.tab_runs),
     Tab("settings", R.string.settings, R.drawable.tab_settings)
 )

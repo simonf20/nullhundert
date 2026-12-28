@@ -8,8 +8,8 @@
     <string name="phase_no_gps_detail">A clear view of the sky helps</string>
     <string name="phase_wait_stop">Stop the car</string>
     <string name="phase_wait_stop_detail">Times from 0 begin at a standstill</string>
-    <string name="phase_rolling_detail">Start just below %1$d km/h, then accelerate</string>
-    <string name="phase_braking_detail">Go faster than %1$d km/h, then brake</string>
+    <string name="phase_rolling_detail">Start just below %1$d %2$s, then accelerate</string>
+    <string name="phase_braking_detail">Go faster than %1$d %2$s, then brake</string>
     <string name="phase_settling">Stay still briefly</string>
     <string name="phase_settling_detail">The sensor is calibrating</string>
     <string name="phase_ready">Ready</string>
@@ -30,16 +30,16 @@
     <string name="main_split">Main range</string>
     <string name="range_add">Add your own range</string>
     <string name="range_title">Custom range</string>
-    <string name="range_from">Start (km/h)</string>
-    <string name="range_to">Target (km/h)</string>
+    <string name="range_from">Start (%1$s)</string>
+    <string name="range_to">Target (%1$s)</string>
     <string name="range_save">Add</string>
     <string name="range_remove">Remove %1$s</string>
     <string name="range_brake_hint">If the target is lower than the start, the app measures the braking distance.</string>
-    <string name="range_error">Start and target must be at least %1$d km/h apart and no higher than %2$d km/h.</string>
+    <string name="range_error">Start and target must be at least %1$d %3$s apart and no higher than %2$d %3$s.</string>
     <string name="no_runs">Your time and curve appear here after the first run.</string>
     <string name="safety">Only test where it is allowed and the road is clear.</string>
     <string name="permission_needed">The app needs your precise location to measure. You can allow it in the app settings.</string>
-    <string name="curve_description">Speed curve, peak %1$d km/h</string>
+    <string name="curve_description">Speed curve, peak %1$d %2$s</string>
 
     <string name="car_tab_measure">Measure</string>
     <string name="car_tab_splits">Ranges</string>
@@ -101,4 +101,11 @@
     <string name="say_seconds">%1$d to %2$d in %3$s seconds</string>
     <string name="say_meters">%1$d to %2$d in %3$s meters</string>
     <string name="say_best">New best.</string>
+
+    <string name="speed">Speed</string>
+    <string name="unit">Unit</string>
+    <string name="unit_hint">Applies to every display, Android Auto and spoken times. Your runs stay the same.</string>
+    <string name="rollout">1 ft rollout</string>
+    <string name="rollout_detail">Times from 0 start after the first foot of travel (30 cm), as on a drag strip. Also applies to saved runs.</string>
+    <string name="rollout_used">Times from 0 with 1 ft rollout</string>
 </resources>

@@ -30,10 +30,11 @@ object CsvExport {
     private fun StringBuilder.header(run: SavedRun) {
         append("# Nullhundert, ${run.date()}\n")
         run.result.timings.forEach { (split, timing) ->
-            append("# ${split.from}-${split.to} km/h: ${n(timing.seconds)} s, sigma ${n(timing.sigma)} s")
+            append("# ${Split.plain(split.from)}-${Split.plain(split.to)} km/h: ${n(timing.seconds)} s, sigma ${n(timing.sigma)} s")
             if (!timing.meters.isNaN()) append(", ${n(timing.meters)} m")
             append('\n')
         }
+        if (!run.result.rollout.isNaN()) append("# 1 ft rollout: ${n(run.result.rollout)} s, not subtracted\n")
     }
 
     private fun n(value: Double) = String.format(Locale.ROOT, "%.4f", value)

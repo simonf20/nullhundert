@@ -9,13 +9,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Resources
 import android.content.pm.PackageManager
-import android.hardware.Sensor
-import android.hardware.SensorEvent
-import android.hardware.SensorEventListener
-import android.hardware.SensorManager
-import android.location.Location
-import android.location.LocationListener
-import android.location.LocationManager
 import android.media.MediaDescription
 import android.media.MediaMetadata
 import android.media.browse.MediaBrowser.MediaItem
@@ -36,8 +29,6 @@ import kotlin.math.roundToInt
 class MeasureService : MediaBrowserService() {
 
     private lateinit var session: MediaSession
-    private lateinit var sensors: SensorManager
-    private lateinit var locations: LocationManager
     private var announcer: Announcer? = null
 
     /** Vordergrunddienst läuft. Nur dann darf die App den Standort im Hintergrund nutzen. */
@@ -69,43 +60,32 @@ class MeasureService : MediaBrowserService() {
         }
     }
 
-    private val sensorListener = object : SensorEventListener {
-        override fun onSensorChanged(event: SensorEvent) {
-            val v = event.values
-            val sample = Imu(event.timestamp / 1e9, v[0].toDouble(), v[1].toDouble(), v[2].toDouble())
-            live.onImu(sample)
-            measurer.onImu(sample)
-        }
-
-        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+    private val sensors by lazy {
+        MotionSensors(
+            this,
+            onImu = { sample ->
+                live.onImu(sample)
+                measurer.onImu(sample)
+            },
+            onFix = ::onFix,
+            needsSpeed = { measurer.phase == Phase.RUNNING }
+        )
     }
 
-    private val locationListener = object : LocationListener {
-        override fun onLocationChanged(location: Location) {
-            // Manche Geräte lassen die Geschwindigkeit im Stand einfach weg.
-            if (!location.hasSpeed() && measurer.phase == Phase.RUNNING) return
-            val sigma = if (location.hasSpeedAccuracy()) location.speedAccuracyMetersPerSecond.toDouble() else 0.5
-            val fix = Fix(location.elapsedRealtimeNanos / 1e9, location.speed.toDouble(), sigma)
-            live.onFix(fix)
-            if (fix.speed > 2) autoStop.active(SystemClock.elapsedRealtime())
-            measurer.onFix(fix)
-            Runs.publish(measurer.phase, (location.speed * 3.6).roundToInt())
-            refreshCarLive()
-            checkAutoStop()
-        }
-
-        // Vor Android 11 müssen diese Methoden vorhanden sein.
-        @Deprecated("Deprecated in Java")
-        override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit
-        override fun onProviderEnabled(provider: String) = Unit
-        override fun onProviderDisabled(provider: String) = Unit
+    private fun onFix(fix: Fix) {
+        live.onFix(fix)
+        if (fix.speed > 2) autoStop.active(SystemClock.elapsedRealtime())
+        measurer.onFix(fix)
+        Runs.publish(measurer.phase, (fix.speed * 3.6).roundToInt())
+        refreshCarLive()
+        checkAutoStop()
     }
 
     private var knownRuns = ""
     private var knownSplits = ""
     private var knownLanguage: Locale? = null
     private val onRunsChange: () -> Unit = {
-        val splitsKey = "${Runs.main.key} ${Runs.splits}"
+        val splitsKey = "${Runs.main.key} ${Runs.splits} ${Units.name} ${Runs.rollout}"
         val runsKey = "${Runs.all.size} ${Runs.all.firstOrNull()?.time} $splitsKey"
         if (runsKey != knownRuns) {
             knownRuns = runsKey
@@ -135,8 +115,6 @@ class MeasureService : MediaBrowserService() {
         Runs.init(this)
         knownLanguage = Language.locale
         Runs.addListener(onRunsChange)
-        sensors = getSystemService(SensorManager::class.java)
-        locations = getSystemService(LocationManager::class.java)
         createChannel()
 
         session = MediaSession(this, "Nullhundert")
@@ -250,7 +228,7 @@ class MeasureService : MediaBrowserService() {
     }
 
     private fun stopMeasuring() {
-        unregister()
+        sensors.stop()
         measurer.stop()
         announcer?.close()
         announcer = null
@@ -271,7 +249,7 @@ class MeasureService : MediaBrowserService() {
         shownRun = null
         if (started && paused) {
             paused = false
-            if (!register()) {
+            if (!sensors.start()) {
                 stopMeasuring()
                 stopSelf()
                 return
@@ -286,30 +264,11 @@ class MeasureService : MediaBrowserService() {
     private fun pause() {
         if (started && !paused) {
             paused = true
-            unregister()
+            sensors.stop()
             measurer.stop()
             Runs.live = null
         }
         showInCar()
-    }
-
-    private fun register(): Boolean {
-        val sensor = sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) ?: return false
-        return try {
-            locations.requestLocationUpdates(
-                LocationManager.GPS_PROVIDER, 0L, 0f, locationListener, Looper.getMainLooper()
-            )
-            sensors.registerListener(sensorListener, sensor, SAMPLE_MICROS)
-        } catch (e: RuntimeException) {
-            // Fehlende Berechtigung oder kein GPS im Gerät
-            Log.w(TAG, "Sensoren nicht verfügbar", e)
-            false
-        }
-    }
-
-    private fun unregister() {
-        sensors.unregisterListener(sensorListener)
-        locations.removeUpdates(locationListener)
     }
 
     // --- Ereignisse aus der Messung ---
@@ -358,7 +317,7 @@ class MeasureService : MediaBrowserService() {
                 else -> run.summary().ifEmpty { run.date() }
             }
         } else if (snapshot != null) {
-            title = "${snapshot.kmh.roundToInt()} km/h"
+            title = "${Units.shown(snapshot.kmh)} ${Units.name}"
             detail = if (snapshot.aligned) {
                 getString(
                     R.string.car_live_detail, LivePainter.g(snapshot.forward), LivePainter.g(snapshot.right),
@@ -457,7 +416,7 @@ class MeasureService : MediaBrowserService() {
                 MediaItem(
                     MediaDescription.Builder()
                         .setMediaId(split.key)
-                        .setTitle("${split.label} km/h")
+                        .setTitle("${split.label} ${Units.name}")
                         .setSubtitle(if (split == Runs.main) getString(R.string.main_split) else "")
                         .setIconBitmap(CurvePainter.status(split == Runs.main, 128))
                         .build(),
@@ -514,7 +473,6 @@ class MeasureService : MediaBrowserService() {
         private const val END_ID = "end"
         private const val CHANNEL = "measure"
         private const val NOTIFICATION_ID = 1
-        private const val SAMPLE_MICROS = 10_000
 
         /** Vor Android 10 gab es keine eigene Berechtigung für den Hintergrund. */
         fun canStartInCar(context: Context): Boolean {

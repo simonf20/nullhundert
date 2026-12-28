@@ -13,6 +13,8 @@ class Live(
     val peakForward: Double,
     val peakBrake: Double,
     val peakSide: Double,
+    /** Ohne frisches GPS, etwa im Tunnel, ist das Tempo nicht verlässlich. */
+    val gps: Boolean = true,
 )
 
 /**
@@ -158,15 +160,17 @@ class LiveTracker {
     }
 
     fun current(): Live {
+        val fix = lastFix
+        val gps = fix != null && (last?.t ?: fix.t) - fix.t < 4
         val base = rest
         val ahead = forward
         val side = right
         if (base == null || ahead == null || side == null) {
-            return Live(speed * 3.6, false, 0.0, 0.0, 0.0, 0.0, 0.0)
+            return Live(speed * 3.6, false, 0.0, 0.0, 0.0, 0.0, 0.0, gps)
         }
         val d = smooth - base
         return Live(
-            speed * 3.6, true, (d dot ahead) / G, (d dot side) / G, peakForward, peakBrake, peakSide
+            speed * 3.6, true, (d dot ahead) / G, (d dot side) / G, peakForward, peakBrake, peakSide, gps
         )
     }
 

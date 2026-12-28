@@ -14,8 +14,8 @@ fun Phase.title(context: Context): String =
 fun Phase.detail(context: Context): String =
     when {
         !waitsForRise -> context.getString(detailRes)
-        Runs.main.brakes -> context.getString(R.string.phase_braking_detail, Runs.main.from)
-        else -> context.getString(R.string.phase_rolling_detail, Runs.main.from)
+        Runs.main.brakes -> context.getString(R.string.phase_braking_detail, Units.shown(Runs.main.from), Units.name)
+        else -> context.getString(R.string.phase_rolling_detail, Units.shown(Runs.main.from), Units.name)
     }
 
 /** Vergleich mit dem besten anderen Lauf, null ohne Vergleich. */

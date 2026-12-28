@@ -44,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -89,6 +90,17 @@ class MainActivity : ComponentActivity() {
         if (hasLocation) carPermission.launch(MeasureService.BACKGROUND_LOCATION) else toast(R.string.car_start_denied)
     }
 
+    private val speedPermission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        if (hasLocation) updateSpeed() else toast(R.string.permission_needed)
+    }
+
+    // Die Seite „Tempo“ misst ohne Dienst selbst, aber nur, solange sie zu sehen ist.
+    private val speed = LiveTracker()
+    private val speedSensors by lazy { MotionSensors(this, speed::onImu, speed::onFix) }
+    private var showsSpeed = false
+    private var visible = false
+    private var speedRuns = false
+
     private val hasLocation
         get() = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
@@ -107,6 +119,8 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         Runs.addListener(onChange)
+        visible = true
+        updateSpeed()
     }
 
     override fun onResume() {
@@ -117,19 +131,44 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         Runs.removeListener(onChange)
+        visible = false
+        updateSpeed()
         super.onStop()
     }
 
     private fun refresh() {
         state = UiState(
             Runs.phase, Runs.all, Runs.splits, Runs.main, Runs.voice, Runs.stopOnDisconnect, Runs.idleMinutes,
-            Runs.wallpaper, Runs.language, MeasureService.canStartInCar(this)
+            Runs.wallpaper, Runs.language, Runs.mph, Runs.rollout, MeasureService.canStartInCar(this)
         )
-        if (Runs.phase == Phase.OFF) {
+        keepScreenOn()
+    }
+
+    private fun keepScreenOn() {
+        if (Runs.phase == Phase.OFF && !speedRuns) {
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         } else {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
+    }
+
+    private fun updateSpeed() {
+        val wanted = showsSpeed && visible && hasLocation
+        if (wanted == speedRuns) return
+        if (wanted) {
+            speed.reset()
+            speedRuns = speedSensors.start()
+        }
+        if (!wanted || !speedRuns) {
+            speedSensors.stop()
+            speedRuns = false
+        }
+        keepScreenOn()
+    }
+
+    private fun showSpeed(on: Boolean) {
+        showsSpeed = on
+        if (on && !hasLocation) speedPermission.launch(LOCATION) else updateSpeed()
     }
 
     private fun change(action: () -> Unit) {
@@ -191,6 +230,11 @@ class MainActivity : ComponentActivity() {
         BackHandler(opened != null || tab != "measure") { if (opened != null) openedTime = 0L else tab = "measure" }
 
         val page = if (opened != null) "run" else tab
+        val watching = page == "speed" && state.phase == Phase.OFF
+        DisposableEffect(watching) {
+            if (watching) showSpeed(true)
+            onDispose { if (watching) showSpeed(false) }
+        }
         val ground = MaterialTheme.colorScheme.surfaceContainer
         val scroll = key(page) { TopAppBarDefaults.exitUntilCollapsedScrollBehavior() }
         Scaffold(
@@ -252,6 +296,7 @@ class MainActivity : ComponentActivity() {
                                 Modifier.align(Alignment.BottomCenter).padding(bottom = padding.calculateBottomPadding())
                             )
                         }
+                        "speed" -> SpeedPage(padding) { (Runs.live ?: speed).current() }
                         "runs" -> RunsPage(state, padding) { openedTime = it.time }
                         "run" -> opened?.let { RunPage(it, padding) }
                         else -> SettingsPage(
@@ -262,6 +307,8 @@ class MainActivity : ComponentActivity() {
                                 idleMinutes = { minutes -> change { Runs.idleMinutes = minutes } },
                                 wallpaper = { on -> change { Runs.wallpaper = on } },
                                 language = ::chooseLanguage,
+                                mph = { on -> change { Runs.mph = on } },
+                                rollout = { on -> change { Runs.rollout = on } },
                                 carStart = { dialog = "car" },
                                 newSplit = { dialog = "split" }
                             )
@@ -314,7 +361,7 @@ class MainActivity : ComponentActivity() {
             DropdownMenu(open, { open = false }) {
                 for (split in state.splits) {
                     DropdownMenuItem(
-                        text = { Text("${split.label} km/h") },
+                        text = { Text("${split.label} ${Units.name}") },
                         onClick = {
                             Runs.chooseMain(split)
                             open = false
@@ -347,6 +394,7 @@ class MainActivity : ComponentActivity() {
         var from by rememberSaveable { mutableStateOf("") }
         var to by rememberSaveable { mutableStateOf("") }
         var error by rememberSaveable { mutableStateOf(false) }
+        val maxSpeed = Units.toUnit(MAX_SPEED).toInt()
         AlertDialog(
             onDismissRequest = onClose,
             title = { Text(stringResource(R.string.range_title)) },
@@ -357,7 +405,7 @@ class MainActivity : ComponentActivity() {
                         SpeedField(to, R.string.range_to, error, Modifier.weight(1f)) { to = it }
                     }
                     if (error) {
-                        Text(stringResource(R.string.range_error, MIN_SPAN, MAX_SPEED), color = MaterialTheme.colorScheme.error)
+                        Text(stringResource(R.string.range_error, MIN_SPAN, maxSpeed, Units.name), color = MaterialTheme.colorScheme.error)
                     }
                     Text(stringResource(R.string.range_brake_hint))
                 }
@@ -366,10 +414,13 @@ class MainActivity : ComponentActivity() {
                 TextButton({
                     val start = from.toIntOrNull()
                     val end = to.toIntOrNull()
-                    if (start == null || end == null || max(start, end) > MAX_SPEED || abs(end - start) < MIN_SPAN) {
+                    if (start == null || end == null || max(start, end) > maxSpeed || abs(end - start) < MIN_SPAN) {
                         error = true
                     } else {
-                        Runs.addSplit(Split(start, end))
+                        val split = Split(Units.fromUnit(start.toDouble()), Units.fromUnit(end.toDouble()))
+                        // Gleicher Name, etwa 0–100 km/h und 0–62 mph: den vorhandenen nehmen
+                        val same = Runs.splits.find { it.label == split.label }
+                        if (same != null) Runs.chooseMain(same) else Runs.addSplit(split)
                         onClose()
                     }
                 }) { Text(stringResource(R.string.range_save)) }
@@ -384,15 +435,15 @@ class MainActivity : ComponentActivity() {
             value = value,
             onValueChange = { text -> onChange(text.filter { it.isDigit() }.take(3)) },
             modifier = modifier,
-            label = { Text(stringResource(label)) },
+            label = { Text(stringResource(label, Units.name)) },
             isError = error,
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
         )
 
     private companion object {
-        const val MIN_SPAN = 10
-        const val MAX_SPEED = 350
+        const val MIN_SPAN = 10 // in der gewählten Einheit
+        const val MAX_SPEED = 350.0 // km/h
         val LOCATION = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
     }
 }

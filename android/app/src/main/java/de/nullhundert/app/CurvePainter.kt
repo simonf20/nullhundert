@@ -53,12 +53,14 @@ class CurvePainter(private val unit: Float, private val colors: Palette) {
         val maxSpeed = max(110f, (curve.maxOrNull() ?: 0f) * 1.08f)
         fun y(speed: Float) = bottom - (bottom - top) * speed / maxSpeed
 
-        val marks = if (maxSpeed > 160) listOf(0f, 100f, 200f, 300f) else listOf(0f, 50f, 100f, 150f)
+        // Runde Werte in der gewählten Einheit
+        val limit = Units.toUnit(maxSpeed.toDouble())
+        val step = if (limit > 160) 100 else if (limit > 100) 50 else 30
         val labelWidth = 34 * unit
-        for (mark in marks) {
-            if (mark > maxSpeed) continue
-            canvas.drawLine(left + labelWidth, y(mark), right, y(mark), grid)
-            canvas.drawText(mark.toInt().toString(), left, y(mark) + 4.5f * unit, text)
+        for (mark in 0..limit.toInt() step step) {
+            val at = y(Units.fromUnit(mark.toDouble()).toFloat())
+            canvas.drawLine(left + labelWidth, at, right, at, grid)
+            canvas.drawText(mark.toString(), left, at + 4.5f * unit, text)
         }
         if (curve.size < 2) return
 
@@ -99,7 +101,7 @@ class CurvePainter(private val unit: Float, private val colors: Palette) {
                 color = CAR.soft
                 textSize = s * 0.1f
             }
-            canvas.drawText("${run.headline.label} km/h", s * 0.08f, s * 0.16f, label)
+            canvas.drawText("${run.headline.label} ${Units.name}", s * 0.08f, s * 0.16f, label)
             val number = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = CAR.ink
                 textSize = s * 0.32f

@@ -7,7 +7,6 @@ import android.graphics.Typeface
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.min
-import kotlin.math.roundToInt
 
 /** Zeichnet Tempo und G-Kreis. Oben ist Gas, unten Bremse, der äußere Ring steht für 1,2 g. */
 object LivePainter {
@@ -24,20 +23,27 @@ object LivePainter {
 
     fun g(value: Double): String = String.format(Language.locale, "%.2f", abs(value))
 
-    /** Handy: Tempo links, Kreis rechts. */
-    fun phone(canvas: Canvas, live: Live, width: Float, height: Float, unit: Float, hint: String, colors: Palette) {
+    /** Handy: Tempo links, Kreis rechts. Während des Laufs steht das Tempo in der Hauptkarte, hier dann die G-Kraft. */
+    fun phone(
+        canvas: Canvas, live: Live, width: Float, height: Float, unit: Float, hint: String, colors: Palette, running: Boolean
+    ) {
         val radius = min(height / 2 - 8 * unit, width * 0.24f)
         val cx = width - radius - 4 * unit
         circle(canvas, live, cx, height / 2, radius, unit, colors)
 
         val speed = text(colors.ink, 72 * unit, bold)
-        val value = live.kmh.roundToInt().toString()
+        val value = when {
+            !running -> Units.shown(live.kmh).toString()
+            live.aligned -> g(hypot(live.forward, live.right))
+            else -> "–"
+        }
         val room = cx - radius - 16 * unit
-        val needed = speed.measureText("288")
+        val needed = speed.measureText("2,88")
         if (needed > room) speed.textSize *= room / needed
         val base = height / 2 + 14 * unit
         canvas.drawText(value, 0f, base, speed)
-        canvas.drawText("km/h", 2 * unit, base + 24 * unit, text(colors.soft, 16 * unit))
+        canvas.drawText(if (running) "g" else Units.name, 2 * unit, base + 24 * unit, text(colors.soft, 16 * unit))
+        if (running) return
         val line = if (live.aligned) "${g(hypot(live.forward, live.right))} g" else hint
         canvas.drawText(line, 2 * unit, base + 48 * unit, text(colors.ink, 16 * unit))
     }
@@ -49,9 +55,9 @@ object LivePainter {
         val canvas = Canvas(bitmap)
         canvas.drawColor(Palette.CAR.ground)
         val speed = text(Palette.CAR.ink, s * 0.34f, bold)
-        val value = live.kmh.roundToInt().toString()
+        val value = Units.shown(live.kmh).toString()
         canvas.drawText(value, s * 0.07f, s * 0.34f, speed)
-        canvas.drawText("km/h", s * 0.1f + speed.measureText(value), s * 0.34f, text(Palette.CAR.soft, s * 0.09f))
+        canvas.drawText(Units.name, s * 0.1f + speed.measureText(value), s * 0.34f, text(Palette.CAR.soft, s * 0.09f))
         circle(canvas, live, s * 0.7f, s * 0.68f, s * 0.24f, s / 320, Palette.CAR)
         if (live.aligned) {
             canvas.drawText(g(hypot(live.forward, live.right)), s * 0.07f, s * 0.72f, text(Palette.CAR.accent, s * 0.17f, bold))

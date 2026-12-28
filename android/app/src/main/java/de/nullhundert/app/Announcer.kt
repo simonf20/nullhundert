@@ -44,7 +44,8 @@ class Announcer(private val context: Context) {
         audio.requestAudioFocus(focus)
         val split = run.headline
         val result = context.getString(
-            if (split.brakes) R.string.say_meters else R.string.say_seconds, split.from, split.to, run.headlineValue
+            if (split.brakes) R.string.say_meters else R.string.say_seconds,
+            Units.shown(split.from), Units.shown(split.to), run.headlineValue
         )
         speech.setLanguage(Language.locale)
         speech.speak(

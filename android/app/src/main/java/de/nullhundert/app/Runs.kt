@@ -57,23 +57,39 @@ class SavedRun(val time: Long, val result: RunResult) {
     fun headlineMarks(): List<Float> =
         listOf(headline.from, headline.to).filter { it > 0 }.mapNotNull { crossing(it) }
 
-    fun crossingOf(split: Split): Float = if (split.from == 0) 0f else crossing(split.from) ?: 0f
+    fun crossingOf(split: Split): Float = if (split.from == 0.0) 0f else crossing(split.from) ?: 0f
 
     /** Zeiten aller aktuellen Abschnitte, die dieser Lauf enthält. */
     fun timings(): Map<Split, Timing> {
         val current = Runs.splits.mapNotNull { split -> timing(split)?.let { split to it } }.toMap()
-        return current.ifEmpty { result.timings }
+        return current.ifEmpty { result.timings.keys.associateWith { timing(it)!! } }
     }
 
-    private fun timing(split: Split): Timing? = result.timings[split] ?: fromCurve(split)
+    private fun timing(split: Split): Timing? {
+        val timing = result.timings[split] ?: fromCurve(split) ?: return null
+        return if (Runs.usesRollout(split)) Timing(timing.seconds - rollout, timing.sigma, timing.meters) else timing
+    }
+
+    /** Sekunden für den ersten Fuß. Läufe vor Version 1.6 haben den Wert nicht, dort hilft die Kurve. */
+    private val rollout: Double by lazy {
+        if (!result.rollout.isNaN()) return@lazy result.rollout
+        val curve = result.curve
+        var way = 0.0
+        for (i in 1 until curve.size) {
+            val step = (curve[i] + curve[i - 1]) / 7.2 * 0.1
+            if (way + step >= RunAnalyzer.ONE_FOOT) return@lazy (i - 1 + (RunAnalyzer.ONE_FOOT - way) / step) * 0.1
+            way += step
+        }
+        0.0
+    }
 
     /** Für Abschnitte, die erst nach dem Lauf angelegt wurden. Ohne Angabe der Abweichung. */
     private fun fromCurve(split: Split): Timing? {
         if (split.brakes != brakes) return null
         val curve = result.curve
-        val from = if (split.from == 0) 0f.takeIf { curve[0] < 3f } else crossing(split.from)
+        val from = if (split.from == 0.0) 0f.takeIf { curve[0] < 3f } else crossing(split.from)
         // Unter 1 km/h ist die Kurve zu ungenau für den Stillstand
-        val to = if (split.to == 0) curve.indexOfFirst { it < 1f }.takeIf { it > 0 }?.toFloat() else crossing(split.to)
+        val to = if (split.to == 0.0) curve.indexOfFirst { it < 1f }.takeIf { it > 0 }?.toFloat() else crossing(split.to)
         if (from == null || to == null || to <= from) return null
         val meters = if (split.brakes) {
             (from.toInt() + 1..to.toInt()).sumOf { curve[it] / 3.6 * 0.1 }
@@ -83,12 +99,12 @@ class SavedRun(val time: Long, val result: RunResult) {
         return Timing((to - from) * 0.1, Double.NaN, meters)
     }
 
-    private fun crossing(kmh: Int): Float? {
+    private fun crossing(kmh: Double): Float? {
         val curve = result.curve
         val i = (1 until curve.size).find {
             if (brakes) curve[it] < kmh && curve[it - 1] >= kmh else curve[it] >= kmh && curve[it - 1] < kmh
         } ?: return null
-        return i - 1 + (kmh - curve[i - 1]) / (curve[i] - curve[i - 1])
+        return (i - 1 + (kmh - curve[i - 1]) / (curve[i] - curve[i - 1])).toFloat()
     }
 
     fun date(): String =
@@ -147,6 +163,25 @@ object Runs {
     /** Nach Language.wrap aufrufen, damit auch das Auto die neue Sprache zeigt. */
     fun languageChanged() = notifyListeners()
 
+    /** Tempo in mph statt km/h. */
+    var mph: Boolean
+        get() = Units.mph
+        set(value) {
+            Units.mph = value
+            prefs.edit().putBoolean("mph", value).apply()
+            notifyListeners()
+        }
+
+    /** Zeiten ab 0 beginnen erst nach dem ersten Fuß Weg. */
+    var rollout: Boolean
+        get() = prefs.getBoolean("rollout", false)
+        set(value) {
+            prefs.edit().putBoolean("rollout", value).apply()
+            notifyListeners()
+        }
+
+    fun usesRollout(split: Split) = rollout && split.from == 0.0 && !split.brakes
+
     /** Farben des Hintergrundbilds statt unseres Blaus. */
     var wallpaper: Boolean
         get() = prefs.getBoolean("wallpaper", false)
@@ -191,6 +226,7 @@ object Runs {
         if (::prefs.isInitialized) return
         folder = File(context.filesDir, "raw")
         prefs = context.applicationContext.getSharedPreferences("runs", Context.MODE_PRIVATE)
+        Units.mph = prefs.getBoolean("mph", false)
         prefs.getString("splits", null)?.let { saved -> splits = saved.split(",").map { Split.parse(it) } }
         if (!prefs.getBoolean("hasBraking", false)) {
             // Einmalig beim Update auf 1.2 ergänzen
@@ -258,17 +294,18 @@ object Runs {
 
     private fun notifyListeners() = listeners.toList().forEach { it() }
 
-    // Eine Zeile pro Lauf: Zeit | Spitze | Abschnitte | Kurve
+    // Eine Zeile pro Lauf: Zeit | Spitze | Abschnitte | Kurve | Rollout
     internal fun encode(run: SavedRun): String {
         val timings = run.result.timings.entries.joinToString(",") { (split, timing) ->
             "${split.key}:${timing.seconds}:${timing.sigma}:${timing.meters}"
         }
         val curve = run.result.curve.joinToString(",") { ((it * 10).toInt() / 10f).toString() }
-        return "${run.time}|${run.result.topSpeed}|$timings|$curve"
+        return "${run.time}|${run.result.topSpeed}|$timings|$curve|${run.result.rollout}"
     }
 
     internal fun decode(line: String): SavedRun? = try {
-        val (time, top, timings, curve) = line.split("|")
+        val fields = line.split("|")
+        val (time, top, timings, curve) = fields
         SavedRun(
             time.toLong(),
             RunResult(
@@ -280,7 +317,9 @@ object Runs {
                     )
                 },
                 curve.split(",").map { it.toFloat() },
-                top.toDouble()
+                top.toDouble(),
+                // Vor 1.6 fehlte der fünfte Wert
+                fields.getOrNull(4)?.toDouble() ?: Double.NaN
             )
         )
     } catch (e: RuntimeException) {

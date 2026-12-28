@@ -66,6 +66,21 @@ fun NullhundertTheme(wallpaper: Boolean, content: @Composable () -> Unit) {
     MaterialExpressiveTheme(colorScheme = colors, motionScheme = MotionScheme.expressive(), content = content)
 }
 
+/** Hauptkarte in der Farbe des Zustands, in Hell und Dunkel gleich. curve ist die Linie aus dem Logo. */
+class StateLook(val back: Color, val ink: Color, val curve: Color)
+
+private val Orange = Color(0xFFFF9F0A)
+
+/** Blau aus, grau warten, grün bereit, orange während der Messung. Mit Hintergrundbild-Farben ersetzt die Hauptfarbe das Blau. */
+@Composable
+fun stateLook(phase: Phase, wallpaper: Boolean): StateLook = when {
+    phase == Phase.RUNNING -> StateLook(Orange, Color(0xFF1A0F00), Color(0xFFC97800))
+    phase.canGo -> StateLook(Color(0xFF1B7A35), Color.White, Orange)
+    phase != Phase.OFF -> StateLook(Color(0xFF48484C), Color.White, Orange)
+    wallpaper -> MaterialTheme.colorScheme.let { StateLook(it.primaryContainer, it.onPrimaryContainer, it.primary) }
+    else -> StateLook(Color(0xFF0060DF), Color.White, Orange)
+}
+
 /** Grün für „bereit“ und Bestwerte. */
 val goodColor: Color
     @Composable get() = if (isSystemInDarkTheme()) Color(0xFF7BDB8E) else Color(0xFF1B7A35)

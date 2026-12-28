@@ -20,22 +20,28 @@ class Vec(val x: Double, val y: Double, val z: Double) {
 }
 
 /** Gemessener Abschnitt in km/h. from = 0 heißt: ab Stillstand. Ist to kleiner als from, geht es ums Bremsen. */
-data class Split(val from: Int, val to: Int) {
+data class Split(val from: Double, val to: Double) {
 
-    val label get() = "$from–$to"
+    constructor(from: Int, to: Int) : this(from.toDouble(), to.toDouble())
+
+    /** Name in der gewählten Einheit. */
+    val label get() = "${Units.shown(from)}–${Units.shown(to)}"
 
     val brakes get() = to < from
 
     /** Schreibweise beim Speichern, zum Beispiel S80_120. */
-    val key get() = "S${from}_$to"
+    val key get() = "S${plain(from)}_${plain(to)}"
 
     companion object {
         val DEFAULTS = listOf(Split(0, 50), Split(0, 100), Split(80, 120), Split(0, 200), Split(100, 200), Split(100, 0))
 
         fun parse(key: String): Split {
             val (from, to) = key.removePrefix("S").split("_")
-            return Split(from.toInt(), to.toInt())
+            return Split(from.toDouble(), to.toDouble())
         }
+
+        /** Ganze Zahlen ohne Nachkommastelle, wie in den Versionen vor 1.6. */
+        fun plain(kmh: Double) = if (kmh % 1 == 0.0) kmh.toInt().toString() else kmh.toString()
     }
 }
 
@@ -47,6 +53,8 @@ class RunResult(
     /** Geschwindigkeit in km/h, alle 0,1 s ab dem Start. */
     val curve: List<Float>,
     val topSpeed: Double,
+    /** Sekunden für den ersten Fuß Weg, NaN bei Läufen aus der Fahrt und vor Version 1.6. */
+    val rollout: Double = Double.NaN,
 )
 
 /**
@@ -67,6 +75,7 @@ object RunAnalyzer {
     private const val MIN_GPS_SIGMA = 0.2
     private const val START_SIGMA = 0.03
     private const val CURVE_STEP = 0.1
+    const val ONE_FOOT = 0.3048
 
     /** So viel vom Vorlauf bleibt aus der gezeichneten Kurve draußen. */
     private const val CURVE_LEAD = 3.5
@@ -157,8 +166,8 @@ object RunAnalyzer {
 
         class Crossing(val t: Double, val row: DoubleArray)
 
-        fun crossing(kmh: Int): Crossing? {
-            if (kmh == 0) return if (rolling) null else Crossing(0.0, DoubleArray(PARAMS))
+        fun crossing(kmh: Double): Crossing? {
+            if (kmh == 0.0) return if (rolling) null else Crossing(0.0, DoubleArray(PARAMS))
             val target = kmh / 3.6
             for (i in 1 until speed.size) {
                 if (speed[i] >= target && speed[i - 1] < target) {
@@ -175,8 +184,8 @@ object RunAnalyzer {
         fun braked(split: Split): Timing? {
             val fromSpeed = split.from / 3.6
             // Ganz am Ende rauscht der Wert, darum die letzten 0,5 m/s verlängern
-            val toSpeed = if (split.to == 0) 0.5 else split.to / 3.6
-            val stands = split.to == 0 && stop != null
+            val toSpeed = if (split.to == 0.0) 0.5 else split.to / 3.6
+            val stands = split.to == 0.0 && stop != null
             var i = if (stands) stop!! else indexAt(times, curveFrom - start).coerceAtLeast(1)
             while (!stands && i < speed.size && !(speed[i] < toSpeed && speed[i - 1] >= toSpeed)) i++
             if (i >= speed.size) return null
@@ -192,7 +201,7 @@ object RunAnalyzer {
             var meters = (j until i).sumOf { (speed[it] + speed[it + 1]) / 2 * (times[it + 1] - times[it]) }
             val a1 = min(-0.5, slope(times, speed, j))
             val a2 = min(-0.5, slope(times, speed, indexAt(times, t2 - 0.3)))
-            if (split.to == 0 && !stands) {
+            if (split.to == 0.0 && !stands) {
                 t2 += toSpeed / -a2
                 meters += toSpeed * toSpeed / 2 / -a2
             }
@@ -215,7 +224,7 @@ object RunAnalyzer {
             val row = DoubleArray(PARAMS) { to.row[it] - from.row[it] }
             var variance = 0.0
             for (p in all) for (q in all) variance += row[p] * cov[p][q] * row[q]
-            val startError = if (split.from == 0) START_SIGMA else 0.0
+            val startError = if (split.from == 0.0) START_SIGMA else 0.0
             timings[split] = Timing(to.t - from.t, sqrt(variance * inflate + startError * startError))
         }
 
@@ -225,7 +234,16 @@ object RunAnalyzer {
             curve += (max(0.0, valueAt(times, speed, t)) * 3.6).toFloat()
             t += CURVE_STEP
         }
-        return RunResult(timings, curve, (speed.maxOrNull() ?: 0.0) * 3.6)
+
+        var rollout = Double.NaN
+        var way = 0.0
+        for (i in 1 until speed.size) {
+            if (rolling || !rollout.isNaN()) break
+            val step = max(0.0, (speed[i] + speed[i - 1]) / 2) * (times[i] - times[i - 1])
+            if (way + step >= ONE_FOOT) rollout = times[i - 1] + (ONE_FOOT - way) / step * (times[i] - times[i - 1])
+            way += step
+        }
+        return RunResult(timings, curve, (speed.maxOrNull() ?: 0.0) * 3.6, rollout)
     }
 
     /** Beschleunigung in Fahrtrichtung. Die Richtung ergibt sich aus dem Lauf selbst, die Handylage ist egal. */

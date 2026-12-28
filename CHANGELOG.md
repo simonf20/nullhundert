@@ -2,6 +2,13 @@
 
 ## 1.6
 
+### Android 1.6.0
+
+- Neue Seite „Tempo“, die nur die Geschwindigkeit zeigt, auch ohne laufende Messung
+- Einheit wählbar: km/h oder mph, auch für Android Auto und Ansage
+- 1-ft-Rollout für Zeiten ab 0, auch für gespeicherte Läufe
+- Hauptkarte in der Farbe des Zustands: blau aus, grau warten, grün bereit, orange während der Messung
+
 ### iPhone 1.6.0
 
 - Neue Seite „Tempo“, die nur die Geschwindigkeit zeigt, auch ohne laufende Messung
