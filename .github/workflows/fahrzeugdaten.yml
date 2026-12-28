@@ -1,18 +1,39 @@
-name: Fahrzeugdaten
+name: Autoliste
 
+# Baut die Autoliste jeden Monat neu und stellt sie über GitHub Pages bereit
 on:
+  schedule:
+    - cron: '17 3 2 * *'
+  workflow_dispatch:
   push:
-    branches: [fahrzeugdaten]
+    branches: [main, fahrzeugdaten]
     paths: ['daten/**', '.github/workflows/fahrzeugdaten.yml']
 
 permissions:
   contents: read
 
 jobs:
-  liste:
+  bauen:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - run: pip install --quiet duckdb
       - run: python3 -u daten/autoliste.py
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: liste
+
+  veroeffentlichen:
+    if: github.ref == 'refs/heads/main'
+    needs: bauen
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: pages
