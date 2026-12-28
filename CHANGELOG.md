@@ -4,10 +4,19 @@
 
 ### Android 1.8.0
 
+- Läufe und Fahrten lassen sich als CSV oder GPX speichern und wieder einlesen, auch zwischen Android und iPhone
+- Solange die Messung an ist, zeichnet die App die ganze Fahrt auf: mit Karte, Diagrammen, Dauer, Höchstwerten und den Läufen darin. Fahrten stehen unter „Läufe“
+- Laufdetails mit Diagrammen für Tempo, g-Kraft, Höhe und Strecke zum Durchwischen, dazu eine freie Kombination. Ein Griff auf der Zeitachse zeigt alle Werte zu jedem Zeitpunkt
+- Gefahrene Strecke auf einer Karte von OpenFreeMap. Aufgezeichnete Wege bleiben auf dem Handy
+- Zurückgelegte Strecke, Höhe über dem Meer, Dichtehöhe und Zeiten in 10er-Schritten
+- Seite „Messen“ neu geordnet: Die Hauptkarte zeigt immer Tempo und Zeit, während des Laufs das Tempo groß und darunter die Zeit, die es zu schlagen gilt
+- Ein fertiger Lauf ist klar zu erkennen, ein neuer Bestwert leuchtet lila
+- G-Anzeige zeigt, wohin es einen drückt: beim Gasgeben nach hinten. Daneben die Spitzenwerte des Laufs mit Höchsttempo
+- Auf jeder Seite ist zu sehen, dass gemessen wird. Zum Ausprobieren stehen sechs Varianten in den Einstellungen
 - Hauptkarte zeigt während der Messung die GPS-Genauigkeit und warnt, wenn der Lauf so nicht zählt
 - Jeder Lauf ist gültig oder ungültig. Ungültig sind Läufe mit eindeutig mehr als 1 % Gefälle (beim Bremsen Steigung), GPS schlechter als 15 m oder einer Lücke im GPS. Sie bleiben gespeichert, zählen aber nicht als Bestwert
 - Steigung aus Barometer und GPS zusammen, mit Unsicherheit, auch auf kurzen Strecken
-- Seite „Tempo“ mit Höchstwerten je Profil: Tempo, Gas, Bremse und Kurve
+- Seite „Tempo“ heißt jetzt „Live“: Tempo im Tacho, der beim Höchsttempo des Profils voll ist, darunter die Höchstwerte
 - Sechs Demofahrten wie beim iPhone, zu finden in den Einstellungen
 - Garage, Autoliste, Umbauten, Leistungsschätzung, Wetter und Profilbild wie beim iPhone
 - Luftdruck und Höhe werden aufgezeichnet, wenn das Handy ein Barometer hat, und stehen im CSV-Export
