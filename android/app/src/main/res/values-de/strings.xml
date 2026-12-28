@@ -328,4 +328,5 @@
     <string name="watch_start">Starten</string>
     <string name="watch_stop">Beenden</string>
     <string name="watch_open_phone">Öffne Nullhundert auf dem Handy</string>
+    <string name="watch_goal">Ziel</string>
 </resources>
