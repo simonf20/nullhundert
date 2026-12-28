@@ -155,6 +155,7 @@ class MeasureService : MediaBrowserService() {
         if (runsKey != knownRuns) {
             knownRuns = runsKey
             notifyChildrenChanged(TAB_RUNS)
+            notifyChildrenChanged(TAB_BEST)
         }
         if (splitsKey != knownSplits) {
             knownSplits = splitsKey
@@ -164,7 +165,7 @@ class MeasureService : MediaBrowserService() {
         if (Language.locale != knownLanguage) {
             knownLanguage = Language.locale
             createChannel()
-            for (list in listOf(ROOT, TAB_MEASURE, TAB_SPLITS, TAB_RUNS)) notifyChildrenChanged(list)
+            for (list in listOf(ROOT, TAB_MEASURE, TAB_SPLITS, TAB_RUNS, TAB_BEST)) notifyChildrenChanged(list)
             showInCar()
             if (started) {
                 getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification())
@@ -179,6 +180,7 @@ class MeasureService : MediaBrowserService() {
         super.onCreate()
         Runs.init(this)
         Radio.init(this)
+        WatchLink.init(this)
         knownLanguage = Language.locale
         Runs.addListener(onRunsChange)
         createChannel()
@@ -193,6 +195,13 @@ class MeasureService : MediaBrowserService() {
             override fun onPlayFromMediaId(mediaId: String?, extras: Bundle?) {
                 if (mediaId == END_ID) {
                     endFromCar()
+                    return
+                }
+                if (mediaId == VOICE_ID) {
+                    // Nur umschalten, die Messung bleibt, wie sie ist
+                    Runs.voice = !Runs.voice
+                    notifyChildrenChanged(TAB_MEASURE)
+                    showInCar()
                     return
                 }
                 if (mediaId == LIVE_ID) Runs.carLive = true
@@ -479,6 +488,7 @@ class MeasureService : MediaBrowserService() {
             ROOT -> mutableListOf(
                 tab(TAB_MEASURE, R.string.car_tab_measure, "ic_measure"),
                 tab(TAB_SPLITS, R.string.car_tab_splits, "ic_splits"),
+                tab(TAB_BEST, R.string.car_tab_best, "ic_best"),
                 tab(TAB_RUNS, R.string.car_tab_runs, "ic_runs")
             )
             TAB_MEASURE -> mutableListOf(
@@ -501,6 +511,17 @@ class MeasureService : MediaBrowserService() {
                     MediaItem.FLAG_PLAYABLE
                 )
             ).apply {
+                add(
+                    MediaItem(
+                        MediaDescription.Builder()
+                            .setMediaId(VOICE_ID)
+                            .setTitle(getString(R.string.voice))
+                            .setSubtitle(getString(if (Runs.voice) R.string.car_on else R.string.car_off))
+                            .setIconBitmap(CurvePainter.status(Runs.voice, 128))
+                            .build(),
+                        MediaItem.FLAG_PLAYABLE
+                    )
+                )
                 if (started) add(
                     MediaItem(
                         MediaDescription.Builder()
@@ -520,6 +541,18 @@ class MeasureService : MediaBrowserService() {
                         .setTitle("${split.label} ${Units.name}")
                         .setSubtitle(if (split == Runs.main) getString(R.string.goal) else "")
                         .setIconBitmap(CurvePainter.status(split == Runs.main, 128))
+                        .build(),
+                    MediaItem.FLAG_PLAYABLE
+                )
+            }
+            // Bester Lauf je Abschnitt, antippen zeigt ihn groß
+            TAB_BEST -> Runs.splits.mapNotNull { split -> Runs.bestRun(split, Runs.counted(Runs.own))?.let { split to it } }.mapTo(mutableListOf()) { (split, run) ->
+                MediaItem(
+                    MediaDescription.Builder()
+                        .setMediaId(run.id)
+                        .setTitle("${split.label} in ${run.text(split)}")
+                        .setSubtitle(run.date())
+                        .setIconBitmap(CurvePainter.cover(run.about(split), 128))
                         .build(),
                     MediaItem.FLAG_PLAYABLE
                 )
@@ -571,6 +604,8 @@ class MeasureService : MediaBrowserService() {
         private const val TAB_MEASURE = "measure"
         private const val TAB_SPLITS = "splits"
         private const val TAB_RUNS = "runs"
+        private const val TAB_BEST = "best"
+        private const val VOICE_ID = "voice"
         private const val STATUS_ID = "status"
         private const val LIVE_ID = "live"
         private const val END_ID = "end"

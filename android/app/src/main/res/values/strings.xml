@@ -324,4 +324,10 @@
     <string name="signal_haze">Color haze</string>
     <string name="demo_racebox">Standing start with RaceBox</string>
     <string name="demo_dragy">Standing start with dragy</string>
+    <string name="car_tab_best">Best</string>
+    <string name="car_on">On, tap to change</string>
+    <string name="car_off">Off, tap to change</string>
+    <string name="watch_start">Start</string>
+    <string name="watch_stop">Stop</string>
+    <string name="watch_open_phone">Open Nullhundert on your phone</string>
 </resources>

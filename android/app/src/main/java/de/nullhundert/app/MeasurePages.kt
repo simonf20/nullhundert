@@ -227,41 +227,10 @@ private fun StateCard(card: CardState, state: UiState, title: String, value: Str
     }
 }
 
-/** Der fertige Lauf, die laufende Zeit oder die Zeit, die es zu schlagen gilt. */
 @Composable
 private fun MainCard(state: UiState) {
-    val context = LocalContext.current
-    val running = state.phase == Phase.RUNNING
-    val finished = state.finished
-    if (finished != null && !running) {
-        val gap = finished.gap()
-        val record = finished.isBest && gap != null
-        val split = finished.headline
-        val better = if (!record) null else {
-            if (split.brakes) "${Garage.decimal(-gap, 1)} m" else "${SavedRun.seconds(-gap)} s"
-        }
-        StateCard(
-            if (record) CardState.BEST else CardState.DONE, state,
-            stringResource(if (record) R.string.finished_best else R.string.finished), finished.headlineValue, finished.headlineUnit,
-            "${split.label} ${Units.name}", better?.let { stringResource(R.string.better_by, it) } ?: finished.comparison(context)
-        )
-        return
-    }
-    val main = state.main
-    val target = Runs.bestRun(main, Runs.counted(state.own))?.text(main)
-    val known = stringResource(if (main.brakes) R.string.best_braking else R.string.best_time)
-    val title = state.phase.title(context)
-    val detail = state.phase.detail(context)
-    val plain = "${main.label} ${Units.name}"
-    if (running) {
-        StateCard(CardState.RUNNING, state, title, "", "", target?.let { "$known: $it" } ?: plain, detail)
-        return
-    }
-    val card = if (state.phase == Phase.OFF) CardState.OFF else if (state.phase.canGo) CardState.READY else CardState.WAIT
-    StateCard(
-        card, state, title, target?.substringBefore(' ') ?: "–", if (main.brakes) "m" else "s",
-        if (target != null) "$known, ${main.label}" else plain, detail
-    )
+    val card = MainCard.of(LocalContext.current)
+    StateCard(card.state, state, card.title, card.value, card.unit, card.label, card.detail)
 }
 
 @Composable

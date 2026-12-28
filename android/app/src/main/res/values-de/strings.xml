@@ -322,4 +322,10 @@
     <string name="signal_haze">Farbschein</string>
     <string name="demo_racebox">Aus dem Stand mit RaceBox</string>
     <string name="demo_dragy">Aus dem Stand mit dragy</string>
+    <string name="car_tab_best">Bestwerte</string>
+    <string name="car_on">An, antippen schaltet um</string>
+    <string name="car_off">Aus, antippen schaltet um</string>
+    <string name="watch_start">Starten</string>
+    <string name="watch_stop">Beenden</string>
+    <string name="watch_open_phone">Öffne Nullhundert auf dem Handy</string>
 </resources>
