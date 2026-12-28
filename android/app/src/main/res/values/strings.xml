@@ -330,4 +330,5 @@
     <string name="watch_start">Start</string>
     <string name="watch_stop">Stop</string>
     <string name="watch_open_phone">Open Nullhundert on your phone</string>
+    <string name="watch_goal">Goal</string>
 </resources>
