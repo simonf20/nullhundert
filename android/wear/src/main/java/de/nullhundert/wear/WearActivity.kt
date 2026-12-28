@@ -46,6 +46,7 @@ import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.ListHeader
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.RadioButton
+import androidx.wear.compose.material3.RadioButtonDefaults
 import androidx.wear.compose.material3.Text
 
 class WearActivity : ComponentActivity() {
@@ -144,7 +145,7 @@ private fun Measure(phone: Phone, onGoals: () -> Unit) {
                     Button(
                         onGoals, Modifier.height(40.dp), contentPadding = PaddingValues(horizontal = 12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A2E), contentColor = Color.White)
-                    ) { Text(stringResource(R.string.goal), style = style(15)) }
+                    ) { Text(card.goalTitle ?: stringResource(R.string.goal), style = style(15)) }
                 }
             }
         }
@@ -154,8 +155,14 @@ private fun Measure(phone: Phone, onGoals: () -> Unit) {
 /** Auswahl, was beim Messen groß dasteht. */
 @Composable
 private fun GoalList(card: Card, onChoose: (Int) -> Unit) = ScalingLazyColumn(Modifier.fillMaxSize().background(Color.Black)) {
-    item { ListHeader { Text(stringResource(R.string.goal)) } }
+    item { ListHeader { Text(card.goalTitle ?: stringResource(R.string.goal)) } }
     items(card.goals.withIndex().toList()) { (i, name) ->
-        RadioButton(selected = i == card.goal, onSelect = { onChoose(i) }, modifier = Modifier.fillMaxWidth()) { Text(name) }
+        RadioButton(
+            selected = i == card.goal, onSelect = { onChoose(i) }, modifier = Modifier.fillMaxWidth(),
+            colors = RadioButtonDefaults.radioButtonColors(
+                selectedContainerColor = Color(0xFF0060DF), selectedContentColor = Color.White, selectedControlColor = Color.White,
+                unselectedContainerColor = Color(0xFF2A2A2E), unselectedContentColor = Color.White
+            )
+        ) { Text(name) }
     }
 }

@@ -58,6 +58,7 @@ object WatchLink {
             putString("button", Language.wrap(app).getString(if (on) R.string.watch_stop else R.string.watch_start))
             putStringArray("goals", Runs.splits.map { "${it.label} ${Units.name}" }.toTypedArray())
             putInt("goal", Runs.splits.indexOf(Runs.main))
+            putString("goalTitle", Language.wrap(app).getString(R.string.goal))
             if (hint != null) putString("hint", hint)
         }
         val key = request.dataMap.toString()
