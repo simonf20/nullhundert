@@ -311,7 +311,7 @@ export function EnginePage({ tools, onTools, onTool, ...props }) {
       <Page key={`${tools}`} tab extra={SWITCHER}>
         {tools ? <ToolList onOpen={onTool} /> : <EngineView {...props} />}
       </Page>
-      <SafeAreaProvider style={StyleSheet.absoluteFill} pointerEvents="box-none">
+      <SafeAreaProvider style={styles.fixed} pointerEvents="box-none">
         <Fixed><Switcher names={[text('Lauf'), text('Werkzeuge')]} at={tools ? 1 : 0} onChange={(i) => onTools(i === 1)} /></Fixed>
       </SafeAreaProvider>
     </>
@@ -717,5 +717,6 @@ const styles = StyleSheet.create({
   map: { borderRadius: 24, overflow: 'hidden' },
   reset: { minHeight: 44, justifyContent: 'center', alignSelf: 'center' },
   input: { width: 90, minHeight: 48, fontSize: 20, textAlign: 'right', ...tabular },
+  fixed: { position: 'absolute', top: 0, left: 0, right: 0, height: 220 }, // reicht für Titelleiste und Umschalter
   footer: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 190, justifyContent: 'flex-end' },
 });
