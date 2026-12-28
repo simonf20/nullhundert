@@ -3,6 +3,7 @@
 const FIRST_FOOT = 0.35; // s, so lange dauert der erste Fuß etwa
 const SURE = 2; // km/h über dem Startwert, erst dann gilt er als durchfahren
 const STALL = 1.5; // s ohne Fortschritt, dann war es kein Lauf
+const SHOW_END = 10; // s, so lange gilt das Ziel danach als erreicht
 const FAST = 150; // km/h, darüber geht es langsamer voran und STALL gilt doppelt
 
 export class Stopwatch {
@@ -28,6 +29,12 @@ export class Stopwatch {
   /** Sekunden seit dem Start, null ohne Lauf. Nach dem Ziel bleibt die Zeit stehen. */
   get seconds() {
     return this.begin === null ? null : Math.max(0, (this.end ?? this.now) - this.begin);
+  }
+
+  /** Für die Messanzeige: 'out' außerhalb des Messbereichs, 'in' darin, 'done' kurz nach dem Ziel. */
+  get zone() {
+    if (this.active) return 'in';
+    return this.end !== null && this.now - this.end < SHOW_END ? 'done' : 'out';
   }
 
   /** launched ist der erkannte Start aus dem Stand auf der Uhr von t, sonst null. */

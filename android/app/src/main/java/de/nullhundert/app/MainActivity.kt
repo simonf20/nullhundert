@@ -16,12 +16,15 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
@@ -56,6 +59,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -458,67 +462,73 @@ class MainActivity : ComponentActivity() {
                 Modifier.nestedScroll(scroll.nestedScrollConnection),
                 containerColor = ground,
                 topBar = {
-                    LargeFlexibleTopAppBar(
-                        title = {
-                            val name = when {
-                                form != null -> stringResource(if (form.isNew) R.string.car_new else R.string.car_edit)
-                                picker != null -> stringResource(picker.title)
-                                load != null -> stringResource(R.string.load)
-                                page == "map" -> stringResource(R.string.map)
-                                opened != null -> opened.date()
-                                drive != null -> date(drive.time)
-                                else -> stringResource(TABS.first { it.key == tab }.title)
-                            }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column {
+                        LargeFlexibleTopAppBar(
+                            title = {
+                                val name = when {
+                                    form != null -> stringResource(if (form.isNew) R.string.car_new else R.string.car_edit)
+                                    picker != null -> stringResource(picker.title)
+                                    load != null -> stringResource(R.string.load)
+                                    page == "map" -> stringResource(R.string.map)
+                                    opened != null -> opened.date()
+                                    drive != null -> date(drive.time)
+                                    else -> stringResource(TABS.first { it.key == tab }.title)
+                                }
                                 Text(name)
-                                if (inTab && signal == Signal.DOT) SignalDot(Modifier.padding(start = 10.dp))
-                            }
-                        },
-                        subtitle = picker?.chosen?.takeIf { form == null && it.isNotEmpty() }?.let { { Text(it) } },
-                        navigationIcon = {
-                            if (!inTab) {
-                                IconButton(back) {
-                                    Icon(painterResource(R.drawable.chevron_back), stringResource(R.string.back))
-                                }
-                            } else if (tab != "settings") {
-                                ProfileMenu(state) { tab = "settings" }
-                            }
-                        },
-                        actions = {
-                            if (form != null) {
-                                if (!form.isNew) {
-                                    IconButton({ dialog = "deleteCar" }) {
-                                        Icon(painterResource(R.drawable.delete), stringResource(R.string.delete_yes))
+                            },
+                            subtitle = picker?.chosen?.takeIf { form == null && it.isNotEmpty() }?.let { { Text(it) } },
+                            navigationIcon = {
+                                if (!inTab) {
+                                    IconButton(back) {
+                                        Icon(painterResource(R.drawable.chevron_back), stringResource(R.string.back))
                                     }
+                                } else if (tab != "settings") {
+                                    ProfileMenu(state) { tab = "settings" }
                                 }
-                                SaveButton { saveCar(form) }
-                            } else if (load != null) {
-                                SaveButton { saveLoad(load) }
-                            } else if (page == "run" && opened != null) {
-                                IconButton({ if (opened.info.track.isEmpty()) save(opened, gpx = false) else dialog = "export" }) {
-                                    Icon(painterResource(R.drawable.download), stringResource(R.string.export))
+                            },
+                            actions = {
+                                if (form != null) {
+                                    if (!form.isNew) {
+                                        IconButton({ dialog = "deleteCar" }) {
+                                            Icon(painterResource(R.drawable.delete), stringResource(R.string.delete_yes))
+                                        }
+                                    }
+                                    SaveButton { saveCar(form) }
+                                } else if (load != null) {
+                                    SaveButton { saveLoad(load) }
+                                } else if (page == "run" && opened != null) {
+                                    IconButton({ if (opened.info.track.isEmpty()) save(opened, gpx = false) else dialog = "export" }) {
+                                        Icon(painterResource(R.drawable.download), stringResource(R.string.export))
+                                    }
+                                    IconButton({ dialog = "delete" }) {
+                                        Icon(painterResource(R.drawable.delete), stringResource(R.string.delete))
+                                    }
+                                } else if (page == "drive" && drive != null) {
+                                    IconButton({ dialog = "export" }) {
+                                        Icon(painterResource(R.drawable.download), stringResource(R.string.export))
+                                    }
+                                    IconButton({ dialog = "deleteDrive" }) {
+                                        Icon(painterResource(R.drawable.delete), stringResource(R.string.drive_delete))
+                                    }
+                                } else if (page == "measure") {
+                                    SplitMenu(state.main, state.splits, R.string.change_goal, Runs::chooseMain)
+                                } else if (page == "runs") {
+                                    SplitMenu(state.range, listOf(null) + state.splits, R.string.change_range) { Runs.range = it }
                                 }
-                                IconButton({ dialog = "delete" }) {
-                                    Icon(painterResource(R.drawable.delete), stringResource(R.string.delete))
-                                }
-                            } else if (page == "drive" && drive != null) {
-                                IconButton({ dialog = "export" }) {
-                                    Icon(painterResource(R.drawable.download), stringResource(R.string.export))
-                                }
-                                IconButton({ dialog = "deleteDrive" }) {
-                                    Icon(painterResource(R.drawable.delete), stringResource(R.string.drive_delete))
-                                }
-                            } else if (page == "measure") {
-                                SplitMenu(state.main, state.splits, R.string.change_goal, Runs::chooseMain)
-                            } else if (page == "runs") {
-                                SplitMenu(state.range, listOf(null) + state.splits, R.string.change_range) { Runs.range = it }
+                            },
+                            colors = TopAppBarDefaults.topAppBarColors(
+                                containerColor = ground, scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                            ),
+                            scrollBehavior = scroll
+                        )
+                        // Eigener Streifen für die Messanzeige in der Farbe der Titelleiste
+                        if (inTab) {
+                            val lifted = FastOutLinearInEasing.transform(scroll.state.collapsedFraction)
+                            Box(Modifier.fillMaxWidth().height(BAND).background(lerp(ground, MaterialTheme.colorScheme.surfaceContainerHigh, lifted))) {
+                                if (signal != null) SignalBand(signal, state.highest.speed, preview)
                             }
-                        },
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = ground, scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                        ),
-                        scrollBehavior = scroll
-                    )
+                        }
+                    }
                 },
                 bottomBar = {
                     if (inTab || page == "run" || page == "drive") ShortNavigationBar {
@@ -599,11 +609,8 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
-                if (inTab && signal != null) {
-                    SignalLine(signal, state.highest.speed, preview, Modifier.padding(top = padding.calculateTopPadding()))
-                }
             }
-            if (signal == Signal.GLOW) SignalFrame()
+            if (signal != null && !signal.inBand) SignalFrame(signal, state.highest.speed, preview)
         }
 
         val close = { dialog = "" }

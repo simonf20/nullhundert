@@ -67,19 +67,19 @@ fun NullhundertTheme(wallpaper: Boolean, content: @Composable () -> Unit) {
 }
 
 /** Hauptkarte in der Farbe des Zustands, in Hell und Dunkel gleich. curve ist die Linie aus dem Logo. */
-class StateLook(val back: Color, val ink: Color, val curve: Color)
+class StateLook(val back: Color, val ink: Color, val curve: Color, val shine: Color? = null)
 
 private val Orange = Color(0xFFFF9F0A)
 
 enum class CardState { OFF, WAIT, READY, RUNNING, DONE, BEST }
 
-/** Blau aus und fertig, grau warten, grün bereit, orange im Lauf, violett Bestwert. Mit Hintergrundbild-Farben ersetzt die Hauptfarbe das Blau. */
+/** Blau aus und fertig, grau warten, grün bereit, orange im Lauf, Gold für den Bestwert. Mit Hintergrundbild-Farben ersetzt die Hauptfarbe das Blau. */
 @Composable
 fun stateLook(state: CardState, wallpaper: Boolean): StateLook = when (state) {
     CardState.RUNNING -> StateLook(Orange, Color(0xFF1A0F00), Color(0xFFC97800))
     CardState.READY -> StateLook(Color(0xFF1B7A35), Color.White, Orange)
     CardState.WAIT -> StateLook(Color(0xFF48484C), Color.White, Orange)
-    CardState.BEST -> StateLook(Color(0xFF7A3FC2), Color.White, Orange) // wie im Motorsport die schnellste Runde
+    CardState.BEST -> StateLook(Color(0xFFE8BC3C), Color(0xFF2A1D00), Color(0xFF9A7400), Color(0xFFFBE79A))
     else -> if (wallpaper) {
         MaterialTheme.colorScheme.let { StateLook(it.primaryContainer, it.onPrimaryContainer, it.primary) }
     } else {
@@ -91,9 +91,16 @@ fun stateLook(state: CardState, wallpaper: Boolean): StateLook = when (state) {
 val goodColor: Color
     @Composable get() = if (isSystemInDarkTheme()) Color(0xFF7BDB8E) else Color(0xFF1B7A35)
 
-/** Rot für die laufende Messung. */
-val recordColor: Color
-    @Composable get() = if (isSystemInDarkTheme()) Color(0xFFFF453A) else Color(0xFFE0281C)
+/** Farbe der Messanzeige: rot außerhalb des Messbereichs, orange darin, grün mit erreichtem Ziel. */
+@Composable
+fun zoneColor(zone: Zone): Color {
+    val dark = isSystemInDarkTheme()
+    return when (zone) {
+        Zone.OUT -> if (dark) Color(0xFFFF453A) else Color(0xFFE0281C)
+        Zone.IN -> if (dark) Orange else Color(0xFFF28A00)
+        Zone.DONE -> if (dark) Color(0xFF32D76B) else Color(0xFF1B9E3F)
+    }
+}
 
 @Composable
 fun cardPalette(): Palette {

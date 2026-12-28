@@ -4,7 +4,7 @@ import {
   Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View,
 } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Avatar, Chips, Curve, GlassButton, Icon, LinkRow, LiveView, StateCard, SpeedView, SwipeRow, tabular, useTheme } from './anzeige';
+import { Avatar, BAND, Chips, Curve, GlassButton, Icon, LinkRow, LiveView, StateCard, SpeedView, SwipeRow, Tiles, tabular, useTheme } from './anzeige';
 import { activeCar, carName, carOf, current, runsOf, specText, toPs } from './garage';
 import { Garage } from './garageseiten';
 import { Charts, RunCharts } from './diagramm';
@@ -24,10 +24,10 @@ const MIN_SPAN = 10; // in der gewählten Einheit
 const MAX_SPEED = 350; // km/h
 const IDLE_CHOICES = [2, 5, 10, 20, 30, 0]; // Minuten, 0 = nie
 
-/** Die ScrollView muss ganz außen stehen, damit iOS die Ränder für Titel und Reiter selbst setzt. */
-function Page({ children, bottom = 20, ...rest }) {
+/** tab = true für die Seiten der Reiter: Dort bleibt oben ein Streifen für die Messanzeige frei. Die ScrollView muss ganz außen stehen, damit iOS die Ränder für Titel und Reiter selbst setzt. */
+function Page({ children, bottom = 20, tab, ...rest }) {
   return (
-    <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[styles.page, { paddingBottom: bottom }]} {...rest}>
+    <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[styles.page, tab && { paddingTop: BAND + 8 }, { paddingBottom: bottom }]} {...rest}>
       {children}
     </ScrollView>
   );
@@ -130,26 +130,22 @@ function Big({ value, unit }) {
 
 /** Bestwerte aller Abschnitte, dazu Höchsttempo und G-Kräfte. */
 function BestCard({ runs, cfg }) {
-  const { C, s } = useTheme();
+  const { s } = useTheme();
   const valid = counted(runs);
   const best = bestValues(valid, cfg);
   if (!best.length) return null;
   const top = peaks(valid);
-  const cell = (label, value, size, weight) => (
-    <View key={label} style={{ width: '33.33%' }}>
-      <Text style={s.soft}>{label}</Text>
-      <Text style={{ color: C.ink, fontSize: size, fontWeight: weight, ...tabular }} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
-    </View>
-  );
   return (
-    <View style={[s.card, { gap: 10 }]}>
-      <Text accessibilityRole="header" style={s.strong}>{text('Bestwerte')}{valid[0].demo ? ` (${text('Demo')})` : ''}</Text>
-      <View style={styles.bests}>{best.map(([x, t]) => cell(x.label, splitText(x, t), 22, '700'))}</View>
-      <View style={[styles.bests, s.divider, { paddingTop: 12 }]}>
-        {cell(text('Höchsttempo'), `${Math.floor(toUnit(top.speed))} ${unitName()}`, 20, '600')}
-        {cell(text('Max. Gas'), `${decimal(top.gas, 2)} g`, 20, '600')}
-        {cell(text('Max. Bremse'), `${decimal(top.brake, 2)} g`, 20, '600')}
-      </View>
+    <View style={[s.card, { gap: 12, paddingHorizontal: 14, paddingVertical: 16 }]}>
+      <Text accessibilityRole="header" style={[s.strong, { paddingHorizontal: 6 }]}>{text('Bestwerte')}{valid[0].demo ? ` (${text('Demo')})` : ''}</Text>
+      {/* Zwei oder vier Kacheln stehen zu zweit, sonst zu dritt */}
+      <Tiles inner columns={best.length < 5 && best.length % 2 === 0 ? 2 : 3} items={best.map(([x, t]) => ({ label: x.label, value: splitText(x, t) }))} />
+      <Tiles
+        inner columns={3} size={18}
+        items={[
+          { label: text('Höchsttempo'), value: Math.floor(toUnit(top.speed)), unit: unitName() },
+          { label: text('Max. Gas'), value: decimal(top.gas, 2), unit: 'g' }, { label: text('Max. Bremse'), value: decimal(top.brake, 2), unit: 'g' },
+        ]} />
     </View>
   );
 }
@@ -190,7 +186,7 @@ export function MeasurePage({ texts, accuracy, off, running, live, finished, run
   const run = runs[0];
   return (
     <>
-      <Page bottom={90}>
+      <Page tab bottom={90}>
         <MainCard {...{ texts, accuracy, off, running, live, finished, runs, cfg }} />
         {!off && <LiveView live={live} />}
         {/* Während des Laufs zählt nur, was gerade passiert */}
@@ -219,29 +215,21 @@ export function MeasurePage({ texts, accuracy, off, running, live, finished, run
 
 /** Tempo so groß wie möglich, darunter die Höchstwerte des Profils. */
 export function SpeedPage({ tracker, max, demo, onReset }) {
-  const { C, s } = useTheme();
-  const value = (label, shownValue) => (
-    <View style={{ width: '50%' }}>
-      <Text style={s.soft}>{text(label)}</Text>
-      <Text style={{ color: C.ink, fontSize: 24, fontWeight: '600', ...tabular }}>{shownValue}</Text>
-    </View>
-  );
-  const g = (v) => (v ? `${decimal(v, 2)} g` : '–');
+  const { s } = useTheme();
+  const g = (label, v) => ({ label: text(label), value: v ? decimal(v, 2) : '–', unit: v ? 'g' : '' });
   return (
     <SafeAreaProvider style={{ flex: 1 }}>
       <SpeedView tracker={tracker} max={max.speed} />
       <Footer>
-        <View style={[s.card, { paddingBottom: 6 }]}>
-          <View style={styles.bests}>
-            {value('Max. Tempo', max.speed ? `${shown(max.speed)} ${unitName()}` : '–')}
-            {value('Max. Gas', g(max.gas))}
-            {value('Max. Bremse', g(max.brake))}
-            {value('Max. Kurve', g(max.side))}
-          </View>
-          {demo
-            ? <View style={styles.reset}><Text style={s.soft}>{text('Demo')}</Text></View>
-            : <Pressable accessibilityRole="button" onPress={onReset} style={styles.reset}><Text style={s.link}>{text('Zurücksetzen')}</Text></Pressable>}
-        </View>
+        <Tiles
+          size={24}
+          items={[
+            { label: text('Max. Tempo'), value: max.speed ? shown(max.speed) : '–', unit: max.speed ? unitName() : '' },
+            g('Max. Gas', max.gas), g('Max. Bremse', max.brake), g('Max. Kurve', max.side),
+          ]} />
+        {demo
+          ? <View style={styles.reset}><Text style={s.soft}>{text('Demo')}</Text></View>
+          : <Pressable accessibilityRole="button" onPress={onReset} style={styles.reset}><Text style={s.link}>{text('Zurücksetzen')}</Text></Pressable>}
       </Footer>
     </SafeAreaProvider>
   );
@@ -361,7 +349,7 @@ export function RunsPage({ runs: all, drives: allDrives, cfg: settings, onOpen, 
   const entries = [...runs, ...(everything ? drives : runsOf(drives, cfg)).map((d) => ({ ...d, drive: d }))]
     .sort((a, b) => endOf(b) - endOf(a) || (a.drive ? 1 : 0) - (b.drive ? 1 : 0));
   return (
-    <Page>
+    <Page tab>
       <Chips value={everything} onChange={setEverything} choices={[[false, text(activeCar(cfg) ? 'Dieses Auto' : 'Gast')], [true, text('Alle Läufe')]]} />
       <BestCard runs={mine} cfg={cfg} />
       {!entries.length && (
@@ -558,7 +546,7 @@ export function SettingsPage({ cfg, onChange, off, onDemo, onNew, onSignal, gara
   }
 
   return (
-    <Page>
+    <Page tab>
       <Text accessibilityRole="header" style={[s.heading, { marginTop: 0 }]}>{text('Garage')}</Text>
       <Garage cfg={cfg} {...garage} />
 
@@ -602,7 +590,7 @@ export function SettingsPage({ cfg, onChange, off, onDemo, onNew, onSignal, gara
           </Pressable>
         ))}
       </View>
-      <Text style={[s.soft, styles.hint]}>{text('Antippen zeigt sie kurz zur Probe.')}</Text>
+      <Text style={[s.soft, styles.hint]}>{text('Rot heißt außerhalb des Messbereichs, orange darin, grün Ziel erreicht. Antippen zeigt eine Probe.')}</Text>
 
       <Text accessibilityRole="header" style={s.heading}>{text('Im Auto')}</Text>
       <View style={s.list}>
@@ -633,12 +621,11 @@ const styles = StyleSheet.create({
   big: { fontSize: 88, fontWeight: '700', letterSpacing: -3.5, flexShrink: 1, ...tabular },
   power: { fontSize: 40, fontWeight: '700', letterSpacing: -1, ...tabular },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  bests: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 12 },
   hint: { paddingHorizontal: 4, fontSize: 14 },
   step: { minHeight: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   map: { borderRadius: 24, overflow: 'hidden' },
   switch: { alignSelf: 'center' }, // React Native setzt sonst flex-start
-  reset: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
+  reset: { minHeight: 44, justifyContent: 'center', alignSelf: 'center' },
   input: { width: 90, minHeight: 48, fontSize: 20, textAlign: 'right', ...tabular },
   footer: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 190, justifyContent: 'flex-end' },
 });

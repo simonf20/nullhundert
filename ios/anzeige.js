@@ -4,20 +4,23 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Animated, AppState, Image, PanResponder, Pressable, StyleSheet, Text, View, useColorScheme, useWindowDimensions,
 } from 'react-native';
-import Svg, { Circle, Line, Path, Polyline, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, Defs, Line, LinearGradient, Path, Polyline, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { photoUri } from './bilder';
 import { fromUnit, shown, toUnit, unitName } from './einheit';
 import { COLORS } from './garage';
 import { curveMarks, sec } from './laeufe';
 import { decimal, t } from './sprache';
 
+/** Höhe des Streifens unter der Titelleiste, in dem die Messanzeige läuft. Die Kacheln beginnen erst darunter. */
+export const BAND = 14;
+
 const LIGHT = {
   ground: '#F2F2F7', card: '#FFFFFF', bar: '#FBFBFD', line: '#E3E3E8', ink: '#111113', soft: '#66666B',
-  blue: '#0060DF', button: '#0060DF', good: '#1B7A35', bad: '#C4281C', delete: '#D92D20', ghost: '#A9A9B0', track: '#DADAE0', record: '#E0281C', off: '#C9C9D0',
+  blue: '#0060DF', button: '#0060DF', good: '#1B7A35', bad: '#C4281C', delete: '#D92D20', ghost: '#A9A9B0', track: '#DADAE0', record: '#E0281C', within: '#F28A00', reached: '#1B9E3F', off: '#C9C9D0',
 };
 const DARK = {
   ground: '#000000', card: '#1C1C1E', bar: '#111113', line: '#38383C', ink: '#FFFFFF', soft: '#A5A5AD',
-  blue: '#4C9BFF', button: '#0060DF', good: '#32D76B', bad: '#FF6961', delete: '#D92D20', ghost: '#77777F', track: '#2C2C30', record: '#FF453A', off: '#48484C',
+  blue: '#4C9BFF', button: '#0060DF', good: '#32D76B', bad: '#FF6961', delete: '#D92D20', ghost: '#77777F', track: '#2C2C30', record: '#FF453A', within: '#FF9F0A', reached: '#32D76B', off: '#48484C',
 };
 export const tabular = { fontVariant: ['tabular-nums'] };
 export const gText = (v) => sec(Math.abs(v));
@@ -75,8 +78,8 @@ export function Avatar({ car, size, uri }) {
   );
 }
 
-/** Kopf einer Seite: Name, davor auf Wunsch das Profilbild zum Umschalten. profile = { car, name, hint }, children stehen dahinter */
-export function PageTitle({ title, profile, onPress, children }) {
+/** Kopf einer Seite: Name, davor auf Wunsch das Profilbild zum Umschalten. profile = { car, name, hint } */
+export function PageTitle({ title, profile, onPress }) {
   const { C } = useTheme();
   return (
     <View style={styles.head}>
@@ -86,7 +89,35 @@ export function PageTitle({ title, profile, onPress, children }) {
         </Pressable>
       )}
       <Text accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={1.15} style={[styles.title, { color: C.ink }]}>{title}</Text>
-      {children}
+    </View>
+  );
+}
+
+/** Kleine Kachel mit einem Wert. inner = true für Kacheln in einer Karte, sonst steht sie für sich. */
+export function Tile({ label, value, unit, size = 20, inner }) {
+  const { C, s } = useTheme();
+  return (
+    <View style={[styles.tile, inner ? { backgroundColor: C.ground } : { backgroundColor: C.card, borderRadius: 20, padding: 14 }]}>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[s.soft, { fontSize: inner ? 12 : 14 }]}>{label}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: C.ink, fontSize: size, fontWeight: '600', ...tabular }}>
+        {value}{unit ? <Text style={{ fontSize: 13, fontWeight: '400', color: C.soft }}> {unit}</Text> : null}
+      </Text>
+    </View>
+  );
+}
+
+/** Kacheln in gleich breiten Spalten. items = [{ label, value, unit }] */
+export function Tiles({ items, columns = 2, ...rest }) {
+  const rows = [];
+  for (let i = 0; i < items.length; i += columns) rows.push(items.slice(i, i + columns));
+  return (
+    <View style={{ gap: 8 }}>
+      {rows.map((row) => (
+        <View key={row[0].label} style={{ flexDirection: 'row', gap: 8 }}>
+          {row.map((item) => <Tile key={item.label} {...item} {...rest} />)}
+          {row.length < columns && <View style={{ flex: columns - row.length, marginLeft: 8 * (columns - row.length - 1) }} />}
+        </View>
+      ))}
     </View>
   );
 }
@@ -252,7 +283,7 @@ const STATES = {
   ready: { back: '#1B7A35', ink: '#FFFFFF', curve: '#FF9F0A' },
   running: { back: '#FF9F0A', ink: '#1A0F00', curve: '#C97800' },
   done: { back: '#0060DF', ink: '#FFFFFF', curve: '#FF9F0A' },
-  best: { back: '#7A3FC2', ink: '#FFFFFF', curve: '#FF9F0A' }, // wie im Motorsport die schnellste Runde
+  best: { back: '#E8BC3C', ink: '#2A1D00', curve: '#9A7400', shine: '#FBE79A' }, // Gold
 };
 
 /** Liest die Live-Werte zehnmal pro Sekunde, solange die App zu sehen ist. */
@@ -272,10 +303,22 @@ export function useLive(tracker) {
  * state = Schlüssel aus STATES. Mit live steht rechts das Tempo statt der Kurve, während des Laufs sind Tempo und Zeit vertauscht.
  */
 export function StateCard({ state, title, label, detail, value, unit, accuracy, live }) {
-  const { back, ink, curve } = STATES[state];
+  const { back, ink, curve, shine } = STATES[state];
   const text = { color: ink };
   return (
     <View style={[styles.state, { backgroundColor: back }]}>
+      {shine && (
+        <Svg style={StyleSheet.absoluteFill}>
+          <Defs>
+            <LinearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+              <Stop offset="0" stopColor={back} />
+              <Stop offset="0.45" stopColor={shine} />
+              <Stop offset="1" stopColor={back} />
+            </LinearGradient>
+          </Defs>
+          <Rect width="100%" height="100%" fill="url(#gold)" />
+        </Svg>
+      )}
       {!live && (
         <Svg width={150} height={120} viewBox="0 0 150 120" style={styles.stateCurve}>
           <Path d="M8 116C30 72 72 44 156 28" fill="none" stroke={curve} strokeWidth={7} strokeLinecap="round" />
@@ -351,7 +394,7 @@ export function SpeedView({ tracker, max }) {
   const radius = center - 14;
   return (
     <View
-      onLayout={({ nativeEvent: { layout } }) => setSize(Math.min(layout.width - 40, layout.height - 16, 420))} style={styles.speed}
+      onLayout={({ nativeEvent: { layout } }) => setSize(Math.min(layout.width - 40, layout.height - BAND - 12, 420))} style={styles.speed}
       accessible accessibilityLabel={live.gps ? t('Tempo {x} {u}', { x: shown(live.kmh) }) : t('Warte auf GPS')}>
       {size > 0 && (
         <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
@@ -382,33 +425,29 @@ export function LiveView({ live: source }) {
   const { C, s } = useTheme();
   const live = useLive(source);
   const total = Math.hypot(live.forward, live.right);
-  const scale = (60 / RANGE) * (total > RANGE ? RANGE / total : 1);
-  const px = 64 - live.right * scale;
-  const py = 64 + live.forward * scale;
+  const scale = (54 / RANGE) * (total > RANGE ? RANGE / total : 1);
+  const px = 58 - live.right * scale;
+  const py = 58 + live.forward * scale;
   const g = (value) => (live.aligned ? gText(value) : '–');
-  const peak = (label, value, unit) => (
-    <View style={{ width: '50%' }}>
-      <Text numberOfLines={1} style={[s.soft, { fontSize: 13 }]}>{label}</Text>
-      <Text numberOfLines={1} adjustsFontSizeToFit style={s.number}>{value}<Text style={{ fontSize: 13, fontWeight: '400', color: C.soft }}> {unit}</Text></Text>
-    </View>
-  );
   return (
-    <View style={[s.card, { gap: 10 }]}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
-        <Svg width={128} height={128} accessible accessibilityLabel={`${g(total)} g`}>
-          {[60, 60 / RANGE, 30 / RANGE].map((r) => (
-            <Circle key={r} cx={64} cy={64} r={r} fill="none" stroke={C.line} strokeWidth={1.5} />
+    <View style={[s.card, { gap: 10, paddingHorizontal: 14, paddingVertical: 14 }]}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <Svg width={116} height={116} accessible accessibilityLabel={`${g(total)} g`}>
+          {[54, 54 / RANGE, 27 / RANGE].map((r) => (
+            <Circle key={r} cx={58} cy={58} r={r} fill="none" stroke={C.line} strokeWidth={1.5} />
           ))}
-          <Line x1={4} x2={124} y1={64} y2={64} stroke={C.line} strokeWidth={1.5} />
-          <Line x1={64} x2={64} y1={4} y2={124} stroke={C.line} strokeWidth={1.5} />
-          {live.aligned && <Line x1={64} y1={64} x2={px} y2={py} stroke={C.blue} strokeWidth={4} strokeLinecap="round" />}
+          <Line x1={4} x2={112} y1={58} y2={58} stroke={C.line} strokeWidth={1.5} />
+          <Line x1={58} x2={58} y1={4} y2={112} stroke={C.line} strokeWidth={1.5} />
+          {live.aligned && <Line x1={58} y1={58} x2={px} y2={py} stroke={C.blue} strokeWidth={4} strokeLinecap="round" />}
           {live.aligned && <Circle cx={px} cy={py} r={8} fill={C.blue} />}
         </Svg>
-        <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', rowGap: 14 }}>
-          {peak(t('Max. Tempo'), shown(live.peakSpeed), unitName())}
-          {peak(t('Max. Gas'), g(live.peakForward), 'g')}
-          {peak(t('Max. Bremse'), g(live.peakBrake), 'g')}
-          {peak(t('Max. Kurve'), g(live.peakSide), 'g')}
+        <View style={{ flex: 1 }}>
+          <Tiles
+            inner
+            items={[
+              { label: t('Max. Tempo'), value: shown(live.peakSpeed), unit: unitName() }, { label: t('Max. Gas'), value: g(live.peakForward), unit: 'g' },
+              { label: t('Max. Bremse'), value: g(live.peakBrake), unit: 'g' }, { label: t('Max. Kurve'), value: g(live.peakSide), unit: 'g' },
+            ]} />
         </View>
       </View>
       {!live.aligned && <Text style={s.soft}>{t('Einmal geradeaus beschleunigen, dann erscheinen die G-Kräfte')}</Text>}
@@ -422,7 +461,8 @@ const styles = StyleSheet.create({
   numbers: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   stateUnit: { fontSize: 24, fontWeight: '600' },
   stateNumber: { fontSize: 88, fontWeight: '700', letterSpacing: -3.5, flexShrink: 1, ...tabular },
-  speed: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
+  tile: { flex: 1, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 9, gap: 1 },
+  speed: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', paddingHorizontal: 12, paddingBottom: 6 },
   top: { position: 'absolute', fontSize: 15, fontWeight: '600', ...tabular },
   speedNumber: { fontWeight: '700', letterSpacing: -5, textAlign: 'center', ...tabular },
   title: { fontSize: 28, fontWeight: '700', letterSpacing: -0.4 },

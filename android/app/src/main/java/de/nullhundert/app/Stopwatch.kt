@@ -3,6 +3,8 @@ package de.nullhundert.app
 import kotlin.math.max
 import kotlin.math.min
 
+enum class Zone { OUT, IN, DONE }
+
 /**
  * Mitlaufende Zeit für das Ziel, gleich wie stoppuhr.js in der iPhone-App.
  * Nur für die Anzeige während der Fahrt. Die genaue Zeit rechnet danach RunAnalyzer aus der ganzen Aufzeichnung.
@@ -25,6 +27,14 @@ class Stopwatch {
     private var now = 0.0
 
     val active get() = begin != null && end == null
+
+    /** Für die Messanzeige: außerhalb des Messbereichs, darin, oder kurz nach dem Ziel. */
+    val zone: Zone
+        get() = when {
+            active -> Zone.IN
+            end?.let { now - it < SHOW_END } == true -> Zone.DONE
+            else -> Zone.OUT
+        }
 
     /** Sekunden seit dem Start, null ohne Lauf. Nach dem Ziel bleibt die Zeit stehen. */
     val seconds: Double? get() = begin?.let { max(0.0, (end ?: now) - it) }
@@ -92,6 +102,7 @@ class Stopwatch {
         const val FIRST_FOOT = 0.35 // s, so lange dauert der erste Fuß etwa
         const val SURE = 2 // km/h über dem Startwert, erst dann gilt er als durchfahren
         const val STALL = 1.5 // s ohne Fortschritt, dann war es kein Lauf
+        const val SHOW_END = 10 // s, so lange gilt das Ziel danach als erreicht
         const val FAST = 150 // km/h, darüber geht es langsamer voran und STALL gilt doppelt
     }
 }

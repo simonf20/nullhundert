@@ -228,13 +228,12 @@
     <string name="beat">Zu schlagen: %1$s</string>
     <string name="beat_split">Zu schlagen, %1$s</string>
     <string name="signal_heading">Anzeige beim Messen (Test)</string>
-    <string name="signal_hint">Antippen zeigt sie kurz zur Probe.</string>
+    <string name="signal_hint">Rot heißt außerhalb des Messbereichs, orange darin, grün Ziel erreicht. Antippen zeigt eine Probe.</string>
     <string name="signal_on">Messung ist an</string>
     <string name="signal_dot">Punkt</string>
     <string name="signal_line">Pulsierende Linie</string>
     <string name="signal_sweep">Lauflicht</string>
     <string name="signal_speed">Tempolinie</string>
-    <string name="signal_heart">Herzschlag</string>
     <string name="signal_glow">Leuchtrand</string>
     <string name="time">Zeit</string>
     <string name="g_force">g-Kraft</string>
@@ -269,4 +268,5 @@
     <string name="change_range">Bereich %1$s, ändern</string>
     <string name="range_none">Kein Lauf enthält %1$s %2$s.</string>
     <string name="range_tap">Antippen zeigt den Abschnitt oben und im Diagramm.</string>
+    <string name="signal_grow">Wachsender Rand</string>
 </resources>
