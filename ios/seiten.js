@@ -18,7 +18,7 @@ import { levelTime } from './werkzeuge';
 import { ToolList } from './werkzeugseite';
 import { UNITS, fromUnit, shown, toUnit, unitName } from './einheit';
 import {
-  bestRun, bestValues, byDay, clock, comparison, counted, date, gap, headline, headlineSpan, headlineUnit, headlineValue, inRuns, isBest, isBestAnywhere, maximaOf, problem, quarterOf, reach, sec, steps, timingFor, timings, usesRollout, wayOf, withRollout,
+  bestRun, bestValues, byDay, clock, comparison, counted, date, gap, headline, headlineSpan, headlineUnit, headlineValue, inRuns, isBest, isBestAnywhere, miles, maximaOf, problem, quarterOf, reach, sec, steps, timingFor, timings, usesRollout, wayOf, withRollout,
 } from './laeufe';
 import { driveChannels, loadPoints } from './fahrt';
 import { LockProvider } from './griff';
