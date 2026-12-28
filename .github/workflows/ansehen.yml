@@ -5,6 +5,31 @@ on:
 permissions:
   contents: write
 jobs:
+  uhr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: python3 test/uhr.py; cd android && chmod +x gradlew && ./gradlew --console=plain :wear:assembleDebug > ../test/bau.txt 2>&1; mkdir -p ../test/out; grep -E '^(e|w):|FAILED|went wrong|BUILD|Could not|error' ../test/bau.txt > ../test/out/bau.txt; cp wear/build/outputs/apk/debug/wear-debug.apk ../test/wear.apk && ls -l ../test/wear.apk >> ../test/out/bau.txt || true
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        if: hashFiles('test/wear.apk') != ''
+        continue-on-error: true
+        with:
+          api-level: 34
+          target: android-wear
+          arch: x86_64
+          profile: wearos_large_round
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: bash test/uhr.sh
+      - if: always()
+        run: |
+          cp -r test/out /tmp/out && mkdir /tmp/b && cd /tmp/b && git init -q -b bilder-uhr && cp /tmp/out/* . && git add -A && git -c user.name=test -c user.email=test@example.com commit -qm Bilder && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" bilder-uhr
   bilder:
     runs-on: ubuntu-latest
     timeout-minutes: 40
