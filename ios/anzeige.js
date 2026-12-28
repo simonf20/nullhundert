@@ -11,26 +11,29 @@ import { COLORS } from './garage';
 import { NO_MAX } from './hoechstwerte';
 import { VALUES } from './obd';
 import { curveMarks, sec } from './laeufe';
+import { SystemIcon } from './symbol';
+import { Switcher } from './umschalter';
 import { decimal, t, unitText } from './sprache';
 
 /** Höhe des Streifens unter der Titelleiste, in dem die Messanzeige läuft. Die Kacheln beginnen erst darunter. */
 export const BAND = 14;
 
+// Flächen in den Stufen von iOS für gruppierte Seiten: ground = Hintergrund, card = Kachel, inner = Kachel in der Kachel
 const LIGHT = {
-  ground: '#F2F2F7', card: '#FFFFFF', bar: '#FBFBFD', line: '#E3E3E8', ink: '#111113', soft: '#66666B',
+  ground: '#F2F2F7', card: '#FFFFFF', inner: '#F2F2F7', bar: '#FBFBFD', line: '#E3E3E8', ink: '#111113', soft: '#66666B',
   blue: '#0060DF', button: '#0060DF', good: '#1B7A35', bad: '#C4281C', delete: '#D92D20', ghost: '#A9A9B0', track: '#DADAE0', record: '#E0281C', within: '#F28A00', reached: '#1B9E3F', off: '#C9C9D0',
 };
 const DARK = {
-  ground: '#1C1C1E', card: '#000000', bar: '#111113', line: '#2C2C30', ink: '#FFFFFF', soft: '#A5A5AD',
-  blue: '#4C9BFF', button: '#0060DF', good: '#32D76B', bad: '#FF6961', delete: '#D92D20', ghost: '#77777F', track: '#2C2C30', record: '#FF453A', within: '#FF9F0A', reached: '#32D76B', off: '#48484C',
+  ground: '#000000', card: '#1C1C1E', inner: '#2C2C2E', bar: '#111113', line: '#38383A', ink: '#FFFFFF', soft: '#A5A5AD',
+  blue: '#4C9BFF', button: '#0060DF', good: '#32D76B', bad: '#FF6961', delete: '#D92D20', ghost: '#77777F', track: '#3A3A3C', record: '#FF453A', within: '#FF9F0A', reached: '#32D76B', off: '#48484C',
 };
 export const tabular = { fontVariant: ['tabular-nums'] };
 export const gText = (v) => sec(Math.abs(v));
 
 const makeStyles = (C) => StyleSheet.create({
   heading: { color: C.ink, fontSize: 20, fontWeight: '700', paddingHorizontal: 4, marginTop: 10 },
-  card: { backgroundColor: C.card, borderRadius: 24, paddingHorizontal: 20, paddingVertical: 18 },
-  list: { backgroundColor: C.card, borderRadius: 24, paddingHorizontal: 20, paddingVertical: 2, overflow: 'hidden' },
+  card: { backgroundColor: C.card, borderRadius: 26, borderCurve: 'continuous', paddingHorizontal: 20, paddingVertical: 18 },
+  list: { backgroundColor: C.card, borderRadius: 26, borderCurve: 'continuous', paddingHorizontal: 20, paddingVertical: 2, overflow: 'hidden' },
   row: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 10 },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.line },
   strong: { color: C.ink, fontSize: 17, fontWeight: '600' },
@@ -63,6 +66,7 @@ const ICONS = {
   guest: 'M13 12.5a4.2 4.2 0 1 0 0-8.4a4.2 4.2 0 0 0 0 8.4M5 21.5c.8-4 3.8-6 8-6s7.2 2 8 6',
 };
 export function Icon({ name, color, size = 26 }) {
+  if (SystemIcon && SystemIcon.has(name)) return <SystemIcon name={name} color={color} size={size} />;
   return (
     <Svg width={size} height={size} viewBox="0 0 26 26">
       <Path d={ICONS[name]} fill="none" stroke={color} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
@@ -108,7 +112,7 @@ export function Tile({ label, value, unit, max, sub, selected, onPress, size = 2
     <Frame
       {...(onPress ? { onPress, accessibilityRole: 'radio', accessibilityState: { selected: !!selected } } : null)}
       style={[
-        styles.tile, inner ? { backgroundColor: C.ground } : { backgroundColor: C.card, borderRadius: 20, padding: 14 },
+        styles.tile, inner ? { backgroundColor: C.inner } : { backgroundColor: C.card, borderRadius: 20, padding: 14 },
         onPress && { borderWidth: 2, borderColor: selected ? C.blue : 'transparent', paddingHorizontal: 8, paddingVertical: 7 },
       ]}>
       <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[s.soft, { fontSize: inner ? 12 : 14 }, selected && { color: C.blue, fontWeight: '600' }]}>{label}</Text>
@@ -194,7 +198,8 @@ export function SwitchRow({ label, value, onChange, first }) {
   );
 }
 
-const GLASS = isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
+/** Glas gibt es ab iOS 26. Dann sind auch die Leisten durchsichtig. */
+export const GLASS = isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
 
 /** Großer Knopf aus Glas, vor iOS 26 als normale Fläche. */
 export function GlassButton({ label, onPress, primary }) {
@@ -264,9 +269,12 @@ export function SwipeRow({ label, onDelete, disabled, children }) {
   );
 }
 
-/** Auswahl als Reihe von Knöpfen. choices = [[Wert, Text, Text für VoiceOver]] */
+/** Auswahl mit dem Umschalter von iOS, bei langen Texten als Reihe von Knöpfen. choices = [[Wert, Text, Text für VoiceOver]] */
 export function Chips({ choices, value, onChange }) {
   const { C, s } = useTheme();
+  if (choices.length < 7 && choices.reduce((sum, [, label]) => sum + label.length, 0) < 37) {
+    return <Switcher names={choices.map(([, label]) => label)} spoken={choices.map(([, label, spoken]) => spoken ?? label)} at={choices.findIndex(([key]) => key === value)} onChange={(i) => onChange(choices[i][0])} />;
+  }
   return (
     <View style={[s.card, styles.chips]}>
       {choices.map(([key, label, spoken]) => {
@@ -274,7 +282,7 @@ export function Chips({ choices, value, onChange }) {
         return (
           <Pressable
             key={key} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={spoken ?? label}
-            onPress={() => onChange(key)} style={[styles.chip, { backgroundColor: on ? C.button : C.ground }]}>
+            onPress={() => onChange(key)} style={[styles.chip, { backgroundColor: on ? C.button : C.inner }]}>
             <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: on ? '#FFFFFF' : C.ink, fontSize: 16, fontWeight: '600' }}>
               {label}
             </Text>
@@ -284,6 +292,16 @@ export function Chips({ choices, value, onChange }) {
     </View>
   );
 }
+
+/** Verlauf für die Fläche unter einer Kurve, zu benutzen mit fill="url(#id)" */
+export const Shade = ({ id, color }) => (
+  <Defs>
+    <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+      <Stop offset="0" stopColor={color} stopOpacity={0.34} />
+      <Stop offset="1" stopColor={color} stopOpacity={0.02} />
+    </LinearGradient>
+  </Defs>
+);
 
 export function Curve({ run, runs, cfg, height = 160 }) {
   const { C } = useTheme();
@@ -319,6 +337,8 @@ export function Curve({ run, runs, cfg, height = 160 }) {
             <SvgText key={`t${m}`} x={0} y={y(fromUnit(m)) + 4.5} fill={C.soft} fontSize={13}>{m}</SvgText>
           ))}
           {ghostPoints.length > 1 && line(ghostPoints.join(' '), C.ghost, 2, '4 5')}
+          <Shade id="curve" color={C.blue} />
+          {curve.length > 1 && <Path d={`M${x(0)} ${bottom}L${curve.map((v, i) => `${x(i)} ${y(v)}`).join('L')}L${x(curve.length - 1)} ${bottom}z`} fill="url(#curve)" />}
           {curve.length > 1 && line(curve.map((v, i) => `${x(i)},${y(v)}`).join(' '), C.blue, 4)}
           {dots.map((at) => {
             const i = Math.min(Math.floor(at), curve.length - 2);
@@ -338,11 +358,11 @@ const RANGE = 1.2; // äußerer Ring in g
 
 // Hauptkarte in der Farbe des Zustands, in Hell und Dunkel gleich
 const STATES = {
-  off: { back: '#0060DF', ink: '#FFFFFF', curve: '#FF9F0A' },
-  wait: { back: '#48484C', ink: '#FFFFFF', curve: '#FF9F0A' },
-  ready: { back: '#1B7A35', ink: '#FFFFFF', curve: '#FF9F0A' },
-  running: { back: '#FF9F0A', ink: '#1A0F00', curve: '#C97800' },
-  done: { back: '#0060DF', ink: '#FFFFFF', curve: '#FF9F0A' },
+  off: { back: '#0060DF', from: '#1A72EA', to: '#004FC0', ink: '#FFFFFF', curve: '#FF9F0A' },
+  wait: { back: '#48484C', from: '#5C5C62', to: '#3A3A3E', ink: '#FFFFFF', curve: '#FF9F0A' },
+  ready: { back: '#1B7A35', from: '#238842', to: '#14662B', ink: '#FFFFFF', curve: '#FF9F0A' },
+  running: { back: '#FF9F0A', from: '#FFB340', to: '#FF9500', ink: '#1A0F00', curve: '#C97800' },
+  done: { back: '#0060DF', from: '#1A72EA', to: '#004FC0', ink: '#FFFFFF', curve: '#FF9F0A' },
   best: { back: '#E8BC3C', ink: '#2A1D00', curve: '#9A7400', shine: '#FBE79A' }, // Gold
 };
 
@@ -363,24 +383,29 @@ export function useLive(tracker) {
  * state = Schlüssel aus STATES. Mit live steht rechts das Tempo statt der Kurve, während des Laufs sind Tempo und Zeit vertauscht.
  */
 export function StateCard({ state, title, label, detail, value, unit, accuracy, gps = 'GPS', live }) {
-  const { back, ink, curve, shine } = STATES[state];
+  const { back, from = back, to = back, ink, curve, shine } = STATES[state];
   const text = { color: ink };
   return (
     <View style={[styles.state, { backgroundColor: back }]}>
-      {shine && (
-        <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
-          <Defs>
-            <LinearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
-              <Stop offset="0" stopColor={back} />
-              <Stop offset="0.45" stopColor={shine} />
-              <Stop offset="1" stopColor={back} />
-            </LinearGradient>
-          </Defs>
-          <Rect width="100%" height="100%" fill="url(#gold)" />
-        </Svg>
-      )}
+      <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
+        <Defs>
+          <LinearGradient id={`state-${state}`} x1="0" y1="0" x2="1" y2="1">
+            <Stop offset="0" stopColor={from} />
+            {shine && <Stop offset="0.45" stopColor={shine} />}
+            <Stop offset="1" stopColor={to} />
+          </LinearGradient>
+        </Defs>
+        <Rect width="100%" height="100%" fill={`url(#state-${state})`} />
+      </Svg>
       {!live && (
         <Svg width={150} height={120} viewBox="0 0 150 120" style={styles.stateCurve}>
+          <Defs>
+            <LinearGradient id="logo" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0.2" stopColor={curve} stopOpacity={0.32} />
+              <Stop offset="1" stopColor={curve} stopOpacity={0} />
+            </LinearGradient>
+          </Defs>
+          <Path d="M8 116C30 72 72 44 156 28V120H6z" fill="url(#logo)" />
           <Path d="M8 116C30 72 72 44 156 28" fill="none" stroke={curve} strokeWidth={7} strokeLinecap="round" />
         </Svg>
       )}
@@ -608,12 +633,12 @@ export function LiveView({ live: source, forces, circle }) {
 }
 
 const styles = StyleSheet.create({
-  state: { borderRadius: 28, padding: 20, minHeight: 190, overflow: 'hidden' },
+  state: { borderRadius: 30, borderCurve: 'continuous', padding: 20, minHeight: 190, overflow: 'hidden' },
   stateCurve: { position: 'absolute', right: -6, bottom: 0 },
   numbers: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   stateUnit: { fontSize: 24, fontWeight: '600' },
   stateNumber: { fontSize: 88, fontWeight: '700', letterSpacing: -3.5, flexShrink: 1, ...tabular },
-  tile: { flex: 1, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 9, gap: 1 },
+  tile: { flex: 1, borderRadius: 16, borderCurve: 'continuous', paddingHorizontal: 10, paddingVertical: 9, gap: 1 },
   swipeHead: { flexDirection: 'row', alignItems: 'center', paddingLeft: 20, paddingRight: 14 },
   speedNumber: { fontWeight: '700', textAlign: 'center', ...tabular },
   title: { fontSize: 28, fontWeight: '700', letterSpacing: -0.4 },

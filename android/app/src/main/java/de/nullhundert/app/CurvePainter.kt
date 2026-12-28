@@ -4,8 +4,10 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.DashPathEffect
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Shader
 import android.graphics.Typeface
 import kotlin.math.max
 
@@ -93,6 +95,12 @@ class CurvePainter(private val unit: Float, private val colors: Palette) {
         val path = Path()
         path.moveTo(x(0f), y(curve[0]))
         for (i in 1 until curve.size) path.lineTo(x(i.toFloat()), y(curve[i]))
+        val area = Path(path)
+        area.lineTo(x(curve.size - 1f), bottom)
+        area.lineTo(x(0f), bottom)
+        area.close()
+        val tint = line.color and 0xFFFFFF
+        canvas.drawPath(area, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = LinearGradient(0f, top, 0f, bottom, tint or (0x57 shl 24), tint or (0x05 shl 24), Shader.TileMode.CLAMP) })
         canvas.drawPath(path, line)
 
         for (at in dots) {

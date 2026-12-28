@@ -238,14 +238,19 @@ private fun StateCard(card: CardState, state: UiState, title: String, value: Str
     Card(Modifier.fillMaxWidth(), shape = CardShape, colors = CardDefaults.cardColors(back, ink)) {
         Column(
             Modifier.fillMaxWidth().drawBehind {
-                look.shine?.let { drawRect(Brush.linearGradient(0f to look.back, 0.45f to it, 1f to look.back)) }
+                val shine = look.shine
+                drawRect(if (shine != null) Brush.linearGradient(0f to look.from, 0.45f to shine, 1f to look.to) else Brush.linearGradient(listOf(look.from, look.to)))
                 if (measuring) return@drawBehind
                 val path = Path().apply {
                     moveTo(8f, 116f)
                     cubicTo(30f, 72f, 72f, 44f, 156f, 28f)
                 }
                 translate(size.width - 144 * density, size.height - 120 * density) {
-                    scale(density, Offset.Zero) { drawPath(path, look.curve, style = Stroke(7f, cap = StrokeCap.Round)) }
+                    scale(density, Offset.Zero) {
+                        val area = Path().apply { addPath(path); lineTo(156f, 120f); lineTo(6f, 120f); close() }
+                        drawPath(area, Brush.verticalGradient(listOf(look.curve.copy(alpha = 0.32f), look.curve.copy(alpha = 0f)), 28f, 120f))
+                        drawPath(path, look.curve, style = Stroke(7f, cap = StrokeCap.Round))
+                    }
                 }
             }.padding(20.dp)
         ) {

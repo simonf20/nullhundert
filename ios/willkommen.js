@@ -15,7 +15,7 @@ function Phone({ C }) {
     <>
       <Line x1={40} x2={220} y1={164} y2={164} stroke={C.line} strokeWidth={8} strokeLinecap="round" />
       <Path d="M108 164v-20h44v20" stroke={C.soft} strokeWidth={8} fill="none" strokeLinejoin="round" />
-      <Rect x={92} y={22} width={76} height={126} rx={14} fill={C.ground} stroke={C.blue} strokeWidth={6} />
+      <Rect x={92} y={22} width={76} height={126} rx={14} fill={C.inner} stroke={C.blue} strokeWidth={6} />
       <Path d="M106 118C116 90 132 72 154 60" stroke={ORANGE} strokeWidth={7} strokeLinecap="round" fill="none" />
       <Path d="M80 128v26M180 128v26" stroke={C.soft} strokeWidth={8} strokeLinecap="round" />
     </>
@@ -48,10 +48,10 @@ function Drive({ C }) {
 function Gear({ C }) {
   return (
     <>
-      <Rect x={24} y={76} width={92} height={74} rx={16} fill={C.ground} stroke={C.blue} strokeWidth={6} />
+      <Rect x={24} y={76} width={92} height={74} rx={16} fill={C.inner} stroke={C.blue} strokeWidth={6} />
       <Path d="M52 58a26 26 0 0 1 36 0M40 42a44 44 0 0 1 60 0" stroke={C.blue} strokeWidth={6} strokeLinecap="round" fill="none" />
       <SvgText x={70} y={121} fill={C.ink} fontSize={22} fontWeight="700" textAnchor="middle">GPS</SvgText>
-      <Path d="M150 76h86l-12 74h-62z" fill={C.ground} stroke={ORANGE} strokeWidth={6} strokeLinejoin="round" />
+      <Path d="M150 76h86l-12 74h-62z" fill={C.inner} stroke={ORANGE} strokeWidth={6} strokeLinejoin="round" />
       <SvgText x={193} y={121} fill={C.ink} fontSize={22} fontWeight="700" textAnchor="middle">OBD</SvgText>
     </>
   );

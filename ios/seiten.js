@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  Avatar, BAND, Chips, Curve, DESIGNS, DialCard, FORCES, GlassButton, Icon, LinkRow, LiveView, StateCard, SwipeCard, SwipeRow, SwitchRow, Tiles, ValuesCard, columnsFor, forceTiles, obdPeakTiles, obdTiles,
+  Avatar, BAND, Chips, Curve, DESIGNS, DialCard, FORCES, GLASS, GlassButton, Icon, LinkRow, LiveView, StateCard, SwipeCard, SwipeRow, SwitchRow, Tiles, ValuesCard, columnsFor, forceTiles, obdPeakTiles, obdTiles,
   tabular, useLive, useTheme,
 } from './anzeige';
 import { activeCar, carName, carOf, current, runsOf, specText, toPs } from './garage';
@@ -301,7 +301,7 @@ const SWITCHER = 52; // Höhe des Umschalters mit Abstand
 function Fixed({ children }) {
   const { C } = useTheme();
   const { top } = useSafeAreaInsets();
-  return <View style={{ paddingTop: top + BAND, height: top + BAND + SWITCHER, paddingHorizontal: 16, backgroundColor: C.ground }}>{children}</View>;
+  return <View style={{ paddingTop: top + BAND, height: top + BAND + SWITCHER, paddingHorizontal: 16, backgroundColor: GLASS ? 'transparent' : C.ground }}>{children}</View>;
 }
 
 /** Analyse mit zwei Ansichten: ein Lauf mit Fahrzeugdaten oder die Werkzeuge. */
@@ -312,7 +312,7 @@ export function EnginePage({ tools, onTools, onTool, ...props }) {
         {tools ? <ToolList onOpen={onTool} /> : <EngineView {...props} />}
       </Page>
       <SafeAreaProvider style={styles.fixed} pointerEvents="box-none">
-        <Fixed><Switcher names={[text('Lauf'), text('Werkzeuge')]} at={tools ? 1 : 0} onChange={(i) => onTools(i === 1)} /></Fixed>
+        <Fixed><Switcher big names={[text('Lauf'), text('Werkzeuge')]} at={tools ? 1 : 0} onChange={(i) => onTools(i === 1)} /></Fixed>
       </SafeAreaProvider>
     </>
   );
@@ -714,7 +714,7 @@ const styles = StyleSheet.create({
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   hint: { paddingHorizontal: 4, fontSize: 14 },
   step: { minHeight: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  map: { borderRadius: 24, overflow: 'hidden' },
+  map: { borderRadius: 26, borderCurve: 'continuous', overflow: 'hidden' },
   reset: { minHeight: 44, justifyContent: 'center', alignSelf: 'center' },
   input: { width: 90, minHeight: 48, fontSize: 20, textAlign: 'right', ...tabular },
   fixed: { position: 'absolute', top: 0, left: 0, right: 0, height: 220 }, // reicht für Titelleiste und Umschalter

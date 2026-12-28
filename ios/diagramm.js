@@ -1,8 +1,8 @@
 // Diagramm in den Laufdetails mit freier Auswahl der Größen, darunter der Griff auf der Zeitachse.
 import { useMemo, useRef, useState } from 'react';
 import { PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, Line, Polyline, Rect, Text as SvgText } from 'react-native-svg';
-import { tabular, useTheme } from './anzeige';
+import Svg, { Circle, Line, Path, Polyline, Rect, Text as SvgText } from 'react-native-svg';
+import { Shade, tabular, useTheme } from './anzeige';
 import { toUnit, unitName } from './einheit';
 import { Grip } from './griff';
 import { curveMarks, headlineSpan } from './laeufe';
@@ -96,6 +96,11 @@ function Plot({ series, width, zero, step, marker, mark, kind }) {
           key={`g${key}`} points={ghost.filter(([i, v]) => i >= 0 && i <= count - 1 && v <= scale.max).map(([i, v]) => `${x(i)},${y(v)}`).join(' ')}
           fill="none" stroke={C.ghost} strokeWidth={2} strokeDasharray="4 5" />
       ))}
+      {/* Fläche nur bei einer einzelnen Größe, sonst verdecken sie sich */}
+      {drawn.length === 1 && first.scale.min === 0 && <Shade id={`plot-${first.key}`} color={first.color} />}
+      {drawn.length === 1 && first.scale.min === 0 && (
+        <Path d={`M${x(0)} ${bottom}L${first.values.map((v, i) => `${x(i)} ${first.y(v)}`).join('L')}L${x(count - 1)} ${bottom}z`} fill={`url(#plot-${first.key})`} />
+      )}
       {drawn.map(({ key, values, y, color }) => (
         <Polyline
           key={key} points={values.map((v, i) => `${x(i)},${y(v)}`).join(' ')} fill="none" stroke={color} strokeWidth={3} strokeLinejoin="round"
@@ -198,7 +203,7 @@ export function Charts({ data: raw, step, zero = 0, start = 0, ghost, picked = [
         </Text>
         <Pressable
           accessibilityRole="button" onPress={() => setMarked(mark === null ? marker : null)}
-          style={[styles.pick, { flexGrow: 0, flexBasis: 'auto', paddingHorizontal: 14, backgroundColor: C.ground, borderColor: mark === null ? 'transparent' : C.blue }]}>
+          style={[styles.pick, { flexGrow: 0, flexBasis: 'auto', paddingHorizontal: 14, backgroundColor: C.inner, borderColor: mark === null ? 'transparent' : C.blue }]}>
           <Text style={{ color: C.blue, fontSize: 14, fontWeight: '600' }}>{t(mark === null ? 'Differenz ab hier' : 'Marke entfernen')}</Text>
         </Pressable>
       </View>
@@ -237,7 +242,7 @@ export function Charts({ data: raw, step, zero = 0, start = 0, ghost, picked = [
               <Pressable
                 key={key} accessibilityRole="checkbox" accessibilityState={{ checked: on }}
                 onPress={() => setMixed((list) => (on ? (list.length > 1 ? list.filter((k) => k !== key) : list) : [...list, key]))}
-                style={[styles.pick, { backgroundColor: C.ground, borderColor: on ? color : 'transparent' }]}>
+                style={[styles.pick, { backgroundColor: C.inner, borderColor: on ? color : 'transparent' }]}>
                 <Text style={{ color: on ? color : C.soft, fontSize: 14, fontWeight: '600' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{t(kind(key).name)}</Text>
               </Pressable>
             );

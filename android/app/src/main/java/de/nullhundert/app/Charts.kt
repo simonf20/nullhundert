@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -229,7 +230,7 @@ fun Charts(
                         for ((kind, one) in row) {
                             val on = kind.key in mixed
                             Box(
-                                Modifier.weight(1f).height(44.dp).clip(CircleShape).background(colors.surfaceContainer)
+                                Modifier.weight(1f).height(44.dp).clip(CircleShape).background(colors.surfaceContainerHigh)
                                     .border(2.dp, if (on) one.color else Color.Transparent, CircleShape)
                                     .toggleable(on, role = Role.Checkbox) { mixed = if (it) mixed + kind.key else (mixed - kind.key).ifEmpty { mixed } }
                                     .padding(horizontal = 8.dp),
@@ -330,6 +331,11 @@ private fun DrawScope.plot(series: List<Series>, zero: Float, step: Double, mark
     for (one in series) {
         val path = Path()
         one.values.forEachIndexed { i, v -> if (i == 0) path.moveTo(x(0f), y(one, v)) else path.lineTo(x(i.toFloat()), y(one, v)) }
+        // Fläche nur bei einer einzelnen Größe, sonst verdecken sie sich
+        if (series.size == 1 && one.scale.min == 0.0 && one.values.size > 1) {
+            val area = Path().apply { addPath(path); lineTo(x(one.values.lastIndex.toFloat()), bottom); lineTo(x(0f), bottom); close() }
+            drawPath(area, Brush.verticalGradient(listOf(one.color.copy(alpha = 0.34f), one.color.copy(alpha = 0.02f)), top, bottom))
+        }
         drawPath(path, one.color, style = Stroke(3 * density, cap = StrokeCap.Round, join = StrokeJoin.Round))
     }
     if (mark != null && from != null) {

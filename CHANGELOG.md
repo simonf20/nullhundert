@@ -1,22 +1,29 @@
 # Änderungen
 
-## 1.13
+## 1.14
 
-### Android 1.13.2
+### Android 1.14.0
 
+- Moderneres Design: Titelleiste aus Milchglas (ab Android 12), sanfte Verläufe in Hauptkarte und Kurven
+- Dunkles Design in den Stufen von iOS: Hintergrund schwarz, Kacheln grau, Kacheln darin heller
 - Laufdetails neu geordnet: Zeiten, Wege, Fahrdynamik und Fahrzeugdaten stehen ganz oben, darunter das Diagramm mit kleinerer Zeit
 - Tabelle in 10er-Schritten direkt unter dem Diagramm, immer offen. Wischen wechselt zwischen Zeiten und Wegen, dazu ⅛ und ¼ Meile
 - „Analyse“: „Lauf“ und „Werkzeuge“ sind jetzt Reiter unter der Titelleiste und bleiben beim Rollen stehen
 - „Maxima“ heißt jetzt „Fahrdynamik“ und steht nach den Wegen, auch in den Einstellungen und bei den Bestwerten auf „Messen“
 - Die Dichtehöhe steht als Erklärung bei der Höhe über dem Meer, die doppelte „Strecke für 0–100“ entfällt
 
-### iPhone 1.13.2
+### iPhone 1.14.0
 
+- Moderneres Design: Der Inhalt scheint unter der Titelleiste durch, sanfte Verläufe in Hauptkarte und Kurven
+- Dunkles Design in den Stufen von iOS: Hintergrund schwarz, Kacheln grau, Kacheln darin heller
+- Umschalter und Symbole von iOS selbst für Ansichten, Filter und Einstellungen
 - Laufdetails neu geordnet: Zeiten, Wege, Fahrdynamik und Fahrzeugdaten stehen ganz oben, darunter das Diagramm mit kleinerer Zeit
 - Tabelle in 10er-Schritten direkt unter dem Diagramm, immer offen. Wischen wechselt zwischen Zeiten und Wegen, dazu ⅛ und ¼ Meile
 - „Analyse“: „Lauf“ und „Werkzeuge“ stehen im Umschalter von iOS unter der Titelleiste und bleiben beim Rollen stehen
 - „Maxima“ heißt jetzt „Fahrdynamik“ und steht nach den Wegen, auch in den Einstellungen und bei den Bestwerten auf „Messen“
 - Die Dichtehöhe steht als Erklärung bei der Höhe über dem Meer, die doppelte „Strecke für 0–100“ entfällt
+
+## 1.13
 
 ### Android 1.13.1
 
