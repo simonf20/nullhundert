@@ -17,6 +17,7 @@ enum class DemoKind { LAUNCH, BACK, ROLLING, BRAKE, CURVES, POOR_GPS }
 class Demo(
     private val kind: DemoKind, main: Split, private val car: Car?, load: Load?,
     private val onImu: (Imu) -> Unit, private val onFix: (Fix) -> Unit, private val onAir: (Air) -> Unit,
+    private val wanted: List<ObdValue> = emptyList(), private val onObd: (Double, Map<ObdValue, Double>) -> Unit = { _, _ -> },
 ) {
     private val grade = if (kind == DemoKind.BACK) -0.025 else 0.005 // bergab zählt der Lauf nicht
     private val specs = car?.current ?: Specs()
@@ -71,6 +72,24 @@ class Demo(
         return min(watt / max(speed, 1.0) / mass, grip) * 0.9 - drag * speed * speed / mass - 0.012 * G - G * grade
     }
 
+    /** Fahrzeugdaten wie von einem OBD-Adapter, passend zu Tempo und Gas. */
+    private fun engine(a: Double): Map<ObdValue, Double> {
+        val kmh = speed * 3.6
+        val gear = GEARS.find { kmh < it * 0.97 } ?: GEARS.last()
+        val rpm = max(850.0, kmh / gear * REV_LIMIT)
+        val pedal = if (a > 2) 100.0 else if (a > 0.3) 35.0 else 0.0
+        val full = pedal == 100.0
+        val most = (specs.kw ?: 294.0) * 1.35962 * min(1.0, rpm / 5600)
+        val power = if (full) most * min(1.0, a / 2) else if (pedal > 0) most * 0.25 else 5.0
+        return mapOf(
+            ObdValue.RPM to rpm, ObdValue.TORQUE to power * 7023.5 / rpm, ObdValue.POWER to power,
+            ObdValue.BOOST to if (full) 1.45 * min(1.0, rpm / 2600) else if (pedal > 0) 0.2 else -0.5,
+            ObdValue.PEDAL to pedal, ObdValue.THROTTLE to pedal, ObdValue.LOAD to if (pedal > 0) pedal else 18.0, ObdValue.CAR to kmh,
+            ObdValue.MAF to power * 0.75, ObdValue.TIMING to if (full) 8.0 else 25.0, ObdValue.LAMBDA to if (full) 0.86 else 1.0,
+            ObdValue.OIL to 92.0, ObdValue.COOLANT to 88.0, ObdValue.INTAKE to 24.0, ObdValue.OUTSIDE to 8.0, ObdValue.VOLT to 14.2
+        )
+    }
+
     /** m/s², null heißt fertig. */
     private fun acceleration(t: Double): Double? = when (kind) {
         DemoKind.LAUNCH, DemoKind.BACK, DemoKind.POOR_GPS -> drive(t, STAND, 55.0, 0.15) ?: if (speed > 0) -3.0 else null
@@ -104,6 +123,7 @@ class Demo(
             lat += speed * STEP * cos(course * PI / 180) / 111_320
             lon += speed * STEP * sin(course * PI / 180) / (111_320 * cos(lat * PI / 180))
             onImu(Imu(t, side + noise(0.1), a + G * grade + noise(0.1), G + noise(0.1)))
+            if (step % 12 == 0 && wanted.isNotEmpty()) onObd(t, engine(a).filterKeys { it in wanted })
             if (step % 100 == 0) {
                 val accuracy = if (kind == DemoKind.POOR_GPS && t > STAND + 1) 23.0 else 5.0
                 onAir(Air(t, 970 - height / 8.3, height))
@@ -120,6 +140,8 @@ class Demo(
     private companion object {
         const val G = 9.81
         const val STEP = 0.01
+        val GEARS = listOf(58.0, 98.0, 145.0, 190.0, 240.0, 330.0) // km/h bei Höchstdrehzahl
+        const val REV_LIMIT = 6900
         const val STAND = 5.0 // s im Stand vor dem Start
         const val CRUISE = 8.0 // s gleichmäßige Fahrt vor Gas oder Bremse
         const val TAIL = 6.0 // s nach dem Ende, bis die Messung ausgeht

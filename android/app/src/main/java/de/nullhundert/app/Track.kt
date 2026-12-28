@@ -22,7 +22,10 @@ fun JSONArray.rows(): List<JSONArray> = List(length()) { getJSONArray(it) }
 fun jsonRows(rows: List<List<Any?>>) = JSONArray(rows.map { JSONArray(it) })
 
 /** Werte in gleichen Abständen für die Diagramme: speed in km/h, g, way und height in m. height ist null ohne Höhendaten. */
-class Channels(val step: Double, val speed: List<Double>, val g: List<Double>, val height: List<Double>?, val way: List<Double>)
+class Channels(
+    val step: Double, val speed: List<Double>, val g: List<Double>, val height: List<Double>?, val way: List<Double>,
+    val obd: Map<ObdValue, List<Double>> = emptyMap(),
+)
 
 /** Alles, was sich zu einem Lauf über die Zeit zeigen lässt, gleich wie verlauf.js in der iPhone-App. */
 object Track {
@@ -42,24 +45,26 @@ object Track {
     fun heightsOf(recording: Recording, begin: Double, count: Int): List<HeightPoint> {
         val air = perSecond(recording.air)
         val source = if (air.size >= 4) air.map { it.t to it.altitude } else {
-            recording.fixes.mapNotNull { f -> f.altitude?.takeIf { (f.altitudeSigma ?: 99.0) < 8 }?.let { f.t to it } }
+            recording.fixes.whole().mapNotNull { f -> f.altitude?.takeIf { (f.altitudeSigma ?: 99.0) < 8 }?.let { f.t to it } }
         }
         return source.map { (t, h) -> HeightPoint(rounded(t - begin, 2), rounded(h, 2)) }
             .inside((count - 1) * STEP) { it.t }.takeIf { it.size > 1 }.orEmpty()
     }
 
     fun trackOf(recording: Recording, begin: Double, count: Int): List<TrackPoint> =
-        recording.fixes.mapNotNull { f ->
+        recording.fixes.whole().mapNotNull { f ->
             f.position?.let { TrackPoint(rounded(f.t - begin, 2), rounded(it.lat, 6), rounded(it.lon, 6)) }
         }.inside((count - 1) * STEP) { it.t }.takeIf { it.size > 1 }.orEmpty()
 
-    fun heightAt(points: List<HeightPoint>, t: Double): Double {
-        val i = points.indexOfFirst { it.t >= t }
-        if (i < 0) return points.last().height
-        if (i == 0) return points[0].height
+    fun heightAt(points: List<HeightPoint>, t: Double) = valueAt(points, t, { it.t }, { it.height })
+
+    private inline fun <T> valueAt(points: List<T>, t: Double, time: (T) -> Double, value: (T) -> Double): Double {
+        val i = points.indexOfFirst { time(it) >= t }
+        if (i < 0) return value(points.last())
+        if (i == 0) return value(points[0])
         val a = points[i - 1]
         val b = points[i]
-        return a.height + (b.height - a.height) * (t - a.t) / (b.t - a.t)
+        return value(a) + (value(b) - value(a)) * (t - time(a)) / (time(b) - time(a))
     }
 
     /** zero ist die Stelle, an der der Abschnitt beginnt. Dort sind Höhe und Strecke 0. */
@@ -79,7 +84,9 @@ object Track {
             val level = heightAt(heights, from * STEP)
             curve.indices.map { heightAt(heights, it * STEP) - level }
         }
-        return Channels(STEP, curve.map { it.toDouble() }, g, height, way.map { it - way[from] })
+        // Fahrzeugdaten kommen mehrmals pro Sekunde und werden aufs Raster der Kurve gebracht
+        val obd = run.info.obd.mapValues { (_, points) -> curve.indices.map { i -> valueAt(points, i * STEP, { it.t }, { it.value }) } }
+        return Channels(STEP, curve.map { it.toDouble() }, g, height, way.map { it - way[from] }, obd)
     }
 
     /** So hoch läge ein Ort mit gleich dichter Luft bei Normalwetter, in m. null ohne Luftdruck oder Temperatur. */

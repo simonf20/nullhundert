@@ -84,7 +84,8 @@ class MeasureService : MediaBrowserService() {
             onImu = ::onImu,
             onFix = ::onFix,
             needsSpeed = { measurer.phase == Phase.RUNNING },
-            onAir = ::onAir
+            onAir = ::onAir,
+            onObd = ::onObd
         )
     }
 
@@ -113,6 +114,7 @@ class MeasureService : MediaBrowserService() {
         shownRun = null
         Runs.clearFinished()
         live.resetPeaks()
+        Runs.log.resetPeaks()
     }
 
     private fun saveDrive() {
@@ -120,7 +122,14 @@ class MeasureService : MediaBrowserService() {
         recorder?.let(Runs::saveDrive)
     }
 
+    private fun onObd(t: Double, values: Map<ObdValue, Double>) {
+        Runs.log.add(t, values)
+        recorder?.onObd(values)
+    }
+
     private fun onFix(fix: Fix) {
+        if (fix.between) return measurer.onFix(fix)
+        Runs.gpsSource = fix.source
         live.onFix(fix)
         Runs.watchMaxima(fix)
         recorder?.onFix(fix)
@@ -169,6 +178,7 @@ class MeasureService : MediaBrowserService() {
     override fun onCreate() {
         super.onCreate()
         Runs.init(this)
+        Radio.init(this)
         knownLanguage = Language.locale
         Runs.addListener(onRunsChange)
         createChannel()
@@ -233,7 +243,7 @@ class MeasureService : MediaBrowserService() {
         val fresh = !started
         val kind = intent?.getStringExtra(EXTRA_DEMO)
         if (fresh && kind != null) {
-            demo = Demo(DemoKind.valueOf(kind), Runs.main, Runs.car, Runs.freshLoad, { onImu(it) }, ::onFix, ::onAir)
+            demo = Demo(DemoKind.valueOf(kind), Runs.main, Runs.car, Runs.freshLoad, { onImu(it) }, ::onFix, ::onAir, Runs.obdValues, ::onObd)
             Runs.demo = true
         }
         prepare()
@@ -246,6 +256,7 @@ class MeasureService : MediaBrowserService() {
         if (started) return
         started = true
         paused = true
+        if (demo == null) Radio.measure(true)
         announcer = Announcer(this)
         autoStop.begin(SystemClock.elapsedRealtime())
         carLink.start()
@@ -302,6 +313,7 @@ class MeasureService : MediaBrowserService() {
         val wasStarted = started
         if (started) stopForeground(STOP_FOREGROUND_REMOVE)
         started = false
+        Radio.measure(false)
         carLink.stop()
         handler.removeCallbacks(autoStopTick)
         if (wasStarted) notifyChildrenChanged(TAB_MEASURE)
@@ -310,6 +322,8 @@ class MeasureService : MediaBrowserService() {
         shownRun = null
         Runs.demo = false
         Runs.accuracy = null
+        Runs.gpsSource = null
+        Runs.log.reset()
         Runs.publish(Phase.OFF, null)
         showInCar()
     }
@@ -332,6 +346,7 @@ class MeasureService : MediaBrowserService() {
                 return
             }
             live.reset()
+            Runs.log.reset()
             Runs.live = live
             if (recorder == null) {
                 recorder = DriveRecorder(System::currentTimeMillis)

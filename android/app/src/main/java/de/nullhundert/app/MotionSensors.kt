@@ -21,7 +21,15 @@ class MotionSensors(
     /** Manche Geräte lassen die Geschwindigkeit im Stand einfach weg. Während eines Laufs zählen solche Werte nicht. */
     private val needsSpeed: () -> Boolean = { false },
     private val onAir: ((Air) -> Unit)? = null,
+    private val onObd: (Double, Map<ObdValue, Double>) -> Unit = { _, _ -> },
 ) {
+
+    /** Externe Geräte. Ihr GPS ersetzt das vom Handy, solange es Werte liefert. */
+    private val devices = object : Radio.Listener {
+        override fun onFix(fix: Fix) = this@MotionSensors.onFix(fix)
+        override fun onObd(t: Double, values: Map<ObdValue, Double>) = this@MotionSensors.onObd(t, values)
+    }
+
 
     private val sensors = context.getSystemService(SensorManager::class.java)
     private val locations = context.getSystemService(LocationManager::class.java)
@@ -50,7 +58,7 @@ class MotionSensors(
 
     private val locationListener = object : LocationListener {
         override fun onLocationChanged(location: Location) {
-            if (!location.hasSpeed() && needsSpeed()) return
+            if (Radio.hasFix || !location.hasSpeed() && needsSpeed()) return
             val sigma = if (location.hasSpeedAccuracy()) location.speedAccuracyMetersPerSecond.toDouble() else 0.5
             val known = location.hasAltitude() && location.hasVerticalAccuracy()
             onFix(
@@ -82,6 +90,7 @@ class MotionSensors(
             airListener.first = null
             val barometer = if (onAir == null) null else sensors.getDefaultSensor(Sensor.TYPE_PRESSURE)
             if (barometer != null) sensors.registerListener(airListener, barometer, AIR_MICROS)
+            Radio.listener = devices
             sensors.registerListener(sensorListener, sensor, SAMPLE_MICROS)
         } catch (e: RuntimeException) {
             Log.w("Nullhundert", "Sensoren nicht verfügbar", e)
@@ -90,6 +99,7 @@ class MotionSensors(
     }
 
     fun stop() {
+        if (Radio.listener === devices) Radio.listener = null
         sensors.unregisterListener(sensorListener)
         sensors.unregisterListener(airListener)
         locations.removeUpdates(locationListener)

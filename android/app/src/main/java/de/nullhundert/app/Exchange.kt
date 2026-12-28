@@ -22,6 +22,7 @@ object Exchange {
     private const val STEP = 0.1
     private const val MAX_POINTS = 100_000
     private const val MAX_CURVE = 3000
+    private const val MAX_OBD = 20_000
 
     class Imported(val run: SavedRun? = null, val drive: Drive? = null, val points: List<DrivePoint> = emptyList())
 
@@ -59,15 +60,16 @@ object Exchange {
             })
         if (info.heights.isNotEmpty()) json.put("heights", jsonRows(info.heights.map { listOf(it.t, it.height) }))
         if (info.track.isNotEmpty()) json.put("track", jsonRows(info.track.map { listOf(it.t, it.lat, it.lon) }))
+        json.put("gps", info.gps?.key).put("obd", info.obdJson())
         return MARK_RUN + json
     }
 
     fun driveRows(points: List<DrivePoint>) = points.joinToString("\n") { p ->
-        "${p.t},${p.lat},${p.lon},${p.kmh},${p.height ?: ""},${p.along}"
+        "${p.t},${p.lat},${p.lon},${p.kmh},${p.height ?: ""},${p.along}" + p.obd.joinToString("") { ",$it" }
     }
 
     fun driveCsv(drive: Drive, points: List<DrivePoint>) =
-        "$MARK_DRIVE${drive.toJson().put("version", 1)}\nt_s,lat,lon,speed_kmh,height_m,accel_g\n${driveRows(points)}\n"
+        "$MARK_DRIVE${drive.toJson().put("version", 1)}\nt_s,lat,lon,speed_kmh,height_m,accel_g${drive.obd.joinToString("") { ",${it.key}" }}\n${driveRows(points)}\n"
 
     private fun escape(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 
@@ -167,18 +169,31 @@ object Exchange {
             RunInfo(
                 o.optJSONObject("car")?.let(::car), guest(o), road, load, weather, o.optBoolean("demo"),
                 rows(o, "heights").map { HeightPoint(it.getDouble(0), valid(it.getDouble(1), -10_000.0, 10_000.0)) },
-                rows(o, "track").map { TrackPoint(it.getDouble(0), valid(it.getDouble(1), -90.0, 90.0), valid(it.getDouble(2), -180.0, 180.0)) }
+                rows(o, "track").map { TrackPoint(it.getDouble(0), valid(it.getDouble(1), -90.0, 90.0), valid(it.getDouble(2), -180.0, 180.0)) },
+                GpsKind.byKey(o.text("gps")), obd(o.optJSONObject("obd"))
             )
         )
+    }
+
+    private fun obd(o: JSONObject?): Map<ObdValue, List<ObdPoint>> = ObdValue.entries.filter { o?.has(it.key) == true }.associateWith { key ->
+        val list = o!!.getJSONArray(key.key)
+        if (list.length() > MAX_OBD) fail()
+        list.rows().map { ObdPoint(it.getDouble(0), valid(it.getDouble(1), -1e5, 1e5)) }
     }
 
     /** Eckdaten einer Fahrt, auch aus dem eigenen Speicher. */
     fun drive(o: JSONObject): Drive {
         val max = o.getJSONObject("max")
+        val keys = o.optJSONArray("obd")
+        if (keys != null && keys.length() > 20) fail()
         return Drive(
             time(o), o.need("seconds", 0.0, 1e7), o.need("meters", 0.0, 1e8),
-            Maxima(max.need("speed", 0.0, 1000.0), max.need("gas", 0.0, 10.0), max.need("brake", 0.0, 10.0), max.need("side", 0.0, 10.0)),
-            o.need("climb", 0.0, 1e5), o.opt("altitude", -1000.0, 10_000.0), o.optJSONObject("car")?.let(::car), guest(o), o.optBoolean("demo")
+            Maxima(
+                max.need("speed", 0.0, 1000.0), max.need("gas", 0.0, 10.0), max.need("brake", 0.0, 10.0), max.need("side", 0.0, 10.0),
+                Maxima.obdOf(max).onEach { valid(it.value, -1e5, 1e5) }
+            ),
+            o.need("climb", 0.0, 1e5), o.opt("altitude", -1000.0, 10_000.0), o.optJSONObject("car")?.let(::car), guest(o), o.optBoolean("demo"),
+            List(keys?.length() ?: 0) { ObdValue.of(keys!!.getString(it)) ?: fail() }
         )
     }
 
@@ -186,7 +201,8 @@ object Exchange {
         val p = line.split(",").map { it.trim().toDoubleOrNull() }
         DrivePoint(
             valid(p[0] ?: fail(), 0.0, 1e7), valid(p[1] ?: fail(), -90.0, 90.0), valid(p[2] ?: fail(), -180.0, 180.0),
-            valid(p[3] ?: fail(), 0.0, 1000.0), p.getOrNull(4), p.getOrNull(5) ?: 0.0
+            valid(p[3] ?: fail(), 0.0, 1000.0), p.getOrNull(4), p.getOrNull(5) ?: 0.0,
+            p.drop(6).take(20).map { valid(it ?: 0.0, -1e5, 1e5) }
         )
     }
 
