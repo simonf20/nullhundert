@@ -117,8 +117,10 @@ try:
     tap('Läufe',last=True); time.sleep(1); hoch(); pic('18')
     n=[x for x in nodes() if '–' in x[0] and 'km/h' in x[0] and x[2][1]>900]; print([x[0] for x in n][:8])
     b=n[0][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(2); pic('19')
-    S('input swipe 300 1030 760 1500 900'); time.sleep(1); pic('20_regler')
-    for k in range(5): S('input swipe 200 1500 200 500 500'); time.sleep(1.2); pic(f'20_{k}')
+    n=[x for x in nodes() if x[1]=='Zeitpunkt' or 'SeekBar' in x[3]]; print(n[:2]); y=(n[0][2][1]+n[0][2][3])//2
+    tap('Differenz ab hier',scroll=0); n=[x for x in nodes() if x[1]=='Zeitpunkt' or 'SeekBar' in x[3]]; y=(n[0][2][1]+n[0][2][3])//2
+    S(f'input swipe 700 {y} 400 {y-300} 900'); time.sleep(1); pic('20_regler')
+    for k in range(5): S('input swipe 200 1100 200 300 500'); time.sleep(1.2); pic(f'20_{k}')
     if [x for x in nodes() if x[0]=='Start']: tap('Start',scroll=0); time.sleep(1); pic('21'); back()
     else: hoch(); tap('Start',scroll=8); time.sleep(1); pic('21'); back()
     zurueck=[x for x in nodes() if x[1]=='Zurück']; tap('Zurück',desc=True,scroll=0)
