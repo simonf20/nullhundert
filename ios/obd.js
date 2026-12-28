@@ -1,5 +1,5 @@
 // Fahrzeugdaten über einen OBD-Adapter mit ELM327-Befehlen, gleich wie Obd.kt in der Android-App.
-// Die App liest nur (Dienste 01 und 03), sie ändert nichts am Auto und löscht keine Fehler.
+// Die App liest nur (Dienste 01, 03, 07 und 0A). Einzige Ausnahme: Auf ausdrücklichen Wunsch löscht sie den Fehlerspeicher (Dienst 04).
 
 const word = (b, i = 0) => b[i] * 256 + b[i + 1];
 const temp = (b) => b[0] - 40;
@@ -76,17 +76,19 @@ const wayTo = (key, pids) => [VALUES[key], ...(VALUES[key].or ?? [])].find((way)
 /** Ob das Auto alles liefert, was der Wert braucht. pids = null heißt: noch unbekannt. */
 export const isOffered = (key, pids) => !pids || !!wayTo(key, pids);
 
-/** Fehlercodes aus der Antwort auf „03“, etwa ['P0299']. null, wenn das Auto nicht geantwortet hat. */
-export function readCodes(text, batch) {
+/**
+ * Fehlercodes aus der Antwort auf „03“, „07“ oder „0A“, etwa ['P0299']. head ist der Anfang der Antwort („43“, „47“, „4A“).
+ * can = nach dem Anfang steht erst die Anzahl. null, wenn das Auto nicht geantwortet hat.
+ */
+export function readCodes(text, can, head = '43') {
   const lines = text.split(/[\r\n]+/).map((l) => l.replace(/\s/g, '').toUpperCase()).filter(Boolean);
   const long = lines.filter((l) => /^[0-9A-F]:[0-9A-F]+$/.test(l)).map((l) => l.slice(2)).join('');
-  const parts = [...lines.filter((l) => /^43[0-9A-F]*$/.test(l)), ...(long.startsWith('43') ? [long] : [])];
+  const parts = [...lines.filter((l) => l.startsWith(head) && /^[0-9A-F]+$/.test(l)), ...(long.startsWith(head) ? [long] : [])];
   if (!parts.length) return null;
   const codes = new Set();
   for (const part of parts) {
-    // Bei CAN steht nach der 43 erst die Anzahl
-    const body = part.slice(batch > 1 ? 4 : 2);
-    const most = batch > 1 ? parseInt(part.slice(2, 4) || '0', 16) : 99;
+    const body = part.slice(can ? 4 : 2);
+    const most = can ? parseInt(part.slice(2, 4) || '0', 16) : 99;
     for (const code of (body.match(/.{4}/g) ?? []).slice(0, most)) {
       if (code === '0000') continue;
       const first = parseInt(code[0], 16);
@@ -148,6 +150,8 @@ export class Elm {
     this.open = null;
     this.closed = false;
     this.known = new Map(); // letzte Einzelwerte
+    this.jobs = []; // Aufträge zwischen zwei Runden, etwa Fehler auslesen
+    this.ready = false;
   }
 
   receive(text) {
@@ -164,6 +168,7 @@ export class Elm {
     this.closed = true;
     this.open?.('');
     this.open = null;
+    this.jobs.splice(0).forEach((job) => job());
   }
 
   async ask(command, timeout = 1500) {
@@ -193,10 +198,45 @@ export class Elm {
     }
     if (this.closed) return;
     // Nur CAN-Autos beantworten mehrere Werte auf einmal
-    this.batch = /[6-9]/.test((await this.ask('ATDPN')).replace(/^\s*A?/, '')) ? 6 : 1;
-    this.onReady(pids, readCodes(await this.ask('03', 3000), this.batch));
+    this.can = /[6-9]/.test((await this.ask('ATDPN')).replace(/^\s*A?/, ''));
+    this.batch = this.can ? 6 : 1;
+    this.onReady(pids, readCodes(await this.ask('03', 3000), this.can));
+    this.ready = true;
     if (this.closed) return;
     await this.poll(pids);
+  }
+
+  /** Führt job zwischen zwei Runden aus. null, wenn die Verbindung fehlt oder abreißt. */
+  between(job) {
+    if (this.closed || !this.ready) return Promise.resolve(null);
+    return new Promise((done) => {
+      this.jobs.push(() => job().catch(() => null).then(done));
+    });
+  }
+
+  async allCodes() {
+    const [stored, pending, permanent] = [
+      readCodes(await this.ask('03', 3000), this.can), readCodes(await this.ask('07', 3000), this.can, '47'), readCodes(await this.ask('0A', 3000), this.can, '4A'),
+    ];
+    return stored && { stored, pending: pending ?? [], permanent: permanent ?? [] };
+  }
+
+  /** Alle Fehler: { stored, pending, permanent }, null ohne Antwort. */
+  readAll() {
+    return this.between(() => this.allCodes());
+  }
+
+  /** Löscht den Fehlerspeicher. Liefert { state: 'ok' | 'running' | 'refused' | 'silent', codes }. Bei laufendem Motor schickt die App nichts. */
+  clear() {
+    return this.between(async () => {
+      const rpm = readPids(answerBytes(await this.ask('010C'))).get(0x0c);
+      if (rpm === undefined) return { state: 'silent' };
+      if (rpm > 0) return { state: 'running' };
+      const lines = (await this.ask('04', 6000)).split(/[\r\n]+/).map((l) => l.replace(/\s/g, '').toUpperCase());
+      if (!lines.some((l) => l.startsWith('44'))) return { state: lines.some((l) => l.startsWith('7F04')) ? 'refused' : 'silent' };
+      await wait(1000);
+      return { state: 'ok', codes: await this.allCodes() };
+    });
   }
 
   async poll(pids) {
@@ -206,6 +246,8 @@ export class Elm {
     let count = 0;
     let misses = 0;
     while (!this.closed) {
+      while (this.jobs.length) await this.jobs.shift()();
+      if (this.closed) return;
       const ways = this.wanted().filter((k) => isOffered(k, pids)).map((key) => ({ key, pace: VALUES[key].pace, ...wayTo(key, pids) }));
       const lists = { fast: new Set(), mid: new Set(), slow: new Set() };
       for (const { from, once = [], pace = 'fast' } of ways) {

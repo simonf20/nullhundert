@@ -1,0 +1,42 @@
+// Neuerungen je Version, zu sehen in den Einstellungen. Ausführlich stehen sie in CHANGELOG.md.
+import { Text, View } from 'react-native';
+import { useTheme } from './anzeige';
+import { t } from './sprache';
+import app from './app.json';
+
+export const VERSION = app.expo.version;
+
+const NEWS = [
+  ['1.13', [
+    'Werkzeuge unter „Analyse“: korrigierte Zeit, Motorleistung und Fehlerspeicher auslesen und löschen',
+    'Laufdetails zeigen die korrigierte Zeit, umgerechnet auf 0 % Steigung',
+    'Ziel direkt in CarPlay wechseln, über das Widget',
+    'Kurzanleitung und Neuerungen in den Einstellungen',
+  ]],
+  ['1.12', [
+    'Seite „Analyse“: Leistungskurve, Schaltpunkte, Ladedruck, Zustand und Vergleich mit OBD-Adapter',
+    'CarPlay zeigt nach dem Start sofort das Tempo, mit Farben für bereit, Lauf und Bestwert',
+    'Differenzmarke und freie Auswahl im Diagramm, Koordinaten von Start und Ende',
+    'Empfindlichkeit beim Anfahren einstellbar',
+  ]],
+  ['1.11', [
+    'Widget für CarPlay und Home-Bildschirm zum Starten und Beenden',
+    'Messwerte, Kacheln und Anzeige beim Messen frei wählbar',
+    'Design: Automatisch, Hell oder Dunkel',
+  ]],
+];
+
+export function News() {
+  const { s } = useTheme();
+  return NEWS.map(([version, points], i) => (
+    <View key={version} style={[s.card, { gap: 10 }]}>
+      <Text accessibilityRole="header" style={s.strong}>{t('Version {x}', { x: i ? version : VERSION })}</Text>
+      {points.map((point) => (
+        <View key={point} style={{ flexDirection: 'row', gap: 8 }}>
+          <Text style={s.soft}>•</Text>
+          <Text style={[s.text, { flex: 1 }]}>{t(point)}</Text>
+        </View>
+      ))}
+    </View>
+  ));
+}

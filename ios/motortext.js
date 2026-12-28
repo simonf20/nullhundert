@@ -12,7 +12,11 @@ const CODES = {
   P0299: 'Ladedruck zu niedrig', P0234: 'Ladedruck zu hoch', P0171: 'Gemisch zu mager', P0172: 'Gemisch zu fett', P0420: 'Katalysator zu schwach',
   P0300: 'Zündaussetzer', P0301: 'Zündaussetzer Zylinder 1', P0302: 'Zündaussetzer Zylinder 2', P0303: 'Zündaussetzer Zylinder 3', P0304: 'Zündaussetzer Zylinder 4',
   P0305: 'Zündaussetzer Zylinder 5', P0306: 'Zündaussetzer Zylinder 6', P0087: 'Kraftstoffdruck zu niedrig', P0128: 'Kühlwasser wird nicht warm genug', P0325: 'Klopfsensor',
+  P0016: 'Steuerzeiten passen nicht', P0101: 'Luftmassenmesser', P0113: 'Ansaugluftfühler', P0118: 'Kühlwasserfühler', P0131: 'Lambdasonde vor Kat', P0135: 'Heizung der Lambdasonde vor Kat', P0141: 'Heizung der Lambdasonde nach Kat', P0236: 'Ladedrucksensor', P0335: 'Kurbelwellensensor', P0340: 'Nockenwellensensor', P0401: 'Abgasrückführung zu schwach', P0442: 'Kleines Leck in der Tankentlüftung', P0455: 'Großes Leck in der Tankentlüftung', P0500: 'Geschwindigkeitssensor', P0507: 'Leerlauf zu hoch', P0562: 'Bordspannung zu niedrig', P0700: 'Getriebesteuerung',
 };
+const AREAS = { P: 'Antrieb', C: 'Fahrwerk', B: 'Karosserie', U: 'Datenverbindung' };
+/** [Code, was er bedeutet]. Ohne bekannten Text der Bereich, zu dem er gehört. */
+export const codeParts = (code) => [code, t(CODES[code] ?? AREAS[code[0]] ?? 'Unbekannt')];
 export const codeText = (code) => (CODES[code] ? `${code} (${t(CODES[code])})` : code);
 
 const whole = (v) => decimal(v, 0).replace('-', '−');

@@ -36,12 +36,12 @@ export class Remote {
     const wish = entries.map((e) => e.props).filter((p) => p?.wish && p.at > this.seen).sort((a, b) => b.at - a.at)[0];
     if (!wish) return;
     this.seen = Date.now();
-    this.onCommand(wish.wish);
+    this.onCommand(wish.wish, wish.goal);
   }
 
   /**
    * card = { state, title, value, unit, label } wie die Hauptkarte, on = Messung an, until = bis wann die App wach bleibt (ms).
-   * goals und goal gelten nur für die Uhr, hint steht dort statt eines Fehlers.
+   * goals sind die Namen aller Abschnitte, goal der gewählte. hint steht auf der Uhr statt eines Fehlers.
    */
   publish(card, { on, until, goals, goal, hint }) {
     const button = t(on ? 'Beenden' : 'Starten');
@@ -57,7 +57,7 @@ export class Remote {
     // iOS begrenzt, wie oft sich ein Widget ändern darf. Zwischenstände wie „Anhalten“ zeigt die Live-Kachel.
     const shown = mode === 'best' || mode === 'done' ? mode : on ? 'running' : 'off';
     const props = {
-      mode: shown, on, value: value || '–', unit, label, button, wait: '…', asleep: until <= Date.now(), hint: t('Nullhundert auf dem iPhone öffnen'),
+      mode: shown, on, value: value || '–', unit, label, button, wait: '…', goals, goal, change: t('Ziel wechseln'), asleep: until <= Date.now(), hint: t('Nullhundert auf dem iPhone öffnen'),
       title: shown === mode || !on ? title : t('Messung ist an'),
     };
     // Bis wann die App wach bleibt, darf sich um ein paar Minuten verschieben, ohne das Widget neu zu zeichnen

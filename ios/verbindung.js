@@ -63,6 +63,14 @@ class ObdLink {
     if (characteristic === this.answers) this.elm?.receive(String.fromCharCode(...bytes));
   }
 
+  readCodes() {
+    return this.elm?.readAll() ?? Promise.resolve(null);
+  }
+
+  clearCodes() {
+    return this.elm?.clear() ?? Promise.resolve(null);
+  }
+
   end() {
     this.elm?.close();
     this.elm = null;
@@ -134,6 +142,15 @@ export class Devices {
         funk.connect(device.id);
       }
     }
+  }
+
+  /** Fehlerspeicher auslesen oder löschen, siehe Elm. null ohne verbundenes Auto. */
+  readCodes() {
+    return this.links.obd?.link?.readCodes() ?? Promise.resolve(null);
+  }
+
+  clearCodes() {
+    return this.links.obd?.link?.clearCodes() ?? Promise.resolve(null);
   }
 
   /** Sucht Geräte in der Nähe. onFound({ id, name, services }), onRadio(Zustand). Liefert eine Funktion zum Beenden. */

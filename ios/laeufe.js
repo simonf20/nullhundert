@@ -18,7 +18,7 @@ export function sortSplits(list) {
 }
 
 /** Stelle in der Kurve, an der das Tempo erreicht wird. */
-function crossing(run, kmh) {
+export function crossing(run, kmh) {
   const { curve } = run;
   const down = brakes(run);
   for (let i = 1; i < curve.length; i++) {
