@@ -13,6 +13,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
@@ -32,6 +33,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
@@ -60,18 +62,45 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
 import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
+import kotlinx.coroutines.launch
+
+/** Offene Eingaben. Sie bleiben, wenn Android die Oberfläche neu aufbaut, etwa beim Wechsel auf Dunkel. */
+class Editing : ViewModel() {
+    var picker by mutableStateOf<Picker?>(null)
+    var car by mutableStateOf<CarForm?>(null)
+    var load by mutableStateOf<LoadForm?>(null)
+
+    /** Neues Auto, zu dem die bisherigen Läufe gehören könnten. */
+    var adopting by mutableStateOf<Car?>(null)
+}
 
 class MainActivity : ComponentActivity() {
 
     private var state by mutableStateOf<UiState?>(null)
     private val onChange: () -> Unit = { refresh() }
     private var exporting: SavedRun? = null
+    private val editing by lazy { ViewModelProvider(this)[Editing::class.java] }
+
+    private val pickPhoto = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { source ->
+        val form = editing.car
+        if (source != null && form != null) lifecycleScope.launch {
+            try {
+                val name = Photos.keep(this@MainActivity, source, form.car.id)
+                editing.car = editing.car?.copy(photo = name)
+            } catch (e: IOException) {
+                toast(R.string.photo_failed)
+            }
+        }
+    }
 
     private val saveFile = registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { target ->
         val run = exporting
@@ -120,6 +149,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         Runs.addListener(onChange)
         visible = true
+        WeatherLoader.update()
         updateSpeed()
     }
 
@@ -138,8 +168,9 @@ class MainActivity : ComponentActivity() {
 
     private fun refresh() {
         state = UiState(
-            Runs.phase, Runs.all, Runs.splits, Runs.main, Runs.voice, Runs.stopOnDisconnect, Runs.idleMinutes,
-            Runs.wallpaper, Runs.language, Runs.mph, Runs.rollout, MeasureService.canStartInCar(this)
+            Runs.phase, Runs.all, Runs.own, Runs.cars, Runs.car, Runs.splits, Runs.main, Runs.voice, Runs.stopOnDisconnect, Runs.idleMinutes,
+            Runs.wallpaper, Runs.language, Runs.mph, Runs.rollout,
+            Runs.loadsWeather, MeasureService.canStartInCar(this)
         )
         keepScreenOn()
     }
@@ -220,6 +251,65 @@ class MainActivity : ComponentActivity() {
         toast(if (saved) R.string.export_done else R.string.export_failed)
     }
 
+    // --- Garage ---
+
+    private fun editCar(car: Car) {
+        editing.car = CarForm(car, isNew = Runs.cars.none { it.id == car.id })
+    }
+
+    private fun closeCar() {
+        editing.picker = null
+        editing.car = null
+        Photos.tidy(this)
+    }
+
+    private fun choosePhoto() = try {
+        pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    } catch (e: ActivityNotFoundException) {
+        toast(R.string.photo_failed)
+    }
+
+    private fun saveCar(form: CarForm) {
+        if (form.make.isBlank() && form.model.isBlank()) {
+            editing.car = form.copy(error = null, nameless = true)
+            return
+        }
+        val car = try {
+            form.read()
+        } catch (e: InvalidValue) {
+            editing.car = form.copy(error = e, nameless = false)
+            return
+        }
+        val first = Runs.cars.isEmpty()
+        Runs.saveCar(car)
+        closeCar()
+        if (first && Runs.loose.isNotEmpty()) editing.adopting = car
+    }
+
+    private fun saveLoad(form: LoadForm) {
+        try {
+            Runs.saveLoad(form.time, form.read())
+            editing.load = null
+        } catch (e: InvalidValue) {
+            editing.load = form.copy(error = e)
+        }
+    }
+
+    /** Eine Eingabe zurück. false heißt: Es war keine offen. */
+    private fun closeEditing(): Boolean {
+        when {
+            editing.car != null -> {
+                // Aus der Liste gewählt: zurück zum letzten Schritt der Auswahl
+                editing.car = null
+                if (editing.picker == null) closeCar()
+            }
+            editing.picker != null -> editing.picker = editing.picker?.back()
+            editing.load != null -> editing.load = null
+            else -> return false
+        }
+        return true
+    }
+
     @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
     @Composable
     private fun App(state: UiState) {
@@ -227,9 +317,19 @@ class MainActivity : ComponentActivity() {
         var openedTime by rememberSaveable { mutableStateOf(0L) }
         var dialog by rememberSaveable { mutableStateOf("") }
         val opened = state.runs.find { it.time == openedTime }
-        BackHandler(opened != null || tab != "measure") { if (opened != null) openedTime = 0L else tab = "measure" }
-
-        val page = if (opened != null) "run" else tab
+        val form = editing.car
+        val picker = editing.picker
+        val load = editing.load
+        val page = when {
+            form != null -> "car"
+            picker != null -> "picker"
+            load != null -> "load"
+            opened != null -> "run"
+            else -> tab
+        }
+        val inTab = page == tab
+        val back = { if (!closeEditing()) openedTime = 0L }
+        BackHandler(!inTab || tab != "measure") { if (inTab) tab = "measure" else back() }
         val watching = page == "speed" && state.phase == Phase.OFF
         DisposableEffect(watching) {
             if (watching) showSpeed(true)
@@ -243,24 +343,43 @@ class MainActivity : ComponentActivity() {
             topBar = {
                 LargeFlexibleTopAppBar(
                     title = {
-                        Text(opened?.date() ?: stringResource(TABS.first { it.key == tab }.title))
+                        Text(
+                            when {
+                                form != null -> stringResource(if (form.isNew) R.string.car_new else R.string.car_edit)
+                                picker != null -> stringResource(picker.title)
+                                load != null -> stringResource(R.string.load)
+                                else -> opened?.date() ?: stringResource(TABS.first { it.key == tab }.title)
+                            }
+                        )
                     },
+                    subtitle = picker?.chosen?.takeIf { form == null && it.isNotEmpty() }?.let { { Text(it) } },
                     navigationIcon = {
-                        if (opened != null) {
-                            IconButton({ openedTime = 0L }) {
+                        if (!inTab) {
+                            IconButton(back) {
                                 Icon(painterResource(R.drawable.chevron_back), stringResource(R.string.back))
                             }
+                        } else if (tab == "measure" || tab == "runs") {
+                            ProfileMenu(state) { tab = "settings" }
                         }
                     },
                     actions = {
-                        if (opened != null) {
+                        if (form != null) {
+                            if (!form.isNew) {
+                                IconButton({ dialog = "deleteCar" }) {
+                                    Icon(painterResource(R.drawable.delete), stringResource(R.string.delete_yes))
+                                }
+                            }
+                            SaveButton { saveCar(form) }
+                        } else if (load != null) {
+                            SaveButton { saveLoad(load) }
+                        } else if (page == "run" && opened != null) {
                             IconButton({ askWhereToSave(opened) }) {
                                 Icon(painterResource(R.drawable.download), stringResource(R.string.export))
                             }
                             IconButton({ dialog = "delete" }) {
                                 Icon(painterResource(R.drawable.delete), stringResource(R.string.delete))
                             }
-                        } else if (tab == "measure") {
+                        } else if (page == "measure") {
                             MainMenu(state)
                         }
                     },
@@ -271,7 +390,7 @@ class MainActivity : ComponentActivity() {
                 )
             },
             bottomBar = {
-                ShortNavigationBar {
+                if (inTab || page == "run") ShortNavigationBar {
                     for (each in TABS) {
                         ShortNavigationBarItem(
                             selected = tab == each.key,
@@ -298,7 +417,24 @@ class MainActivity : ComponentActivity() {
                         }
                         "speed" -> SpeedPage(padding) { (Runs.live ?: speed).current() }
                         "runs" -> RunsPage(state, padding) { openedTime = it.time }
-                        "run" -> opened?.let { RunPage(it, padding) }
+                        "run" -> opened?.let { run ->
+                            RunPage(
+                                state, run, padding,
+                                onLoad = {
+                                    val known = run.info.load ?: Runs.lastLoad ?: Load()
+                                    editing.load = LoadForm(run.time, run.info.weather?.temperature, known)
+                                },
+                                onCar = { dialog = "assign" }
+                            )
+                        }
+                        "car" -> form?.let { CarPage(it, padding, { next -> editing.car = next }, ::choosePhoto) }
+                        "picker" -> picker?.let {
+                            PickerPage(it, padding, { next -> editing.picker = next }) { car ->
+                                // Jedes neue Auto bekommt die nächste Farbe
+                                editCar(car.copy(color = Garage.COLORS[state.cars.size % Garage.COLORS.size]))
+                            }
+                        }
+                        "load" -> load?.let { LoadPage(it, padding) { next -> editing.load = next } }
                         else -> SettingsPage(
                             state, padding,
                             SettingsActions(
@@ -309,6 +445,12 @@ class MainActivity : ComponentActivity() {
                                 language = ::chooseLanguage,
                                 mph = { on -> change { Runs.mph = on } },
                                 rollout = { on -> change { Runs.rollout = on } },
+                                weather = { on ->
+                                    change { Runs.loadsWeather = on }
+                                    WeatherLoader.update()
+                                },
+                                editCar = ::editCar,
+                                addCar = { editing.picker = Picker() },
                                 carStart = { dialog = "car" },
                                 newSplit = { dialog = "split" }
                             )
@@ -321,19 +463,104 @@ class MainActivity : ComponentActivity() {
         val close = { dialog = "" }
         when (dialog) {
             "split" -> NewSplitDialog(close)
+            "deleteCar" -> if (form != null) {
+                Question(
+                    stringResource(R.string.car_delete_question, form.car.name), stringResource(R.string.car_delete_text),
+                    R.string.delete_yes, close
+                ) {
+                    Runs.removeCar(form.car)
+                    closeCar()
+                }
+            }
+            "assign" -> if (opened != null) {
+                Options(
+                    stringResource(R.string.assign_title), stringResource(R.string.assign_text), R.string.cancel, close,
+                    state.cars.map { car -> car.name to { Runs.assign(listOf(opened), car) } }
+                )
+            }
             "delete" -> if (opened != null) {
                 Question(
-                    R.string.delete_question, "${opened.headlineText}, ${opened.date()}", R.string.delete_yes, close
+                    stringResource(R.string.delete_question), "${opened.headlineText}, ${opened.date()}", R.string.delete_yes, close
                 ) {
                     openedTime = 0L
                     Runs.remove(opened)
                 }
             }
-            "car" -> Question(R.string.car_start_title, stringResource(R.string.car_start_explain), R.string.next, close) {
+            "car" -> Question(
+                stringResource(R.string.car_start_title), stringResource(R.string.car_start_explain), R.string.next, close
+            ) {
                 if (hasLocation) carPermission.launch(MeasureService.BACKGROUND_LOCATION) else carPermissionFirst.launch(LOCATION)
             }
         }
+        editing.adopting?.let { car ->
+            val adopt = { chosen: Car -> { Runs.assign(Runs.loose, chosen) } }
+            Options(
+                stringResource(R.string.adopt_title), stringResource(R.string.adopt_text, car.name), R.string.no,
+                { editing.adopting = null },
+                if (car.mod == null) listOf(stringResource(R.string.adopt_yes) to adopt(car)) else listOf(
+                    stringResource(R.string.adopt_stock) to adopt(car.copy(mod = null)),
+                    stringResource(R.string.adopt_modified) to adopt(car)
+                )
+            )
+        }
     }
+
+    @Composable
+    private fun SaveButton(onClick: () -> Unit) =
+        Button(onClick, Modifier.padding(horizontal = 8.dp)) { Text(stringResource(R.string.save)) }
+
+    /** Rundes Profilbild. Erst nach dem Antippen stehen Namen da. */
+    @Composable
+    private fun ProfileMenu(state: UiState, onGarage: () -> Unit) {
+        var open by remember { mutableStateOf(false) }
+        val guest = stringResource(R.string.guest)
+        val hint = "${stringResource(R.string.who_drives)} ${state.car?.name ?: guest}"
+        Box(Modifier.padding(start = 4.dp)) {
+            IconButton({ open = true }, Modifier.semantics { contentDescription = hint }) { Avatar(state.car, 40.dp) }
+            DropdownMenu(open, { open = false }) {
+                for (car in state.cars + null) {
+                    DropdownMenuItem(
+                        text = { Text(car?.name ?: guest) },
+                        onClick = {
+                            open = false
+                            if (car != null) Runs.chooseCar(car) else Runs.chooseGuest()
+                        },
+                        leadingIcon = { Avatar(car, 28.dp) },
+                        trailingIcon = if (car?.id != state.car?.id) null else {
+                            { Icon(painterResource(R.drawable.check), null) }
+                        }
+                    )
+                }
+                HorizontalDivider()
+                DropdownMenuItem(
+                    text = { Text(stringResource(if (state.cars.isEmpty()) R.string.car_add else R.string.garage_open)) },
+                    onClick = {
+                        open = false
+                        if (state.cars.isEmpty()) editing.picker = Picker() else onGarage()
+                    }
+                )
+            }
+        }
+    }
+
+    /** Frage mit mehreren Antworten untereinander. */
+    @Composable
+    private fun Options(title: String, text: String, no: Int, onClose: () -> Unit, options: List<Pair<String, () -> Unit>>) = AlertDialog(
+        onDismissRequest = onClose,
+        confirmButton = {
+            Column(horizontalAlignment = Alignment.End) {
+                for ((label, action) in options) {
+                    TextButton({
+                        onClose()
+                        action()
+                    }) { Text(label) }
+                }
+                TextButton(onClose) { Text(stringResource(no)) }
+            }
+        },
+        title = { Text(title) },
+        text = { Text(text) }
+    )
 
     @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
     @Composable
@@ -376,7 +603,7 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun Question(title: Int, text: String, yes: Int, onClose: () -> Unit, onYes: () -> Unit) = AlertDialog(
+    private fun Question(title: String, text: String, yes: Int, onClose: () -> Unit, onYes: () -> Unit) = AlertDialog(
         onDismissRequest = onClose,
         confirmButton = {
             TextButton({
@@ -385,7 +612,7 @@ class MainActivity : ComponentActivity() {
             }) { Text(stringResource(yes)) }
         },
         dismissButton = { TextButton(onClose) { Text(stringResource(R.string.cancel)) } },
-        title = { Text(stringResource(title)) },
+        title = { Text(title) },
         text = { Text(text) }
     )
 

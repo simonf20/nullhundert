@@ -11,9 +11,12 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -25,6 +28,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemDefaults
@@ -40,6 +44,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,12 +74,17 @@ import androidx.compose.ui.unit.sp
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
 /** Alles, was die Seiten zeigen. Bei jeder Änderung in Runs neu gelesen. */
 class UiState(
     val phase: Phase,
+    /** Alle Läufe und die des gewählten Profils */
     val runs: List<SavedRun>,
+    val own: List<SavedRun>,
+    val cars: List<Car>,
+    val car: Car?,
     val splits: List<Split>,
     val main: Split,
     val voice: Boolean,
@@ -84,21 +94,24 @@ class UiState(
     val language: String,
     val mph: Boolean,
     val rollout: Boolean,
+    val weather: Boolean,
     val carStart: Boolean
 )
 
 val IDLE_CHOICES = listOf(2, 5, 10, 20, 30, 0)
 private val CardShape = RoundedCornerShape(28.dp)
 private val TileShape = RoundedCornerShape(20.dp)
+val FieldShape = RoundedCornerShape(16.dp)
 
 private fun TextStyle.digits() = copy(fontFeatureSettings = "tnum")
 
 private fun format(pattern: String, time: Long): String = SimpleDateFormat(pattern, Language.locale).format(Date(time))
 
+/** form = true hält Eingabefelder über der Tastatur. */
 @Composable
-private fun Page(padding: PaddingValues, bottom: Int = 24, content: @Composable ColumnScope.() -> Unit) {
+fun Page(padding: PaddingValues, bottom: Int = 24, form: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        Modifier
+        (if (form) Modifier.consumeWindowInsets(padding).imePadding() else Modifier)
             .verticalScroll(rememberScrollState())
             .padding(padding)
             .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottom.dp),
@@ -108,7 +121,7 @@ private fun Page(padding: PaddingValues, bottom: Int = 24, content: @Composable 
 }
 
 @Composable
-private fun InfoCard(
+fun InfoCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
@@ -123,11 +136,11 @@ private fun InfoCard(
 }
 
 @Composable
-private fun Soft(text: String, modifier: Modifier = Modifier) =
+fun Soft(text: String, modifier: Modifier = Modifier) =
     Text(text, modifier, MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
 
 @Composable
-private fun Heading(text: String) = Text(
+fun Heading(text: String) = Text(
     text, Modifier.padding(start = 4.dp, top = 12.dp).semantics { heading() },
     MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall
 )
@@ -268,7 +281,7 @@ private fun StateCard(look: StateLook, title: String, detail: String, number: @C
 fun MeasurePage(state: UiState, padding: PaddingValues, onOpen: (SavedRun) -> Unit) = Page(padding, bottom = 96) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
-    val run = state.runs.firstOrNull()
+    val run = state.own.firstOrNull()
     val running = state.phase == Phase.RUNNING
     StateCard(stateLook(state.phase, state.wallpaper), state.phase.title(context), state.phase.detail(context)) {
         if (running) {
@@ -293,11 +306,14 @@ fun MeasurePage(state: UiState, padding: PaddingValues, onOpen: (SavedRun) -> Un
         Comparison(run)
         Curve(run, 160)
     }
-    for (pair in run.timings().keys.filter { it != run.headline }.take(4).chunked(2)) {
+    val power = PowerEstimate.of(run, state.own)?.takeIf { it.missing == null }
+    val tiles = run.timings().keys.filter { it != run.headline }.take(4).map { it.label to run.text(it) } +
+        listOfNotNull(power?.let { stringResource(R.string.power_tile) to "≈ ${roundPs(it.kw)} PS" })
+    for (pair in tiles.chunked(2)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            for (split in pair) {
+            for ((label, value) in pair) {
                 Card(Modifier.weight(1f), shape = TileShape, colors = CardDefaults.cardColors(colors.surfaceBright)) {
-                    Value(split.label, run.text(split), Modifier.padding(16.dp))
+                    Value(label, value, Modifier.padding(16.dp))
                 }
             }
         }
@@ -306,17 +322,24 @@ fun MeasurePage(state: UiState, padding: PaddingValues, onOpen: (SavedRun) -> Un
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun listColors() = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceBright)
+fun listColors() = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceBright)
 
 @Composable
-private fun Group(content: @Composable ColumnScope.() -> Unit) =
+fun Group(content: @Composable ColumnScope.() -> Unit) =
     Column(verticalArrangement = Arrangement.spacedBy(2.dp), content = content)
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun RunsPage(state: UiState, padding: PaddingValues, onOpen: (SavedRun) -> Unit) = Page(padding) {
-    val best = state.splits.mapNotNull { split -> Runs.bestRun(split)?.let { split to it.text(split) } }
-    if (state.runs.isEmpty()) InfoCard { Soft(stringResource(R.string.runs_empty)) }
+    var everything by rememberSaveable { mutableStateOf(false) }
+    val runs = if (everything) state.runs else state.own
+    val best = state.splits.mapNotNull { split -> Runs.bestRun(split, runs)?.let { split to it.text(split) } }
+    if (state.own.size < state.runs.size) {
+        Choice(listOf(false, true), everything, { everything = it }) {
+            stringResource(if (it) R.string.all_runs else if (state.car != null) R.string.this_car else R.string.guest)
+        }
+    }
+    if (runs.isEmpty()) InfoCard { Soft(stringResource(R.string.runs_empty)) }
     if (best.isNotEmpty()) InfoCard {
         Text(stringResource(R.string.best_values), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
         for (part in best.chunked(3)) {
@@ -325,8 +348,15 @@ fun RunsPage(state: UiState, padding: PaddingValues, onOpen: (SavedRun) -> Unit)
                 if (part.size < 3) Spacer(Modifier.weight((3 - part.size).toFloat()))
             }
         }
+        val top = Peaks(runs)
+        HorizontalDivider(Modifier.padding(top = 12.dp))
+        Row(Modifier.padding(top = 12.dp)) {
+            Value(stringResource(R.string.top_speed), "${Units.toUnit(top.speed).toInt()} ${Units.name}", Modifier.weight(1f))
+            Value(stringResource(R.string.peak_gas), "${Garage.decimal(top.gas, 2)} g", Modifier.weight(1f))
+            Value(stringResource(R.string.peak_brake), "${Garage.decimal(top.brake, 2)} g", Modifier.weight(1f))
+        }
     }
-    for ((day, list) in state.runs.groupBy { dayName(it.time) }) {
+    for ((day, list) in runs.groupBy { dayName(it.time) }) {
         Heading(day)
         Group {
             list.forEachIndexed { i, run ->
@@ -334,6 +364,12 @@ fun RunsPage(state: UiState, padding: PaddingValues, onOpen: (SavedRun) -> Unit)
                     onClick = { onOpen(run) },
                     shapes = ListItemDefaults.segmentedShapes(i, list.size),
                     colors = listColors(),
+                    leadingContent = if (!everything) null else {
+                        {
+                            val name = run.car?.name ?: stringResource(R.string.guest)
+                            Avatar(run.car, 36.dp, Modifier.semantics { contentDescription = name })
+                        }
+                    },
                     supportingContent = { Text(stringResource(R.string.clock, format("HH:mm", run.time))) },
                     trailingContent = {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -364,11 +400,12 @@ private fun dayName(time: Long): String {
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun RunPage(run: SavedRun, padding: PaddingValues) = Page(padding) {
+fun RunPage(state: UiState, run: SavedRun, padding: PaddingValues, onLoad: () -> Unit, onCar: () -> Unit) = Page(padding) {
     InfoCard {
         Text("${run.headline.label} ${Units.name}", style = MaterialTheme.typography.titleMedium)
         Hero(run.headlineValue, run.headlineUnit)
         Comparison(run)
+        run.info.weather?.let { Soft(weatherText(it)) }
         Curve(run, 200)
     }
     val timings = run.timings().toList()
@@ -393,11 +430,59 @@ fun RunPage(run: SavedRun, padding: PaddingValues) = Page(padding) {
     if (timings.any { (split) -> Runs.usesRollout(split) }) {
         Soft(stringResource(R.string.rollout_used), Modifier.padding(horizontal = 4.dp))
     }
+    PowerEstimate.of(run, state.runs)?.let { PowerCard(it, onLoad) }
+    val car = run.car
+    if (car != null) InfoCard {
+        Text(car.name, style = MaterialTheme.typography.titleMedium)
+        val change = car.mod?.let { it.note.ifEmpty { stringResource(R.string.car_modified) } }
+        Soft(listOfNotNull(car.specText.ifEmpty { null }, change).joinToString(" · "))
+        car.zero?.let { Soft(stringResource(R.string.maker_zero_value, Garage.decimal(it, 1))) }
+    }
+    if (state.cars.isNotEmpty()) LinkItem(stringResource(if (car == null) R.string.car_assign else R.string.car_reassign), onCar)
 }
+
+/** Etwa „5 °C, Wind 18 km/h (Station Ingolstadt, DWD)“. */
+@Composable
+private fun weatherText(weather: Weather): String {
+    val wind = weather.wind?.let { stringResource(R.string.wind, "${Units.shown(it)}", Units.name) }
+    val values = listOfNotNull("${weather.temperature.roundToInt()} °C", wind).joinToString()
+    val station = weather.station ?: return "$values (DWD)"
+    // Stationen heißen beim DWD teils „KOESCHING“
+    val name = if (station != station.uppercase()) station else {
+        Regex("(^|[\\s/(-])\\p{L}").replace(station.lowercase()) { it.value.uppercase() }
+    }
+    return stringResource(R.string.weather_station, values, name)
+}
+
+/** Auf 5 gerundet, genauer ist die Schätzung nicht. */
+private fun roundPs(kw: Double) = (Garage.toPs(kw) / 5).roundToInt() * 5
+
+/** Geschätzte Motorleistung mit Bereich, oder der Grund, warum es keine gibt. */
+@Composable
+private fun PowerCard(power: Power, onLoad: () -> Unit) = InfoCard {
+    Text(stringResource(R.string.power_estimated), style = MaterialTheme.typography.titleMedium)
+    if (power.missing != null) {
+        Soft(stringResource(power.missing))
+        return@InfoCard
+    }
+    Text("${roundPs(power.kw)} PS", style = MaterialTheme.typography.displaySmall.digits(), fontWeight = FontWeight.Bold)
+    Text("${roundPs(power.low)}–${roundPs(power.high)} PS", style = MaterialTheme.typography.bodyLarge)
+    val basis = stringResource(if (power.paired) R.string.power_both else R.string.power_full)
+    Soft(listOfNotNull(basis, power.hint?.let { stringResource(it) }).joinToString(" "), Modifier.padding(top = 4.dp))
+    TextButton(onLoad, Modifier.offset(x = (-12).dp)) { Text(stringResource(R.string.load_open)) }
+}
+
+/** Einzelne Zeile, die etwas öffnet. */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun LinkItem(text: String, onClick: () -> Unit) = SegmentedListItem(
+    onClick = onClick, shapes = ListItemDefaults.segmentedShapes(0, 1), colors = listColors(),
+    trailingContent = { Icon(painterResource(R.drawable.chevron_next), null) }
+) { Text(text) }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun SwitchItem(text: String, detail: String?, checked: Boolean, index: Int, count: Int, onChange: (Boolean) -> Unit) =
+fun SwitchItem(text: String, detail: String?, checked: Boolean, index: Int, count: Int, onChange: (Boolean) -> Unit) =
     SegmentedListItem(
         checked = checked, onCheckedChange = onChange,
         shapes = ListItemDefaults.segmentedShapes(index, count),
@@ -409,7 +494,7 @@ private fun SwitchItem(text: String, detail: String?, checked: Boolean, index: I
 /** Verbundene Knöpfe, von denen genau einer gewählt ist. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun <T> Choice(items: List<T>, chosen: T, onChoose: (T) -> Unit, label: @Composable (T) -> String) =
+fun <T> Choice(items: List<T>, chosen: T, onChoose: (T) -> Unit, label: @Composable (T) -> String) =
     Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
         items.forEachIndexed { i, item ->
             ToggleButton(
@@ -433,6 +518,9 @@ class SettingsActions(
     val language: (String) -> Unit,
     val mph: (Boolean) -> Unit,
     val rollout: (Boolean) -> Unit,
+    val weather: (Boolean) -> Unit,
+    val editCar: (Car) -> Unit,
+    val addCar: () -> Unit,
     val carStart: () -> Unit,
     val newSplit: () -> Unit
 )
@@ -440,6 +528,9 @@ class SettingsActions(
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SettingsPage(state: UiState, padding: PaddingValues, actions: SettingsActions) = Page(padding) {
+    Heading(stringResource(R.string.garage))
+    GarageList(state.cars, actions.editCar, actions.addCar)
+
     Heading(stringResource(R.string.ranges))
     Group {
         state.splits.forEachIndexed { i, split ->
@@ -469,8 +560,10 @@ fun SettingsPage(state: UiState, padding: PaddingValues, actions: SettingsAction
 
     Heading(stringResource(R.string.unit))
     Choice(listOf(false, true), state.mph, actions.mph) { if (it) "mph" else "km/h" }
-    Soft(stringResource(R.string.unit_hint), Modifier.padding(horizontal = 4.dp))
-    SwitchItem(stringResource(R.string.rollout), stringResource(R.string.rollout_detail), state.rollout, 0, 1, actions.rollout)
+    Group {
+        SwitchItem(stringResource(R.string.rollout), stringResource(R.string.rollout_detail), state.rollout, 0, 2, actions.rollout)
+        SwitchItem(stringResource(R.string.weather), stringResource(R.string.weather_hint), state.weather, 1, 2, actions.weather)
+    }
 
     Heading(stringResource(R.string.in_car))
     Group {
@@ -500,7 +593,6 @@ fun SettingsPage(state: UiState, padding: PaddingValues, actions: SettingsAction
             else -> stringResource(R.string.language_auto)
         }
     }
-    Soft(stringResource(R.string.language_hint), Modifier.padding(horizontal = 4.dp))
 
     if (canUseWallpaperColors) {
         Heading(stringResource(R.string.look))

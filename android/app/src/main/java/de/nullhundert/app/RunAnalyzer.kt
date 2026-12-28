@@ -8,8 +8,14 @@ import kotlin.math.sqrt
 /** Beschleunigungswert im Handy-Koordinatensystem, Zeit in Sekunden. */
 class Imu(val t: Double, val x: Double, val y: Double, val z: Double)
 
-/** GPS-Geschwindigkeit in m/s mit ihrer Unsicherheit. */
-class Fix(val t: Double, val speed: Double, val sigma: Double)
+/** GPS-Geschwindigkeit in m/s mit ihrer Unsicherheit. Höhe in Metern und Fahrtrichtung in Grad, falls bekannt. */
+class Fix(
+    val t: Double, val speed: Double, val sigma: Double,
+    val altitude: Double? = null, val altitudeSigma: Double? = null, val course: Double? = null, val place: Place? = null,
+)
+
+/** Luftdruck in hPa und Höhe in Metern gegenüber dem Start der Messung. */
+class Air(val t: Double, val pressure: Double, val altitude: Double)
 
 class Vec(val x: Double, val y: Double, val z: Double) {
     val length get() = sqrt(x * x + y * y + z * z)

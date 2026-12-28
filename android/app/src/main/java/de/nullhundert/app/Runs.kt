@@ -2,15 +2,80 @@ package de.nullhundert.app
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.util.Log
 import java.io.File
 import java.io.IOException
 import java.text.DateFormat
 import java.util.Date
 import kotlin.math.abs
+import kotlin.math.max
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
 
-class SavedRun(val time: Long, val result: RunResult) {
+/** Umstände eines Laufs. car ist eine Kopie, falls das Auto später umgebaut oder gelöscht wird. */
+data class RunInfo(
+    val car: Car? = null,
+    /** Seit wann der Gast fährt, 0 = Läufe ohne Profil. */
+    val guest: Long = 0,
+    val road: Road? = null,
+    val load: Load? = null,
+    val weather: Weather? = null,
+) {
+    fun toJson(): JSONObject = JSONObject().put("car", car?.toJson()).put("guest", guest)
+        .put("load", load?.toJson()).put("weather", weather?.toJson())
+        .put("road", road?.run {
+            JSONObject().put("grade", grade).put("gradeSigma", gradeSigma).put("pressure", pressure).put("altitude", altitude)
+                .put("course", course).put("lat", place?.lat).put("lon", place?.lon)
+        })
+
+    companion object {
+        fun parse(o: JSONObject) = RunInfo(
+            o.optJSONObject("car")?.let(Car::parse), o.optLong("guest"),
+            o.optJSONObject("road")?.run {
+                val lat = number("lat")
+                val lon = number("lon")
+                Road(
+                    number("grade"), getDouble("gradeSigma"), number("pressure"), number("altitude"), number("course"),
+                    if (lat != null && lon != null) Place(lat, lon) else null
+                )
+            },
+            o.optJSONObject("load")?.let(Load::parse), o.optJSONObject("weather")?.let(Weather::parse)
+        )
+    }
+}
+
+/** Höchste Werte über mehrere Läufe: Tempo in km/h, Beschleunigung und Verzögerung in g. */
+class Peaks(runs: List<SavedRun>) {
+    val speed = runs.maxOfOrNull { it.result.topSpeed } ?: 0.0
+    var gas = 0.0
+        private set
+    var brake = 0.0
+        private set
+
+    init {
+        for (run in runs) {
+            val curve = run.result.curve
+            // Über 0,6 s gemittelt, damit einzelne Ausreißer nicht zählen
+            for (i in 6 until curve.size) {
+                val g = (curve[i] - curve[i - 6]) / 3.6 / 0.6 / 9.81
+                gas = max(gas, g)
+                brake = max(brake, -g)
+            }
+        }
+    }
+}
+
+class SavedRun(val time: Long, val result: RunResult, val info: RunInfo = RunInfo()) {
 
     val id get() = "run_$time"
+
+    /** Berichtigte Serienwerte gelten auch für alte Läufe, der Umbau bleibt der von damals. */
+    val car: Car?
+        get() = info.car?.let { then -> Runs.cars.find { it.id == then.id }?.copy(mod = then.mod) ?: then }
+
+    /** Zu wem der Lauf gehört. Jeder Gast zählt für sich, ab dem Moment, in dem „Gast“ gewählt wurde. */
+    val owner: String get() = ownerOf(info.car, info.guest)
 
     /** Der Hauptwert, wenn der Lauf ihn enthält, sonst der größte gemessene Abschnitt. */
     val headline: Split
@@ -27,7 +92,7 @@ class SavedRun(val time: Long, val result: RunResult) {
 
     val headlineText: String get() = "${headline.label} in $headlineValue $headlineUnit"
 
-    private val brakes get() = result.timings.keys.any { it.brakes }
+    val brakes get() = result.timings.keys.any { it.brakes }
 
     /** Unterschied zum besten anderen Lauf im selben Abschnitt. Negativ heißt besser, null heißt kein Vergleich. */
     fun gap(): Double? {
@@ -36,8 +101,8 @@ class SavedRun(val time: Long, val result: RunResult) {
         return measure(headline, own) - measure(headline, best)
     }
 
-    /** Der beste andere Lauf im selben Abschnitt. */
-    fun best(): SavedRun? = Runs.bestRun(headline, Runs.all.filter { it.time != time })
+    /** Der beste andere Lauf mit demselben Auto im selben Abschnitt. */
+    fun best(): SavedRun? = Runs.bestRun(headline, Runs.all.filter { it.time != time && it.owner == owner })
 
     val isBest: Boolean get() = (gap() ?: -1.0) < 0
 
@@ -122,6 +187,8 @@ class SavedRun(val time: Long, val result: RunResult) {
         if (split.brakes) String.format(Language.locale, "%.1f", timing.meters) else seconds(timing.seconds)
 
     companion object {
+        fun ownerOf(car: Car?, guest: Long) = car?.id ?: "guest$guest"
+
         fun seconds(value: Double): String = String.format(Language.locale, "%.2f", value)
     }
 }
@@ -130,6 +197,7 @@ class SavedRun(val time: Long, val result: RunResult) {
 object Runs {
 
     private const val MAX = 50
+    private const val LOAD_FRESH = 3 * 3_600_000L // so lange gilt die letzte Beladung für neue Läufe
     private lateinit var prefs: SharedPreferences
     private val listeners = mutableSetOf<() -> Unit>()
 
@@ -181,6 +249,75 @@ object Runs {
         }
 
     fun usesRollout(split: Split) = rollout && split.from == 0.0 && !split.brakes
+
+    var cars: List<Car> = emptyList()
+        private set
+
+    /** Das gewählte Auto, null = Gast. */
+    var car: Car? = null
+        private set
+
+    /** Seit wann der aktuelle Gast fährt. */
+    private var guest = 0L
+
+    /** Läufe des gewählten Profils. */
+    val own: List<SavedRun> get() = SavedRun.ownerOf(car, guest).let { owner -> all.filter { it.owner == owner } }
+
+    fun chooseCar(chosen: Car) = saveGarage(cars, chosen)
+
+    /** Ein neuer Gast fängt ohne Bestwerte an. */
+    fun chooseGuest() {
+        if (car == null) return
+        guest = System.currentTimeMillis()
+        saveGarage(cars, null)
+    }
+
+    /** Ein neues Auto ist gleich ausgewählt. */
+    fun saveCar(changed: Car) =
+        if (cars.any { it.id == changed.id }) {
+            saveGarage(cars.map { if (it.id == changed.id) changed else it }, if (car?.id == changed.id) changed else car)
+        } else {
+            saveGarage(cars + changed, changed)
+        }
+
+    fun removeCar(old: Car) = (cars.filter { it.id != old.id }).let { rest ->
+        saveGarage(rest, if (car?.id == old.id) rest.firstOrNull() else car)
+    }
+
+    private fun saveGarage(list: List<Car>, chosen: Car?) {
+        cars = list
+        car = chosen
+        prefs.edit().putString("cars", JSONArray(list.map { it.toJson() }).toString())
+            .putString("car", chosen?.id).putLong("guest", guest).apply()
+        notifyListeners()
+    }
+
+    /** Läufe ohne Auto, etwa von vor Version 1.7. */
+    val loose: List<SavedRun> get() = all.filter { it.info.car == null }
+
+    fun assign(runs: List<SavedRun>, to: Car) {
+        val times = runs.map { it.time }
+        store(all.map { if (it.time in times) SavedRun(it.time, it.result, it.info.copy(car = to)) else it })
+    }
+
+    fun update(time: Long, change: (RunInfo) -> RunInfo) {
+        if (all.any { it.time == time }) store(all.map { if (it.time == time) SavedRun(time, it.result, change(it.info)) else it })
+    }
+
+    /** Zuletzt eingetragene Beladung. */
+    var lastLoad: Load? = null
+        private set
+
+    fun saveLoad(time: Long, load: Load) {
+        lastLoad = load
+        prefs.edit().putString("load", load.toJson().toString()).putLong("loadTime", System.currentTimeMillis()).apply()
+        update(time) { it.copy(load = load) }
+    }
+
+    /** Wetter zu neuen Läufen laden. */
+    var loadsWeather: Boolean
+        get() = prefs.getBoolean("weather", true)
+        set(value) = prefs.edit().putBoolean("weather", value).apply()
 
     /** Farben des Hintergrundbilds statt unseres Blaus. */
     var wallpaper: Boolean
@@ -234,6 +371,15 @@ object Runs {
             prefs.edit().putBoolean("hasBraking", true).putString("splits", splits.joinToString(",") { it.key }).apply()
         }
         prefs.getString("main", null)?.let { main = Split.parse(it) }
+        try {
+            val saved = JSONArray(prefs.getString("cars", null) ?: "[]")
+            cars = List(saved.length()) { Car.parse(saved.getJSONObject(it)) }
+            lastLoad = prefs.getString("load", null)?.let { Load.parse(JSONObject(it)) }
+        } catch (e: JSONException) {
+            Log.w("Nullhundert", "Garage unlesbar", e)
+        }
+        car = prefs.getString("car", null)?.let { id -> cars.find { it.id == id } }
+        guest = prefs.getLong("guest", 0)
         all = prefs.getString("list", null).orEmpty().lines().mapNotNull(::decode)
     }
 
@@ -252,7 +398,9 @@ object Runs {
     }
 
     fun add(result: RunResult, recording: Recording): SavedRun {
-        val run = SavedRun(System.currentTimeMillis(), result)
+        val now = System.currentTimeMillis()
+        val load = lastLoad.takeIf { now - prefs.getLong("loadTime", 0) < LOAD_FRESH }
+        val run = SavedRun(now, result, RunInfo(car, guest, PowerEstimate.roadOf(recording), load))
         writeRaw(run, recording)
         val list = listOf(run) + all
         list.drop(MAX).forEach { rawFile(it)?.delete() }
@@ -294,17 +442,17 @@ object Runs {
 
     private fun notifyListeners() = listeners.toList().forEach { it() }
 
-    // Eine Zeile pro Lauf: Zeit | Spitze | Abschnitte | Kurve | Rollout
+    // Eine Zeile pro Lauf: Zeit | Spitze | Abschnitte | Kurve | Rollout | Umstände als JSON
     internal fun encode(run: SavedRun): String {
         val timings = run.result.timings.entries.joinToString(",") { (split, timing) ->
             "${split.key}:${timing.seconds}:${timing.sigma}:${timing.meters}"
         }
         val curve = run.result.curve.joinToString(",") { ((it * 10).toInt() / 10f).toString() }
-        return "${run.time}|${run.result.topSpeed}|$timings|$curve|${run.result.rollout}"
+        return "${run.time}|${run.result.topSpeed}|$timings|$curve|${run.result.rollout}|${run.info.toJson()}"
     }
 
     internal fun decode(line: String): SavedRun? = try {
-        val fields = line.split("|")
+        val fields = line.split("|", limit = 6)
         val (time, top, timings, curve) = fields
         SavedRun(
             time.toLong(),
@@ -320,9 +468,13 @@ object Runs {
                 top.toDouble(),
                 // Vor 1.6 fehlte der fünfte Wert
                 fields.getOrNull(4)?.toDouble() ?: Double.NaN
-            )
+            ),
+            // Vor 1.7 fehlte der sechste Wert
+            fields.getOrNull(5)?.let { RunInfo.parse(JSONObject(it)) } ?: RunInfo()
         )
     } catch (e: RuntimeException) {
+        null
+    } catch (e: JSONException) {
         null
     }
 }

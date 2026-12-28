@@ -68,7 +68,8 @@ class MeasureService : MediaBrowserService() {
                 measurer.onImu(sample)
             },
             onFix = ::onFix,
-            needsSpeed = { measurer.phase == Phase.RUNNING }
+            needsSpeed = { measurer.phase == Phase.RUNNING },
+            onAir = measurer::onAir
         )
     }
 
@@ -86,7 +87,7 @@ class MeasureService : MediaBrowserService() {
     private var knownLanguage: Locale? = null
     private val onRunsChange: () -> Unit = {
         val splitsKey = "${Runs.main.key} ${Runs.splits} ${Units.name} ${Runs.rollout}"
-        val runsKey = "${Runs.all.size} ${Runs.all.firstOrNull()?.time} $splitsKey"
+        val runsKey = Runs.own.let { "${it.size} ${it.firstOrNull()?.time} ${Runs.car?.id} $splitsKey" }
         if (runsKey != knownRuns) {
             knownRuns = runsKey
             notifyChildrenChanged(TAB_RUNS)
@@ -284,6 +285,7 @@ class MeasureService : MediaBrowserService() {
         val run = Runs.add(result, recording)
         show(run)
         if (Runs.voice) announcer?.announce(run)
+        WeatherLoader.update()
     }
 
     // --- Anzeige im Auto ---
@@ -423,7 +425,7 @@ class MeasureService : MediaBrowserService() {
                     MediaItem.FLAG_PLAYABLE
                 )
             }
-            TAB_RUNS -> Runs.all.take(12).mapTo(mutableListOf()) { run ->
+            TAB_RUNS -> Runs.own.take(12).mapTo(mutableListOf()) { run ->
                 MediaItem(
                     MediaDescription.Builder()
                         .setMediaId(run.id)

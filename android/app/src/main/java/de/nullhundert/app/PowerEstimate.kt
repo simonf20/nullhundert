@@ -1,0 +1,252 @@
+package de.nullhundert.app
+
+import androidx.annotation.StringRes
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.exp
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.pow
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+/** Was die Aufzeichnung über die Strecke verrät. Leere Werte sind null. */
+data class Road(
+    val grade: Double?, val gradeSigma: Double,
+    /** hPa und Meter */
+    val pressure: Double?, val altitude: Double?,
+    /** Fahrtrichtung in Grad, null auf kurviger Strecke */
+    val course: Double?,
+    /** Auf etwa 10 km gerundet und nur gespeichert, bis das Wetter geladen ist. */
+    val place: Place?,
+)
+
+data class Place(val lat: Double, val lon: Double)
+
+/** Ergebnis der Schätzung, oder missing mit dem Grund, warum es keine gibt. */
+class Power(
+    val kw: Double = Double.NaN, val low: Double = Double.NaN, val high: Double = Double.NaN,
+    /** Die fehlende Angabe, die am meisten bringt. */
+    @param:StringRes val hint: Int? = null,
+    val paired: Boolean = false,
+    @param:StringRes val missing: Int? = null,
+)
+
+/**
+ * Schätzt die Motorleistung aus einem Beschleunigungslauf, gleich wie leistung.js in der iPhone-App.
+ *
+ *   P_Rad   = v · (m · λ · a + ½ · ρ · cwA · v² + m · g · f(v) + m · g · Steigung)
+ *   P_Motor = P_Rad / η
+ *
+ * Alle Unsicherheiten sind Standardabweichungen. Fehlt eine Angabe, gilt ein üblicher Wert mit größerer Unsicherheit.
+ */
+object PowerEstimate {
+
+    private const val G = 9.81
+    private const val STEP = 0.1
+    private const val MIN_KMH = 60 // darunter begrenzt oft der Grip, nicht der Motor
+    private const val HALF = 5 // Fenster für die Beschleunigung: ±0,5 s
+    private const val DRIVER = 75 // kg, im fahrbereiten Gewicht enthalten
+    private const val FULL_TANK = 0.9 // Füllung, die im fahrbereiten Gewicht enthalten ist
+    private const val TANK_KG = 40
+    private const val RANGE = 1.5 // Der wahre Wert liegt in etwa neun von zehn Fällen in diesem Bereich
+    private const val PAIR_MS = 45 * 60_000
+    private const val ELECTRIC_BONUS = 0.05 // ohne Schaltgetriebe
+
+    /** Eine Größe mit ihrer Unsicherheit. */
+    private class Value(val value: Double, val sigma: Double)
+
+    /** Wirkungsgrad bis zur Straße, mit etwas Reifenschlupf. */
+    private val EFFICIENCY = mapOf("F" to Value(0.9, 0.025), "R" to Value(0.89, 0.025), "A" to Value(0.86, 0.03))
+    private val ANY_DRIVE = Value(0.885, 0.04)
+
+    private enum class Part(@param:StringRes val hint: Int? = null) {
+        DRIVE(R.string.hint_drive), ROTATING(R.string.hint_rotating), LOAD(R.string.hint_load), SHAPE(R.string.hint_shape),
+        WEATHER, ROAD(R.string.hint_road), WIND, MEASURING
+    }
+
+    private class Solution(val watt: Double, val parts: Map<Part, Double>)
+
+    /** Tempo und Beschleunigung an der Stelle mit der größten Leistung. */
+    private class Strongest(val speed: Double, val a: Double)
+
+    private fun strongest(curve: List<Float>, force: (Double, Double) -> Double): Strongest? {
+        var best: Strongest? = null
+        var most = 0.0
+        var span = 0.0
+        for (i in HALF until curve.size - HALF) {
+            var sum = 0.0
+            var slope = 0.0
+            for (k in -HALF..HALF) {
+                sum += curve[i + k] / 3.6
+                slope += k * curve[i + k] / 3.6
+            }
+            val speed = sum / (2 * HALF + 1)
+            if (speed * 3.6 < MIN_KMH) continue
+            span += STEP
+            val a = slope / (110 * STEP) // 110 = Summe von k² für k = -5 bis 5
+            val power = speed * force(speed, a)
+            if (best == null || power > most) {
+                best = Strongest(speed, a)
+                most = power
+            }
+        }
+        return best?.takeIf { span >= 0.999 }
+    }
+
+    private fun rollRadius(tyre: String): Double? {
+        val (width, side, rim) = Regex("""(\d{3})/(\d{2}) R(\d{2})""").matchEntire(tyre)?.destructured ?: return null
+        return 0.97 * (rim.toInt() * 25.4 / 2 + width.toInt() * side.toInt() / 100.0) / 1000
+    }
+
+    /** Trägheit der drehenden Teile als Faktor auf die Masse: Räder und Motor, der Motor je nach Übersetzung. */
+    private fun rotating(car: Car, specs: Specs, mass: Double, speed: Double): Value {
+        val radius = rollRadius(specs.tyre) ?: 0.32
+        val wheels = 5 / radius.pow(2) // vier Räder mit Bremsen, etwa 5 kg m²
+        if (car.fuel == "E") return Value(1 + (wheels + 0.05 * (9 / radius).pow(2)) / mass, 0.02)
+        val diesel = car.fuel == "D"
+        val litres = if (car.ccm > 0) car.ccm / 1000.0 else 2.0
+        val engine = (if (diesel) 0.08 + 0.11 * litres else 0.05 + 0.08 * litres) / radius.pow(2)
+        val ratio = (specs.rpm ?: if (diesel) 4000.0 else 6000.0) * 2 * PI / 60 * (radius / speed)
+        val factor = 1 + (wheels + engine * ratio.pow(2)) / mass
+        val known = specs.rpm != null && rollRadius(specs.tyre) != null
+        return Value(factor, (if (known) 0.25 else 0.4) * (factor - 1))
+    }
+
+    /** Gegenwind in m/s. Auf Höhe des Autos weht etwa halb so viel wie an der Wetterstation. */
+    private fun headwind(weather: Weather?, course: Double?): Value {
+        if (weather?.wind == null) return Value(0.0, 2.5)
+        val wind = weather.wind / 3.6 * 0.55
+        if (course == null || weather.direction == null) return Value(0.0, max(1.0, wind * 0.7))
+        return Value(wind * cos((weather.direction - course) * PI / 180), 1 + 0.4 * wind)
+    }
+
+    /** Rechnet mit allem, was bekannt ist. */
+    private fun solve(run: SavedRun, car: Car): Solution? {
+        val road = run.info.road
+        val weather = run.info.weather
+        val specs = car.current
+        val load = run.info.load ?: Load()
+        val mass = specs.kg!! + DRIVER * (load.people - 1) + load.extra +
+            (if (load.tank == null || car.fuel == "E") 0.0 else TANK_KG * (load.tank - FULL_TANK))
+        val temperature = load.temperature ?: weather?.temperature
+        val kelvin = 273.15 + (temperature ?: 12.0)
+        val pressure = road?.pressure ?: ((weather?.pressure ?: 1013.0) * exp(-(road?.altitude ?: 200.0) / 8400))
+        val density = pressure * 100 / (287.05 * kelvin)
+        val drag = 0.5 * density * (specs.area ?: 2.2) * (specs.cw ?: 0.32)
+        val grade = road?.grade ?: 0.0
+        val head = headwind(weather, road?.course)
+        fun resist(v: Double) = drag * (v + head.value) * abs(v + head.value) +
+            mass * G * (0.009 + 0.0015 * (v / 27.8) + 0.0003 * (v / 27.8).pow(4) + grade)
+
+        val top = strongest(run.result.curve) { v, a -> mass * 1.1 * a + resist(v) } ?: return null
+        val factor = rotating(car, specs, mass, top.speed)
+        val wheel = top.speed * (mass * factor.value * top.a + resist(top.speed))
+        val drive = EFFICIENCY[car.drive] ?: ANY_DRIVE
+        val eta = drive.value + if (car.fuel == "E") ELECTRIC_BONUS else 0.0
+
+        fun share(force: Double) = force * top.speed / wheel
+        val inertia = share(mass * factor.value * top.a)
+        val air = share(drag * (top.speed + head.value).pow(2))
+        return Solution(
+            wheel / eta,
+            mapOf(
+                Part.DRIVE to drive.sigma / eta,
+                Part.ROTATING to inertia * factor.sigma / factor.value,
+                Part.LOAD to (inertia + share(mass * G * 0.01)) * (if (run.info.load != null) 0.015 else 0.04),
+                Part.SHAPE to air * hypot(if (specs.area != null) 0.04 else 0.1, if (specs.cw != null) 0.04 else 0.1),
+                Part.WEATHER to air * (if (temperature == null) 0.035 else 0.01),
+                Part.ROAD to share(mass * G * (road?.gradeSigma ?: 0.015)),
+                Part.WIND to share(2 * drag * top.speed * head.sigma),
+                Part.MEASURING to 0.042 // aus simulierten Läufen
+            )
+        )
+    }
+
+    /** Fahrt in Gegenrichtung mit demselben Auto kurz davor oder danach. */
+    private fun returnTrip(run: SavedRun, runs: List<SavedRun>): SavedRun? {
+        val course = run.info.road?.course ?: return null
+        return runs.filter {
+            val other = it.info.road?.course
+            other != null && it.time != run.time && !it.brakes && abs(it.time - run.time) < PAIR_MS &&
+                abs((other - course + 540) % 360 - 180) > 155 &&
+                it.info.car?.id == run.info.car?.id && it.info.car?.mod == run.info.car?.mod
+        }.minByOrNull { abs(it.time - run.time) }
+    }
+
+    /** null beim Bremsen. */
+    fun of(run: SavedRun, runs: List<SavedRun>): Power? {
+        if (run.brakes) return null
+        val car = run.car ?: return Power(missing = R.string.power_no_car)
+        if (car.current.kg == null) return Power(missing = R.string.power_no_weight)
+        val own = solve(run, car) ?: return Power(missing = R.string.power_too_slow)
+
+        var watt = own.watt
+        val parts = own.parts.toMutableMap()
+        val other = returnTrip(run, runs)?.let { back -> back.car?.takeIf { it.current.kg != null }?.let { solve(back, it) } }
+        if (other != null) {
+            // Steigung und Wind heben sich auf, zufällige Messfehler werden kleiner
+            watt = (watt + other.watt) / 2
+            parts[Part.ROAD] = parts.getValue(Part.ROAD) * 0.3
+            parts[Part.WIND] = parts.getValue(Part.WIND) * 0.3
+            parts[Part.MEASURING] = parts.getValue(Part.MEASURING) / sqrt(2.0)
+        }
+        val specs = car.current
+        val open = listOfNotNull(
+            Part.DRIVE.takeIf { car.drive == null },
+            Part.ROTATING.takeIf { car.fuel != "E" && (specs.rpm == null || specs.tyre.isEmpty()) },
+            Part.LOAD.takeIf { run.info.load == null },
+            Part.SHAPE.takeIf { specs.area == null || specs.cw == null },
+            Part.ROAD.takeIf { other == null }
+        )
+        val spread = RANGE * sqrt(parts.values.sumOf { it * it })
+        val kw = watt / 1000
+        return Power(kw, kw * (1 - spread), kw * (1 + spread), open.maxByOrNull { parts.getValue(it) }?.hint, other != null)
+    }
+
+    // --- Strecke ---
+
+    /** Steigung der Ausgleichsgeraden durch Weg und Höhe. */
+    private fun gradeOf(points: List<Pair<Double, Double>>): Double? {
+        if (points.size < 4 || points.last().first - points.first().first < 80) return null
+        val mx = points.map { it.first }.average()
+        val my = points.map { it.second }.average()
+        val slope = points.sumOf { (it.first - mx) * (it.second - my) } / points.sumOf { (it.first - mx).pow(2) }
+        return slope.takeIf { abs(it) < 0.15 }
+    }
+
+    /** Steigung, Luftdruck, Höhe und Fahrtrichtung bis zum höchsten Tempo. */
+    fun roadOf(recording: Recording): Road {
+        val fixes = recording.fixes
+        val drive = fixes.take(fixes.indices.maxByOrNull { fixes[it].speed }?.plus(1) ?: 0)
+        val way = DoubleArray(drive.size)
+        for (i in 1 until drive.size) {
+            way[i] = way[i - 1] + (drive[i].speed + drive[i - 1].speed) / 2 * (drive[i].t - drive[i - 1].t)
+        }
+        fun wayAt(time: Double): Double? {
+            val i = drive.indexOfFirst { it.t >= time }
+            if (i < 0) return null
+            if (i == 0) return if (drive[0].t - time < 1) 0.0 else null
+            return way[i - 1] + (way[i] - way[i - 1]) * (time - drive[i - 1].t) / (drive[i].t - drive[i - 1].t)
+        }
+        val fromAir = gradeOf(recording.air.mapNotNull { a -> wayAt(a.t)?.let { it to a.altitude } })
+        val fromGps = gradeOf(
+            drive.mapIndexedNotNull { i, f -> if (f.altitude != null && (f.altitudeSigma ?: 99.0) < 8) way[i] to f.altitude else null }
+        )
+        val headings = drive.filter { it.speed > 8 }.mapNotNull { it.course }.map { it * PI / 180 }
+        val east = headings.sumOf { sin(it) }
+        val north = headings.sumOf { cos(it) }
+        // Mal links, mal rechts: Auf kurvigen Strecken gibt es keine klare Richtung
+        val straight = headings.size > 1 && hypot(east, north) > 0.95 * headings.size
+        fun List<Double>.mean() = if (isEmpty()) null else average()
+        return Road(
+            fromAir ?: fromGps, if (fromAir != null) 0.008 else if (fromGps != null) 0.01 else 0.015,
+            recording.air.map { it.pressure }.mean(), drive.mapNotNull { it.altitude }.mean(),
+            if (straight) ((atan2(east, north) * 180 / PI + 360) % 360).roundToInt().toDouble() else null,
+            drive.lastOrNull()?.place
+        )
+    }
+}

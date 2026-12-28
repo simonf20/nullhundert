@@ -4,7 +4,7 @@ import kotlin.math.max
 import kotlin.math.sqrt
 
 /** Rohdaten eines Laufs, für den Export. */
-class Recording(val samples: List<Imu>, val fixes: List<Fix>)
+class Recording(val samples: List<Imu>, val fixes: List<Fix>, val air: List<Air> = emptyList())
 
 enum class Phase { OFF, NO_GPS, WAIT_STOP, SETTLING, READY, RUNNING }
 
@@ -20,6 +20,9 @@ class Measurer(
 
     private val samples = ArrayDeque<Imu>()
     private val fixes = ArrayDeque<Fix>()
+
+    /** Luftdruck und Höhe, nur für die Aufzeichnung */
+    private val air = ArrayDeque<Air>()
     private var gravity: Vec? = null
     private var start = 0.0
     private var sampleCount = 0
@@ -50,6 +53,12 @@ class Measurer(
             Phase.RUNNING -> Unit
             else -> if (++sampleCount % 10 == 0) checkStanding(sample.t)
         }
+    }
+
+    fun onAir(value: Air) {
+        if (phase == Phase.OFF) return
+        air.addLast(value)
+        while (air.first().t < value.t - AIR_HISTORY) air.removeFirst()
     }
 
     fun onFix(fix: Fix) {
@@ -143,7 +152,7 @@ class Measurer(
     }
 
     private fun record(begin: Double) =
-        Recording(samples.filter { it.t >= begin }, fixes.filter { it.t >= begin })
+        Recording(samples.filter { it.t >= begin }, fixes.filter { it.t >= begin }, air.filter { it.t >= begin })
 
     /** Mittlere Beschleunigung in m/s². */
     private fun Split.mean(timing: Timing) = (to - from) / 3.6 / timing.seconds
@@ -260,6 +269,7 @@ class Measurer(
     private fun clear() {
         samples.clear()
         fixes.clear()
+        air.clear()
         gravity = null
         overThresholdSince = Double.NaN
         rise.reset()
@@ -275,6 +285,7 @@ class Measurer(
     private companion object {
         const val STANDING_HISTORY = 4.0
         const val DRIVING_HISTORY = 75.0
+        const val AIR_HISTORY = 300.0
 
         /** So viele Sekunden vor dem Gasgeben fließen mit ein. */
         const val LEAD = 5.0

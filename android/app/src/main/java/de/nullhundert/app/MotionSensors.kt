@@ -11,14 +11,16 @@ import android.location.LocationManager
 import android.os.Bundle
 import android.os.Looper
 import android.util.Log
+import kotlin.math.roundToInt
 
-/** Beschleunigungssensor und GPS, für die Messung im Dienst und für die Seite „Tempo“. */
+/** Beschleunigungssensor, GPS und auf Wunsch das Barometer, für die Messung im Dienst und für die Seite „Tempo“. */
 class MotionSensors(
     context: Context,
     private val onImu: (Imu) -> Unit,
     private val onFix: (Fix) -> Unit,
     /** Manche Geräte lassen die Geschwindigkeit im Stand einfach weg. Während eines Laufs zählen solche Werte nicht. */
     private val needsSpeed: () -> Boolean = { false },
+    private val onAir: ((Air) -> Unit)? = null,
 ) {
 
     private val sensors = context.getSystemService(SensorManager::class.java)
@@ -33,11 +35,33 @@ class MotionSensors(
         override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
     }
 
+    private val airListener = object : SensorEventListener {
+        /** Druck beim Start, dort ist die Höhe 0. */
+        var first: Float? = null
+
+        override fun onSensorChanged(event: SensorEvent) {
+            val pressure = event.values[0]
+            val start = first ?: pressure.also { first = it }
+            onAir?.invoke(Air(event.timestamp / 1e9, pressure.toDouble(), SensorManager.getAltitude(start, pressure).toDouble()))
+        }
+
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+    }
+
     private val locationListener = object : LocationListener {
         override fun onLocationChanged(location: Location) {
             if (!location.hasSpeed() && needsSpeed()) return
             val sigma = if (location.hasSpeedAccuracy()) location.speedAccuracyMetersPerSecond.toDouble() else 0.5
-            onFix(Fix(location.elapsedRealtimeNanos / 1e9, location.speed.toDouble(), sigma))
+            val known = location.hasAltitude() && location.hasVerticalAccuracy()
+            onFix(
+                Fix(
+                    location.elapsedRealtimeNanos / 1e9, location.speed.toDouble(), sigma,
+                    if (known) location.altitude else null, if (known) location.verticalAccuracyMeters.toDouble() else null,
+                    if (location.hasBearing()) location.bearing.toDouble() else null,
+                    // Nur auf etwa 10 km genau, das reicht für das Wetter
+                    Place((location.latitude * 10).roundToInt() / 10.0, (location.longitude * 10).roundToInt() / 10.0)
+                )
+            )
         }
 
         // Vor Android 11 müssen diese Methoden vorhanden sein.
@@ -52,6 +76,10 @@ class MotionSensors(
         val sensor = sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) ?: return false
         return try {
             locations.requestLocationUpdates(LocationManager.GPS_PROVIDER, 0L, 0f, locationListener, Looper.getMainLooper())
+            // Luftdruck und Höhe sind eine Zugabe. Ohne Barometer misst die App normal weiter.
+            airListener.first = null
+            val barometer = if (onAir == null) null else sensors.getDefaultSensor(Sensor.TYPE_PRESSURE)
+            if (barometer != null) sensors.registerListener(airListener, barometer, AIR_MICROS)
             sensors.registerListener(sensorListener, sensor, SAMPLE_MICROS)
         } catch (e: RuntimeException) {
             Log.w("Nullhundert", "Sensoren nicht verfügbar", e)
@@ -61,10 +89,12 @@ class MotionSensors(
 
     fun stop() {
         sensors.unregisterListener(sensorListener)
+        sensors.unregisterListener(airListener)
         locations.removeUpdates(locationListener)
     }
 
     private companion object {
         const val SAMPLE_MICROS = 10_000
+        const val AIR_MICROS = 200_000
     }
 }
