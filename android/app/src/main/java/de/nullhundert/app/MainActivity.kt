@@ -619,8 +619,8 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             ) { padding ->
-                AnimatedContent(page, label = "Seite") { shown ->
-                    Box(Modifier.fillMaxSize().glassUnder(glass, ground)) {
+                AnimatedContent(page, Modifier.glassUnder(glass, ground), label = "Seite") { shown ->
+                    Box(Modifier.fillMaxSize()) {
                         when (shown) {
                             "measure" -> {
                                 MeasurePage(state, padding) { openedTime = it.time }
