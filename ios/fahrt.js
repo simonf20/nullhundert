@@ -67,9 +67,9 @@ export class DriveRecorder {
     else this.points.push(point);
   }
 
-  /** Eckdaten der Fahrt, null solange sie zu kurz ist. */
-  summary() {
-    if (this.meters < MIN_METERS || this.points.length < 5) return null;
+  /** Eckdaten der Fahrt, null solange sie kürzer als least Meter ist. */
+  summary(least = MIN_METERS) {
+    if (this.meters < least || this.points.length < 5) return null;
     return {
       time: this.time, seconds: this.points[this.points.length - 1][0], meters: Math.round(this.meters), max: this.max, climb: Math.round(this.climb),
       altitude: this.ground === null ? null : Math.round(this.ground),

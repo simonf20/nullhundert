@@ -15,6 +15,8 @@ class Fix(
     val altitude: Double? = null, val altitudeSigma: Double? = null, val course: Double? = null, val place: Place? = null,
     /** Genauigkeit des Orts in Metern */
     val accuracy: Double? = null,
+    /** Genauer Ort, bleibt auf dem Handy */
+    val position: Place? = null,
 )
 
 /** Luftdruck in hPa und Höhe in Metern gegenüber dem Start der Messung. */
@@ -64,6 +66,8 @@ class RunResult(
     val topSpeed: Double,
     /** Sekunden für den ersten Fuß Weg, NaN bei Läufen aus der Fahrt und vor Version 1.6. */
     val rollout: Double = Double.NaN,
+    /** Beginn der Kurve auf der Uhr der Sensoren, wird nicht gespeichert. */
+    val begin: Double = 0.0,
 )
 
 /**
@@ -253,7 +257,7 @@ object RunAnalyzer {
             if (way + step >= ONE_FOOT) rollout = times[i - 1] + (ONE_FOOT - way) / step * (times[i] - times[i - 1])
             way += step
         }
-        return RunResult(timings, curve, (speed.maxOrNull() ?: 0.0) * 3.6, rollout)
+        return RunResult(timings, curve, (speed.maxOrNull() ?: 0.0) * 3.6, rollout, start + max(0.0, curveFrom - start))
     }
 
     /** Beschleunigung in Fahrtrichtung. Die Richtung ergibt sich aus dem Lauf selbst, die Handylage ist egal. */

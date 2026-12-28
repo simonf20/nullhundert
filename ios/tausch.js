@@ -170,7 +170,7 @@ function readGpx(content) {
     if (p.ele !== null) Object.assign(before, { altitude: p.ele, altitudeSigma: 3 });
     recorder.onFix(before);
   }
-  const drive = recorder.summary() ?? fail();
+  const drive = recorder.summary(1) ?? fail();
   return { drive: { ...drive, demo: false }, points: recorder.points };
 }
 

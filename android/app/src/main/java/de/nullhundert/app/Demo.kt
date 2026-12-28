@@ -1,6 +1,7 @@
 package de.nullhundert.app
 
 import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
@@ -27,7 +28,9 @@ class Demo(
     private val to: Double
     private var speed: Double
 
-    private var course = if (kind == DemoKind.BACK) 270.0 else 90.0
+    private var course = if (kind == DemoKind.BACK) 249.0 else 69.0
+    private var lat = AIRFIELD.lat
+    private var lon = AIRFIELD.lon
     private var height = 0.0
     private var lifted = false
     private var ended = Double.NaN
@@ -98,11 +101,13 @@ class Demo(
             speed = max(0.0, speed + a * STEP)
             height += speed * grade * STEP
             if (speed > 1) course = (course + side / speed * STEP * 180 / PI + 360) % 360
+            lat += speed * STEP * cos(course * PI / 180) / 111_320
+            lon += speed * STEP * sin(course * PI / 180) / (111_320 * cos(lat * PI / 180))
             onImu(Imu(t, side + noise(0.1), a + G * grade + noise(0.1), G + noise(0.1)))
             if (step % 100 == 0) {
                 val accuracy = if (kind == DemoKind.POOR_GPS && t > STAND + 1) 23.0 else 5.0
                 onAir(Air(t, 970 - height / 8.3, height))
-                onFix(Fix(t, max(0.0, speed + if (speed > 0) noise(0.05) else 0.0), 0.4, 370 + height, 3.0, course, PLACE, accuracy + noise(1.0)))
+                onFix(Fix(t, max(0.0, speed + if (speed > 0) noise(0.05) else 0.0), 0.4, 370 + height, 3.0, course, PLACE, accuracy + noise(1.0), Place(lat, lon)))
             }
             step++
             if (!ended.isNaN() && t > ended + TAIL) return false
@@ -118,6 +123,7 @@ class Demo(
         const val STAND = 5.0 // s im Stand vor dem Start
         const val CRUISE = 8.0 // s gleichmäßige Fahrt vor Gas oder Bremse
         const val TAIL = 6.0 // s nach dem Ende, bis die Messung ausgeht
-        val PLACE = Place(48.8, 11.4)
+        val PLACE = Place(48.7, 11.5)
+        val AIRFIELD = Place(48.7118, 11.5165) // Flugplatz Manching, dort steht der Demo niemand im Weg
     }
 }

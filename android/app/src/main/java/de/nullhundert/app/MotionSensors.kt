@@ -60,7 +60,8 @@ class MotionSensors(
                     if (location.hasBearing()) location.bearing.toDouble() else null,
                     // Nur auf etwa 10 km genau, das reicht für das Wetter
                     Place((location.latitude * 10).roundToInt() / 10.0, (location.longitude * 10).roundToInt() / 10.0),
-                    if (location.hasAccuracy()) location.accuracy.toDouble() else null
+                    if (location.hasAccuracy()) location.accuracy.toDouble() else null,
+                    Place(location.latitude, location.longitude)
                 )
             )
         }

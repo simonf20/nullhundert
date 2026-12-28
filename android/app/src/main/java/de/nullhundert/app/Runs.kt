@@ -23,6 +23,8 @@ data class RunInfo(
     val load: Load? = null,
     val weather: Weather? = null,
     val demo: Boolean = false,
+    val heights: List<HeightPoint> = emptyList(),
+    val track: List<TrackPoint> = emptyList(),
 ) {
     fun toJson(): JSONObject = JSONObject().put("car", car?.toJson()).put("guest", guest).put("demo", demo)
         .put("load", load?.toJson()).put("weather", weather?.toJson())
@@ -31,6 +33,8 @@ data class RunInfo(
                 .put("course", course).put("lat", place?.lat).put("lon", place?.lon)
                 .put("accuracy", accuracy).put("gap", gap)
         })
+        .put("heights", jsonRows(heights.map { listOf(it.t, it.height) }))
+        .put("track", jsonRows(track.map { listOf(it.t, it.lat, it.lon) }))
 
     companion object {
         fun parse(o: JSONObject) = RunInfo(
@@ -44,7 +48,9 @@ data class RunInfo(
                 )
             },
             o.optJSONObject("load")?.let(Load::parse), o.optJSONObject("weather")?.let(Weather::parse),
-            o.optBoolean("demo")
+            o.optBoolean("demo"),
+            o.optJSONArray("heights")?.rows().orEmpty().map { HeightPoint(it.getDouble(0), it.getDouble(1)) },
+            o.optJSONArray("track")?.rows().orEmpty().map { TrackPoint(it.getDouble(0), it.getDouble(1), it.getDouble(2)) }
         )
     }
 }
@@ -78,7 +84,7 @@ class SavedRun(val time: Long, val result: RunResult, val info: RunInfo = RunInf
 
     /** Berichtigte Serienwerte gelten auch für alte Läufe, der Umbau bleibt der von damals. */
     val car: Car?
-        get() = info.car?.let { then -> Runs.cars.find { it.id == then.id }?.copy(mod = then.mod) ?: then }
+        get() = Runs.latest(info.car)
 
     /** Zu wem der Lauf gehört. Jeder Gast zählt für sich, ab dem Moment, in dem „Gast“ gewählt wurde. */
     val owner: String get() = ownerOf(info.car, info.guest)
@@ -153,6 +159,25 @@ class SavedRun(val time: Long, val result: RunResult, val info: RunInfo = RunInf
 
     fun crossingOf(split: Split): Float = if (split.from == 0.0) 0f else crossing(split.from) ?: 0f
 
+    /** Anfang und Ende des Hauptwerts als Stellen in der Kurve. */
+    fun span(): Pair<Float, Float> {
+        val curve = result.curve
+        val stop = if (headline.brakes && headline.to == 0.0) curve.indexOfFirst { it < 1f }.takeIf { it >= 0 }?.toFloat() else crossing(headline.to)
+        return startIndex() to (stop ?: (curve.size - 1f))
+    }
+
+    /** Zeiten in 10er-Schritten ab 0, leer bei Läufen aus der Fahrt. Ohne 1-ft-Rollout. */
+    fun steps(): List<Pair<String, Double>> {
+        if (brakes || result.curve[0] >= 3) return emptyList()
+        return generateSequence(10) { it + 10 }.map { Split(0.0, Units.fromUnit(it.toDouble())) }.takeWhile { it.to <= result.topSpeed }
+            .mapNotNull { split -> plain(split)?.let { split.label to it.seconds } }.toList()
+    }
+
+    /** 0–100 mit Rollout, wenn der Lauf es enthält. */
+    fun withRollout(): Double? = if (brakes) null else plain(Split(0, 100))?.let { it.seconds - rollout }
+
+    private fun plain(split: Split) = result.timings[split] ?: fromCurve(split)
+
     /** Zeiten aller aktuellen Abschnitte, die dieser Lauf enthält. */
     fun timings(): Map<Split, Timing> {
         val current = Runs.splits.mapNotNull { split -> timing(split)?.let { split to it } }.toMap()
@@ -160,7 +185,7 @@ class SavedRun(val time: Long, val result: RunResult, val info: RunInfo = RunInf
     }
 
     private fun timing(split: Split): Timing? {
-        val timing = result.timings[split] ?: fromCurve(split) ?: return null
+        val timing = plain(split) ?: return null
         return if (Runs.usesRollout(split)) Timing(timing.seconds - rollout, timing.sigma, timing.meters) else timing
     }
 
@@ -297,6 +322,8 @@ object Runs {
 
     var cars: List<Car> = emptyList()
         private set
+
+    fun latest(then: Car?): Car? = then?.let { old -> cars.find { it.id == old.id }?.copy(mod = old.mod) ?: old }
 
     /** Das gewählte Auto, null = Gast. */
     var car: Car? = null
@@ -475,6 +502,13 @@ object Runs {
         }
         car = prefs.getString("car", null)?.let { id -> cars.find { it.id == id } }
         guest = prefs.getLong("guest", 0)
+        driveFolder = File(context.filesDir, "drives")
+        try {
+            val saved = JSONArray(prefs.getString("drives", null) ?: "[]")
+            drives = List(saved.length()) { Exchange.drive(saved.getJSONObject(it)) }
+        } catch (e: Exception) {
+            Log.w("Nullhundert", "Fahrten unlesbar", e)
+        }
         all = prefs.getString("list", null).orEmpty().lines().mapNotNull(::decode)
     }
 
@@ -494,7 +528,12 @@ object Runs {
 
     fun add(result: RunResult, recording: Recording): SavedRun {
         val now = System.currentTimeMillis()
-        val run = SavedRun(now, result, RunInfo(car, guest, PowerEstimate.roadOf(recording, result.timings.keys.any { it.brakes }), freshLoad, demo = demo))
+        val count = result.curve.size
+        val info = RunInfo(
+            car, guest, PowerEstimate.roadOf(recording, result.timings.keys.any { it.brakes }), freshLoad, demo = demo,
+            heights = Track.heightsOf(recording, result.begin, count), track = Track.trackOf(recording, result.begin, count)
+        )
+        val run = SavedRun(now, result, info)
         writeRaw(run, recording)
         saveHighest(highest.with(Maxima.of(listOf(run))))
         val list = listOf(run) + all
@@ -538,6 +577,60 @@ object Runs {
     }
 
     private fun notifyListeners() = listeners.toList().forEach { it() }
+
+    // --- Fahrten ---
+
+    private const val MAX_DRIVES = 40
+    private const val MAX_DEMO_DRIVES = 3
+    private lateinit var driveFolder: File
+
+    /** Eckdaten der Fahrten, neueste zuerst. */
+    var drives: List<Drive> = emptyList()
+        private set
+
+    val ownDrives: List<Drive> get() = SavedRun.ownerOf(car, guest).let { owner -> drives.filter { it.owner == owner } }
+
+    private fun driveFile(time: Long) = File(driveFolder, "$time.csv")
+
+    /** Kann bei langen Fahrten dauern, darum nicht auf dem Main-Thread. */
+    fun drivePoints(time: Long): List<DrivePoint> =
+        driveFile(time).takeIf { it.exists() }?.readLines()?.filter { it.isNotEmpty() }?.let(Exchange::drivePoints).orEmpty()
+
+    /** Sichert die laufende Fahrt mit Auto und Gast von jetzt. */
+    fun saveDrive(recorder: DriveRecorder) {
+        val drive = recorder.summary() ?: return
+        addDrive(drive.copy(car = car, guest = guest, demo = demo), recorder.points.toList())
+    }
+
+    fun addDrive(drive: Drive, points: List<DrivePoint>) {
+        try {
+            driveFolder.mkdirs()
+            driveFile(drive.time).writeText(Exchange.driveRows(points))
+        } catch (e: IOException) {
+            Log.w("Nullhundert", "Fahrt nicht gespeichert", e)
+            return
+        }
+        val list = (listOf(drive) + drives.filter { it.time != drive.time }).sortedByDescending { it.time }
+        val kept = list.filter { !it.demo }.take(MAX_DRIVES) + list.filter { it.demo }.take(MAX_DEMO_DRIVES)
+        (list - kept.toSet()).forEach { driveFile(it.time).delete() }
+        storeDrives(list.filter { it in kept })
+    }
+
+    fun removeDrive(drive: Drive) {
+        driveFile(drive.time).delete()
+        storeDrives(drives.filter { it.time != drive.time })
+    }
+
+    fun assignDrive(drive: Drive, to: Car) = storeDrives(drives.map { if (it.time == drive.time) it.copy(car = to) else it })
+
+    private fun storeDrives(list: List<Drive>) {
+        drives = list
+        prefs.edit().putString("drives", JSONArray(list.map { it.toJson() }).toString()).apply()
+        notifyListeners()
+    }
+
+    /** Eingelesener Lauf, zum Beispiel vom iPhone. */
+    fun import(run: SavedRun) = store((all + run).sortedByDescending { it.time })
 
     // Eine Zeile pro Lauf: Zeit | Spitze | Abschnitte | Kurve | Rollout | Umstände als JSON
     internal fun encode(run: SavedRun): String {

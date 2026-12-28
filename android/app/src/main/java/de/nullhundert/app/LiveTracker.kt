@@ -2,6 +2,7 @@ package de.nullhundert.app
 
 import kotlin.math.exp
 import kotlin.math.max
+import kotlin.math.min
 
 /** Momentaufnahme für die Live-Anzeige. G-Werte in g, lateral nach rechts positiv. */
 class Live(
@@ -15,6 +16,8 @@ class Live(
     val peakSide: Double,
     /** Ohne frisches GPS, etwa im Tunnel, ist das Tempo nicht verlässlich. */
     val gps: Boolean = true,
+    /** km/h */
+    val peakSpeed: Double = 0.0,
 )
 
 /**
@@ -47,6 +50,7 @@ class LiveTracker {
     private var forward: Vec? = null
     private var right: Vec? = null
 
+    private var peakSpeed = 0.0
     private var peakForward = 0.0
     private var peakBrake = 0.0
     private var peakSide = 0.0
@@ -61,7 +65,11 @@ class LiveTracker {
         resetPeaks()
     }
 
+    /** Aktuelles Tempo in km/h. */
+    val kmh get() = speed * 3.6
+
     fun resetPeaks() {
+        peakSpeed = kmh
         peakForward = 0.0
         peakBrake = 0.0
         peakSide = 0.0
@@ -123,6 +131,7 @@ class LiveTracker {
             forward == null -> fix.speed
             else -> speed + (fix.speed - speed) * 0.5
         }
+        if (kmh > peakSpeed) peakSpeed = min(speed, fix.speed + 1) * 3.6
         if (before != null && fix.t - before.t < 2.5 && count >= 5) {
             learn(sum * (1.0 / count), (fix.speed - before.speed) / (fix.t - before.t), fix.t - before.t)
         }
@@ -166,11 +175,11 @@ class LiveTracker {
         val ahead = forward
         val side = right
         if (base == null || ahead == null || side == null) {
-            return Live(speed * 3.6, false, 0.0, 0.0, 0.0, 0.0, 0.0, gps)
+            return Live(speed * 3.6, false, 0.0, 0.0, 0.0, 0.0, 0.0, gps, peakSpeed)
         }
         val d = smooth - base
         return Live(
-            speed * 3.6, true, (d dot ahead) / G, (d dot side) / G, peakForward, peakBrake, peakSide, gps
+            speed * 3.6, true, (d dot ahead) / G, (d dot side) / G, peakForward, peakBrake, peakSide, gps, peakSpeed
         )
     }
 

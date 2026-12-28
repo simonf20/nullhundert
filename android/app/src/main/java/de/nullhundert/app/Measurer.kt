@@ -24,7 +24,9 @@ class Measurer(
     /** Luftdruck und Höhe, nur für die Aufzeichnung */
     private val air = ArrayDeque<Air>()
     private var gravity: Vec? = null
-    private var start = 0.0
+    /** Beginn des laufenden Laufs aus dem Stand. */
+    var start = 0.0
+        private set
     private var sampleCount = 0
     private var overThresholdSince = Double.NaN
 

@@ -1,0 +1,112 @@
+package de.nullhundert.app
+
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.exp
+import kotlin.math.hypot
+import kotlin.math.log2
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
+import kotlin.math.roundToInt
+import org.json.JSONArray
+
+/** Höhe in Metern gegenüber dem Start, t in Sekunden ab dem Anfang der Kurve. */
+data class HeightPoint(val t: Double, val height: Double)
+
+data class TrackPoint(val t: Double, val lat: Double, val lon: Double)
+
+fun rounded(value: Double, digits: Int): Double = 10.0.pow(digits).let { Math.round(value * it) / it }
+
+fun JSONArray.rows(): List<JSONArray> = List(length()) { getJSONArray(it) }
+fun jsonRows(rows: List<List<Any?>>) = JSONArray(rows.map { JSONArray(it) })
+
+/** Werte in gleichen Abständen für die Diagramme: speed in km/h, g, way und height in m. height ist null ohne Höhendaten. */
+class Channels(val step: Double, val speed: List<Double>, val g: List<Double>, val height: List<Double>?, val way: List<Double>)
+
+/** Alles, was sich zu einem Lauf über die Zeit zeigen lässt, gleich wie verlauf.js in der iPhone-App. */
+object Track {
+
+    private const val STEP = 0.1
+    private const val G = 9.81
+
+    /** Je ein Wert vor und nach dem Lauf bleibt, damit sich die Ränder ausrechnen lassen. */
+    private fun <T> List<T>.inside(end: Double, time: (T) -> Double) = filterIndexed { i, p ->
+        time(getOrElse(i + 1) { p }) >= 0 && time(getOrElse(i - 1) { p }) <= end
+    }
+
+    /** Barometer liefern hier mehrere Werte pro Sekunde, einer reicht. */
+    private fun perSecond(air: List<Air>) = air.groupBy { (it.t).toLong() }.values
+        .map { list -> Air(list.map { it.t }.average(), list.map { it.pressure }.average(), list.map { it.altitude }.average()) }
+
+    fun heightsOf(recording: Recording, begin: Double, count: Int): List<HeightPoint> {
+        val air = perSecond(recording.air)
+        val source = if (air.size >= 4) air.map { it.t to it.altitude } else {
+            recording.fixes.mapNotNull { f -> f.altitude?.takeIf { (f.altitudeSigma ?: 99.0) < 8 }?.let { f.t to it } }
+        }
+        return source.map { (t, h) -> HeightPoint(rounded(t - begin, 2), rounded(h, 2)) }
+            .inside((count - 1) * STEP) { it.t }.takeIf { it.size > 1 }.orEmpty()
+    }
+
+    fun trackOf(recording: Recording, begin: Double, count: Int): List<TrackPoint> =
+        recording.fixes.mapNotNull { f ->
+            f.position?.let { TrackPoint(rounded(f.t - begin, 2), rounded(it.lat, 6), rounded(it.lon, 6)) }
+        }.inside((count - 1) * STEP) { it.t }.takeIf { it.size > 1 }.orEmpty()
+
+    fun heightAt(points: List<HeightPoint>, t: Double): Double {
+        val i = points.indexOfFirst { it.t >= t }
+        if (i < 0) return points.last().height
+        if (i == 0) return points[0].height
+        val a = points[i - 1]
+        val b = points[i]
+        return a.height + (b.height - a.height) * (t - a.t) / (b.t - a.t)
+    }
+
+    /** zero ist die Stelle, an der der Hauptwert beginnt. Dort sind Höhe und Strecke 0. */
+    fun channels(run: SavedRun, zero: Float): Channels {
+        val curve = run.result.curve
+        val last = curve.size - 1
+        val g = curve.indices.map { i ->
+            val a = max(0, i - 3)
+            val b = min(last, i + 3)
+            if (b > a) (curve[b] - curve[a]) / 3.6 / ((b - a) * STEP) / G else 0.0
+        }
+        val way = DoubleArray(curve.size)
+        for (i in 1..last) way[i] = way[i - 1] + (curve[i] + curve[i - 1]) / 7.2 * STEP
+        val from = min(last, zero.roundToInt())
+        val heights = run.info.heights
+        val height = if (heights.isEmpty()) null else {
+            val level = heightAt(heights, from * STEP)
+            curve.indices.map { heightAt(heights, it * STEP) - level }
+        }
+        return Channels(STEP, curve.map { it.toDouble() }, g, height, way.map { it - way[from] })
+    }
+
+    /** So hoch läge ein Ort mit gleich dichter Luft bei Normalwetter, in m. null ohne Luftdruck oder Temperatur. */
+    fun densityAltitude(info: RunInfo): Double? {
+        val temperature = info.load?.temperature ?: info.weather?.temperature ?: return null
+        val altitude = info.road?.altitude
+        val pressure = info.road?.pressure
+            ?: info.weather?.pressure?.let { p -> altitude?.let { p * exp(-it / 8400) } } ?: return null
+        val density = pressure * 100 / (287.05 * (273.15 + temperature))
+        return 44331 * (1 - (density / 1.225).pow(0.235))
+    }
+
+    /** Mitte und Maßstab, mit denen die ganze Strecke mit etwas Rand auf die Karte passt. */
+    class Camera(val lat: Double, val lon: Double, val zoom: Double)
+
+    fun camera(track: List<TrackPoint>, width: Float, height: Float): Camera {
+        val south = track.minOf { it.lat }
+        val north = track.maxOf { it.lat }
+        val west = track.minOf { it.lon }
+        val east = track.maxOf { it.lon }
+        val lat = (south + north) / 2
+        val shrink = cos(Math.toRadians(lat))
+        val metersPerPoint = max(max((east - west) * 111_320 * shrink / width, (north - south) * 111_320 / height), 0.15) * 1.5
+        // Die Kacheln der Karte sind 512 Punkte breit
+        return Camera(lat, (west + east) / 2, min(18.0, log2(78_271 * shrink / metersPerPoint)))
+    }
+
+    fun distance(a: TrackPoint, b: TrackPoint) =
+        hypot((b.lat - a.lat) * 111_320, (b.lon - a.lon) * 111_320 * cos(Math.toRadians(b.lat)))
+}
