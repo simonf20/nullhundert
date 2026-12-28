@@ -1,5 +1,25 @@
 # Änderungen
 
+## 1.11
+
+### Android 1.11.0
+
+- RaceBox und dragy geprüft: Mit nachgebildeten Geräten nutzt die App nur deren GPS und keinen Wert vom Handy. Fällt das Gerät im Lauf aus, übernimmt das Handy
+- Neue Demos „Aus dem Stand mit RaceBox“ und „mit dragy“ über den echten Leseweg der Geräte
+- Details von Läufen und Fahrten: Zeiten, Maxima, Wege und Fahrzeugdaten in einer Kachel zum Wischen. Eine Zeit antippen zeigt sie oben und im Diagramm
+- Neue Läufe speichern ihre höchste Querkraft
+- App für Wear OS: Starten, Beenden, Ziel wählen, laufendes Tempo und Ergebnis mit Vibration. Gemessen wird auf dem Handy
+- Android Auto: neue Liste mit Bestwerten, Ansage im Auto ein- und ausschalten
+
+### iPhone 1.11.0
+
+- RaceBox und dragy geprüft: Mit nachgebildeten Geräten nutzt die App nur deren GPS und keinen Wert vom Handy. Fällt das Gerät im Lauf aus, übernimmt das Handy
+- Neue Demos „Aus dem Stand mit RaceBox“ und „mit dragy“ über den echten Leseweg der Geräte
+- Details von Läufen und Fahrten: Zeiten, Maxima, Wege und Fahrzeugdaten in einer Kachel zum Wischen. Eine Zeit antippen zeigt sie oben und im Diagramm
+- Neue Läufe speichern ihre höchste Querkraft
+- Widget für CarPlay und Home-Bildschirm: letzte Zeit sehen, Messung starten und beenden
+- „Startklar bleiben“: Mit CarPlay hält sich die App nach dem Verlassen noch 30 Minuten bereit, danach muss sie am iPhone geöffnet werden
+
 ## 1.10
 
 ### Android 1.10.0
