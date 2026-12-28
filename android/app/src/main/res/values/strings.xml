@@ -230,10 +230,11 @@
     <string name="way">Distance</string>
     <string name="moment">Point in time</string>
     <string name="steps">Times in steps of 10</string>
+    <string name="step_ways">Distances in steps of 10</string>
+    <string name="with_speed">at %1$s %2$s</string>
     <string name="slope">Slope</string>
-    <string name="way_for">Distance for %1$s</string>
     <string name="altitude">Altitude</string>
-    <string name="density_altitude">Density altitude</string>
+    <string name="air_like">(air as dense as at %1$s)</string>
     <string name="drive_title">Drive</string>
     <string name="drive_delete">Delete this drive</string>
     <string name="drive_delete_question">Delete this drive?</string>
@@ -256,7 +257,7 @@
     <string name="min_max">Min–max</string>
     <string name="change_range">Range %1$s, change</string>
     <string name="range_none">No run contains %1$s %2$s.</string>
-    <string name="range_tap">Tap a range to show it above and in the charts.</string>
+    <string name="range_tap">Tap a time above to show that range in the chart.</string>
     <string name="signal_grow">Growing edge</string>
     <string name="best_time">Best time so far</string>
     <string name="best_braking">Shortest braking distance</string>
@@ -307,7 +308,7 @@
     <string name="lateral">Lateral</string>
     <string name="g_forces">G-forces</string>
     <string name="best_times">Best times</string>
-    <string name="maxima">Maximums</string>
+    <string name="dynamics">Dynamics</string>
     <string name="shortest_ways">Shortest distances</string>
     <string name="signal_middle">Speed line from the center</string>
     <string name="signal_leds">Shift light</string>
@@ -333,7 +334,6 @@
     <string name="tiles_all">All visible</string>
     <string name="tiles_some">Hidden: %1$s</string>
     <string name="tiles_hint">The top tile of each page always stays.</string>
-    <string name="driving_values">Driving values</string>
     <string name="driving_hint">From the phone or the external GPS.</string>
     <string name="obd_later">Shown once an OBD adapter is connected.</string>
     <string name="design_light">Light</string>
@@ -432,6 +432,7 @@
     <string name="comparison_none">With a second run with OBD values, you see the difference here, such as before and after a modification.</string>
     <string name="change">Change</string>
     <string name="quarter">¼ mile</string>
+    <string name="eighth">⅛ mile</string>
     <string name="power_driven">Power from the drive</string>
     <string name="this_run">This</string>
     <string name="other_run">Other</string>
@@ -547,6 +548,7 @@
     <string name="code_gearbox">Transmission control</string>
     <string name="code_lambda">Oxygen sensor before cat</string>
     <string-array name="news_1_13">
+        <item>Run details reordered: values first, table in steps of 10 with times, distances, ⅛ and ¼ mile</item>
         <item>Tools under “Analysis”: corrected time, engine power, and reading and clearing fault codes</item>
         <item>Run details show the corrected time, converted to 0 % gradient</item>
         <item>Change the goal in Android Auto with next and previous</item>

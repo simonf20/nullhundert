@@ -333,15 +333,15 @@ private fun ValueCard(
     fun force(value: Double) = if (value > 0) "${Garage.decimal(value, 2)} g" else "–"
     val pages = listOf(
         timesName to times,
-        R.string.maxima to Force.entries.filter { it in forces }.map {
+        waysName to ways,
+        R.string.dynamics to Force.entries.filter { it in forces }.map {
             when (it) {
                 Force.SPEED -> Fact(stringResource(R.string.top_speed), "${Units.toUnit(top.speed).toInt()} ${Units.name}")
-                Force.GAS -> Fact(stringResource(it.title), force(top.gas))
-                Force.BRAKE -> Fact(stringResource(it.title), force(top.brake))
-                Force.SIDE -> Fact(stringResource(it.title), force(top.side))
+                Force.GAS -> Fact(stringResource(R.string.max_value, stringResource(it.title)).replaceFirstChar(Char::uppercase), force(top.gas))
+                Force.BRAKE -> Fact(stringResource(R.string.max_value, stringResource(it.title)).replaceFirstChar(Char::uppercase), force(top.brake))
+                Force.SIDE -> Fact(stringResource(R.string.max_value, stringResource(it.title)).replaceFirstChar(Char::uppercase), force(top.side))
             }
         },
-        waysName to ways,
         R.string.obd_data to top.obd.filterKeys { it in obdValues }.map { (key, value) -> Fact(stringResource(key.title), "${key.text(value)} ${key.unit}") }
     ).filter { it.second.isNotEmpty() }
     if (pages.isEmpty()) return
@@ -366,7 +366,7 @@ fun BestCard(allRuns: List<SavedRun>, allDrives: List<Drive>, state: UiState) {
     ValueCard(runs, allDrives.filter { it.demo == demo }, state.splits, times, R.string.best_times, R.string.shortest_ways, mark, state.forces, state.obdValues)
 }
 
-/** Werte eines Laufs. Die angetippte Zeit steht oben groß und bestimmt die Diagramme. */
+/** Werte eines Laufs. Die angetippte Zeit bestimmt das Diagramm darunter. */
 @Composable
 fun RunValues(run: SavedRun, splits: List<Split>, onPick: (Split) -> Unit) {
     val times = run.timings().map { (split, timing) ->
