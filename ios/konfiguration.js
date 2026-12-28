@@ -7,11 +7,13 @@ import { t, unitText } from './sprache';
 
 /** Kacheln, die sich ausblenden lassen, je Seite. Die oberste bleibt immer. */
 export const TILES = [
-  ['Messen', [['live', 'Live-Werte'], ['last', 'Letzter Lauf'], ['best', 'Bestwerte']]],
+  ['Messen', [['live', 'Live-Werte'], ['circle', 'G-Kreis'], ['last', 'Letzter Lauf'], ['best', 'Bestwerte']]],
   ['Live', [['values', 'Messwerte']]],
 ];
 const TILE_NAMES = Object.fromEntries(TILES.flatMap(([, tiles]) => tiles));
 export const isTile = (key) => key in TILE_NAMES;
+/** Beim Messen zählt der Platz für die Werte. */
+export const HIDDEN = ['circle'];
 
 /** Fahrzeugdaten, die das Auto liefert. Ohne Verbindung sind es alle. */
 const offered = ({ devices }) => Object.keys(VALUES).filter((key) => !devices.obd?.offers || devices.obd.offers.includes(key));

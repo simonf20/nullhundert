@@ -208,7 +208,7 @@ class MainActivity : ComponentActivity() {
         state = UiState(
             Runs.shownPhase, Runs.all, Runs.own, Runs.cars, Runs.car, Runs.highest,
             Runs.splits, Runs.main, Runs.range, Runs.finished, Runs.shownDrives, Runs.signal, Runs.forces, Runs.hidden, Runs.design, Runs.voice, Runs.stopOnDisconnect, Runs.idleMinutes,
-            Runs.wallpaper, Runs.language, Runs.mph, Runs.rollout,
+            Runs.wallpaper, Runs.language, Runs.mph, Runs.rollout, Runs.launch,
             Runs.demo, Runs.accuracy, Runs.gpsSource, listOfNotNull(Runs.gps, Runs.obd).map { it to Radio.status(it) }, Runs.obdValues, Runs.obdSpeed,
             Radio.found.orEmpty(),
             if (!Radio.exists) Bluetooth.MISSING else if (!Radio.allowed) Bluetooth.DENIED else if (!Radio.isOn) Bluetooth.OFF else Bluetooth.ON,
@@ -442,6 +442,7 @@ class MainActivity : ComponentActivity() {
         var mapOpen by rememberSaveable { mutableStateOf(false) }
         /** Gewählter Lauf der Seite „Motor“, 0 = der neueste */
         var engineRun by rememberSaveable { mutableStateOf(0L) }
+        var setup by rememberSaveable { mutableStateOf(false) }
         /** Seite aus den Einstellungen: "gps", "obd", "values", "tiles", "signal" oder leer */
         var sub by rememberSaveable { mutableStateOf("") }
         var preview by remember { mutableStateOf(0L) }
@@ -458,6 +459,7 @@ class MainActivity : ComponentActivity() {
             opened != null -> "run"
             drive != null -> "drive"
             sub.isNotEmpty() -> sub
+            setup -> "settings"
             else -> tab
         }
         val inTab = page == tab
@@ -466,6 +468,7 @@ class MainActivity : ComponentActivity() {
                 "map" -> mapOpen = false
                 "run" -> openedTime = 0L // Kam der Lauf aus einer Fahrt, steht die wieder da
                 "drive" -> openedDrive = 0L
+                "settings" -> setup = false
                 else -> sub = ""
             }
         }
@@ -519,6 +522,7 @@ class MainActivity : ComponentActivity() {
                                     page == "map" -> stringResource(R.string.map)
                                     opened != null -> opened.date()
                                     drive != null -> date(drive.time)
+                                    page == "settings" -> stringResource(R.string.settings)
                                     page in SUB_TITLES -> stringResource(SUB_TITLES.getValue(page))
                                     else -> stringResource(TABS.first { it.key == tab }.title)
                                 }
@@ -530,8 +534,8 @@ class MainActivity : ComponentActivity() {
                                     IconButton(back) {
                                         Icon(painterResource(R.drawable.chevron_back), stringResource(R.string.back))
                                     }
-                                } else if (tab != "settings") {
-                                    ProfileMenu(state) { tab = "settings" }
+                                } else {
+                                    ProfileMenu(state) { setup = true }
                                 }
                             },
                             actions = {
@@ -564,6 +568,9 @@ class MainActivity : ComponentActivity() {
                                     EngineMenu(state, engineRun) { engineRun = it.time }
                                 } else if (page == "runs") {
                                     SplitMenu(state.range, listOf(null) + state.splits, R.string.change_range) { Runs.range = it }
+                                }
+                                if (inTab) IconButton({ setup = true }) {
+                                    Icon(painterResource(R.drawable.tab_settings), stringResource(R.string.settings), IconSize)
                                 }
                             },
                             colors = TopAppBarDefaults.topAppBarColors(
@@ -664,6 +671,7 @@ class MainActivity : ComponentActivity() {
                                     language = ::chooseLanguage,
                                     mph = { on -> change { Runs.mph = on } },
                                     rollout = { on -> change { Runs.rollout = on } },
+                                    launch = { change { Runs.launch = it } },
                                     design = ::chooseDesign,
                                     configure = { sub = it },
                                     demo = { dialog = "demo" },
@@ -699,6 +707,7 @@ class MainActivity : ComponentActivity() {
                 stringResource(R.string.demo_which), "", R.string.cancel, close,
                 DEMOS.map { (kind, name) ->
                     stringResource(name) to {
+                        setup = false
                         tab = if (kind == DemoKind.CURVES) "speed" else "measure"
                         start(kind)
                     }

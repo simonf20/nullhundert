@@ -24,7 +24,8 @@ const LONGEST = 240; // s, Notbremse, falls das Ende eines Laufs nicht erkannt w
 const LEAD = 5; // so viele Sekunden vor dem Gasgeben fließen mit ein
 const MIN_CHANGE = 1.5;
 const STILL = 0.8;
-const TRIGGER = 1.2;
+/** Ab welcher Beschleunigung in m/s² das Anfahren erkannt wird. Die Zeit zählt davon unabhängig ab dem ersten Anrollen. */
+export const LAUNCH = { high: 1.2, normal: 2, low: 3 };
 const ONSET = 0.3;
 
 const ZERO = { x: 0, y: 0, z: 0 };
@@ -92,10 +93,11 @@ class Trend {
 /** Mittlere Beschleunigung in m/s². */
 const meanAccel = (split, timing) => (split.to - split.from) / 3.6 / timing.seconds;
 
-/** Erkennt Stillstand, Start und Ende eines Laufs. splits() liefert die gewünschten Abschnitte. */
+/** Erkennt Stillstand, Start und Ende eines Laufs. splits() liefert die gewünschten Abschnitte, trigger() einen Wert aus LAUNCH. */
 export class Measurer {
-  constructor(splits, onPhase, onRun) {
+  constructor(splits, onPhase, onRun, trigger = () => LAUNCH.normal) {
     this.splits = splits;
+    this.trigger = trigger;
     this.onPhase = onPhase;
     this.onRun = onRun;
     this.phase = 'OFF';
@@ -233,7 +235,7 @@ export class Measurer {
     if (!rest) return;
     const now = s.t;
     const strength = len(flatten(mean(this.tail(now, 0.06)), rest));
-    if (strength > TRIGGER) {
+    if (strength > this.trigger()) {
       if (this.overSince === null) this.overSince = now;
       if (now - this.overSince > 0.25) this.launch(now, rest);
       return;

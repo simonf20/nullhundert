@@ -239,7 +239,7 @@ export function MeasurePage({ texts, accuracy, gps, off, running, live, finished
     <>
       <Page tab bottom={90}>
         <StateCard {...mainCard({ texts, off, running, finished, runs, cfg })} accuracy={accuracy} gps={GPS_KINDS[gps]?.label} live={off ? null : live} />
-        {!off && seen('live') && <LiveView live={live} forces={cfg.forces} />}
+        {!off && seen('live') && <LiveView live={live} forces={cfg.forces} circle={seen('circle')} />}
         {/* Während des Laufs zählt nur, was gerade passiert */}
         {!running && run && seen('last') && (
           <Pressable accessibilityRole="button" accessibilityLabel={text('Letzter Lauf, Einzelheiten öffnen')} onPress={() => onOpen(run)} style={s.card}>
@@ -571,6 +571,8 @@ export function NewSplit({ draft, onChange }) {
   );
 }
 
+const SENSE = [['low', 'Niedrig'], ['normal', 'Normal'], ['high', 'Hoch']];
+
 export function SettingsPage({ cfg, onChange, off, onDemo, onNew, onConfig, garage, devices }) {
   const { C, s } = useTheme();
   const { splits, main } = cfg;
@@ -585,7 +587,7 @@ export function SettingsPage({ cfg, onChange, off, onDemo, onNew, onConfig, gara
   }
 
   return (
-    <Page tab>
+    <Page>
       <Text accessibilityRole="header" style={[s.heading, { marginTop: 0 }]}>{text('Garage')}</Text>
       <Garage cfg={cfg} {...garage} />
 
@@ -600,6 +602,10 @@ export function SettingsPage({ cfg, onChange, off, onDemo, onNew, onConfig, gara
         <SwitchRow first label={text('1-ft-Rollout')} value={cfg.rollout} onChange={(rollout) => onChange({ rollout })} />
       </View>
       <Text style={[s.soft, styles.hint]}>{text('Zeiten ab 0 zählen erst nach den ersten 30 cm.')}</Text>
+
+      <Text accessibilityRole="header" style={s.heading}>{text('Empfindlichkeit beim Anfahren')}</Text>
+      <Chips choices={SENSE.map(([key, name]) => [key, text(name)])} value={cfg.launch} onChange={(launch) => onChange({ launch })} />
+      <Text style={[s.soft, styles.hint]}>{text('Niedrig startet die Messung erst bei kräftigem Gas. Die Zeit zählt trotzdem ab dem ersten Anrollen.')}</Text>
 
       <Text accessibilityRole="header" style={s.heading}>{text('Abschnitte')}</Text>
       <View style={s.list}>

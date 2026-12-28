@@ -581,11 +581,11 @@ export function DialCard({ live, max = NO_MAX, small }) {
   );
 }
 
-/** Eine Karte mit den ausgewählten Messwerten. circle zeigt daneben den kleinen G-Kreis. */
-export function ValuesCard({ live, forces, extra, circle }) {
+/** Eine Karte mit den ausgewählten Messwerten. circle zeigt daneben den kleinen G-Kreis, hint sagt, wie die G-Kräfte erscheinen. */
+export function ValuesCard({ live, forces, extra, circle, hint }) {
   const { s } = useTheme();
   if (!forces.length && !extra.length) return null;
-  const learning = circle && forces.length > 0 && !live.aligned;
+  const learning = hint && forces.length > 0 && !live.aligned;
   return (
     <View style={[s.card, { gap: 8, paddingHorizontal: 14, paddingVertical: 14 }]}>
       {forces.length > 0 && (circle ? (
@@ -601,10 +601,10 @@ export function ValuesCard({ live, forces, extra, circle }) {
 }
 
 /** Messwerte während der Messung, mit den Maxima seit dem Beginn des Laufs. */
-export function LiveView({ live: source, forces }) {
+export function LiveView({ live: source, forces, circle }) {
   const live = useLive(source);
   const peaks = { speed: live.peakSpeed, gas: live.peakForward, brake: live.peakBrake, side: live.peakSide };
-  return <ValuesCard circle live={live} forces={forceTiles(live, peaks, forces)} extra={obdTiles(live)} />;
+  return <ValuesCard hint circle={circle} live={live} forces={forceTiles(live, peaks, forces)} extra={obdTiles(live)} />;
 }
 
 const styles = StyleSheet.create({

@@ -454,4 +454,10 @@
     <string name="place_other">In anderer Karten-App öffnen</string>
     <string name="place_no_app">Keine passende App gefunden</string>
     <string name="ai_prompt">Du bist Kfz-Meister und Motorentechniker. Unten stehen OBD-Werte aus einem Beschleunigungslauf, aufgezeichnet mit der App Nullhundert.\n\nBitte beurteile:\n1. Wie gesund wirkt der Motor? Nenne Auffälligkeiten bei Zündung, Gemisch, Ladedruck, Kraftstoffdruck und Temperaturen.\n2. Sind Schaltpunkte und Leistungsentfaltung stimmig?\n3. Was sollte ich prüfen lassen, was ist unbedenklich, und welche Messung würde mehr Klarheit bringen?\n\nTrenne klar zwischen dem, was die Werte belegen, und Vermutungen. Ist eine Angabe für dieses Auto unbekannt, sag das.</string>
+    <string name="launch">Empfindlichkeit beim Anfahren</string>
+    <string name="launch_low">Niedrig</string>
+    <string name="launch_normal">Normal</string>
+    <string name="launch_high">Hoch</string>
+    <string name="launch_hint">Niedrig startet die Messung erst bei kräftigem Gas. Die Zeit zählt trotzdem ab dem ersten Anrollen.</string>
+    <string name="g_circle">G-Kreis</string>
 </resources>

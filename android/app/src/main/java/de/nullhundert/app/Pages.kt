@@ -110,6 +110,7 @@ class UiState(
     val language: String,
     val mph: Boolean,
     val rollout: Boolean,
+    val launch: Launch,
     /** Gerade läuft eine Demo. */
     val demo: Boolean,
     /** GPS-Genauigkeit in Metern */
@@ -405,6 +406,7 @@ class SettingsActions(
     val language: (String) -> Unit,
     val mph: (Boolean) -> Unit,
     val rollout: (Boolean) -> Unit,
+    val launch: (Launch) -> Unit,
     val design: (Design) -> Unit,
     /** Öffnet "values", "tiles" oder "signal". */
     val configure: (String) -> Unit,
@@ -432,6 +434,16 @@ fun SettingsPage(state: UiState, padding: PaddingValues, actions: SettingsAction
     Heading(stringResource(R.string.unit))
     Choice(listOf(false, true), state.mph, actions.mph) { if (it) "mph" else "km/h" }
     SwitchItem(stringResource(R.string.rollout), stringResource(R.string.rollout_detail), state.rollout, 0, 1, actions.rollout)
+
+    Heading(stringResource(R.string.launch))
+    Choice(Launch.entries, state.launch, actions.launch) {
+        stringResource(when (it) {
+            Launch.LOW -> R.string.launch_low
+            Launch.NORMAL -> R.string.launch_normal
+            Launch.HIGH -> R.string.launch_high
+        })
+    }
+    Soft(stringResource(R.string.launch_hint), Modifier.padding(horizontal = 4.dp))
 
     Heading(stringResource(R.string.ranges))
     Group {
@@ -514,7 +526,6 @@ val TABS = listOf(
     Tab("measure", R.string.car_tab_measure, R.drawable.tab_measure),
     Tab("speed", R.string.live, R.drawable.tab_speed),
     Tab("motor", R.string.motor, R.drawable.tab_motor),
-    Tab("runs", R.string.runs, R.drawable.tab_runs),
-    Tab("settings", R.string.settings, R.drawable.tab_settings)
+    Tab("runs", R.string.runs, R.drawable.tab_runs)
 )
 val IconSize = Modifier.size(24.dp)

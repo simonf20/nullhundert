@@ -23,11 +23,11 @@ import {
 import { DEMOS, startDemo } from './demo';
 import { Remote, STAY, hasPartner } from './fern';
 import { NO_MAX, merge, raise, raiseObd } from './hoechstwerte';
-import { SignalPicker, TilePicker, ValuePicker, isTile } from './konfiguration';
+import { HIDDEN, SignalPicker, TilePicker, ValuePicker, isTile } from './konfiguration';
 import { roadOf } from './leistung';
 import { TrackMap } from './karte';
 import { LiveTracker } from './live';
-import { CURVE_STEP, DEFAULT_SPLITS, Measurer, makeSplit, wholeSeconds } from './messung';
+import { CURVE_STEP, DEFAULT_SPLITS, LAUNCH, Measurer, makeSplit, wholeSeconds } from './messung';
 import { hasEngine, partnerFor } from './motor';
 import { promptFor } from './motortext';
 import { Rahmen, choose } from './rahmen';
@@ -117,6 +117,7 @@ function Main() {
   const [source, setSource] = useState(null); // externes GPS, das gerade misst: racebox, dragy oder null
   const [status, setStatus] = useState({}); // je Platz (gps, obd), was das Gerät gerade macht
   const [search, setSearch] = useState(null); // 'gps' oder 'obd', solange nach einem Gerät gesucht wird
+  const [setup, setSetup] = useState(false); // Einstellungen offen
   const [config, setConfig] = useState(null); // offenes Blatt der Konfiguration: 'values', 'tiles' oder 'signal'
   const [demoMax, setDemoMax] = useState(NO_MAX); // Höchstwerte der laufenden Demo, die echten bleiben unberührt
   const [engine, setEngine] = useState({ run: null, partner: null }); // gewählte Läufe der Seite „Motor“
@@ -134,7 +135,8 @@ function Main() {
     obdSpeed: false, // Tempo vom OBD-Adapter statt vom Handy-GPS
     learned: {}, // je Profil gelernt: { gears: [[Verhältnis, Anzahl]], speed: { factor, delay } }
     forces: Object.keys(FORCES), // gezeigte Fahrwerte
-    hidden: [], // ausgeblendete Kacheln
+    hidden: HIDDEN, // ausgeblendete Kacheln
+    launch: 'normal', // Empfindlichkeit beim Anfahren, siehe LAUNCH
     design: 'auto', // hell, dunkel oder wie das iPhone
     signal: 'sweep', // Anzeige auf jeder Seite, solange gemessen wird
     maxima: {}, // Höchstwerte je Profil
@@ -203,7 +205,8 @@ function Main() {
       saveMax((max) => merge(max, peaks([run])));
       saveRaw(run, recording).catch((e) => console.warn('Rohdaten nicht gespeichert', e));
       if (now.current.settings.voice) announce(spoken(run, now.current.runs, now.current.settings));
-    }
+    },
+    () => LAUNCH[now.current.settings.launch],
   ), []);
 
   /** Höchstwerte des gewählten Profils. Solange es keine gibt, gelten die aus seinen Läufen. */
@@ -350,7 +353,9 @@ function Main() {
           learned: saved.learned ?? s.learned,
           obdValues: Array.isArray(saved.obdValues) ? saved.obdValues.filter((key) => VALUES[key]) : s.obdValues,
           forces: Array.isArray(saved.forces) ? saved.forces.filter((key) => FORCES[key]) : s.forces,
-          hidden: Array.isArray(saved.hidden) ? saved.hidden.filter(isTile) : s.hidden,
+          // Den G-Kreis kann man seit 1.12 ausblenden, und so fängt er auch an
+          hidden: Array.isArray(saved.hidden) ? [...saved.hidden.filter(isTile), ...(saved.launch ? [] : HIDDEN)] : s.hidden,
+          launch: LAUNCH[saved.launch] ? saved.launch : s.launch,
           design: DESIGNS.some(([key]) => key === saved.design) ? saved.design : s.design,
           // Bis 1.11 war „Pulsierende Linie“ die Voreinstellung und stand auch ohne eigene Wahl im Speicher
           signal: SIGNALS.some(([key]) => key === saved.signal) && !(saved.signal === 'line' && !saved.design) ? saved.signal : s.signal,
@@ -772,7 +777,7 @@ function Main() {
       ...settings.cars.map((car) => ({ title: carName(car), selected: car.id === chosen?.id, onPress: () => change({ car: car.id }) })),
       // Ein neuer Gast fängt ohne Bestwerte an
       { title: t('Gast'), selected: !chosen, onPress: () => chosen && newGuest() },
-      { title: t(settings.cars.length ? 'Garage öffnen' : 'Auto hinzufügen'), onPress: () => (settings.cars.length ? jump.current?.('settings') : setPicker(startPicker())) },
+      { title: t(settings.cars.length ? 'Garage öffnen' : 'Auto hinzufügen'), onPress: () => (settings.cars.length ? setSetup(true) : setPicker(startPicker())) },
     ],
   };
   // Eigene Auswahl für die Seite „Läufe“. Das Ziel von „Messen“ bleibt davon unberührt.
@@ -802,6 +807,7 @@ function Main() {
   const playDemo = () => choose(t('Welche Demo?'), DEMOS.map(([kind, name]) => ({
     title: t(name),
     onPress() {
+      setSetup(false);
       jump.current?.(kind === 'curves' ? 'speed' : 'measure');
       begin(kind);
     },
@@ -840,9 +846,18 @@ function Main() {
     },
     { key: 'runs', title: t('Läufe'), profile, menu: rangeMenu, content: <RunsPage runs={runs} cfg={settings} onOpen={open} onDelete={confirmDelete}
         drives={shownDrives} onOpenDrive={(d) => setOpenedDrive(d.time)} onDeleteDrive={confirmDeleteDrive} onImport={importFile} /> },
-    {
+  ];
+
+  const signal = (off && !preview) || settings.signal === 'off' ? null : {
+    kind: settings.signal, live, goal: main, preview: off,
+  };
+  const run = runs.find((r) => r.time === opened);
+  const sheets = [];
+  if (setup) {
+    sheets.push({
       key: 'settings',
       title: t('Einstellungen'),
+      onClose: () => setSetup(false),
       content: (
         <SettingsPage
           cfg={settings} onChange={change} off={off} onNew={() => setDraft({ from: '', to: '', error: false })}
@@ -859,14 +874,8 @@ function Main() {
           }}
           onDemo={playDemo} />
       ),
-    },
-  ];
-
-  const signal = (off && !preview) || settings.signal === 'off' ? null : {
-    kind: settings.signal, live, goal: main, preview: off,
-  };
-  const run = runs.find((r) => r.time === opened);
-  const sheets = [];
+    });
+  }
   const drive = settings.drives.find((d) => d.time === openedDrive);
   if (drive) {
     sheets.push({
@@ -976,7 +985,7 @@ function Main() {
   return (
     <View style={{ flex: 1, backgroundColor: C.ground }}>
       <StatusBar barStyle="default" />
-      <Rahmen pages={pages} sheets={sheets} signal={signal} colors={C} onReady={jump} onSelect={setTab} />
+      <Rahmen pages={pages} sheets={sheets} signal={signal} colors={C} onReady={jump} onSelect={setTab} onSettings={() => setSetup(true)} />
     </View>
   );
 }

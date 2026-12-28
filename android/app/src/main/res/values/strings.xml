@@ -456,4 +456,10 @@
     <string name="place_other">Open in another map app</string>
     <string name="place_no_app">No matching app found</string>
     <string name="ai_prompt">You are a master car mechanic and engine specialist. Below are OBD values from an acceleration run, recorded with the app Nullhundert.\n\nPlease assess:\n1. How healthy does the engine look? Name anything unusual in ignition, mixture, boost, fuel pressure and temperatures.\n2. Do shift points and power delivery make sense?\n3. What should I have checked, what is harmless, and which measurement would make things clearer?\n\nSeparate clearly between what the values prove and what you assume. If something is unknown for this car, say so.</string>
+    <string name="launch">Launch sensitivity</string>
+    <string name="launch_low">Low</string>
+    <string name="launch_normal">Normal</string>
+    <string name="launch_high">High</string>
+    <string name="launch_hint">Low starts the run only with firm throttle. The time still counts from the first movement.</string>
+    <string name="g_circle">G circle</string>
 </resources>

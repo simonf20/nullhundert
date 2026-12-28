@@ -27,7 +27,7 @@ enum class Force(@param:StringRes val title: Int) {
 
 /** Kacheln, die sich ausblenden lassen. Die oberste jeder Seite bleibt immer. */
 enum class Tile(@param:StringRes val title: Int, @param:StringRes val page: Int) {
-    LIVE(R.string.live_values, R.string.car_tab_measure), LAST(R.string.last_run_tile, R.string.car_tab_measure), BEST(R.string.best_values, R.string.car_tab_measure),
+    LIVE(R.string.live_values, R.string.car_tab_measure), CIRCLE(R.string.g_circle, R.string.car_tab_measure), LAST(R.string.last_run_tile, R.string.car_tab_measure), BEST(R.string.best_values, R.string.car_tab_measure),
     VALUES(R.string.values, R.string.live)
 }
 
