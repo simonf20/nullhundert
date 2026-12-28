@@ -474,9 +474,8 @@ fun engineRuns(state: UiState) = state.own.filter(Motor::hasEngine).map { it.abo
 @Composable
 fun MotorPage(
     state: UiState, padding: PaddingValues, chosen: Long, onOpen: (SavedRun) -> Unit, onShare: (String) -> Unit, onDemo: () -> Unit, onConnect: () -> Unit,
-    tools: Boolean, onTools: (Boolean) -> Unit, onTool: (String) -> Unit
+    tools: Boolean, onTool: (String) -> Unit
 ) = Page(padding) {
-    Choice(listOf(false, true), tools, onTools) { stringResource(if (it) R.string.tools else R.string.run_word) }
     if (tools) {
         ToolList(onTool)
         return@Page

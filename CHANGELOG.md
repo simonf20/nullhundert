@@ -6,6 +6,7 @@
 
 - Laufdetails neu geordnet: Zeiten, Wege, Fahrdynamik und Fahrzeugdaten stehen ganz oben, darunter das Diagramm mit kleinerer Zeit
 - Tabelle in 10er-Schritten direkt unter dem Diagramm, immer offen. Wischen wechselt zwischen Zeiten und Wegen, dazu ⅛ und ¼ Meile
+- „Analyse“: „Lauf“ und „Werkzeuge“ sind jetzt Reiter unter der Titelleiste und bleiben beim Rollen stehen
 - „Maxima“ heißt jetzt „Fahrdynamik“ und steht nach den Wegen, auch in den Einstellungen und bei den Bestwerten auf „Messen“
 - Die Dichtehöhe steht als Erklärung bei der Höhe über dem Meer, die doppelte „Strecke für 0–100“ entfällt
 
@@ -13,6 +14,7 @@
 
 - Laufdetails neu geordnet: Zeiten, Wege, Fahrdynamik und Fahrzeugdaten stehen ganz oben, darunter das Diagramm mit kleinerer Zeit
 - Tabelle in 10er-Schritten direkt unter dem Diagramm, immer offen. Wischen wechselt zwischen Zeiten und Wegen, dazu ⅛ und ¼ Meile
+- „Analyse“: „Lauf“ und „Werkzeuge“ stehen im Umschalter von iOS unter der Titelleiste und bleiben beim Rollen stehen
 - „Maxima“ heißt jetzt „Fahrdynamik“ und steht nach den Wegen, auch in den Einstellungen und bei den Bestwerten auf „Messen“
 - Die Dichtehöhe steht als Erklärung bei der Höhe über dem Meer, die doppelte „Strecke für 0–100“ entfällt
 

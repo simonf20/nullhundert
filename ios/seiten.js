@@ -16,6 +16,7 @@ import { EngineView } from './motorseite';
 import { VERSION } from './neues';
 import { levelTime } from './werkzeuge';
 import { ToolList } from './werkzeugseite';
+import { Switcher } from './umschalter';
 import { UNITS, fromUnit, shown, toUnit, unitName } from './einheit';
 import {
   bestRun, bestValues, byDay, clock, comparison, counted, date, gap, headline, headlineSpan, headlineUnit, headlineValue, inRuns, isBest, isBestAnywhere, miles, maximaOf, problem, quarterOf, reach, sec, steps, timingFor, timings, usesRollout, wayOf, withRollout,
@@ -34,11 +35,11 @@ const MIN_SPAN = 10; // in der gewählten Einheit
 const MAX_SPEED = 350; // km/h
 const IDLE_CHOICES = [2, 5, 10, 20, 30, 0]; // Minuten, 0 = nie
 
-/** tab = true für die Seiten der Reiter: Dort bleibt oben ein Streifen für die Messanzeige frei. Die ScrollView muss ganz außen stehen, damit iOS die Ränder für Titel und Reiter selbst setzt. */
-export function Page({ children, bottom = 20, tab, ...rest }) {
+/** tab = true für die Seiten der Reiter: Dort bleibt oben ein Streifen für die Messanzeige frei, dazu extra Punkte. Die ScrollView muss ganz außen stehen, damit iOS die Ränder für Titel und Reiter selbst setzt. */
+export function Page({ children, bottom = 20, tab, extra = 0, ...rest }) {
   const [held, setHeld] = useState(false); // Ein Regler wird gerade gezogen
   return (
-    <ScrollView scrollEnabled={!held} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[styles.page, tab && { paddingTop: BAND + 8 }, { paddingBottom: bottom }]} {...rest}>
+    <ScrollView scrollEnabled={!held} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[styles.page, tab && { paddingTop: BAND + 8 + extra }, { paddingBottom: bottom }]} {...rest}>
       <LockProvider value={setHeld}>{children}</LockProvider>
     </ScrollView>
   );
@@ -294,13 +295,26 @@ export function SpeedPage({ live: source, max, demo, cfg, onReset }) {
   );
 }
 
-/** Motoranalyse nach dem Lauf. */
+const SWITCHER = 52; // Höhe des Umschalters mit Abstand
+
+/** Umschalter fest unter der Titelleiste, der Inhalt rollt darunter durch. Der eigene Provider kennt die Höhe der Titelleiste. */
+function Fixed({ children }) {
+  const { C } = useTheme();
+  const { top } = useSafeAreaInsets();
+  return <View style={{ paddingTop: top + BAND, height: top + BAND + SWITCHER, paddingHorizontal: 16, backgroundColor: C.ground }}>{children}</View>;
+}
+
+/** Analyse mit zwei Ansichten: ein Lauf mit Fahrzeugdaten oder die Werkzeuge. */
 export function EnginePage({ tools, onTools, onTool, ...props }) {
   return (
-    <Page tab>
-      <Chips value={tools} onChange={onTools} choices={[[false, text('Lauf')], [true, text('Werkzeuge')]]} />
-      {tools ? <ToolList onOpen={onTool} /> : <EngineView {...props} />}
-    </Page>
+    <>
+      <Page key={`${tools}`} tab extra={SWITCHER}>
+        {tools ? <ToolList onOpen={onTool} /> : <EngineView {...props} />}
+      </Page>
+      <SafeAreaProvider style={StyleSheet.absoluteFill} pointerEvents="box-none">
+        <Fixed><Switcher names={[text('Lauf'), text('Werkzeuge')]} at={tools ? 1 : 0} onChange={(i) => onTools(i === 1)} /></Fixed>
+      </SafeAreaProvider>
+    </>
   );
 }
 
