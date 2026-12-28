@@ -168,14 +168,13 @@ object Radio {
         private var elm: Elm? = null
         private var poll: Job? = null
         private var answers: UUID? = null
-        private var clock = device.kind?.let(::DeviceClock)
-        private var arrived = 0.0
-        private val reader = UbxReader { type, id, content ->
-            val message = GpsMessage.read(type, id, content) ?: return@UbxReader
-            tell(LinkStatus(LinkState.ON, message.satellites, message.fix != null))
-            val fix = clock?.stamp(message, arrived) ?: return@UbxReader
-            fixAt = SystemClock.elapsedRealtime()
-            listener?.onFix(fix)
+        private var stream = openStream()
+
+        private fun openStream() = device.kind?.let { kind ->
+            GpsStream(kind, {
+                fixAt = SystemClock.elapsedRealtime()
+                listener?.onFix(it)
+            }) { tell(LinkStatus(LinkState.ON, it.satellites, it.fix != null)) }
         }
 
         private fun tell(next: LinkStatus) {
@@ -204,7 +203,7 @@ object Radio {
         /** Verbindung weg: wieder suchen. */
         fun lost() {
             close()
-            clock = device.kind?.let(::DeviceClock)
+            stream = openStream()
             tell(LinkStatus(LinkState.SEARCH))
         }
 
@@ -306,8 +305,7 @@ object Radio {
             val bytes = target.value?.copyOf() ?: return
             on(source) {
                 if (target.uuid == device.kind?.notify) {
-                    arrived = time
-                    reader.add(bytes)
+                    stream?.add(bytes, time)
                 } else if (target.uuid == answers) {
                     elm?.receive(String(bytes, Charsets.ISO_8859_1))
                 }

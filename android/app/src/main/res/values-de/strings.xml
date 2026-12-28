@@ -320,4 +320,6 @@
     <string name="signal_leds">Schaltblitz</string>
     <string name="signal_sides">Seitenbalken</string>
     <string name="signal_haze">Farbschein</string>
+    <string name="demo_racebox">Aus dem Stand mit RaceBox</string>
+    <string name="demo_dragy">Aus dem Stand mit dragy</string>
 </resources>
