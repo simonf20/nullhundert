@@ -113,7 +113,7 @@ try:
     def skip(n): print('skip',n,S(f'run-as {A} am start-foreground-service --user 0 -n {A}/.MeasureService -a TEST --ei skip {n}').strip()[-200:]); time.sleep(1.2)
     zahnrad(); [S('input swipe 540 1900 540 300 200') for _ in range(5)]; tap('Dunkel',scroll=1); time.sleep(4); back(); time.sleep(1); pic('10')
     demo('Aus dem Stand',2,shots=[(1,'10b')]); skip(1); pic('11'); time.sleep(3.5); skip(1); time.sleep(3.5); skip(-1); pic('11b'); time.sleep(14); pic('12')
-    tap('Analyse',last=True); pic('13'); tap('Live',last=True); time.sleep(1); pic('14')
+    tap('Analyse',last=True); pic('13'); S('input swipe 100 1900 100 900 400'); time.sleep(1); pic('13b'); tap('Werkzeuge',scroll=0); pic('13c'); tap('Lauf',scroll=0); tap('Live',last=True); time.sleep(1); pic('14')
     tap('L\u00e4ufe',last=True); time.sleep(1); hoch()
     n=[x for x in nodes() if '\u2013' in x[0] and 'km/h' in x[0] and x[2][1]>900]; b=n[0][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(2)
     pic('15'); S('input swipe 900 700 150 700 250'); time.sleep(1); pic('15b'); S('input swipe 900 700 150 700 250'); time.sleep(1); pic('15c')
