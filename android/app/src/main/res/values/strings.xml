@@ -78,15 +78,11 @@
     <string name="idle_heading">Stop when parked, after minutes</string>
     <string name="last_run">Last run, %1$s</string>
     <string name="best">Best</string>
-    <string name="best_values">Best values</string>
     <string name="runs_empty">No runs yet. Start on the “Measure” tab.</string>
     <string name="today">Today</string>
     <string name="yesterday">Yesterday</string>
     <string name="clock">%1$s</string>
     <string name="back">Back</string>
-    <string name="peak_gas">Max. accel.</string>
-    <string name="peak_brake">Max. brake</string>
-    <string name="peak_side">Max. corner</string>
     <string name="look">Appearance</string>
     <string name="wallpaper">Colors from your wallpaper</string>
     <string name="wallpaper_detail">Instead of the Nullhundert blue</string>
@@ -190,7 +186,7 @@
     <string name="weather_hint">Weather from the German weather service. Your location, rounded to 10 km, is sent to Bright Sky.</string>
     <string name="all_runs">All runs</string>
     <string name="this_car">This car</string>
-    <string name="top_speed">Top speed</string>
+    <string name="top_speed">Max. speed</string>
     <string name="guest">Guest</string>
     <string name="who_drives">Which car?</string>
     <string name="garage_open">Open garage</string>
@@ -221,14 +217,12 @@
     <string name="gps_poor_now">GPS too inaccurate, this run will not count</string>
     <string name="demo_poor">Poor GPS</string>
     <string name="live">Live</string>
-    <string name="gauge_max">max. %1$d</string>
     <string name="finished">Run finished</string>
     <string name="finished_best">New best</string>
     <string name="better_by">%1$s better than before</string>
-    <string name="signal_heading">Measuring indicator (test)</string>
+    <string name="signal_heading">Measuring indicator</string>
     <string name="signal_hint">Red means outside the measured range, orange inside, green goal reached. Tap for a preview.</string>
     <string name="signal_on">Measuring is on</string>
-    <string name="signal_dot">Dot</string>
     <string name="signal_line">Pulsing line</string>
     <string name="signal_sweep">Running light</string>
     <string name="signal_speed">Speed line</string>
@@ -269,9 +263,6 @@
     <string name="signal_grow">Growing edge</string>
     <string name="best_time">Best time so far</string>
     <string name="best_braking">Shortest braking distance</string>
-    <string name="gas">Accel.</string>
-    <string name="brake">Brake</string>
-    <string name="corner">Corner</string>
     <string name="max_value">max. %1$s</string>
     <string name="reset_max">Reset maximums</string>
     <string name="none">None</string>
@@ -320,4 +311,15 @@
     <string name="obd_intake">Intake air</string>
     <string name="obd_outside">Outside temperature</string>
     <string name="obd_volt">Battery voltage</string>
+    <string name="acceleration">Acceleration</string>
+    <string name="deceleration">Deceleration</string>
+    <string name="lateral">Lateral</string>
+    <string name="g_forces">G-forces</string>
+    <string name="best_times">Best times</string>
+    <string name="maxima">Maximums</string>
+    <string name="shortest_ways">Shortest distances</string>
+    <string name="signal_middle">Speed line from the center</string>
+    <string name="signal_leds">Shift light</string>
+    <string name="signal_sides">Side bars</string>
+    <string name="signal_haze">Color haze</string>
 </resources>

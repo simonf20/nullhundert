@@ -217,6 +217,34 @@ export function peaks(runs) {
   return { speed: Math.max(0, ...runs.map((r) => r.topSpeed)), gas, brake };
 }
 
+/** Strecke für einen Abschnitt in m, null, wenn der Lauf ihn nicht enthält. */
+export function wayOf(run, split, cfg) {
+  const timing = timingFor(run, split, cfg);
+  if (!timing) return null;
+  if (split.brakes) return timing.meters;
+  const at = (kmh) => (kmh === 0 ? 0 : crossing(run, kmh));
+  const [a, b] = [at(split.from), at(split.to)];
+  if (a === null || b === null) return null;
+  let meters = 0;
+  // Trapeze über die Kurve, mit angebrochenen Schritten am Rand
+  for (let i = Math.floor(a); i < b; i++) {
+    const [from, to] = [Math.max(a, i), Math.min(b, i + 1)];
+    const v = (x) => run.curve[i] + ((run.curve[i + 1] ?? run.curve[i]) - run.curve[i]) * (x - i);
+    meters += ((v(from) + v(to)) / 7.2) * (to - from) * CURVE_STEP;
+  }
+  return meters;
+}
+
+/** Höchstwerte aus Läufen und Fahrten. Die Querkraft kennen nur Fahrten. */
+export function maximaOf(runs, drives) {
+  const max = { ...peaks(runs), side: 0, obd: {} };
+  for (const { max: m } of drives) for (const key of ['speed', 'gas', 'brake', 'side']) max[key] = Math.max(max[key], m[key]);
+  for (const obd of [...runs.map(obdPeaks), ...drives.map((d) => d.max.obd ?? {})]) {
+    for (const [key, v] of Object.entries(obd)) max.obd[key] = Math.max(max.obd[key] ?? -Infinity, v);
+  }
+  return max;
+}
+
 /** Höchste Fahrzeugdaten eines Laufs als { rpm: 6800, … }. */
 export const obdPeaks = ({ obd }) => Object.fromEntries(Object.entries(obd ?? {}).map(([key, rows]) => [key, rows.reduce((a, [, v]) => Math.max(a, v), -Infinity)]));
 

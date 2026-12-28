@@ -8,7 +8,9 @@ import java.io.IOException
 import java.text.DateFormat
 import java.util.Date
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 import org.json.JSONArray
 import org.json.JSONException
@@ -192,6 +194,22 @@ class SavedRun(val time: Long, val result: RunResult, val info: RunInfo = RunInf
     fun headlineMarks(): List<Float> =
         listOf(headline.from, headline.to).filter { it > 0 }.mapNotNull { crossing(it) }
 
+    /** Strecke für einen Abschnitt in m, null, wenn der Lauf ihn nicht enthält. */
+    fun way(split: Split): Double? {
+        val timing = timing(split) ?: return null
+        if (split.brakes) return timing.meters.takeIf { !it.isNaN() }
+        val a = (if (split.from == 0.0) 0f else crossing(split.from) ?: return null).toDouble()
+        val b = (crossing(split.to) ?: return null).toDouble()
+        val curve = result.curve
+        fun speedAt(i: Int, x: Double) = curve[i] + ((curve.getOrNull(i + 1) ?: curve[i]) - curve[i]) * (x - i)
+        // Trapeze über die Kurve, mit angebrochenen Schritten am Rand
+        return (a.toInt() until ceil(b).toInt()).sumOf { i ->
+            val from = max(a, i.toDouble())
+            val to = min(b, i + 1.0)
+            (speedAt(i, from) + speedAt(i, to)) / 7.2 * (to - from) * 0.1
+        }
+    }
+
     fun crossingOf(split: Split): Float = if (split.from == 0.0) 0f else crossing(split.from) ?: 0f
 
     /** Anfang und Ende dieses Abschnitts als Stellen in der Kurve. */
@@ -333,7 +351,7 @@ object Runs {
 
     /** Anzeige auf jeder Seite, solange gemessen wird. */
     var signal: Signal
-        get() = Signal.entries.find { it.name == prefs.getString("signal", null) } ?: Signal.DOT
+        get() = Signal.entries.find { it.name == prefs.getString("signal", null) } ?: Signal.LINE
         set(value) = prefs.edit().putString("signal", value.name).apply()
 
     /** GPS-Genauigkeit in ganzen Metern, null ohne frisches GPS. */

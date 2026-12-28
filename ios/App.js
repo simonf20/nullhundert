@@ -116,7 +116,7 @@ function Main() {
     lastLoad: null, // { load, time }
     devices: {}, // { gps: { id, name, kind }, obd: { id, name, offers } }
     obdValues: DEFAULT_VALUES,
-    signal: 'dot', // Anzeige auf jeder Seite, solange gemessen wird
+    signal: 'line', // Anzeige auf jeder Seite, solange gemessen wird
     maxima: {}, // Höchstwerte je Profil
     drives: [], // Eckdaten der Fahrten, neueste zuerst
   });
@@ -668,6 +668,7 @@ function Main() {
       title: x ? `${x.label} ${unitName()}` : t('Min–Max'), selected: x?.key === range?.key, onPress: () => change({ range: x }),
     })),
   };
+  const shownDrives = settings.drives.filter((d) => d.time !== recorder.current?.time);
   const pages = [
     {
       key: 'measure',
@@ -681,13 +682,13 @@ function Main() {
       },
       content: (
         <MeasurePage
-          texts={texts} accuracy={accuracy} gps={source} off={off} running={running} live={live} finished={finished} runs={runs} cfg={settings} onOpen={open}
+          texts={texts} accuracy={accuracy} gps={source} off={off} running={running} live={live} finished={finished} runs={runs} drives={shownDrives} cfg={settings} onOpen={open}
           onToggle={off ? start : stop} />
       ),
     },
     { key: 'speed', title: t('Live'), profile, content: <SpeedPage live={live} demo={!off && demo.current} max={!off && demo.current ? demoMax : maxOf(settings, runs)} onReset={resetMax} /> },
     { key: 'runs', title: t('Läufe'), profile, menu: rangeMenu, content: <RunsPage runs={runs} cfg={settings} onOpen={open} onDelete={confirmDelete}
-        drives={settings.drives.filter((d) => d.time !== recorder.current?.time)} onOpenDrive={(d) => setOpenedDrive(d.time)} onDeleteDrive={confirmDeleteDrive} onImport={importFile} /> },
+        drives={shownDrives} onOpenDrive={(d) => setOpenedDrive(d.time)} onDeleteDrive={confirmDeleteDrive} onImport={importFile} /> },
     {
       key: 'settings',
       title: t('Einstellungen'),
@@ -720,7 +721,7 @@ function Main() {
     },
   ];
 
-  const signal = off && !preview ? null : {
+  const signal = (off && !preview) || settings.signal === 'off' ? null : {
     kind: settings.signal, live, goal: main, preview: off,
   };
   const run = runs.find((r) => r.time === opened);
