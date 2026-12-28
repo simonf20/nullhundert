@@ -384,10 +384,10 @@ export function StateCard({ state, title, label, detail, value, unit, accuracy, 
 }
 
 /** Der kleinere Wert rechts neben der großen Zahl. */
-const Beside = ({ value, unit, label, style }) => (
-  <View style={{ marginLeft: 'auto', alignItems: 'flex-end' }} accessible accessibilityLabel={label}>
+const Beside = ({ value, unit, label, style, inline }) => (
+  <View style={[{ marginLeft: 'auto', alignItems: 'flex-end' }, inline && { flexDirection: 'row', alignItems: 'baseline', gap: 4 }]} accessible accessibilityLabel={label}>
     <Text style={[style, tabular, { fontSize: 40, fontWeight: '700', letterSpacing: -1 }]}>{value}</Text>
-    <Text style={[style, { fontSize: 15, fontWeight: '600' }]}>{unit}</Text>
+    <Text style={[style, { fontSize: inline ? 24 : 15, fontWeight: '600' }]}>{unit}</Text>
   </View>
 );
 
@@ -404,7 +404,7 @@ function LiveNumbers({ live, style }) {
     <View style={styles.numbers}>
       <Text style={[style, styles.stateNumber]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>{shown(kmh)}</Text>
       <Text style={[style, styles.stateUnit]}>{unitName()}</Text>
-      <Beside value={time} unit="s" label={`${time} s`} style={style} />
+      <Beside inline value={time} unit="s" label={`${time} s`} style={style} />
     </View>
   );
 }

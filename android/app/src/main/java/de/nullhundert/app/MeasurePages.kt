@@ -164,7 +164,15 @@ private fun LiveCard() {
 
 /** Der kleinere Wert rechts neben der großen Zahl. */
 @Composable
-private fun Beside(value: String, unit: String) {
+private fun Beside(value: String, unit: String, inline: Boolean = false) {
+    if (inline) {
+        val number = MaterialTheme.typography.displaySmall.digits().copy(fontSize = 40.sp)
+        Row {
+            Text(value, Modifier.alignByBaseline(), fontWeight = FontWeight.Bold, maxLines = 1, style = number)
+            Text(" $unit", Modifier.alignByBaseline(), style = MaterialTheme.typography.titleLarge)
+        }
+        return
+    }
     Text(value, fontWeight = FontWeight.Bold, maxLines = 1, style = MaterialTheme.typography.displaySmall.digits().copy(fontSize = 40.sp))
     Text(unit, style = MaterialTheme.typography.titleSmall)
 }
@@ -212,7 +220,7 @@ private fun StateCard(card: CardState, state: UiState, title: String, value: Str
                 if (card == CardState.RUNNING) {
                     // Zehntel reichen, die Hundertstel kommen mit dem Ergebnis
                     val time = rememberLive { Runs.watch.seconds?.let { Garage.decimal(floor(it * 10) / 10, 1) } } ?: "–"
-                    Hero(speed, Units.name) { Beside(time, "s") }
+                    Hero(speed, Units.name) { Beside(time, "s", inline = true) }
                 } else {
                     Hero(value, unit) { Beside(speed, Units.name) }
                 }
