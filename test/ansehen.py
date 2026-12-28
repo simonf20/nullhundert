@@ -98,7 +98,7 @@ try:
     def wahl(t):
         S(f'am force-stop {A}'); x=S(f'run-as {A} cat shared_prefs/runs.xml'); x=re.sub(r'\s*<string name="signal">\w+</string>','',x).replace('</map>',f'<string name="signal">{t}</string></map>')
         S(f'run-as {A} sh -c "cat > shared_prefs/runs.xml"',x.encode()); S(f'am start -W -n {A}/.MainActivity'); time.sleep(4)
-    demo('Kurven',12); pic('10'); 
+    demo('Kurvige Strecke',12); pic('10'); 
     n=[x for x in nodes() if x[1]=='G-Kräfte'][0][2]; S(f'input tap {(n[0]+n[2])//2} {(n[1]+n[3])//2}'); time.sleep(1.5); pic('11'); time.sleep(30)
     demo('Aus dem Stand',9); pic('12'); time.sleep(16)
     tap('Messen',last=True); hoch(); runter(); pic('13'); tap('Läufe',last=True); hoch(); pic('14')
