@@ -1,5 +1,5 @@
 """Prüft, wie die EU-Fahrzeugdaten (EEA, CC BY 4.0) abgefragt werden und wie sauber sie sind."""
-import json, time, urllib.parse, urllib.request
+import json, re, time, urllib.parse, urllib.request
 
 T = '[CO2Emission].[latest].[co2cars_2023Fv28]'
 
@@ -20,6 +20,15 @@ def ask(sql, hits=60):
     except ValueError:
         print(text[:500])
 
+
+for host in ('https://discodata.eea.europa.eu/', 'https://www.eea.europa.eu/', 'https://sdi.eea.europa.eu/', 'https://co2cars.apps.eea.europa.eu/'):
+    try:
+        with urllib.request.urlopen(host, timeout=30) as r:
+            code, body = r.status, r.read().decode(errors='replace')
+    except Exception as e:
+        code, body = getattr(e, 'code', e), e.read().decode(errors='replace') if hasattr(e, 'read') else ''
+    text = re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', ' ', re.sub(r'<(style|script).*?</\1>', '', body, flags=re.S)))
+    print(host, code, text[:1200])
 
 ask(f"SELECT TOP 2 * FROM {T}")
 ask(f"SELECT TOP 5 [Cn] AS model, [ep (KW)] AS kw, [m (kg)] AS kg FROM {T} WHERE [Cn] = 'RS3'")
