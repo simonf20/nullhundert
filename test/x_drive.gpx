@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="Nullhundert" xmlns="http://www.topografix.com/GPX/1/1">
+<trk><name>Fahrt &lt;1&gt;</name><trkseg>
+<trkpt lat="48.7118" lon="11.5165"><ele>370.0</ele><time>2026-12-28T07:30:00.050Z</time><extensions><speed>0.00</speed></extensions></trkpt>
+<trkpt lat="48.7118" lon="11.5165"><ele>370.0</ele><time>2026-12-28T07:30:05.050Z</time><extensions><speed>0.00</speed></extensions></trkpt>
+<trkpt lat="48.711812" lon="11.516548"><ele>370.0</ele><time>2026-12-28T07:30:06.050Z</time><extensions><speed>8.06</speed></extensions></trkpt>
+<trkpt lat="48.711852" lon="11.516706"><ele>370.1</ele><time>2026-12-28T07:30:07.050Z</time><extensions><speed>16.69</speed></extensions></trkpt>
+<trkpt lat="48.711919" lon="11.51697"><ele>370.2</ele><time>2026-12-28T07:30:08.050Z</time><extensions><speed>24.31</speed></extensions></trkpt>
+<trkpt lat="48.712007" lon="11.517316"><ele>370.3</ele><time>2026-12-28T07:30:09.050Z</time><extensions><speed>29.14</speed></extensions></trkpt>
+<trkpt lat="48.712096" lon="11.517668"><ele>370.5</ele><time>2026-12-28T07:30:10.050Z</time><extensions><speed>26.19</speed></extensions></trkpt>
+<trkpt lat="48.712175" lon="11.517981"><ele>370.6</ele><time>2026-12-28T07:30:11.050Z</time><extensions><speed>23.25</speed></extensions></trkpt>
+<trkpt lat="48.712245" lon="11.518257"><ele>370.7</ele><time>2026-12-28T07:30:12.050Z</time><extensions><speed>20.14</speed></extensions></trkpt>
+<trkpt lat="48.712305" lon="11.518494"><ele>370.8</ele><time>2026-12-28T07:30:13.050Z</time><extensions><speed>17.22</speed></extensions></trkpt>
+<trkpt lat="48.712356" lon="11.518693"><ele>370.9</ele><time>2026-12-28T07:30:14.050Z</time><extensions><speed>14.17</speed></extensions></trkpt>
+<trkpt lat="48.712396" lon="11.518854"><ele>370.9</ele><time>2026-12-28T07:30:15.050Z</time><extensions><speed>11.14</speed></extensions></trkpt>
+<trkpt lat="48.712427" lon="11.518977"><ele>371.0</ele><time>2026-12-28T07:30:16.050Z</time><extensions><speed>8.22</speed></extensions></trkpt>
+<trkpt lat="48.712449" lon="11.519062"><ele>371.0</ele><time>2026-12-28T07:30:17.050Z</time><extensions><speed>5.22</speed></extensions></trkpt>
+<trkpt lat="48.712461" lon="11.519109"><ele>371.0</ele><time>2026-12-28T07:30:18.050Z</time><extensions><speed>2.19</speed></extensions></trkpt>
+<trkpt lat="48.712463" lon="11.519119"><ele>371.0</ele><time>2026-12-28T07:30:19.050Z</time><extensions><speed>0.00</speed></extensions></trkpt>
+<trkpt lat="48.712463" lon="11.519119"><ele>371.0</ele><time>2026-12-28T07:30:24.050Z</time><extensions><speed>0.00</speed></extensions></trkpt>
+</trkseg></trk>
+</gpx>

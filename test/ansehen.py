@@ -59,21 +59,53 @@ def drive():
             say(f'geo fix 11.42 {lat:.6f} {370+(lat-48.76)*111320*.01:.2f} 10 {v*1.94384:.3f}'); say(f'sensor set pressure {970-(lat-48.76)*111320*.01/8.3:.3f}'); nextg+=1
         time.sleep(.02)
     s.close()
+
+def demo(name,wait,shots=(),ziel=None):
+    tap('Einstellungen',last=True)
+    for _ in range(4): S('input swipe 540 1900 540 300 200')
+    time.sleep(.6); tap('Demo im Stand',scroll=1)
+    n=[x for x in nodes() if x[0]==name][0][2]; S(f'input tap {(n[0]+n[2])//2} {(n[1]+n[3])//2}'); t=time.time()
+    for at,q in shots:
+        time.sleep(max(0,at-(time.time()-t)))
+        if q.startswith('>'): b=[x for x in q[1:].split(',')]; S(f'input tap {b[0]} {b[1]}')
+        else: pic(q)
+    time.sleep(max(0,wait-(time.time()-t)))
+def main(split):
+    tap('Messen',last=True); n=[x for x in nodes() if '–' in x[0] and x[2][1]<300][0][2]; S(f'input tap {(n[0]+n[2])//2} {(n[1]+n[3])//2}'); time.sleep(1); tap(split,scroll=0)
+def speichern(name,was=None):
+    if not tap('Speichern',desc=True,scroll=0): return
+    if was: tap(was,scroll=0)
+    time.sleep(4); pic('speichern_'+name)
+    n=[x for x in nodes() if x[0].upper() in ('SPEICHERN','SAVE')]
+    if n: b=n[-1][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(3)
+    else: print('KEIN SPEICHERN',name,[x[:2] for x in nodes()][:30])
+def einlesen(datei,bild):
+    tap('Läufe',last=True); 
+    for _ in range(6): S('input swipe 540 1900 540 400 200')
+    tap('Datei einlesen',scroll=1); time.sleep(4)
+    if not [x for x in nodes() if x[0]==datei]:
+        tap('Show roots',desc=True,scroll=0); tap('Downloads',scroll=0); time.sleep(2)
+    if not tap(datei,scroll=3): print([x[:2] for x in nodes()][:40]); back(); return
+    time.sleep(4); pic(bild)
+B='540 1240' # Mitte
 try:
-    def demo(name,wait,shots=()):
-        tap('Einstellungen',last=True); S('input swipe 540 1900 540 300 200'); S('input swipe 540 1900 540 300 200'); time.sleep(1); 
-        if name=='Aus dem Stand': pic('33_einst')
-        tap('Demo im Stand'); 
-        if name=='Aus dem Stand': pic('34_demos')
-        n=[x for x in nodes() if x[0]==name][0][2]; S(f'input tap {(n[0]+n[2])//2} {(n[1]+n[3])//2}'); t=time.time()
-        for at,q in shots:
-            time.sleep(max(0,at-(time.time()-t))); 
-            if q=='leiste': S('cmd statusbar expand-notifications'); time.sleep(1.5); S('cmd statusbar collapse'); 
-            else: pic(q)
-        time.sleep(max(0,wait-(time.time()-t)))
-    demo('Aus dem Stand',36,[(3.5,'35_bereit')]); demo('Aus dem Stand, Gegenrichtung',34); pic('36_ungueltig'); tap('Läufe',last=True); pic('37_laeufe'); tap('Ungültig'); pic('38_lauf'); S('input swipe 540 1800 540 700 400'); time.sleep(1); pic('39_wertung')
-    p=S(f'run-as {A} cat shared_prefs/runs.xml'); m=re.search(r'"list">(.*?)</string>',p,re.S); print('NEUER LAUF',m[1].split('\n')[0].replace('&quot;','"').split('|')[-1][:1500])
-    print(S(f'run-as {A} sh -c "ls -l files/* ; head -c 700 files/raw/*.csv; grep -h ^air files/raw/*.csv | tail -3; grep -h ^gps files/raw/*.csv | tail -3"'))
-    S(f'am force-stop {A}'); S(f'am start -W -n {A}/.MainActivity'); time.sleep(4); pic('40_neustart')
-except Exception: traceback.print_exc(); pic('99_fehler')
+    demo('Aus dem Stand',26,[(4,'02_bereit'),(7.2,'03_lauf'),(8.6,'04_lauf2'),(12,'05_fertig')])
+    demo('Aus dem Stand',26,[(4,'>400,2290'),(8.5,'06_live'),(9.6,'>670,2290'),(11,'07_laeufe_an')])
+    main('50–100'); demo('Aus der Fahrt',30,[(9,'08_rollen_bereit'),(15,'09_rollen'),(16.2,'10_rollen'),(19,'11_rollen')])
+    main('100–0'); demo('Vollbremsung',28,[(16,'12_bremse'),(18,'13_bremse')]); main('0–100')
+    demo('Kurvige Strecke',45,[(20,'14_kurven')])
+    tap('Einstellungen',last=True)
+    for k,t in enumerate(['Pulsierende Linie','Lauflicht','Tempolinie','Herzschlag','Leuchtrand']): tap(t); time.sleep(.3); pic(f'2{k}_signal')
+    tap('Punkt')
+    tap('Läufe',last=True); time.sleep(1); pic('30_laeufe'); tap('Fahrt'); time.sleep(8); pic('31_fahrt'); 
+    n=[x for x in nodes() if x[1]=='g-Kraft'][0][2]; S(f'input tap {(n[0]+n[2])//2} {(n[1]+n[3])//2}'); time.sleep(1.5); pic('32_fahrt_g')
+    S('input swipe 900 1400 200 1400 200'); time.sleep(1.5); S('input swipe 900 1400 200 1400 200'); time.sleep(1.5); S('input swipe 900 1400 200 1400 200'); time.sleep(1.5); pic('33_eigene')
+    speichern('fahrt','CSV'); S('input swipe 540 1900 540 700 400'); time.sleep(6); pic('34_karte'); tap('Karte groß',desc=True,scroll=0); time.sleep(8); pic('35_karte_gross'); back(); S('input swipe 540 700 540 2000 300'); S('input swipe 540 700 540 2000 300'); time.sleep(1); speichern('fahrtgpx','GPX'); back()
+    tap('0–100'); time.sleep(3); pic('36_lauf'); S('input swipe 540 1900 540 600 400'); tap('Zeiten in 10er',scroll=2); time.sleep(5); pic('37_lauf'); S('input swipe 540 1900 540 600 400'); time.sleep(1); pic('38_lauf'); S('input swipe 540 700 540 2000 300'); S('input swipe 540 700 540 2000 300'); S('input swipe 540 700 540 2000 300'); time.sleep(1); speichern('lauf','CSV'); back()
+    for f in ('x_run.csv','x_drive.csv','x_run.gpx','x_drive.gpx'): sh('push','test/'+f,'/sdcard/Download/'+f); S(f'content call --uri content://media --method scan_volume --arg external_primary')
+    einlesen('x_run.csv','40_import_lauf'); back(); einlesen('x_drive.csv','41_import_fahrt'); back(); einlesen('x_drive.gpx','42_import_gpx'); back(); einlesen('foto.jpg','43_falsch')
+    S('cmd uimode night yes'); time.sleep(3); tap('Läufe',last=True); pic('50_dunkel'); tap('0–100'); time.sleep(6); pic('51_dunkel'); back(); tap('Fahrt'); time.sleep(6); S('input swipe 540 1900 540 700 400'); time.sleep(5); pic('52_dunkel'); tap('Live',last=True); time.sleep(1); pic('53_dunkel')
+    S(f'am force-stop {A}'); S(f'am start -W -n {A}/.MainActivity'); time.sleep(4); tap('Läufe',last=True); pic('54_neustart')
+    print(S('ls -l /sdcard/Download')); sp.run('mkdir -p test/dl; adb pull /sdcard/Download test/dl; cp test/dl/Download/nullhundert* test/out/',shell=True)
+except Exception: traceback.print_exc(); pic('99_fehler'); print([x[:2] for x in nodes()][:40])
 print(S('logcat -d -s Nullhundert:* AndroidRuntime:E')[-3000:])

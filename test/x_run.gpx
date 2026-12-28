@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="Nullhundert" xmlns="http://www.topografix.com/GPX/1/1">
+<trk><name>x</name><trkseg>
+<trkpt lat="48.7118" lon="11.5165"><ele>370.1</ele><time>2026-12-28T07:30:04.700Z</time><extensions><speed>0.00</speed></extensions></trkpt>
+<trkpt lat="48.7118" lon="11.5165"><ele>370.1</ele><time>2026-12-28T07:30:05.700Z</time><extensions><speed>0.00</speed></extensions></trkpt>
+<trkpt lat="48.711812" lon="11.516548"><ele>370.1</ele><time>2026-12-28T07:30:06.700Z</time><extensions><speed>8.00</speed></extensions></trkpt>
+<trkpt lat="48.711852" lon="11.516706"><ele>370.1</ele><time>2026-12-28T07:30:07.700Z</time><extensions><speed>16.61</speed></extensions></trkpt>
+<trkpt lat="48.711919" lon="11.51697"><ele>370.2</ele><time>2026-12-28T07:30:08.700Z</time><extensions><speed>24.25</speed></extensions></trkpt>
+<trkpt lat="48.712007" lon="11.517316"><ele>370.4</ele><time>2026-12-28T07:30:09.700Z</time><extensions><speed>29.17</speed></extensions></trkpt>
+<trkpt lat="48.712096" lon="11.517668"><ele>370.5</ele><time>2026-12-28T07:30:10.700Z</time><extensions><speed>28.28</speed></extensions></trkpt>
+</trkseg></trk>
+</gpx>
