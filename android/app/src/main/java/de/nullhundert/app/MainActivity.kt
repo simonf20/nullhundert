@@ -47,6 +47,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -65,19 +66,30 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
+import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.io.InputStream
+import java.text.DateFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+class Imported(val time: Long, val drive: Boolean)
 
 /** Offene Eingaben. Sie bleiben, wenn Android die Oberfläche neu aufbaut, etwa beim Wechsel auf Dunkel. */
 class Editing : ViewModel() {
     var picker by mutableStateOf<Picker?>(null)
     var car by mutableStateOf<CarForm?>(null)
     var load by mutableStateOf<LoadForm?>(null)
+
+    /** Eingelesene Aufzeichnung, die gleich aufgeht: Lauf oder Fahrt. */
+    var imported by mutableStateOf<Imported?>(null)
 
     /** Neues Auto, zu dem die bisherigen Läufe gehören könnten. */
     var adopting by mutableStateOf<Car?>(null)
@@ -87,7 +99,8 @@ class MainActivity : ComponentActivity() {
 
     private var state by mutableStateOf<UiState?>(null)
     private val onChange: () -> Unit = { refresh() }
-    private var exporting: SavedRun? = null
+    /** Name und Inhalt der Datei, für die gerade der Speicherort gesucht wird. */
+    private var exporting: (() -> String)? = null
     private val editing by lazy { ViewModelProvider(this)[Editing::class.java] }
 
     private val pickPhoto = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { source ->
@@ -102,9 +115,10 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private val saveFile = registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { target ->
-        val run = exporting
-        if (target != null && run != null) export(run, target)
+    private val saveCsv = registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv"), ::export)
+    private val saveGpx = registerForActivityResult(ActivityResultContracts.CreateDocument("application/gpx+xml"), ::export)
+    private val openFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { source ->
+        if (source != null) readFile(source)
     }
     private val startPermission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         if (hasLocation) MeasureService.start(this, wantedDemo) else toast(R.string.permission_needed)
@@ -174,8 +188,8 @@ class MainActivity : ComponentActivity() {
 
     private fun refresh() {
         state = UiState(
-            Runs.phase, Runs.all, Runs.own, Runs.cars, Runs.car, Runs.highest,
-            Runs.splits, Runs.main, Runs.voice, Runs.stopOnDisconnect, Runs.idleMinutes,
+            Runs.shownPhase, Runs.all, Runs.own, Runs.cars, Runs.car, Runs.highest,
+            Runs.splits, Runs.main, Runs.finished, Runs.shownDrives, Runs.signal, Runs.voice, Runs.stopOnDisconnect, Runs.idleMinutes,
             Runs.wallpaper, Runs.language, Runs.mph, Runs.rollout,
             Runs.demo, Runs.accuracy, MeasureService.canStartInCar(this)
         )
@@ -239,28 +253,88 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Öffnet den Speichern-Dialog von Android, dafür braucht die App keine Dateirechte. */
-    private fun askWhereToSave(run: SavedRun) {
-        exporting = run
+    private fun askWhereToSave(name: String, time: Long, gpx: Boolean, content: () -> String) {
+        exporting = content
+        val file = name + SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.ROOT).format(Date(time))
         try {
-            saveFile.launch(
-                "nullhundert_" + SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.ROOT).format(Date(run.time)) + ".csv"
-            )
+            if (gpx) saveGpx.launch("$file.gpx") else saveCsv.launch("$file.csv")
         } catch (e: ActivityNotFoundException) {
             toast(R.string.export_failed)
         }
     }
 
-    private fun export(run: SavedRun, target: Uri) {
-        val saved = try {
-            val text = Runs.rawFile(run)?.readText() ?: CsvExport.curve(run)
-            val stream = contentResolver.openOutputStream(target)
-            stream?.use { it.write(text.toByteArray()) }
-            stream != null
-        } catch (e: IOException) {
-            false
+    private fun save(run: SavedRun, gpx: Boolean) = askWhereToSave("nullhundert_", run.time, gpx) {
+        if (gpx) Exchange.runGpx(run, "${run.headlineText}, ${run.date()}") else {
+            Exchange.runLine(run) + "\n" + (Runs.rawFile(run)?.readText() ?: CsvExport.curve(run))
         }
-        toast(if (saved) R.string.export_done else R.string.export_failed)
     }
+
+    private fun save(drive: Drive, gpx: Boolean) = askWhereToSave("nullhundert_fahrt_", drive.time, gpx) {
+        val points = Runs.drivePoints(drive.time)
+        if (gpx) Exchange.driveGpx(drive, points, "${getString(R.string.drive_title)} ${date(drive.time)}") else Exchange.driveCsv(drive, points)
+    }
+
+    private fun export(target: Uri?) {
+        val content = exporting
+        exporting = null
+        if (target == null || content == null) return
+        lifecycleScope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                try {
+                    val stream = contentResolver.openOutputStream(target)
+                    stream?.use { it.write(content().toByteArray()) }
+                    stream != null
+                } catch (e: IOException) {
+                    false
+                }
+            }
+            toast(if (saved) R.string.export_done else R.string.export_failed)
+        }
+    }
+
+    private fun chooseFile() = try {
+        openFile.launch(arrayOf("*/*"))
+    } catch (e: ActivityNotFoundException) {
+        toast(R.string.import_failed)
+    }
+
+    private fun readFile(source: Uri) {
+        lifecycleScope.launch {
+            val found = withContext(Dispatchers.IO) {
+                try {
+                    val bytes = contentResolver.openInputStream(source)?.use { it.readNBytesUpTo(MAX_FILE + 1) }
+                    if (bytes == null || bytes.size > MAX_FILE) null else Exchange.read(bytes.decodeToString())
+                } catch (e: IOException) {
+                    null
+                } catch (e: SecurityException) {
+                    null
+                }
+            }
+            val run = found?.run
+            val drive = found?.drive
+            val known = when {
+                run != null -> Runs.all.any { it.time == run.time }.also { if (!it) Runs.addRun(run) }
+                drive != null -> Runs.drives.any { it.time == drive.time }.also { if (!it) Runs.addDrive(drive, found.points) }
+                else -> return@launch toast(R.string.import_failed)
+            }
+            if (known) toast(R.string.import_known)
+            editing.imported = Imported(run?.time ?: drive!!.time, run == null)
+        }
+    }
+
+    /** InputStream.readNBytes gibt es erst ab Android 13. */
+    private fun InputStream.readNBytesUpTo(most: Int): ByteArray {
+        val out = ByteArrayOutputStream()
+        val part = ByteArray(65_536)
+        while (out.size() < most) {
+            val n = read(part)
+            if (n < 0) break
+            out.write(part, 0, n)
+        }
+        return out.toByteArray()
+    }
+
+    private fun date(time: Long) = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, Language.locale).format(Date(time))
 
     // --- Garage ---
 
@@ -327,7 +401,11 @@ class MainActivity : ComponentActivity() {
         var tab by rememberSaveable { mutableStateOf("measure") }
         var openedTime by rememberSaveable { mutableStateOf(0L) }
         var dialog by rememberSaveable { mutableStateOf("") }
+        var openedDrive by rememberSaveable { mutableStateOf(0L) }
+        var mapOpen by rememberSaveable { mutableStateOf(false) }
+        var preview by remember { mutableStateOf(0L) }
         val opened = state.runs.find { it.time == openedTime }
+        val drive = state.drives.find { it.time == openedDrive }
         val form = editing.car
         val picker = editing.picker
         val load = editing.load
@@ -335,11 +413,38 @@ class MainActivity : ComponentActivity() {
             form != null -> "car"
             picker != null -> "picker"
             load != null -> "load"
+            mapOpen && (opened != null || drive != null) -> "map"
             opened != null -> "run"
+            drive != null -> "drive"
             else -> tab
         }
         val inTab = page == tab
-        val back = { if (!closeEditing()) openedTime = 0L }
+        val back = {
+            if (!closeEditing()) when (page) {
+                "map" -> mapOpen = false
+                "run" -> openedTime = 0L // Kam der Lauf aus einer Fahrt, steht die wieder da
+                else -> openedDrive = 0L
+            }
+        }
+        LaunchedEffect(editing.imported) {
+            val found = editing.imported ?: return@LaunchedEffect
+            if (found.drive) openedDrive = found.time else openedTime = found.time
+            editing.imported = null
+        }
+        // Ein fertiger Lauf bleibt groß stehen, bis die App für den nächsten bereit ist
+        val settled = state.phase == Phase.OFF || (state.phase.canGo && state.phase != Phase.RUNNING)
+        LaunchedEffect(state.finished?.time, settled) {
+            val run = state.finished
+            if (run == null || !settled) return@LaunchedEffect
+            delay(max(0, run.time + Runs.SHOW_RESULT - System.currentTimeMillis()))
+            Runs.clearFinished()
+        }
+        LaunchedEffect(preview) {
+            if (preview == 0L) return@LaunchedEffect
+            delay(PREVIEW)
+            preview = 0L
+        }
+        val signal = state.signal.takeIf { state.phase != Phase.OFF || preview > 0 }
         BackHandler(!inTab || tab != "measure") { if (inTab) tab = "measure" else back() }
         val watching = page == "speed" && state.phase == Phase.OFF
         DisposableEffect(watching) {
@@ -348,124 +453,155 @@ class MainActivity : ComponentActivity() {
         }
         val ground = MaterialTheme.colorScheme.surfaceContainer
         val scroll = key(page) { TopAppBarDefaults.exitUntilCollapsedScrollBehavior() }
-        Scaffold(
-            Modifier.nestedScroll(scroll.nestedScrollConnection),
-            containerColor = ground,
-            topBar = {
-                LargeFlexibleTopAppBar(
-                    title = {
-                        Text(
-                            when {
+        Box {
+            Scaffold(
+                Modifier.nestedScroll(scroll.nestedScrollConnection),
+                containerColor = ground,
+                topBar = {
+                    LargeFlexibleTopAppBar(
+                        title = {
+                            val name = when {
                                 form != null -> stringResource(if (form.isNew) R.string.car_new else R.string.car_edit)
                                 picker != null -> stringResource(picker.title)
                                 load != null -> stringResource(R.string.load)
-                                else -> opened?.date() ?: stringResource(TABS.first { it.key == tab }.title)
+                                page == "map" -> stringResource(R.string.map)
+                                opened != null -> opened.date()
+                                drive != null -> date(drive.time)
+                                else -> stringResource(TABS.first { it.key == tab }.title)
                             }
-                        )
-                    },
-                    subtitle = picker?.chosen?.takeIf { form == null && it.isNotEmpty() }?.let { { Text(it) } },
-                    navigationIcon = {
-                        if (!inTab) {
-                            IconButton(back) {
-                                Icon(painterResource(R.drawable.chevron_back), stringResource(R.string.back))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(name)
+                                if (inTab && signal == Signal.DOT) SignalDot(Modifier.padding(start = 10.dp))
                             }
-                        } else if (tab != "settings") {
-                            ProfileMenu(state) { tab = "settings" }
+                        },
+                        subtitle = picker?.chosen?.takeIf { form == null && it.isNotEmpty() }?.let { { Text(it) } },
+                        navigationIcon = {
+                            if (!inTab) {
+                                IconButton(back) {
+                                    Icon(painterResource(R.drawable.chevron_back), stringResource(R.string.back))
+                                }
+                            } else if (tab != "settings") {
+                                ProfileMenu(state) { tab = "settings" }
+                            }
+                        },
+                        actions = {
+                            if (form != null) {
+                                if (!form.isNew) {
+                                    IconButton({ dialog = "deleteCar" }) {
+                                        Icon(painterResource(R.drawable.delete), stringResource(R.string.delete_yes))
+                                    }
+                                }
+                                SaveButton { saveCar(form) }
+                            } else if (load != null) {
+                                SaveButton { saveLoad(load) }
+                            } else if (page == "run" && opened != null) {
+                                IconButton({ if (opened.info.track.isEmpty()) save(opened, gpx = false) else dialog = "export" }) {
+                                    Icon(painterResource(R.drawable.download), stringResource(R.string.export))
+                                }
+                                IconButton({ dialog = "delete" }) {
+                                    Icon(painterResource(R.drawable.delete), stringResource(R.string.delete))
+                                }
+                            } else if (page == "drive" && drive != null) {
+                                IconButton({ dialog = "export" }) {
+                                    Icon(painterResource(R.drawable.download), stringResource(R.string.export))
+                                }
+                                IconButton({ dialog = "deleteDrive" }) {
+                                    Icon(painterResource(R.drawable.delete), stringResource(R.string.drive_delete))
+                                }
+                            } else if (page == "measure") {
+                                MainMenu(state)
+                            }
+                        },
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = ground, scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                        ),
+                        scrollBehavior = scroll
+                    )
+                },
+                bottomBar = {
+                    if (inTab || page == "run" || page == "drive") ShortNavigationBar {
+                        for (each in TABS) {
+                            ShortNavigationBarItem(
+                                selected = tab == each.key,
+                                onClick = {
+                                    tab = each.key
+                                    openedTime = 0L
+                                    openedDrive = 0L
+                                },
+                                icon = { Icon(painterResource(each.icon), null, IconSize) },
+                                label = { Text(stringResource(each.title)) }
+                            )
                         }
-                    },
-                    actions = {
-                        if (form != null) {
-                            if (!form.isNew) {
-                                IconButton({ dialog = "deleteCar" }) {
-                                    Icon(painterResource(R.drawable.delete), stringResource(R.string.delete_yes))
+                    }
+                }
+            ) { padding ->
+                AnimatedContent(page, label = "Seite") { shown ->
+                    Box(Modifier.fillMaxSize()) {
+                        when (shown) {
+                            "measure" -> {
+                                MeasurePage(state, padding) { openedTime = it.time }
+                                ToggleMeasuring(
+                                    state.phase == Phase.OFF,
+                                    Modifier.align(Alignment.BottomCenter).padding(bottom = padding.calculateBottomPadding())
+                                )
+                            }
+                            "speed" -> LivePage(state, padding, { dialog = "maxima" }) { (Runs.live ?: speed).current() }
+                            "runs" -> RunsPage(state, padding, { openedTime = it.time }, { openedDrive = it.time }, ::chooseFile)
+                            "run" -> opened?.let { run ->
+                                RunPage(
+                                    state, run, padding,
+                                    onLoad = {
+                                        val known = run.info.load ?: Runs.lastLoad ?: Load()
+                                        editing.load = LoadForm(run.time, run.info.weather?.temperature, known)
+                                    },
+                                    onCar = { dialog = "assign" },
+                                    onMap = { mapOpen = true }
+                                )
+                            }
+                            "drive" -> drive?.let {
+                                DrivePage(state, it, padding, { run -> openedTime = run.time }, { mapOpen = true }, { dialog = "assign" })
+                            }
+                            "map" -> {
+                                val track = opened?.info?.track ?: drive?.let { rememberPoints(it) }?.track()
+                                if (track != null && track.size > 1) TrackMap(track, Modifier.fillMaxSize().padding(padding), large = true)
+                            }
+                            "car" -> form?.let { CarPage(it, padding, { next -> editing.car = next }, ::choosePhoto) }
+                            "picker" -> picker?.let {
+                                PickerPage(it, padding, { next -> editing.picker = next }) { car ->
+                                    // Jedes neue Auto bekommt die nächste Farbe
+                                    editCar(car.copy(color = Garage.COLORS[state.cars.size % Garage.COLORS.size]))
                                 }
                             }
-                            SaveButton { saveCar(form) }
-                        } else if (load != null) {
-                            SaveButton { saveLoad(load) }
-                        } else if (page == "run" && opened != null) {
-                            IconButton({ askWhereToSave(opened) }) {
-                                Icon(painterResource(R.drawable.download), stringResource(R.string.export))
-                            }
-                            IconButton({ dialog = "delete" }) {
-                                Icon(painterResource(R.drawable.delete), stringResource(R.string.delete))
-                            }
-                        } else if (page == "measure") {
-                            MainMenu(state)
+                            "load" -> load?.let { LoadPage(it, padding) { next -> editing.load = next } }
+                            else -> SettingsPage(
+                                state, padding,
+                                SettingsActions(
+                                    voice = { on -> change { Runs.voice = on } },
+                                    stopOnDisconnect = { on -> change { Runs.stopOnDisconnect = on } },
+                                    idleMinutes = { minutes -> change { Runs.idleMinutes = minutes } },
+                                    wallpaper = { on -> change { Runs.wallpaper = on } },
+                                    language = ::chooseLanguage,
+                                    mph = { on -> change { Runs.mph = on } },
+                                    rollout = { on -> change { Runs.rollout = on } },
+                                    signal = { chosen ->
+                                        change { Runs.signal = chosen }
+                                        preview = System.currentTimeMillis()
+                                    },
+                                    demo = { dialog = "demo" },
+                                    editCar = ::editCar,
+                                    addCar = { editing.picker = Picker() },
+                                    carStart = { dialog = "car" },
+                                    newSplit = { dialog = "split" }
+                                )
+                            )
                         }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = ground, scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                    ),
-                    scrollBehavior = scroll
-                )
-            },
-            bottomBar = {
-                if (inTab || page == "run") ShortNavigationBar {
-                    for (each in TABS) {
-                        ShortNavigationBarItem(
-                            selected = tab == each.key,
-                            onClick = {
-                                tab = each.key
-                                openedTime = 0L
-                            },
-                            icon = { Icon(painterResource(each.icon), null, IconSize) },
-                            label = { Text(stringResource(each.title)) }
-                        )
                     }
                 }
-            }
-        ) { padding ->
-            AnimatedContent(page, label = "Seite") { shown ->
-                Box(Modifier.fillMaxSize()) {
-                    when (shown) {
-                        "measure" -> {
-                            MeasurePage(state, padding) { openedTime = it.time }
-                            ToggleMeasuring(
-                                state.phase == Phase.OFF,
-                                Modifier.align(Alignment.BottomCenter).padding(bottom = padding.calculateBottomPadding())
-                            )
-                        }
-                        "speed" -> SpeedPage(state, padding, { dialog = "maxima" }) { (Runs.live ?: speed).current() }
-                        "runs" -> RunsPage(state, padding) { openedTime = it.time }
-                        "run" -> opened?.let { run ->
-                            RunPage(
-                                state, run, padding,
-                                onLoad = {
-                                    val known = run.info.load ?: Runs.lastLoad ?: Load()
-                                    editing.load = LoadForm(run.time, run.info.weather?.temperature, known)
-                                },
-                                onCar = { dialog = "assign" }
-                            )
-                        }
-                        "car" -> form?.let { CarPage(it, padding, { next -> editing.car = next }, ::choosePhoto) }
-                        "picker" -> picker?.let {
-                            PickerPage(it, padding, { next -> editing.picker = next }) { car ->
-                                // Jedes neue Auto bekommt die nächste Farbe
-                                editCar(car.copy(color = Garage.COLORS[state.cars.size % Garage.COLORS.size]))
-                            }
-                        }
-                        "load" -> load?.let { LoadPage(it, padding) { next -> editing.load = next } }
-                        else -> SettingsPage(
-                            state, padding,
-                            SettingsActions(
-                                voice = { on -> change { Runs.voice = on } },
-                                stopOnDisconnect = { on -> change { Runs.stopOnDisconnect = on } },
-                                idleMinutes = { minutes -> change { Runs.idleMinutes = minutes } },
-                                wallpaper = { on -> change { Runs.wallpaper = on } },
-                                language = ::chooseLanguage,
-                                mph = { on -> change { Runs.mph = on } },
-                                rollout = { on -> change { Runs.rollout = on } },
-                                demo = { dialog = "demo" },
-                                editCar = ::editCar,
-                                addCar = { editing.picker = Picker() },
-                                carStart = { dialog = "car" },
-                                newSplit = { dialog = "split" }
-                            )
-                        )
-                    }
+                if (inTab && signal != null) {
+                    SignalLine(signal, state.highest.speed, preview, Modifier.padding(top = padding.calculateTopPadding()))
                 }
             }
+            if (signal == Signal.GLOW) SignalFrame()
         }
 
         val close = { dialog = "" }
@@ -492,11 +628,28 @@ class MainActivity : ComponentActivity() {
             "maxima" -> Question(
                 stringResource(R.string.reset_question), stringResource(R.string.reset_text), R.string.reset, close, Runs::resetHighest
             )
-            "assign" -> if (opened != null) {
+            "assign" -> if (opened != null || drive != null) {
                 Options(
-                    stringResource(R.string.assign_title), stringResource(R.string.assign_text), R.string.cancel, close,
-                    state.cars.map { car -> car.name to { Runs.assign(listOf(opened), car) } }
+                    stringResource(if (opened != null) R.string.assign_title else R.string.assign_drive_title),
+                    if (opened != null) stringResource(R.string.assign_text) else "", R.string.cancel, close,
+                    state.cars.map { car ->
+                        car.name to { if (opened != null) Runs.assign(listOf(opened), car) else if (drive != null) Runs.assignDrive(drive, car) }
+                    }
                 )
+            }
+            "export" -> Options(
+                stringResource(R.string.export_which), "", R.string.cancel, close,
+                listOf(false to R.string.export_csv, true to R.string.export_gpx).map { (gpx, name) ->
+                    stringResource(name) to { if (opened != null) save(opened, gpx) else if (drive != null) save(drive, gpx) }
+                }
+            )
+            "deleteDrive" -> if (drive != null) {
+                Question(
+                    stringResource(R.string.drive_delete_question), stringResource(R.string.reset_text), R.string.delete_yes, close
+                ) {
+                    openedDrive = 0L
+                    Runs.removeDrive(drive)
+                }
             }
             "delete" -> if (opened != null) {
                 Question(
@@ -694,6 +847,7 @@ class MainActivity : ComponentActivity() {
             DemoKind.BRAKE to R.string.demo_brake, DemoKind.CURVES to R.string.demo_curves,
             DemoKind.POOR_GPS to R.string.demo_poor
         )
+        const val MAX_FILE = 60_000_000 // Bytes
         const val MIN_SPAN = 10 // in der gewählten Einheit
         const val MAX_SPEED = 350.0 // km/h
         val LOCATION = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)

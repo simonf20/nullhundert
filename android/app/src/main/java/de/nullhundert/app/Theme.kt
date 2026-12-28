@@ -71,19 +71,29 @@ class StateLook(val back: Color, val ink: Color, val curve: Color)
 
 private val Orange = Color(0xFFFF9F0A)
 
-/** Blau aus, grau warten, grün bereit, orange während der Messung. Mit Hintergrundbild-Farben ersetzt die Hauptfarbe das Blau. */
+enum class CardState { OFF, WAIT, READY, RUNNING, DONE, BEST }
+
+/** Blau aus und fertig, grau warten, grün bereit, orange im Lauf, violett Bestwert. Mit Hintergrundbild-Farben ersetzt die Hauptfarbe das Blau. */
 @Composable
-fun stateLook(phase: Phase, wallpaper: Boolean): StateLook = when {
-    phase == Phase.RUNNING -> StateLook(Orange, Color(0xFF1A0F00), Color(0xFFC97800))
-    phase.canGo -> StateLook(Color(0xFF1B7A35), Color.White, Orange)
-    phase != Phase.OFF -> StateLook(Color(0xFF48484C), Color.White, Orange)
-    wallpaper -> MaterialTheme.colorScheme.let { StateLook(it.primaryContainer, it.onPrimaryContainer, it.primary) }
-    else -> StateLook(Color(0xFF0060DF), Color.White, Orange)
+fun stateLook(state: CardState, wallpaper: Boolean): StateLook = when (state) {
+    CardState.RUNNING -> StateLook(Orange, Color(0xFF1A0F00), Color(0xFFC97800))
+    CardState.READY -> StateLook(Color(0xFF1B7A35), Color.White, Orange)
+    CardState.WAIT -> StateLook(Color(0xFF48484C), Color.White, Orange)
+    CardState.BEST -> StateLook(Color(0xFF7A3FC2), Color.White, Orange) // wie im Motorsport die schnellste Runde
+    else -> if (wallpaper) {
+        MaterialTheme.colorScheme.let { StateLook(it.primaryContainer, it.onPrimaryContainer, it.primary) }
+    } else {
+        StateLook(Color(0xFF0060DF), Color.White, Orange)
+    }
 }
 
 /** Grün für „bereit“ und Bestwerte. */
 val goodColor: Color
     @Composable get() = if (isSystemInDarkTheme()) Color(0xFF7BDB8E) else Color(0xFF1B7A35)
+
+/** Rot für die laufende Messung. */
+val recordColor: Color
+    @Composable get() = if (isSystemInDarkTheme()) Color(0xFFFF453A) else Color(0xFFE0281C)
 
 @Composable
 fun cardPalette(): Palette {

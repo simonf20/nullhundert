@@ -254,6 +254,7 @@ class SavedRun(val time: Long, val result: RunResult, val info: RunInfo = RunInf
 /** Zustand für Handy-Oberfläche und Auto. Wird nur vom Main-Thread benutzt. */
 object Runs {
 
+    const val SHOW_RESULT = 10_000L // ms, so lange steht ein Ergebnis groß da
     private const val MAX = 50
     private const val MAX_DEMOS = 10
     private const val LOAD_FRESH = 3 * 3_600_000L // so lange gilt die letzte Beladung für neue Läufe
@@ -269,6 +270,36 @@ object Runs {
     /** Aktuelle GPS-Geschwindigkeit in km/h, null ohne Messung. */
     var speed: Int? = null
         private set
+
+    /** Uhr für den Hauptwert, für die Zeit neben dem Tempo. */
+    val watch = Stopwatch()
+
+    /** Die Uhr läuft, auch bei Zeiten aus der Fahrt. Die Messung selbst erkennt solche Läufe erst danach. */
+    var timing = false
+        set(value) {
+            if (value == field) return
+            field = value
+            notifyListeners()
+        }
+
+    /** Zustand für die Anzeigen. */
+    val shownPhase: Phase get() = if (timing) Phase.RUNNING else phase
+
+    private var finishedTime = 0L
+
+    /** Lauf, der gerade fertig wurde und groß in der Hauptkarte steht. */
+    val finished: SavedRun? get() = if (finishedTime == 0L) null else all.find { it.time == finishedTime }
+
+    fun clearFinished() {
+        if (finishedTime == 0L) return
+        finishedTime = 0L
+        notifyListeners()
+    }
+
+    /** Anzeige auf jeder Seite, solange gemessen wird. */
+    var signal: Signal
+        get() = Signal.entries.find { it.name == prefs.getString("signal", null) } ?: Signal.DOT
+        set(value) = prefs.edit().putString("signal", value.name).apply()
 
     /** GPS-Genauigkeit in ganzen Metern, null ohne frisches GPS. */
     var accuracy: Int? = null
@@ -330,7 +361,8 @@ object Runs {
         private set
 
     /** Seit wann der aktuelle Gast fährt. */
-    private var guest = 0L
+    var guest = 0L
+        private set
 
     /** Läufe des gewählten Profils. */
     val own: List<SavedRun> get() = SavedRun.ownerOf(car, guest).let { owner -> all.filter { it.owner == owner } }
@@ -536,6 +568,9 @@ object Runs {
         val run = SavedRun(now, result, info)
         writeRaw(run, recording)
         saveHighest(highest.with(Maxima.of(listOf(run))))
+        // Eine Bremsung direkt danach verdrängt die Zeit für den Hauptwert nicht
+        val before = finished?.takeIf { now - it.time < SHOW_RESULT && it.headline == main }
+        if (before == null || run.headline == main) finishedTime = now
         val list = listOf(run) + all
         // Demos verdrängen keine echten Läufe
         val kept = list.filter { !it.info.demo }.take(MAX) + list.filter { it.info.demo }.take(MAX_DEMOS)
@@ -584,11 +619,19 @@ object Runs {
     private const val MAX_DEMO_DRIVES = 3
     private lateinit var driveFolder: File
 
+    /** Beginn der Fahrt, die gerade aufgezeichnet wird. In den Listen steht sie erst danach. */
+    private var openDrive = 0L
+
+    val shownDrives: List<Drive> get() = drives.filter { it.time != openDrive }
+
+    fun closeDrive() {
+        openDrive = 0L
+        notifyListeners()
+    }
+
     /** Eckdaten der Fahrten, neueste zuerst. */
     var drives: List<Drive> = emptyList()
         private set
-
-    val ownDrives: List<Drive> get() = SavedRun.ownerOf(car, guest).let { owner -> drives.filter { it.owner == owner } }
 
     private fun driveFile(time: Long) = File(driveFolder, "$time.csv")
 
@@ -599,6 +642,7 @@ object Runs {
     /** Sichert die laufende Fahrt mit Auto und Gast von jetzt. */
     fun saveDrive(recorder: DriveRecorder) {
         val drive = recorder.summary() ?: return
+        openDrive = drive.time
         addDrive(drive.copy(car = car, guest = guest, demo = demo), recorder.points.toList())
     }
 
@@ -630,7 +674,7 @@ object Runs {
     }
 
     /** Eingelesener Lauf, zum Beispiel vom iPhone. */
-    fun import(run: SavedRun) = store((all + run).sortedByDescending { it.time })
+    fun addRun(run: SavedRun) = store((all + run).sortedByDescending { it.time })
 
     // Eine Zeile pro Lauf: Zeit | Spitze | Abschnitte | Kurve | Rollout | Umstände als JSON
     internal fun encode(run: SavedRun): String {

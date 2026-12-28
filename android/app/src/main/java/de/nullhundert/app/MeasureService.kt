@@ -58,6 +58,10 @@ class MeasureService : MediaBrowserService() {
     private val measurer = Measurer(splits = { Runs.splits }, onPhase = { onPhase(it) }, onRun = { result, recording -> onRun(result, recording) })
     private val live = LiveTracker()
     private var shownSince = 0L
+
+    /** Zeichnet die ganze Fahrt auf, auch über eine Pause im Auto hinweg. */
+    private var recorder: DriveRecorder? = null
+    private var driveSaved = 0L
     private var carDrawn = 0L
 
     private val handler = Handler(Looper.getMainLooper())
@@ -80,20 +84,47 @@ class MeasureService : MediaBrowserService() {
             onImu = ::onImu,
             onFix = ::onFix,
             needsSpeed = { measurer.phase == Phase.RUNNING },
-            onAir = measurer::onAir
+            onAir = ::onAir
         )
     }
 
     private fun onImu(sample: Imu) {
         live.onImu(sample)
         measurer.onImu(sample)
+        val watch = Runs.watch
+        val was = watch.active
+        watch.update(sample.t, live.kmh, if (measurer.phase == Phase.RUNNING) measurer.start else null, Runs.main, Runs.rollout)
+        if (watch.active != was) {
+            Runs.timing = watch.active
+            if (watch.active && measurer.phase != Phase.RUNNING) beginRun()
+            showInCar()
+        }
         // Ohne frisches GPS, etwa im Tunnel, gilt die letzte Genauigkeit nicht mehr
         if (++samples % 100 == 0 && !live.current().gps) Runs.accuracy = null
+    }
+
+    private fun onAir(air: Air) {
+        measurer.onAir(air)
+        recorder?.onAir(air)
+    }
+
+    /** Ein neuer Lauf beginnt: altes Ergebnis weg, Spitzenwerte von vorn. */
+    private fun beginRun() {
+        shownRun = null
+        Runs.clearFinished()
+        live.resetPeaks()
+    }
+
+    private fun saveDrive() {
+        driveSaved = SystemClock.elapsedRealtime()
+        recorder?.let(Runs::saveDrive)
     }
 
     private fun onFix(fix: Fix) {
         live.onFix(fix)
         Runs.watchMaxima(fix)
+        recorder?.onFix(fix)
+        if (SystemClock.elapsedRealtime() - driveSaved > SAVE_DRIVE) saveDrive()
         val meters = fix.accuracy?.let { max(1, it.roundToInt()) }
         val wasPoor = Runs.poorGps
         // War es im Lauf einmal zu ungenau, bleibt der Hinweis bis zum Ende stehen
@@ -202,7 +233,7 @@ class MeasureService : MediaBrowserService() {
         val fresh = !started
         val kind = intent?.getStringExtra(EXTRA_DEMO)
         if (fresh && kind != null) {
-            demo = Demo(DemoKind.valueOf(kind), Runs.main, Runs.car, Runs.freshLoad, { onImu(it) }, ::onFix, measurer::onAir)
+            demo = Demo(DemoKind.valueOf(kind), Runs.main, Runs.car, Runs.freshLoad, { onImu(it) }, ::onFix, ::onAir)
             Runs.demo = true
         }
         prepare()
@@ -262,6 +293,10 @@ class MeasureService : MediaBrowserService() {
         demo = null
         sensors.stop()
         measurer.stop()
+        saveDrive()
+        recorder = null
+        Runs.closeDrive()
+        stopWatch()
         announcer?.close()
         announcer = null
         val wasStarted = started
@@ -279,6 +314,11 @@ class MeasureService : MediaBrowserService() {
         showInCar()
     }
 
+    private fun stopWatch() {
+        Runs.watch.reset()
+        Runs.timing = false
+    }
+
     private fun resume() {
         shownRun = null
         if (started && paused) {
@@ -293,6 +333,10 @@ class MeasureService : MediaBrowserService() {
             }
             live.reset()
             Runs.live = live
+            if (recorder == null) {
+                recorder = DriveRecorder(System::currentTimeMillis)
+                driveSaved = SystemClock.elapsedRealtime()
+            }
             measurer.begin()
         }
         showInCar()
@@ -304,6 +348,8 @@ class MeasureService : MediaBrowserService() {
             handler.removeCallbacks(demoTick)
             sensors.stop()
             measurer.stop()
+            saveDrive()
+            stopWatch()
             Runs.live = null
             Runs.accuracy = null
         }
@@ -315,7 +361,7 @@ class MeasureService : MediaBrowserService() {
     private fun onPhase(phase: Phase) {
         Runs.publish(phase, if (phase == Phase.OFF) null else Runs.speed)
         // Das Ergebnis bleibt stehen, bis der nächste Lauf beginnt.
-        if (phase == Phase.RUNNING) shownRun = null
+        if (phase == Phase.RUNNING) beginRun()
         showInCar()
     }
 
@@ -338,7 +384,7 @@ class MeasureService : MediaBrowserService() {
     private fun refreshCarLive() {
         if (!Runs.carLive || !started || paused) return
         val now = SystemClock.elapsedRealtime()
-        if (shownRun != null && now - shownSince < 10_000) return
+        if (shownRun != null && now - shownSince < Runs.SHOW_RESULT) return
         if (now - carDrawn < 900) return
         shownRun = null
         showInCar()
@@ -361,7 +407,7 @@ class MeasureService : MediaBrowserService() {
             detail = if (snapshot.aligned) {
                 getString(
                     R.string.car_live_detail, LivePainter.g(snapshot.forward), LivePainter.g(snapshot.right),
-                    measurer.phase.title(this)
+                    Runs.shownPhase.title(this)
                 )
             } else {
                 getString(R.string.live_learning)
@@ -376,8 +422,8 @@ class MeasureService : MediaBrowserService() {
             title = getString(R.string.car_paused)
             detail = getString(R.string.car_paused_detail)
         } else {
-            title = measurer.phase.title(this)
-            detail = measurer.phase.detail(this)
+            title = Runs.shownPhase.title(this)
+            detail = Runs.shownPhase.detail(this)
         }
         session.setMetadata(
             MediaMetadata.Builder()
@@ -389,7 +435,7 @@ class MeasureService : MediaBrowserService() {
                     when {
                         run != null -> CurvePainter.cover(run, 320)
                         snapshot != null -> LivePainter.car(snapshot, 320)
-                        else -> CurvePainter.status(measurer.phase.canGo, 320)
+                        else -> CurvePainter.status(Runs.shownPhase.canGo, 320)
                     }
                 )
                 .build()
@@ -502,6 +548,7 @@ class MeasureService : MediaBrowserService() {
 
     companion object {
         private const val TAG = "Nullhundert"
+        private const val SAVE_DRIVE = 60_000L // ms, damit nach einem Absturz fast alles da ist
         private const val ACTION_START = "de.nullhundert.app.START"
         private const val ACTION_STOP = "de.nullhundert.app.STOP"
         private const val EXTRA_DEMO = "demo"
