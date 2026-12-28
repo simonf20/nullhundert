@@ -40,7 +40,7 @@ runs=[run(36e5,3.55),run(40e5,3.7),f"{int(now-42e5)}|110.0|S100_0:2.9:0.05:41.8|
 runs=[re.sub(r'^(\d+)\.0',r'\1',r) for r in runs]
 xml='<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n<map><string name="language">de</string><string name="list">'+escape('\n'.join(runs)).replace('\n','&#10;')+'</string></map>'
 def seed(): S(f'run-as {A} sh -c "mkdir -p shared_prefs && cat > shared_prefs/runs.xml"',xml.encode())
-S(f'am start -W -n {A}/.MainActivity'); time.sleep(6); pic('00_a'); tap('Weiter',scroll=0); pic('00_b'); tap('Weiter',scroll=0); tap('Weiter',scroll=0); pic('00_c'); tap('Los geht',scroll=0); pic('00_d')
+S(f'am start -W -n {A}/.MainActivity'); time.sleep(6); pic('00_a'); tap('Next',scroll=0); pic('00_b'); tap('Next',scroll=0); tap('Next',scroll=0); pic('00_c'); tap('Let',scroll=0); pic('00_d')
 S(f'am start -W -n {A}/.MainActivity'); time.sleep(3); S(f'am force-stop {A}'); seed()
 S(f'am start -W -n {A}/.MainActivity'); time.sleep(5); pic('01_messen_gast')
 sh('push','test/foto.jpg','/sdcard/Pictures/foto.jpg'); S('am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/foto.jpg'); S('content call --uri content://media --method scan_volume --arg external_primary')
@@ -110,13 +110,12 @@ try:
         n=[y for y in nodes() if y[1].startswith(x)]
         if n: b=n[0][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(1.5)
         else: print('FEHLT',x)
-    tap('Analyse',last=True); tap('Werkzeuge',scroll=0); pic('10')
-    def feld(t,w): tap(t,scroll=2); type_(w); time.sleep(.5)
-    tap('Korrigierte Zeit',scroll=0); feld('Gemessene Zeit','4.5'); feld('Steigung','1.5'); back(); pic('11'); back()
-    tap('Motorleistung',scroll=0); pic('12'); tap('Aus einer Zeit',scroll=0); feld('Gemessene Zeit','3.8'); feld('Gewicht','1640'); back(); tap('Allrad',scroll=2); pic('13'); runter(); pic('13b'); back()
-    tap('Fehlerspeicher',scroll=0); pic('14'); tap('Mit einem Beispiel',scroll=1); pic('15'); tap('Fehlerspeicher l',scroll=1); pic('16'); tap('L\u00f6schen',scroll=0); pic('17'); back()
-    demo('Aus dem Stand',27); 
-    S('cmd media_session dispatch next'); time.sleep(1); S('cmd media_session dispatch next'); time.sleep(5); S('cmd media_session dispatch previous'); time.sleep(2)
+    import threading
+    def medien():
+        time.sleep(4); S('cmd media_session dispatch next'); time.sleep(4.5); S('cmd media_session dispatch next'); time.sleep(4.5); S('cmd media_session dispatch previous')
+    zahnrad(); [S('input swipe 540 1900 540 300 200') for _ in range(5)]; tap('Dunkel',scroll=1); time.sleep(4); back(); time.sleep(1); pic('10')
+    th=threading.Thread(target=medien); demo('Aus dem Stand',30,shots=[(1,'10b'),(9,'11')]) if not th.start() else None; th.join(); pic('12')
+    tap('Analyse',last=True); pic('13'); tap('Live',last=True); time.sleep(1); pic('14')
     tap('L\u00e4ufe',last=True); time.sleep(1); hoch()
     n=[x for x in nodes() if '\u2013' in x[0] and 'km/h' in x[0] and x[2][1]>900]; b=n[0][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(2)
     for k in range(9):
