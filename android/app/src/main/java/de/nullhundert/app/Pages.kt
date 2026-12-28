@@ -280,7 +280,7 @@ fun Tiles(facts: List<Fact>, columns: Int = 2, inner: Boolean = true) {
                             .selectable(fact.picked, role = Role.RadioButton, onClick = fact.onPick)
                     }
                     Column(
-                        Modifier.weight(1f).background(if (inner) colors.surfaceContainer else colors.surfaceBright, shape).then(choice)
+                        Modifier.weight(1f).background(if (inner) colors.surfaceContainerHigh else colors.surfaceBright, shape).then(choice)
                             .padding(horizontal = if (inner) 10.dp else 14.dp, vertical = if (inner) 8.dp else 12.dp)
                     ) {
                         Text(

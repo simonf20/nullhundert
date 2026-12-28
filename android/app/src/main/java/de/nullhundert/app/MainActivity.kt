@@ -18,8 +18,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -63,7 +61,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -516,12 +514,13 @@ class MainActivity : ComponentActivity() {
         }
         val ground = MaterialTheme.colorScheme.surfaceContainer
         val scroll = key(page) { TopAppBarDefaults.exitUntilCollapsedScrollBehavior() }
+        val glass = rememberGlass()
         Box {
             Scaffold(
                 Modifier.nestedScroll(scroll.nestedScrollConnection),
                 containerColor = ground,
                 topBar = {
-                    Column {
+                    Column(Modifier.glassOver(glass, ground)) {
                         LargeFlexibleTopAppBar(
                             title = {
                                 val name = when {
@@ -583,22 +582,21 @@ class MainActivity : ComponentActivity() {
                                 }
                             },
                             colors = TopAppBarDefaults.topAppBarColors(
-                                containerColor = ground, scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                                containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent
                             ),
                             scrollBehavior = scroll
                         )
                         // Eigener Streifen für die Messanzeige in der Farbe der Titelleiste
                         if (inTab || page == "signal") {
-                            val lifted = FastOutLinearInEasing.transform(scroll.state.collapsedFraction)
-                            Box(Modifier.fillMaxWidth().height(BAND).background(lerp(ground, MaterialTheme.colorScheme.surfaceContainerHigh, lifted))) {
+                            Box(Modifier.fillMaxWidth().height(BAND)) {
                                 if (signal != null) SignalBand(signal, state.main, preview)
                             }
                             // Zwei Ansichten der Seite „Analyse“. Hier oben bleiben sie beim Rollen stehen.
                             if (page == "motor") PrimaryTabRow(
-                                if (tools) 1 else 0, containerColor = lerp(ground, MaterialTheme.colorScheme.surfaceContainerHigh, lifted)
+                                if (tools) 1 else 0, containerColor = Color.Transparent
                             ) {
                                 listOf(R.string.run_word, R.string.tools).forEachIndexed { i, name ->
-                                    Tab(selected = tools == (i == 1), onClick = { tools = i == 1 }, text = { Text(stringResource(name), style = MaterialTheme.typography.titleMedium) })
+                                    Tab(selected = tools == (i == 1), onClick = { tools = i == 1 }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant, text = { Text(stringResource(name), style = MaterialTheme.typography.titleMedium) })
                                 }
                             }
                         }
@@ -622,7 +620,7 @@ class MainActivity : ComponentActivity() {
                 }
             ) { padding ->
                 AnimatedContent(page, label = "Seite") { shown ->
-                    Box(Modifier.fillMaxSize()) {
+                    Box(Modifier.fillMaxSize().glassUnder(glass, ground)) {
                         when (shown) {
                             "measure" -> {
                                 MeasurePage(state, padding) { openedTime = it.time }
