@@ -3,7 +3,7 @@ ls -d /Applications/Xcode*.app; export DEVELOPER_DIR=$(ls -d /Applications/Xcode
 echo "SCHRITT Xcode $DEVELOPER_DIR"; xcodebuild -version; xcrun simctl list runtimes
 cd ios
 echo "SCHRITT npm"; npm ci --no-audit --no-fund
-node ../test/auto.mjs
+node ../test/auto.mjs; python3 ../test/xcode.py
 echo "SCHRITT prebuild"; npx expo prebuild -p ios --no-install
 cat ios/Nullhundert/Info.plist | grep -A8 -E "UIBackgroundModes|Bluetooth" || true
 cd ios; echo "SCHRITT pods"; pod install
