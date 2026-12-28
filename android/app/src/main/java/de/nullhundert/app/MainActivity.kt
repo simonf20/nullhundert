@@ -125,7 +125,11 @@ class MainActivity : ComponentActivity() {
 
     // Die Seite „Tempo“ misst ohne Dienst selbst, aber nur, solange sie zu sehen ist.
     private val speed = LiveTracker()
-    private val speedSensors by lazy { MotionSensors(this, speed::onImu, speed::onFix) }
+    private val speedSensors by lazy { MotionSensors(this, speed::onImu, {
+            speed.onFix(it)
+            Runs.watchMaxima(it)
+        })
+    }
     private var showsSpeed = false
     private var visible = false
     private var speedRuns = false
@@ -168,7 +172,8 @@ class MainActivity : ComponentActivity() {
 
     private fun refresh() {
         state = UiState(
-            Runs.phase, Runs.all, Runs.own, Runs.cars, Runs.car, Runs.splits, Runs.main, Runs.voice, Runs.stopOnDisconnect, Runs.idleMinutes,
+            Runs.phase, Runs.all, Runs.own, Runs.cars, Runs.car, Runs.highest,
+            Runs.splits, Runs.main, Runs.voice, Runs.stopOnDisconnect, Runs.idleMinutes,
             Runs.wallpaper, Runs.language, Runs.mph, Runs.rollout,
             Runs.loadsWeather, MeasureService.canStartInCar(this)
         )
@@ -358,7 +363,7 @@ class MainActivity : ComponentActivity() {
                             IconButton(back) {
                                 Icon(painterResource(R.drawable.chevron_back), stringResource(R.string.back))
                             }
-                        } else if (tab == "measure" || tab == "runs") {
+                        } else if (tab != "settings") {
                             ProfileMenu(state) { tab = "settings" }
                         }
                     },
@@ -415,7 +420,7 @@ class MainActivity : ComponentActivity() {
                                 Modifier.align(Alignment.BottomCenter).padding(bottom = padding.calculateBottomPadding())
                             )
                         }
-                        "speed" -> SpeedPage(padding) { (Runs.live ?: speed).current() }
+                        "speed" -> SpeedPage(state, padding, { dialog = "maxima" }) { (Runs.live ?: speed).current() }
                         "runs" -> RunsPage(state, padding) { openedTime = it.time }
                         "run" -> opened?.let { run ->
                             RunPage(
@@ -472,6 +477,9 @@ class MainActivity : ComponentActivity() {
                     closeCar()
                 }
             }
+            "maxima" -> Question(
+                stringResource(R.string.reset_question), stringResource(R.string.reset_text), R.string.reset, close, Runs::resetHighest
+            )
             "assign" -> if (opened != null) {
                 Options(
                     stringResource(R.string.assign_title), stringResource(R.string.assign_text), R.string.cancel, close,
@@ -516,7 +524,7 @@ class MainActivity : ComponentActivity() {
         val guest = stringResource(R.string.guest)
         val hint = "${stringResource(R.string.who_drives)} ${state.car?.name ?: guest}"
         Box(Modifier.padding(start = 4.dp)) {
-            IconButton({ open = true }, Modifier.semantics { contentDescription = hint }) { Avatar(state.car, 40.dp) }
+            IconButton({ open = true }, Modifier.semantics { contentDescription = hint }) { Avatar(state.car, 32.dp) }
             DropdownMenu(open, { open = false }) {
                 for (car in state.cars + null) {
                     DropdownMenuItem(

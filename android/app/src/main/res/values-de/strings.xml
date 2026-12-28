@@ -202,4 +202,8 @@
     <string name="photo_choose">Foto wählen</string>
     <string name="photo_failed">Das Foto ließ sich nicht sichern.</string>
     <string name="color_name">Farbe %1$s</string>
+    <string name="peak_speed">Max. Tempo</string>
+    <string name="reset">Zurücksetzen</string>
+    <string name="reset_question">Höchstwerte zurücksetzen?</string>
+    <string name="reset_text">Deine Läufe bleiben erhalten.</string>
 </resources>

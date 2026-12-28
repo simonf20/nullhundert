@@ -1,0 +1,45 @@
+package de.nullhundert.app
+
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import org.json.JSONObject
+
+/**
+ * Höchstwerte je Profil für die Seite „Tempo“, gleich wie hoechstwerte.js in der iPhone-App. speed in km/h, der Rest in g.
+ * Alles kommt vom GPS. Der Sensor würde auch zählen, wenn jemand das Handy bewegt.
+ */
+data class Maxima(val speed: Double = 0.0, val gas: Double = 0.0, val brake: Double = 0.0, val side: Double = 0.0) {
+
+    fun with(other: Maxima) =
+        Maxima(max(speed, other.speed), max(gas, other.gas), max(brake, other.brake), max(side, other.side))
+
+    /** Nimmt die Werte aus zwei aufeinanderfolgenden GPS-Meldungen auf. */
+    fun with(before: Fix, fix: Fix): Maxima {
+        val seconds = fix.t - before.t
+        if (seconds < 0.5 || seconds > 1.6 || fix.sigma > MAX_SIGMA || before.sigma > MAX_SIGMA) return this
+        val along = (fix.speed - before.speed) / seconds / G
+        val mean = (fix.speed + before.speed) / 2
+        var across = 0.0
+        if (mean > 5 && fix.course != null && before.course != null) {
+            val turn = (fix.course - before.course + 540) % 360 - 180
+            across = abs(mean * turn) * PI / 180 / seconds / G
+        }
+        if (abs(along) > MAX_G || across > MAX_G) return this
+        // Der kleinere von beiden, damit ein einzelner Ausreißer nicht zählt
+        return with(Maxima(min(fix.speed, before.speed) * 3.6, along, -along, across))
+    }
+
+    fun toJson(): JSONObject = JSONObject().put("speed", speed).put("gas", gas).put("brake", brake).put("side", side)
+
+    companion object {
+        private const val G = 9.81
+        private const val MAX_SIGMA = 0.8 // m/s, ungenauere Werte zählen nicht
+        private const val MAX_G = 2.5 // mehr schafft kein Straßenauto, dann war es ein Messfehler
+
+        fun parse(o: JSONObject) = Maxima(o.getDouble("speed"), o.getDouble("gas"), o.getDouble("brake"), o.getDouble("side"))
+
+        fun of(runs: List<SavedRun>) = Peaks(runs).let { Maxima(it.speed, it.gas, it.brake) }
+    }
+}

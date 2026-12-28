@@ -204,4 +204,8 @@
     <string name="photo_choose">Choose photo</string>
     <string name="photo_failed">The photo could not be saved.</string>
     <string name="color_name">Color %1$s</string>
+    <string name="peak_speed">Max. speed</string>
+    <string name="reset">Reset</string>
+    <string name="reset_question">Reset maximum values?</string>
+    <string name="reset_text">Your runs are kept.</string>
 </resources>

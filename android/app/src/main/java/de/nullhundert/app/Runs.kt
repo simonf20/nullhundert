@@ -264,12 +264,40 @@ object Runs {
     /** Läufe des gewählten Profils. */
     val own: List<SavedRun> get() = SavedRun.ownerOf(car, guest).let { owner -> all.filter { it.owner == owner } }
 
+    private var maxima: Map<String, Maxima> = emptyMap()
+    private var lastFix: Fix? = null
+
+    /** Höchstwerte des gewählten Profils. Solange es keine gibt, gelten die aus seinen Läufen. */
+    val highest: Maxima get() = maxima[SavedRun.ownerOf(car, guest)] ?: Maxima.of(own)
+
+    fun watchMaxima(fix: Fix) {
+        val before = lastFix
+        lastFix = fix
+        if (before != null) saveHighest(highest.with(before, fix))
+    }
+
+    fun resetHighest() = saveHighest(Maxima())
+
+    private fun saveHighest(value: Maxima) {
+        if (value != highest) saveMaxima(maxima + (SavedRun.ownerOf(car, guest) to value))
+    }
+
+    private fun saveMaxima(all: Map<String, Maxima>) {
+        maxima = all
+        val json = JSONObject()
+        for ((owner, value) in all) json.put(owner, value.toJson())
+        prefs.edit().putString("maxima", json.toString()).apply()
+        notifyListeners()
+    }
+
     fun chooseCar(chosen: Car) = saveGarage(cars, chosen)
 
     /** Ein neuer Gast fängt ohne Bestwerte an. */
     fun chooseGuest() {
         if (car == null) return
         guest = System.currentTimeMillis()
+        // Höchstwerte früherer Gäste zeigt keine Seite mehr
+        saveMaxima(maxima.filterKeys { !it.startsWith("guest") })
         saveGarage(cars, null)
     }
 
@@ -282,6 +310,7 @@ object Runs {
         }
 
     fun removeCar(old: Car) = (cars.filter { it.id != old.id }).let { rest ->
+        saveMaxima(maxima - old.id)
         saveGarage(rest, if (car?.id == old.id) rest.firstOrNull() else car)
     }
 
@@ -376,6 +405,8 @@ object Runs {
             val saved = JSONArray(prefs.getString("cars", null) ?: "[]")
             cars = List(saved.length()) { Car.parse(saved.getJSONObject(it)) }
             lastLoad = prefs.getString("load", null)?.let { Load.parse(JSONObject(it)) }
+            val highs = JSONObject(prefs.getString("maxima", null) ?: "{}")
+            maxima = highs.keys().asSequence().associateWith { Maxima.parse(highs.getJSONObject(it)) }
         } catch (e: JSONException) {
             Log.w("Nullhundert", "Garage unlesbar", e)
         }
@@ -403,6 +434,7 @@ object Runs {
         val load = lastLoad.takeIf { now - prefs.getLong("loadTime", 0) < LOAD_FRESH }
         val run = SavedRun(now, result, RunInfo(car, guest, PowerEstimate.roadOf(recording), load))
         writeRaw(run, recording)
+        saveHighest(highest.with(Maxima.of(listOf(run))))
         val list = listOf(run) + all
         list.drop(MAX).forEach { rawFile(it)?.delete() }
         store(list.take(MAX))

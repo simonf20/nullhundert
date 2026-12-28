@@ -2,8 +2,9 @@
 
 ## 1.7
 
-### Android 1.7.0
+### Android 1.7.1
 
+- Seite „Tempo“ mit Höchstwerten je Profil: Tempo, Gas, Bremse und Kurve
 - Garage, Autoliste, Umbauten, Leistungsschätzung, Wetter und Profilbild wie beim iPhone
 - Luftdruck und Höhe werden aufgezeichnet, wenn das Handy ein Barometer hat, und stehen im CSV-Export
 - Android Auto zeigt unter „Läufe“ die des gewählten Autos

@@ -86,6 +86,8 @@ class UiState(
     val own: List<SavedRun>,
     val cars: List<Car>,
     val car: Car?,
+    /** Höchstwerte des Profils */
+    val highest: Maxima,
     val splits: List<Split>,
     val main: Split,
     val voice: Boolean,
@@ -203,12 +205,30 @@ private fun rememberLive(read: () -> Live?): Live? {
     return live
 }
 
-/** Nur das Tempo, so groß wie möglich. */
+/** Tempo so groß wie möglich, darunter die Höchstwerte des Profils. */
 @Composable
-fun SpeedPage(padding: PaddingValues, read: () -> Live?) {
+fun SpeedPage(state: UiState, padding: PaddingValues, onReset: () -> Unit, read: () -> Live?) = Column(Modifier.fillMaxSize().padding(padding)) {
+    SpeedNow(Modifier.weight(1f), read)
+    InfoCard(Modifier.padding(16.dp)) {
+        fun g(value: Double) = if (value > 0) "${Garage.decimal(value, 2)} g" else "–"
+        val (speed, gas, brake, side) = state.highest
+        Row {
+            Value(stringResource(R.string.peak_speed), if (speed > 0) "${Units.shown(speed)} ${Units.name}" else "–", Modifier.weight(1f))
+            Value(stringResource(R.string.peak_gas), g(gas), Modifier.weight(1f))
+        }
+        Row(Modifier.padding(top = 12.dp)) {
+            Value(stringResource(R.string.peak_brake), g(brake), Modifier.weight(1f))
+            Value(stringResource(R.string.peak_side), g(side), Modifier.weight(1f))
+        }
+        TextButton(onReset, Modifier.offset(x = (-12).dp)) { Text(stringResource(R.string.reset)) }
+    }
+}
+
+@Composable
+private fun SpeedNow(modifier: Modifier, read: () -> Live?) {
     val live = rememberLive(read)?.takeIf { it.gps }
     val waiting = stringResource(R.string.phase_no_gps)
-    BoxWithConstraints(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+    BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         val size = with(LocalDensity.current) { (maxWidth * 0.48f).toSp() }
         Column(Modifier.semantics(mergeDescendants = true) {}, horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
@@ -335,10 +355,8 @@ fun RunsPage(state: UiState, padding: PaddingValues, onOpen: (SavedRun) -> Unit)
     var everything by rememberSaveable { mutableStateOf(false) }
     val runs = if (everything) state.runs else state.own
     val best = state.splits.mapNotNull { split -> Runs.bestRun(split, runs)?.let { split to it.text(split) } }
-    if (state.own.size < state.runs.size) {
-        Choice(listOf(false, true), everything, { everything = it }) {
-            stringResource(if (it) R.string.all_runs else if (state.car != null) R.string.this_car else R.string.guest)
-        }
+    Choice(listOf(false, true), everything, { everything = it }) {
+        stringResource(if (it) R.string.all_runs else if (state.car != null) R.string.this_car else R.string.guest)
     }
     if (runs.isEmpty()) InfoCard { Soft(stringResource(R.string.runs_empty)) }
     if (best.isNotEmpty()) InfoCard {
@@ -506,7 +524,7 @@ fun <T> Choice(items: List<T>, chosen: T, onChoose: (T) -> Unit, label: @Composa
                     items.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                     else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                 },
-                colors = ToggleButtonDefaults.toggleButtonColors(containerColor = MaterialTheme.colorScheme.surfaceBright),
+                colors = ToggleButtonDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceBright),
                 contentPadding = PaddingValues(0.dp)
             ) { Text(label(item), maxLines = 1) }
         }

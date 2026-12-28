@@ -75,6 +75,7 @@ class MeasureService : MediaBrowserService() {
 
     private fun onFix(fix: Fix) {
         live.onFix(fix)
+        Runs.watchMaxima(fix)
         if (fix.speed > 2) autoStop.active(SystemClock.elapsedRealtime())
         measurer.onFix(fix)
         Runs.publish(measurer.phase, (fix.speed * 3.6).roundToInt())
