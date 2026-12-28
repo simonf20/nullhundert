@@ -120,12 +120,12 @@ try:
     for k in range(9):
         n=[x for x in nodes() if x[0].startswith('Zeiten in 10er')]
         if n and n[0][2][1]<900: break
-        S('input swipe 200 1500 200 1000 500'); time.sleep(.8)
+        S('input swipe 200 1950 200 1400 500'); time.sleep(.8)
     pic('16')
     if n: y=n[0][2][1]+350; S(f'input swipe 900 {y} 150 {y} 250'); time.sleep(1); pic('17')
     for k in range(9):
         if [x for x in nodes() if x[0]=='Wertung' and x[2][1]<1000]: break
-        S('input swipe 200 1500 200 1000 500'); time.sleep(.8)
+        S('input swipe 200 1950 200 1400 500'); time.sleep(.8)
     pic('18'); tap('Zur\u00fcck',desc=True,scroll=0)
     zahnrad(); [S('input swipe 540 1900 540 300 200') for _ in range(5)]; time.sleep(1); pic('19'); tap('Neu in dieser',scroll=1); pic('20'); back(); back()
     names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
