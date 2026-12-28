@@ -419,7 +419,7 @@ class MeasureService : MediaBrowserService() {
 
     private fun showInCar() {
         val run = shownRun
-        val snapshot = if (run == null && Runs.carLive && started && !paused) live.current().takeIf { it.gps } else null
+        val snapshot = if (run == null && Runs.carLive && started && !paused) live.current().takeIf { it.gps && Runs.phase != Phase.OFF } else null
         val phase = Runs.shownPhase
         val look = when {
             run != null -> if (run.isBest && run.gap() != null) CardState.BEST else CardState.DONE
