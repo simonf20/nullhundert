@@ -34,7 +34,7 @@ function scaleOf(values, [low, high]) {
   const from = Math.floor(min / step + 1e-9) * step;
   const marks = [];
   for (let v = from; v < max + step * 0.999; v += step) marks.push(Math.round(v / step) * step);
-  return { min: from, max: marks[marks.length - 1], marks, digits: step < 0.1 ? 2 : step < 1 || step % 1 ? 1 : 0 };
+  return { min: from, max: marks[marks.length - 1], marks, digits: [0, 1].find((d) => Math.abs(step * 10 ** d - Math.round(step * 10 ** d)) < 1e-6) ?? 2 };
 }
 
 const sign = (v, digits) => decimal(Math.abs(v) < 0.5 * 10 ** -digits ? 0 : v, digits).replace('-', '−');

@@ -104,7 +104,7 @@ private class Scale(values: List<Double>, low: Double, high: Double) {
         min = floor(least / step + 1e-9) * step
         marks = generateSequence(min) { it + step }.takeWhile { it < most + step * 0.999 }.map { Math.round(it / step) * step }.toList()
         max = marks.last()
-        digits = if (step < 0.1) 2 else if (step % 1 != 0.0) 1 else 0
+        digits = (0..1).find { abs(step * 10.0.pow(it) - Math.round(step * 10.0.pow(it))) < 1e-6 } ?: 2
     }
 }
 
