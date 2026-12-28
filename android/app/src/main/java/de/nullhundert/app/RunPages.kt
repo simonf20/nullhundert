@@ -383,6 +383,7 @@ private fun Quality(run: SavedRun) {
         stringResource(R.string.verdict) to stringResource(if (run.valid) R.string.valid_run else R.string.invalid_run),
         (run.info.gps?.label ?: "GPS") to "±${road.accuracy?.let { if (run.info.gps != null) Garage.decimal(it, 1) else "${it.roundToInt()}" }} m",
         stringResource(R.string.slope) to (slope ?: stringResource(R.string.slope_unknown)),
+        Tools.level(run)?.let { "${stringResource(R.string.level_time)}\n${stringResource(R.string.level_note)}" to "${SavedRun.seconds(it.seconds)} s ±${SavedRun.seconds(it.sigma)}" },
         stringResource(R.string.way_for, run.headline.label) to "${meters.roundToInt()} m",
         road.altitude?.let { stringResource(R.string.altitude) to "${it.roundToInt()} m" },
         Track.densityAltitude(run.info)?.let { stringResource(R.string.density_altitude) to "${(it / 10).roundToInt() * 10} m" }
@@ -404,11 +405,11 @@ private fun weatherText(weather: Weather): String {
 }
 
 /** Auf 5 gerundet, genauer ist die Schätzung nicht. */
-private fun roundPs(kw: Double) = (Garage.toPs(kw) / 5).roundToInt() * 5
+internal fun roundPs(kw: Double) = (Garage.toPs(kw) / 5).roundToInt() * 5
 
 /** Geschätzte Motorleistung mit Bereich, oder der Grund, warum es keine gibt. */
 @Composable
-private fun PowerCard(power: Power, onLoad: () -> Unit) = InfoCard {
+internal fun PowerCard(power: Power, onLoad: () -> Unit) = InfoCard {
     Text(stringResource(R.string.power_estimated), style = MaterialTheme.typography.titleMedium)
     if (power.missing != null) {
         Soft(stringResource(power.missing))

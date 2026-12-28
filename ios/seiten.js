@@ -13,6 +13,9 @@ import { GPS_KINDS } from './geraete';
 import { DeviceSettings } from './geraeteseiten';
 import { Charts, RunCharts } from './diagramm';
 import { EngineView } from './motorseite';
+import { VERSION } from './neues';
+import { levelTime } from './werkzeuge';
+import { ToolList } from './werkzeugseite';
 import { UNITS, fromUnit, shown, toUnit, unitName } from './einheit';
 import {
   bestRun, bestValues, byDay, clock, comparison, counted, date, gap, headline, headlineSpan, headlineUnit, headlineValue, inRuns, isBest, isBestAnywhere, maximaOf, problem, quarterOf, reach, sec, steps, timingFor, timings, usesRollout, wayOf, withRollout,
@@ -72,7 +75,7 @@ const placeName = (name) => (name === name.toUpperCase() ? name.toLowerCase().re
 const roundPs = (kw) => Math.round(toPs(kw) / 5) * 5;
 
 /** Geschätzte Motorleistung eines Laufs mit Bereich, oder der Grund, warum es keine gibt. */
-function PowerCard({ run, runs, cfg, onLoad }) {
+export function PowerCard({ run, runs, cfg, onLoad }) {
   const { C, s } = useTheme();
   const result = estimate(run, runs, cfg);
   if (!result) return null;
@@ -108,6 +111,7 @@ function Quality({ run, cfg }) {
   const { way } = channels(run, from);
   const meters = way[Math.min(way.length - 1, Math.round(to))];
   const thin = densityAltitude(run);
+  const level = levelTime(run, cfg);
   const row = (label, value, color) => (
     <View style={[s.row, color ? null : s.divider]}>
       <Text style={[s.text, { flex: 1 }]}>{label}</Text>
@@ -119,6 +123,15 @@ function Quality({ run, cfg }) {
       {row(text('Wertung'), reason ? text('Ungültig') : text('Gültig'), reason ? C.bad : C.good)}
       {row(GPS_KINDS[run.gps]?.label ?? 'GPS', `±${run.gps ? decimal(accuracy, 1) : Math.round(accuracy)} m`)}
       {row(text('Steigung'), grade === null ? text('unbekannt') : `${grade < 0 ? '−' : '+'}${decimal(Math.abs(grade) * 100, 1)} % ±${decimal(gradeSigma * 100, 1)}`)}
+      {level && (
+        <View style={[s.row, s.divider, { minHeight: 60, paddingVertical: 8 }]}>
+          <View style={{ flex: 1 }}>
+            <Text style={s.text}>{text('Korrigierte Zeit')}</Text>
+            <Text style={[s.soft, { fontSize: 14 }]}>{text('(auf 0 % Steigung umgerechnet)')}</Text>
+          </View>
+          <Text style={[s.text, tabular]}>{sec(level.seconds)} s ±{sec(level.sigma)}</Text>
+        </View>
+      )}
       {row(text('Strecke für {x}', { x: headline(run, cfg).label }), `${Math.round(meters)} m`)}
       {altitude !== null && row(text('Höhe über dem Meer'), `${Math.round(altitude)} m`)}
       {thin !== null && row(text('Dichtehöhe'), `${Math.round(thin / 10) * 10} m`)}
@@ -290,7 +303,14 @@ export function SpeedPage({ live: source, max, demo, cfg, onReset }) {
 }
 
 /** Motoranalyse nach dem Lauf. */
-export const EnginePage = (props) => <Page tab><EngineView {...props} /></Page>;
+export function EnginePage({ tools, onTools, onTool, ...props }) {
+  return (
+    <Page tab>
+      <Chips value={tools} onChange={onTools} choices={[[false, text('Lauf')], [true, text('Werkzeuge')]]} />
+      {tools ? <ToolList onOpen={onTool} /> : <EngineView {...props} />}
+    </Page>
+  );
+}
 
 /** Abstand bis über die Reiterleiste. */
 function Bottom({ children }) {
@@ -573,7 +593,7 @@ export function NewSplit({ draft, onChange }) {
 
 const SENSE = [['low', 'Niedrig'], ['normal', 'Normal'], ['high', 'Hoch']];
 
-export function SettingsPage({ cfg, onChange, off, onDemo, onNew, onConfig, garage, devices }) {
+export function SettingsPage({ cfg, onChange, off, onDemo, onNew, onConfig, onGuide, garage, devices }) {
   const { C, s } = useTheme();
   const { splits, main } = cfg;
 
@@ -649,7 +669,14 @@ export function SettingsPage({ cfg, onChange, off, onDemo, onNew, onConfig, gara
         value={cfg.language} onChange={(language) => onChange({ language })}
         choices={LANGUAGES.map(([key, name]) => [key, key === 'auto' ? text(name) : name])} />
 
-      {off && <View style={[s.list, { marginTop: 10 }]}><LinkRow first label={text('Demo im Stand abspielen')} onPress={onDemo} /></View>}
+      <View style={[s.list, { marginTop: 10 }]}>
+        {off && <LinkRow first label={text('Demo im Stand abspielen')} onPress={onDemo} />}
+        <LinkRow first={!off} label={text('Kurzanleitung')} onPress={onGuide} />
+        <Pressable accessibilityRole="button" onPress={() => onConfig('news')} style={[s.row, s.divider, { minHeight: 56 }]}>
+          <Text style={[s.link, { flex: 1 }]}>{text('Neu in dieser Version')}</Text>
+          <Text style={[s.soft, tabular]}>{VERSION}</Text>
+        </Pressable>
+      </View>
       <Text style={[s.soft, styles.hint]}>{text('Nur dort testen, wo es erlaubt und die Strecke frei ist.')}</Text>
       <Text style={[s.soft, styles.hint]}>{text('Wetter vom DWD. Dafür geht der auf 10 km gerundete Ort an Bright Sky.')}</Text>
     </Page>

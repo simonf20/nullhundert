@@ -113,6 +113,13 @@ object Radio {
         Runs.devicesChanged()
     }
 
+    /** Fehler im Auto, null ohne verbundenes Auto. */
+    suspend fun readCodes(): Codes? = elm()?.readAll()
+
+    suspend fun clearCodes(): ClearAnswer = elm()?.clear() ?: ClearAnswer(ClearState.SILENT)
+
+    private fun elm() = links[Runs.obd?.address]?.elm
+
     // --- Suche ---
 
     private var scanned: Any? = null
@@ -165,7 +172,8 @@ object Radio {
         private val jobs = ArrayDeque<(BluetoothGatt) -> Boolean>()
         private var busy = false
 
-        private var elm: Elm? = null
+        var elm: Elm? = null
+            private set
         private var poll: Job? = null
         private var answers: UUID? = null
         private var stream = openStream()

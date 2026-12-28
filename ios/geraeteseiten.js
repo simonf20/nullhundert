@@ -7,7 +7,7 @@ import { t } from './sprache';
 import { sortOut } from './verbindung';
 
 /** Was ein verbundenes Gerät gerade macht. status = null heißt: Die App verbindet es erst, wenn sie es braucht. */
-function stateText(slot, status) {
+export function stateText(slot, status) {
   switch (status?.state) {
     case 'off': return t('Bluetooth ist aus');
     case 'denied': return t('Bluetooth ist in den iPhone-Einstellungen nicht erlaubt');

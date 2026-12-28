@@ -1,5 +1,23 @@
 # Änderungen
 
+## 1.13
+
+### Android 1.13.1
+
+- Bereich „Werkzeuge“ unter „Analyse“: korrigierte Zeit berechnen, Motorleistung aus einem Lauf oder einer Zeit, Fehlerspeicher
+- Fehlerspeicher mit OBD-Adapter auslesen und auf Wunsch löschen, nur bei stehendem Motor
+- Laufdetails: „Korrigierte Zeit (auf 0 % Steigung umgerechnet)“, sobald die Steigung bekannt ist
+- Android Auto: Vor und Zurück wechseln das Ziel
+- Kurzanleitung beim ersten Öffnen, später in den Einstellungen. Dort stehen auch Version und Neuerungen
+
+### iPhone 1.13.1
+
+- Bereich „Werkzeuge“ unter „Analyse“: korrigierte Zeit berechnen, Motorleistung aus einem Lauf oder einer Zeit, Fehlerspeicher
+- Fehlerspeicher mit OBD-Adapter auslesen und auf Wunsch löschen, nur bei stehendem Motor
+- Laufdetails: „Korrigierte Zeit (auf 0 % Steigung umgerechnet)“, sobald die Steigung bekannt ist
+- Widget für CarPlay und Home-Bildschirm: zweiter Knopf wechselt das Ziel
+- Kurzanleitung beim ersten Öffnen, später in den Einstellungen. Dort stehen auch Version und Neuerungen
+
 ## 1.12
 
 ### Android 1.12.0

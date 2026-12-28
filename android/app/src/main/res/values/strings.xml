@@ -462,4 +462,107 @@
     <string name="g_circle">G circle</string>
     <string name="mark_set">Difference from here</string>
     <string name="mark_remove">Remove mark</string>
+    <string name="level_time">Corrected time</string>
+    <string name="level_note" formatted="false">(converted to 0 % gradient)</string>
+    <string name="level_detail" formatted="false">Convert to 0 % gradient</string>
+    <string name="level_title" formatted="false">Corrected time (converted to 0 % gradient)</string>
+    <string name="level_input">Measured time</string>
+    <string name="slope_down">Downhill gradient</string>
+    <string name="level_wrong">Time and gradient do not fit together.</string>
+    <string name="level_same">No difference from the measured time</string>
+    <string name="level_faster">%1$s s faster than measured</string>
+    <string name="level_slower">%1$s s slower than measured</string>
+    <string name="level_hint">Uses a typical acceleration curve. For your own runs, the corrected time is in the run details, where the app uses the measured curve.</string>
+    <string name="tools">Tools</string>
+    <string name="tool_power">Engine power</string>
+    <string name="tool_power_detail">Calculate from a run or a time</string>
+    <string name="tool_codes_detail">Read and clear with an OBD adapter</string>
+    <string name="no_rising">Add an acceleration range in the settings.</string>
+    <string name="one_range">Range</string>
+    <string name="from_run">From a run</string>
+    <string name="from_time">From a time</string>
+    <string name="from_run_empty">After your first run, you can choose it here.</string>
+    <string name="weight_driver">Weight with driver</string>
+    <string name="from_time_wrong">No car with this weight fits this time.</string>
+    <string name="from_time_grip">From a standstill, grip matters too. 100–200 gives a much better result.</string>
+    <string name="from_time_hint">In EU registration papers, the weight is in field G and already includes the driver. The calculation assumes a level road.</string>
+    <string name="codes_intro">With an OBD adapter, the app reads the faults your car has stored and can clear them.</string>
+    <string name="codes_example">See an example</string>
+    <string name="codes_example_end">Close example</string>
+    <string name="codes_sample">Example</string>
+    <string name="codes_busy">One moment …</string>
+    <string name="codes_unread">Not read yet</string>
+    <string name="codes_one">1 fault</string>
+    <string name="codes_count">%1$d faults</string>
+    <string name="codes_read_at">Read: %1$s</string>
+    <string name="codes_stored">Stored</string>
+    <string name="codes_pending">Not confirmed yet</string>
+    <string name="codes_permanent">Permanent</string>
+    <string name="codes_read">Read again</string>
+    <string name="codes_clear">Clear fault codes</string>
+    <string name="codes_clear_yes">Clear</string>
+    <string name="codes_measuring">Stop measuring first, then you can read and clear.</string>
+    <string name="codes_cleared">Last cleared: %1$s, %2$s</string>
+    <string name="codes_permanent_hint">Only the car itself clears permanent faults once it no longer detects them.</string>
+    <string name="codes_hint">This is the standardized memory for engine and emissions. Airbag, ABS and comfort systems have their own, which need a workshop tool.</string>
+    <string name="codes_clear_question">Clear fault codes?</string>
+    <string name="codes_clear_text">Engine off, ignition on. This also deletes data that helps a garage find the cause, and the car has to repeat its emissions self-tests. Better not right before an inspection. It does not fix the cause.</string>
+    <string name="codes_failed">That did not work</string>
+    <string name="codes_silent">The car did not answer. Switch on the ignition and try again.</string>
+    <string name="codes_running">Switch off the engine and leave the ignition on.</string>
+    <string name="codes_refused">The control unit refused to clear the codes.</string>
+    <string name="ok">OK</string>
+    <string name="news">New in this version</string>
+    <string name="version">Version %1$s</string>
+    <string name="guide">Quick guide</string>
+    <string name="guide_mount">Mount your phone firmly</string>
+    <string name="guide_mount_text">In a mount, or so that it cannot slide. The sensor picks up every movement.</string>
+    <string name="guide_start_text">Then stand still briefly until “Ready” appears.</string>
+    <string name="guide_drive">Drive off</string>
+    <string name="guide_drive_text">The time starts and stops by itself. Only where it is allowed and the road is clear.</string>
+    <string name="guide_more">More with accessories</string>
+    <string name="guide_more_text">External GPS from RaceBox or dragy makes the times more accurate. An OBD adapter with Bluetooth LE shows torque, boost and fault codes. Both are optional and connect in the settings under “Devices”.</string>
+    <string name="guide_page">Page %1$d of %2$d</string>
+    <string name="guide_go">Let’s go</string>
+    <string name="car_goal">Goal</string>
+    <string name="area_drive">Drivetrain</string>
+    <string name="area_chassis">Chassis</string>
+    <string name="area_body">Body</string>
+    <string name="area_network">Data network</string>
+    <string name="code_valve">Valve timing incorrect</string>
+    <string name="code_maf">Mass air flow sensor</string>
+    <string name="code_intake">Intake air sensor</string>
+    <string name="code_coolant">Coolant sensor</string>
+    <string name="code_heater_front">Oxygen sensor heater before cat</string>
+    <string name="code_heater_rear">Oxygen sensor heater after cat</string>
+    <string name="code_boost">Boost pressure sensor</string>
+    <string name="code_crank">Crankshaft sensor</string>
+    <string name="code_cam">Camshaft sensor</string>
+    <string name="code_egr">Exhaust gas recirculation too low</string>
+    <string name="code_leak_small">Small leak in the fuel vapor system</string>
+    <string name="code_leak_large">Large leak in the fuel vapor system</string>
+    <string name="code_speed">Vehicle speed sensor</string>
+    <string name="code_idle">Idle speed too high</string>
+    <string name="code_volt">System voltage low</string>
+    <string name="code_gearbox">Transmission control</string>
+    <string name="code_lambda">Oxygen sensor before cat</string>
+    <string-array name="news_1_13">
+        <item>Tools under “Analysis”: corrected time, engine power, and reading and clearing fault codes</item>
+        <item>Run details show the corrected time, converted to 0 % gradient</item>
+        <item>Change the goal in Android Auto with next and previous</item>
+        <item>Quick guide and news in the settings</item>
+    </string-array>
+    <string-array name="news_1_12">
+        <item>“Analysis” page: power curve, shift points, boost, condition and comparison with an OBD adapter</item>
+        <item>Android Auto shows the speed right after starting, with colors for ready, run and best</item>
+        <item>Difference mark and free selection in the chart, coordinates of start and end</item>
+        <item>Adjustable launch sensitivity</item>
+    </string-array>
+    <string-array name="news_1_11">
+        <item>App for Wear OS to start, stop and read the result</item>
+        <item>Choose values, tiles and the measuring display</item>
+        <item>Design: automatic, light or dark</item>
+    </string-array>
+    <string name="way_up">Uphill</string>
+    <string name="way_down">Downhill</string>
 </resources>

@@ -413,6 +413,7 @@ class SettingsActions(
     /** Öffnet "values", "tiles" oder "signal". */
     val configure: (String) -> Unit,
     val demo: () -> Unit,
+    val version: String,
     val editCar: (Car) -> Unit,
     val addCar: () -> Unit,
     val carStart: () -> Unit,
@@ -518,6 +519,8 @@ fun SettingsPage(state: UiState, padding: PaddingValues, actions: SettingsAction
         )
     }
     if (state.phase == Phase.OFF) LinkItem(stringResource(R.string.demo_play), actions.demo)
+    LinkItem(stringResource(R.string.guide)) { actions.configure("guide") }
+    LinkItem("${stringResource(R.string.news)} (${actions.version})") { actions.configure("news") }
     Soft(stringResource(R.string.safety), Modifier.padding(horizontal = 4.dp))
     Soft(stringResource(R.string.weather_hint), Modifier.padding(horizontal = 4.dp))
     Soft(stringResource(R.string.map_hint), Modifier.padding(horizontal = 4.dp))
