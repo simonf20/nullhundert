@@ -1,6 +1,6 @@
 {
   "name": "nullhundert",
-  "version": "1.7.0",
+  "version": "1.7.1",
   "main": "index.js",
   "dependencies": {
     "@expo/ui": "~58.2.1",

@@ -10,6 +10,13 @@
 - Höchsttempo, stärkste Beschleunigung und Bremsung bei den Bestwerten
 - Weniger Hinweistexte in den Einstellungen
 
+### iPhone 1.7.1
+
+- Seite „Tempo“ mit Höchstwerten je Profil: Tempo, Gas, Bremse und Kurve
+- Profilbild auf allen Seiten außer den Einstellungen, und kleiner
+- „Alle Läufe“ lässt sich auf der Seite „Läufe“ immer wählen
+- Schalter in den Einstellungen stehen wieder mittig
+
 ### iPhone 1.7.0
 
 - Garage in den Einstellungen: mehrere Autos, Auswahl nach Marke, Modell, Baujahr und Motor oder selbst eingetragen

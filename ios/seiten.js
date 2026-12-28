@@ -4,7 +4,7 @@ import {
   Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View,
 } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Avatar, Chips, Curve, GlassButton, Icon, LinkRow, LiveView, RunningCard, StateCard, SwipeRow, tabular, useTheme } from './anzeige';
+import { Avatar, Chips, Curve, GlassButton, Icon, LinkRow, LiveView, RunningCard, StateCard, SpeedView, SwipeRow, tabular, useTheme } from './anzeige';
 import { activeCar, carName, carOf, current, runsOf, specText, toPs } from './garage';
 import { Garage } from './garageseiten';
 import { UNITS, fromUnit, shown, toUnit, unitName } from './einheit';
@@ -152,18 +152,43 @@ export function MeasurePage({ texts, off, running, tracker, runs: all, cfg, onOp
   );
 }
 
+/** Tempo so groß wie möglich, darunter die Höchstwerte des Profils. */
+export function SpeedPage({ tracker, max, onReset }) {
+  const { C, s } = useTheme();
+  const value = (label, shownValue) => (
+    <View style={{ width: '50%' }}>
+      <Text style={s.soft}>{text(label)}</Text>
+      <Text style={{ color: C.ink, fontSize: 24, fontWeight: '600', ...tabular }}>{shownValue}</Text>
+    </View>
+  );
+  const g = (v) => (v ? `${decimal(v, 2)} g` : '–');
+  return (
+    <SafeAreaProvider style={{ flex: 1 }}>
+      <SpeedView tracker={tracker} />
+      <Footer>
+        <View style={[s.card, { paddingBottom: 6 }]}>
+          <View style={styles.bests}>
+            {value('Max. Tempo', max.speed ? `${shown(max.speed)} ${unitName()}` : '–')}
+            {value('Max. Gas', g(max.gas))}
+            {value('Max. Bremse', g(max.brake))}
+            {value('Max. Kurve', g(max.side))}
+          </View>
+          <Pressable accessibilityRole="button" onPress={onReset} style={styles.reset}><Text style={s.link}>{text('Zurücksetzen')}</Text></Pressable>
+        </View>
+      </Footer>
+    </SafeAreaProvider>
+  );
+}
+
 export function RunsPage({ runs: all, cfg, onOpen, onDelete }) {
   const { C, s } = useTheme();
   const [everything, setEverything] = useState(false);
-  const own = runsOf(all, cfg);
-  const runs = everything ? all : own;
+  const runs = everything ? all : runsOf(all, cfg);
   const best = bestValues(runs, cfg);
   const top = peaks(runs);
   return (
     <Page>
-      {own.length < all.length && (
-        <Chips value={everything} onChange={setEverything} choices={[[false, text(activeCar(cfg) ? 'Dieses Auto' : 'Gast')], [true, text('Alle Läufe')]]} />
-      )}
+      <Chips value={everything} onChange={setEverything} choices={[[false, text(activeCar(cfg) ? 'Dieses Auto' : 'Gast')], [true, text('Alle Läufe')]]} />
       {best.length > 0 && (
         <View style={[s.card, { gap: 10 }]}>
           <Text accessibilityRole="header" style={s.strong}>{text('Bestwerte')}</Text>
@@ -270,7 +295,9 @@ function SwitchRow({ label, value, onChange, first }) {
   return (
     <View style={[s.row, { minHeight: 56 }, !first && s.divider]}>
       <Text style={[s.text, { flex: 1 }]}>{label}</Text>
-      <Switch accessibilityLabel={label} value={value} onValueChange={onChange} trackColor={{ true: C.button, false: C.off }} />
+      <Switch
+        accessibilityLabel={label} value={value} onValueChange={onChange} style={styles.switch}
+        trackColor={{ true: C.button, false: C.off }} />
     </View>
   );
 }
@@ -394,6 +421,8 @@ const styles = StyleSheet.create({
   tile: { flexGrow: 1, flexBasis: '45%', borderRadius: 20, paddingHorizontal: 16, paddingVertical: 14 },
   bests: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 12 },
   hint: { paddingHorizontal: 4, fontSize: 14 },
+  switch: { alignSelf: 'center' }, // React Native setzt sonst flex-start
+  reset: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
   input: { width: 90, minHeight: 48, fontSize: 20, textAlign: 'right', ...tabular },
   footer: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 190, justifyContent: 'flex-end' },
 });

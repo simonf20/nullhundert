@@ -76,8 +76,8 @@ export function PageTitle({ title, profile, onPress }) {
   return (
     <View style={styles.head}>
       {profile && (
-        <Pressable accessibilityRole="button" accessibilityLabel={`${profile.hint} ${profile.name}`} onPress={onPress} hitSlop={6}>
-          <Avatar car={profile.car} size={40} />
+        <Pressable accessibilityRole="button" accessibilityLabel={`${profile.hint} ${profile.name}`} onPress={onPress} hitSlop={8}>
+          <Avatar car={profile.car} size={30} />
         </Pressable>
       )}
       <Text accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={1.15} style={[styles.title, { color: C.ink }]}>{title}</Text>
@@ -364,10 +364,10 @@ const styles = StyleSheet.create({
   state: { borderRadius: 28, padding: 20, minHeight: 190, overflow: 'hidden' },
   stateCurve: { position: 'absolute', right: -6, bottom: 0 },
   stateNumber: { fontSize: 88, fontWeight: '700', letterSpacing: -3.5, flexShrink: 1, ...tabular },
-  speed: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, paddingBottom: 40 },
+  speed: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
   speedNumber: { fontWeight: '700', letterSpacing: -6, textAlign: 'center', ...tabular },
   title: { fontSize: 28, fontWeight: '700', letterSpacing: -0.4 },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
   avatar: { alignItems: 'center', justifyContent: 'center' },
   chips: { flexDirection: 'row', gap: 6, paddingHorizontal: 14, paddingVertical: 14 },
   chip: { flex: 1, minHeight: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },

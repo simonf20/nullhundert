@@ -7,20 +7,21 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState, StatusBar, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { SpeedView, gText, useTheme } from './anzeige';
+import { gText, useTheme } from './anzeige';
 import { dropPhoto, keepPhoto } from './bilder';
 import { setUnit, shown, unitName } from './einheit';
-import { COLORS, activeCar, carName, readForm, readLoad, runsOf, stamp, toForm, toLoadForm } from './garage';
+import { COLORS, activeCar, carName, ownerOf, readForm, readLoad, runsOf, stamp, toForm, toLoadForm } from './garage';
 import { CarForm, CarPicker, LoadForm, pickerTitle, startPicker } from './garageseiten';
 import { removeRaw, saveRaw, shareRun } from './export';
 import {
-  bestRun, comparison, date, headline, headlineText, headlineUnit, headlineValue, parseSplit, sortSplits, spoken, summary, thin,
+  bestRun, comparison, date, headline, headlineText, headlineUnit, headlineValue, parseSplit, peaks, sortSplits, spoken, summary, thin,
 } from './laeufe';
+import { NO_MAX, merge, raise } from './hoechstwerte';
 import { roadOf } from './leistung';
 import { LiveTracker } from './live';
 import { DEFAULT_SPLITS, Measurer, makeSplit } from './messung';
 import { Rahmen } from './rahmen';
-import { MeasurePage, NewSplit, RunDetails, RunsPage, SettingsPage, readSplit } from './seiten';
+import { MeasurePage, NewSplit, RunDetails, RunsPage, SettingsPage, SpeedPage, readSplit } from './seiten';
 import { announce, cleanUp, startSensors } from './sensoren';
 import { setLanguage, t } from './sprache';
 import { loadWeather } from './wetter';
@@ -95,6 +96,7 @@ function Main() {
     guest: null, // seit wann der aktuelle Gast fährt
     lastLoad: null, // { load, time }
     weather: true,
+    maxima: {}, // Höchstwerte je Profil
   });
   const locales = useLocales();
   // Vor allen Texten dieses Durchlaufs
@@ -136,10 +138,28 @@ function Main() {
       now.current.runs = all.slice(0, MAX_RUNS);
       setRuns(now.current.runs);
       setResult(run);
+      if (!run.demo) saveMax((max) => merge(max, peaks([run])));
       if (!run.demo) saveRaw(run, recording).catch((e) => console.warn('Rohdaten nicht gespeichert', e));
       if (now.current.settings.voice) announce(spoken(run, now.current.runs, now.current.settings));
     }
   ), []);
+
+  /** Höchstwerte des gewählten Profils. Solange es keine gibt, gelten die aus seinen Läufen. */
+  const maxOf = (cfg, all) => cfg.maxima[ownerOf({ car: activeCar(cfg), guest: cfg.guest })] ?? { ...NO_MAX, ...peaks(runsOf(all, cfg)) };
+  const saveMax = (update) => {
+    const old = maxOf(now.current.settings, now.current.runs);
+    const next = update(old);
+    if (next === old) return;
+    const put = (s) => ({ ...s, maxima: { ...s.maxima, [ownerOf({ car: activeCar(s), guest: s.guest })]: next } });
+    now.current.settings = put(now.current.settings); // für den nächsten Wert noch vor dem Neuzeichnen
+    setSettings(put);
+  };
+  const lastFix = useRef(null);
+  const watchMax = (fix) => {
+    const before = lastFix.current;
+    lastFix.current = fix;
+    if (!demo.current) saveMax((max) => raise(max, before, fix));
+  };
 
   const target = useMemo(() => {
     let count = 0;
@@ -154,6 +174,7 @@ function Main() {
       onAir: (air) => measurer.onAir(air),
       onFix(fix) {
         tracker.onFix(fix);
+        watchMax(fix);
         if (fix.speed > 2) lastUse.current = Date.now();
         measurer.onFix(fix);
         if (measurer.phase === 'RUNNING') course.current.push(fix.speed * 3.6);
@@ -193,6 +214,7 @@ function Main() {
           guest: saved.guest ?? s.guest,
           lastLoad: saved.lastLoad ?? s.lastLoad,
           weather: saved.weather ?? s.weather,
+          maxima: saved.maxima ?? s.maxima,
         }));
       } catch {
         // Unlesbare Daten: mit Grundeinstellungen weitermachen
@@ -335,7 +357,10 @@ function Main() {
     tracker.reset();
     mayLocate().then((ok) => {
       if (!ok || closed) return;
-      const viewer = { isRunning: () => false, onImu: (s) => tracker.onImu(s), onFix: (fix) => tracker.onFix(fix) };
+      const viewer = { isRunning: () => false, onImu: (s) => tracker.onImu(s), onFix(fix) {
+        tracker.onFix(fix);
+        watchMax(fix);
+      } };
       end = startSensors(viewer, () =>
         Alert.alert(t('GPS nicht verfügbar'), t('Prüfe, ob die Ortungsdienste eingeschaltet sind, und starte neu.')), false);
       activateKeepAwakeAsync('tempo').catch(() => {});
@@ -405,7 +430,8 @@ function Main() {
           if (car.photo) dropPhoto(car.photo);
           setSettings((s) => {
             const cars = s.cars.filter((c) => c.id !== car.id);
-            return { ...s, cars, car: s.car === car.id ? cars[0]?.id ?? null : s.car };
+            const { [car.id]: _, ...maxima } = s.maxima;
+            return { ...s, cars, maxima, car: s.car === car.id ? cars[0]?.id ?? null : s.car };
           });
         },
       },
@@ -427,6 +453,16 @@ function Main() {
     setLoadForm(null);
   }
 
+  /** Fängt ohne Bestwerte an. Höchstwerte früherer Gäste zeigt keine Seite mehr. */
+  const newGuest = () => setSettings((s) => ({
+    ...s, car: null, guest: Date.now(), maxima: Object.fromEntries(Object.entries(s.maxima).filter(([key]) => !key.startsWith('guest'))),
+  }));
+
+  const resetMax = () => Alert.alert(t('Höchstwerte zurücksetzen?'), t('Deine Läufe bleiben erhalten.'), [
+    { text: t('Abbrechen'), style: 'cancel' },
+    { text: t('Zurücksetzen'), style: 'destructive', onPress: () => saveMax(() => ({ ...NO_MAX })) },
+  ]);
+
   const open = (run) => setOpened(run.time);
   const chosen = activeCar(settings);
   const profile = {
@@ -436,7 +472,7 @@ function Main() {
     options: [
       ...settings.cars.map((car) => ({ title: carName(car), selected: car.id === chosen?.id, onPress: () => change({ car: car.id }) })),
       // Ein neuer Gast fängt ohne Bestwerte an
-      { title: t('Gast'), selected: !chosen, onPress: () => chosen && change({ car: null, guest: Date.now() }) },
+      { title: t('Gast'), selected: !chosen, onPress: () => chosen && newGuest() },
       { title: t(settings.cars.length ? 'Garage öffnen' : 'Auto hinzufügen'), onPress: () => (settings.cars.length ? jump.current?.('settings') : setPicker(startPicker())) },
     ],
   };
@@ -457,7 +493,7 @@ function Main() {
           onToggle={off ? start : stop} />
       ),
     },
-    { key: 'speed', title: t('Tempo'), content: <SpeedView tracker={tracker} /> },
+    { key: 'speed', title: t('Tempo'), profile, content: <SpeedPage tracker={tracker} max={maxOf(settings, runs)} onReset={resetMax} /> },
     { key: 'runs', title: t('Läufe'), profile, content: <RunsPage runs={runs} cfg={settings} onOpen={open} onDelete={confirmDelete} /> },
     {
       key: 'settings',

@@ -285,7 +285,7 @@ export function CarForm({ form, onChange }) {
         <View style={[s.row, { minHeight: 56 }]}>
           <Text style={[s.text, { flex: 1 }]}>{t('Weicht von der Serie ab')}</Text>
           <Switch
-            accessibilityLabel={t('Weicht von der Serie ab')} value={form.tuned} onValueChange={set('tuned')}
+            accessibilityLabel={t('Weicht von der Serie ab')} value={form.tuned} onValueChange={set('tuned')} style={{ alignSelf: 'center' }}
             trackColor={{ true: C.button, false: C.off }} />
         </View>
         {form.tuned && (
