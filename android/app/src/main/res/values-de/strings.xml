@@ -255,7 +255,8 @@
     <string name="min_max">Min–Max</string>
     <string name="change_range">Bereich %1$s, ändern</string>
     <string name="range_none">Kein Lauf enthält %1$s %2$s.</string>
-    <string name="range_tap">Tippe oben eine Zeit an, dann zeigt das Diagramm diesen Abschnitt.</string>
+    <string name="range_tap">Zeit antippen, um den Abschnitt im Diagramm zu sehen.</string>
+    <string name="at_time">bei</string>
     <string name="signal_grow">Wachsender Rand</string>
     <string name="best_time">Bisherige Bestzeit</string>
     <string name="best_braking">Kürzester Bremsweg</string>

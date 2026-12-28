@@ -355,6 +355,7 @@ fun RunPage(
     val run = opened.about(picked?.let(Split::parse) ?: Runs.rangeFocus)
     val timings = run.timings().toList()
     RunValues(run, state.splits) { picked = it.key }
+    if (timings.size > 1) Soft(stringResource(R.string.range_tap), Modifier.padding(horizontal = 4.dp))
     if (timings.any { (split) -> Runs.usesRollout(split) }) {
         Soft(stringResource(R.string.rollout_used), Modifier.padding(horizontal = 4.dp))
     }
@@ -369,7 +370,6 @@ fun RunPage(
         run.info.weather?.let { Soft(weatherText(it)) }
         RunCharts(run, state.obdValues)
     }
-    if (timings.size > 1) Soft(stringResource(R.string.range_tap), Modifier.padding(horizontal = 4.dp))
     Steps(run)
     if (onEngine != null) LinkItem(stringResource(R.string.motor_open), onEngine)
     if (run.rated) Quality(run)

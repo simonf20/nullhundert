@@ -257,7 +257,8 @@
     <string name="min_max">Min–max</string>
     <string name="change_range">Range %1$s, change</string>
     <string name="range_none">No run contains %1$s %2$s.</string>
-    <string name="range_tap">Tap a time above to show that range in the chart.</string>
+    <string name="range_tap">Tap a time to see that range in the chart.</string>
+    <string name="at_time">at</string>
     <string name="signal_grow">Growing edge</string>
     <string name="best_time">Best time so far</string>
     <string name="best_braking">Shortest braking distance</string>

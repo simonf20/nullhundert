@@ -191,7 +191,7 @@ export function Charts({ data: raw, step, zero = 0, start = 0, ghost, picked = [
     <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ marginTop: 14 }}>
       <View style={styles.moment}>
         <Text accessibilityLabel={`${t('Zeitpunkt')} ${timeText(time, long, 1)} s`} style={{ color: C.ink, fontSize: 20, fontWeight: '700', ...tabular }}>
-          {timeText(time, long, 1)}{!long && <Text style={{ fontSize: 15, fontWeight: '600' }}> s</Text>}
+          <Text style={{ fontSize: 15, fontWeight: '400', color: C.soft }}>{t('bei')} </Text>{timeText(time, long, 1)}{!long && <Text style={{ fontSize: 15, fontWeight: '600' }}> s</Text>}
         </Text>
         <Text numberOfLines={1} style={{ flex: 1, color: C.blue, fontSize: 17, fontWeight: '600', ...tabular }}>
           {mark !== null && (long ? `${marker < mark ? '−' : '+'}${timeText(Math.abs(marker - mark) * step, true, 1)}` : `${change((marker - mark) * step, 1)} s`)}
