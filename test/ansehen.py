@@ -95,15 +95,13 @@ def zeile(t,oben=900):
 def hoch(): [S('input swipe 540 700 540 2000 200') for _ in range(4)]; time.sleep(1)
 def runter(): S('input swipe 540 1900 540 600 500'); time.sleep(1.5)
 try:
-    main('80–120'); demo('Aus der Fahrt',30,[(9,'08_rollen_bereit'),(13.5,'09_rollen'),(14.2,'10_rollen'),(15,'11_rollen')])
-    demo('Aus der Fahrt',14,[(1,'>120,2290')]); [ (time.sleep(.5),pic(f'12_{k}')) for k in range(5)]; time.sleep(12)
-    main('0–100'); demo('Aus dem Stand',8); [ (time.sleep(.4),pic(f'13_{k}')) for k in range(9)]; time.sleep(10)
-    tap('Läufe',last=True); time.sleep(1); zeile('0–100'); time.sleep(6); pic('36_lauf'); runter(); tap('Zeiten in 10er',scroll=2); time.sleep(3); pic('37_lauf'); runter(); pic('38_lauf'); runter(); pic('39_lauf'); hoch(); speichern('lauf','CSV'); speichern('laufgpx','GPX'); back()
-    open('test/x_falsch.csv','w').write('a,b\n1,2\n')
-    for f in ('x_run.gpx','x_falsch.csv','x_run.csv'): sh('push','test/'+f,'/sdcard/Download/'+f); S(f'content call --uri content://media --method scan_volume --arg external_primary')
-    einlesen('x_run.gpx','42_import_gpx'); back(); einlesen('x_falsch.csv','43_falsch'); einlesen('x_run.csv','44_run'); tap('Diesen Lauf',desc=True,scroll=0); pic('45_loeschen'); tap('Löschen',scroll=0); pic('46_geloescht')
-    S('cmd uimode night yes'); time.sleep(3); hoch(); zeile('0–100'); time.sleep(6); pic('51_dunkel'); runter(); time.sleep(3); pic('52_dunkel'); hoch(); back(); zeile('Fahrt',1100); time.sleep(5); runter(); time.sleep(3); pic('53_dunkel'); tap('0–100',scroll=0); time.sleep(3); pic('54_aus_fahrt'); back(); pic('55_zurueck'); tap('Diese Fahrt',desc=True,scroll=0); pic('56_frage'); tap('Löschen',scroll=0); pic('57_weg')
-    S('svc wifi disable; svc data disable'); time.sleep(3); hoch(); zeile('Fahrt',1100); time.sleep(5); runter(); time.sleep(4); pic('58_ohne_netz')
-    print(S('ls -l /sdcard/Download')); sp.run('mkdir -p test/dl; adb pull /sdcard/Download test/dl; cp test/dl/Download/nullhundert* test/out/',shell=True)
+    demo('Aus dem Stand',27); main('80–120'); demo('Aus der Fahrt',30); demo('Vollbremsung',28); main('0–100'); pic('02_ziel')
+    tap('Läufe',last=True); time.sleep(1); pic('03_minmax')
+    def bereich(x):
+        n=[q for q in nodes() if ('–' in q[0]) and q[2][1]<300 and q[2][0]>600][0][2]; S(f'input tap {(n[0]+n[2])//2} {(n[1]+n[3])//2}'); time.sleep(1); pic('menue_'+x.replace('–','_'))
+        m=[q for q in nodes() if q[0].startswith(x) and q[2][0]>500][-1][2]; S(f'input tap {(m[0]+m[2])//2} {(m[1]+m[3])//2}'); time.sleep(1.2)
+    bereich('0–50'); pic('04_0_50'); zeile('0–50'); time.sleep(3); pic('05_lauf'); runter(); 
+    n=[x for x in nodes() if x[0].startswith('0–100 km/h') and x[2][1]>300]; b=n[0][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(1); pic('06_gewaehlt'); hoch(); pic('07_gewaehlt'); back()
+    bereich('0–200'); pic('08_leer'); S(f'am force-stop {A}'); S(f'am start -W -n {A}/.MainActivity'); time.sleep(4); tap('Läufe',last=True); pic('09_neustart'); bereich('Min–Max'); pic('10_minmax'); tap('Einstellungen',last=True); S('input swipe 540 1900 540 1000 300'); time.sleep(1); pic('11_einst')
 except Exception: traceback.print_exc(); pic('99_fehler'); print([x[:2] for x in nodes()][:40])
 print(S('logcat -d -s Nullhundert:* AndroidRuntime:E')[-3000:])
