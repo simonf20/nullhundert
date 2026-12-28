@@ -22,7 +22,7 @@ WD=$(xcrun simctl list devices available | grep -E "Apple Watch" | head -1 | gre
 xcrun simctl list devices available | grep "Apple Watch" | head -3
 xcrun simctl boot $WD; xcrun simctl bootstatus $WD; xcrun simctl install $WD "$W"; xcrun simctl launch $WD de.nullhundert.app.watchkitapp
 for i in 1 2 3 4 5 6 7 8 9; do sleep 4.5; xcrun simctl io $WD screenshot "$HOME/bilder/uhr$i.png"; done) &
-for i in $(seq 1 30); do sleep 5; xcrun simctl io $DEV screenshot "$HOME/bilder/$(printf %02d $i).png"; done
+for i in $(seq 1 36); do sleep 5; xcrun simctl io $DEV screenshot "$HOME/bilder/$(printf %02d $i).png"; done
 xcrun simctl spawn $DEV log show --last 4m --predicate 'process == "Nullhundert"' --style compact | grep -iE "RCTFatal|JavaScript|Unhandled|terminat|ReferenceError|TypeError" | head -60 || true
 cp ~/Library/Logs/DiagnosticReports/Nullhundert* "$HOME/bilder/" 2>/dev/null || true
 echo "SCHRITT fertig"
