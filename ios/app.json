@@ -3,7 +3,7 @@
     "name": "Nullhundert",
     "slug": "nullhundert",
     "owner": "devapp97",
-    "version": "1.10.0",
+    "version": "1.11.0",
     "orientation": "portrait",
     "icon": "./icon.png",
     "userInterfaceStyle": "automatic",
@@ -56,7 +56,20 @@
         {
           "bundleIdentifier": "de.nullhundert.app.expowidgetstarget",
           "groupIdentifier": "group.de.nullhundert.app",
-          "frequentUpdates": true
+          "frequentUpdates": true,
+          "widgets": [
+            {
+              "name": "Steuerung",
+              "displayName": "Messung",
+              "description": "Letzte Zeit sehen, Messung starten und beenden",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall"
+                ],
+                "initialLayout": "./widget.js"
+              }
+            }
+          ]
         }
       ],
       "expo-localization"
