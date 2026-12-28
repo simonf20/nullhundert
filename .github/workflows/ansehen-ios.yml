@@ -10,7 +10,7 @@ concurrency:
 jobs:
   sim:
     name: Simulator
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 75
     continue-on-error: true
     steps:

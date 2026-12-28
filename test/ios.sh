@@ -1,5 +1,6 @@
 set -e
-echo "SCHRITT Xcode"; xcodebuild -version; xcrun simctl list runtimes
+ls -d /Applications/Xcode*.app; export DEVELOPER_DIR=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)/Contents/Developer
+echo "SCHRITT Xcode $DEVELOPER_DIR"; xcodebuild -version; xcrun simctl list runtimes
 cd ios
 echo "SCHRITT npm"; npm ci --no-audit --no-fund
 node ../test/auto.mjs
