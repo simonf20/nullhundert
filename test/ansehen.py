@@ -40,6 +40,7 @@ runs=[run(36e5,3.55),run(40e5,3.7),f"{int(now-42e5)}|110.0|S100_0:2.9:0.05:41.8|
 runs=[re.sub(r'^(\d+)\.0',r'\1',r) for r in runs]
 xml='<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n<map><string name="language">de</string><string name="list">'+escape('\n'.join(runs)).replace('\n','&#10;')+'</string></map>'
 def seed(): S(f'run-as {A} sh -c "mkdir -p shared_prefs && cat > shared_prefs/runs.xml"',xml.encode())
+S(f'am start -W -n {A}/.MainActivity'); time.sleep(6); pic('00_a'); tap('Weiter',scroll=0); pic('00_b'); tap('Weiter',scroll=0); tap('Weiter',scroll=0); pic('00_c'); tap('Los geht',scroll=0); pic('00_d')
 S(f'am start -W -n {A}/.MainActivity'); time.sleep(3); S(f'am force-stop {A}'); seed()
 S(f'am start -W -n {A}/.MainActivity'); time.sleep(5); pic('01_messen_gast')
 sh('push','test/foto.jpg','/sdcard/Pictures/foto.jpg'); S('am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/foto.jpg'); S('content call --uri content://media --method scan_volume --arg external_primary')
@@ -109,14 +110,25 @@ try:
         n=[y for y in nodes() if y[1].startswith(x)]
         if n: b=n[0][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(1.5)
         else: print('FEHLT',x)
-    S('input swipe 540 1900 540 300 200'); zahnrad(); [S('input swipe 540 1900 540 1000 400') for _ in range(3)]; tap('Tempo und G-Kr',scroll=0) if False else None; tap('Zeiten ansagen',scroll=6); time.sleep(1); pic('10'); back()
-    demo('Aus dem Stand',45,shots=[(9,'11')]); pic('12')
-    demo('Kurvige Strecke',26); pic('13')
-    names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); print(len(names)); last=None; k=0
+    tap('Analyse',last=True); tap('Werkzeuge',scroll=0); pic('10')
+    def feld(t,w): tap(t,scroll=2); type_(w); time.sleep(.5)
+    tap('Korrigierte Zeit',scroll=0); feld('Gemessene Zeit','4.5'); feld('Steigung','1.5'); back(); pic('11'); back()
+    tap('Motorleistung',scroll=0); pic('12'); tap('Aus einer Zeit',scroll=0); feld('Gemessene Zeit','3.8'); feld('Gewicht','1640'); back(); tap('Allrad',scroll=2); pic('13'); runter(); pic('13b'); back()
+    tap('Fehlerspeicher',scroll=0); pic('14'); tap('Mit einem Beispiel',scroll=1); pic('15'); tap('Fehlerspeicher l',scroll=1); pic('16'); tap('L\u00f6schen',scroll=0); pic('17'); back()
+    demo('Aus dem Stand',27); 
+    S('cmd media_session dispatch next'); time.sleep(1); S('cmd media_session dispatch next'); time.sleep(5); S('cmd media_session dispatch previous'); time.sleep(2)
+    tap('L\u00e4ufe',last=True); time.sleep(1); hoch()
+    n=[x for x in nodes() if '\u2013' in x[0] and 'km/h' in x[0] and x[2][1]>900]; b=n[0][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(2)
+    for k in range(9):
+        if [x for x in nodes() if x[0]=='Wertung' and x[2][1]<1500]: break
+        S('input swipe 200 1100 200 500 500'); time.sleep(.8)
+    pic('18'); tap('Zur\u00fcck',desc=True,scroll=0)
+    zahnrad(); [S('input swipe 540 1900 540 300 200') for _ in range(5)]; time.sleep(1); pic('19'); tap('Neu in dieser',scroll=1); pic('20'); back(); back()
+    names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
     for x in names:
-        t=S(f'run-as {A} cat files/{x}.txt'); print(x,repr(t))
-        if t!=last and k<60:
-            open(f'test/out/{x}.png','wb').write(sp.run(['adb','exec-out','run-as',A,'cat',f'files/{x}.png'],capture_output=True).stdout); open(f'test/out/{x}.txt','w').write(t); k+=1
+        t=S(f'run-as {A} cat files/{x}.txt')
+        if t!=last and (t.startswith('Ziel') or k<3):
+            open(f'test/out/{x}.png','wb').write(sp.run(['adb','exec-out','run-as',A,'cat',f'files/{x}.png'],capture_output=True).stdout); print(x,repr(t)); k+=1
         last=t
 except Exception: traceback.print_exc(); pic('99_fehler'); print([x[:2] for x in nodes()][:40])
 print(S('logcat -d -s Nullhundert:* AndroidRuntime:E')[-3000:])
