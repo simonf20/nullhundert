@@ -525,9 +525,12 @@ function Main() {
           ...look,
           label,
           title: `${shown(snapshot.kmh)} ${unitName()}`,
-          // Im Stand zählt der Hinweis, in Fahrt die G-Kräfte
-          detail: `${texts.title} · ${snapshot.aligned && snapshot.kmh > 3 && !(accuracy > MAX_ACCURACY)
-            ? t('Längs {x} g, quer {y} g', { x: gText(snapshot.forward), y: gText(snapshot.right) }) : texts.detail}`,
+          // Im Stand zählt der Hinweis, in Fahrt die G-Kräfte. „Anhalten“ wäre dann eine falsche Anweisung.
+          detail: [
+            (texts.canGo || snapshot.kmh <= 3) && texts.title,
+            snapshot.aligned && snapshot.kmh > 3 && !(accuracy > MAX_ACCURACY)
+              ? t('Längs {x} g, quer {y} g', { x: gText(snapshot.forward), y: gText(snapshot.right) }) : texts.detail,
+          ].filter(Boolean).join(' · '),
           short: `${shown(snapshot.kmh)}`,
         });
       } else {
