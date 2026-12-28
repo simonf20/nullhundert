@@ -35,6 +35,18 @@ class MeasureService : MediaBrowserService() {
     private var started = false
     private var paused = false
 
+    /** Simulierte Fahrt statt der Sensoren */
+    private var demo: Demo? = null
+    private var demoTime = 0L
+    private val demoTick = object : Runnable {
+        override fun run() {
+            val now = SystemClock.elapsedRealtime()
+            val goesOn = demo?.advance((now - demoTime) / 1000.0) ?: return
+            demoTime = now
+            if (goesOn) handler.postDelayed(this, 50) else endFromCar()
+        }
+    }
+
     /** Android hat den Start im Auto abgelehnt, dann hilft nur das Handy. */
     private var carStartFailed = false
 
@@ -63,14 +75,16 @@ class MeasureService : MediaBrowserService() {
     private val sensors by lazy {
         MotionSensors(
             this,
-            onImu = { sample ->
-                live.onImu(sample)
-                measurer.onImu(sample)
-            },
+            onImu = ::onImu,
             onFix = ::onFix,
             needsSpeed = { measurer.phase == Phase.RUNNING },
             onAir = measurer::onAir
         )
+    }
+
+    private fun onImu(sample: Imu) {
+        live.onImu(sample)
+        measurer.onImu(sample)
     }
 
     private fun onFix(fix: Fix) {
@@ -177,6 +191,11 @@ class MeasureService : MediaBrowserService() {
         }
         carStartFailed = false
         val fresh = !started
+        val kind = intent?.getStringExtra(EXTRA_DEMO)
+        if (fresh && kind != null) {
+            demo = Demo(DemoKind.valueOf(kind), Runs.main, Runs.car, Runs.freshLoad, { onImu(it) }, ::onFix, measurer::onAir)
+            Runs.demo = true
+        }
         prepare()
         // Nach einem Start im Auto läuft die Messung schon
         if (fresh || paused) resume()
@@ -230,6 +249,8 @@ class MeasureService : MediaBrowserService() {
     }
 
     private fun stopMeasuring() {
+        handler.removeCallbacks(demoTick)
+        demo = null
         sensors.stop()
         measurer.stop()
         announcer?.close()
@@ -243,6 +264,7 @@ class MeasureService : MediaBrowserService() {
         paused = false
         Runs.live = null
         shownRun = null
+        Runs.demo = false
         Runs.publish(Phase.OFF, null)
         showInCar()
     }
@@ -251,7 +273,10 @@ class MeasureService : MediaBrowserService() {
         shownRun = null
         if (started && paused) {
             paused = false
-            if (!sensors.start()) {
+            if (demo != null) {
+                demoTime = SystemClock.elapsedRealtime()
+                handler.post(demoTick)
+            } else if (!sensors.start()) {
                 stopMeasuring()
                 stopSelf()
                 return
@@ -266,6 +291,7 @@ class MeasureService : MediaBrowserService() {
     private fun pause() {
         if (started && !paused) {
             paused = true
+            handler.removeCallbacks(demoTick)
             sensors.stop()
             measurer.stop()
             Runs.live = null
@@ -467,6 +493,7 @@ class MeasureService : MediaBrowserService() {
         private const val TAG = "Nullhundert"
         private const val ACTION_START = "de.nullhundert.app.START"
         private const val ACTION_STOP = "de.nullhundert.app.STOP"
+        private const val EXTRA_DEMO = "demo"
         private const val ROOT = "root"
         private const val TAB_MEASURE = "measure"
         private const val TAB_SPLITS = "splits"
@@ -486,8 +513,11 @@ class MeasureService : MediaBrowserService() {
 
         const val BACKGROUND_LOCATION = "android.permission.ACCESS_BACKGROUND_LOCATION"
 
-        fun start(context: Context) {
-            context.startForegroundService(Intent(context, MeasureService::class.java).setAction(ACTION_START))
+        /** Mit demo läuft eine simulierte Fahrt. */
+        fun start(context: Context, demo: DemoKind? = null) {
+            context.startForegroundService(
+                Intent(context, MeasureService::class.java).setAction(ACTION_START).putExtra(EXTRA_DEMO, demo?.name)
+            )
         }
 
         fun stop(context: Context) {

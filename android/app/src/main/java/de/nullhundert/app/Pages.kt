@@ -97,7 +97,8 @@ class UiState(
     val language: String,
     val mph: Boolean,
     val rollout: Boolean,
-    val weather: Boolean,
+    /** Gerade läuft eine Demo. */
+    val demo: Boolean,
     val carStart: Boolean
 )
 
@@ -220,7 +221,11 @@ fun SpeedPage(state: UiState, padding: PaddingValues, onReset: () -> Unit, read:
             Value(stringResource(R.string.peak_brake), g(brake), Modifier.weight(1f))
             Value(stringResource(R.string.peak_side), g(side), Modifier.weight(1f))
         }
-        TextButton(onReset, Modifier.offset(x = (-12).dp)) { Text(stringResource(R.string.reset)) }
+        if (state.demo) {
+            Soft(stringResource(R.string.demo), Modifier.padding(top = 12.dp))
+        } else {
+            TextButton(onReset, Modifier.offset(x = (-12).dp)) { Text(stringResource(R.string.reset)) }
+        }
     }
 }
 
@@ -319,7 +324,8 @@ fun MeasurePage(state: UiState, padding: PaddingValues, onOpen: (SavedRun) -> Un
     InfoCard(onClick = { onOpen(run) }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                stringResource(R.string.last_run, run.headline.label), Modifier.weight(1f),
+                if (run.info.demo) "${stringResource(R.string.demo)}, ${run.headline.label}" else stringResource(R.string.last_run, run.headline.label),
+                Modifier.weight(1f),
                 style = MaterialTheme.typography.titleMedium
             )
             Icon(painterResource(R.drawable.chevron_next), null, tint = colors.onSurfaceVariant)
@@ -354,20 +360,22 @@ fun Group(content: @Composable ColumnScope.() -> Unit) =
 fun RunsPage(state: UiState, padding: PaddingValues, onOpen: (SavedRun) -> Unit) = Page(padding) {
     var everything by rememberSaveable { mutableStateOf(false) }
     val runs = if (everything) state.runs else state.own
-    val best = state.splits.mapNotNull { split -> Runs.bestRun(split, runs)?.let { split to it.text(split) } }
+    val valid = Runs.counted(runs)
+    val best = state.splits.mapNotNull { split -> Runs.bestRun(split, valid)?.let { split to it.text(split) } }
     Choice(listOf(false, true), everything, { everything = it }) {
         stringResource(if (it) R.string.all_runs else if (state.car != null) R.string.this_car else R.string.guest)
     }
     if (runs.isEmpty()) InfoCard { Soft(stringResource(R.string.runs_empty)) }
     if (best.isNotEmpty()) InfoCard {
-        Text(stringResource(R.string.best_values), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+        val mark = if (valid.first().info.demo) " (${stringResource(R.string.demo)})" else ""
+        Text(stringResource(R.string.best_values) + mark, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
         for (part in best.chunked(3)) {
             Row(Modifier.padding(top = 12.dp)) {
                 for ((split, text) in part) Value(split.label, text, Modifier.weight(1f))
                 if (part.size < 3) Spacer(Modifier.weight((3 - part.size).toFloat()))
             }
         }
-        val top = Peaks(runs)
+        val top = Peaks(valid)
         HorizontalDivider(Modifier.padding(top = 12.dp))
         Row(Modifier.padding(top = 12.dp)) {
             Value(stringResource(R.string.top_speed), "${Units.toUnit(top.speed).toInt()} ${Units.name}", Modifier.weight(1f))
@@ -389,7 +397,7 @@ fun RunsPage(state: UiState, padding: PaddingValues, onOpen: (SavedRun) -> Unit)
                             Avatar(run.car, 36.dp, Modifier.semantics { contentDescription = name })
                         }
                     },
-                    supportingContent = { Text(stringResource(R.string.clock, format("HH:mm", run.time))) },
+                    supportingContent = { Text(stringResource(R.string.clock, format("HH:mm", run.time)) + if (run.info.demo) ", ${stringResource(R.string.demo)}" else "") },
                     trailingContent = {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             if (run.isBest) {
@@ -538,7 +546,7 @@ class SettingsActions(
     val language: (String) -> Unit,
     val mph: (Boolean) -> Unit,
     val rollout: (Boolean) -> Unit,
-    val weather: (Boolean) -> Unit,
+    val demo: () -> Unit,
     val editCar: (Car) -> Unit,
     val addCar: () -> Unit,
     val carStart: () -> Unit,
@@ -580,10 +588,7 @@ fun SettingsPage(state: UiState, padding: PaddingValues, actions: SettingsAction
 
     Heading(stringResource(R.string.unit))
     Choice(listOf(false, true), state.mph, actions.mph) { if (it) "mph" else "km/h" }
-    Group {
-        SwitchItem(stringResource(R.string.rollout), stringResource(R.string.rollout_detail), state.rollout, 0, 2, actions.rollout)
-        SwitchItem(stringResource(R.string.weather), stringResource(R.string.weather_hint), state.weather, 1, 2, actions.weather)
-    }
+    SwitchItem(stringResource(R.string.rollout), stringResource(R.string.rollout_detail), state.rollout, 0, 1, actions.rollout)
 
     Heading(stringResource(R.string.in_car))
     Group {
@@ -620,7 +625,9 @@ fun SettingsPage(state: UiState, padding: PaddingValues, actions: SettingsAction
             stringResource(R.string.wallpaper), stringResource(R.string.wallpaper_detail), state.wallpaper, 0, 1, actions.wallpaper
         )
     }
-    Soft(stringResource(R.string.safety), Modifier.padding(horizontal = 4.dp, vertical = 12.dp))
+    if (state.phase == Phase.OFF) LinkItem(stringResource(R.string.demo_play), actions.demo)
+    Soft(stringResource(R.string.safety), Modifier.padding(horizontal = 4.dp))
+    Soft(stringResource(R.string.weather_hint), Modifier.padding(horizontal = 4.dp))
 }
 
 data class Tab(val key: String, val title: Int, @param:DrawableRes val icon: Int)

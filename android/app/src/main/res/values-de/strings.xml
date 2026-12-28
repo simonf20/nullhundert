@@ -191,8 +191,7 @@
     <string name="hint_road">Genauer mit einer Fahrt in Gegenrichtung.</string>
     <string name="wind">Wind %1$s %2$s</string>
     <string name="weather_station">%1$s (Station %2$s, DWD)</string>
-    <string name="weather">Wetter zum Lauf laden</string>
-    <string name="weather_hint">Daten vom DWD. Dafür geht der auf 10 km gerundete Ort an Bright Sky.</string>
+    <string name="weather_hint">Wetter vom DWD. Dafür geht der auf 10 km gerundete Ort an Bright Sky.</string>
     <string name="all_runs">Alle Läufe</string>
     <string name="this_car">Dieses Auto</string>
     <string name="top_speed">Höchsttempo</string>
@@ -206,4 +205,12 @@
     <string name="reset">Zurücksetzen</string>
     <string name="reset_question">Höchstwerte zurücksetzen?</string>
     <string name="reset_text">Deine Läufe bleiben erhalten.</string>
+    <string name="demo">Demo</string>
+    <string name="demo_play">Demo im Stand abspielen</string>
+    <string name="demo_which">Welche Demo?</string>
+    <string name="demo_launch">Aus dem Stand</string>
+    <string name="demo_back">Aus dem Stand, Gegenrichtung</string>
+    <string name="demo_rolling">Aus der Fahrt</string>
+    <string name="demo_brake">Vollbremsung</string>
+    <string name="demo_curves">Kurvige Strecke</string>
 </resources>

@@ -5,6 +5,7 @@
 ### Android 1.7.1
 
 - Seite „Tempo“ mit Höchstwerten je Profil: Tempo, Gas, Bremse und Kurve
+- Fünf Demofahrten wie beim iPhone, zu finden in den Einstellungen
 - Garage, Autoliste, Umbauten, Leistungsschätzung, Wetter und Profilbild wie beim iPhone
 - Luftdruck und Höhe werden aufgezeichnet, wenn das Handy ein Barometer hat, und stehen im CSV-Export
 - Android Auto zeigt unter „Läufe“ die des gewählten Autos

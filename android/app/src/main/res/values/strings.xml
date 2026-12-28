@@ -193,8 +193,7 @@
     <string name="hint_road">Better with a run in the opposite direction.</string>
     <string name="wind">wind %1$s %2$s</string>
     <string name="weather_station">%1$s (%2$s station, DWD)</string>
-    <string name="weather">Load weather for each run</string>
-    <string name="weather_hint">Data from the German weather service. Your location, rounded to 10 km, is sent to Bright Sky.</string>
+    <string name="weather_hint">Weather from the German weather service. Your location, rounded to 10 km, is sent to Bright Sky.</string>
     <string name="all_runs">All runs</string>
     <string name="this_car">This car</string>
     <string name="top_speed">Top speed</string>
@@ -208,4 +207,12 @@
     <string name="reset">Reset</string>
     <string name="reset_question">Reset maximum values?</string>
     <string name="reset_text">Your runs are kept.</string>
+    <string name="demo">Demo</string>
+    <string name="demo_play">Play demo while parked</string>
+    <string name="demo_which">Which demo?</string>
+    <string name="demo_launch">From a standstill</string>
+    <string name="demo_back">From a standstill, opposite direction</string>
+    <string name="demo_rolling">Rolling start</string>
+    <string name="demo_brake">Full braking</string>
+    <string name="demo_curves">Winding road</string>
 </resources>

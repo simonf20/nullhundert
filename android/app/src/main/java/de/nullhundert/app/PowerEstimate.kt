@@ -171,7 +171,7 @@ object PowerEstimate {
         val course = run.info.road?.course ?: return null
         return runs.filter {
             val other = it.info.road?.course
-            other != null && it.time != run.time && !it.brakes && abs(it.time - run.time) < PAIR_MS &&
+            other != null && it.time != run.time && it.info.demo == run.info.demo && !it.brakes && abs(it.time - run.time) < PAIR_MS &&
                 abs((other - course + 540) % 360 - 180) > 155 &&
                 it.info.car?.id == run.info.car?.id && it.info.car?.mod == run.info.car?.mod
         }.minByOrNull { abs(it.time - run.time) }

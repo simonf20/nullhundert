@@ -107,8 +107,10 @@ class MainActivity : ComponentActivity() {
         if (target != null && run != null) export(run, target)
     }
     private val startPermission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        if (hasLocation) MeasureService.start(this) else toast(R.string.permission_needed)
+        if (hasLocation) MeasureService.start(this, wantedDemo) else toast(R.string.permission_needed)
+        wantedDemo = null
     }
+    private var wantedDemo: DemoKind? = null
 
     // Android verlangt erst den normalen Standort und danach getrennt den im Hintergrund.
     private val carPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -175,7 +177,7 @@ class MainActivity : ComponentActivity() {
             Runs.phase, Runs.all, Runs.own, Runs.cars, Runs.car, Runs.highest,
             Runs.splits, Runs.main, Runs.voice, Runs.stopOnDisconnect, Runs.idleMinutes,
             Runs.wallpaper, Runs.language, Runs.mph, Runs.rollout,
-            Runs.loadsWeather, MeasureService.canStartInCar(this)
+            Runs.demo, MeasureService.canStartInCar(this)
         )
         keepScreenOn()
     }
@@ -222,11 +224,15 @@ class MainActivity : ComponentActivity() {
 
     private fun toast(text: Int) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
 
-    private fun toggle() {
-        when {
-            Runs.phase != Phase.OFF -> MeasureService.stop(this)
-            hasLocation -> MeasureService.start(this)
-            else -> startPermission.launch(
+    private fun toggle() = if (Runs.phase != Phase.OFF) MeasureService.stop(this) else start(null)
+
+    /** Auch die Demo läuft über den Messdienst, und der darf nur mit Standort starten. */
+    private fun start(demo: DemoKind?) {
+        if (hasLocation) {
+            MeasureService.start(this, demo)
+        } else {
+            wantedDemo = demo
+            startPermission.launch(
                 if (Build.VERSION.SDK_INT >= 33) LOCATION + "android.permission.POST_NOTIFICATIONS" else LOCATION
             )
         }
@@ -450,10 +456,7 @@ class MainActivity : ComponentActivity() {
                                 language = ::chooseLanguage,
                                 mph = { on -> change { Runs.mph = on } },
                                 rollout = { on -> change { Runs.rollout = on } },
-                                weather = { on ->
-                                    change { Runs.loadsWeather = on }
-                                    WeatherLoader.update()
-                                },
+                                demo = { dialog = "demo" },
                                 editCar = ::editCar,
                                 addCar = { editing.picker = Picker() },
                                 carStart = { dialog = "car" },
@@ -477,6 +480,15 @@ class MainActivity : ComponentActivity() {
                     closeCar()
                 }
             }
+            "demo" -> Options(
+                stringResource(R.string.demo_which), "", R.string.cancel, close,
+                DEMOS.map { (kind, name) ->
+                    stringResource(name) to {
+                        tab = if (kind == DemoKind.CURVES) "speed" else "measure"
+                        start(kind)
+                    }
+                }
+            )
             "maxima" -> Question(
                 stringResource(R.string.reset_question), stringResource(R.string.reset_text), R.string.reset, close, Runs::resetHighest
             )
@@ -567,7 +579,7 @@ class MainActivity : ComponentActivity() {
             }
         },
         title = { Text(title) },
-        text = { Text(text) }
+        text = if (text.isEmpty()) null else { { Text(text) } }
     )
 
     @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -677,6 +689,10 @@ class MainActivity : ComponentActivity() {
         )
 
     private companion object {
+        val DEMOS = listOf(
+            DemoKind.LAUNCH to R.string.demo_launch, DemoKind.BACK to R.string.demo_back, DemoKind.ROLLING to R.string.demo_rolling,
+            DemoKind.BRAKE to R.string.demo_brake, DemoKind.CURVES to R.string.demo_curves
+        )
         const val MIN_SPAN = 10 // in der gewählten Einheit
         const val MAX_SPEED = 350.0 // km/h
         val LOCATION = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)

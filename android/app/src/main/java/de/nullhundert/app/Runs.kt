@@ -22,8 +22,9 @@ data class RunInfo(
     val road: Road? = null,
     val load: Load? = null,
     val weather: Weather? = null,
+    val demo: Boolean = false,
 ) {
-    fun toJson(): JSONObject = JSONObject().put("car", car?.toJson()).put("guest", guest)
+    fun toJson(): JSONObject = JSONObject().put("car", car?.toJson()).put("guest", guest).put("demo", demo)
         .put("load", load?.toJson()).put("weather", weather?.toJson())
         .put("road", road?.run {
             JSONObject().put("grade", grade).put("gradeSigma", gradeSigma).put("pressure", pressure).put("altitude", altitude)
@@ -41,7 +42,8 @@ data class RunInfo(
                     if (lat != null && lon != null) Place(lat, lon) else null
                 )
             },
-            o.optJSONObject("load")?.let(Load::parse), o.optJSONObject("weather")?.let(Weather::parse)
+            o.optJSONObject("load")?.let(Load::parse), o.optJSONObject("weather")?.let(Weather::parse),
+            o.optBoolean("demo")
         )
     }
 }
@@ -103,7 +105,7 @@ class SavedRun(val time: Long, val result: RunResult, val info: RunInfo = RunInf
     }
 
     /** Der beste andere Lauf mit demselben Auto im selben Abschnitt. */
-    fun best(): SavedRun? = Runs.bestRun(headline, Runs.all.filter { it.time != time && it.owner == owner })
+    fun best(): SavedRun? = Runs.bestRun(headline, Runs.all.filter { it.time != time && it.info.demo == info.demo && it.owner == owner })
 
     val isBest: Boolean get() = (gap() ?: -1.0) < 0
 
@@ -198,6 +200,7 @@ class SavedRun(val time: Long, val result: RunResult, val info: RunInfo = RunInf
 object Runs {
 
     private const val MAX = 50
+    private const val MAX_DEMOS = 10
     private const val LOAD_FRESH = 3 * 3_600_000L // so lange gilt die letzte Beladung für neue Läufe
     private lateinit var prefs: SharedPreferences
     private val listeners = mutableSetOf<() -> Unit>()
@@ -268,7 +271,23 @@ object Runs {
     private var lastFix: Fix? = null
 
     /** Höchstwerte des gewählten Profils. Solange es keine gibt, gelten die aus seinen Läufen. */
-    val highest: Maxima get() = maxima[SavedRun.ownerOf(car, guest)] ?: Maxima.of(own)
+    val highest: Maxima
+        get() = demoMaxima ?: maxima[SavedRun.ownerOf(car, guest)] ?: Maxima.of(own.filter { !it.info.demo })
+
+    /** Höchstwerte der laufenden Demo, die echten bleiben unberührt. null ohne Demo. */
+    private var demoMaxima: Maxima? = null
+
+    /** Gerade läuft eine Demo. */
+    var demo: Boolean
+        get() = demoMaxima != null
+        set(on) {
+            demoMaxima = if (on) Maxima() else null
+            lastFix = null
+            notifyListeners()
+        }
+
+    /** Demos zählen nie gegen echte Läufe. Solange es nur Demos gibt, stehen deren Werte da. */
+    fun counted(runs: List<SavedRun>) = runs.filter { !it.info.demo }.ifEmpty { runs }
 
     fun watchMaxima(fix: Fix) {
         val before = lastFix
@@ -279,7 +298,12 @@ object Runs {
     fun resetHighest() = saveHighest(Maxima())
 
     private fun saveHighest(value: Maxima) {
-        if (value != highest) saveMaxima(maxima + (SavedRun.ownerOf(car, guest) to value))
+        if (demo) {
+            if (value != demoMaxima) {
+                demoMaxima = value
+                notifyListeners()
+            }
+        } else if (value != highest) saveMaxima(maxima + (SavedRun.ownerOf(car, guest) to value))
     }
 
     private fun saveMaxima(all: Map<String, Maxima>) {
@@ -323,7 +347,7 @@ object Runs {
     }
 
     /** Läufe ohne Auto, etwa von vor Version 1.7. */
-    val loose: List<SavedRun> get() = all.filter { it.info.car == null }
+    val loose: List<SavedRun> get() = all.filter { it.info.car == null && !it.info.demo }
 
     fun assign(runs: List<SavedRun>, to: Car) {
         val times = runs.map { it.time }
@@ -338,16 +362,14 @@ object Runs {
     var lastLoad: Load? = null
         private set
 
+    /** Gilt auch für neue Läufe, wenn sie nicht zu alt ist. */
+    val freshLoad: Load? get() = lastLoad.takeIf { System.currentTimeMillis() - prefs.getLong("loadTime", 0) < LOAD_FRESH }
+
     fun saveLoad(time: Long, load: Load) {
         lastLoad = load
         prefs.edit().putString("load", load.toJson().toString()).putLong("loadTime", System.currentTimeMillis()).apply()
         update(time) { it.copy(load = load) }
     }
-
-    /** Wetter zu neuen Läufen laden. */
-    var loadsWeather: Boolean
-        get() = prefs.getBoolean("weather", true)
-        set(value) = prefs.edit().putBoolean("weather", value).apply()
 
     /** Farben des Hintergrundbilds statt unseres Blaus. */
     var wallpaper: Boolean
@@ -431,13 +453,14 @@ object Runs {
 
     fun add(result: RunResult, recording: Recording): SavedRun {
         val now = System.currentTimeMillis()
-        val load = lastLoad.takeIf { now - prefs.getLong("loadTime", 0) < LOAD_FRESH }
-        val run = SavedRun(now, result, RunInfo(car, guest, PowerEstimate.roadOf(recording), load))
+        val run = SavedRun(now, result, RunInfo(car, guest, PowerEstimate.roadOf(recording), freshLoad, demo = demo))
         writeRaw(run, recording)
         saveHighest(highest.with(Maxima.of(listOf(run))))
         val list = listOf(run) + all
-        list.drop(MAX).forEach { rawFile(it)?.delete() }
-        store(list.take(MAX))
+        // Demos verdrängen keine echten Läufe
+        val kept = list.filter { !it.info.demo }.take(MAX) + list.filter { it.info.demo }.take(MAX_DEMOS)
+        (list - kept.toSet()).forEach { rawFile(it)?.delete() }
+        store(list.filter { it in kept })
         return run
     }
 

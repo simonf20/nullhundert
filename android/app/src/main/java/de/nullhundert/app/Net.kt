@@ -130,7 +130,6 @@ object WeatherLoader {
 
     /** Vom Main-Thread aufrufen. Ohne Netz klappt es beim nächsten Öffnen der App. */
     fun update() {
-        if (!Runs.loadsWeather) return
         val now = System.currentTimeMillis()
         for (run in Runs.all) {
             val place = run.info.road?.place ?: continue
