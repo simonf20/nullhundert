@@ -525,7 +525,7 @@ class MainActivity : ComponentActivity() {
                         if (inTab) {
                             val lifted = FastOutLinearInEasing.transform(scroll.state.collapsedFraction)
                             Box(Modifier.fillMaxWidth().height(BAND).background(lerp(ground, MaterialTheme.colorScheme.surfaceContainerHigh, lifted))) {
-                                if (signal != null) SignalBand(signal, state.highest.speed, preview)
+                                if (signal != null) SignalBand(signal, state.main, preview)
                             }
                         }
                     }
@@ -610,7 +610,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-            if (signal != null && !signal.inBand) SignalFrame(signal, state.highest.speed, preview)
+            if (signal != null && !signal.inBand) SignalFrame(signal, state.main, preview)
         }
 
         val close = { dialog = "" }

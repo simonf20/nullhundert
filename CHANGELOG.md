@@ -1,6 +1,6 @@
 # Änderungen
 
-## 1.9 (noch nicht veröffentlicht)
+## 1.9
 
 ### Android 1.9.0
 
@@ -9,6 +9,10 @@
 - „Hauptwert“ heißt jetzt „Ziel“ und gilt nur für die Seite „Messen“
 - Die Seite „Läufe“ hat eine eigene Auswahl. „Min–Max“ zeigt bei jedem Lauf den gefahrenen Bereich, ein fester Abschnitt nur Läufe, die ihn enthalten, mit Zeit
 - In einem Lauf bestimmt der angetippte Abschnitt die große Zahl und die Diagramme
+- Messanzeige in drei Farben: rot außerhalb des Messbereichs, orange darin, grün mit erreichtem Ziel. Sie läuft in einem eigenen Streifen unter der Titelleiste, der Punkt steht auf jeder Seite mittig
+- Tempolinie ist voll, wenn das Ziel erreicht ist. Neu ist der wachsende Rand, der Herzschlag entfällt
+- Höchstwerte und Bestwerte stehen in einzelnen Kacheln, der Tacho sitzt tiefer
+- Ein neuer Bestwert leuchtet golden
 
 ### iPhone 1.9.0
 
@@ -17,6 +21,10 @@
 - „Hauptwert“ heißt jetzt „Ziel“ und gilt nur für die Seite „Messen“
 - Die Seite „Läufe“ hat eine eigene Auswahl. „Min–Max“ zeigt bei jedem Lauf den gefahrenen Bereich, ein fester Abschnitt nur Läufe, die ihn enthalten, mit Zeit
 - In einem Lauf bestimmt der angetippte Abschnitt die große Zahl und die Diagramme
+- Messanzeige in drei Farben: rot außerhalb des Messbereichs, orange darin, grün mit erreichtem Ziel. Sie läuft in einem eigenen Streifen unter der Titelleiste, der Punkt steht auf jeder Seite mittig
+- Tempolinie ist voll, wenn das Ziel erreicht ist. Neu ist der wachsende Rand, der Herzschlag entfällt
+- Höchstwerte und Bestwerte stehen in einzelnen Kacheln, der Tacho sitzt tiefer
+- Ein neuer Bestwert leuchtet golden
 
 ## 1.8
 

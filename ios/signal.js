@@ -38,17 +38,18 @@ function useLoop(duration, { back = false, rest = 1 } = {}) {
   return value;
 }
 
-/** Farbe und Füllstand (0 bis 1, voll beim Höchsttempo des Profils). Eine Probe spielt alle drei Farben einmal durch. */
-function useSignal({ live, max, preview }) {
+/** Farbe und Füllstand (0 bis 1, voll beim Ziel). Eine Probe spielt alle drei Farben einmal durch. */
+function useSignal({ live, goal, preview }) {
   const { C } = useTheme();
   const [begin] = useState(Date.now);
   const read = () => {
     if (preview) {
       const part = Math.min(1, (Date.now() - begin) / PREVIEW);
-      return { zone: part < 0.3 ? 'out' : part < 0.7 ? 'in' : 'done', share: Math.min(1, part / 0.8) };
+      return { zone: part < 0.3 ? 'out' : part < 0.7 ? 'in' : 'done', share: Math.min(1, part / 0.7) };
     }
     const { kmh, zone } = live.current();
-    return { zone, share: kmh / Math.max(max, kmh, 30) };
+    // Beim Bremsen schrumpft er mit dem Tempo
+    return { zone, share: zone === 'done' ? 1 : Math.min(1, kmh / (goal.brakes ? goal.from : goal.to)) };
   };
   const [now, setNow] = useState(read);
   const latest = useRef(read);
@@ -98,7 +99,7 @@ function useSmooth(share, native) {
   return shown;
 }
 
-/** Wächst mit dem Tempo. */
+/** Wächst mit dem Tempo, voll beim Ziel. */
 function SpeedLine({ width, color, share }) {
   const shown = useSmooth(share, NATIVE);
   return (
@@ -127,7 +128,7 @@ function Below({ signal }) {
   );
 }
 
-/** Punkt oder Linie im Streifen unter der Titelleiste. signal = { kind, live, max, preview } */
+/** Punkt oder Linie im Streifen unter der Titelleiste. signal = { kind, live, goal, preview } */
 export function SignalLine({ signal }) {
   if (!signal || !LINES[signal.kind]) return null;
   return <SafeAreaProvider pointerEvents="none" style={StyleSheet.absoluteFill}><Below key={signal.kind} signal={signal} /></SafeAreaProvider>;
