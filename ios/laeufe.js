@@ -84,7 +84,7 @@ export function timings(run, cfg) {
 }
 
 const MAX_SLOPE = 0.01;
-const MAX_ACCURACY = 15; // m
+export const MAX_ACCURACY = 15; // m
 const MAX_GAP = 2.5; // s ohne GPS
 
 /**

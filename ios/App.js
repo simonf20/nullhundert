@@ -14,7 +14,7 @@ import { COLORS, activeCar, carName, ownerOf, readForm, readLoad, runsOf, stamp,
 import { CarForm, CarPicker, LoadForm, pickerTitle, startPicker } from './garageseiten';
 import { removeRaw, saveRaw, shareRun } from './export';
 import {
-  bestRun, comparison, counted, date, headline, headlineText, headlineUnit, headlineValue, parseSplit, peaks, sortSplits, spoken, summary, thin,
+  MAX_ACCURACY, bestRun, comparison, counted, date, headline, headlineText, headlineUnit, headlineValue, parseSplit, peaks, sortSplits, spoken, summary, thin,
 } from './laeufe';
 import { DEMOS, startDemo } from './demo';
 import { NO_MAX, merge, raise } from './hoechstwerte';
@@ -46,13 +46,13 @@ const PHASES = {
 };
 
 /** Während der Fahrt ist die App bereit, wenn der Hauptwert nicht im Stand beginnt. */
-function phaseTexts(phase, main) {
+function phaseTexts(phase, main, accuracy) {
   const rolling = phase === 'WAIT_STOP' && main.from > 0;
   const [title, detail] = PHASES[phase];
   return {
     canGo: rolling || phase === 'READY' || phase === 'RUNNING',
     title: t(rolling ? 'Bereit' : title),
-    detail: !rolling ? t(detail) : main.brakes
+    detail: accuracy > MAX_ACCURACY && phase !== 'OFF' ? t('GPS zu ungenau, so zählt der Lauf nicht') : !rolling ? t(detail) : main.brakes
       ? t('Schneller als {x} {u} fahren, dann bremsen', { x: shown(main.from) })
       : t('Etwas unter {x} {u} beginnen, dann Gas geben', { x: shown(main.from) }),
   };
@@ -168,7 +168,9 @@ function Main() {
       onFix(fix) {
         tracker.onFix(fix);
         watchMax(fix);
-        setAccuracy(fix.accuracy === undefined ? null : Math.max(1, Math.round(fix.accuracy)));
+        const meters = fix.accuracy === undefined ? null : Math.max(1, Math.round(fix.accuracy));
+        // War es im Lauf einmal zu ungenau, bleibt der Hinweis bis zum Ende stehen
+        setAccuracy((old) => (measurer.phase === 'RUNNING' && old > MAX_ACCURACY ? Math.max(old, meters) : meters));
         if (fix.speed > 2) lastUse.current = Date.now();
         measurer.onFix(fix);
         if (measurer.phase === 'RUNNING') course.current.push(fix.speed * 3.6);
@@ -248,7 +250,7 @@ function Main() {
   }, []);
 
   const { main, splits } = settings;
-  const texts = phaseTexts(phase, main);
+  const texts = phaseTexts(phase, main, accuracy);
   const running = phase === 'RUNNING';
   const off = phase === 'OFF';
 
@@ -294,7 +296,7 @@ function Main() {
     } catch (e) {
       console.warn('CarPlay-Anzeige nicht verfügbar', e); // etwa in den Einstellungen abgeschaltet
     }
-  }, [phase, speed, result, snapshot, settings, runs]);
+  }, [phase, speed, result, snapshot, settings, runs, accuracy]);
 
   function stop() {
     release.current?.();

@@ -54,6 +54,8 @@ const EN = {
   'Neuer Bestwert, {x} besser': 'New best, {x} better',
   '{x} hinter deinem Bestwert': '{x} behind your best',
   'GPS ±{x} m': 'GPS ±{x} m',
+  'GPS zu ungenau, so zählt der Lauf nicht': 'GPS too inaccurate, this run will not count',
+  'Schlechtes GPS': 'Poor GPS',
   'GPS-Aussetzer': 'GPS dropout',
   'GPS nur auf {x} m genau': 'GPS only accurate to {x} m',
   '{x} % Gefälle': '{x}% downhill',

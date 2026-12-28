@@ -225,4 +225,6 @@
     <string name="invalid_run">Ungültig</string>
     <string name="road">Strecke</string>
     <string name="slope_unknown">Steigung unbekannt</string>
+    <string name="gps_poor_now">GPS zu ungenau, so zählt der Lauf nicht</string>
+    <string name="demo_poor">Schlechtes GPS</string>
 </resources>

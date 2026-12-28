@@ -691,7 +691,8 @@ class MainActivity : ComponentActivity() {
     private companion object {
         val DEMOS = listOf(
             DemoKind.LAUNCH to R.string.demo_launch, DemoKind.BACK to R.string.demo_back, DemoKind.ROLLING to R.string.demo_rolling,
-            DemoKind.BRAKE to R.string.demo_brake, DemoKind.CURVES to R.string.demo_curves
+            DemoKind.BRAKE to R.string.demo_brake, DemoKind.CURVES to R.string.demo_curves,
+            DemoKind.POOR_GPS to R.string.demo_poor
         )
         const val MIN_SPAN = 10 // in der gewählten Einheit
         const val MAX_SPEED = 350.0 // km/h

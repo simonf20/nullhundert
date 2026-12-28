@@ -217,7 +217,7 @@ class SavedRun(val time: Long, val result: RunResult, val info: RunInfo = RunInf
 
     companion object {
         private const val MAX_SLOPE = 0.01
-        private const val MAX_ACCURACY = 15 // m
+        const val MAX_ACCURACY = 15 // m
         private const val MAX_GAP = 2.5 // s ohne GPS
 
         fun ownerOf(car: Car?, guest: Long) = car?.id ?: "guest$guest"
@@ -252,6 +252,9 @@ object Runs {
             field = value
             notifyListeners()
         }
+
+    /** So zählt ein Lauf nicht. */
+    val poorGps: Boolean get() = (accuracy ?: 0) > SavedRun.MAX_ACCURACY
 
     /** Laufende Messung für die Live-Anzeige, null ohne Messung. */
     var live: LiveTracker? = null

@@ -14,6 +14,7 @@ fun Phase.title(context: Context): String =
 
 fun Phase.detail(context: Context): String =
     when {
+        this != Phase.OFF && Runs.poorGps -> context.getString(R.string.gps_poor_now)
         !waitsForRise -> context.getString(detailRes)
         Runs.main.brakes -> context.getString(R.string.phase_braking_detail, Units.shown(Runs.main.from), Units.name)
         else -> context.getString(R.string.phase_rolling_detail, Units.shown(Runs.main.from), Units.name)

@@ -94,7 +94,11 @@ class MeasureService : MediaBrowserService() {
     private fun onFix(fix: Fix) {
         live.onFix(fix)
         Runs.watchMaxima(fix)
-        Runs.accuracy = fix.accuracy?.let { max(1, it.roundToInt()) }
+        val meters = fix.accuracy?.let { max(1, it.roundToInt()) }
+        val wasPoor = Runs.poorGps
+        // War es im Lauf einmal zu ungenau, bleibt der Hinweis bis zum Ende stehen
+        Runs.accuracy = if (wasPoor && measurer.phase == Phase.RUNNING) max(Runs.accuracy ?: 0, meters ?: 0) else meters
+        if (Runs.poorGps != wasPoor) showInCar()
         if (fix.speed > 2) autoStop.active(SystemClock.elapsedRealtime())
         measurer.onFix(fix)
         Runs.publish(measurer.phase, (fix.speed * 3.6).roundToInt())

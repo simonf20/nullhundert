@@ -4,11 +4,11 @@
 
 ### Android 1.8.0
 
-- Hauptkarte zeigt während der Messung die GPS-Genauigkeit
+- Hauptkarte zeigt während der Messung die GPS-Genauigkeit und warnt, wenn der Lauf so nicht zählt
 - Jeder Lauf ist gültig oder ungültig. Ungültig sind Läufe mit eindeutig mehr als 1 % Gefälle (beim Bremsen Steigung), GPS schlechter als 15 m oder einer Lücke im GPS. Sie bleiben gespeichert, zählen aber nicht als Bestwert
 - Steigung aus Barometer und GPS zusammen, mit Unsicherheit, auch auf kurzen Strecken
 - Seite „Tempo“ mit Höchstwerten je Profil: Tempo, Gas, Bremse und Kurve
-- Fünf Demofahrten wie beim iPhone, zu finden in den Einstellungen
+- Sechs Demofahrten wie beim iPhone, zu finden in den Einstellungen
 - Garage, Autoliste, Umbauten, Leistungsschätzung, Wetter und Profilbild wie beim iPhone
 - Luftdruck und Höhe werden aufgezeichnet, wenn das Handy ein Barometer hat, und stehen im CSV-Export
 - Android Auto zeigt unter „Läufe“ die des gewählten Autos
@@ -17,14 +17,14 @@
 
 ### iPhone 1.8.0
 
-- Hauptkarte zeigt während der Messung die GPS-Genauigkeit
+- Hauptkarte zeigt während der Messung die GPS-Genauigkeit und warnt, wenn der Lauf so nicht zählt
 - Jeder Lauf ist gültig oder ungültig. Ungültig sind Läufe mit eindeutig mehr als 1 % Gefälle (beim Bremsen Steigung), GPS schlechter als 15 m oder einer Lücke im GPS. Sie bleiben gespeichert, zählen aber nicht als Bestwert
 - Steigung aus Barometer und GPS zusammen, mit Unsicherheit, auch auf kurzen Strecken
 - Seite „Tempo“ mit Höchstwerten je Profil: Tempo, Gas, Bremse und Kurve
 - Profilbild auf allen Seiten außer den Einstellungen, und kleiner
 - „Alle Läufe“ lässt sich auf der Seite „Läufe“ immer wählen
 - Schalter in den Einstellungen stehen wieder mittig
-- Fünf Demofahrten: aus dem Stand, Gegenrichtung, aus der Fahrt, Vollbremsung und kurvige Strecke. Sie nutzen Auto, Beladung und Hauptwert und zeigen auch Wetter, Leistung und Höchstwerte
+- Sechs Demofahrten: aus dem Stand, Gegenrichtung, aus der Fahrt, Vollbremsung, kurvige Strecke und schlechtes GPS. Sie nutzen Auto, Beladung und Hauptwert und zeigen auch Wetter, Leistung und Höchstwerte
 - Demoläufe bleiben gespeichert, zählen aber nicht gegen echte Bestwerte. Sie brechen nicht mehr ab, wenn man die Mitteilungen öffnet
 - Wetter lädt immer, der Schalter dafür entfällt
 

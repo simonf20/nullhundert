@@ -5,7 +5,7 @@ import { NO_LOAD } from './leistung';
 
 export const DEMOS = [
   ['launch', 'Aus dem Stand'], ['back', 'Aus dem Stand, Gegenrichtung'], ['rolling', 'Aus der Fahrt'],
-  ['brake', 'Vollbremsung'], ['curves', 'Kurvige Strecke'],
+  ['brake', 'Vollbremsung'], ['curves', 'Kurvige Strecke'], ['poor', 'Schlechtes GPS'],
 ];
 
 const G = 9.81;
@@ -32,7 +32,7 @@ function fullThrottle(car, load) {
 /** Fahrplan: accel(t, v) in m/s², null heißt fertig. turn ist die Querbeschleunigung in m/s². */
 function plan(kind, main, pull, grade) {
   const rises = !main.brakes;
-  if (kind === 'launch' || kind === 'back') {
+  if (kind === 'launch' || kind === 'back' || kind === 'poor') {
     const top = kmh(Math.min(215, Math.max(rises ? main.to : 0, 100) * 1.06));
     let lifted = false;
     return {
@@ -106,7 +106,7 @@ export function startDemo(kind, { main, car, load }, target, onEnd) {
       if (step % 100 === 0) {
         const speed = Math.max(0, v + (v > 0 ? noise(0.05) : 0));
         target.onAir({ t, pressure: 970 - height / 8.3, altitude: height });
-        target.onFix({ t, speed, sigma: 0.4, accuracy: 4 + Math.random() * 2, altitude: 370 + height, altitudeSigma: 3, course, place: PLACE });
+        target.onFix({ t, speed, sigma: 0.4, accuracy: (kind === 'poor' && t > STAND + 1 ? 22 : 4) + Math.random() * 2, altitude: 370 + height, altitudeSigma: 3, course, place: PLACE });
       }
       if (ended !== null && t > ended + TAIL) {
         clearInterval(id);

@@ -227,4 +227,6 @@
     <string name="invalid_run">Invalid</string>
     <string name="road">Road</string>
     <string name="slope_unknown">Slope unknown</string>
+    <string name="gps_poor_now">GPS too inaccurate, this run will not count</string>
+    <string name="demo_poor">Poor GPS</string>
 </resources>
