@@ -130,6 +130,26 @@ class CurvePainter(private val unit: Float, private val colors: Palette) {
             return bitmap
         }
 
+        /** Bild beim Wechseln des Ziels im Auto. */
+        fun goal(split: Split, name: String, size: Int): Bitmap {
+            val s = size.toFloat()
+            val colors = Palette.car(CardState.DONE)
+            val (bitmap, canvas) = blank(size)
+            canvas.drawColor(colors.ground)
+            fun paint(size: Float, color: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                this.color = color
+                textSize = size
+                typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            }
+            canvas.drawText(name, s * 0.08f, s * 0.24f, paint(s * 0.11f, colors.soft))
+            val number = paint(s * 0.34f, colors.ink)
+            val width = number.measureText(split.label)
+            if (width > s * 0.84f) number.textSize *= s * 0.84f / width
+            canvas.drawText(split.label, s * 0.075f, s * 0.58f, number)
+            canvas.drawText(Units.name, s * 0.08f, s * 0.76f, paint(s * 0.11f, colors.soft))
+            return bitmap
+        }
+
         /** Stellen in der Kurve, an denen der Abschnitt beginnt und endet. */
         fun dots(run: SavedRun): List<Float> = run.headlineMarks()
 

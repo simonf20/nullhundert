@@ -18,9 +18,9 @@ const RANGE = 1.5; // Der wahre Wert liegt in etwa neun von zehn Fällen in dies
 const PAIR_MS = 45 * 60000;
 
 // Wirkungsgrad bis zur Straße, mit etwas Reifenschlupf: [Wert, Unsicherheit]
-const EFFICIENCY = { F: [0.9, 0.025], R: [0.89, 0.025], A: [0.86, 0.03] };
-const ANY_DRIVE = [0.885, 0.04];
-const ELECTRIC_BONUS = 0.05; // ohne Schaltgetriebe
+export const EFFICIENCY = { F: [0.9, 0.025], R: [0.89, 0.025], A: [0.86, 0.03] };
+export const ANY_DRIVE = [0.885, 0.04];
+export const ELECTRIC_BONUS = 0.05; // ohne Schaltgetriebe
 
 export const NO_LOAD = { people: 1, extra: 0, tank: null, temperature: null };
 

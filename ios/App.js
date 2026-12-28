@@ -23,6 +23,9 @@ import {
 import { DEMOS, startDemo } from './demo';
 import { Remote, STAY, hasPartner } from './fern';
 import { NO_MAX, merge, raise, raiseObd } from './hoechstwerte';
+import { News } from './neues';
+import { Welcome } from './willkommen';
+import { CodesTool, LevelTool, PowerTool, TOOLS } from './werkzeugseite';
 import { HIDDEN, SignalPicker, TilePicker, ValuePicker, isTile } from './konfiguration';
 import { roadOf } from './leistung';
 import { TrackMap } from './karte';
@@ -32,7 +35,7 @@ import { hasEngine, partnerFor } from './motor';
 import { promptFor } from './motortext';
 import { Rahmen, choose } from './rahmen';
 import {
-  DriveDetails, EnginePage, MeasurePage, NewSplit, RunDetails, RunsPage, SettingsPage, SpeedPage, driveTitle, mainCard, readSplit,
+  DriveDetails, EnginePage, MeasurePage, NewSplit, Page, PowerCard, RunDetails, RunsPage, SettingsPage, SpeedPage, driveTitle, mainCard, readSplit,
 } from './seiten';
 import { ANALYSIS, DEFAULT_VALUES, ObdLog, VALUES } from './obd';
 import { PREVIEW, SIGNALS } from './signal';
@@ -127,7 +130,10 @@ function Main() {
   const [status, setStatus] = useState({}); // je Platz (gps, obd), was das Gerät gerade macht
   const [search, setSearch] = useState(null); // 'gps' oder 'obd', solange nach einem Gerät gesucht wird
   const [setup, setSetup] = useState(false); // Einstellungen offen
-  const [config, setConfig] = useState(null); // offenes Blatt der Konfiguration: 'values', 'tiles' oder 'signal'
+  const [tools, setTools] = useState(false); // Seite „Analyse“ zeigt die Werkzeuge
+  const [tool, setTool] = useState(null); // offenes Werkzeug: 'level', 'power' oder 'codes'
+  const [guide, setGuide] = useState(false); // Startkarten offen
+  const [config, setConfig] = useState(null); // offenes Blatt der Konfiguration: 'values', 'tiles', 'signal' oder 'news'
   const [demoMax, setDemoMax] = useState(NO_MAX); // Höchstwerte der laufenden Demo, die echten bleiben unberührt
   const [engine, setEngine] = useState({ run: null, partner: null }); // gewählte Läufe der Seite „Analyse“
   const [finished, setFinished] = useState(null); // Lauf, der gerade fertig wurde und groß in der Hauptkarte steht
@@ -340,7 +346,9 @@ function Main() {
     cleanUp();
     (async () => {
       try {
-        const saved = JSON.parse((await AsyncStorage.getItem('nullhundert')) ?? '{}');
+        const stored = await AsyncStorage.getItem('nullhundert');
+        if (!stored) setGuide(true); // allererster Start
+        const saved = JSON.parse(stored ?? '{}');
         if (Array.isArray(saved.runs)) setRuns((list) => [...list, ...saved.runs]);
         setSettings((s) => ({
           splits: Array.isArray(saved.splits) && saved.splits.length ? saved.splits.map(parseSplit) : s.splits,
@@ -418,7 +426,7 @@ function Main() {
     onStatus(slot, next) {
       setStatus((old) => ({ ...old, [slot]: next }));
       const { obd } = now.current.settings.devices;
-      if (next?.offers && obd) setSettings((s) => ({ ...s, devices: { ...s.devices, obd: { ...obd, offers: next.offers, codes: next.codes ?? undefined } } }));
+      if (next?.offers && obd) setSettings((s) => ({ ...s, devices: { ...s.devices, obd: { ...obd, offers: next.offers, codes: next.codes ?? undefined, codesAt: next.codes ? Date.now() : undefined, pending: undefined, permanent: undefined } } }));
     },
   }) : null), []);
   useEffect(() => {
@@ -525,9 +533,12 @@ function Main() {
           ...look,
           label,
           title: `${shown(snapshot.kmh)} ${unitName()}`,
-          // Im Stand zählt der Hinweis, in Fahrt die G-Kräfte
-          detail: `${texts.title} · ${snapshot.aligned && snapshot.kmh > 3 && !(accuracy > MAX_ACCURACY)
-            ? t('Längs {x} g, quer {y} g', { x: gText(snapshot.forward), y: gText(snapshot.right) }) : texts.detail}`,
+          // Im Stand zählt der Hinweis, in Fahrt die G-Kräfte. „Anhalten“ wäre dann eine falsche Anweisung.
+          detail: [
+            (texts.canGo || snapshot.kmh <= 3) && texts.title,
+            snapshot.aligned && snapshot.kmh > 3 && !(accuracy > MAX_ACCURACY)
+              ? t('Längs {x} g, quer {y} g', { x: gText(snapshot.forward), y: gText(snapshot.right) }) : texts.detail,
+          ].filter(Boolean).join(' · '),
           short: `${shown(snapshot.kmh)}`,
         });
       } else {
@@ -847,9 +858,10 @@ function Main() {
       key: 'engine',
       title: t('Analyse'),
       profile,
-      menu: engineMenu,
+      menu: tools ? undefined : engineMenu,
       content: (
         <EnginePage
+          tools={tools} onTools={setTools} onTool={setTool}
           run={engineRun} partner={partner} runs={runsOf(runs, settings)} cfg={{ ...settings, main: inRuns(settings).main }} codes={settings.devices.obd?.codes} onOpen={open}
           onChoose={() => choose(t('Womit vergleichen?'), comparable.slice(0, 20).map((r) => ({ title: `${date(r)}: ${about(r)}`, selected: r.time === partner?.time, onPress: () => setEngine({ run: engineRun.time, partner: r.time }) })))}
           onShare={(info) => Share.share({ message: promptFor(engineRun, info, carOf(engineRun, settings), inRuns(settings)) }).catch((e) => Alert.alert(t('Teilen nicht möglich'), String(e?.message ?? e)))}
@@ -860,11 +872,27 @@ function Main() {
         drives={shownDrives} onOpenDrive={(d) => setOpenedDrive(d.time)} onDeleteDrive={confirmDeleteDrive} onImport={importFile} /> },
   ];
 
+  const openLoad = (r) => setLoadForm({ ...toLoadForm(r.load ?? settings.lastLoad?.load), time: r.time, measured: r.weather ? r.weather.temperature : null });
   const signal = (off && !preview) || settings.signal === 'off' ? null : {
     kind: settings.signal, live, goal: main, preview: off,
   };
   const run = runs.find((r) => r.time === opened);
   const sheets = [];
+  if (tool) {
+    const saveCodes = (next) => setSettings((s) => (s.devices.obd ? { ...s, devices: { ...s.devices, obd: { ...s.devices.obd, ...next } } } : s));
+    sheets.push({
+      key: 'tool',
+      title: t(TOOLS[tool][0]),
+      onClose: () => setTool(null),
+      content: (
+        <Page keyboardShouldPersistTaps="handled">
+          {tool === 'level' && <LevelTool cfg={settings} />}
+          {tool === 'power' && <PowerTool cfg={inRuns(settings)} runs={runsOf(runs, settings)} card={(r) => <PowerCard run={r} runs={runs} cfg={settings} onLoad={openLoad} />} />}
+          {tool === 'codes' && <CodesTool device={devices.obd} status={status.obd} radio={radio} off={off} onSave={saveCodes} onConnect={() => setSearch('obd')} />}
+        </Page>
+      ),
+    });
+  }
   if (setup) {
     sheets.push({
       key: 'settings',
@@ -874,6 +902,7 @@ function Main() {
         <SettingsPage
           cfg={settings} onChange={change} off={off} onNew={() => setDraft({ from: '', to: '', error: false })}
           onConfig={setConfig}
+          onGuide={() => setGuide(true)}
           garage={{
             onEdit: (car) => setForm(toForm(car)),
             onDelete: deleteCar,
@@ -916,15 +945,16 @@ function Main() {
           onEngine={hasEngine(run) && !openedDrive ? () => {
             setOpened(null);
             setEngine({ run: run.time, partner: null });
+            setTools(false);
             jump.current?.('engine');
           } : undefined}
-          onLoad={(r) => setLoadForm({ ...toLoadForm(r.load ?? settings.lastLoad?.load), time: r.time, measured: r.weather ? r.weather.temperature : null })} />,
+          onLoad={openLoad} />,
     });
   }
   if (map && (run || drive)) {
     sheets.push({ key: 'map', title: t('Karte'), onClose: () => setMap(null), content: <TrackMap track={map} interactive /> });
   }
-  if (run && loadForm) {
+  if (loadForm) {
     sheets.push({
       key: 'load',
       title: t('Beladung'),
@@ -969,8 +999,12 @@ function Main() {
       values: ['Messwerte', <ValuePicker cfg={settings} onChange={change} />],
       tiles: ['Kacheln', <TilePicker cfg={settings} onChange={change} />],
       signal: ['Anzeige beim Messen', <SignalPicker cfg={settings} onPick={pick} />],
+      news: ['Neu in dieser Version', <Page><News /></Page>],
     }[config];
     sheets.push({ key: config, title: t(title), onClose: () => setConfig(null), content, band: config === 'signal' });
+  }
+  if (guide) {
+    sheets.push({ key: 'guide', title: '', onClose: () => setGuide(false), content: <Welcome onDone={() => setGuide(false)} /> });
   }
   if (draft) {
     sheets.push({

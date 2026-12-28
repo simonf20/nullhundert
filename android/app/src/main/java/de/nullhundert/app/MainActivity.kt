@@ -160,6 +160,7 @@ class MainActivity : ComponentActivity() {
             }
         }, onObd = { t, values -> CarData.take(t, values) })
     }
+    private val version by lazy { packageManager.getPackageInfo(packageName, 0).versionName.orEmpty() }
     private var showsSpeed = false
     private var visible = false
     private var speedRuns = false
@@ -408,6 +409,10 @@ class MainActivity : ComponentActivity() {
         if (first && Runs.loose.isNotEmpty()) editing.adopting = car
     }
 
+    private fun openLoad(run: SavedRun) {
+        editing.load = LoadForm(run.time, run.info.weather?.temperature, run.info.load ?: Runs.lastLoad ?: Load())
+    }
+
     private fun saveLoad(form: LoadForm) {
         try {
             Runs.saveLoad(form.time, form.read())
@@ -444,7 +449,9 @@ class MainActivity : ComponentActivity() {
         var engineRun by rememberSaveable { mutableStateOf(0L) }
         var setup by rememberSaveable { mutableStateOf(false) }
         /** Seite aus den Einstellungen: "gps", "obd", "values", "tiles", "signal" oder leer */
-        var sub by rememberSaveable { mutableStateOf("") }
+        var sub by rememberSaveable { mutableStateOf(if (Runs.firstStart) "guide" else "") }
+        /** Seite „Analyse“ zeigt die Werkzeuge */
+        var tools by rememberSaveable { mutableStateOf(false) }
         var preview by remember { mutableStateOf(0L) }
         val opened = state.runs.find { it.time == openedTime }
         val drive = state.drives.find { it.time == openedDrive }
@@ -564,7 +571,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                 } else if (page == "measure") {
                                     SplitMenu(state.main, state.splits, R.string.change_goal, Runs::chooseMain)
-                                } else if (page == "motor") {
+                                } else if (page == "motor" && !tools) {
                                     EngineMenu(state, engineRun) { engineRun = it.time }
                                 } else if (page == "runs") {
                                     SplitMenu(state.range, listOf(null) + state.splits, R.string.change_range) { Runs.range = it }
@@ -615,20 +622,18 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
                             "speed" -> LivePage(state, padding, { dialog = "maxima" }) { (Runs.live ?: speed).current() }
-                            "motor" -> MotorPage(state, padding, engineRun, { openedTime = it.time }, ::shareText, { dialog = "demo" }) { sub = "obd" }
+                            "motor" -> MotorPage(state, padding, engineRun, { openedTime = it.time }, ::shareText, { dialog = "demo" }, { sub = "obd" }, tools, { tools = it }) { sub = it }
                             "runs" -> RunsPage(state, padding, { openedTime = it.time }, { openedDrive = it.time }, ::chooseFile)
                             "run" -> opened?.let { run ->
                                 RunPage(
                                     state, run, padding,
-                                    onLoad = {
-                                        val known = run.info.load ?: Runs.lastLoad ?: Load()
-                                        editing.load = LoadForm(run.time, run.info.weather?.temperature, known)
-                                    },
+                                    onLoad = { openLoad(run) },
                                     onCar = { dialog = "assign" },
                                     onMap = { mapOpen = true },
                                     onEngine = if (!Motor.hasEngine(run) || run.owner != SavedRun.ownerOf(state.car, Runs.guest)) null else {
                                         {
                                             engineRun = run.time
+                                            tools = false
                                             openedTime = 0L
                                             openedDrive = 0L
                                             tab = "motor"
@@ -655,6 +660,14 @@ class MainActivity : ComponentActivity() {
                                 sub = ""
                             }
                             "values" -> ValuesPage(state, padding)
+                            "level" -> LevelPage(state, padding)
+                            "power" -> PowerPage(state, padding, ::openLoad)
+                            "codes" -> CodesPage(state, padding) { sub = "obd" }
+                            "news" -> NewsPage(version, padding)
+                            "guide" -> GuidePage(padding) {
+                                Runs.firstStart = false
+                                sub = ""
+                            }
                             "tiles" -> TilesPage(state, padding)
                             "signal" -> SignalPage(state, padding) { chosen ->
                                 change { Runs.signal = chosen }
@@ -676,6 +689,7 @@ class MainActivity : ComponentActivity() {
                                     design = ::chooseDesign,
                                     configure = { sub = it },
                                     demo = { dialog = "demo" },
+                                    version = version,
                                     editCar = ::editCar,
                                     addCar = { editing.picker = Picker() },
                                     carStart = { dialog = "car" },
@@ -958,7 +972,8 @@ class MainActivity : ComponentActivity() {
     private companion object {
         val SUB_TITLES = mapOf(
             "gps" to R.string.device_external, "obd" to R.string.device_obd, "values" to R.string.values, "tiles" to R.string.tiles,
-            "signal" to R.string.signal_heading
+            "signal" to R.string.signal_heading, "level" to R.string.level_time, "power" to R.string.tool_power, "codes" to R.string.check_codes,
+            "news" to R.string.news, "guide" to R.string.guide
         )
         val DEMOS = listOf(
             DemoKind.LAUNCH to R.string.demo_launch, DemoKind.BACK to R.string.demo_back, DemoKind.ROLLING to R.string.demo_rolling,

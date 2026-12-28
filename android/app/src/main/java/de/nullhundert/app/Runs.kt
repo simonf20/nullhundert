@@ -274,7 +274,8 @@ class SavedRun(val time: Long, val result: RunResult, val info: RunInfo = RunInf
         return Timing((to - from) * 0.1, Double.NaN, meters)
     }
 
-    private fun crossing(kmh: Double): Float? {
+    /** Stelle in der Kurve, an der das Tempo erreicht wird. */
+    fun crossing(kmh: Double): Float? {
         val curve = result.curve
         val i = (1 until curve.size).find {
             if (brakes) curve[it] < kmh && curve[it - 1] >= kmh else curve[it] >= kmh && curve[it - 1] < kmh
@@ -469,8 +470,18 @@ object Runs {
     /** Ab jetzt stehen nur noch Werte zur Wahl, die das Auto kennt. */
     fun saveOffers(offers: List<ObdValue>, codes: List<String>?) {
         val now = obd ?: return
-        if (now.offers == offers && now.codes == codes) return
-        obd = now.copy(offers = offers, codes = codes)
+        obd = now.copy(
+            offers = offers, codes = codes, pending = emptyList(), permanent = emptyList(), codesAt = if (codes != null) System.currentTimeMillis() else null
+        )
+        storeDevices()
+    }
+
+    /** Merkt sich die ausgelesenen Fehler, nach dem Löschen auch, welche es waren. */
+    fun saveCodes(codes: Codes, cleared: Cleared? = null) {
+        val now = obd ?: return
+        obd = now.copy(
+            codes = codes.stored, pending = codes.pending, permanent = codes.permanent, codesAt = System.currentTimeMillis(), cleared = cleared ?: now.cleared
+        )
         storeDevices()
     }
 
@@ -697,10 +708,14 @@ object Runs {
         notifyListeners()
     }
 
+    /** Beim allerersten Öffnen zeigt die App ihre Kurzanleitung. */
+    var firstStart = false
+
     fun init(context: Context) {
         if (::prefs.isInitialized) return
         folder = File(context.filesDir, "raw")
         prefs = context.applicationContext.getSharedPreferences("runs", Context.MODE_PRIVATE)
+        firstStart = prefs.all.isEmpty()
         Units.mph = prefs.getBoolean("mph", false)
         prefs.getString("splits", null)?.let { saved -> splits = saved.split(",").map { Split.parse(it) } }
         if (!prefs.getBoolean("hasBraking", false)) {

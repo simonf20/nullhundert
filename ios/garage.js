@@ -126,7 +126,8 @@ export function editPower(form, key, value) {
   return { ...form, [key]: value, [other]: kw === null ? '' : whole(key === 'kw' ? toPs(kw) : kw), exactKw: kw };
 }
 
-function parse(value) {
+/** Zahl aus einer Eingabe mit Komma oder Punkt: null, wenn leer, NaN, wenn unlesbar. */
+export function parse(value) {
   const clean = value.trim().replace(',', '.');
   if (!clean) return null;
   return /^\d+(\.\d+)?$/.test(clean) ? Number(clean) : NaN;

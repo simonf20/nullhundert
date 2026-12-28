@@ -63,6 +63,9 @@ object PowerEstimate {
     /** Eine Größe mit ihrer Unsicherheit. */
     private class Value(val value: Double, val sigma: Double)
 
+    /** Mittlerer Wirkungsgrad bis zur Straße, für Tools. */
+    fun efficiency(drive: String?, electric: Boolean) = (EFFICIENCY[drive] ?: ANY_DRIVE).value + if (electric) ELECTRIC_BONUS else 0.0
+
     /** Wirkungsgrad bis zur Straße, mit etwas Reifenschlupf. */
     private val EFFICIENCY = mapOf("F" to Value(0.9, 0.025), "R" to Value(0.89, 0.025), "A" to Value(0.86, 0.03))
     private val ANY_DRIVE = Value(0.885, 0.04)

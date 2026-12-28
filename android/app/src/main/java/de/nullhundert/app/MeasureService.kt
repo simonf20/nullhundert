@@ -192,6 +192,8 @@ class MeasureService : MediaBrowserService() {
             override fun onPlay() = playFromCar()
             override fun onPause() = pause()
             override fun onStop() = pause()
+            override fun onSkipToNext() = shiftGoal(1)
+            override fun onSkipToPrevious() = shiftGoal(-1)
             override fun onPlayFromSearch(query: String?, extras: Bundle?) = playFromCar()
 
             override fun onPlayFromMediaId(mediaId: String?, extras: Bundle?) {
@@ -417,9 +419,23 @@ class MeasureService : MediaBrowserService() {
         showInCar()
     }
 
+    private var goalUntil = 0L
+    private val redraw = Runnable { showInCar() }
+
+    /** Vor und Zurück wechseln das Ziel. Es steht kurz groß da, die Messung läuft weiter. */
+    private fun shiftGoal(by: Int) {
+        val list = Runs.splits
+        goalUntil = SystemClock.elapsedRealtime() + SHOW_GOAL
+        Runs.chooseMain(list[(list.indexOf(Runs.main) + by).mod(list.size)])
+        showInCar()
+        handler.removeCallbacks(redraw)
+        handler.postDelayed(redraw, SHOW_GOAL + 50)
+    }
+
     private fun showInCar() {
+        val goal = Runs.main.takeIf { SystemClock.elapsedRealtime() < goalUntil }
         val run = shownRun
-        val snapshot = if (run == null && Runs.carLive && started && !paused) live.current().takeIf { it.gps } else null
+        val snapshot = if (run == null && Runs.carLive && started && !paused) live.current().takeIf { it.gps && Runs.phase != Phase.OFF } else null
         val phase = Runs.shownPhase
         val look = when {
             run != null -> if (run.isBest && run.gap() != null) CardState.BEST else CardState.DONE
@@ -431,7 +447,10 @@ class MeasureService : MediaBrowserService() {
         carDrawn = SystemClock.elapsedRealtime()
         val title: String
         val detail: String
-        if (run != null) {
+        if (goal != null) {
+            title = "${getString(R.string.car_goal)} ${goal.label} ${Units.name}"
+            detail = Runs.bestRun(goal, Runs.counted(Runs.own))?.text(goal)?.let { "${getString(if (goal.brakes) R.string.best_braking else R.string.best_time)}: $it" }.orEmpty()
+        } else if (run != null) {
             title = run.headlineText
             detail = run.comparison(this) ?: when {
                 started && !paused && measurer.phase.canGo -> getString(R.string.car_ready_again)
@@ -439,8 +458,9 @@ class MeasureService : MediaBrowserService() {
             }
         } else if (snapshot != null) {
             title = "${Units.shown(snapshot.kmh)} ${Units.name}"
-            // Im Stand zählt der Hinweis, in Fahrt die G-Kräfte
-            detail = phase.title(this) + " · " + if (snapshot.aligned && snapshot.kmh > 3 && !Runs.poorGps) {
+            // Im Stand zählt der Hinweis, in Fahrt die G-Kräfte. „Anhalten“ wäre dann eine falsche Anweisung.
+            val driving = snapshot.kmh > 3
+            detail = (if (phase.canGo || !driving) phase.title(this) + " · " else "") + if (snapshot.aligned && driving && !Runs.poorGps) {
                 getString(R.string.car_live_detail, LivePainter.g(snapshot.forward), LivePainter.g(snapshot.right))
             } else {
                 phase.detail(this)
@@ -466,6 +486,7 @@ class MeasureService : MediaBrowserService() {
                 .putBitmap(
                     MediaMetadata.METADATA_KEY_ALBUM_ART,
                     when {
+                        goal != null -> CurvePainter.goal(goal, getString(R.string.car_goal), 480)
                         run != null -> CurvePainter.cover(run, 480, Palette.car(look))
                         snapshot != null -> LivePainter.car(snapshot, 480, Palette.car(look))
                         else -> CurvePainter.status(Runs.shownPhase.canGo, 320)
@@ -479,6 +500,7 @@ class MeasureService : MediaBrowserService() {
                 .setActions(
                     PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or
                         PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_STOP or
+                        PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS or
                         PlaybackState.ACTION_PLAY_FROM_MEDIA_ID or PlaybackState.ACTION_PLAY_FROM_SEARCH
                 )
                 .setState(
@@ -616,6 +638,7 @@ class MeasureService : MediaBrowserService() {
         private const val TAB_BEST = "best"
         private const val VOICE_ID = "voice"
         private const val STATUS_ID = "status"
+        private const val SHOW_GOAL = 3000L // ms
         private const val LIVE_ID = "live"
         private const val END_ID = "end"
         private const val CHANNEL = "measure"

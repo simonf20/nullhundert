@@ -189,19 +189,29 @@ class GpsStream(kind: GpsKind, private val onFix: (Fix) -> Unit, private val onS
 /** Gemerktes Gerät. kind = null heißt OBD-Adapter. offers = Werte, die das Auto kennt, codes = gespeicherte Fehler, null = noch unbekannt. */
 data class Device(
     val address: String, val name: String, val kind: GpsKind? = null, val offers: List<ObdValue>? = null, val codes: List<String>? = null,
+    /** Noch nicht bestätigte und dauerhafte Fehler, codesAt = wann ausgelesen, cleared = zuletzt gelöscht */
+    val pending: List<String> = emptyList(), val permanent: List<String> = emptyList(), val codesAt: Long? = null, val cleared: Cleared? = null,
 ) {
 
     fun toJson(): JSONObject = JSONObject().put("address", address).put("name", name).put("kind", kind?.key)
         .put("offers", offers?.let { list -> JSONArray(list.map { it.key }) }).put("codes", codes?.let { JSONArray(it) })
+        .put("pending", JSONArray(pending)).put("permanent", JSONArray(permanent)).put("codesAt", codesAt)
+        .put("clearedAt", cleared?.time).put("cleared", cleared?.let { JSONArray(it.codes) })
 
     companion object {
         fun parse(o: JSONObject) = Device(
             o.getString("address"), o.getString("name"), GpsKind.byKey(o.text("kind")),
             o.optJSONArray("offers")?.let { list -> List(list.length()) { list.getString(it) }.mapNotNull(ObdValue::of) },
-            o.optJSONArray("codes")?.let { list -> List(list.length()) { list.getString(it) } }
+            o.texts("codes"), o.texts("pending").orEmpty(), o.texts("permanent").orEmpty(), o.optLong("codesAt").takeIf { it > 0 },
+            o.texts("cleared")?.let { Cleared(o.optLong("clearedAt"), it) }
         )
+
+        private fun JSONObject.texts(key: String) = optJSONArray(key)?.let { list -> List(list.length()) { list.getString(it) } }
     }
 }
+
+/** Zuletzt gelöschte Fehler. */
+data class Cleared(val time: Long, val codes: List<String>)
 
 /** Ein Fund bei der Suche. obd = sicher ein OBD-Adapter. */
 class Found(val address: String, val name: String, val kind: GpsKind?, val obd: Boolean) {

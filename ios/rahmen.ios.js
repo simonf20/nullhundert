@@ -62,7 +62,7 @@ function menuButton({ title, label, hint, items }) {
  * signal = { kind, ... } zeigt auf jeder Seite, dass gemessen wird, sonst null. onReady.current(key) wechselt die Seite vom Code aus, onSelect(key) meldet jeden Wechsel, onSettings das Zahnrad.
  */
 export function Rahmen({ pages, sheets, signal, colors, onReady, onSelect, onSettings }) {
-  // Der erste Knopf steht ganz rechts
+  // Der letzte Knopf steht ganz rechts
   const gear = { type: 'button', icon: symbol('gearshape'), accessibilityLabel: t('Einstellungen'), sharesBackground: false, onPress: onSettings };
   // iOS führt die Auswahl. provenance ist der letzte Stand, den iOS gemeldet hat.
   const provenance = useRef(0);
@@ -87,7 +87,7 @@ export function Rahmen({ pages, sheets, signal, colors, onReady, onSelect, onSet
                 <ScreenStack style={styles.fill}>
                   <Item
                     id={key} colors={colors}
-                    config={{ ...pageHeader(colors, title, profile), headerRightBarButtonItems: menu ? [gear, menuButton(menu)] : [gear] }}>
+                    config={{ ...pageHeader(colors, title, profile), headerRightBarButtonItems: menu ? [menuButton(menu), gear] : [gear] }}>
                     {content}
                     <SignalLine signal={signal} />
                   </Item>

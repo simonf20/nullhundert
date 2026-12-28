@@ -8,7 +8,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 
 // Fahrzeugdaten über einen OBD-Adapter mit ELM327-Befehlen, gleich wie obd.js in der iPhone-App.
-// Die App liest nur (Dienste 01 und 03), sie ändert nichts am Auto und löscht keine Fehler.
+// Die App liest nur (Dienste 01, 03, 07 und 0A). Einzige Ausnahme: Auf ausdrücklichen Wunsch löscht sie den Fehlerspeicher (Dienst 04).
 
 private class Pid(val length: Int, val read: (IntArray) -> Double)
 
@@ -122,11 +122,14 @@ object Obd {
         return hex.drop(2).chunked(2).filter { it.length == 2 }.map { it.toInt(16) }.toIntArray()
     }
 
-    /** Fehlercodes aus der Antwort auf „03“, etwa P0299. null, wenn das Auto nicht geantwortet hat. counted = nach der 43 steht erst die Anzahl. */
-    fun readCodes(text: String, counted: Boolean): List<String>? {
+    /**
+     * Fehlercodes aus der Antwort auf „03“, „07“ oder „0A“, etwa P0299. head ist der Anfang der Antwort („43“, „47“, „4A“).
+     * counted = nach dem Anfang steht erst die Anzahl. null, wenn das Auto nicht geantwortet hat.
+     */
+    fun readCodes(text: String, counted: Boolean, head: String = "43"): List<String>? {
         val lines = text.split('\r', '\n').map { it.filter { c -> !c.isWhitespace() }.uppercase() }.filter { it.isNotEmpty() }
         val long = lines.filter { Regex("[0-9A-F]:[0-9A-F]+").matches(it) }.joinToString("") { it.drop(2) }
-        val parts = lines.filter { Regex("43[0-9A-F]*").matches(it) } + listOf(long).filter { it.startsWith("43") }
+        val parts = lines.filter { it.startsWith(head) && Regex("[0-9A-F]+").matches(it) } + listOf(long).filter { it.startsWith(head) }
         if (parts.isEmpty()) return null
         return parts.flatMap { part ->
             val most = if (counted) part.drop(2).take(2).toIntOrNull(16) ?: 0 else 99
@@ -157,6 +160,14 @@ object Obd {
     }
 }
 
+/** Gespeicherte, noch nicht bestätigte und dauerhafte Fehler. */
+class Codes(val stored: List<String>, val pending: List<String>, val permanent: List<String>)
+
+enum class ClearState { OK, RUNNING, REFUSED, SILENT }
+
+/** Ergebnis des Löschens, mit den Fehlern, die danach noch da sind. */
+class ClearAnswer(val state: ClearState, val codes: Codes? = null)
+
 /**
  * Fragt reihum die gewünschten Werte ab. write schickt an den Adapter, seine Antworten kommen über receive zurück.
  * onValues bekommt jede neue Runde, onReady einmal die Werte, die das Auto kennt, und die gespeicherten Fehler. Alles läuft auf einem Thread.
@@ -172,6 +183,14 @@ class Elm(
     /** Letzte Einzelwerte */
     private val known = HashMap<Int, Double>()
     private var batch = 1
+    private var can = false
+
+    /** Auftrag zwischen zwei Runden, etwa Fehler auslesen. drop meldet, dass die Verbindung abgerissen ist. */
+    private class Job(val run: suspend () -> Unit, val drop: () -> Unit)
+
+    private val jobs = ArrayDeque<Job>()
+    private var active: Job? = null
+    private var ready = false
 
     fun receive(text: String) {
         buffer += text.replace("\u0000", "")
@@ -192,8 +211,51 @@ class Elm(
 
     private fun hex(pid: Int) = pid.toString(16).uppercase().padStart(2, '0')
 
+    /** Führt job zwischen zwei Runden aus. null, wenn das Auto noch fehlt oder die Verbindung abreißt. */
+    private suspend fun <T> between(job: suspend () -> T?): T? {
+        if (!ready) return null
+        val done = CompletableDeferred<T?>()
+        jobs.addLast(Job({ done.complete(job()) }, { done.complete(null) }))
+        return done.await()
+    }
+
+    private suspend fun allCodes(): Codes? {
+        val stored = Obd.readCodes(ask("03", 3000), can)
+        val pending = Obd.readCodes(ask("07", 3000), can, "47")
+        val permanent = Obd.readCodes(ask("0A", 3000), can, "4A")
+        return stored?.let { Codes(it, pending.orEmpty(), permanent.orEmpty()) }
+    }
+
+    /** Alle Fehler, null ohne Antwort. */
+    suspend fun readAll(): Codes? = between { allCodes() }
+
+    /** Löscht den Fehlerspeicher. Bei laufendem Motor schickt die App nichts. */
+    suspend fun clear(): ClearAnswer = between {
+        val rpm = Obd.readPids(Obd.answerBytes(ask("010C")))[0x0C]
+        if (rpm == null) return@between null
+        if (rpm > 0) return@between ClearAnswer(ClearState.RUNNING)
+        val lines = ask("04", 6000).split('\r', '\n').map { it.filter { c -> !c.isWhitespace() }.uppercase() }
+        when {
+            lines.any { it.startsWith("44") } -> {
+                delay(1000)
+                ClearAnswer(ClearState.OK, allCodes())
+            }
+            lines.any { it.startsWith("7F04") } -> ClearAnswer(ClearState.REFUSED)
+            else -> null
+        }
+    } ?: ClearAnswer(ClearState.SILENT)
+
     /** Endet erst, wenn die Coroutine abgebrochen wird. */
-    suspend fun run() {
+    suspend fun run() = try {
+        connect()
+    } finally {
+        ready = false
+        active?.drop?.invoke()
+        jobs.forEach { it.drop() }
+        jobs.clear()
+    }
+
+    private suspend fun connect() {
         ask("ATZ", 3000)
         // Echo, Zeilenvorschub, Leerzeichen und Kopfzeilen aus, Protokoll selbst suchen, kurze Wartezeiten
         for (command in listOf("ATE0", "ATL0", "ATS0", "ATH0", "ATSP0", "ATAT2")) ask(command)
@@ -207,9 +269,11 @@ class Elm(
             pids += Obd.supported(Obd.answerBytes(ask("01${hex(base)}")), base)
         }
         // Nur CAN-Autos beantworten mehrere Werte auf einmal
-        batch = if (Regex("[6-9]").containsMatchIn(ask("ATDPN").replace(Regex("^\\s*A?"), ""))) 6 else 1
-        val codes = Obd.readCodes(ask("03", 3000), batch > 1)
+        can = Regex("[6-9]").containsMatchIn(ask("ATDPN").replace(Regex("^\\s*A?"), ""))
+        batch = if (can) 6 else 1
+        val codes = Obd.readCodes(ask("03", 3000), can)
         onReady(ObdValue.entries.filter { it.isOffered(pids) }, codes)
+        ready = true
         poll(pids)
     }
 
@@ -220,6 +284,11 @@ class Elm(
         var count = 0
         var misses = 0
         while (true) {
+            while (jobs.isNotEmpty()) {
+                active = jobs.removeFirst()
+                active?.run?.invoke()
+                active = null
+            }
             val ways = wanted().mapNotNull { key -> key.way(pids)?.let { key to it } }
             val fast = LinkedHashSet<Int>()
             for ((key, way) in ways) {

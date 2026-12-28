@@ -233,7 +233,7 @@ fun PickerPage(picker: Picker, padding: PaddingValues, onChange: (Picker) -> Uni
 // --- Formular ---
 
 @Composable
-private fun Field(
+internal fun Field(
     label: Int, value: String, modifier: Modifier = Modifier, unit: String? = null, numeric: Boolean = true, placeholder: String = "",
     keyboard: KeyboardType = if (numeric) KeyboardType.Decimal else KeyboardType.Text, onChange: (String) -> Unit
 ) = OutlinedTextField(
@@ -245,7 +245,7 @@ private fun Field(
 )
 
 @Composable
-private fun Halves(content: @Composable (Modifier) -> Unit) =
+internal fun Halves(content: @Composable (Modifier) -> Unit) =
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { content(Modifier.weight(1f)) }
 
 /** Leistung in kW und PS nebeneinander, beide lassen sich eintippen. */
