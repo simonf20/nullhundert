@@ -160,7 +160,9 @@ class Measurer(
     private fun checkStanding(now: Double) {
         val fix = fixes.lastOrNull()
         if (fix == null || now - fix.t > 4 || fix.sigma > 2.0) return change(Phase.NO_GPS)
-        if (fix.speed > STILL || fall.active) return change(Phase.WAIT_STOP)
+        // Zwei Werte, sonst gilt gleichmäßiges Ausrollen kurz vor dem Halt schon als Stillstand
+        val last = fixes.getOrNull(fixes.size - 2) ?: fix
+        if (max(fix.speed, last.speed) > STILL || fall.active) return change(Phase.WAIT_STOP)
         val recent = tail(now, 1.5).toList()
         if (samples.first().t > now - 1.5) return change(Phase.SETTLING)
         val blocks = smooth(recent)

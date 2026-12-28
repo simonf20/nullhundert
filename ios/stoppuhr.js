@@ -1,7 +1,7 @@
 // Mitlaufende Zeit für den Hauptwert, gleich wie Stopwatch.kt in der Android-App.
 // Nur für die Anzeige während der Fahrt. Die genaue Zeit rechnet danach messung.js aus der ganzen Aufzeichnung.
-import { ONE_FOOT } from './messung';
-
+const FIRST_FOOT = 0.35; // s, so lange dauert der erste Fuß etwa
+const SURE = 2; // km/h über dem Startwert, erst dann gilt er als durchfahren
 const STALL = 1.5; // s ohne Fortschritt, dann war es kein Lauf
 
 export class Stopwatch {
@@ -16,7 +16,7 @@ export class Stopwatch {
     this.changed = 0; // wann es sich zuletzt geändert hat
     this.peak = 0; // bisher schnellstes Tempo, beim Bremsen das langsamste
     this.peakTime = 0;
-    this.way = 0;
+    this.crossed = null; // Startwert gerade durchfahren, noch nicht sicher
     this.now = 0;
   }
 
@@ -32,7 +32,6 @@ export class Stopwatch {
   /** launched ist der erkannte Start aus dem Stand auf der Uhr von t, sonst null. */
   update(t, kmh, launched, main, rollout) {
     const before = this.before;
-    const step = t - this.now;
     const { changed } = this;
     if (kmh !== before) this.changed = t;
     this.before = kmh;
@@ -44,14 +43,8 @@ export class Stopwatch {
         return;
       }
       if (this.begin === null || (this.end !== null && launched > this.end)) {
-        this.begin = launched;
+        this.begin = launched + (rollout ? FIRST_FOOT : 0);
         this.end = null;
-        this.way = 0;
-      }
-      // Mit Rollout beginnt die Zeit erst nach dem ersten Fuß
-      if (rollout && this.way < ONE_FOOT) {
-        this.way += (kmh / 3.6) * step;
-        this.begin = t;
       }
       if (this.end === null && kmh >= main.to) this.end = t;
       return;
@@ -61,7 +54,13 @@ export class Stopwatch {
     if (!this.active) {
       if (!ahead(before, main.from) && ahead(kmh, main.from)) {
         // Kommt das Tempo nur vom GPS, springt es einmal pro Sekunde. Dann lag der Start dazwischen.
-        this.begin = t - ((kmh - main.from) / (kmh - before)) * Math.min(1.5, t - changed);
+        this.crossed = t - ((kmh - main.from) / (kmh - before)) * Math.min(1.5, t - changed);
+      }
+      if (!ahead(kmh, main.from)) this.crossed = null;
+      // Beim Rollen um den Startwert herum soll die Uhr nicht anspringen
+      if (this.crossed !== null && sign * (kmh - main.from) > SURE) {
+        this.begin = this.crossed;
+        this.crossed = null;
         this.end = null;
         this.peak = kmh;
         this.peakTime = t;

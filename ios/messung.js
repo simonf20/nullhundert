@@ -199,7 +199,9 @@ export class Measurer {
   checkStanding(now) {
     const fix = this.fixes[this.fixes.length - 1];
     if (!fix || now - fix.t > 4 || fix.sigma > 2) return this.change('NO_GPS');
-    if (fix.speed > STILL || this.fall.active) return this.change('WAIT_STOP');
+    // Zwei Werte, sonst gilt gleichmäßiges Ausrollen kurz vor dem Halt schon als Stillstand
+    const last = this.fixes[this.fixes.length - 2] ?? fix;
+    if (Math.max(fix.speed, last.speed) > STILL || this.fall.active) return this.change('WAIT_STOP');
     if (this.samples[0].t > now - 1.5) return this.change('SETTLING');
     const recent = this.tail(now, 1.5);
     const blocks = [];

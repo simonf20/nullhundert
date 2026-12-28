@@ -103,8 +103,8 @@ class LiveTracker {
         peakBrake = max(peakBrake, -(d dot ahead) / G)
         peakSide = max(peakSide, kotlin.math.abs(d dot side) / G)
 
-        // Handy umgelegt: neu lernen
-        if ((slow - base).length > 5) {
+        // Handy umgelegt: neu lernen. Beim Beschleunigen wirkt mehr als nur die Schwerkraft, dann liegt es noch richtig.
+        if ((slow - base).length > 5 && kotlin.math.abs(slow.length - base.length) < 1) {
             if (offSince.isNaN()) offSince = s.t
             if (s.t - offSince > 2) {
                 forget()
