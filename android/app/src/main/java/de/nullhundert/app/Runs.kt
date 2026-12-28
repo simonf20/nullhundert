@@ -282,6 +282,10 @@ class SavedRun(val time: Long, val result: RunResult, val info: RunInfo = RunInf
         return (i - 1 + (kmh - curve[i - 1]) / (curve[i] - curve[i - 1])).toFloat()
     }
 
+    /** Viertelmeile aus dem Stand, null, wenn der Lauf kürzer ist. */
+    fun quarter(): DistanceTime? = (if (brakes) null else Motor.distanceTime(result.curve))
+        ?.let { if (Runs.rollout) DistanceTime(it.seconds - rollout, it.kmh) else it }
+
     fun date(): String =
         DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, Language.locale).format(Date(time))
 
@@ -436,6 +440,16 @@ object Runs {
     /** Misst nur für die Seite „Live“, ohne Messung. */
     var viewer: LiveTracker? = null
 
+    /** Tempo vom OBD-Adapter statt vom Handy-GPS. */
+    var obdSpeed: Boolean
+        get() = prefs.getBoolean("obdSpeed", false)
+        set(value) = prefs.edit().putBoolean("obdSpeed", value).apply()
+
+    /** Gelerntes je Auto, siehe CarData. */
+    var learned: String?
+        get() = prefs.getString("learned", null)
+        set(value) = prefs.edit().putString("learned", value).apply()
+
     /** Merkt sich ein Gerät, je Platz eines. */
     fun saveDevice(device: Device) {
         if (device.kind != null) gps = device else obd = device
@@ -449,10 +463,10 @@ object Runs {
     }
 
     /** Ab jetzt stehen nur noch Werte zur Wahl, die das Auto kennt. */
-    fun saveOffers(offers: List<ObdValue>) {
+    fun saveOffers(offers: List<ObdValue>, codes: List<String>?) {
         val now = obd ?: return
-        if (now.offers == offers) return
-        obd = now.copy(offers = offers)
+        if (now.offers == offers && now.codes == codes) return
+        obd = now.copy(offers = offers, codes = codes)
         storeDevices()
     }
 
@@ -569,6 +583,7 @@ object Runs {
         guest = System.currentTimeMillis()
         // Höchstwerte früherer Gäste zeigt keine Seite mehr
         saveMaxima(maxima.filterKeys { !it.startsWith("guest") })
+        CarData.forget { it.startsWith("guest") }
         saveGarage(cars, null)
     }
 
@@ -582,6 +597,7 @@ object Runs {
 
     fun removeCar(old: Car) = (cars.filter { it.id != old.id }).let { rest ->
         saveMaxima(maxima - old.id)
+        CarData.forget { it == old.id }
         saveGarage(rest, if (car?.id == old.id) rest.firstOrNull() else car)
     }
 

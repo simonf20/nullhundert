@@ -4,6 +4,8 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,7 +44,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,6 +58,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -112,6 +119,8 @@ class UiState(
     /** Gemerkte Geräte mit dem, was sie gerade machen */
     val devices: List<Pair<Device, LinkStatus>>,
     val obdValues: List<ObdValue>,
+    /** Tempo vom OBD-Adapter statt vom Handy-GPS */
+    val obdSpeed: Boolean,
     /** Funde der Suche */
     val found: List<Found>,
     val bluetooth: Bluetooth,
@@ -126,17 +135,40 @@ fun TextStyle.digits() = copy(fontFeatureSettings = "tnum")
 
 fun format(pattern: String, time: Long): String = SimpleDateFormat(pattern, Language.locale).format(Date(time))
 
+/** Gesetzt, solange an einem Regler gezogen wird. Dann rollt die Seite nicht. */
+private val LocalHold = compositionLocalOf<MutableState<Boolean>?> { null }
+
+/** Für Regler: Vom Berühren bis zum Loslassen bleibt die Seite stehen. */
+@Composable
+fun Modifier.holdsPage(): Modifier {
+    val hold = LocalHold.current ?: return this
+    return pointerInput(hold) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            hold.value = true
+            try {
+                do { val event = awaitPointerEvent(PointerEventPass.Final) } while (event.changes.any { it.pressed })
+            } finally {
+                hold.value = false
+            }
+        }
+    }
+}
+
 /** form = true hält Eingabefelder über der Tastatur. */
 @Composable
 fun Page(padding: PaddingValues, bottom: Int = 24, form: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        (if (form) Modifier.consumeWindowInsets(padding).imePadding() else Modifier)
-            .verticalScroll(rememberScrollState())
-            .padding(padding)
-            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottom.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        content = content
-    )
+    val hold = remember { mutableStateOf(false) }
+    CompositionLocalProvider(LocalHold provides hold) {
+        Column(
+            (if (form) Modifier.consumeWindowInsets(padding).imePadding() else Modifier)
+                .verticalScroll(rememberScrollState(), enabled = !hold.value)
+                .padding(padding)
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottom.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            content = content
+        )
+    }
 }
 
 @Composable
@@ -383,6 +415,7 @@ class SettingsActions(
     /** true = externes GPS, false = OBD-Adapter */
     val addDevice: (Boolean) -> Unit,
     val removeDevice: (Device) -> Unit,
+    val obdSpeed: (Boolean) -> Unit,
     val newSplit: () -> Unit
 )
 
@@ -395,6 +428,10 @@ fun SettingsPage(state: UiState, padding: PaddingValues, actions: SettingsAction
     DeviceSettings(state, actions)
 
     ConfigSettings(state, actions.configure)
+
+    Heading(stringResource(R.string.unit))
+    Choice(listOf(false, true), state.mph, actions.mph) { if (it) "mph" else "km/h" }
+    SwitchItem(stringResource(R.string.rollout), stringResource(R.string.rollout_detail), state.rollout, 0, 1, actions.rollout)
 
     Heading(stringResource(R.string.ranges))
     Group {
@@ -422,10 +459,6 @@ fun SettingsPage(state: UiState, padding: PaddingValues, actions: SettingsAction
         ) { Text(stringResource(R.string.range_add)) }
     }
     Soft(stringResource(R.string.ranges_hint), Modifier.padding(horizontal = 4.dp))
-
-    Heading(stringResource(R.string.unit))
-    Choice(listOf(false, true), state.mph, actions.mph) { if (it) "mph" else "km/h" }
-    SwitchItem(stringResource(R.string.rollout), stringResource(R.string.rollout_detail), state.rollout, 0, 1, actions.rollout)
 
     Heading(stringResource(R.string.in_car))
     Group {
@@ -480,6 +513,7 @@ data class Tab(val key: String, val title: Int, @param:DrawableRes val icon: Int
 val TABS = listOf(
     Tab("measure", R.string.car_tab_measure, R.drawable.tab_measure),
     Tab("speed", R.string.live, R.drawable.tab_speed),
+    Tab("motor", R.string.motor, R.drawable.tab_motor),
     Tab("runs", R.string.runs, R.drawable.tab_runs),
     Tab("settings", R.string.settings, R.drawable.tab_settings)
 )

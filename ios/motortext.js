@@ -28,7 +28,7 @@ const CHECKS = {
   mixGoal: ['Gemisch gegen Vorgabe', ({ value: x, extra: y }) => t('Ist {x}, Soll {y}', { x: two(x), y: two(y) })],
   trim: ['Gemischkorrektur', ({ state, value: x }) => t(state === 'good' ? '{x} %' : '{x} %, mehr als üblich', { x: one(x) })],
   retard: ['Zündung', ({ state, value: x, extra: y }) => (state === 'good' ? t('Kein Einbruch bei Vollgas')
-    : t('{x}° zurückgenommen bei {y} U/min, kann Klopfen sein', { x: whole(x), y: whole(y) }))],
+    : t('{x}° zurückgenommen bei {y} U/min, kann Klopfen sein', { x: whole(x), y: whole(Math.round(y / 50) * 50) }))],
   rail: ['Kraftstoffdruck', ({ state, value: x, extra: y }) => t(state === 'good' ? '{x}–{y} bar bei Vollgas' : 'Fällt bei Vollgas von {y} auf {x} bar', { x: whole(x), y: whole(y) })],
   coolant: ['Kühlwasser', warmth],
   oil: ['Öl', warmth],

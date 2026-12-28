@@ -74,6 +74,7 @@ fun DeviceSettings(state: UiState, actions: SettingsActions) {
             }
         }
     }
+    SwitchItem(stringResource(R.string.obd_speed), stringResource(R.string.obd_speed_detail), state.obdSpeed, 0, 1, actions.obdSpeed)
     Soft(stringResource(R.string.devices_hint), Modifier.padding(horizontal = 4.dp))
 }
 

@@ -14,6 +14,7 @@ import { decimal, t, unitText } from './sprache';
 
 const number = (v, digits = 0) => decimal(v, digits).replace('-', '−');
 const rpmUnit = () => unitText('U/min');
+const round50 = (rpm) => Math.round(rpm / 50) * 50;
 
 /** Wertet einen Lauf aus. cfg.learned = gelernte Verhältnisse je Profil. */
 export function engineOf(run, cfg, codes) {
@@ -167,8 +168,8 @@ function Boost({ boost }) {
   const { s } = useTheme();
   if (!boost) return null;
   const items = [
-    { label: t('Höchster Druck'), value: number(boost.max, 2), unit: 'bar' }, { label: t('bei Drehzahl'), value: number(boost.rpm), unit: rpmUnit() },
-    ...(boost.build === null ? [] : [{ label: t('Aufbau bis 90 %'), value: number(boost.build, 1), unit: 's' }, { label: t('Voll da ab'), value: number(boost.buildRpm), unit: rpmUnit() }]),
+    { label: t('Höchster Druck'), value: number(boost.max, 2), unit: 'bar' }, { label: t('bei Drehzahl'), value: number(round50(boost.rpm)), unit: rpmUnit() },
+    ...(boost.build === null ? [] : [{ label: t('Aufbau bis 90 %'), value: number(boost.build, 1), unit: 's' }, { label: t('Voll da ab'), value: number(round50(boost.buildRpm)), unit: rpmUnit() }]),
   ];
   return (
     <View style={[s.card, { gap: 10, paddingHorizontal: 14, paddingVertical: 14 }]}>
@@ -213,12 +214,12 @@ function Compare({ run, info, partner, other, runs, cfg, onChoose }) {
     return found?.kw ? toPs(found.kw) : null;
   };
   const changed = JSON.stringify(run.car?.mod ?? null) !== JSON.stringify(partner.car?.mod ?? null);
-  // [Name, dieser Lauf, der andere, Einheit, Nachkommastellen, mehr ist besser]
+  // [Name, dieser Lauf, der andere, Einheit, Nachkommastellen, mehr ist besser, ab diesem Unterschied zählt es]
   const rows = [
-    [`${split.label}`, timingFor(run, split, cfg)?.seconds, timingFor(partner, split, cfg)?.seconds, 's', 2, false],
-    [t('¼ Meile'), qa?.seconds, qb?.seconds, 's', 2, false],
-    [t('Leistung'), a.ps, b.ps, 'PS', 0, true], [t('Leistung aus der Fahrt'), driven(run), driven(partner), 'PS', 0, true], [t('Drehmoment'), a.nm, b.nm, 'Nm', 0, true],
-    [t('Ladedruck'), a.boost, b.boost, 'bar', 2, null], [t('Druckaufbau'), a.build, b.build, 's', 1, false], [t('Ansaugluft'), a.intake, b.intake, '°C', 0, null],
+    [`${split.label}`, timingFor(run, split, cfg)?.seconds, timingFor(partner, split, cfg)?.seconds, 's', 2, false, 0.05],
+    [t('¼ Meile'), qa?.seconds, qb?.seconds, 's', 2, false, 0.05],
+    [t('Leistung'), a.ps, b.ps, 'PS', 0, true, 5], [t('Leistung aus der Fahrt'), driven(run), driven(partner), 'PS', 0, true, 10], [t('Drehmoment'), a.nm, b.nm, 'Nm', 0, true, 8],
+    [t('Ladedruck'), a.boost, b.boost, 'bar', 2, null], [t('Druckaufbau'), a.build, b.build, 's', 1, false, 0.15], [t('Ansaugluft'), a.intake, b.intake, '°C', 0, null],
   ].filter(([, x, y]) => x !== null && x !== undefined && y !== null && y !== undefined);
   return (
     <View style={s.list}>
@@ -233,10 +234,10 @@ function Compare({ run, info, partner, other, runs, cfg, onChoose }) {
         <View style={{ flex: 1.5 }} />
         {[changed ? stateName(run) : t('Dieser'), changed ? stateName(partner) : t('Anderer'), t('Differenz')].map((name, i) => <Text key={i} numberOfLines={1} style={[s.soft, styles.cell]}>{name}</Text>)}
       </View>
-      {rows.map(([name, x, y, unit, digits, more]) => {
+      {rows.map(([name, x, y, unit, digits, more, least]) => {
         const difference = x - y;
         const level = Math.abs(difference) < 0.5 * 10 ** -digits;
-        const better = more !== null && !level && difference > 0 === more;
+        const better = more !== null && Math.abs(difference) >= least && difference > 0 === more;
         return (
           <View key={name} style={[s.row, s.divider, { minHeight: 46 }]}>
             <Text numberOfLines={2} style={[s.text, { flex: 1.5, fontSize: 15 }]}>{name}</Text>
