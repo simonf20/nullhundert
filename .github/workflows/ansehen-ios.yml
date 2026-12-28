@@ -1,0 +1,33 @@
+name: iOS ansehen
+on:
+  push:
+    branches: [ansehen-ios]
+permissions:
+  contents: write
+concurrency:
+  group: ansehen-ios
+  cancel-in-progress: true
+jobs:
+  sim:
+    name: Simulator
+    runs-on: macos-26
+    timeout-minutes: 75
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Bauen und ansehen
+        run: |
+          mkdir -p "$HOME/bilder"
+          bash test/ios.sh > "$HOME/bilder/log.txt" 2>&1 || echo "FEHLER $?" >> "$HOME/bilder/log.txt"
+          tail -5 "$HOME/bilder/log.txt"
+      - name: Bilder ablegen
+        run: |
+          cd "$HOME/bilder"
+          grep -E "error:|FEHLER|SCHRITT|Exception|warning: .*Funk" log.txt | sort -u | head -80 > kurz.txt || true
+          tail -c 300000 log.txt > ende.txt; rm log.txt
+          git init -q -b bilder-ios; git config user.name bot; git config user.email bot@users.noreply.github.com
+          git add -A; git commit -qm Bilder
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" bilder-ios

@@ -1,0 +1,20 @@
+set -e
+echo "SCHRITT Xcode"; xcodebuild -version; xcrun simctl list runtimes
+cd ios
+echo "SCHRITT npm"; npm ci --no-audit --no-fund
+node ../test/auto.mjs
+echo "SCHRITT prebuild"; npx expo prebuild -p ios --no-install
+cat ios/Nullhundert/Info.plist | grep -A8 -E "UIBackgroundModes|Bluetooth" || true
+cd ios; echo "SCHRITT pods"; pod install
+echo "SCHRITT xcodebuild"
+xcodebuild -workspace Nullhundert.xcworkspace -scheme Nullhundert -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/dd ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO -quiet
+APP=$(find /tmp/dd/Build/Products -maxdepth 2 -name 'Nullhundert.app' | head -1); echo "SCHRITT App $APP"
+DEV=$(xcrun simctl list devices available | grep -E "iPhone 17 \(|iPhone 17 Pro \(|iPhone 16 \(" | head -1 | grep -oE "[0-9A-F-]{36}"); echo "SCHRITT Gerät $DEV"
+xcrun simctl boot $DEV; xcrun simctl bootstatus $DEV
+xcrun simctl install $DEV "$APP"
+xcrun simctl privacy $DEV grant location-always de.nullhundert.app; xcrun simctl privacy $DEV grant motion de.nullhundert.app || true
+xcrun simctl location $DEV set 48.76,11.42 || true
+xcrun simctl launch $DEV de.nullhundert.app -AppleLanguages "(de)" -AppleLocale de_DE
+for i in $(seq 1 24); do sleep 5; xcrun simctl io $DEV screenshot "$HOME/bilder/$(printf %02d $i).png"; done
+xcrun simctl spawn $DEV log show --last 4m --predicate 'process == "Nullhundert"' --style compact | grep -iE "error|exception|fault|funk" | head -60 || true
+echo "SCHRITT fertig"
