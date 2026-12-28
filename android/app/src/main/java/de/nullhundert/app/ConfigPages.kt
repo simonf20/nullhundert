@@ -66,7 +66,7 @@ private fun CheckItem(text: String, detail: String?, on: Boolean, index: Int, co
 /** Seite mit allen Messwerten. Kennt die App das Auto schon, stehen nur die Fahrzeugdaten da, die es liefert. */
 @Composable
 fun ValuesPage(state: UiState, padding: PaddingValues) = Page(padding) {
-    Heading(stringResource(R.string.driving_values))
+    Heading(stringResource(R.string.dynamics))
     Group {
         Force.entries.forEachIndexed { i, force ->
             CheckItem(stringResource(force.title), null, force in state.forces, i, Force.entries.size) {

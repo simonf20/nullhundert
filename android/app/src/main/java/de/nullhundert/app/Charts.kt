@@ -182,7 +182,8 @@ fun Charts(
     Column(Modifier.padding(top = 10.dp)) {
         Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
             Row {
-                Text(time, Modifier.alignByBaseline(), fontWeight = FontWeight.Bold, maxLines = 1, style = MaterialTheme.typography.headlineMedium.digits())
+                Text(stringResource(R.string.at_time), Modifier.alignByBaseline().padding(end = 5.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(time, Modifier.alignByBaseline(), fontWeight = FontWeight.Bold, maxLines = 1, style = MaterialTheme.typography.titleLarge.digits())
                 if (!long) Text(" s", Modifier.alignByBaseline(), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
             }
             Text(

@@ -72,7 +72,7 @@ export function ValuePicker({ cfg, onChange }) {
   const toggle = (list, key) => (list.includes(key) ? list.filter((k) => k !== key) : [...list, key]);
   return (
     <Sheet>
-      <Text accessibilityRole="header" style={[s.heading, { marginTop: 0 }]}>{t('Fahrwerte')}</Text>
+      <Text accessibilityRole="header" style={[s.heading, { marginTop: 0 }]}>{t('Fahrdynamik')}</Text>
       <View style={s.list}>
         {Object.entries(FORCES).map(([key, name], i) => (
           <CheckRow key={key} first={!i} label={t(name)} on={forces.includes(key)} onPress={() => onChange({ forces: toggle(forces, key) })} />

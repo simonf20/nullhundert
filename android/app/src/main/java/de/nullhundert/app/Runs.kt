@@ -222,11 +222,11 @@ class SavedRun(val time: Long, val result: RunResult, val info: RunInfo = RunInf
         return startIndex() to (stop ?: (curve.size - 1f))
     }
 
-    /** Zeiten in 10er-Schritten ab 0, leer bei Läufen aus der Fahrt. Ohne 1-ft-Rollout. */
-    fun steps(): List<Pair<String, Double>> {
+    /** Zeiten und Wege in 10er-Schritten ab 0 als (Name, Sekunden, Meter), leer bei Läufen aus der Fahrt. Ohne 1-ft-Rollout. */
+    fun steps(): List<Triple<String, Double, Double>> {
         if (brakes || result.curve[0] >= 3) return emptyList()
         return generateSequence(10) { it + 10 }.map { Split(0.0, Units.fromUnit(it.toDouble())) }.takeWhile { it.to <= result.topSpeed }
-            .mapNotNull { split -> plain(split)?.let { split.label to it.seconds } }.toList()
+            .mapNotNull { split -> plain(split)?.let { Triple(split.label, it.seconds, way(split) ?: return@let null) } }.toList()
     }
 
     /** 0–100 mit Rollout, wenn der Lauf es enthält. */
@@ -283,8 +283,11 @@ class SavedRun(val time: Long, val result: RunResult, val info: RunInfo = RunInf
         return (i - 1 + (kmh - curve[i - 1]) / (curve[i] - curve[i - 1])).toFloat()
     }
 
+    /** Zeit und Tempo nach einer Strecke aus dem Stand, ohne 1-ft-Rollout. */
+    fun after(meters: Double): DistanceTime? = if (brakes) null else Motor.distanceTime(result.curve, meters)
+
     /** Viertelmeile aus dem Stand, null, wenn der Lauf kürzer ist. */
-    fun quarter(): DistanceTime? = (if (brakes) null else Motor.distanceTime(result.curve))
+    fun quarter(): DistanceTime? = after(Motor.QUARTER_MILE)
         ?.let { if (Runs.rollout) DistanceTime(it.seconds - rollout, it.kmh) else it }
 
     fun date(): String =

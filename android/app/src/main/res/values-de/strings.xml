@@ -228,10 +228,11 @@
     <string name="way">Strecke</string>
     <string name="moment">Zeitpunkt</string>
     <string name="steps">Zeiten in 10er-Schritten</string>
+    <string name="step_ways">Wege in 10er-Schritten</string>
+    <string name="with_speed">mit %1$s %2$s</string>
     <string name="slope">Steigung</string>
-    <string name="way_for">Strecke für %1$s</string>
     <string name="altitude">Höhe über dem Meer</string>
-    <string name="density_altitude">Dichtehöhe</string>
+    <string name="air_like">(Luft so dicht wie auf %1$s)</string>
     <string name="drive_title">Fahrt</string>
     <string name="drive_delete">Diese Fahrt löschen</string>
     <string name="drive_delete_question">Diese Fahrt löschen?</string>
@@ -254,7 +255,8 @@
     <string name="min_max">Min–Max</string>
     <string name="change_range">Bereich %1$s, ändern</string>
     <string name="range_none">Kein Lauf enthält %1$s %2$s.</string>
-    <string name="range_tap">Antippen zeigt den Abschnitt oben und im Diagramm.</string>
+    <string name="range_tap">Zeit antippen, um den Abschnitt im Diagramm zu sehen.</string>
+    <string name="at_time">bei</string>
     <string name="signal_grow">Wachsender Rand</string>
     <string name="best_time">Bisherige Bestzeit</string>
     <string name="best_braking">Kürzester Bremsweg</string>
@@ -305,7 +307,7 @@
     <string name="lateral">Querkraft</string>
     <string name="g_forces">G-Kräfte</string>
     <string name="best_times">Bestzeiten</string>
-    <string name="maxima">Maxima</string>
+    <string name="dynamics">Fahrdynamik</string>
     <string name="shortest_ways">Kürzeste Wege</string>
     <string name="signal_middle">Tempolinie aus der Mitte</string>
     <string name="signal_leds">Schaltblitz</string>
@@ -331,7 +333,6 @@
     <string name="tiles_all">Alle sichtbar</string>
     <string name="tiles_some">Ausgeblendet: %1$s</string>
     <string name="tiles_hint">Die oberste Kachel jeder Seite bleibt immer.</string>
-    <string name="driving_values">Fahrwerte</string>
     <string name="driving_hint">Kommen vom Handy oder vom externen GPS.</string>
     <string name="obd_later">Zu sehen, sobald ein OBD-Adapter verbunden ist.</string>
     <string name="design_light">Hell</string>
@@ -430,6 +431,7 @@
     <string name="comparison_none">Mit einem zweiten Lauf mit OBD-Werten siehst du hier den Unterschied, etwa vor und nach einem Umbau.</string>
     <string name="change">Ändern</string>
     <string name="quarter">¼ Meile</string>
+    <string name="eighth">⅛ Meile</string>
     <string name="power_driven">Leistung aus der Fahrt</string>
     <string name="this_run">Dieser</string>
     <string name="other_run">Anderer</string>
@@ -545,6 +547,7 @@
     <string name="code_gearbox">Getriebesteuerung</string>
     <string name="code_lambda">Lambdasonde vor Kat</string>
     <string-array name="news_1_13">
+        <item>Laufdetails neu geordnet: Werte zuerst, Tabelle in 10er-Schritten mit Zeiten, Wegen, ⅛ und ¼ Meile</item>
         <item>Werkzeuge unter „Analyse“: korrigierte Zeit, Motorleistung und Fehlerspeicher auslesen und löschen</item>
         <item>Laufdetails zeigen die korrigierte Zeit, umgerechnet auf 0 % Steigung</item>
         <item>Ziel in Android Auto wechseln, mit Vor und Zurück</item>

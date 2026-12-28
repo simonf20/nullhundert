@@ -3,7 +3,7 @@
 import { fromUnit, shown } from './einheit';
 import { carName, current, ownerOf } from './garage';
 import { CURVE_STEP, ONE_FOOT, makeSplit } from './messung';
-import { distanceTime } from './motor';
+import { QUARTER_MILE, distanceTime } from './motor';
 import { decimal, longDate, shortDate, t as text } from './sprache';
 
 export const sec = (v) => decimal(v, 2);
@@ -73,16 +73,22 @@ export function headlineSpan(run, cfg) {
   return [start, stop === null || stop < 0 ? run.curve.length - 1 : stop];
 }
 
-/** Zeiten in 10er-Schritten ab 0 als [Name, Sekunden], leer bei Läufen aus der Fahrt. Ohne 1-ft-Rollout. */
+/** Zeiten und Wege in 10er-Schritten ab 0 als [Name, Sekunden, Meter], leer bei Läufen aus der Fahrt. Ohne 1-ft-Rollout. */
 export function steps(run) {
   if (brakes(run) || run.curve[0] >= 3) return [];
   const list = [];
   for (let v = 10; fromUnit(v) <= run.topSpeed; v += 10) {
     const split = makeSplit(0, fromUnit(v));
     const timing = timingOf(run, split, {});
-    if (timing) list.push([split.label, timing.seconds]);
+    if (timing) list.push([split.label, timing.seconds, wayOf(run, split, {})]);
   }
   return list;
+}
+
+/** Achtel- und Viertelmeile aus dem Stand als { name, meters, seconds, kmh }, soweit der Lauf reicht. Ohne 1-ft-Rollout. */
+export function miles(run) {
+  if (brakes(run)) return [];
+  return [['⅛ Meile', QUARTER_MILE / 2], ['¼ Meile', QUARTER_MILE]].map(([name, meters]) => ({ name, meters, ...distanceTime(run, meters) })).filter((x) => x.seconds);
 }
 
 /** 0–100 mit Rollout, wenn der Lauf es enthält. */
