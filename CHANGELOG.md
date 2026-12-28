@@ -1,8 +1,8 @@
 # Änderungen
 
-## In Arbeit
+## 1.11
 
-Für iPhone und Android:
+### Android 1.11.1
 
 - „Live“ aufgeräumt: Tempo und G-Kräfte sind kleiner, das höchste Tempo steht am Ende des Bogens, die höchsten G-Kräfte rund um den Kreis, links und rechts getrennt. Alle Werte darunter liegen in einer Kachel
 - Neuer Bereich „Konfiguration“: Messwerte auswählen (auch Tempo und G-Kräfte), Kacheln ein- und ausblenden, Anzeige beim Messen
@@ -11,7 +11,14 @@ Für iPhone und Android:
 - Design wählbar: Automatisch, Hell oder Dunkel
 - „Lauflicht“ ist die neue Voreinstellung beim Messen
 
-## 1.11
+### iPhone 1.11.1
+
+- „Live“ aufgeräumt: Tempo und G-Kräfte sind kleiner, das höchste Tempo steht am Ende des Bogens, die höchsten G-Kräfte rund um den Kreis, links und rechts getrennt. Alle Werte darunter liegen in einer Kachel
+- Neuer Bereich „Konfiguration“: Messwerte auswählen (auch Tempo und G-Kräfte), Kacheln ein- und ausblenden, Anzeige beim Messen
+- Kacheln auf „Messen“ und „Live“ lange drücken, um sie auszublenden. Die oberste bleibt
+- Externes GPS und OBD-Adapter werden getrennt verbunden
+- Design wählbar: Automatisch, Hell oder Dunkel
+- „Lauflicht“ ist die neue Voreinstellung beim Messen
 
 ### Android 1.11.0
 
