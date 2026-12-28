@@ -100,18 +100,7 @@ try:
     def wahl(t):
         S(f'am force-stop {A}'); x=S(f'run-as {A} cat shared_prefs/runs.xml'); x=re.sub(r'\s*<string name="signal">\w+</string>','',x).replace('</map>',f'<string name="signal">{t}</string></map>')
         S(f'run-as {A} sh -c "cat > shared_prefs/runs.xml"',x.encode()); S(f'am start -W -n {A}/.MainActivity'); time.sleep(4)
-    S('cmd bluetooth_manager enable'); time.sleep(3); G.start(); time.sleep(6)
-    def verbinde(name):
-        tap('Einstellungen',last=True); hoch(); tap('Gerät verbinden',scroll=2) if [x for x in nodes() if x[0]=='Gerät verbinden'] else tap('Weiteres Gerät',scroll=2)
-        time.sleep(5); pic('20'+name[:4]); tap(name,scroll=0); time.sleep(6); pic('21'+name[:4])
-    verbinde('RaceBox'); verbinde('VEEPEAK'); time.sleep(4); pic('22')
-    falsch=8
-    def messen(k):
-        tap('Messen',last=True); time.sleep(1); tap('Messung starten',scroll=0); time.sleep(1); th=threading.Thread(target=drive); th.start(); time.sleep(14); pic(f'3{k}a'); time.sleep(13.5); pic(f'3{k}b'); th.join(); pic(f'3{k}c'); tap('Messung beenden',scroll=0)
-        x=S(f'run-as {A} cat shared_prefs/runs.xml'); m=re.search(r'name="list">([^<]*)',x)[1].split('&#10;')[0].replace('&quot;','"'); print('LAUF',m[:60],re.findall(r'S0_100:[^,|]*',m),re.findall(r'"gps":"\w+"|"accuracy":[\d.]+',m),[k for k in re.findall(r'"(rpm|torque|power|boost)":',m)])
-    messen(0); tap('Einstellungen',last=True); hoch()
-    n=[x for x in nodes() if x[1].startswith('RaceBox') and 'entfernen' in x[1]][0][2]; S(f'input tap {(n[0]+n[2])//2} {(n[1]+n[3])//2}'); time.sleep(2)
-    verbinde('DRG70'); messen(1)
-    print('\n'.join(G.state['log']))
+    demo('Aus dem Stand mit RaceBox',9); pic('10'); time.sleep(4); pic('11'); time.sleep(12); tap('Messen',last=True); pic('12')
+    print(S(f'dumpsys media_session | grep -A3 Nullhundert | head -8'))
 except Exception: traceback.print_exc(); pic('99_fehler'); print([x[:2] for x in nodes()][:40])
 print(S('logcat -d -s Nullhundert:* AndroidRuntime:E')[-3000:])
