@@ -26,14 +26,14 @@ Oben im Kreis ist Gas, unten Bremse. Die Fahrtrichtung lernt die App beim ersten
 
 ## CSV
 
-Rohdaten mit 100 Hz Sensor und GPS: `pandas.read_csv(datei, comment="#")`
+Rohdaten mit 100 Hz Sensor, GPS und Barometer: `pandas.read_csv(datei, comment="#")`
 
 ## So wird gemessen
 
 Der Beschleunigungssensor (100 Werte pro Sekunde) liefert den Verlauf, das GPS die richtige Geschwindigkeit.
 `RunAnalyzer.kt` gleicht beides ab. `±` ist der Bereich, in dem der wahre Wert nach der Rechnung meist liegt.
 Aus der Fahrt gewinnt die App Ruhelage und Fahrtrichtung aus dem Vergleich beider Quellen.
-Zeiten ab 0 zählen ab der ersten Bewegung, ohne „1-foot rollout“.
+Zeiten ab 0 zählen ab der ersten Bewegung. Mit eingeschaltetem 1-ft-Rollout zählen sie erst nach den ersten 30 cm.
 
 ## Aufbau
 
@@ -41,7 +41,10 @@ Zeiten ab 0 zählen ab der ersten Bewegung, ohne „1-foot rollout“.
 - `RunAnalyzer.kt`: rechnet die Zeiten
 - `LiveTracker.kt`, `LivePainter.kt`: Tempo und G-Kräfte
 - `MeasureService.kt`: Sensoren, Hintergrundbetrieb und Android Auto
-- `MainActivity.kt`, `CurveView.kt`: Handy-Oberfläche
+- `Garage.kt`: Autos, Umbauten und Eingaben
+- `PowerEstimate.kt`: schätzt die Motorleistung, gleiche Rechnung wie `leistung.js` beim iPhone
+- `Net.kt`: Autoliste und Wetter
+- `MainActivity.kt`, `Pages.kt`, `GaragePages.kt`: Handy-Oberfläche
 
 ## Selbst bauen
 

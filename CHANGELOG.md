@@ -2,6 +2,14 @@
 
 ## 1.7
 
+### Android 1.7.0
+
+- Garage, Autoliste, Umbauten, Leistungsschätzung, Wetter und Profilbild wie beim iPhone
+- Luftdruck und Höhe werden aufgezeichnet, wenn das Handy ein Barometer hat, und stehen im CSV-Export
+- Android Auto zeigt unter „Läufe“ die des gewählten Autos
+- Höchsttempo, stärkste Beschleunigung und Bremsung bei den Bestwerten
+- Weniger Hinweistexte in den Einstellungen
+
 ### iPhone 1.7.0
 
 - Garage in den Einstellungen: mehrere Autos, Auswahl nach Marke, Modell, Baujahr und Motor oder selbst eingetragen
