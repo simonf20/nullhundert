@@ -460,4 +460,107 @@
     <string name="g_circle">G-Kreis</string>
     <string name="mark_set">Differenz ab hier</string>
     <string name="mark_remove">Marke entfernen</string>
+    <string name="level_time">Korrigierte Zeit</string>
+    <string name="level_note" formatted="false">(auf 0 % Steigung umgerechnet)</string>
+    <string name="level_detail" formatted="false">Auf 0 % Steigung umrechnen</string>
+    <string name="level_title" formatted="false">Korrigierte Zeit (auf 0 % Steigung umgerechnet)</string>
+    <string name="level_input">Gemessene Zeit</string>
+    <string name="slope_down">Gefälle</string>
+    <string name="level_wrong">Zeit und Steigung passen nicht zusammen.</string>
+    <string name="level_same">Kein Unterschied zur gemessenen Zeit</string>
+    <string name="level_faster">%1$s s schneller als gemessen</string>
+    <string name="level_slower">%1$s s langsamer als gemessen</string>
+    <string name="level_hint">Rechnet mit einem üblichen Beschleunigungsverlauf. Bei eigenen Läufen steht die korrigierte Zeit in den Laufdetails, dort nutzt die App den gemessenen Verlauf.</string>
+    <string name="tools">Werkzeuge</string>
+    <string name="tool_power">Motorleistung</string>
+    <string name="tool_power_detail">Aus einem Lauf oder einer Zeit berechnen</string>
+    <string name="tool_codes_detail">Mit OBD-Adapter auslesen und löschen</string>
+    <string name="no_rising">Lege in den Einstellungen einen Abschnitt zum Beschleunigen an.</string>
+    <string name="one_range">Abschnitt</string>
+    <string name="from_run">Aus einem Lauf</string>
+    <string name="from_time">Aus einer Zeit</string>
+    <string name="from_run_empty">Nach dem ersten Lauf kannst du ihn hier auswählen.</string>
+    <string name="weight_driver">Gewicht mit Fahrer</string>
+    <string name="from_time_wrong">Diese Zeit passt zu keinem Auto mit diesem Gewicht.</string>
+    <string name="from_time_grip">Aus dem Stand entscheidet auch der Grip. Mit 100–200 wird es deutlich genauer.</string>
+    <string name="from_time_hint">Das Gewicht steht im Fahrzeugschein im Feld G, der Fahrer ist dort schon dabei. Gerechnet wird mit einer ebenen Strecke.</string>
+    <string name="codes_intro">Mit einem OBD-Adapter liest die App hier die Fehler, die dein Auto gespeichert hat, und kann sie löschen.</string>
+    <string name="codes_example">Mit einem Beispiel ansehen</string>
+    <string name="codes_example_end">Beispiel beenden</string>
+    <string name="codes_sample">Beispiel</string>
+    <string name="codes_busy">Einen Moment …</string>
+    <string name="codes_unread">Noch nicht ausgelesen</string>
+    <string name="codes_one">1 Fehler</string>
+    <string name="codes_count">%1$d Fehler</string>
+    <string name="codes_read_at">Ausgelesen: %1$s</string>
+    <string name="codes_stored">Gespeichert</string>
+    <string name="codes_pending">Noch nicht bestätigt</string>
+    <string name="codes_permanent">Dauerhaft</string>
+    <string name="codes_read">Neu auslesen</string>
+    <string name="codes_clear">Fehlerspeicher löschen</string>
+    <string name="codes_clear_yes">Löschen</string>
+    <string name="codes_measuring">Beende erst die Messung, dann kannst du neu auslesen und löschen.</string>
+    <string name="codes_cleared">Zuletzt gelöscht: %1$s, %2$s</string>
+    <string name="codes_permanent_hint">Dauerhafte Fehler löscht nur das Auto selbst, sobald es sie nicht mehr feststellt.</string>
+    <string name="codes_hint">Das ist der genormte Speicher für Motor und Abgas. Airbag, ABS und Komfort haben eigene Speicher, dafür braucht es ein Werkstattgerät.</string>
+    <string name="codes_clear_question">Fehlerspeicher löschen?</string>
+    <string name="codes_clear_text">Motor aus, Zündung an. Damit verschwinden auch Daten, die einer Werkstatt bei der Suche helfen, und das Auto muss seine Abgas-Selbsttests neu durchlaufen. Kurz vor der HU besser nicht löschen. Die Ursache ist damit nicht behoben.</string>
+    <string name="codes_failed">Das hat nicht geklappt</string>
+    <string name="codes_silent">Das Auto hat nicht geantwortet. Schalte die Zündung ein und versuche es noch einmal.</string>
+    <string name="codes_running">Stelle den Motor ab und lass die Zündung an.</string>
+    <string name="codes_refused">Das Steuergerät hat das Löschen abgelehnt.</string>
+    <string name="ok">OK</string>
+    <string name="news">Neu in dieser Version</string>
+    <string name="version">Version %1$s</string>
+    <string name="guide">Kurzanleitung</string>
+    <string name="guide_mount">Handy fest einlegen</string>
+    <string name="guide_mount_text">In eine Halterung oder so, dass es nicht verrutscht. Der Sensor misst jede Bewegung mit.</string>
+    <string name="guide_start_text">Danach kurz stehen bleiben, bis „Bereit“ erscheint.</string>
+    <string name="guide_drive">Losfahren</string>
+    <string name="guide_drive_text">Die Zeit startet und stoppt von selbst. Nur dort, wo es erlaubt und die Strecke frei ist.</string>
+    <string name="guide_more">Mehr mit Zubehör</string>
+    <string name="guide_more_text">Externes GPS von RaceBox oder dragy macht die Zeiten genauer. Ein OBD-Adapter mit Bluetooth LE zeigt Drehmoment, Ladedruck und Fehlerspeicher. Beides ist freiwillig und lässt sich in den Einstellungen unter „Geräte“ verbinden.</string>
+    <string name="guide_page">Seite %1$d von %2$d</string>
+    <string name="guide_go">Los geht’s</string>
+    <string name="car_goal">Ziel</string>
+    <string name="area_drive">Antrieb</string>
+    <string name="area_chassis">Fahrwerk</string>
+    <string name="area_body">Karosserie</string>
+    <string name="area_network">Datenverbindung</string>
+    <string name="code_valve">Steuerzeiten passen nicht</string>
+    <string name="code_maf">Luftmassenmesser</string>
+    <string name="code_intake">Ansaugluftfühler</string>
+    <string name="code_coolant">Kühlwasserfühler</string>
+    <string name="code_heater_front">Heizung der Lambdasonde vor Kat</string>
+    <string name="code_heater_rear">Heizung der Lambdasonde nach Kat</string>
+    <string name="code_boost">Ladedrucksensor</string>
+    <string name="code_crank">Kurbelwellensensor</string>
+    <string name="code_cam">Nockenwellensensor</string>
+    <string name="code_egr">Abgasrückführung zu schwach</string>
+    <string name="code_leak_small">Kleines Leck in der Tankentlüftung</string>
+    <string name="code_leak_large">Großes Leck in der Tankentlüftung</string>
+    <string name="code_speed">Geschwindigkeitssensor</string>
+    <string name="code_idle">Leerlauf zu hoch</string>
+    <string name="code_volt">Bordspannung zu niedrig</string>
+    <string name="code_gearbox">Getriebesteuerung</string>
+    <string name="code_lambda">Lambdasonde vor Kat</string>
+    <string-array name="news_1_13">
+        <item>Werkzeuge unter „Analyse“: korrigierte Zeit, Motorleistung und Fehlerspeicher auslesen und löschen</item>
+        <item>Laufdetails zeigen die korrigierte Zeit, umgerechnet auf 0 % Steigung</item>
+        <item>Ziel in Android Auto wechseln, mit Vor und Zurück</item>
+        <item>Kurzanleitung und Neuerungen in den Einstellungen</item>
+    </string-array>
+    <string-array name="news_1_12">
+        <item>Seite „Analyse“: Leistungskurve, Schaltpunkte, Ladedruck, Zustand und Vergleich mit OBD-Adapter</item>
+        <item>Android Auto zeigt nach dem Start sofort das Tempo, mit Farben für bereit, Lauf und Bestwert</item>
+        <item>Differenzmarke und freie Auswahl im Diagramm, Koordinaten von Start und Ende</item>
+        <item>Empfindlichkeit beim Anfahren einstellbar</item>
+    </string-array>
+    <string-array name="news_1_11">
+        <item>App für Wear OS zum Starten, Beenden und Ablesen</item>
+        <item>Messwerte, Kacheln und Anzeige beim Messen frei wählbar</item>
+        <item>Design: Automatisch, Hell oder Dunkel</item>
+    </string-array>
+    <string name="way_up">Bergauf</string>
+    <string name="way_down">Bergab</string>
 </resources>

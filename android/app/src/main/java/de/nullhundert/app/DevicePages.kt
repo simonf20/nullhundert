@@ -30,7 +30,7 @@ enum class Bluetooth { ON, OFF, DENIED, MISSING }
 
 /** Was ein Gerät gerade macht. */
 @Composable
-private fun statusText(device: Device, status: LinkStatus) = when (status.state) {
+internal fun statusText(device: Device, status: LinkStatus) = when (status.state) {
     LinkState.OFF -> stringResource(R.string.device_off)
     LinkState.DENIED -> stringResource(R.string.device_denied)
     LinkState.SEARCH -> stringResource(R.string.device_search)

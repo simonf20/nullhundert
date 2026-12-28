@@ -17,8 +17,8 @@ android {
         applicationId = "de.nullhundert.app"
         minSdk = 30
         targetSdk = 34
-        versionCode = 100_018 // Handy-Nummer mit 100 000 davor
-        versionName = "1.12.0"
+        versionCode = 100_019 // Handy-Nummer mit 100 000 davor
+        versionName = "1.13.1"
     }
 
     compileOptions {

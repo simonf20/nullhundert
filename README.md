@@ -12,8 +12,8 @@ Nur dort testen, wo es erlaubt und die Strecke frei ist.
 
 ## Versionen
 
-- **1.12**.x: Die ersten beiden Zahlen sind auf beiden Plattformen gleich und stehen für den Funktionsstand.
-- 1.12.**x**: Fehlerbehebungen, darf je Plattform abweichen.
+- **1.13**.x: Die ersten beiden Zahlen sind auf beiden Plattformen gleich und stehen für den Funktionsstand.
+- 1.13.**x**: Fehlerbehebungen, darf je Plattform abweichen.
 - Build-Nummern laufen getrennt: `versionCode` bei Android, automatisch durch Expo beim iPhone.
 - Jede Änderung kommt in `CHANGELOG.md`.
 
@@ -30,6 +30,7 @@ Beide Apps rechnen gleich. Wer hier etwas ändert, ändert es auf beiden Seiten:
 | `sensoren.js` | `MotionSensors.kt`, `Announcer.kt` |
 | `obd.js` | `Obd.kt` |
 | `motor.js` (Motoranalyse) | `Motor.kt` |
+| `werkzeuge.js` (korrigierte Zeit, Leistung aus einer Zeit) | `Tools.kt` |
 | `gaenge.js`, `autotempo.js` | `Gears.kt`, `CarData.kt` |
 | `laeufe.js`, `export.js` | `Runs.kt`, `CsvExport.kt` |
 
@@ -40,6 +41,7 @@ Beide Apps rechnen gleich. Wer hier etwas ändert, ändert es auf beiden Seiten:
 | `App.js`, `seiten.js`, `rahmen.ios.js` | `MainActivity.kt`, `Pages.kt` |
 | `anzeige.js` (Farben, Kurve, G-Kreis) | `Theme.kt`, `CurvePainter.kt`, `LivePainter.kt` |
 | `motorseite.js`, `motortext.js` | `MotorPage.kt` |
+| `werkzeugseite.js`, `willkommen.js`, `neues.js` | `ToolPages.kt` |
 | `diagramm.js`, `griff.js`, `modules/griff` | `Charts.kt` |
 | `konfiguration.js` | `ConfigPages.kt` |
 | `carplay.js` | `MeasureService.kt` |

@@ -82,14 +82,42 @@ private fun codeName(code: String): Int? = when (code) {
     "P0087" -> R.string.code_p0087
     "P0128" -> R.string.code_p0128
     "P0325" -> R.string.code_p0325
+    "P0016" -> R.string.code_valve
+    "P0101" -> R.string.code_maf
+    "P0113" -> R.string.code_intake
+    "P0118" -> R.string.code_coolant
+    "P0131" -> R.string.code_lambda
+    "P0135" -> R.string.code_heater_front
+    "P0141" -> R.string.code_heater_rear
+    "P0236" -> R.string.code_boost
+    "P0335" -> R.string.code_crank
+    "P0340" -> R.string.code_cam
+    "P0401" -> R.string.code_egr
+    "P0442" -> R.string.code_leak_small
+    "P0455" -> R.string.code_leak_large
+    "P0500" -> R.string.code_speed
+    "P0507" -> R.string.code_idle
+    "P0562" -> R.string.code_volt
+    "P0700" -> R.string.code_gearbox
     else -> null
 }
 
-private fun codeText(context: Context, code: String): String {
+private fun codeWords(context: Context, code: String): String? {
     val cylinder = Regex("P030([1-9])").matchEntire(code)?.groupValues?.get(1)
-    val text = if (cylinder != null) context.getString(R.string.code_misfire, cylinder.toInt()) else codeName(code)?.let(context::getString)
-    return if (text == null) code else "$code ($text)"
+    return if (cylinder != null) context.getString(R.string.code_misfire, cylinder.toInt()) else codeName(code)?.let(context::getString)
 }
+
+private fun codeText(context: Context, code: String) = codeWords(context, code)?.let { "$code ($it)" } ?: code
+
+/** Was der Code bedeutet. Ohne bekannten Text der Bereich, zu dem er gehört. */
+fun codeMeaning(context: Context, code: String): String = codeWords(context, code) ?: context.getString(
+    when (code.first()) {
+        'P' -> R.string.area_drive
+        'C' -> R.string.area_chassis
+        'B' -> R.string.area_body
+        else -> R.string.area_network
+    }
+)
 
 @StringRes
 private fun title(key: CheckKey) = when (key) {
@@ -445,8 +473,14 @@ fun engineRuns(state: UiState) = state.own.filter(Motor::hasEngine).map { it.abo
 /** Motoranalyse nach dem Lauf. */
 @Composable
 fun MotorPage(
-    state: UiState, padding: PaddingValues, chosen: Long, onOpen: (SavedRun) -> Unit, onShare: (String) -> Unit, onDemo: () -> Unit, onConnect: () -> Unit
+    state: UiState, padding: PaddingValues, chosen: Long, onOpen: (SavedRun) -> Unit, onShare: (String) -> Unit, onDemo: () -> Unit, onConnect: () -> Unit,
+    tools: Boolean, onTools: (Boolean) -> Unit, onTool: (String) -> Unit
 ) = Page(padding) {
+    Choice(listOf(false, true), tools, onTools) { stringResource(if (it) R.string.tools else R.string.run_word) }
+    if (tools) {
+        ToolList(onTool)
+        return@Page
+    }
     val runs = engineRuns(state)
     val run = runs.find { it.time == chosen } ?: runs.firstOrNull()
     val adapter = state.devices.find { it.first.kind == null }?.first
