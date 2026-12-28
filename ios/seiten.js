@@ -18,7 +18,7 @@ import { levelTime } from './werkzeuge';
 import { ToolList } from './werkzeugseite';
 import { UNITS, fromUnit, shown, toUnit, unitName } from './einheit';
 import {
-  bestRun, bestValues, byDay, clock, comparison, counted, date, gap, headline, headlineSpan, headlineUnit, headlineValue, inRuns, isBest, isBestAnywhere, maximaOf, problem, quarterOf, reach, sec, steps, timingFor, timings, usesRollout, wayOf, withRollout,
+  bestRun, bestValues, byDay, clock, comparison, counted, date, gap, headline, headlineSpan, headlineUnit, headlineValue, inRuns, isBest, isBestAnywhere, miles, maximaOf, problem, quarterOf, reach, sec, steps, timingFor, timings, usesRollout, wayOf, withRollout,
 } from './laeufe';
 import { driveChannels, loadPoints } from './fahrt';
 import { LockProvider } from './griff';
@@ -519,6 +519,7 @@ export function RunDetails({ run, runs, cfg: settings, onDelete, onCar, onLoad, 
   return (
     <Page>
       <RunValues run={run} cfg={cfg} shownKey={shownKey} onPick={setPicked} />
+      {timings(run, cfg).length > 1 && <Text style={[s.soft, styles.hint]}>{text('Zeit antippen, um den Abschnitt im Diagramm zu sehen.')}</Text>}
       {timings(run, cfg).some(([x]) => usesRollout(x, cfg)) && (
         <Text style={[s.soft, styles.hint]}>{text('Zeiten ab 0 mit 1-ft-Rollout')}</Text>
       )}
@@ -533,7 +534,6 @@ export function RunDetails({ run, runs, cfg: settings, onDelete, onCar, onLoad, 
         <Weather run={run} />
         <RunCharts key={`${run.time} ${shownKey}`} run={run} runs={runs} cfg={cfg} />
       </View>
-      {timings(run, cfg).length > 1 && <Text style={[s.soft, styles.hint]}>{text('Tippe oben eine Zeit an, dann zeigt das Diagramm diesen Abschnitt.')}</Text>}
       <Steps run={run} />
       {onEngine && <View style={s.list}><LinkRow first label={text('Analyse öffnen')} onPress={onEngine} /></View>}
       <Quality run={run} cfg={cfg} />
