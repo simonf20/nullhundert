@@ -225,7 +225,6 @@
     <string name="signal_sweep">Lauflicht</string>
     <string name="signal_speed">Tempolinie</string>
     <string name="signal_glow">Leuchtrand</string>
-    <string name="time">Zeit</string>
     <string name="g_force">g-Kraft</string>
     <string name="way">Strecke</string>
     <string name="moment">Zeitpunkt</string>
@@ -343,7 +342,7 @@
     <string name="device_add_obd">Adapter verbinden</string>
     <string name="search_gps">Suche nach RaceBox und dragy. Schalte das Gerät ein und halte es in die Nähe.</string>
     <string name="search_obd">Suche nach OBD-Adaptern. Stecke den Adapter ins Auto und schalte die Zündung ein.</string>
-    <string name="motor">Motor</string>
+    <string name="motor">Analyse</string>
     <string name="obd_gear">Gang</string>
     <string name="obd_inject">Einspritzbeginn</string>
     <string name="obd_rail">Kraftstoffdruck</string>
@@ -441,7 +440,7 @@
     <string name="motor_empty">Mit einem OBD-Adapter wertet die App hier jeden Lauf aus: Leistungskurve, Schaltpunkte, Ladedruck, Zustand und den Vergleich vor und nach einem Umbau.</string>
     <string name="motor_connect">OBD-Adapter verbinden</string>
     <string name="motor_demo">Mit einer Demo ansehen</string>
-    <string name="motor_open">Motoranalyse öffnen</string>
+    <string name="motor_open">Analyse öffnen</string>
     <string name="motor_hint">Hinweise aus Messwerten, keine Diagnose. Bei Warnleuchten oder ungewohnten Geräuschen in die Werkstatt.</string>
     <string name="ai_share">Mit einer KI besprechen</string>
     <string name="ai_hint">Teilt Frage und Messwerte als Text, etwa an die Claude-App. Vorher geht nichts ins Netz.</string>
@@ -460,4 +459,6 @@
     <string name="launch_high">Hoch</string>
     <string name="launch_hint">Niedrig startet die Messung erst bei kräftigem Gas. Die Zeit zählt trotzdem ab dem ersten Anrollen.</string>
     <string name="g_circle">G-Kreis</string>
+    <string name="mark_set">Differenz ab hier</string>
+    <string name="mark_remove">Marke entfernen</string>
 </resources>

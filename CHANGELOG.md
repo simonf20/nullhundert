@@ -4,13 +4,14 @@
 
 ### Android 1.12.0
 
-- Neue Seite „Motor“ mit OBD-Adapter: Leistungskurve, Schaltpunkte mit bester Schaltdrehzahl, Schaltzeit, Ladedruckaufbau, Zustand, Fehlerspeicher (nur lesen) und Vergleich vor und nach einem Umbau
+- Neue Seite „Analyse“ mit OBD-Adapter: Leistungskurve, Schaltpunkte mit bester Schaltdrehzahl, Schaltzeit, Ladedruckaufbau, Zustand, Fehlerspeicher (nur lesen) und Vergleich vor und nach einem Umbau
 - „Mit einer KI besprechen“ teilt Frage und Messwerte als Text
 - Mehr OBD-Werte: Gang, Lambda, Gemischkorrektur, Kraftstoffdruck, Einspritzbeginn, Kat-Temperaturen, Verbrauch
 - „Tempo vom OBD-Adapter“ ersetzt auf Wunsch das Tempo vom Handy-GPS
 - ¼ Meile in den Läufen
 - Koordinaten von Start und Ende kopieren oder in einer Karten-App öffnen
 - Diagramme zeigen eine freie Auswahl und beginnen mit Tempo. Beim Ziehen des Reglers rollt die Seite nicht mehr mit
+- Differenzmarke im Diagramm: Marke setzen, Regler ziehen, und alle Werte zeigen den Unterschied. Gitter jetzt auch senkrecht, die Zeit steht groß darüber
 - Einstellungen stehen jetzt oben rechts auf jeder Seite
 - „Empfindlichkeit beim Anfahren“ einstellbar, Voreinstellung weniger empfindlich als bisher
 - Der G-Kreis auf „Messen“ ist ausgeblendet, einschalten unter „Kacheln“
@@ -18,13 +19,14 @@
 
 ### iPhone 1.12.0
 
-- Neue Seite „Motor“ mit OBD-Adapter: Leistungskurve, Schaltpunkte mit bester Schaltdrehzahl, Schaltzeit, Ladedruckaufbau, Zustand, Fehlerspeicher (nur lesen) und Vergleich vor und nach einem Umbau
+- Neue Seite „Analyse“ mit OBD-Adapter: Leistungskurve, Schaltpunkte mit bester Schaltdrehzahl, Schaltzeit, Ladedruckaufbau, Zustand, Fehlerspeicher (nur lesen) und Vergleich vor und nach einem Umbau
 - „Mit einer KI besprechen“ teilt Frage und Messwerte als Text
 - Mehr OBD-Werte: Gang, Lambda, Gemischkorrektur, Kraftstoffdruck, Einspritzbeginn, Kat-Temperaturen, Verbrauch
 - „Tempo vom OBD-Adapter“ ersetzt auf Wunsch das Tempo vom Handy-GPS
 - ¼ Meile in den Läufen
 - Koordinaten von Start und Ende kopieren oder in einer Karten-App öffnen
 - Diagramme zeigen eine freie Auswahl und beginnen mit Tempo. Beim Ziehen des Reglers rollt die Seite nicht mehr mit
+- Differenzmarke im Diagramm: Marke setzen, Regler ziehen, und alle Werte zeigen den Unterschied. Gitter jetzt auch senkrecht, die Zeit steht groß darüber
 - Einstellungen stehen jetzt oben rechts auf jeder Seite
 - „Empfindlichkeit beim Anfahren“ einstellbar, Voreinstellung weniger empfindlich als bisher
 - Der G-Kreis auf „Messen“ ist ausgeblendet, einschalten unter „Kacheln“

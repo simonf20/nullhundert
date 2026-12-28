@@ -120,7 +120,7 @@ function Main() {
   const [setup, setSetup] = useState(false); // Einstellungen offen
   const [config, setConfig] = useState(null); // offenes Blatt der Konfiguration: 'values', 'tiles' oder 'signal'
   const [demoMax, setDemoMax] = useState(NO_MAX); // Höchstwerte der laufenden Demo, die echten bleiben unberührt
-  const [engine, setEngine] = useState({ run: null, partner: null }); // gewählte Läufe der Seite „Motor“
+  const [engine, setEngine] = useState({ run: null, partner: null }); // gewählte Läufe der Seite „Analyse“
   const [finished, setFinished] = useState(null); // Lauf, der gerade fertig wurde und groß in der Hauptkarte steht
   const [timing, setTiming] = useState(false); // Die Uhr läuft, auch bei Zeiten aus der Fahrt
   const [preview, setPreview] = useState(0); // Zeitpunkt, seit dem eine Messanzeige zur Probe läuft
@@ -833,7 +833,7 @@ function Main() {
     { key: 'speed', title: t('Live'), profile, content: <SpeedPage cfg={settings} live={live} demo={!off && demo.current} max={!off && demo.current ? demoMax : maxOf(settings, runs)} onReset={resetMax} /> },
     {
       key: 'engine',
-      title: t('Motor'),
+      title: t('Analyse'),
       profile,
       menu: engineMenu,
       content: (

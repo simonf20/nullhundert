@@ -506,7 +506,7 @@ export function RunDetails({ run, runs, cfg: settings, onDelete, onCar, onLoad, 
       {timings(run, cfg).some(([x]) => usesRollout(x, cfg)) && (
         <Text style={[s.soft, styles.hint]}>{text('Zeiten ab 0 mit 1-ft-Rollout')}</Text>
       )}
-      {onEngine && <View style={s.list}><LinkRow first label={text('Motoranalyse öffnen')} onPress={onEngine} /></View>}
+      {onEngine && <View style={s.list}><LinkRow first label={text('Analyse öffnen')} onPress={onEngine} /></View>}
       <Steps run={run} />
       {run.track && (
         <Pressable accessibilityRole="button" accessibilityLabel={text('Karte groß öffnen')} onPress={() => onMap(run.track)} style={styles.map}>

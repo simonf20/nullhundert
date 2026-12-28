@@ -1,7 +1,7 @@
 // Diagramm in den Laufdetails mit freier Auswahl der Größen, darunter der Griff auf der Zeitachse.
 import { useMemo, useRef, useState } from 'react';
 import { PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, Line, Polyline, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, Line, Polyline, Rect, Text as SvgText } from 'react-native-svg';
 import { tabular, useTheme } from './anzeige';
 import { toUnit, unitName } from './einheit';
 import { Grip } from './griff';
@@ -46,6 +46,9 @@ export function scaleOf(values, [low, high]) {
 
 export const sign = (v, digits) => decimal(Math.abs(v) < 0.5 * 10 ** -digits ? 0 : v, digits).replace('-', '−');
 
+/** Unterschied zur Differenzmarke, immer mit Vorzeichen. */
+const change = (v, digits) => (Math.abs(v) < 0.5 * 10 ** -digits ? `±${decimal(0, digits)}` : `${v > 0 ? '+' : ''}${sign(v, digits)}`);
+
 /** Kurze Zeiten in Sekunden, lange als Minuten:Sekunden. */
 function timeText(seconds, long, digits) {
   if (!long) return sign(seconds, digits);
@@ -53,8 +56,8 @@ function timeText(seconds, long, digits) {
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
 }
 
-/** series = [{ key, values, ghost }]. Die erste Größe steht an der linken Achse, die zweite an der rechten. */
-function Plot({ series, width, zero, step, marker, kind }) {
+/** series = [{ key, values, ghost }]. Die erste Größe steht an der linken Achse, die zweite an der rechten. mark ist die Stelle der Differenzmarke oder null. */
+function Plot({ series, width, zero, step, marker, mark, kind }) {
   const { C, dark } = useTheme();
   const count = series[0]?.values.length ?? 0;
   const x = (i) => LEFT + ((width - LEFT - RIGHT) * i) / Math.max(1, count - 1);
@@ -70,6 +73,12 @@ function Plot({ series, width, zero, step, marker, kind }) {
   for (let s = Math.ceil((-zero * step) / every) * every; s <= seconds - zero * step + 1e-6; s += every) ticks.push(s);
   return (
     <Svg width={width} height={HEIGHT}>
+      {mark !== null && (
+        <Rect x={Math.min(x(mark), x(marker))} width={Math.abs(x(marker) - x(mark))} y={TOP} height={bottom - TOP} fill={C.blue} opacity={0.12} />
+      )}
+      {ticks.map((s) => (
+        <Line key={s} x1={x(s / step + zero)} x2={x(s / step + zero)} y1={TOP} y2={bottom} stroke={C.line} strokeWidth={1} />
+      ))}
       {first?.scale.marks.map((m) => (
         <Line key={m} x1={LEFT} x2={width - RIGHT} y1={first.y(m)} y2={first.y(m)} stroke={C.line} strokeWidth={1} />
       ))}
@@ -92,6 +101,8 @@ function Plot({ series, width, zero, step, marker, kind }) {
           key={key} points={values.map((v, i) => `${x(i)},${y(v)}`).join(' ')} fill="none" stroke={color} strokeWidth={3} strokeLinejoin="round"
           strokeLinecap="round" />
       ))}
+      {mark !== null && <Line x1={x(mark)} x2={x(mark)} y1={TOP} y2={bottom} stroke={C.blue} strokeWidth={2} strokeDasharray="5 4" />}
+      {mark !== null && drawn.map(({ key, values, y }) => <Circle key={key} cx={x(mark)} cy={y(values[mark])} r={4} fill={C.blue} />)}
       <Line x1={x(marker)} x2={x(marker)} y1={TOP} y2={bottom} stroke={C.ink} strokeWidth={1.5} />
       {drawn.map(({ key, values, y, color }) => (
         <Circle key={key} cx={x(marker)} cy={y(values[marker])} r={5.5} fill={C.card} stroke={color} strokeWidth={3} />
@@ -124,12 +135,18 @@ export function Charts({ data: raw, step, zero = 0, start = 0, ghost, picked = [
   const [mixed, setMixed] = useState(picked);
   const count = raw.speed.length;
   const [marker, setMarker] = useState(() => Math.min(count - 1, Math.round(start)));
+  const [marked, setMarked] = useState(null); // Differenzmarke
+  const mark = marked === null ? null : Math.min(marked, count - 1);
   const data = useMemo(() => ({ ...raw, ...raw.obd, speed: raw.speed.map(toUnit) }), [raw]);
   const extras = Object.keys(raw.obd ?? {});
   const wide = extras.length === 4 ? 4 : 3; // Werte pro Zeile
   const kinds = [...Object.keys(KINDS).filter((key) => data[key]), ...extras];
   const kind = (key) => kindFor(key, extras);
-  const valueCell = (key) => cell(t(kind(key).name), sign(data[key][marker], kind(key).digits), kind(key).unit(), kind(key).color[dark ? 1 : 0], key === 'speed' || key === 'rpm' ? 1.35 : 1);
+  const valueCell = (key) => {
+    const { name, digits, unit, color } = kind(key);
+    const now = data[key][marker];
+    return cell(t(name), sign(now, digits), unit(), color[dark ? 1 : 0], key === 'speed' || key === 'rpm' ? 1.35 : 1, mark === null ? null : change(now - data[key][mark], digits));
+  };
   const long = (count - 1) * step > LONG;
 
   // Der Griff sitzt genau unter dem Strich im Diagramm
@@ -161,21 +178,34 @@ export function Charts({ data: raw, step, zero = 0, start = 0, ghost, picked = [
   const time = (marker - zero) * step;
   const nudge = (by) => setMarker((m) => Math.max(0, Math.min(count - 1, m + by)));
 
-  const cell = (label, value, unit, color, share = 1) => (
+  const cell = (label, value, unit, color, share, difference) => (
     <View key={label} style={{ flex: share }}>
       <Text numberOfLines={1} style={{ fontSize: 12, color: color ?? C.soft }}>{label}</Text>
       <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: C.ink, fontSize: 17, fontWeight: '600', ...tabular }}>
         {value}<Text style={{ fontSize: 12, fontWeight: '400', color: C.soft }}> {unit}</Text>
       </Text>
+      {difference && <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: C.blue, fontSize: 13, fontWeight: '600', ...tabular }}>{difference}</Text>}
     </View>
   );
   return (
     <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ marginTop: 14 }}>
+      <View style={styles.moment}>
+        <Text accessibilityLabel={`${t('Zeitpunkt')} ${timeText(time, long, 1)} s`} style={{ color: C.ink, fontSize: 28, fontWeight: '700', ...tabular }}>
+          {timeText(time, long, 1)}{!long && <Text style={{ fontSize: 17, fontWeight: '600' }}> s</Text>}
+        </Text>
+        <Text numberOfLines={1} style={{ flex: 1, color: C.blue, fontSize: 17, fontWeight: '600', ...tabular }}>
+          {mark !== null && (long ? `${marker < mark ? '−' : '+'}${timeText(Math.abs(marker - mark) * step, true, 1)}` : `${change((marker - mark) * step, 1)} s`)}
+        </Text>
+        <Pressable
+          accessibilityRole="button" onPress={() => setMarked(mark === null ? marker : null)}
+          style={[styles.pick, { flexGrow: 0, flexBasis: 'auto', paddingHorizontal: 14, backgroundColor: C.ground, borderColor: mark === null ? 'transparent' : C.blue }]}>
+          <Text style={{ color: C.blue, fontSize: 14, fontWeight: '600' }}>{t(mark === null ? 'Differenz ab hier' : 'Marke entfernen')}</Text>
+        </Pressable>
+      </View>
       <View style={styles.cells}>
-        {cell(t('Zeit'), timeText(time, long, 1), long ? '' : 's', null, 0.85)}
         {kinds.filter((key) => KINDS[key]).map(valueCell)}
       </View>
-      {[0, wide].map((from) => extras.length > from && (
+      {Array.from({ length: Math.ceil(extras.length / wide) }, (_, i) => i * wide).map((from) => (
         <View key={from} style={styles.cells}>
           {extras.slice(from, from + wide).map(valueCell)}
           {from > 0 && extras.length < from + wide && <View style={{ flex: from + wide - extras.length }} />}
@@ -183,7 +213,7 @@ export function Charts({ data: raw, step, zero = 0, start = 0, ghost, picked = [
       ))}
       {width > 0 && (
         <Plot
-          kind={kind} width={width} step={step} zero={zero} marker={marker}
+          kind={kind} width={width} step={step} zero={zero} marker={marker} mark={mark}
           series={mixed.filter((key) => data[key]).map((key) => ({ key, values: data[key], ghost: key === 'speed' ? ghost : null }))} />
       )}
       <Grip>
@@ -208,7 +238,7 @@ export function Charts({ data: raw, step, zero = 0, start = 0, ghost, picked = [
                 key={key} accessibilityRole="checkbox" accessibilityState={{ checked: on }}
                 onPress={() => setMixed((list) => (on ? (list.length > 1 ? list.filter((k) => k !== key) : list) : [...list, key]))}
                 style={[styles.pick, { backgroundColor: C.ground, borderColor: on ? color : 'transparent' }]}>
-                <Text style={{ color: on ? color : C.soft, fontSize: 14, fontWeight: '600' }} numberOfLines={1}>{t(kind(key).name)}</Text>
+                <Text style={{ color: on ? color : C.soft, fontSize: 14, fontWeight: '600' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{t(kind(key).name)}</Text>
               </Pressable>
             );
           })}
@@ -220,6 +250,7 @@ export function Charts({ data: raw, step, zero = 0, start = 0, ghost, picked = [
 
 const styles = StyleSheet.create({
   cells: { flexDirection: 'row', gap: 6, marginBottom: 14 },
+  moment: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, marginBottom: 10 },
   strip: { height: 44, justifyContent: 'center' },
   track: { position: 'absolute', left: LEFT, right: RIGHT, height: 4, borderRadius: 2 },
   knob: { position: 'absolute', width: 28, height: 28, borderRadius: 14 },
