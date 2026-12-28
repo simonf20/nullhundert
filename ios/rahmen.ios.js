@@ -10,6 +10,7 @@ import { t } from './sprache';
 const SYMBOLS = {
   measure: ['stopwatch', 'stopwatch.fill'],
   speed: ['speedometer', 'speedometer'],
+  engine: ['engine.combustion', 'engine.combustion.fill'],
   runs: ['list.bullet', 'list.bullet'],
   settings: ['gearshape', 'gearshape.fill'],
 };
@@ -17,10 +18,10 @@ const symbol = (name) => ({ type: 'sfSymbol', name });
 // Ohne eigene Farbe malt iOS die Leiste reinweiß oder reinschwarz mit einer Trennlinie.
 const bar = { hideShadow: true, translucent: true };
 
-/** Auswahl als Liste von iOS. options = [{ title, selected, onPress }], message steht klein unter dem Titel. */
-export function choose(title, options, message) {
+/** Auswahl als Liste von iOS. options = [{ title, selected, onPress }] */
+export function choose(title, options) {
   ActionSheetIOS.showActionSheetWithOptions({
-    title, message, options: [...options.map((o) => (o.selected ? `✓ ${o.title}` : o.title)), t('Abbrechen')], cancelButtonIndex: options.length,
+    title, options: [...options.map((o) => (o.selected ? `✓ ${o.title}` : o.title)), t('Abbrechen')], cancelButtonIndex: options.length,
   }, (i) => options[i]?.onPress());
 }
 

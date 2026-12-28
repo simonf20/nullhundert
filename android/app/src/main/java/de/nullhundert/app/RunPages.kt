@@ -1,5 +1,12 @@
 package de.nullhundert.app
 
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,6 +19,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -32,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -193,7 +203,10 @@ fun DrivePage(
         Hero(meters, unit)
         if (data != null) Charts(data)
     }
-    if (points != null) MapCard(remember(points) { points.track() }, onMap)
+    if (points != null) {
+        MapCard(remember(points) { points.track() }, onMap)
+        Places(points.first().let { Place(it.lat, it.lon) }, points.last().let { Place(it.lat, it.lon) })
+    }
     val inside = state.runs.filter { it.info.demo == drive.demo && it.time >= drive.time && it.time <= drive.end + 2000 }
     BestCard(inside, listOf(drive), state)
     if (inside.isNotEmpty()) RunLinks(inside.map { it.about(Runs.rangeFocus) }, onOpen)
@@ -234,6 +247,45 @@ private fun MapCard(track: List<TrackPoint>, onOpen: () -> Unit) {
         TrackMap(track, Modifier.fillMaxSize(), large = false)
         // Fängt alle Berührungen ab, damit die Seite über der Karte rollt
         Box(Modifier.fillMaxSize().clickable(onClickLabel = hint, onClick = onOpen).semantics { contentDescription = hint })
+    }
+}
+
+/** Koordinaten von Start und Ende zum Kopieren oder Öffnen in einer Karten-App. */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun Places(start: Place, end: Place) = Group {
+    val context = LocalContext.current
+    listOf(R.string.place_start to start, R.string.place_end to end).forEachIndexed { i, (name, place) ->
+        var open by remember { mutableStateOf(false) }
+        val at = String.format(Locale.ROOT, "%.6f,%.6f", place.lat, place.lon)
+        val label = stringResource(name)
+        fun show(link: String) = try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(context, R.string.place_no_app, Toast.LENGTH_LONG).show()
+        }
+        Box {
+            SegmentedListItem(
+                onClick = { open = true }, shapes = ListItemDefaults.segmentedShapes(i, 2), colors = listColors(),
+                trailingContent = { Text(at.replace(",", ", "), style = MaterialTheme.typography.bodyMedium.digits()) }
+            ) { Text(label) }
+            DropdownMenu(open, { open = false }) {
+                DropdownMenuItem(text = { Text(stringResource(R.string.place_copy)) }, onClick = {
+                    open = false
+                    context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(label, at))
+                    // Ab Android 13 zeigt das System selbst, was kopiert wurde
+                    if (Build.VERSION.SDK_INT < 33) Toast.makeText(context, R.string.place_copied, Toast.LENGTH_SHORT).show()
+                })
+                DropdownMenuItem(text = { Text(stringResource(R.string.place_google)) }, onClick = {
+                    open = false
+                    show("https://www.google.com/maps/search/?api=1&query=$at")
+                })
+                DropdownMenuItem(text = { Text(stringResource(R.string.place_other)) }, onClick = {
+                    open = false
+                    show("geo:$at?q=$at")
+                })
+            }
+        }
     }
 }
 
@@ -286,7 +338,7 @@ private fun dayName(time: Long): String {
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun RunPage(
-    state: UiState, opened: SavedRun, padding: PaddingValues, onLoad: () -> Unit, onCar: () -> Unit, onMap: () -> Unit
+    state: UiState, opened: SavedRun, padding: PaddingValues, onLoad: () -> Unit, onCar: () -> Unit, onMap: () -> Unit, onEngine: (() -> Unit)?
 ) = Page(padding) {
     // Angetippter Abschnitt, er bestimmt die große Zahl und die Diagramme
     var picked by rememberSaveable(opened.time) { mutableStateOf<String?>(null) }
@@ -296,7 +348,7 @@ fun RunPage(
         Hero(run.headlineValue, run.headlineUnit)
         Comparison(run)
         run.info.weather?.let { Soft(weatherText(it)) }
-        RunCharts(run)
+        RunCharts(run, state.obdValues)
     }
     val timings = run.timings().toList()
     RunValues(run, state.splits) { picked = it.key }
@@ -304,8 +356,13 @@ fun RunPage(
     if (timings.any { (split) -> Runs.usesRollout(split) }) {
         Soft(stringResource(R.string.rollout_used), Modifier.padding(horizontal = 4.dp))
     }
+    if (onEngine != null) LinkItem(stringResource(R.string.motor_open), onEngine)
     Steps(run)
-    if (run.info.track.isNotEmpty()) MapCard(run.info.track, onMap)
+    if (run.info.track.isNotEmpty()) {
+        MapCard(run.info.track, onMap)
+        val (from, to) = run.span()
+        Places(Track.placeAt(run.info.track, from * 0.1), Track.placeAt(run.info.track, to * 0.1))
+    }
     if (run.rated) Quality(run)
     PowerEstimate.of(run, state.runs)?.let { PowerCard(it, onLoad) }
     CarCard(state, run.car, onCar)

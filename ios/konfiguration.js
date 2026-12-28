@@ -1,9 +1,7 @@
 // Was auf „Messen“ und „Live“ zu sehen ist: Messwerte, Kacheln und die Anzeige beim Messen. Dazu die drei Blätter in den Einstellungen.
-import { useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BAND, FORCES, Icon, SwitchRow, useTheme } from './anzeige';
 import { MOST_VALUES, VALUES } from './obd';
-import { choose } from './rahmen';
 import { SIGNALS } from './signal';
 import { t, unitText } from './sprache';
 
@@ -14,31 +12,6 @@ export const TILES = [
 ];
 const TILE_NAMES = Object.fromEntries(TILES.flatMap(([, tiles]) => tiles));
 export const isTile = (key) => key in TILE_NAMES;
-
-/** Kachel, die nach langem Druck das Ausblenden anbietet. onValues öffnet die Auswahl der Messwerte. */
-export function Hideable({ tile, cfg, onChange, onValues, onPress, label, style, children }) {
-  const open = useRef(false); // Ein zweiter Druck öffnet die Auswahl nicht doppelt
-  if (cfg.hidden.includes(tile)) return null;
-  const menu = () => {
-    if (open.current) return;
-    open.current = true;
-    setTimeout(() => {
-      open.current = false;
-    }, 800);
-    choose(t(TILE_NAMES[tile]), [
-      ...(onValues ? [{ title: t('Messwerte auswählen'), onPress: onValues }] : []),
-      { title: t('Ausblenden'), onPress: () => onChange({ hidden: [...cfg.hidden, tile] }) },
-    ], t('Wieder einblenden unter Einstellungen → Kacheln'));
-  };
-  return (
-    <Pressable
-      accessible={!!onPress} accessibilityRole={onPress && 'button'} accessibilityLabel={label} style={style}
-      accessibilityActions={[{ name: 'hide', label: t('Ausblenden') }]} onAccessibilityAction={menu}
-      onPress={onPress} onLongPress={menu} delayLongPress={450}>
-      {children}
-    </Pressable>
-  );
-}
 
 /** Fahrzeugdaten, die das Auto liefert. Ohne Verbindung sind es alle. */
 const offered = ({ devices }) => Object.keys(VALUES).filter((key) => !devices.obd?.offers || devices.obd.offers.includes(key));
@@ -139,7 +112,7 @@ export function TilePicker({ cfg, onChange }) {
           </View>
         </View>
       ))}
-      <Text style={[s.soft, styles.hint]}>{t('Die oberste Kachel bleibt immer. Ausblenden geht auch direkt auf der Seite: Kachel lange drücken.')}</Text>
+      <Text style={[s.soft, styles.hint]}>{t('Die oberste Kachel jeder Seite bleibt immer.')}</Text>
     </Sheet>
   );
 }

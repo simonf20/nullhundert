@@ -2,6 +2,24 @@
 
 ## 1.11
 
+### Android 1.11.1
+
+- „Live“ aufgeräumt: Tempo und G-Kräfte sind kleiner, das höchste Tempo steht am Ende des Bogens, die höchsten G-Kräfte rund um den Kreis, links und rechts getrennt. Alle Werte darunter liegen in einer Kachel
+- Neuer Bereich „Konfiguration“: Messwerte auswählen (auch Tempo und G-Kräfte), Kacheln ein- und ausblenden, Anzeige beim Messen
+- Kacheln auf „Messen“ und „Live“ lange drücken, um sie auszublenden. Die oberste bleibt
+- Externes GPS und OBD-Adapter werden getrennt verbunden
+- Design wählbar: Automatisch, Hell oder Dunkel
+- „Lauflicht“ ist die neue Voreinstellung beim Messen
+
+### iPhone 1.11.1
+
+- „Live“ aufgeräumt: Tempo und G-Kräfte sind kleiner, das höchste Tempo steht am Ende des Bogens, die höchsten G-Kräfte rund um den Kreis, links und rechts getrennt. Alle Werte darunter liegen in einer Kachel
+- Neuer Bereich „Konfiguration“: Messwerte auswählen (auch Tempo und G-Kräfte), Kacheln ein- und ausblenden, Anzeige beim Messen
+- Kacheln auf „Messen“ und „Live“ lange drücken, um sie auszublenden. Die oberste bleibt
+- Externes GPS und OBD-Adapter werden getrennt verbunden
+- Design wählbar: Automatisch, Hell oder Dunkel
+- „Lauflicht“ ist die neue Voreinstellung beim Messen
+
 ### Android 1.11.0
 
 - RaceBox und dragy geprüft: Mit nachgebildeten Geräten nutzt die App nur deren GPS und keinen Wert vom Handy. Fällt das Gerät im Lauf aus, übernimmt das Handy

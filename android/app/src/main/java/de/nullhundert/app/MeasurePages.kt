@@ -63,7 +63,7 @@ import kotlin.math.max
 
 /** Oben Tacho oder G-Kreis, darunter eine Kachel mit den ausgewählten Messwerten und dem Maximum des Profils. */
 @Composable
-fun LivePage(state: UiState, padding: PaddingValues, onValues: () -> Unit, onReset: () -> Unit, read: () -> Live?) =
+fun LivePage(state: UiState, padding: PaddingValues, onReset: () -> Unit, read: () -> Live?) =
     BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
         val live = rememberLive(read)
         val extra = obdFacts(rememberLive(Runs::obdView), state.highest.obd)
@@ -84,7 +84,7 @@ fun LivePage(state: UiState, padding: PaddingValues, onValues: () -> Unit, onRes
                 ),
                 dial
             )
-            if (values) Hideable(Tile.VALUES, state, onValues) { ValuesCard(forces, extra) }
+            if (values) ValuesCard(forces, extra)
             Box(Modifier.height(48.dp), contentAlignment = Alignment.Center) {
                 if (state.demo) Soft(stringResource(R.string.demo)) else TextButton(onReset) { Text(stringResource(R.string.reset_max)) }
             }
@@ -289,36 +289,34 @@ private fun MainCard(state: UiState) {
 }
 
 @Composable
-fun MeasurePage(state: UiState, padding: PaddingValues, onValues: () -> Unit, onOpen: (SavedRun) -> Unit) = Page(padding, bottom = 96) {
+fun MeasurePage(state: UiState, padding: PaddingValues, onOpen: (SavedRun) -> Unit) = Page(padding, bottom = 96) {
     val run = state.own.firstOrNull()
     MainCard(state)
-    if (state.phase != Phase.OFF) Hideable(Tile.LIVE, state, onValues) { LiveCard(state.forces) }
+    if (state.phase != Phase.OFF && Tile.LIVE !in state.hidden) LiveCard(state.forces)
     // Während des Laufs zählt nur, was gerade passiert
     if (state.phase == Phase.RUNNING) return@Page
     if (run == null) {
         if (Tile.LAST !in state.hidden || Tile.BEST !in state.hidden) InfoCard { Soft(stringResource(R.string.no_runs)) }
         return@Page
     }
-    Hideable(Tile.LAST, state, onClick = { onOpen(run) }) {
-        InfoCard {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    if (run.info.demo) "${stringResource(R.string.demo)}, ${run.headline.label}" else stringResource(R.string.last_run, run.headline.label),
-                    Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleMedium
-                )
-                Text(
-                    "${run.headlineValue} ${run.headlineUnit}", fontWeight = FontWeight.SemiBold, maxLines = 1,
-                    style = MaterialTheme.typography.titleLarge.digits()
-                )
-                Icon(painterResource(R.drawable.chevron_next), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            // Steht sonst schon in der Hauptkarte
-            if (state.finished?.time != run.time) Comparison(run)
-            Curve(run, 160)
+    if (Tile.LAST !in state.hidden) InfoCard(onClick = { onOpen(run) }) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                if (run.info.demo) "${stringResource(R.string.demo)}, ${run.headline.label}" else stringResource(R.string.last_run, run.headline.label),
+                Modifier.weight(1f),
+                style = MaterialTheme.typography.titleMedium
+            )
+            Text(
+                "${run.headlineValue} ${run.headlineUnit}", fontWeight = FontWeight.SemiBold, maxLines = 1,
+                style = MaterialTheme.typography.titleLarge.digits()
+            )
+            Icon(painterResource(R.drawable.chevron_next), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        // Steht sonst schon in der Hauptkarte
+        if (state.finished?.time != run.time) Comparison(run)
+        Curve(run, 160)
     }
-    Hideable(Tile.BEST, state, onValues) {
+    if (Tile.BEST !in state.hidden) {
         BestCard(state.own, state.drives.filter { it.owner == SavedRun.ownerOf(state.car, Runs.guest) }, state)
     }
 }
@@ -349,6 +347,11 @@ private fun ValueCard(
     SwipeCard(pages.map { (title, facts) -> stringResource(title) + mark to { Tiles(facts, columnsFor(facts.size)) } })
 }
 
+/** Viertelmeile mit dem Tempo am Ende. */
+@Composable
+private fun quarterFact(quarter: DistanceTime?) =
+    listOfNotNull(quarter?.let { Fact(stringResource(R.string.quarter), "${SavedRun.seconds(it.seconds)} s", "${Units.shown(it.kmh)} ${Units.name}") })
+
 /** Bestwerte aus mehreren Läufen und Fahrten. */
 @Composable
 fun BestCard(allRuns: List<SavedRun>, allDrives: List<Drive>, state: UiState) {
@@ -356,7 +359,8 @@ fun BestCard(allRuns: List<SavedRun>, allDrives: List<Drive>, state: UiState) {
     // Demos zählen nur, solange es nichts anderes gibt
     val demo = allRuns.all { it.info.demo } && allDrives.all { it.demo }
     val runs = allRuns.filter { it.info.demo == demo && it.valid }
-    val times = state.splits.filter { !it.brakes }.mapNotNull { split -> Runs.bestRun(split, runs)?.let { Fact(split.label, it.text(split)) } }
+    val times = state.splits.filter { !it.brakes }.mapNotNull { split -> Runs.bestRun(split, runs)?.let { Fact(split.label, it.text(split)) } } +
+        quarterFact(runs.mapNotNull { it.quarter() }.minByOrNull { it.seconds })
     val mark = if (demo) " (${stringResource(R.string.demo)})" else ""
     ValueCard(runs, allDrives.filter { it.demo == demo }, state.splits, times, R.string.best_times, R.string.shortest_ways, mark, state.forces, state.obdValues)
 }
@@ -368,8 +372,8 @@ fun RunValues(run: SavedRun, splits: List<Split>, onPick: (Split) -> Unit) {
         // Zwei Standardabweichungen: Der wahre Wert liegt meist in diesem Bereich.
         val range = if (timing.sigma.isNaN()) null else "±${SavedRun.seconds(timing.sigma * 2)} s"
         Fact(split.label, "${SavedRun.seconds(timing.seconds)} s", range, split == run.headline) { onPick(split) }
-    }
-    ValueCard(listOf(run), emptyList(), splits, times, R.string.times, R.string.ways)
+    } + quarterFact(run.quarter())
+    ValueCard(listOf(run), emptyList(), splits, times, R.string.times, R.string.ways, obdValues = Runs.obdValues)
 }
 
 @Composable

@@ -1,7 +1,7 @@
 // GPS-Geräte und OBD-Adapter: Abschnitt in den Einstellungen und seine beiden Blätter.
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Icon, LinkRow, SwipeRow, useTheme } from './anzeige';
+import { Icon, LinkRow, SwipeRow, SwitchRow, useTheme } from './anzeige';
 import { GPS_KINDS } from './geraete';
 import { t } from './sprache';
 import { sortOut } from './verbindung';
@@ -23,7 +23,7 @@ function stateText(slot, status) {
 const SLOTS = [['gps', 'Externes GPS', 'RaceBox oder dragy verbinden'], ['obd', 'OBD-Adapter', 'Adapter verbinden']];
 
 /** Je eine Zeile für externes GPS und OBD-Adapter: verbundenes Gerät oder Einladung zum Verbinden. */
-export function DeviceSettings({ cfg, status, onAdd, onRemove }) {
+export function DeviceSettings({ cfg, status, onAdd, onRemove, onChange }) {
   const { C, s } = useTheme();
   const ask = (slot) => Alert.alert(t('{x} entfernen?', { x: cfg.devices[slot].name }), t('Du kannst es jederzeit wieder verbinden.'), [
     { text: t('Abbrechen'), style: 'cancel' }, { text: t('Entfernen'), style: 'destructive', onPress: () => onRemove(slot) },
@@ -48,7 +48,9 @@ export function DeviceSettings({ cfg, status, onAdd, onRemove }) {
             </SwipeRow>
           );
         })}
+        <SwitchRow label={t('Tempo vom OBD-Adapter')} value={cfg.obdSpeed} onChange={(obdSpeed) => onChange({ obdSpeed })} />
       </View>
+      <Text style={[s.soft, styles.hint]}>{t('Ersetzt das Tempo vom Handy-GPS, solange der Adapter verbunden ist. Es kommt öfter und auch im Tunnel, das GPS gleicht es ab. Externes GPS geht immer vor.')}</Text>
       <Text style={[s.soft, styles.hint]}>
         {t('Externes GPS macht die Zeiten genauer. Ein OBD-Adapter mit Bluetooth LE liest Werte wie Drehmoment und Ladedruck aus dem Auto. Beide gehen gleichzeitig.')}
       </Text>

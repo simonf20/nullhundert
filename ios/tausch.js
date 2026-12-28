@@ -130,7 +130,7 @@ function readRun(o) {
 }
 
 function readDrive(o, rows) {
-  const keys = Array.isArray(o.obd) ? o.obd.slice(0, 20) : [];
+  const keys = Array.isArray(o.obd) ? o.obd.slice(0, 40) : [];
   if (!keys.every((k) => VALUES[k])) fail();
   const points = rows.map((row) => {
     const p = row.split(',').map((v) => (v.trim() === '' ? null : Number(v)));

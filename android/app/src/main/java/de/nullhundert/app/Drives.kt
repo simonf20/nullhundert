@@ -53,7 +53,9 @@ class DriveRecorder(private val clock: () -> Long) {
     /** Letzte Fahrzeugdaten in der Reihenfolge, in der sie zuerst kamen. */
     private val obd = LinkedHashMap<ObdValue, Double>()
 
-    fun onObd(values: Map<ObdValue, Double>) {
+    /** keys = Werte, die angezeigt werden. Nur sie kommen in die Fahrt. */
+    fun onObd(all: Map<ObdValue, Double>, keys: List<ObdValue>) {
+        val values = all.filterKeys { it in keys }
         obd += values
         max = max.withObd(values)
     }

@@ -53,6 +53,7 @@ const ICONS = {
   measure: 'M4.5 15a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0-17 0M13 15v-4.5M10.5 3h5M13 3v3.5',
   check: 'M5 13.5l5.5 5.5l11-12',
   speed: 'M5 20a10 10 0 1 1 16 0M13 14l4-5',
+  engine: 'M8 9V6.5h7V9M11.5 6.5V4M9 4h5M6.5 9h9l2.5 3h2.5v-2h2v9h-2v-2H18l-2.5 3H9l-2.5-3zM6.5 14h-3M3.5 11v6',
   runs: 'M9 7h12M9 13h12M9 19h12M4.5 7h.01M4.5 13h.01M4.5 19h.01',
   settings: 'M4 8h9M19 8h3M4 18h3M13 18h9M13.4 8a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0-5.2 0M7.4 18a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0-5.2 0',
   route: 'M7 20.5a2.5 2.5 0 1 0 0-5a2.5 2.5 0 0 0 0 5M19 10.5a2.5 2.5 0 1 0 0-5a2.5 2.5 0 0 0 0 5M9.5 18h7a3.5 3.5 0 0 0 0-7h-7a3 3 0 0 1 0-6H16',
@@ -128,7 +129,7 @@ export function Tiles({ items, columns = 2, ...rest }) {
       {rows.map((row) => (
         <View key={row[0].label} style={{ flexDirection: 'row', gap: 8 }}>
           {row.map((item) => <Tile key={item.label} {...item} {...rest} />)}
-          {row.length < columns && <View style={{ flex: columns - row.length, marginLeft: 8 * (columns - row.length - 1) }} />}
+          {Array.from({ length: columns - row.length }, (_, i) => <View key={i} style={styles.tile} />)}
         </View>
       ))}
     </View>
@@ -495,7 +496,7 @@ function Dial({ live, max, size }) {
         {share > 0.005 && <Path d={arc(center, radius, share)} fill="none" stroke={C.blue} strokeWidth={16} strokeLinecap="round" />}
       </Svg>
       <Text
-        style={[styles.speedNumber, { color: C.ink, fontSize: size * 0.38, lineHeight: size * 0.43 }]} numberOfLines={1}
+        style={[styles.speedNumber, { color: C.ink, fontSize: size * 0.38, lineHeight: size * 0.43, letterSpacing: size * -0.014, paddingHorizontal: 6 }]} numberOfLines={1}
         adjustsFontSizeToFit allowFontScaling={false}>
         {live.gps ? shown(live.kmh) : '–'}
       </Text>
@@ -614,7 +615,7 @@ const styles = StyleSheet.create({
   stateNumber: { fontSize: 88, fontWeight: '700', letterSpacing: -3.5, flexShrink: 1, ...tabular },
   tile: { flex: 1, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 9, gap: 1 },
   swipeHead: { flexDirection: 'row', alignItems: 'center', paddingLeft: 20, paddingRight: 14 },
-  speedNumber: { fontWeight: '700', letterSpacing: -5, textAlign: 'center', ...tabular },
+  speedNumber: { fontWeight: '700', textAlign: 'center', ...tabular },
   title: { fontSize: 28, fontWeight: '700', letterSpacing: -0.4 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
   avatar: { alignItems: 'center', justifyContent: 'center' },

@@ -1,16 +1,10 @@
 package de.nullhundert.app
 
-import android.widget.Toast
 import androidx.annotation.StringRes
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -18,21 +12,9 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.onLongClick
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
@@ -47,49 +29,6 @@ enum class Force(@param:StringRes val title: Int) {
 enum class Tile(@param:StringRes val title: Int, @param:StringRes val page: Int) {
     LIVE(R.string.live_values, R.string.car_tab_measure), LAST(R.string.last_run_tile, R.string.car_tab_measure), BEST(R.string.best_values, R.string.car_tab_measure),
     VALUES(R.string.values, R.string.live)
-}
-
-/** Kachel, die nach langem Druck das Ausblenden anbietet. onValues öffnet die Auswahl der Messwerte. */
-@Composable
-fun Hideable(tile: Tile, state: UiState, onValues: (() -> Unit)? = null, onClick: (() -> Unit)? = null, content: @Composable () -> Unit) {
-    if (tile in state.hidden) return
-    var open by remember { mutableStateOf(false) }
-    val haptic = LocalHapticFeedback.current
-    val context = LocalContext.current
-    val hide = stringResource(R.string.tile_hide)
-    val hint = stringResource(R.string.tile_hidden)
-    val press = {
-        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-        open = true
-    }
-    val touch = if (onClick != null) {
-        Modifier.clip(CardShape).combinedClickable(onLongClickLabel = hide, onLongClick = press, onClick = onClick)
-    } else {
-        Modifier.pointerInput(Unit) { detectTapGestures(onLongPress = { press() }) }.semantics {
-            onLongClick(hide) {
-                press()
-                true
-            }
-        }
-    }
-    Box {
-        Box(touch) { content() }
-        Box(Modifier.align(Alignment.Center)) {
-            DropdownMenu(open, { open = false }) {
-                if (onValues != null) {
-                    DropdownMenuItem(text = { Text(stringResource(R.string.values_choose)) }, onClick = {
-                        open = false
-                        onValues()
-                    })
-                }
-                DropdownMenuItem(text = { Text(hide) }, onClick = {
-                    open = false
-                    Runs.hidden += tile
-                    Toast.makeText(context, hint, Toast.LENGTH_LONG).show()
-                })
-            }
-        }
-    }
 }
 
 /** Abschnitt in den Einstellungen. onOpen bekommt "values", "tiles" oder "signal". */

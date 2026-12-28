@@ -154,10 +154,11 @@ class MainActivity : ComponentActivity() {
     private val speedSensors by lazy {
         MotionSensors(this, speed::onImu, {
             if (!it.between) {
-                speed.onFix(it)
-                Runs.watchMaxima(it)
+                val fix = CarData.fix(it)
+                speed.onFix(fix)
+                Runs.watchMaxima(fix)
             }
-        }, onObd = Runs.log::add)
+        }, onObd = { t, values -> CarData.take(t, values) })
     }
     private var showsSpeed = false
     private var visible = false
@@ -208,7 +209,7 @@ class MainActivity : ComponentActivity() {
             Runs.shownPhase, Runs.all, Runs.own, Runs.cars, Runs.car, Runs.highest,
             Runs.splits, Runs.main, Runs.range, Runs.finished, Runs.shownDrives, Runs.signal, Runs.forces, Runs.hidden, Runs.design, Runs.voice, Runs.stopOnDisconnect, Runs.idleMinutes,
             Runs.wallpaper, Runs.language, Runs.mph, Runs.rollout,
-            Runs.demo, Runs.accuracy, Runs.gpsSource, listOfNotNull(Runs.gps, Runs.obd).map { it to Radio.status(it) }, Runs.obdValues,
+            Runs.demo, Runs.accuracy, Runs.gpsSource, listOfNotNull(Runs.gps, Runs.obd).map { it to Radio.status(it) }, Runs.obdValues, Runs.obdSpeed,
             Radio.found.orEmpty(),
             if (!Radio.exists) Bluetooth.MISSING else if (!Radio.allowed) Bluetooth.DENIED else if (!Radio.isOn) Bluetooth.OFF else Bluetooth.ON,
             MeasureService.canStartInCar(this)
@@ -230,10 +231,12 @@ class MainActivity : ComponentActivity() {
         if (wanted) {
             speed.reset()
             Runs.log.reset()
+            CarData.recall()
             speedRuns = speedSensors.start()
         }
         if (!wanted || !speedRuns) {
             speedSensors.stop()
+            if (speedRuns) CarData.remember()
             speedRuns = false
         }
         Runs.viewer = if (speedRuns) speed else null
@@ -322,6 +325,9 @@ class MainActivity : ComponentActivity() {
             toast(if (saved) R.string.export_done else R.string.export_failed)
         }
     }
+
+    private fun shareText(text: String) =
+        startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
 
     private fun chooseFile() = try {
         openFile.launch(arrayOf("*/*"))
@@ -434,6 +440,8 @@ class MainActivity : ComponentActivity() {
         var dialog by rememberSaveable { mutableStateOf("") }
         var openedDrive by rememberSaveable { mutableStateOf(0L) }
         var mapOpen by rememberSaveable { mutableStateOf(false) }
+        /** Gewählter Lauf der Seite „Motor“, 0 = der neueste */
+        var engineRun by rememberSaveable { mutableStateOf(0L) }
         /** Seite aus den Einstellungen: "gps", "obd", "values", "tiles", "signal" oder leer */
         var sub by rememberSaveable { mutableStateOf("") }
         var preview by remember { mutableStateOf(0L) }
@@ -552,6 +560,8 @@ class MainActivity : ComponentActivity() {
                                     }
                                 } else if (page == "measure") {
                                     SplitMenu(state.main, state.splits, R.string.change_goal, Runs::chooseMain)
+                                } else if (page == "motor") {
+                                    EngineMenu(state, engineRun) { engineRun = it.time }
                                 } else if (page == "runs") {
                                     SplitMenu(state.range, listOf(null) + state.splits, R.string.change_range) { Runs.range = it }
                                 }
@@ -591,13 +601,14 @@ class MainActivity : ComponentActivity() {
                     Box(Modifier.fillMaxSize()) {
                         when (shown) {
                             "measure" -> {
-                                MeasurePage(state, padding, { sub = "values" }) { openedTime = it.time }
+                                MeasurePage(state, padding) { openedTime = it.time }
                                 ToggleMeasuring(
                                     state.phase == Phase.OFF,
                                     Modifier.align(Alignment.BottomCenter).padding(bottom = padding.calculateBottomPadding())
                                 )
                             }
-                            "speed" -> LivePage(state, padding, { sub = "values" }, { dialog = "maxima" }) { (Runs.live ?: speed).current() }
+                            "speed" -> LivePage(state, padding, { dialog = "maxima" }) { (Runs.live ?: speed).current() }
+                            "motor" -> MotorPage(state, padding, engineRun, { openedTime = it.time }, ::shareText, { dialog = "demo" }) { sub = "obd" }
                             "runs" -> RunsPage(state, padding, { openedTime = it.time }, { openedDrive = it.time }, ::chooseFile)
                             "run" -> opened?.let { run ->
                                 RunPage(
@@ -607,7 +618,15 @@ class MainActivity : ComponentActivity() {
                                         editing.load = LoadForm(run.time, run.info.weather?.temperature, known)
                                     },
                                     onCar = { dialog = "assign" },
-                                    onMap = { mapOpen = true }
+                                    onMap = { mapOpen = true },
+                                    onEngine = if (!Motor.hasEngine(run) || run.owner != SavedRun.ownerOf(state.car, Runs.guest)) null else {
+                                        {
+                                            engineRun = run.time
+                                            openedTime = 0L
+                                            openedDrive = 0L
+                                            tab = "motor"
+                                        }
+                                    }
                                 )
                             }
                             "drive" -> drive?.let {
@@ -653,6 +672,7 @@ class MainActivity : ComponentActivity() {
                                     carStart = { dialog = "car" },
                                     addDevice = { gps -> sub = if (gps) "gps" else "obd" },
                                     removeDevice = Runs::removeDevice,
+                                    obdSpeed = { on -> change { Runs.obdSpeed = on } },
                                     newSplit = { dialog = "split" }
                                 )
                             )
@@ -832,6 +852,28 @@ class MainActivity : ComponentActivity() {
                             { Icon(painterResource(R.drawable.check), null) }
                         }
                     )
+                }
+            }
+        }
+    }
+
+    /** Welcher Lauf auf der Seite „Motor“ steht. */
+    @Composable
+    private fun EngineMenu(state: UiState, chosen: Long, onChoose: (SavedRun) -> Unit) {
+        val runs = engineRuns(state)
+        if (runs.size < 2) return
+        var open by remember { mutableStateOf(false) }
+        val run = runs.find { it.time == chosen } ?: runs.first()
+        val description = stringResource(R.string.change_engine, run.date())
+        Box(Modifier.padding(end = 8.dp)) {
+            FilledTonalButton({ open = true }, Modifier.semantics { contentDescription = description }) {
+                Text(format("HH:mm", run.time))
+                Icon(painterResource(R.drawable.chevron_down), null)
+            }
+            DropdownMenu(open, { open = false }) {
+                for (each in runs.take(20)) RunItem(each, each.time == run.time) {
+                    open = false
+                    onChoose(each)
                 }
             }
         }

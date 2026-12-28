@@ -36,6 +36,7 @@ Beide Apps rechnen gleich. Wer hier etwas ändert, ändert es auf beiden Seiten:
 |---|---|
 | `App.js`, `seiten.js`, `rahmen.ios.js` | `MainActivity.kt`, `Pages.kt` |
 | `anzeige.js` (Farben, Kurve, G-Kreis) | `Theme.kt`, `CurvePainter.kt`, `LivePainter.kt` |
+| `konfiguration.js` | `ConfigPages.kt` |
 | `carplay.js` | `MeasureService.kt` |
 | `widget.js`, `fern.js` | – |
 | `modules/uhr`, `targets/uhr` (Apple Watch) | `WatchLink.kt`, `wear/` (Wear OS) |

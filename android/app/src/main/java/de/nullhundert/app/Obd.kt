@@ -8,57 +8,90 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 
 // Fahrzeugdaten über einen OBD-Adapter mit ELM327-Befehlen, gleich wie obd.js in der iPhone-App.
-// Die App liest nur (Dienst 01), sie ändert nichts am Auto.
+// Die App liest nur (Dienste 01 und 03), sie ändert nichts am Auto und löscht keine Fehler.
 
 private class Pid(val length: Int, val read: (IntArray) -> Double)
 
 private fun word(b: IntArray) = b[0] * 256.0 + b[1]
 private fun percent(b: IntArray) = b[0] * 100 / 255.0
 private fun celsius(b: IntArray) = b[0] - 40.0
+private fun trim(b: IntArray) = b[0] * 100 / 128.0 - 100
+private fun ratio(b: IntArray) = word(b) / 32768
+private fun hot(b: IntArray) = word(b) / 10 - 40
 
 /** Einzelwerte des Autos. */
 private val PIDS = mapOf(
-    0x04 to Pid(1, ::percent), 0x05 to Pid(1, ::celsius), 0x0B to Pid(1) { it[0].toDouble() }, 0x0C to Pid(2) { word(it) / 4 },
-    0x0D to Pid(1) { it[0].toDouble() }, 0x0E to Pid(1) { it[0] / 2.0 - 64 }, 0x0F to Pid(1, ::celsius), 0x10 to Pid(2) { word(it) / 100 },
-    0x11 to Pid(1, ::percent), 0x33 to Pid(1) { it[0].toDouble() }, 0x42 to Pid(2) { word(it) / 1000 }, 0x44 to Pid(2) { word(it) / 32768 },
-    0x46 to Pid(1, ::celsius), 0x49 to Pid(1, ::percent), 0x5C to Pid(1, ::celsius), 0x62 to Pid(1) { it[0] - 125.0 }, 0x63 to Pid(2, ::word)
+    0x04 to Pid(1, ::percent), 0x05 to Pid(1, ::celsius), 0x06 to Pid(1, ::trim), 0x07 to Pid(1, ::trim), 0x0B to Pid(1) { it[0].toDouble() },
+    0x0C to Pid(2) { word(it) / 4 }, 0x0D to Pid(1) { it[0].toDouble() }, 0x0E to Pid(1) { it[0] / 2.0 - 64 }, 0x0F to Pid(1, ::celsius),
+    0x10 to Pid(2) { word(it) / 100 }, 0x11 to Pid(1, ::percent), 0x23 to Pid(2) { word(it) / 10 }, 0x24 to Pid(4, ::ratio),
+    0x33 to Pid(1) { it[0].toDouble() }, 0x34 to Pid(4, ::ratio), 0x3C to Pid(2, ::hot), 0x3E to Pid(2, ::hot), 0x42 to Pid(2) { word(it) / 1000 },
+    0x44 to Pid(2, ::ratio), 0x46 to Pid(1, ::celsius), 0x49 to Pid(1, ::percent), 0x4F to Pid(4) { it[3] * 10.0 }, 0x59 to Pid(2) { word(it) / 10 },
+    0x5C to Pid(1, ::celsius), 0x5D to Pid(2) { word(it) / 128 - 210 }, 0x5E to Pid(2) { word(it) / 20 }, 0x62 to Pid(1) { it[0] - 125.0 },
+    0x63 to Pid(2, ::word), 0x87 to Pid(5) { (it[1] * 256.0 + it[2]) / 32 }
 )
 
+/** Ein Weg zu einem Wert. from = benötigte Einzelwerte, once = davon reicht einer am Anfang. */
+class Way(val from: List<Int>, val once: List<Int> = emptyList(), val calc: (List<Double>) -> Double? = { it[0] })
+
+/** Wie oft ein Wert kommt: so oft wie möglich, seltener oder alle paar Sekunden. */
+enum class Pace { FAST, MID, SLOW }
+
 /**
- * Was sich anzeigen lässt. from = benötigte Einzelwerte, once = davon reicht einer am Anfang, slow = ändert sich langsam.
+ * Was sich anzeigen lässt. ways = Wege zum Wert, der erste, für den das Auto alles liefert, gilt.
  * low bis high ist auf der Achse im Diagramm immer zu sehen.
  */
 enum class ObdValue(
     val key: String, @param:StringRes val title: Int, private val sign: String, val digits: Int, val low: Double, val high: Double,
-    val from: List<Int>, val once: List<Int> = emptyList(), val slow: Boolean = false, val calc: (List<Double>) -> Double = { it[0] },
+    val pace: Pace, private vararg val ways: Way,
 ) {
-    RPM("rpm", R.string.obd_rpm, "U/min", 0, 0.0, 3000.0, listOf(0x0C)),
-    TORQUE("torque", R.string.torque, "Nm", 0, 0.0, 200.0, listOf(0x62), listOf(0x63), calc = { it[0] / 100 * it[1] }),
-    POWER("power", R.string.obd_power, "PS", 0, 0.0, 100.0, listOf(0x62, 0x0C), listOf(0x63), calc = { it[0] / 100 * it[2] * it[1] / 7023.5 }),
-    BOOST("boost", R.string.obd_boost, "bar", 2, 0.0, 1.0, listOf(0x0B), listOf(0x33), calc = { (it[0] - it[1]) / 100 }),
-    PEDAL("pedal", R.string.obd_pedal, "%", 0, 0.0, 100.0, listOf(0x49)),
-    THROTTLE("throttle", R.string.obd_throttle, "%", 0, 0.0, 100.0, listOf(0x11)),
-    LOAD("load", R.string.obd_load, "%", 0, 0.0, 100.0, listOf(0x04)),
-    CAR("car", R.string.obd_car, "km/h", 0, 0.0, 50.0, listOf(0x0D)),
-    MAF("maf", R.string.obd_maf, "g/s", 0, 0.0, 100.0, listOf(0x10)),
-    TIMING("timing", R.string.obd_timing, "°", 1, 0.0, 20.0, listOf(0x0E)),
-    LAMBDA("lambda", R.string.obd_lambda, "λ", 2, 0.8, 1.2, listOf(0x44)),
-    OIL("oil", R.string.obd_oil, "°C", 0, 20.0, 120.0, listOf(0x5C), slow = true),
-    COOLANT("coolant", R.string.obd_coolant, "°C", 0, 20.0, 110.0, listOf(0x05), slow = true),
-    INTAKE("intake", R.string.obd_intake, "°C", 0, 0.0, 60.0, listOf(0x0F), slow = true),
-    OUTSIDE("outside", R.string.obd_outside, "°C", 0, 0.0, 30.0, listOf(0x46), slow = true),
-    VOLT("volt", R.string.obd_volt, "V", 1, 11.0, 15.0, listOf(0x42), slow = true);
+    RPM("rpm", R.string.obd_rpm, "U/min", 0, 0.0, 3000.0, Pace.FAST, Way(listOf(0x0C))),
+    TORQUE("torque", R.string.torque, "Nm", 0, 0.0, 200.0, Pace.FAST, Way(listOf(0x62), listOf(0x63)) { it[0] / 100 * it[1] }),
+    POWER("power", R.string.obd_power, "PS", 0, 0.0, 100.0, Pace.FAST, Way(listOf(0x62, 0x0C), listOf(0x63)) { it[0] / 100 * it[2] * it[1] / 7023.5 }),
+
+    /** Der Gang steht in keiner Norm, die App rechnet ihn aus Drehzahl und Tempo aus, siehe GearBox. */
+    GEAR("gear", R.string.obd_gear, "", 0, 0.0, 7.0, Pace.FAST, Way(listOf(0x0C, 0x0D)) { null }),
+
+    /** 0x0B endet bei 2,55 bar absolut. Autos mit mehr Druck nennen in 0x4F, wofür der höchste Wert steht. */
+    BOOST(
+        "boost", R.string.obd_boost, "bar", 2, 0.0, 1.0, Pace.FAST, Way(listOf(0x87), listOf(0x33)) { (it[0] - it[1]) / 100 },
+        Way(listOf(0x0B), listOf(0x33, 0x4F)) { ((if (it[2] > 0) it[0] * it[2] / 255 else it[0]) - it[1]) / 100 },
+        Way(listOf(0x0B), listOf(0x33)) { (it[0] - it[1]) / 100 }
+    ),
+    PEDAL("pedal", R.string.obd_pedal, "%", 0, 0.0, 100.0, Pace.FAST, Way(listOf(0x49))),
+    THROTTLE("throttle", R.string.obd_throttle, "%", 0, 0.0, 100.0, Pace.MID, Way(listOf(0x11))),
+    LOAD("load", R.string.obd_load, "%", 0, 0.0, 100.0, Pace.MID, Way(listOf(0x04))),
+    CAR("car", R.string.obd_car, "km/h", 0, 0.0, 50.0, Pace.FAST, Way(listOf(0x0D))),
+    TIMING("timing", R.string.obd_timing, "°", 1, 0.0, 20.0, Pace.FAST, Way(listOf(0x0E))),
+    INJECT("inject", R.string.obd_inject, "°", 1, 0.0, 20.0, Pace.MID, Way(listOf(0x5D))),
+    RAIL("rail", R.string.obd_rail, "bar", 0, 0.0, 200.0, Pace.MID, Way(listOf(0x23)), Way(listOf(0x59))),
+    FUEL("fuel", R.string.obd_fuel, "l/h", 1, 0.0, 20.0, Pace.MID, Way(listOf(0x5E))),
+    MAF("maf", R.string.obd_maf, "g/s", 0, 0.0, 100.0, Pace.MID, Way(listOf(0x10))),
+    MIX("mix", R.string.obd_mix, "λ", 2, 0.8, 1.2, Pace.MID, Way(listOf(0x34)), Way(listOf(0x24))),
+    LAMBDA("lambda", R.string.obd_lambda, "λ", 2, 0.8, 1.2, Pace.MID, Way(listOf(0x44))),
+    TRIM_SHORT("trimShort", R.string.obd_trim_short, "%", 1, -10.0, 10.0, Pace.MID, Way(listOf(0x06))),
+    TRIM_LONG("trimLong", R.string.obd_trim_long, "%", 1, -10.0, 10.0, Pace.SLOW, Way(listOf(0x07))),
+    INTAKE("intake", R.string.obd_intake, "°C", 0, 0.0, 60.0, Pace.SLOW, Way(listOf(0x0F))),
+    COOLANT("coolant", R.string.obd_coolant, "°C", 0, 20.0, 110.0, Pace.SLOW, Way(listOf(0x05))),
+    OIL("oil", R.string.obd_oil, "°C", 0, 20.0, 120.0, Pace.SLOW, Way(listOf(0x5C))),
+    CAT_FRONT("catFront", R.string.obd_cat_front, "°C", 0, 200.0, 800.0, Pace.SLOW, Way(listOf(0x3C))),
+    CAT_REAR("catRear", R.string.obd_cat_rear, "°C", 0, 200.0, 800.0, Pace.SLOW, Way(listOf(0x3E))),
+    OUTSIDE("outside", R.string.obd_outside, "°C", 0, 0.0, 30.0, Pace.SLOW, Way(listOf(0x46))),
+    VOLT("volt", R.string.obd_volt, "V", 1, 11.0, 15.0, Pace.SLOW, Way(listOf(0x42)));
 
     val unit get() = if (this == RPM && Language.locale.language != "de") "rpm" else sign
 
     fun text(value: Double?) = value?.let { Garage.decimal(it, digits).replace('-', '−') } ?: "–"
 
-    /** Ob das Auto alles liefert, was der Wert braucht. */
-    fun isOffered(pids: Set<Int>) = pids.containsAll(from + once)
+    /** Der erste Weg, für den das Auto alles liefert, null ohne einen. */
+    fun way(pids: Set<Int>) = ways.find { pids.containsAll(it.from + it.once) }
+    fun isOffered(pids: Set<Int>) = way(pids) != null
 
     companion object {
         val DEFAULTS = listOf(RPM, TORQUE, POWER, BOOST)
-        const val MOST = 6
+        const val MOST = 12
+
+        /** Das braucht die Motoranalyse. Während der Messung fragt die App diese Werte immer mit ab. */
+        val ANALYSIS = entries - setOf(THROTTLE, OUTSIDE, GEAR)
 
         fun of(key: String) = entries.find { it.key == key }
     }
@@ -89,6 +122,21 @@ object Obd {
         return hex.drop(2).chunked(2).filter { it.length == 2 }.map { it.toInt(16) }.toIntArray()
     }
 
+    /** Fehlercodes aus der Antwort auf „03“, etwa P0299. null, wenn das Auto nicht geantwortet hat. counted = nach der 43 steht erst die Anzahl. */
+    fun readCodes(text: String, counted: Boolean): List<String>? {
+        val lines = text.split('\r', '\n').map { it.filter { c -> !c.isWhitespace() }.uppercase() }.filter { it.isNotEmpty() }
+        val long = lines.filter { Regex("[0-9A-F]:[0-9A-F]+").matches(it) }.joinToString("") { it.drop(2) }
+        val parts = lines.filter { Regex("43[0-9A-F]*").matches(it) } + listOf(long).filter { it.startsWith("43") }
+        if (parts.isEmpty()) return null
+        return parts.flatMap { part ->
+            val most = if (counted) part.drop(2).take(2).toIntOrNull(16) ?: 0 else 99
+            part.drop(if (counted) 4 else 2).chunked(4).filter { it.length == 4 }.take(most).filter { it != "0000" }.map { code ->
+                val first = code[0].digitToInt(16)
+                "${"PCBU"[first shr 2]}${first and 3}${code.drop(1)}"
+            }
+        }.distinct()
+    }
+
     /** Zerlegt „0C 1A F8 0B 63“ in Einzelwerte. */
     fun readPids(bytes: IntArray?): Map<Int, Double> {
         val found = LinkedHashMap<Int, Double>()
@@ -111,11 +159,11 @@ object Obd {
 
 /**
  * Fragt reihum die gewünschten Werte ab. write schickt an den Adapter, seine Antworten kommen über receive zurück.
- * onValues bekommt jede neue Runde, onReady einmal die Werte, die das Auto kennt. Alles läuft auf einem Thread.
+ * onValues bekommt jede neue Runde, onReady einmal die Werte, die das Auto kennt, und die gespeicherten Fehler. Alles läuft auf einem Thread.
  */
 class Elm(
     private val write: (String) -> Unit, private val wanted: () -> List<ObdValue>,
-    private val onValues: (Map<ObdValue, Double>) -> Unit, private val onReady: (List<ObdValue>) -> Unit,
+    private val onValues: (Map<ObdValue, Double>) -> Unit, private val onReady: (List<ObdValue>, List<String>?) -> Unit,
     private val now: () -> Long = { System.nanoTime() / 1_000_000 },
 ) {
     private var buffer = ""
@@ -154,33 +202,43 @@ class Elm(
             pids += Obd.supported(Obd.answerBytes(ask("0100", 12_000)), 0) // die Suche nach dem Protokoll dauert
             if (pids.isEmpty()) delay(2000) // Zündung noch aus
         }
-        for (base in listOf(0x20, 0x40, 0x60)) {
+        for (base in listOf(0x20, 0x40, 0x60, 0x80)) {
             if (base !in pids) break
             pids += Obd.supported(Obd.answerBytes(ask("01${hex(base)}")), base)
         }
         // Nur CAN-Autos beantworten mehrere Werte auf einmal
         batch = if (Regex("[6-9]").containsMatchIn(ask("ATDPN").replace(Regex("^\\s*A?"), ""))) 6 else 1
-        onReady(ObdValue.entries.filter { it.isOffered(pids) })
+        val codes = Obd.readCodes(ask("03", 3000), batch > 1)
+        onReady(ObdValue.entries.filter { it.isOffered(pids) }, codes)
         poll(pids)
     }
 
     private suspend fun poll(pids: Set<Int>) {
         var slowAt = 0L
         var slowNext = 0
+        var midNext = 0
+        var count = 0
         var misses = 0
         while (true) {
-            val keys = wanted().filter { it.isOffered(pids) }
+            val ways = wanted().mapNotNull { key -> key.way(pids)?.let { key to it } }
             val fast = LinkedHashSet<Int>()
-            val slow = LinkedHashSet<Int>()
-            for (key in keys) {
-                (if (key.slow) slow else fast) += key.from
-                fast += key.once.filter { it !in known }
+            for ((key, way) in ways) {
+                if (key.pace == Pace.FAST) fast += way.from
+                fast += way.once.filter { it !in known }
             }
+            fun others(pace: Pace) = ways.filter { it.first.pace == pace }.flatMap { it.second.from }.distinct() - fast
+            val mid = others(Pace.MID)
+            val slow = others(Pace.SLOW)
             val round = fast.toMutableList()
             if (slow.isNotEmpty() && now() - slowAt > SLOW / slow.size) {
-                round += slow.elementAt(slowNext++ % slow.size)
+                round += slow[slowNext++ % slow.size]
                 slowAt = now()
             }
+            // Seltenere Werte füllen freie Plätze der Sammelanfrage, sonst bekommen sie jede dritte Runde eine eigene
+            val free = (batch - round.size % batch) % batch
+            val room = minOf(mid.size, if (free > 0) free else if (count % 3 == 0 || fast.isEmpty()) batch else 0)
+            repeat(room) { round += mid[midNext++ % mid.size] }
+            count++
             if (round.isEmpty()) {
                 delay(300)
                 continue
@@ -196,9 +254,9 @@ class Elm(
             if (misses == 3 && batch > 1) batch = 1
             if (misses > 3) delay(500)
             val values = LinkedHashMap<ObdValue, Double>()
-            for (key in keys) {
-                val all = key.from + key.once
-                if (key.from.any { it in fresh } && all.all { it in known }) values[key] = key.calc(all.map(known::getValue))
+            for ((key, way) in ways) {
+                val all = way.from + way.once
+                if (way.from.any { it in fresh } && all.all { it in known }) way.calc(all.map(known::getValue))?.let { values[key] = it }
             }
             if (values.isNotEmpty()) onValues(values)
         }
@@ -252,7 +310,12 @@ class ObdLog {
         val found = LinkedHashMap<ObdValue, MutableList<ObdPoint>>()
         for ((t, values) in rows) {
             if (t < begin - 1 || t > begin + seconds + 1) continue
-            for ((key, v) in values) found.getOrPut(key) { ArrayList() } += ObdPoint(rounded(t - begin, 2), rounded(v, 2))
+            for ((key, v) in values) {
+                val list = found.getOrPut(key) { ArrayList() }
+                val point = ObdPoint(rounded(t - begin, 2), rounded(v, if (key.digits == 0) 0 else 2))
+                // Bleibt ein Wert gleich, reichen Anfang und Ende
+                if (list.size > 1 && list.takeLast(2).all { it.value == point.value }) list[list.lastIndex] = point else list += point
+            }
         }
         return found.filterValues { it.size > 1 }
     }

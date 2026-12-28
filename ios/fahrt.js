@@ -31,8 +31,10 @@ export class DriveRecorder {
     this.high = {};
   }
 
-  onObd(values) {
+  /** keys = Werte, die angezeigt werden. Nur sie kommen in die Fahrt. */
+  onObd(values, keys) {
     for (const [key, v] of Object.entries(values)) {
+      if (!keys.includes(key)) continue;
       if (!this.keys.includes(key)) this.keys.push(key);
       this.obd[key] = v;
       this.high[key] = Math.max(this.high[key] ?? -Infinity, v);
