@@ -345,7 +345,7 @@
     <string name="device_add_obd">Connect adapter</string>
     <string name="search_gps">Searching for RaceBox and dragy. Turn on the device and keep it nearby.</string>
     <string name="search_obd">Searching for OBD adapters. Plug the adapter into the car and switch on the ignition.</string>
-    <string name="motor">Engine</string>
+    <string name="motor">Analysis</string>
     <string name="obd_gear">Gear</string>
     <string name="obd_inject">Injection timing</string>
     <string name="obd_rail">Fuel pressure</string>
@@ -443,7 +443,7 @@
     <string name="motor_empty">With an OBD adapter, the app analyzes every run here: power curve, shift points, boost, condition and the comparison before and after a modification.</string>
     <string name="motor_connect">Connect OBD adapter</string>
     <string name="motor_demo">See it with a demo</string>
-    <string name="motor_open">Open engine analysis</string>
+    <string name="motor_open">Open analysis</string>
     <string name="motor_hint">Hints from measured values, not a diagnosis. With warning lights or unusual noises, see a garage.</string>
     <string name="ai_share">Discuss with an AI</string>
     <string name="ai_hint">Shares the question and the values as text, for example to the Claude app. Nothing goes online before that.</string>
