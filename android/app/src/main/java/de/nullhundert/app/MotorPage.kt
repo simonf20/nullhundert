@@ -59,7 +59,7 @@ import kotlin.math.max
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
-// Seite „Motor“, gleich wie motorseite.js und motortext.js in der iPhone-App
+// Seite „Analyse“, gleich wie motorseite.js und motortext.js in der iPhone-App
 
 private fun number(value: Double, digits: Int = 0) = Garage.decimal(value, digits).replace('-', '−')
 private fun round50(rpm: Double) = (rpm / 50).roundToInt() * 50

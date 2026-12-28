@@ -4,7 +4,7 @@
 
 ### Android 1.12.0
 
-- Neue Seite „Motor“ mit OBD-Adapter: Leistungskurve, Schaltpunkte mit bester Schaltdrehzahl, Schaltzeit, Ladedruckaufbau, Zustand, Fehlerspeicher (nur lesen) und Vergleich vor und nach einem Umbau
+- Neue Seite „Analyse“ mit OBD-Adapter: Leistungskurve, Schaltpunkte mit bester Schaltdrehzahl, Schaltzeit, Ladedruckaufbau, Zustand, Fehlerspeicher (nur lesen) und Vergleich vor und nach einem Umbau
 - „Mit einer KI besprechen“ teilt Frage und Messwerte als Text
 - Mehr OBD-Werte: Gang, Lambda, Gemischkorrektur, Kraftstoffdruck, Einspritzbeginn, Kat-Temperaturen, Verbrauch
 - „Tempo vom OBD-Adapter“ ersetzt auf Wunsch das Tempo vom Handy-GPS
@@ -18,7 +18,7 @@
 
 ### iPhone 1.12.0
 
-- Neue Seite „Motor“ mit OBD-Adapter: Leistungskurve, Schaltpunkte mit bester Schaltdrehzahl, Schaltzeit, Ladedruckaufbau, Zustand, Fehlerspeicher (nur lesen) und Vergleich vor und nach einem Umbau
+- Neue Seite „Analyse“ mit OBD-Adapter: Leistungskurve, Schaltpunkte mit bester Schaltdrehzahl, Schaltzeit, Ladedruckaufbau, Zustand, Fehlerspeicher (nur lesen) und Vergleich vor und nach einem Umbau
 - „Mit einer KI besprechen“ teilt Frage und Messwerte als Text
 - Mehr OBD-Werte: Gang, Lambda, Gemischkorrektur, Kraftstoffdruck, Einspritzbeginn, Kat-Temperaturen, Verbrauch
 - „Tempo vom OBD-Adapter“ ersetzt auf Wunsch das Tempo vom Handy-GPS

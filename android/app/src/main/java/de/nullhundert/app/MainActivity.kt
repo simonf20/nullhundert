@@ -440,7 +440,7 @@ class MainActivity : ComponentActivity() {
         var dialog by rememberSaveable { mutableStateOf("") }
         var openedDrive by rememberSaveable { mutableStateOf(0L) }
         var mapOpen by rememberSaveable { mutableStateOf(false) }
-        /** Gewählter Lauf der Seite „Motor“, 0 = der neueste */
+        /** Gewählter Lauf der Seite „Analyse“, 0 = der neueste */
         var engineRun by rememberSaveable { mutableStateOf(0L) }
         var setup by rememberSaveable { mutableStateOf(false) }
         /** Seite aus den Einstellungen: "gps", "obd", "values", "tiles", "signal" oder leer */
@@ -866,7 +866,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Welcher Lauf auf der Seite „Motor“ steht. */
+    /** Welcher Lauf auf der Seite „Analyse“ steht. */
     @Composable
     private fun EngineMenu(state: UiState, chosen: Long, onChoose: (SavedRun) -> Unit) {
         val runs = engineRuns(state)

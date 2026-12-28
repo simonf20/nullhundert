@@ -28,6 +28,9 @@ Beide Apps rechnen gleich. Wer hier etwas ändert, ändert es auf beiden Seiten:
 | `einheit.js` (km/h, mph) | `Units.kt` |
 | `garage.js`, `leistung.js` | noch nicht |
 | `sensoren.js` | `MotionSensors.kt`, `Announcer.kt` |
+| `obd.js` | `Obd.kt` |
+| `motor.js` (Motoranalyse) | `Motor.kt` |
+| `gaenge.js`, `autotempo.js` | `Gears.kt`, `CarData.kt` |
 | `laeufe.js`, `export.js` | `Runs.kt`, `CsvExport.kt` |
 
 ## Oberfläche
@@ -36,6 +39,8 @@ Beide Apps rechnen gleich. Wer hier etwas ändert, ändert es auf beiden Seiten:
 |---|---|
 | `App.js`, `seiten.js`, `rahmen.ios.js` | `MainActivity.kt`, `Pages.kt` |
 | `anzeige.js` (Farben, Kurve, G-Kreis) | `Theme.kt`, `CurvePainter.kt`, `LivePainter.kt` |
+| `motorseite.js`, `motortext.js` | `MotorPage.kt` |
+| `diagramm.js`, `griff.js`, `modules/griff` | `Charts.kt` |
 | `konfiguration.js` | `ConfigPages.kt` |
 | `carplay.js` | `MeasureService.kt` |
 | `widget.js`, `fern.js` | – |

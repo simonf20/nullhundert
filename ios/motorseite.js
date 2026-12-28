@@ -1,4 +1,4 @@
-// Seite „Motor“: wertet nach einem Lauf aus, was der OBD-Adapter mitgeschrieben hat.
+// Seite „Analyse“: wertet nach einem Lauf aus, was der OBD-Adapter mitgeschrieben hat.
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Line, Polyline, Text as SvgText } from 'react-native-svg';
