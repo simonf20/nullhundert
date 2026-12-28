@@ -16,10 +16,10 @@ const symbol = (name) => ({ type: 'sfSymbol', name });
 // Ohne eigene Farbe malt iOS die Leiste reinweiß oder reinschwarz mit einer Trennlinie.
 const bar = { hideShadow: true, translucent: true };
 
-/** Auswahl des Profils als Liste von iOS. */
-function openProfile({ hint, options }) {
+/** Auswahl als Liste von iOS. options = [{ title, selected, onPress }] */
+export function choose(title, options) {
   ActionSheetIOS.showActionSheetWithOptions({
-    title: hint, options: [...options.map((o) => (o.selected ? `✓ ${o.title}` : o.title)), t('Abbrechen')], cancelButtonIndex: options.length,
+    title, options: [...options.map((o) => (o.selected ? `✓ ${o.title}` : o.title)), t('Abbrechen')], cancelButtonIndex: options.length,
   }, (i) => options[i]?.onPress());
 }
 
@@ -28,7 +28,7 @@ const pageHeader = (colors, title, profile) => ({
   ...bar, title: '', backgroundColor: colors.ground,
   children: (
     <ScreenStackHeaderLeftView hidesSharedBackground>
-      <PageTitle title={title} profile={profile} onPress={() => openProfile(profile)} />
+      <PageTitle title={title} profile={profile} onPress={() => choose(profile.hint, profile.options)} />
     </ScreenStackHeaderLeftView>
   ),
 });

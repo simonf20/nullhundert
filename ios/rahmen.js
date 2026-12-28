@@ -1,8 +1,10 @@
 // Einfacher Rahmen für die Vorschau im Browser. Auf dem iPhone gilt rahmen.ios.js.
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Icon, LinkRow, PageTitle, useTheme } from './anzeige';
 import { t } from './sprache';
+
+export const choose = (title, options) => Alert.alert(title, '', options.map(({ title: text, onPress }) => ({ text, onPress })));
 
 function Button({ label, onPress }) {
   const { C } = useTheme();

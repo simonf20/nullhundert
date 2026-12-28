@@ -83,11 +83,17 @@ export function timings(run, cfg) {
   return current.length ? current : splitsOf(run).map((s) => [s, timingOf(run, s, cfg)]);
 }
 
-/** Der beste Lauf in einem Abschnitt. Demos zählen nicht. */
+/** Demos zählen nie gegen echte Läufe. Solange es nur Demos gibt, stehen deren Werte da. */
+export function counted(runs) {
+  const real = runs.filter((r) => !r.demo);
+  return real.length ? real : runs;
+}
+
+/** Der beste Lauf in einem Abschnitt. */
 export function bestRun(split, runs, cfg) {
   let found = null;
   for (const run of runs) {
-    const t = !run.demo && timingOf(run, split, cfg);
+    const t = timingOf(run, split, cfg);
     if (t && (!found || measure(split, t) < measure(split, timingOf(found, split, cfg)))) found = run;
   }
   return found;
@@ -95,7 +101,7 @@ export function bestRun(split, runs, cfg) {
 
 /** Der beste andere Lauf mit demselben Auto im selben Abschnitt. */
 export function best(run, runs, cfg) {
-  return run.demo ? null : bestRun(headline(run, cfg), runs.filter((r) => r.time !== run.time && ownerOf(r) === ownerOf(run)), cfg);
+  return bestRun(headline(run, cfg), runs.filter((r) => r.time !== run.time && !r.demo === !run.demo && ownerOf(r) === ownerOf(run)), cfg);
 }
 
 /** Unterschied zum besten anderen Lauf. Negativ heißt besser, null heißt kein Vergleich. */
@@ -130,12 +136,11 @@ export function spoken(run, runs, cfg) {
   return text(s.brakes ? '{x} auf {y} in {z} Metern' : '{x} auf {y} in {z} Sekunden', values) + news;
 }
 
-/** Höchste Werte über alle Läufe: Tempo in km/h, Beschleunigung und Verzögerung in g. Demos zählen nicht. */
+/** Höchste Werte über alle Läufe: Tempo in km/h, Beschleunigung und Verzögerung in g. */
 export function peaks(runs) {
-  const real = runs.filter((r) => !r.demo);
   let gas = 0;
   let brake = 0;
-  for (const { curve } of real) {
+  for (const { curve } of runs) {
     // Über 0,6 s gemittelt, damit einzelne Ausreißer nicht zählen
     for (let i = 6; i < curve.length; i++) {
       const g = (curve[i] - curve[i - 6]) / 3.6 / (6 * CURVE_STEP) / 9.81;
@@ -143,7 +148,7 @@ export function peaks(runs) {
       brake = Math.max(brake, -g);
     }
   }
-  return { speed: Math.max(0, ...real.map((r) => r.topSpeed)), gas, brake };
+  return { speed: Math.max(0, ...runs.map((r) => r.topSpeed)), gas, brake };
 }
 
 /** Bester Wert je Abschnitt als [split, timing]. */
@@ -152,7 +157,7 @@ export function bestValues(runs, cfg) {
 }
 
 export function isBest(run, runs, cfg) {
-  return !run.demo && (gap(run, runs, cfg) ?? -1) < 0;
+  return (gap(run, runs, cfg) ?? -1) < 0;
 }
 
 /** Läufe nach Tagen, neueste zuerst, als [Tag, Läufe]. */

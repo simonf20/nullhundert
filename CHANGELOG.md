@@ -17,6 +17,9 @@
 - Profilbild auf allen Seiten außer den Einstellungen, und kleiner
 - „Alle Läufe“ lässt sich auf der Seite „Läufe“ immer wählen
 - Schalter in den Einstellungen stehen wieder mittig
+- Fünf Demofahrten: aus dem Stand, Gegenrichtung, aus der Fahrt, Vollbremsung und kurvige Strecke. Sie nutzen Auto, Beladung und Hauptwert und zeigen auch Wetter, Leistung und Höchstwerte
+- Demoläufe bleiben gespeichert, zählen aber nicht gegen echte Bestwerte. Sie brechen nicht mehr ab, wenn man die Mitteilungen öffnet
+- Wetter lädt immer, der Schalter dafür entfällt
 
 ### iPhone 1.7.0
 

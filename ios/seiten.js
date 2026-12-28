@@ -9,7 +9,7 @@ import { activeCar, carName, carOf, current, runsOf, specText, toPs } from './ga
 import { Garage } from './garageseiten';
 import { UNITS, fromUnit, shown, toUnit, unitName } from './einheit';
 import {
-  bestValues, byDay, clock, comparison, gap, headline, headlineUnit, headlineValue, isBest, peaks, sec, timings, usesRollout,
+  bestValues, byDay, clock, comparison, counted, gap, headline, headlineUnit, headlineValue, isBest, peaks, sec, timings, usesRollout,
 } from './laeufe';
 import { estimate } from './leistung';
 import { makeSplit } from './messung';
@@ -153,7 +153,7 @@ export function MeasurePage({ texts, off, running, tracker, runs: all, cfg, onOp
 }
 
 /** Tempo so groß wie möglich, darunter die Höchstwerte des Profils. */
-export function SpeedPage({ tracker, max, onReset }) {
+export function SpeedPage({ tracker, max, demo, onReset }) {
   const { C, s } = useTheme();
   const value = (label, shownValue) => (
     <View style={{ width: '50%' }}>
@@ -173,7 +173,9 @@ export function SpeedPage({ tracker, max, onReset }) {
             {value('Max. Bremse', g(max.brake))}
             {value('Max. Kurve', g(max.side))}
           </View>
-          <Pressable accessibilityRole="button" onPress={onReset} style={styles.reset}><Text style={s.link}>{text('Zurücksetzen')}</Text></Pressable>
+          {demo
+            ? <View style={styles.reset}><Text style={s.soft}>{text('Demo')}</Text></View>
+            : <Pressable accessibilityRole="button" onPress={onReset} style={styles.reset}><Text style={s.link}>{text('Zurücksetzen')}</Text></Pressable>}
         </View>
       </Footer>
     </SafeAreaProvider>
@@ -184,14 +186,15 @@ export function RunsPage({ runs: all, cfg, onOpen, onDelete }) {
   const { C, s } = useTheme();
   const [everything, setEverything] = useState(false);
   const runs = everything ? all : runsOf(all, cfg);
-  const best = bestValues(runs, cfg);
-  const top = peaks(runs);
+  const valid = counted(runs);
+  const best = bestValues(valid, cfg);
+  const top = peaks(valid);
   return (
     <Page>
       <Chips value={everything} onChange={setEverything} choices={[[false, text(activeCar(cfg) ? 'Dieses Auto' : 'Gast')], [true, text('Alle Läufe')]]} />
       {best.length > 0 && (
         <View style={[s.card, { gap: 10 }]}>
-          <Text accessibilityRole="header" style={s.strong}>{text('Bestwerte')}</Text>
+          <Text accessibilityRole="header" style={s.strong}>{text('Bestwerte')}{valid[0].demo ? ` (${text('Demo')})` : ''}</Text>
           <View style={styles.bests}>
             {best.map(([x, t]) => (
               <View key={x.key} style={{ width: '33.33%' }}>
@@ -384,11 +387,6 @@ export function SettingsPage({ cfg, onChange, off, onDemo, onNew, garage }) {
       </View>
       <Text style={[s.soft, styles.hint]}>{text('Zeiten ab 0 zählen erst nach den ersten 30 cm.')}</Text>
 
-      <View style={[s.list, { marginTop: 10 }]}>
-        <SwitchRow first label={text('Wetter zum Lauf laden')} value={cfg.weather} onChange={(weather) => onChange({ weather })} />
-      </View>
-      <Text style={[s.soft, styles.hint]}>{text('Daten vom DWD. Dafür geht der auf 10 km gerundete Ort an Bright Sky.')}</Text>
-
       <Text accessibilityRole="header" style={s.heading}>{text('Im Auto')}</Text>
       <View style={s.list}>
         <SwitchRow first label={text('Zeiten ansagen')} value={cfg.voice} onChange={(voice) => onChange({ voice })} />
@@ -407,6 +405,7 @@ export function SettingsPage({ cfg, onChange, off, onDemo, onNew, garage }) {
 
       {off && <View style={[s.list, { marginTop: 10 }]}><LinkRow first label={text('Demo im Stand abspielen')} onPress={onDemo} /></View>}
       <Text style={[s.soft, styles.hint]}>{text('Nur dort testen, wo es erlaubt und die Strecke frei ist.')}</Text>
+      <Text style={[s.soft, styles.hint]}>{text('Wetter vom DWD. Dafür geht der auf 10 km gerundete Ort an Bright Sky.')}</Text>
     </Page>
   );
 }

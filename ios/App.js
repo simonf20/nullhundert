@@ -14,13 +14,14 @@ import { COLORS, activeCar, carName, ownerOf, readForm, readLoad, runsOf, stamp,
 import { CarForm, CarPicker, LoadForm, pickerTitle, startPicker } from './garageseiten';
 import { removeRaw, saveRaw, shareRun } from './export';
 import {
-  bestRun, comparison, date, headline, headlineText, headlineUnit, headlineValue, parseSplit, peaks, sortSplits, spoken, summary, thin,
+  bestRun, comparison, counted, date, headline, headlineText, headlineUnit, headlineValue, parseSplit, peaks, sortSplits, spoken, summary, thin,
 } from './laeufe';
+import { DEMOS, startDemo } from './demo';
 import { NO_MAX, merge, raise } from './hoechstwerte';
 import { roadOf } from './leistung';
 import { LiveTracker } from './live';
 import { DEFAULT_SPLITS, Measurer, makeSplit } from './messung';
-import { Rahmen } from './rahmen';
+import { Rahmen, choose } from './rahmen';
 import { MeasurePage, NewSplit, RunDetails, RunsPage, SettingsPage, SpeedPage, readSplit } from './seiten';
 import { announce, cleanUp, startSensors } from './sensoren';
 import { setLanguage, t } from './sprache';
@@ -30,6 +31,7 @@ import { loadWeather } from './wetter';
 const carplay = requireOptionalNativeModule('ExpoWidgets') ? require('./carplay') : null;
 
 const MAX_RUNS = 50;
+const MAX_DEMOS = 10;
 const WEATHER_PAUSE = 5 * 60000; // Abstand zwischen zwei Versuchen
 const WEATHER_DAYS = 3 * 86400000;
 const LOAD_FRESH = 3 * 3600000; // so lange gilt die letzte Beladung für neue Läufe
@@ -56,25 +58,13 @@ function phaseTexts(phase, main) {
   };
 }
 
-/** Künstliche Fahrt durch dieselbe Messlogik, um Anzeige und Ansage im Stand zu prüfen. */
-function startDemo(target) {
-  const begin = Date.now();
-  let i = 0;
-  let v = 0;
-  const id = setInterval(() => {
-    const now = (Date.now() - begin) / 1000;
-    for (; i / 100 <= now; i++) {
-      const t = i / 100;
-      const s = t - 5;
-      let a = 0;
-      if (s > 0 && s < 5.2) a = 9 * Math.exp(-s / 6) * Math.min(1, s / 0.15);
-      else if (s >= 5.2 && v > 0) a = -8;
-      v = Math.max(0, v + a / 100);
-      target.onImu({ t, x: 0, y: a, z: 9.81 });
-      if (i % 100 === 0) target.onFix({ t, speed: v, sigma: 0.4 });
-    }
-  }, 50);
-  return () => clearInterval(id);
+const freshLoad = (last) => (last && Date.now() - last.time < LOAD_FRESH ? last.load : undefined);
+
+/** Demos verdrängen keine echten Läufe. */
+function keep(runs) {
+  let real = 0;
+  let demos = 0;
+  return runs.filter((r) => (r.demo ? ++demos <= MAX_DEMOS : ++real <= MAX_RUNS));
 }
 
 function Main() {
@@ -89,13 +79,13 @@ function Main() {
   const [form, setForm] = useState(null); // Eingaben für ein Auto
   const [loadForm, setLoadForm] = useState(null); // Beladung eines Laufs, mit dessen time
   const [result, setResult] = useState(null); // Lauf, der im Auto stehen bleibt
+  const [demoMax, setDemoMax] = useState(NO_MAX); // Höchstwerte der laufenden Demo, die echten bleiben unberührt
   const [snapshot, setSnapshot] = useState(null); // Live-Werte für das Auto
   const [settings, setSettings] = useState({
     splits: DEFAULT_SPLITS, main: makeSplit(0, 100), voice: true, idleMinutes: 10, carLive: false, language: 'auto', unit: 'kmh', rollout: false,
     cars: [], car: null, // Garage und Nummer des ausgewählten Autos, null = Gast
     guest: null, // seit wann der aktuelle Gast fährt
     lastLoad: null, // { load, time }
-    weather: true,
     maxima: {}, // Höchstwerte je Profil
   });
   const locales = useLocales();
@@ -131,34 +121,35 @@ function Main() {
       const { lastLoad } = now.current.settings;
       const run = {
         ...r, time: Date.now(), demo: demo.current, car: stamp(activeCar(now.current.settings)), guest: now.current.settings.guest ?? undefined, road: roadOf(recording),
-        load: lastLoad && Date.now() - lastLoad.time < LOAD_FRESH ? lastLoad.load : undefined,
+        load: freshLoad(lastLoad),
       };
       const all = [run, ...now.current.runs];
-      all.slice(MAX_RUNS).forEach(removeRaw);
-      now.current.runs = all.slice(0, MAX_RUNS);
+      now.current.runs = keep(all);
+      all.filter((r) => !now.current.runs.includes(r)).forEach(removeRaw);
       setRuns(now.current.runs);
       setResult(run);
-      if (!run.demo) saveMax((max) => merge(max, peaks([run])));
-      if (!run.demo) saveRaw(run, recording).catch((e) => console.warn('Rohdaten nicht gespeichert', e));
+      saveMax((max) => merge(max, peaks([run])));
+      saveRaw(run, recording).catch((e) => console.warn('Rohdaten nicht gespeichert', e));
       if (now.current.settings.voice) announce(spoken(run, now.current.runs, now.current.settings));
     }
   ), []);
 
   /** Höchstwerte des gewählten Profils. Solange es keine gibt, gelten die aus seinen Läufen. */
-  const maxOf = (cfg, all) => cfg.maxima[ownerOf({ car: activeCar(cfg), guest: cfg.guest })] ?? { ...NO_MAX, ...peaks(runsOf(all, cfg)) };
+  const maxOf = (cfg, all) => cfg.maxima[ownerOf({ car: activeCar(cfg), guest: cfg.guest })] ?? { ...NO_MAX, ...peaks(runsOf(all, cfg).filter((r) => !r.demo)) };
   const saveMax = (update) => {
+    if (demo.current) return setDemoMax(update);
     const old = maxOf(now.current.settings, now.current.runs);
     const next = update(old);
-    if (next === old) return;
+    if (next === old) return undefined;
     const put = (s) => ({ ...s, maxima: { ...s.maxima, [ownerOf({ car: activeCar(s), guest: s.guest })]: next } });
     now.current.settings = put(now.current.settings); // für den nächsten Wert noch vor dem Neuzeichnen
-    setSettings(put);
+    return setSettings(put);
   };
   const lastFix = useRef(null);
   const watchMax = (fix) => {
     const before = lastFix.current;
     lastFix.current = fix;
-    if (!demo.current) saveMax((max) => raise(max, before, fix));
+    saveMax((max) => raise(max, before, fix));
   };
 
   const target = useMemo(() => {
@@ -213,7 +204,6 @@ function Main() {
           car: saved.car ?? s.car,
           guest: saved.guest ?? s.guest,
           lastLoad: saved.lastLoad ?? s.lastLoad,
-          weather: saved.weather ?? s.weather,
           maxima: saved.maxima ?? s.maxima,
         }));
       } catch {
@@ -227,7 +217,7 @@ function Main() {
   useEffect(() => {
     if (!loaded) return;
     const data = {
-      ...settings, splits: settings.splits.map((s) => s.key), main: settings.main.key, runs: runs.filter((r) => !r.demo),
+      ...settings, splits: settings.splits.map((s) => s.key), main: settings.main.key, runs,
     };
     AsyncStorage.setItem('nullhundert', JSON.stringify(data))
       .catch(() => Alert.alert(t('Speichern fehlgeschlagen'), t('Der letzte Lauf ist nach dem Schließen vielleicht weg.')));
@@ -236,25 +226,21 @@ function Main() {
   // Wetter zu neuen Läufen nachladen. Ohne Netz klappt es beim nächsten Öffnen der App.
   const weatherTries = useRef(new Map());
   useEffect(() => {
-    if (!loaded || !settings.weather) return;
+    if (!loaded) return;
     for (const run of runs) {
       const { place } = run.road ?? {};
       const age = Date.now() - run.time;
-      if (!place || run.demo || age > WEATHER_DAYS || Date.now() - (weatherTries.current.get(run.time) ?? 0) < WEATHER_PAUSE) continue;
+      if (!place || age > WEATHER_DAYS || Date.now() - (weatherTries.current.get(run.time) ?? 0) < WEATHER_PAUSE) continue;
       weatherTries.current.set(run.time, Date.now());
       loadWeather(place, run.time).then((weather) => {
         // Der Ort wird danach nicht mehr gebraucht
         setRuns((all) => all.map((r) => (r.time === run.time ? { ...r, weather, road: { ...r.road, place: null } } : r)));
       }).catch(() => {});
     }
-  }, [runs, inFront, loaded, settings.weather]);
+  }, [runs, inFront, loaded]);
 
-  // Eine echte Messung läuft im Hintergrund weiter, die Demo nicht.
   useEffect(() => {
-    const sub = AppState.addEventListener('change', (state) => {
-      setInFront(state !== 'background');
-      if (state === 'background' && demo.current) stop();
-    });
+    const sub = AppState.addEventListener('change', (state) => setInFront(state !== 'background'));
     return () => sub.remove();
   }, []);
 
@@ -271,7 +257,7 @@ function Main() {
       const split = result ? headline(result, settings) : main;
       const { label } = split;
       // Grau der bisher beste Lauf, orange der laufende oder gerade beendete
-      const reference = bestRun(main, runsOf(runs, settings), settings);
+      const reference = bestRun(main, counted(runsOf(runs, settings)), settings);
       const curve = thin(result?.curve ?? (running ? course.current : reference?.curve ?? []));
       const look = { curve, fresh: !!result || running, goal: split.brakes ? split.from : split.to, active: texts.canGo };
       if (result) {
@@ -311,6 +297,7 @@ function Main() {
     release.current?.();
     release.current = null;
     demo.current = false;
+    lastFix.current = null;
     measurer.stop();
     setResult(null);
     setSnapshot(null);
@@ -318,13 +305,18 @@ function Main() {
     deactivateKeepAwake('messung').catch(() => {});
   }
 
-  function begin(isDemo) {
+  /** kind ist eine Demo aus DEMOS, ohne kind wird echt gemessen. */
+  function begin(kind) {
     if (release.current) return;
-    demo.current = isDemo;
+    demo.current = !!kind;
+    lastFix.current = null;
+    setDemoMax(NO_MAX);
     lastUse.current = Date.now();
     tracker.reset();
     measurer.begin();
-    release.current = isDemo ? startDemo(target) : startSensors(target, () => {
+    const { main: goal, lastLoad } = settings;
+    const load = freshLoad(lastLoad);
+    release.current = kind ? startDemo(kind, { main: goal, car: activeCar(settings), load }, target, stop) : startSensors(target, () => {
       stop();
       Alert.alert(t('GPS nicht verfügbar'), t('Prüfe, ob die Ortungsdienste eingeschaltet sind, und starte neu.'));
     });
@@ -345,7 +337,7 @@ function Main() {
   }
 
   async function start() {
-    if (await mayLocate()) begin(false);
+    if (await mayLocate()) begin();
   }
 
   // Die Seite „Tempo“ zeigt das Tempo auch ohne Messung, dann aber nur, solange sie zu sehen ist.
@@ -493,7 +485,7 @@ function Main() {
           onToggle={off ? start : stop} />
       ),
     },
-    { key: 'speed', title: t('Tempo'), profile, content: <SpeedPage tracker={tracker} max={maxOf(settings, runs)} onReset={resetMax} /> },
+    { key: 'speed', title: t('Tempo'), profile, content: <SpeedPage tracker={tracker} demo={!off && demo.current} max={!off && demo.current ? demoMax : maxOf(settings, runs)} onReset={resetMax} /> },
     { key: 'runs', title: t('Läufe'), profile, content: <RunsPage runs={runs} cfg={settings} onOpen={open} onDelete={confirmDelete} /> },
     {
       key: 'settings',
@@ -506,10 +498,13 @@ function Main() {
             onDelete: deleteCar,
             onAdd: () => setPicker(startPicker()),
           }}
-          onDemo={() => {
-            jump.current?.('measure');
-            begin(true);
-          }} />
+          onDemo={() => choose(t('Welche Demo?'), DEMOS.map(([kind, name]) => ({
+            title: t(name),
+            onPress() {
+              jump.current?.(kind === 'curves' ? 'speed' : 'measure');
+              begin(kind);
+            },
+          })))} />
       ),
     },
   ];
