@@ -667,7 +667,7 @@ function Main() {
   ];
 
   const signal = off && !preview ? null : {
-    kind: settings.signal, live, max: (demo.current ? demoMax : maxOf(settings, runs)).speed, preview: off,
+    kind: settings.signal, live, goal: main, preview: off,
   };
   const run = runs.find((r) => r.time === opened);
   const sheets = [];

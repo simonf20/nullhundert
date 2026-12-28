@@ -63,15 +63,17 @@ private fun loop(duration: Int, back: Boolean = false): State<Float> = rememberI
 
 private class Reading(val zone: Zone, val share: Float)
 
-/** Zustand und Füllstand (voll beim Höchsttempo des Profils). Eine Probe ab since spielt alle drei Farben einmal durch. */
+/** Zustand und Füllstand (voll beim Ziel). Eine Probe ab since spielt alle drei Farben einmal durch. */
 @Composable
-private fun rememberReading(highest: Double, since: Long): Reading = rememberLive {
+private fun rememberReading(goal: Split, since: Long): Reading = rememberLive {
     if (since > 0) {
         val part = min(1f, (System.currentTimeMillis() - since) / PREVIEW.toFloat())
-        Reading(if (part < 0.3f) Zone.OUT else if (part < 0.7f) Zone.IN else Zone.DONE, min(1f, part / 0.8f))
+        Reading(if (part < 0.3f) Zone.OUT else if (part < 0.7f) Zone.IN else Zone.DONE, min(1f, part / 0.7f))
     } else {
         val kmh = Runs.live?.current()?.kmh ?: 0.0
-        Reading(Runs.watch.zone, (kmh / max(30.0, max(highest, kmh))).toFloat())
+        val zone = Runs.watch.zone
+        // Beim Bremsen schrumpft er mit dem Tempo
+        Reading(zone, if (zone == Zone.DONE) 1f else min(1.0, kmh / if (goal.brakes) goal.from else goal.to).toFloat())
     }
 }
 
@@ -83,9 +85,9 @@ private fun smooth(share: Float): Float {
 
 /** Punkt oder Linie im Streifen unter der Titelleiste, waagerecht mittig. since ist der Beginn einer Probe, sonst 0. */
 @Composable
-fun SignalBand(signal: Signal, highest: Double, since: Long) {
+fun SignalBand(signal: Signal, goal: Split, since: Long) {
     val hint = stringResource(R.string.signal_on)
-    val reading = rememberReading(highest, since)
+    val reading = rememberReading(goal, since)
     val color = zoneColor(reading.zone)
     val whole = Modifier.fillMaxSize().semantics { contentDescription = hint }
     when (signal) {
@@ -136,7 +138,7 @@ private fun SweepLine(color: Color, modifier: Modifier) {
     }
 }
 
-/** Wächst mit dem Tempo. */
+/** Wächst mit dem Tempo, voll beim Ziel. */
 @Composable
 private fun SpeedLine(color: Color, share: Float, modifier: Modifier) = Canvas(modifier) {
     bar(color, 0f, size.width, 0.18f)
@@ -147,9 +149,9 @@ private const val CORNER = 40 // dp
 
 /** Der Bildschirmrand leuchtet, ganz oder so weit, wie das Tempo reicht. */
 @Composable
-fun SignalFrame(signal: Signal, highest: Double, since: Long) {
+fun SignalFrame(signal: Signal, goal: Split, since: Long) {
     val hint = stringResource(R.string.signal_on)
-    val reading = rememberReading(highest, since)
+    val reading = rememberReading(goal, since)
     val color = zoneColor(reading.zone)
     val whole = Modifier.fillMaxSize().semantics { contentDescription = hint }
     if (signal == Signal.GLOW) Glow(color, whole)
