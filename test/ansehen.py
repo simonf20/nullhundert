@@ -98,16 +98,17 @@ try:
     def wahl(t):
         S(f'am force-stop {A}'); x=S(f'run-as {A} cat shared_prefs/runs.xml'); x=re.sub(r'\s*<string name="signal">\w+</string>','',x).replace('</map>',f'<string name="signal">{t}</string></map>')
         S(f'run-as {A} sh -c "cat > shared_prefs/runs.xml"',x.encode()); S(f'am start -W -n {A}/.MainActivity'); time.sleep(4)
-    demo('Aus dem Stand',9); pic('10'); tap('Live',last=True); pic('11'); time.sleep(13); pic('12'); time.sleep(6)
-    tap('Messen',last=True); pic('13')
-    tap('Läufe',last=True); hoch(); pic('14'); zeile('0–10',700); pic('15'); runter(); pic('16'); runter(); pic('17'); back()
-    tap('Läufe',last=True); zeile('Fahrt',700); pic('18'); runter(); pic('19'); back()
-    tap('Einstellungen',last=True); hoch(); S('input swipe 540 1500 540 1000 600'); time.sleep(1); pic('20')
-    tap('Fahrzeugdaten auswählen'); pic('21'); tap('Gaspedal'); tap('Öltemperatur'); pic('22'); back()
-    tap('Gerät verbinden'); time.sleep(3); pic('23')
-    n=[x for x in nodes() if x[0].upper() in ('ALLOW','ZULASSEN')]
-    if n: b=n[0][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(4)
-    pic('24'); S('cmd uimode night yes'); time.sleep(4); pic('25'); back(); 
-    demo('Aus dem Stand',10); pic('26'); tap('Live',last=True); pic('27'); print(S('dumpsys bluetooth_manager | head -20'))
+    demo('Kurven',12); pic('10'); 
+    n=[x for x in nodes() if x[1]=='G-Kräfte'][0][2]; S(f'input tap {(n[0]+n[2])//2} {(n[1]+n[3])//2}'); time.sleep(1.5); pic('11'); time.sleep(30)
+    demo('Aus dem Stand',9); pic('12'); time.sleep(16)
+    tap('Messen',last=True); hoch(); runter(); pic('13'); tap('Läufe',last=True); hoch(); pic('14')
+    for k,x in enumerate(('Maxima','Kürzeste Wege','Fahrzeugdaten')):
+        n=[y for y in nodes() if y[1].startswith(x)]
+        if n: b=n[0][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(1.5); pic(f'15{k}')
+        else: print('FEHLT',x)
+    for q in ('MIDDLE','LEDS','SIDES','HAZE'):
+        wahl(q); demo('Aus dem Stand',7.5); pic('16'+q); time.sleep(3); 
+    tap('Einstellungen',last=True); hoch(); tap('Anzeige beim Messen',scroll=6); S('input swipe 540 1700 540 900 500'); time.sleep(1); pic('17')
+    S('cmd uimode night yes'); time.sleep(3); tap('Live',last=True); time.sleep(1); pic('18')
 except Exception: traceback.print_exc(); pic('99_fehler'); print([x[:2] for x in nodes()][:40])
 print(S('logcat -d -s Nullhundert:* AndroidRuntime:E')[-3000:])
