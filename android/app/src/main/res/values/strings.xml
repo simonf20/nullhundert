@@ -250,7 +250,6 @@
     <string name="with_speed">at %1$s %2$s</string>
     <string name="slope">Slope</string>
     <string name="altitude">Altitude</string>
-    <string name="air_like">(air as dense as at %1$s)</string>
     <string name="drive_title">Drive</string>
     <string name="drive_delete">Delete this drive</string>
     <string name="drive_delete_question">Delete this drive?</string>
@@ -273,7 +272,7 @@
     <string name="min_max">Min–max</string>
     <string name="change_range">Range %1$s, change</string>
     <string name="range_none">No run contains %1$s %2$s.</string>
-    <string name="range_tap">Tap a time to see that range in the chart.</string>
+    <string name="range_tap">Tap a time or distance to see only that range in the chart, tap again for the whole run.</string>
     <string name="at_time">at</string>
     <string name="signal_grow">Growing edge</string>
     <string name="best_time">Best time so far</string>
@@ -367,7 +366,7 @@
     <string name="design_light">Light</string>
     <string name="design_dark">Dark</string>
     <string name="device_external">External GPS</string>
-    <string name="device_add_gps">Connect RaceBox or dragy, for up to 25 Hz</string>
+    <string name="device_add_gps">RaceBox or dragy for up to 25 Hz</string>
     <string name="device_add_obd">Connect adapter</string>
     <string name="search_gps">Searching for RaceBox and dragy. Turn on the device and keep it nearby.</string>
     <string name="search_obd">Searching for OBD adapters. Plug the adapter into the car and switch on the ignition.</string>
@@ -576,6 +575,7 @@
     <string name="code_gearbox">Transmission control</string>
     <string name="code_lambda">Oxygen sensor before cat</string>
     <string-array name="news_1_15">
+        <item>Tap a time or distance to see only that range in the chart</item>
         <item>Choose a background color under “Appearance, language and unit”</item>
         <item>⅛ and ¼ mile always appear in the table in steps of 10, plus a “Quarter mile” demo</item>
         <item>Settings reorganized: measuring, display, Android Auto and help, plus suitable devices when connecting</item>

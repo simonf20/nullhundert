@@ -579,7 +579,7 @@ function Dial({ live, max, size }) {
             <Stop offset={1} stopColor="#4C9BFF" />
           </LinearGradient>
         </Defs>
-        <Path d={arc(center, radius, 1)} fill="none" stroke={C.blue} strokeOpacity={0.2} strokeWidth={16} strokeLinecap="round" />
+        <Path d={arc(center, radius, 1)} fill="none" stroke={C.blue} strokeOpacity={0.24} strokeWidth={16} strokeLinecap="round" />
         {/* Der Höchstwert am Ende des Bogens, orange wie die Nadel im Logo */}
         {top > 0 && <Circle cx={end} cy={end} r={4} fill={AMBER} />}
         {share > 0.005 && <Path d={arc(center, radius, share)} fill="none" stroke="url(#tacho)" strokeWidth={16} strokeLinecap="round" />}

@@ -356,8 +356,8 @@ fun RunPage(
     var picked by rememberSaveable(opened.time) { mutableStateOf<String?>(null) }
     val run = opened.about(picked?.let(Split::parse) ?: Runs.rangeFocus)
     val timings = run.timings().toList()
-    RunValues(run, state.splits) { picked = it.key }
-    if (timings.size > 1) Soft(stringResource(R.string.range_tap), Modifier.padding(horizontal = 4.dp))
+    RunValues(run, state.splits) { picked = if (picked == it.key) null else it.key }
+    if (timings.isNotEmpty()) Soft(stringResource(R.string.range_tap), Modifier.padding(horizontal = 4.dp))
     if (timings.any { (split) -> Runs.usesRollout(split) }) {
         Soft(stringResource(R.string.rollout_used), Modifier.padding(horizontal = 4.dp))
     }
@@ -371,7 +371,7 @@ fun RunPage(
         }
         run.info.weather?.let { Soft(weatherText(it)) }
         HorizontalDivider(Modifier.padding(top = 14.dp, bottom = 4.dp))
-        RunCharts(run, state.obdValues)
+        RunCharts(run, state.obdValues, picked != null)
     }
     if (run.rated) Quality(run)
     if (onEngine != null) LinkItem(stringResource(R.string.motor_open), onEngine)
@@ -394,13 +394,13 @@ private fun Quality(run: SavedRun) {
         "$sign${Garage.decimal(abs(it) * 100, 1)} % ±${Garage.decimal(road.gradeSigma * 100, 1)}"
     }
     fun height(meters: Int) = "${if (meters < 0) "−" else ""}${abs(meters)} m"
-    val thin = Track.densityAltitude(run.info)?.let { "\n" + stringResource(R.string.air_like, height((it / 10).roundToInt() * 10)) }.orEmpty()
     val rows = listOfNotNull(
         stringResource(R.string.verdict) to stringResource(if (run.valid) R.string.valid_run else R.string.invalid_run),
+        run.way(run.headline)?.let { "${stringResource(R.string.way)} ${run.headline.label}" to "${Garage.decimal(it, 1)} m" },
         (run.info.gps?.label ?: "GPS") to "±${road.accuracy?.let { if (run.info.gps != null) Garage.decimal(it, 1) else "${it.roundToInt()}" }} m",
         stringResource(R.string.slope) to (slope ?: stringResource(R.string.slope_unknown)),
         Tools.level(run)?.let { "${stringResource(R.string.level_time)}\n${stringResource(R.string.level_note)}" to "${SavedRun.seconds(it.seconds)} s ±${SavedRun.seconds(it.sigma)}" },
-        road.altitude?.let { stringResource(R.string.altitude) + thin to height(it.roundToInt()) }
+        road.altitude?.let { stringResource(R.string.altitude) to height(it.roundToInt()) }
     )
     Facts(rows, if (run.valid) goodColor else MaterialTheme.colorScheme.error)
 }

@@ -88,7 +88,7 @@ class Demo(
         DemoKind.LAUNCH, DemoKind.BACK, DemoKind.POOR_GPS, DemoKind.RACEBOX, DemoKind.DRAGY -> drive(t, STAND, 55.0, 0.15) ?: if (speed > 0) -3.0 else null
         DemoKind.QUARTER -> when {
             t < STAND -> 0.0
-            way < 415 && t < STAND + 55 -> min(1.0, (t - STAND) / 0.15) * fullThrottle()
+            way < 445 && t < STAND + 55 -> min(1.0, (t - STAND) / 0.15) * fullThrottle()
             speed > 0 -> -4.0
             else -> null
         }
