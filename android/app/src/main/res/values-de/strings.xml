@@ -472,7 +472,7 @@
     <string name="shift_fits">passt</string>
     <string name="shift_from">ab %1$s</string>
     <string name="shift_ideal">ideal %1$s</string>
-    <string name="shift_hint">Ideal ist die Drehzahl, ab der der nächste Gang mehr Zug bringt.</string>
+    <string name="shift_hint">Der Strich markiert die ideale Drehzahl. Ab dort bringt der nächste Gang mehr Zug.</string>
     <string name="boost_max">Höchster Druck</string>
     <string name="boost_at">bei Drehzahl</string>
     <string name="boost_build">Aufbau bis 90 %</string>
@@ -488,9 +488,8 @@
     <string name="change">Ändern</string>
     <string name="quarter">¼ Meile</string>
     <string name="power_driven">Leistung aus der Fahrt</string>
-    <string name="this_run">Dieser</string>
-    <string name="other_run">Anderer</string>
-    <string name="difference">Differenz</string>
+    <string name="compared_with">Gegenüber %1$s</string>
+    <string name="versus">zu %1$s</string>
     <string name="comparison_tuned">Nach einer neuen Motorsoftware kann das gemeldete Drehmoment falsch sein. „Leistung aus der Fahrt“ ist davon unabhängig.</string>
     <string name="motor_question">Was macht der Motor beim Beschleunigen?</string>
     <string name="motor_empty">Mit einem OBD-Adapter wertet die App hier jede Fahrt aus: Leistungskurve, Schaltpunkte, Ladedruck, Zustand und den Vergleich vor und nach einem Umbau.</string>

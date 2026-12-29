@@ -1,6 +1,7 @@
 package de.nullhundert.app
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -59,6 +60,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -69,9 +73,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -243,7 +250,13 @@ fun Comparison(run: SavedRun) {
 }
 
 /** Ein Wert in einer kleinen Kachel. sub steht klein darunter, etwa das Maximum. Mit onPick lässt sie sich auswählen. */
-class Fact(val label: String, val value: String, val sub: String? = null, val picked: Boolean = false, val onPick: (() -> Unit)? = null)
+class Fact(
+    val label: String, val value: String, val sub: String? = null, val picked: Boolean = false, val onPick: (() -> Unit)? = null,
+    val tag: Pair<String, Color>? = null, val change: Pair<String, Color?>? = null, val gauge: Gauge? = null, val more: String? = null
+)
+
+/** Balken in einer Kachel mit einer Marke für den besten Wert, beide von 0 bis 1. */
+class Gauge(val at: Float, val best: Float?, val color: Color)
 
 /** Höchstens zwei Kacheln stehen nebeneinander. */
 fun columnsFor(count: Int) = if (count == 1) 1 else 2
@@ -284,6 +297,20 @@ fun obdFacts(view: ObdView, max: Map<ObdValue, Double> = view.max): List<Fact> =
     Fact(stringResource(key.title), "${key.text(view.now[key])} ${key.unit}", stringResource(R.string.max_value, key.text(most)))
 }
 
+@Composable
+private fun GaugeBar(gauge: Gauge) {
+    val track = MaterialTheme.colorScheme.outlineVariant
+    val mark = MaterialTheme.colorScheme.onSurface
+    Canvas(Modifier.fillMaxWidth().padding(top = 3.dp, bottom = 4.dp).height(11.dp)) {
+        val bar = 5.dp.toPx()
+        val top = (size.height - bar) / 2
+        val round = CornerRadius(bar / 2)
+        drawRoundRect(track, Offset(0f, top), Size(size.width, bar), round)
+        drawRoundRect(gauge.color, Offset(0f, top), Size(size.width * gauge.at, bar), round)
+        if (gauge.best != null) drawRect(mark, Offset(size.width * gauge.best - 1.dp.toPx(), 0f), Size(2.dp.toPx(), size.height))
+    }
+}
+
 /** Kacheln in gleich breiten Spalten. inner = true in einer Karte, sonst stehen sie für sich auf der Seite. */
 @Composable
 fun Tiles(facts: List<Fact>, columns: Int = 2, inner: Boolean = true, big: Boolean = false) {
@@ -302,21 +329,31 @@ fun Tiles(facts: List<Fact>, columns: Int = 2, inner: Boolean = true, big: Boole
                         Modifier.weight(1f).background(if (inner) colors.surfaceContainerHigh else colors.surfaceBright, shape).then(choice)
                             .padding(horizontal = if (big) 12.dp else if (inner) 10.dp else 14.dp, vertical = if (big) 9.dp else if (inner) 8.dp else 12.dp)
                     ) {
-                        Text(
-                            fact.label, color = if (fact.picked) colors.primary else colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            style = small
-                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                fact.label, Modifier.weight(1f), if (fact.picked) colors.primary else colors.onSurfaceVariant, maxLines = 1,
+                                overflow = TextOverflow.Ellipsis, style = small
+                            )
+                            if (fact.tag != null) Text(fact.tag.first, color = fact.tag.second, fontWeight = FontWeight.SemiBold, maxLines = 1, style = small)
+                        }
                         BasicText(
                             fact.value, maxLines = 1, softWrap = false,
                             style = MaterialTheme.typography.titleLarge.digits().copy(fontWeight = FontWeight.SemiBold, color = colors.onSurface),
                             autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = if (big) 24.sp else if (inner) 20.sp else 24.sp, stepSize = 1.sp)
                         )
-                        if (fact.sub != null) {
-                            Text(
-                                fact.sub, color = colors.onSurfaceVariant, maxLines = 1,
-                                style = small.digits()
-                            )
-                        }
+                        if (fact.gauge != null) GaugeBar(fact.gauge)
+                        if (fact.sub != null) Text(
+                            buildAnnotatedString {
+                                if (fact.change != null) {
+                                    val (text, color) = fact.change
+                                    if (color != null) withStyle(SpanStyle(color, fontWeight = FontWeight.SemiBold)) { append(text) } else append(text)
+                                    append(" ")
+                                }
+                                append(fact.sub)
+                            },
+                            color = colors.onSurfaceVariant, maxLines = 1, style = small.digits()
+                        )
+                        if (fact.more != null) Text(fact.more, color = colors.onSurfaceVariant, maxLines = 1, style = small.digits())
                     }
                 }
                 repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }

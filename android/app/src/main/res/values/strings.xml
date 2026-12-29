@@ -474,7 +474,7 @@
     <string name="shift_fits">fits</string>
     <string name="shift_from">from %1$s</string>
     <string name="shift_ideal">ideal %1$s</string>
-    <string name="shift_hint">Ideal is the engine speed from which the next gear pulls harder.</string>
+    <string name="shift_hint">The line marks the ideal engine speed. From there, the next gear pulls harder.</string>
     <string name="boost_max">Highest pressure</string>
     <string name="boost_at">at engine speed</string>
     <string name="boost_build">Build-up to 90 %</string>
@@ -490,9 +490,8 @@
     <string name="change">Change</string>
     <string name="quarter">¼ mile</string>
     <string name="power_driven">Power from the drive</string>
-    <string name="this_run">This</string>
-    <string name="other_run">Other</string>
-    <string name="difference">Change</string>
+    <string name="compared_with">Compared with %1$s</string>
+    <string name="versus">vs. %1$s</string>
     <string name="comparison_tuned">After a new engine tune, the reported torque can be wrong. “Power from the drive” does not depend on it.</string>
     <string name="motor_question">What does the engine do under acceleration?</string>
     <string name="motor_empty">With an OBD adapter, the app analyzes every run here: power curve, shift points, boost, condition and the comparison before and after a modification.</string>
