@@ -40,7 +40,8 @@ put('  const { main, splits } = settings;\n', `  const auto = useRef({});
     step(6, (a) => { a.setConfig(null); a.setSetup(false); });
     step(13, (a) => look(a, { design: 'dark', ground: 'blue' }));
     step(13, (a) => a.jump('speed'));
-    step(13, (a) => a.begin('curves'));
+    step(20, (a) => a.begin('curves'));
+    step(13, () => globalThis.pager?.scrollToEnd({ animated: true }));
     warm();
   }, [loaded]);
   const { main, splits } = settings;
@@ -49,6 +50,7 @@ fs.writeFileSync('App.js', s);
 let q = fs.readFileSync('seiten.js', 'utf8');
 const old = '<ScrollView scrollEnabled={!held}';
 if (!q.includes(old)) throw new Error(old);
+fs.writeFileSync('anzeige.js', fs.readFileSync('anzeige.js', 'utf8').replace('ref={pager} horizontal pagingEnabled', 'ref={(r) => { pager.current = r; if (r && fill) globalThis.pager = r; }} horizontal pagingEnabled'));
 // Das zweite Widget zum Ansehen auf der Seite „Messen“
 fs.writeFileSync('zeitenbild.js', fs.readFileSync('zeiten.js', 'utf8').replace("  'widget';\n", '').replace(/import \{ createWidget \}.*\n/, '').replace(/export default createWidget.*/, 'export default Zeiten;'));
 q = `import { Host as WidgetHost } from '@expo/ui/swift-ui';\nimport Zeiten from './zeitenbild';\nimport { lastTimes as widgetTimes } from './laeufe';\n` + q;
