@@ -141,7 +141,7 @@ val FieldShape = RoundedCornerShape(16.dp)
 fun TextStyle.digits() = copy(fontFeatureSettings = "tnum")
 
 /** Datum und Uhrzeit in kurzer Form */
-fun moment(time: Long): String = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, Language.locale).format(Date(time))
+fun shortMoment(time: Long): String = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, Language.locale).format(Date(time))
 
 fun format(pattern: String, time: Long): String = SimpleDateFormat(pattern, Language.locale).format(Date(time))
 
