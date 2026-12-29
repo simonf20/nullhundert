@@ -1,4 +1,4 @@
-// Umschalter für Ansichten, Filter und Einstellungen: breite Kapsel, das Gewählte liegt als dunkle (in Hell weiße) Fläche darin und gleitet beim Wechsel.
+// Umschalter für Ansichten, Filter und Einstellungen: breite Kapsel, das Gewählte liegt als dunkle (in Hell weiße), auf Wunsch blaue Fläche darin und gleitet beim Wechsel.
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from './anzeige';
@@ -8,7 +8,7 @@ const EDGE = 4;
 
 /** names = Texte, spoken = Texte für VoiceOver, at = Stelle des gewählten oder -1. */
 export function Switcher({ names, spoken = names, at, onChange }) {
-  const { C } = useTheme();
+  const { C, picked } = useTheme();
   const [width, setWidth] = useState(0);
   const part = (width - 2 * EDGE) / names.length;
   const x = useRef(new Animated.Value(0)).current;
@@ -22,12 +22,12 @@ export function Switcher({ names, spoken = names, at, onChange }) {
   }, [at, part, width]);
   return (
     <View accessibilityRole="tablist" onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={[styles.track, { backgroundColor: C.track }]}>
-      {width > 0 && at >= 0 && <Animated.View style={[styles.thumb, { width: part, backgroundColor: C.thumb, transform: [{ translateX: x }] }]} />}
+      {width > 0 && at >= 0 && <Animated.View style={[styles.thumb, { width: part, backgroundColor: picked?.[0] ?? C.thumb, transform: [{ translateX: x }] }]} />}
       {names.map((name, i) => (
         <Pressable
           key={name} accessibilityRole="tab" accessibilityLabel={spoken[i]} accessibilityState={{ selected: i === at }} onPress={() => onChange(i)}
           style={styles.part}>
-          <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={{ color: i === at ? C.ink : C.faint, fontSize: 16, fontWeight: '600' }}>{name}</Text>
+          <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={{ color: i === at ? picked?.[1] ?? C.ink : C.faint, fontSize: 16, fontWeight: '600' }}>{name}</Text>
         </Pressable>
       ))}
     </View>

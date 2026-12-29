@@ -490,6 +490,8 @@
     <string name="this_run">Diese Fahrt</string>
     <string name="other_run">Andere Fahrt</string>
     <string name="difference">Differenz</string>
+    <string name="wallpaper">Farben vom Hintergrundbild</string>
+    <string name="wallpaper_detail">Statt des Blaus von Nullhundert</string>
     <string name="speed_brief">Geschw.</string>
     <string name="in_car_detail">Anzeige und Start im Auto</string>
     <string name="comparison_tuned">Nach einer neuen Motorsoftware kann das gemeldete Drehmoment falsch sein. „Leistung aus der Fahrt“ ist davon unabhängig.</string>

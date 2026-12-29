@@ -79,14 +79,16 @@ function themeFor(dark, second, ground, up) {
   }
   return themes.get(key);
 }
+/** Fläche und Schrift des Gewählten im blauen Umschalter, hell und dunkel */
+const PICKED = [['#D3E4FD', '#004FC0'], ['#0B3F8F', '#FFFFFF']];
 export const DESIGNS = [['auto', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']];
 /** Gilt auch für Leisten, Menüs und Karten von iOS. auto folgt dem iPhone. */
 export const setDesign = (design) => Appearance.setColorScheme(design);
-let flat = ' '; // Variante und Hintergrund, etwa "2 blue"
+let flat = '  '; // Variante, Hintergrund und Umschalter, etwa "2 gray blue"
 const waiting = new Set();
-/** Variante 1 oder 2, siehe LIGHT2, und Hintergrund aus GROUNDS */
-export function setFlat(second, ground) {
-  const next = `${second ? 2 : ''} ${ground}`;
+/** Variante 1 oder 2, siehe WHITE, Hintergrund aus GROUNDS und Umschalter in Blau statt Grau */
+export function setFlat(second, ground, blue) {
+  const next = `${second ? 2 : ''} ${ground} ${blue ? 'blue' : ''}`;
   if (next === flat) return;
   flat = next;
   waiting.forEach((f) => f());
@@ -98,8 +100,8 @@ const onSwap = (f) => {
 /** Farben und Stile passend zu Hell oder Dunkel und zur Ebene, siehe Layer. */
 export function useTheme() {
   const dark = useColorScheme() === 'dark';
-  const [second, ground] = useSyncExternalStore(onSwap, () => flat, () => flat).split(' ');
-  return { ...themeFor(dark, !!second, ground, useContext(Layer)), dark };
+  const [second, ground, blue] = useSyncExternalStore(onSwap, () => flat, () => flat).split(' ');
+  return { ...themeFor(dark, !!second, ground, useContext(Layer)), dark, picked: blue ? PICKED[dark ? 1 : 0] : null };
 }
 
 const ICONS = {

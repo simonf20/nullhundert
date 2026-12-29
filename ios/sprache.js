@@ -469,6 +469,7 @@ const EN = {
   'Der Strich markiert die ideale Drehzahl. Ab dort bringt der nächste Gang mehr Zug.': 'The line marks the ideal engine speed. From there, the next gear pulls harder.',
   'Gegenüber {x}': 'Compared with {x}',
   'Diese Fahrt': 'This run',
+  'Umschalter': 'Switches',
   'Andere Fahrt': 'Other run',
   'Differenz': 'Change',
   'Geschw.': 'Speed',

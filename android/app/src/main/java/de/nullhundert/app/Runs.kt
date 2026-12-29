@@ -725,6 +725,10 @@ object Runs {
         get() = prefs.getBoolean("swapped", false)
         set(value) = prefs.edit().putBoolean("swapped", value).apply()
 
+    var wallpaper: Boolean
+        get() = prefs.getBoolean("wallpaper", false)
+        set(value) = prefs.edit().putBoolean("wallpaper", value).apply()
+
     /** Minuten im Stand bis zum automatischen Ende, 0 = nie. */
     var idleMinutes: Int
         get() = prefs.getInt("idleMinutes", 10)

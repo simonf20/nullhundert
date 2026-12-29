@@ -181,7 +181,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         refresh()
         setContent {
-            state?.let { NullhundertTheme(it.swapped, it.ground) { App(it) } }
+            state?.let { NullhundertTheme(it.wallpaper, it.swapped, it.ground) { App(it) } }
         }
     }
 
@@ -212,7 +212,7 @@ class MainActivity : ComponentActivity() {
         state = UiState(
             Runs.shownPhase, Runs.all, Runs.own, Runs.cars, Runs.car, Runs.highest,
             Runs.splits, Runs.main, Runs.range, Runs.finished, Runs.shownDrives, Runs.signal, Runs.forces, Runs.hidden, Runs.design, Runs.voice, Runs.carLive, Runs.stopOnDisconnect, Runs.idleMinutes,
-            Runs.swapped, Runs.ground, Runs.symbols, Runs.tight, Runs.language, Runs.mph, Runs.rollout, Runs.launch,
+            Runs.wallpaper, Runs.swapped, Runs.ground, Runs.symbols, Runs.tight, Runs.language, Runs.mph, Runs.rollout, Runs.launch,
             Runs.demo, Runs.accuracy, Runs.gpsSource, listOfNotNull(Runs.gps, Runs.obd).map { it to Radio.status(it) }, Runs.obdValues, Runs.obdSpeed,
             Radio.found.orEmpty(),
             if (!Radio.exists) Bluetooth.MISSING else if (!Radio.allowed) Bluetooth.DENIED else if (!Radio.isOn) Bluetooth.OFF else Bluetooth.ON,
@@ -695,6 +695,7 @@ class MainActivity : ComponentActivity() {
                                     carLive = { on -> change { Runs.carLive = on } },
                                     stopOnDisconnect = { on -> change { Runs.stopOnDisconnect = on } },
                                     idleMinutes = { minutes -> change { Runs.idleMinutes = minutes } },
+                                    wallpaper = { on -> change { Runs.wallpaper = on } },
                                     swapped = { on -> change { Runs.swapped = on } },
                                     ground = { change { Runs.ground = it } },
                                     symbols = { on -> change { Runs.symbols = on } },
