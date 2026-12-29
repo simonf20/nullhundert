@@ -15,23 +15,30 @@ struct MeasureView: View {
   @ObservedObject var phone: Phone
 
   private var isRunning: Bool { phone.mode == "running" }
+  /// Wie im Auto steht während der Messung die Geschwindigkeit groß da, nach der Fahrt die Zeit.
+  private var showsSpeed: Bool { isRunning || (["wait", "ready"].contains(phone.mode) && !phone.speed.isEmpty) }
+  /// Kleine Zeilen darunter: in Fahrt die G-Kräfte, sonst Hinweis oder Vergleich
+  private var lines: [String] {
+    let small = isRunning ? [phone.forces.isEmpty ? phone.label : phone.forces]
+      : showsSpeed ? [phone.forces.isEmpty ? phone.detail : phone.forces] : phone.isOn ? [phone.label, phone.detail] : [phone.label]
+    return small.filter { !$0.isEmpty }
+  }
 
   var body: some View {
     let look = colors(phone.mode)
     VStack(spacing: 6) {
       VStack(alignment: .leading, spacing: 0) {
         Text(phone.title).font(.system(size: 14, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
-        // Im Lauf zählt das Tempo, sonst die Zeit
         HStack(alignment: .firstTextBaseline, spacing: 4) {
-          Text(isRunning ? phone.speed : phone.value)
+          Text(showsSpeed ? phone.speed : phone.value)
             .font(.system(size: 50, weight: .bold, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
-          Text(isRunning ? phone.speedUnit : phone.unit).font(.system(size: 15, weight: .semibold))
+          Text(showsSpeed ? phone.speedUnit : phone.unit).font(.system(size: 15, weight: .semibold))
           Spacer(minLength: 0)
           if isRunning && !phone.seconds.isEmpty {
             Text(phone.seconds).font(.system(size: 24, weight: .bold, design: .rounded)).monospacedDigit()
           }
         }
-        Text(phone.label).font(.system(size: 13)).lineLimit(2).minimumScaleFactor(0.8)
+        ForEach(lines, id: \.self) { Text($0).font(.system(size: 13)).lineLimit(2).minimumScaleFactor(0.75) }
       }
       .foregroundStyle(look.ink)
       .frame(maxWidth: .infinity, alignment: .leading)

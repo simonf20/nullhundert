@@ -68,6 +68,18 @@
                 ],
                 "initialLayout": "./widget.js"
               }
+            },
+            {
+              "name": "Zeiten",
+              "displayName": "Letzte Fahrt",
+              "description": "Zeiten der letzten Fahrt mit Uhrzeit",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium"
+                ],
+                "initialLayout": "./zeiten.js"
+              }
             }
           ]
         }

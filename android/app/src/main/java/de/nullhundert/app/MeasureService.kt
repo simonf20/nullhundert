@@ -63,6 +63,7 @@ class MeasureService : MediaBrowserService() {
     private var recorder: DriveRecorder? = null
     private var driveSaved = 0L
     private var carDrawn = 0L
+    private var startedAt = 0L // Beginn der Messung, für das letzte Ergebnis
 
     private val handler = Handler(Looper.getMainLooper())
     private val autoStop = AutoStop()
@@ -267,6 +268,7 @@ class MeasureService : MediaBrowserService() {
         if (started) return
         started = true
         paused = true
+        startedAt = System.currentTimeMillis()
         if (demo == null) Radio.measure(true)
         announcer = Announcer(this)
         autoStop.begin(SystemClock.elapsedRealtime())
@@ -409,11 +411,16 @@ class MeasureService : MediaBrowserService() {
         showInCar()
     }
 
-    /** Live-Bild höchstens einmal pro Sekunde. Ein Ergebnis bleibt vorher zehn Sekunden stehen. */
+    /** Live-Bild höchstens einmal pro Sekunde. Ein Ergebnis bleibt vorher eine Weile stehen und danach, solange das Auto steht. */
     private fun refreshCarLive() {
         if (!Runs.carLive || !started || paused) return
         val now = SystemClock.elapsedRealtime()
-        if (shownRun != null && now - shownSince < Runs.SHOW_RESULT) return
+        val run = shownRun
+        if (run != null && (now - shownSince < Runs.SHOW_RESULT || (live.current().kmh <= 3 && run.time >= startedAt))) {
+            // Nach der Weile sagt die kleine Zeile, dass es weitergehen kann
+            if (now - shownSince > Runs.SHOW_RESULT && now - carDrawn > 5000) showInCar()
+            return
+        }
         if (now - carDrawn < 900) return
         shownRun = null
         showInCar()
@@ -452,15 +459,27 @@ class MeasureService : MediaBrowserService() {
             detail = Runs.bestRun(goal, Runs.counted(Runs.own))?.text(goal)?.let { "${getString(if (goal.brakes) R.string.best_braking else R.string.best_time)}: $it" }.orEmpty()
         } else if (run != null) {
             title = run.headlineText
-            detail = run.comparison(this) ?: when {
-                started && !paused && measurer.phase.canGo -> getString(R.string.car_ready_again)
+            val again = started && !paused && measurer.phase.canGo
+            val late = SystemClock.elapsedRealtime() - shownSince > Runs.SHOW_RESULT
+            detail = run.comparison(this).takeUnless { again && late } ?: when {
+                again -> getString(R.string.car_ready_again)
                 else -> run.summary().ifEmpty { run.date() }
             }
         } else if (snapshot != null) {
             title = "${Units.shown(snapshot.kmh)} ${Units.name}"
             // Im Stand zählt der Hinweis, in Fahrt die G-Kräfte. „Anhalten“ wäre dann eine falsche Anweisung.
             val driving = snapshot.kmh > 3
-            detail = (if (phase.canGo || !driving) phase.title(this) + " · " else "") + if (snapshot.aligned && driving && !Runs.poorGps) {
+            // Bei Zielen aus der Fahrt sieht man sonst nicht, worauf die App wartet
+            val label = Runs.main.label
+            val doing = when {
+                phase == Phase.RUNNING -> getString(R.string.car_running, label)
+                phase.canGo -> getString(R.string.car_ready_for, label)
+                else -> phase.title(this)
+            }
+            val last = Runs.own.firstOrNull()?.takeIf { it.time >= startedAt && phase != Phase.RUNNING }
+            detail = (if (phase.canGo || !driving) "$doing · " else "") + if (last != null && !Runs.poorGps && (phase.canGo || !driving)) {
+                getString(R.string.car_last, last.headlineText)
+            } else if (snapshot.aligned && driving && !Runs.poorGps) {
                 getString(R.string.car_live_detail, LivePainter.g(snapshot.forward), LivePainter.g(snapshot.right))
             } else {
                 phase.detail(this)
@@ -593,7 +612,7 @@ class MeasureService : MediaBrowserService() {
                     MediaDescription.Builder()
                         .setMediaId(run.id)
                         .setTitle(run.headlineText)
-                        .setSubtitle(run.date())
+                        .setSubtitle(listOf(run.date(), run.summary()).filter { it.isNotEmpty() }.joinToString(" · "))
                         .setIconBitmap(CurvePainter.status(false, 128))
                         .build(),
                     MediaItem.FLAG_PLAYABLE

@@ -4,6 +4,7 @@ import { t } from './sprache';
 
 // Beides gibt es nur im echten Build, nicht in Expo Go oder im Browser.
 const widget = requireOptionalNativeModule('ExpoWidgets') ? require('./widget').default : null;
+const timesWidget = requireOptionalNativeModule('ExpoWidgets') ? require('./zeiten').default : null;
 const watch = requireOptionalNativeModule('Uhr');
 
 const POLL = 1000; // ms zwischen zwei Blicken in den Speicher des Widgets
@@ -60,7 +61,7 @@ export class Remote {
   }
 
   /**
-   * card = { state, title, value, unit, label } wie die Hauptkarte, on = Messung an, until = bis wann die App wach bleibt (ms).
+   * card = { state, title, value, unit, label, detail } wie die Hauptkarte, on = Messung an, until = bis wann die App wach bleibt (ms).
    * goals sind die Namen aller Abschnitte, goal der gewählte, idle je Abschnitt { value, unit, label } ohne Messung. hint steht auf der Uhr statt eines Fehlers.
    */
   publish(card, { on, until, goals, goal, idle, hint }) {
@@ -68,7 +69,7 @@ export class Remote {
     const { state: mode, title, label } = card;
     const [value, unit] = [card.value ?? '', card.unit ?? ''];
     if (watch) {
-      const next = { mode, title, value, unit, label, on, button, goals, goal, ...(hint ? { hint } : null) };
+      const next = { mode, title, value, unit, label, detail: card.detail ?? '', on, button, goals, goal, ...(hint ? { hint } : null) };
       const key = JSON.stringify(next);
       if (key !== this.told || hint) watch.state({ ...next, stamp: Date.now() });
       this.told = key;
@@ -78,9 +79,9 @@ export class Remote {
     // iOS begrenzt, wie oft sich ein Widget ändern darf. Zwischenstände wie „Anhalten“ zeigt die Live-Kachel.
     const shown = mode === 'best' || mode === 'done' ? mode : on ? 'running' : 'off';
     const props = {
-      mode: shown, on, value: value || '–', unit, label, goal, idle, start: t('Starten'), stop: t('Beenden'), titleOn: t('Messung ist an'), titleOff: t('Messung ist aus'),
+      mode: shown, on, value: value || '–', unit, label, goal, idle, start: t('Starten'), stop: t('Beenden'), titleOn: t('An, Handy nicht bewegen'), titleOff: t('Messung ist aus'),
       change: t('Ziel wechseln'), asleep: until <= Date.now(), hint: t('Nullhundert auf dem iPhone öffnen'),
-      title: shown === mode || !on ? title : t('Messung ist an'),
+      title: shown === mode || !on ? title : t('An, Handy nicht bewegen'),
     };
     // Bis wann die App wach bleibt, darf sich um ein paar Minuten verschieben, ohne das Widget neu zu zeichnen
     const key = JSON.stringify([props, on ? 0 : Math.round(until / 300000)]);
@@ -88,6 +89,18 @@ export class Remote {
     if (!props.asleep) entries.push({ date: new Date(on ? Date.now() + STAY * 8 : until), props: { ...props, on: false, mode: 'off', asleep: true } });
     this.next = { key, entries };
     this.write();
+  }
+
+  /** Zeiten der letzten Fahrt, siehe lastTimes in laeufe.js */
+  publishTimes(props) {
+    const key = JSON.stringify(props);
+    if (!timesWidget || key === this.told3) return;
+    this.told3 = key;
+    try {
+      timesWidget.updateTimeline([{ date: new Date(), props }]);
+    } catch (e) {
+      console.warn('Widget nicht aktualisiert', e);
+    }
   }
 
   live(values) {
