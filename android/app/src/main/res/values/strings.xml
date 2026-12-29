@@ -15,6 +15,15 @@
     <string name="phase_settling_detail">The sensor is calibrating, don’t move the phone</string>
     <string name="phase_ready">Ready</string>
     <string name="phase_ready_detail">Don’t move the phone, drive off to start</string>
+    <string name="phase_off_box">Secure the RaceBox and don’t move it after starting</string>
+    <string name="phase_settling_box">The sensor is calibrating, don’t move the RaceBox</string>
+    <string name="phase_ready_box">Don’t move the RaceBox, drive off to start</string>
+    <string name="device_satellites_force">Connected, %1$d satellites, also measures acceleration</string>
+    <string name="force_source">Acceleration measured by</string>
+    <string name="phone">Phone</string>
+    <string name="meters">Meters</string>
+    <string name="miles">Miles</string>
+    <string name="feet">Feet</string>
     <string name="phase_running">Measuring</string>
     <string name="phase_running_detail">Ends when you lift off the throttle</string>
 
@@ -35,8 +44,8 @@
     <string name="say_meter">meters</string>
     <string name="speed_after">Speed after %1$s</string>
     <string name="by_way">By distance</string>
-    <string name="way_from_stand">Distance from standstill (m)</string>
-    <string name="way_error">The distance must be between %1$d and %2$d m.</string>
+    <string name="way_from_stand">Distance from standstill (%1$s)</string>
+    <string name="way_error">The distance must be between %1$s and %2$s.</string>
     <string name="way_hint">You get the time to that point and the speed reached there.</string>
     <string name="time">Time</string>
     <string name="axis">Axis</string>
@@ -295,7 +304,7 @@
     <string name="reset_max">Reset values</string>
     <string name="none">None</string>
     <string name="devices">Devices</string>
-    <string name="search_info_gps">Suitable devices are, for example, dragy DRG70-C, dragy Pro and RaceBox Mini (S). They provide GPS data at up to 25 Hz. Acceleration is still measured by the phone.</string>
+    <string name="search_info_gps">Suitable devices are, for example, dragy DRG70-C, dragy Pro and RaceBox Mini (S). They provide GPS data at up to 25 Hz. RaceBox also measures acceleration, so it must be secured in the car. With dragy, the phone still measures it.</string>
     <string name="search_info_obd">You need an OBD2 adapter with ELM327 and Bluetooth LE 4.0 or later, for example the Veepeak OBDCheck BLE+.</string>
     <string name="search_hint_gps">No pairing in the Android settings needed. Close the RaceBox or dragy app first, the device connects to only one app at a time.</string>
     <string name="search_hint_obd">No pairing in the Android settings needed. Close other OBD apps such as Car Scanner first, the adapter connects to only one app at a time.</string>
@@ -588,6 +597,8 @@
     <string name="code_gearbox">Transmission control</string>
     <string name="code_lambda">Oxygen sensor before cat</string>
     <string-array name="news_1_16">
+        <item>RaceBox now measures acceleration too. It must be secured then, the phone no longer</item>
+        <item>Your own distances also in miles or feet</item>
         <item>Distances as goals: ⅛ and ¼ mile are included, add your own under “Goal and ranges”</item>
         <item>Both values while measuring: the distance next to a time, the time and speed reached next to a distance</item>
         <item>Charts over time or distance</item>

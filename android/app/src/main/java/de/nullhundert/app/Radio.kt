@@ -40,6 +40,9 @@ object Radio {
     /** Wer die Werte bekommt: Messdienst oder die Seite „Live“. */
     interface Listener {
         fun onFix(fix: Fix)
+
+        /** Beschleunigung der RaceBox */
+        fun onForce(sample: Imu)
         fun onObd(t: Double, values: Map<ObdValue, Double>)
     }
 
@@ -182,7 +185,7 @@ object Radio {
             GpsStream(kind, {
                 fixAt = SystemClock.elapsedRealtime()
                 listener?.onFix(it)
-            }) { tell(LinkStatus(LinkState.ON, it.satellites, it.fix != null)) }
+            }, { listener?.onForce(it) }) { message, force -> tell(LinkStatus(LinkState.ON, message.satellites, message.fix != null, force)) }
         }
 
         private fun tell(next: LinkStatus) {

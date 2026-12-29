@@ -43,8 +43,21 @@ data class Split(val from: Double, val to: Double, val meters: Double = 0.0) {
     val label: String
         get() = when {
             !isWay -> "${Units.shown(from)}–${Units.shown(to)}"
-            else -> NAMES.find { abs(it.first - meters) < 0.5 }?.let { "${it.second} ${if (Language.locale.language == "de") "Meile" else "mile"}" } ?: "${meters.roundToInt()} m"
+            else -> wayName()
         }
+
+    /** Strecken heißen so, wie sie eingegeben wurden: in Metern, Meilen oder Fuß. Woran man das erkennt: Nur dort ist die Zahl rund. */
+    private fun wayName(): String {
+        val german = Language.locale.language == "de"
+        NAMES.find { abs(it.first - meters) < 0.5 }?.let { return "${it.second} ${if (german) "Meile" else "mile"}" }
+        fun round(value: Double) = abs(value - value.roundToInt()) < 1e-4
+        return when {
+            round(meters) -> "${meters.roundToInt()} m"
+            round(meters / MILE * 100) -> "${Garage.decimal(meters / MILE, 2).removeSuffix("0")} ${if (german) "Meilen" else "miles"}"
+            round(meters / RunAnalyzer.ONE_FOOT) -> "${(meters / RunAnalyzer.ONE_FOOT).roundToInt()} ft"
+            else -> "${meters.roundToInt()} m"
+        }
+    }
 
     /** Name mit Einheit */
     val title get() = if (isWay) label else "$label ${Units.name}"
@@ -58,7 +71,7 @@ data class Split(val from: Double, val to: Double, val meters: Double = 0.0) {
     val key get() = if (isWay) "W$meters" else "S${plain(from)}_${plain(to)}"
 
     companion object {
-        private const val MILE = 1609.344 // m
+        const val MILE = 1609.344 // m
         private val NAMES = listOf(MILE / 8 to "⅛", MILE / 4 to "¼", MILE / 2 to "½", MILE to "1")
         val WAYS = listOf(way(MILE / 8), way(MILE / 4))
         val DEFAULTS = listOf(Split(0, 50), Split(0, 100), Split(80, 120), Split(0, 200), Split(100, 200)) + WAYS + Split(100, 0)

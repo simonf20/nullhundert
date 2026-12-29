@@ -50,6 +50,8 @@ export function deviceFix({ time, ...fix }) {
   externalAt = Date.now();
   bridge?.onFix(fix, time);
 }
+/** Beschleunigung der RaceBox. Sie ersetzt den Sensor im Handy, solange Werte kommen. */
+export const deviceForce = ({ time, ...force }) => bridge?.onImu(force, time);
 export const deviceValues = (values) => bridge?.onObd(values);
 
 /** Beendet eine Ortung, die nach einem Absturz übrig geblieben ist. */
@@ -63,12 +65,15 @@ const roughly = (lat, lon) => [lat, lon].map((x) => Math.round(x * 10) / 10);
 
 /**
  * target bekommt onImu(sample), onFix(fix), onAir(air) und mit OBD-Adapter onObd(t, Werte), isRunning() meldet, ob gerade ein Lauf gemessen wird.
+ * onSensor(extern) meldet, dass ab jetzt ein anderer Sensor die Beschleunigung misst. Seine Achsen liegen anders, darum zählt nichts von vorher.
  * Mit background = false endet das GPS, sobald die App nicht mehr zu sehen ist.
  */
 export function startSensors(target, onError, background = true) {
   let closed = false;
   // Der Sensor zählt ab dem Einschalten, das GPS nach Uhrzeit. Der kleinste Abstand passt am besten.
   let offset = null;
+  let boxed = false; // Die RaceBox misst die Beschleunigung
+  let boxAt = 0;
   const receive = ({ coords, timestamp }) => {
     if (closed || offset === null || Date.now() - externalAt < EXTERNAL_HOLDS) return;
     const valid = coords.speed != null && coords.speed >= 0;
@@ -87,6 +92,15 @@ export function startSensors(target, onError, background = true) {
   };
   const own = {
     onFix: (fix, time) => offset !== null && target.onFix({ ...fix, t: time - offset, place: roughly(fix.lat, fix.lon) }),
+    onImu: (force, time) => {
+      if (offset === null) return;
+      boxAt = Date.now();
+      if (!boxed) {
+        boxed = true;
+        target.onSensor?.(true);
+      }
+      target.onImu({ ...force, t: time - offset });
+    },
     onObd: (values) => offset !== null && target.onObd?.(Date.now() / 1000 - offset, values),
   };
   bridge = own;
@@ -99,6 +113,11 @@ export function startSensors(target, onError, background = true) {
   const imu = Accelerometer.addListener((a) => {
     const diff = Date.now() / 1000 - a.timestamp;
     if (offset === null || diff < offset) offset = diff;
+    if (boxed) {
+      if (Date.now() - boxAt < EXTERNAL_HOLDS) return;
+      boxed = false;
+      target.onSensor?.(false);
+    }
     // iOS zählt umgekehrt zu Android. Mit dem Minus passen Rohdaten und Richtungen beider Apps zusammen.
     target.onImu({ t: a.timestamp, x: -a.x * G, y: -a.y * G, z: -a.z * G });
   });

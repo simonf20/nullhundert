@@ -43,7 +43,7 @@ class Announcer(private val context: Context) {
     private fun sayable(name: String): String = when {
         name.startsWith("¼") -> context.getString(R.string.say_quarter)
         name.startsWith("⅛") -> context.getString(R.string.say_eighth)
-        else -> name.replace(Regex(" m$"), " " + context.getString(R.string.say_meter))
+        else -> name.replace(Regex(" m$"), " " + context.getString(R.string.say_meter)).replace(Regex(" ft$"), " " + context.getString(R.string.feet))
     }
 
     fun announce(run: SavedRun) {

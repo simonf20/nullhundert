@@ -18,7 +18,7 @@ fun Phase.title(context: Context): String =
 fun Phase.detail(context: Context): String =
     when {
         this != Phase.OFF && Runs.poorGps -> context.getString(R.string.gps_poor_now)
-        !waitsForRise && !isEarly -> context.getString(detailRes)
+        !waitsForRise && !isEarly -> context.getString(if (Runs.onBox(this != Phase.OFF)) boxDetail ?: detailRes else detailRes)
         Runs.main.brakes -> context.getString(R.string.phase_braking_detail, Units.shown(Runs.main.from), Units.name)
         else -> context.getString(if (isEarly) R.string.phase_early_detail else R.string.phase_rolling_detail, Units.shown(Runs.main.from), Units.name)
     }
@@ -68,4 +68,13 @@ private val Phase.detailRes: Int
         Phase.SETTLING -> R.string.phase_settling_detail
         Phase.READY -> R.string.phase_ready_detail
         Phase.RUNNING -> R.string.phase_running_detail
+    }
+
+/** Hinweise, die mit einer RaceBox ihr gelten und nicht dem Handy. */
+private val Phase.boxDetail: Int?
+    get() = when (this) {
+        Phase.OFF -> R.string.phase_off_box
+        Phase.SETTLING -> R.string.phase_settling_box
+        Phase.READY -> R.string.phase_ready_box
+        else -> null
     }

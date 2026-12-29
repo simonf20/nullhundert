@@ -22,11 +22,11 @@ export const BAND = 14;
 // Flächen in Stufen wie auf gruppierten Seiten von iOS: ground = Hintergrund, card = Kachel, inner = Kachel in der Kachel
 const LIGHT = {
   ground: '#EEEEF3', card: '#FFFFFF', inner: '#EEEEF3', bar: '#FBFBFD', line: '#E3E3E8', ink: '#111113', soft: '#66666B',
-  blue: '#0060DF', button: '#0060DF', good: '#1B7A35', bad: '#C4281C', delete: '#D92D20', ghost: '#A9A9B0', track: '#DADAE0', record: '#E0281C', within: '#F28A00', reached: '#1B9E3F', off: '#C9C9D0',
+  blue: '#0060DF', button: '#0060DF', good: '#1B7A35', bad: '#C4281C', delete: '#D92D20', ghost: '#A9A9B0', track: '#DADAE0', thumb: '#FFFFFF', faint: '#5C5C62', record: '#E0281C', within: '#F28A00', reached: '#1B9E3F', off: '#C9C9D0',
 };
 const DARK = {
   ground: '#000000', card: '#232325', inner: '#343437', bar: '#111113', line: '#414144', ink: '#FFFFFF', soft: '#A5A5AD',
-  blue: '#4C9BFF', button: '#0060DF', good: '#32D76B', bad: '#FF6961', delete: '#D92D20', ghost: '#77777F', track: '#434346', record: '#FF453A', within: '#FF9F0A', reached: '#32D76B', off: '#48484C',
+  blue: '#4C9BFF', button: '#0060DF', good: '#32D76B', bad: '#FF6961', delete: '#D92D20', ghost: '#77777F', track: '#48484C', thumb: '#17171A', faint: '#B9B9C0', record: '#FF453A', within: '#FF9F0A', reached: '#32D76B', off: '#48484C',
 };
 // Variante 2 zum Ausprobieren: Hintergrund und Kacheln tauschen die Farbe
 const LIGHT2 = { ...LIGHT, ground: LIGHT.card, card: LIGHT.ground, inner: LIGHT.card, line: '#D9D9DF', track: '#D0D0D7' };
@@ -132,7 +132,7 @@ export function PageTitle({ title, profile, onPress }) {
     <View style={styles.head}>
       {profile && (
         <Pressable accessibilityRole="button" accessibilityLabel={`${profile.hint} ${profile.name}`} onPress={onPress} hitSlop={8}>
-          <Avatar car={profile.car} size={44} />
+          <Avatar car={profile.car} size={30} />
         </Pressable>
       )}
       <Text accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={1.15} style={[styles.title, { color: C.ink }]}>{title}</Text>
@@ -434,7 +434,7 @@ export function useLive(tracker) {
 
 /**
  * Hauptkarte: Zustand, große Zahl, darunter was sie bedeutet, und ein Hinweis. Dahinter die Kurve aus dem Logo.
- * state = Schlüssel aus STATES. Mit live steht rechts das Tempo statt der Kurve, während des Laufs sind Tempo und Zeit vertauscht.
+ * state = Schlüssel aus STATES. Mit live steht rechts das Tempo statt der Kurve, während des Laufs Zeit und zweiter Wert. side ist der zweite Wert eines fertigen Laufs.
  */
 export function StateCard({ side, goal, state, title, label, detail, value, unit, accuracy, gps = 'GPS', live }) {
   const { back, from = back, to = back, ink, curve, shine } = STATES[state];
@@ -474,9 +474,8 @@ export function StateCard({ side, goal, state, title, label, detail, value, unit
       </View>
       {live && state === 'running' ? <LiveNumbers live={live} goal={goal} style={text} /> : (
         <View style={styles.numbers}>
-          <Text style={[text, styles.stateNumber]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>{value}</Text>
-          <Text style={[text, styles.stateUnit]}>{unit}</Text>
-          {side ? <Beside value={side[0]} unit={side[1]} label={side.join(' ')} style={text} /> : live && <LiveSpeed live={live} style={text} />}
+          <Big value={value} unit={unit} style={text} narrow={!!side || !!live} />
+          {side ? <Beside values={[side]} style={text} /> : live && <LiveSpeed live={live} style={text} />}
         </View>
       )}
       <Text style={[text, { fontSize: 17, fontWeight: '600' }]}>{label}</Text>
@@ -485,17 +484,29 @@ export function StateCard({ side, goal, state, title, label, detail, value, unit
   );
 }
 
-/** Der kleinere Wert rechts neben der großen Zahl. */
-const Beside = ({ value, unit, label, style, inline }) => (
-  <View style={[{ marginLeft: 'auto', alignItems: 'flex-end' }, inline && { flexDirection: 'row', alignItems: 'baseline', gap: 4 }]} accessible accessibilityLabel={label}>
-    <Text style={[style, tabular, { fontSize: 40, fontWeight: '700', letterSpacing: -1 }]}>{value}</Text>
-    <Text style={[style, { fontSize: inline ? 22 : 15, fontWeight: '600' }]}>{unit}</Text>
+/** Die große Zahl mit Einheit. narrow lässt rechts Platz für kleinere Werte. */
+const Big = ({ value, unit, style, narrow }) => (
+  <View style={styles.big}>
+    <Text style={[style, styles.stateNumber, narrow && { fontSize: 74, lineHeight: 92, letterSpacing: -3 }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>{value}</Text>
+    <Text style={[style, styles.stateUnit, narrow && { fontSize: 20 }]}>{unit}</Text>
+  </View>
+);
+
+/** Ein oder zwei kleinere Werte rechts neben der großen Zahl, mit einem feinen Strich abgetrennt. values = [[Zahl, Einheit]] */
+const Beside = ({ values, label, style }) => (
+  <View style={styles.beside} accessible accessibilityLabel={label ?? values.map((x) => x.join(' ')).join(', ')}>
+    <View style={[styles.parting, { backgroundColor: style.color }]} />
+    {values.map(([value, unit]) => (
+      <Text key={unit} numberOfLines={1} maxFontSizeMultiplier={1.1} style={[style, tabular, { fontSize: 28, fontWeight: '700', letterSpacing: -0.6 }]}>
+        {value}<Text style={{ fontSize: 16, fontWeight: '600', letterSpacing: 0 }}> {unit}</Text>
+      </Text>
+    ))}
   </View>
 );
 
 function LiveSpeed({ live, style }) {
   const { kmh } = useLive(live);
-  return <Beside value={shown(kmh)} unit={unitName()} label={t('Geschwindigkeit {x} {u}', { x: shown(kmh) })} style={style} />;
+  return <Beside values={[[shown(kmh), unitName()]]} label={t('Geschwindigkeit {x} {u}', { x: shown(kmh) })} style={style} />;
 }
 
 /**
@@ -505,16 +516,13 @@ function LiveSpeed({ live, style }) {
 function LiveNumbers({ live, goal, style }) {
   const { kmh, seconds, meters } = useLive(live);
   const way = meters === null ? '–' : `${Math.round(meters)}`;
-  const [big, unit, small] = goal?.meters ? [way, 'm', `${shown(kmh)} ${unitName()}`] : [shown(kmh), unitName(), `${way} m`];
   const time = seconds === null ? '–' : decimal(Math.floor(seconds * 10) / 10, 1);
+  const pace = [shown(kmh), unitName()];
+  const [first, second] = goal?.meters ? [[way, 'm'], pace] : [pace, [way, 'm']];
   return (
     <View style={styles.numbers}>
-      <Text style={[style, styles.stateNumber]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>{big}</Text>
-      <Text style={[style, styles.stateUnit]}>{unit}</Text>
-      <View style={{ marginLeft: 'auto', alignItems: 'flex-end' }} accessible accessibilityLabel={`${time} s, ${small}`}>
-        <Beside inline value={time} unit="s" style={style} />
-        <Text style={[style, tabular, { fontSize: 20, fontWeight: '600' }]}>{small}</Text>
-      </View>
+      <Big value={first[0]} unit={first[1]} style={style} narrow />
+      <Beside values={[[time, 's'], second]} style={style} />
     </View>
   );
 }
@@ -760,7 +768,10 @@ const styles = StyleSheet.create({
   groundFill: { flex: 1, borderRadius: 20, borderWidth: 1 },
   state: { borderRadius: 30, borderCurve: 'continuous', padding: 20, minHeight: 190, overflow: 'hidden' },
   stateCurve: { position: 'absolute', right: -6, bottom: 0 },
-  numbers: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+  numbers: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  big: { flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: 7 },
+  beside: { minWidth: 96, paddingLeft: 14, paddingVertical: 5, gap: 1 },
+  parting: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 1.5, borderRadius: 1, opacity: 0.3 },
   stateUnit: { fontSize: 22, fontWeight: '600' },
   stateNumber: { fontSize: 88, fontWeight: '700', letterSpacing: -3.5, flexShrink: 1, ...tabular },
   tile: { flex: 1, borderRadius: 16, borderCurve: 'continuous', paddingHorizontal: 10, paddingVertical: 9, gap: 1 },

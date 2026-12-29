@@ -410,6 +410,7 @@ private fun Quality(run: SavedRun) {
             (if (run.headline.isWay) stringResource(R.string.speed_after, run.headline.label) else "${stringResource(R.string.way)} ${run.headline.label}") to "$value $unit"
         },
         (run.info.gps?.label ?: "GPS") to "±${road.accuracy?.let { if (run.info.gps != null) Garage.decimal(it, 1) else "${it.roundToInt()}" }} m",
+        if (run.info.gps == GpsKind.RACEBOX) stringResource(R.string.force_source) to (if (run.info.boxed) GpsKind.RACEBOX.label else stringResource(R.string.phone)) else null,
         stringResource(R.string.slope) to (slope ?: stringResource(R.string.slope_unknown)),
         Tools.level(run)?.let { "${stringResource(R.string.level_time)}\n${stringResource(R.string.level_note)}" to "${SavedRun.seconds(it.seconds)} s ±${SavedRun.seconds(it.sigma)}" },
         road.altitude?.let { stringResource(R.string.altitude) to height(it.roundToInt()) }

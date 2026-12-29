@@ -299,19 +299,11 @@ private fun LiveCard(wanted: Set<Force>, circle: Boolean) {
     }
 }
 
-/** Der kleinere Wert rechts neben der großen Zahl. */
+/** Ein kleinerer Wert rechts neben der großen Zahl. */
 @Composable
-private fun Beside(value: String, unit: String, inline: Boolean = false) {
-    if (inline) {
-        val number = MaterialTheme.typography.displaySmall.digits().copy(fontSize = 40.sp)
-        Row {
-            Text(value, Modifier.alignByBaseline(), fontWeight = FontWeight.Bold, maxLines = 1, style = number)
-            Text(" $unit", Modifier.alignByBaseline(), style = MaterialTheme.typography.titleLarge)
-        }
-        return
-    }
-    Text(value, fontWeight = FontWeight.Bold, maxLines = 1, style = MaterialTheme.typography.displaySmall.digits().copy(fontSize = 40.sp))
-    Text(unit, style = MaterialTheme.typography.titleSmall)
+private fun Beside(value: String, unit: String) = Row {
+    Text(value, Modifier.alignByBaseline(), fontWeight = FontWeight.Bold, maxLines = 1, style = MaterialTheme.typography.headlineMedium.digits().copy(fontSize = 27.sp, lineHeight = 34.sp))
+    Text(" $unit", Modifier.alignByBaseline(), maxLines = 1, style = MaterialTheme.typography.titleMedium)
 }
 
 /**
@@ -366,8 +358,8 @@ private fun StateCard(card: CardState, state: UiState, title: String, value: Str
                     val way = rememberLive { Runs.watch.meters?.let { "${it.roundToInt()}" } } ?: "–"
                     val byWay = state.main.isWay
                     Hero(if (byWay) way else speed, if (byWay) "m" else Units.name) {
-                        Beside(time, "s", inline = true)
-                        Text(if (byWay) "$speed ${Units.name}" else "$way m", fontWeight = FontWeight.SemiBold, maxLines = 1, style = MaterialTheme.typography.titleLarge.digits())
+                        Beside(time, "s")
+                        if (byWay) Beside(speed, Units.name) else Beside(way, "m")
                     }
                 } else {
                     Hero(value, unit) { if (side != null) Beside(side.first, side.second) else Beside(speed, Units.name) }

@@ -13,6 +13,15 @@
     <string name="phase_settling_detail">Der Sensor stellt sich ein, Handy nicht bewegen</string>
     <string name="phase_ready">Bereit</string>
     <string name="phase_ready_detail">Handy nicht bewegen, Losfahren startet die Zeit</string>
+    <string name="phase_off_box">RaceBox fest einlegen und nach dem Start nicht mehr bewegen</string>
+    <string name="phase_settling_box">Der Sensor stellt sich ein, RaceBox nicht bewegen</string>
+    <string name="phase_ready_box">RaceBox nicht bewegen, Losfahren startet die Zeit</string>
+    <string name="device_satellites_force">Verbunden, %1$d Satelliten, misst auch die Beschleunigung</string>
+    <string name="force_source">Beschleunigung gemessen von</string>
+    <string name="phone">Handy</string>
+    <string name="meters">Meter</string>
+    <string name="miles">Meilen</string>
+    <string name="feet">Fuß</string>
     <string name="phase_running">Messung läuft</string>
     <string name="phase_running_detail">Endet, sobald du vom Gas gehst</string>
 
@@ -33,8 +42,8 @@
     <string name="say_meter">Meter</string>
     <string name="speed_after">Geschwindigkeit nach %1$s</string>
     <string name="by_way">Nach Strecke</string>
-    <string name="way_from_stand">Strecke ab dem Stand (m)</string>
-    <string name="way_error">Die Strecke muss zwischen %1$d und %2$d m liegen.</string>
+    <string name="way_from_stand">Strecke ab dem Stand (%1$s)</string>
+    <string name="way_error">Die Strecke muss zwischen %1$s und %2$s liegen.</string>
     <string name="way_hint">Gemessen werden die Zeit bis dorthin und die erreichte Geschwindigkeit.</string>
     <string name="time">Zeit</string>
     <string name="axis">Achse</string>
@@ -293,7 +302,7 @@
     <string name="reset_max">Werte zurücksetzen</string>
     <string name="none">Keine</string>
     <string name="devices">Geräte</string>
-    <string name="search_info_gps">Passende Geräte sind zum Beispiel dragy DRG70-C, dragy Pro und RaceBox Mini (S). Sie liefern die GPS-Daten mit bis zu 25 Hz. Die Beschleunigung misst weiterhin das Handy.</string>
+    <string name="search_info_gps">Passende Geräte sind zum Beispiel dragy DRG70-C, dragy Pro und RaceBox Mini (S). Sie liefern die GPS-Daten mit bis zu 25 Hz. RaceBox misst auch die Beschleunigung und muss dafür fest im Auto liegen. Bei dragy misst sie weiterhin das Handy.</string>
     <string name="search_info_obd">Nötig ist ein OBD2-Adapter mit ELM327 und Bluetooth LE ab 4.0, zum Beispiel der Veepeak OBDCheck BLE+.</string>
     <string name="search_hint_gps">Koppeln in den Android-Einstellungen ist nicht nötig. Schließe vorher die RaceBox- oder dragy-App, das Gerät verbindet sich immer nur mit einer App.</string>
     <string name="search_hint_obd">Koppeln in den Android-Einstellungen ist nicht nötig. Schließe vorher andere OBD-Apps wie Car Scanner, der Adapter verbindet sich immer nur mit einer App.</string>
@@ -586,6 +595,8 @@
     <string name="code_gearbox">Getriebesteuerung</string>
     <string name="code_lambda">Lambdasonde vor Kat</string>
     <string-array name="news_1_16">
+        <item>RaceBox misst jetzt auch die Beschleunigung. Dann muss sie fest liegen, das Handy nicht mehr</item>
+        <item>Eigene Strecken auch in Meilen oder Fuß</item>
         <item>Strecken als Ziel: ⅛ und ¼ Meile sind dabei, eigene legst du unter „Ziel und Abschnitte“ an</item>
         <item>Beim Messen stehen immer beide Werte da: zur Zeit die Strecke, zur Strecke die Zeit und die erreichte Geschwindigkeit</item>
         <item>Diagramme über Zeit oder Strecke</item>

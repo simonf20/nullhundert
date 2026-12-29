@@ -160,7 +160,7 @@ class MainActivity : ComponentActivity() {
                 Runs.trip.onFix(fix)
                 Runs.watchMaxima(fix)
             }
-        }, onAir = { Runs.trip.onAir(it) }, onObd = { t, values -> CarData.take(t, values) })
+        }, onAir = { Runs.trip.onAir(it) }, onObd = { t, values -> CarData.take(t, values) }, onSensor = { speed.moved() })
     }
     private val version by lazy { packageManager.getPackageInfo(packageName, 0).versionName.orEmpty() }
     private var showsSpeed = false
@@ -941,7 +941,8 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun NewSplitDialog(onClose: () -> Unit) {
         var byWay by rememberSaveable { mutableStateOf(false) }
-        var meters by rememberSaveable { mutableStateOf("") }
+        var meters by rememberSaveable { mutableStateOf("") } // in unit
+        var unit by rememberSaveable { mutableStateOf(WayUnit.METERS) }
         var from by rememberSaveable { mutableStateOf("") }
         var to by rememberSaveable { mutableStateOf("") }
         var error by rememberSaveable { mutableStateOf(false) }
@@ -955,13 +956,18 @@ class MainActivity : ComponentActivity() {
                         byWay = it
                         error = false
                     }) { stringResource(if (it) R.string.way else R.string.speed) }
-                    if (byWay) NumberField(meters, stringResource(R.string.way_from_stand), error, Modifier.fillMaxWidth()) { meters = it }
-                    else Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (byWay) {
+                        NumberField(meters, stringResource(R.string.way_from_stand, unit.sign), error, Modifier.fillMaxWidth(), decimal = true) { meters = it }
+                        Choice(WayUnit.entries, unit, {
+                            unit = it
+                            error = false
+                        }) { stringResource(it.title) }
+                    } else Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         SpeedField(from, R.string.range_from, error, Modifier.weight(1f)) { from = it }
                         SpeedField(to, R.string.range_to, error, Modifier.weight(1f)) { to = it }
                     }
                     if (error) {
-                        Text(if (byWay) stringResource(R.string.way_error, MIN_WAY, MAX_WAY) else stringResource(R.string.range_error, MIN_SPAN, maxSpeed, Units.name), color = MaterialTheme.colorScheme.error)
+                        Text(if (byWay) stringResource(R.string.way_error, Garage.decimal(unit.least, if (unit == WayUnit.MILES) 2 else 0), "${Garage.decimal(unit.most, if (unit == WayUnit.MILES) 1 else 0)} ${unit.sign}") else stringResource(R.string.range_error, MIN_SPAN, maxSpeed, Units.name), color = MaterialTheme.colorScheme.error)
                     }
                     Text(stringResource(if (byWay) R.string.way_hint else R.string.range_brake_hint))
                 }
@@ -970,10 +976,10 @@ class MainActivity : ComponentActivity() {
                 TextButton({
                     val start = from.toIntOrNull()
                     val end = to.toIntOrNull()
-                    val far = meters.toIntOrNull()
+                    val far = meters.replace(',', '.').toDoubleOrNull()?.let { Math.round(it * unit.meters * 1e6) / 1e6 }
                     if (byWay) {
                         if (far == null || far !in MIN_WAY..MAX_WAY) error = true else {
-                            Runs.addSplit(Split.way(far.toDouble()))
+                            Runs.addSplit(Split.way(far))
                             onClose()
                         }
                     } else if (start == null || end == null || max(start, end) > maxSpeed || abs(end - start) < MIN_SPAN) {
@@ -993,18 +999,18 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun SpeedField(value: String, label: Int, error: Boolean, modifier: Modifier, onChange: (String) -> Unit) =
-        NumberField(value, stringResource(label, Units.name), error, modifier, onChange)
+        NumberField(value, stringResource(label, Units.name), error, modifier, onChange = onChange)
 
     @Composable
-    private fun NumberField(value: String, label: String, error: Boolean, modifier: Modifier, onChange: (String) -> Unit) =
+    private fun NumberField(value: String, label: String, error: Boolean, modifier: Modifier, decimal: Boolean = false, onChange: (String) -> Unit) =
         OutlinedTextField(
             value = value,
-            onValueChange = { text -> onChange(text.filter { it.isDigit() }.take(4)) },
+            onValueChange = { text -> onChange(text.filter { it.isDigit() || decimal && it in ".," }.take(if (decimal) 6 else 4)) },
             modifier = modifier,
             label = { Text(label) },
             isError = error,
             singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+            keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number)
         )
 
     private companion object {
@@ -1020,9 +1026,14 @@ class MainActivity : ComponentActivity() {
         )
         const val MAX_FILE = 60_000_000 // Bytes
         const val MIN_SPAN = 10 // in der gewählten Einheit
-        const val MIN_WAY = 20 // m
-        const val MAX_WAY = 3000
+        const val MIN_WAY = 15.0 // m
+        const val MAX_WAY = 3000.0
         const val MAX_SPEED = 350.0 // km/h
         val LOCATION = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
     }
+}
+
+/** Einheiten für eigene Strecken, mit der kleinsten und größten Eingabe. */
+private enum class WayUnit(val title: Int, val sign: String, val meters: Double, val least: Double, val most: Double) {
+    METERS(R.string.meters, "m", 1.0, 15.0, 3000.0), MILES(R.string.miles, "mi", Split.MILE, 0.01, 1.8), FEET(R.string.feet, "ft", RunAnalyzer.ONE_FOOT, 50.0, 9800.0)
 }
