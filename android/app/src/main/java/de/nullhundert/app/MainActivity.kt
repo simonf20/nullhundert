@@ -449,7 +449,7 @@ class MainActivity : ComponentActivity() {
         /** Gewählter Lauf der Seite „Analyse“, 0 = der neueste */
         var engineRun by rememberSaveable { mutableStateOf(0L) }
         var setup by rememberSaveable { mutableStateOf(false) }
-        /** Seite aus den Einstellungen: "gps", "obd", "values", "tiles", "signal" oder leer */
+        /** Seite aus den Einstellungen: "goal", "start", "look", "gps", "obd", "values", "tiles", "signal" oder leer */
         var sub by rememberSaveable { mutableStateOf(if (Runs.firstStart) "guide" else "") }
         /** Seite „Analyse“ zeigt die Werkzeuge */
         var tools by rememberSaveable { mutableStateOf(false) }
@@ -710,7 +710,8 @@ class MainActivity : ComponentActivity() {
                                     removeDevice = Runs::removeDevice,
                                     obdSpeed = { on -> change { Runs.obdSpeed = on } },
                                     newSplit = { dialog = "split" }
-                                )
+                                ),
+                                shown
                             )
                         }
                     }
@@ -985,7 +986,7 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         val SUB_TITLES = mapOf(
-            "gps" to R.string.device_external, "obd" to R.string.device_obd, "values" to R.string.values, "tiles" to R.string.tiles,
+            "goal" to R.string.set_goal, "start" to R.string.set_start, "look" to R.string.set_look, "gps" to R.string.device_external, "obd" to R.string.device_obd, "values" to R.string.values, "tiles" to R.string.tiles,
             "signal" to R.string.signal_heading, "level" to R.string.level_time, "power" to R.string.tool_power, "codes" to R.string.check_codes,
             "news" to R.string.news, "guide" to R.string.guide
         )

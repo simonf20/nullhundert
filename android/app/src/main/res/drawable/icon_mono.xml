@@ -4,10 +4,10 @@
     android:viewportWidth="300" android:viewportHeight="300">
     <group android:translateX="50" android:translateY="50">
         <path android:pathData="M156.4,74.0A68,68 0,0 1,158.9,146.0"
-            android:strokeColor="#66A0EC" android:strokeWidth="17" android:strokeLineCap="round" />
+            android:strokeColor="#66FFFFFF" android:strokeWidth="17" android:strokeLineCap="round" />
         <path android:pathData="M41.1,146.0A68,68 0,0 1,156.4,74.0"
             android:strokeColor="#FFFFFF" android:strokeWidth="17" android:strokeLineCap="round" />
         <path android:pathData="M69,141C79,117 99,102 127,92"
-            android:strokeColor="#FF9F0A" android:strokeWidth="15" android:strokeLineCap="round" />
+            android:strokeColor="#FFFFFF" android:strokeWidth="15" android:strokeLineCap="round" />
     </group>
 </vector>

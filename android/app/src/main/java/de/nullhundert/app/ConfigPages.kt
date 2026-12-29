@@ -31,28 +31,17 @@ enum class Tile(@param:StringRes val title: Int, @param:StringRes val page: Int)
     VALUES(R.string.values, R.string.live)
 }
 
-/** Abschnitt in den Einstellungen. onOpen bekommt "values", "tiles" oder "signal". */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+/** Zeilen für die Einstellungen: Seite, Name und was gerade gilt */
 @Composable
-fun ConfigSettings(state: UiState, onOpen: (String) -> Unit) {
-    Heading(stringResource(R.string.configuration))
+fun configRows(state: UiState): List<Triple<String, Int, String>> {
     val none = stringResource(R.string.none)
     val values = Force.entries.filter { it in state.forces }.map { it.title } + state.obdValues.map { it.title }
     val hidden = Tile.entries.filter { it in state.hidden }.map { stringResource(it.title) }
-    val rows = listOf(
+    return listOf(
         Triple("values", R.string.values, values.map { stringResource(it) }.joinToString().ifEmpty { none }),
         Triple("tiles", R.string.tiles, if (hidden.isEmpty()) stringResource(R.string.tiles_all) else stringResource(R.string.tiles_some, hidden.joinToString())),
         Triple("signal", R.string.signal_heading, stringResource(state.signal.title))
     )
-    Group {
-        rows.forEachIndexed { i, (key, name, detail) ->
-            SegmentedListItem(
-                onClick = { onOpen(key) }, shapes = ListItemDefaults.segmentedShapes(i, rows.size), colors = listColors(),
-                supportingContent = { Text(detail, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                trailingContent = { Icon(painterResource(R.drawable.chevron_next), null) }
-            ) { Text(stringResource(name)) }
-        }
-    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)

@@ -114,7 +114,8 @@ fun SearchPage(state: UiState, gps: Boolean, padding: PaddingValues, onAllow: ()
                 }
             }
             if (!all && !gps) LinkItem(stringResource(R.string.search_missing)) { all = true }
-            Soft(stringResource(R.string.search_hint), Modifier.padding(horizontal = 4.dp))
         }
     }
+    Soft(stringResource(if (gps) R.string.search_info_gps else R.string.search_info_obd), Modifier.padding(horizontal = 4.dp))
+    Soft(stringResource(if (gps) R.string.search_hint_gps else R.string.search_hint_obd), Modifier.padding(horizontal = 4.dp))
 }

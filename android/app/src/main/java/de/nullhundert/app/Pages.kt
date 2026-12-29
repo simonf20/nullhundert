@@ -370,6 +370,15 @@ fun LinkItem(text: String, onClick: () -> Unit) = SegmentedListItem(
     trailingContent = { Icon(painterResource(R.drawable.chevron_next), null) }
 ) { Text(text) }
 
+/** Zeile in den Einstellungen, die eine Seite öffnet, mit dem Stand darunter */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun OpenItem(text: String, detail: String, index: Int, count: Int, onClick: () -> Unit) = SegmentedListItem(
+    onClick = onClick, shapes = ListItemDefaults.segmentedShapes(index, count), colors = listColors(),
+    supportingContent = { Text(detail, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+    trailingContent = { Icon(painterResource(R.drawable.chevron_next), null) }
+) { Text(text) }
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SwitchItem(text: String, detail: String?, checked: Boolean, index: Int, count: Int, onChange: (Boolean) -> Unit) =
@@ -413,7 +422,7 @@ class SettingsActions(
     val rollout: (Boolean) -> Unit,
     val launch: (Launch) -> Unit,
     val design: (Design) -> Unit,
-    /** Öffnet "values", "tiles" oder "signal". */
+    /** Öffnet "goal", "start", "look", "values", "tiles", "signal", "guide" oder "news". */
     val configure: (String) -> Unit,
     val demo: () -> Unit,
     val version: String,
@@ -429,29 +438,71 @@ class SettingsActions(
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun SettingsPage(state: UiState, padding: PaddingValues, actions: SettingsActions) = Page(padding) {
+fun SettingsPage(state: UiState, padding: PaddingValues, actions: SettingsActions, part: String) = Page(padding) {
+    when (part) {
+        "goal" -> GoalSettings(state, actions)
+        "start" -> StartSettings(state, actions)
+        "look" -> LookSettings(state, actions)
+        else -> AllSettings(state, actions)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun AllSettings(state: UiState, actions: SettingsActions) {
     Heading(stringResource(R.string.garage))
     GarageList(state.cars, actions.editCar, actions.addCar)
 
     DeviceSettings(state, actions)
 
-    ConfigSettings(state, actions.configure)
-
-    Heading(stringResource(R.string.unit))
-    Choice(listOf(false, true), state.mph, actions.mph) { if (it) "mph" else "km/h" }
-    SwitchItem(stringResource(R.string.rollout), stringResource(R.string.rollout_detail), state.rollout, 0, 1, actions.rollout)
-
-    Heading(stringResource(R.string.launch))
-    Choice(Launch.entries, state.launch, actions.launch) {
-        stringResource(when (it) {
-            Launch.LOW -> R.string.launch_low
-            Launch.NORMAL -> R.string.launch_normal
-            Launch.HIGH -> R.string.launch_high
-        })
+    Heading(stringResource(R.string.set_measure))
+    Group {
+        OpenItem(stringResource(R.string.set_goal), "${state.main.label} ${Units.name}", 0, 3) { actions.configure("goal") }
+        val sense = stringResource(state.launch.title)
+        OpenItem(
+            stringResource(R.string.set_start),
+            if (state.idleMinutes == 0) stringResource(R.string.set_start_never, sense) else stringResource(R.string.set_start_detail, sense, state.idleMinutes), 1, 3
+        ) { actions.configure("start") }
+        SwitchItem(stringResource(R.string.voice), stringResource(R.string.voice_detail), state.voice, 2, 3, actions.voice)
     }
-    Soft(stringResource(R.string.launch_hint), Modifier.padding(horizontal = 4.dp))
 
-    Heading(stringResource(R.string.ranges))
+    Heading(stringResource(R.string.set_display))
+    Group {
+        val rows = configRows(state)
+        rows.forEachIndexed { i, (key, name, detail) -> OpenItem(stringResource(name), detail, i, rows.size + 1) { actions.configure(key) } }
+        OpenItem(
+            stringResource(R.string.set_look),
+            listOf(stringResource(state.design.title), languageName(state.language), Units.name).distinct().joinToString(), rows.size, rows.size + 1
+        ) { actions.configure("look") }
+    }
+
+    Heading(stringResource(R.string.in_car))
+    Group {
+        val count = if (state.carStart) 2 else 3
+        SwitchItem(stringResource(R.string.car_live), null, state.carLive, 0, count, actions.carLive)
+        SwitchItem(stringResource(R.string.stop_on_disconnect), null, state.stopOnDisconnect, 1, count, actions.stopOnDisconnect)
+        if (!state.carStart) {
+            SegmentedListItem(
+                onClick = actions.carStart, shapes = ListItemDefaults.segmentedShapes(2, count), colors = listColors(),
+                supportingContent = { Text(stringResource(R.string.car_start_off)) },
+                trailingContent = { Icon(painterResource(R.drawable.chevron_next), null) }
+            ) { Text(stringResource(R.string.car_start_button)) }
+        }
+    }
+    if (state.carStart) Soft(stringResource(R.string.car_start_on), Modifier.padding(horizontal = 4.dp))
+
+    Heading(stringResource(R.string.set_help))
+    if (state.phase == Phase.OFF) LinkItem(stringResource(R.string.demo_play), actions.demo)
+    LinkItem(stringResource(R.string.guide)) { actions.configure("guide") }
+    LinkItem("${stringResource(R.string.news)} (${actions.version})") { actions.configure("news") }
+    Soft(stringResource(R.string.safety), Modifier.padding(horizontal = 4.dp))
+    Soft(stringResource(R.string.weather_hint), Modifier.padding(horizontal = 4.dp))
+    Soft(stringResource(R.string.map_hint), Modifier.padding(horizontal = 4.dp))
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun GoalSettings(state: UiState, actions: SettingsActions) {
     Group {
         state.splits.forEachIndexed { i, split ->
             val isMain = split == state.main
@@ -477,45 +528,26 @@ fun SettingsPage(state: UiState, padding: PaddingValues, actions: SettingsAction
         ) { Text(stringResource(R.string.range_add)) }
     }
     Soft(stringResource(R.string.ranges_hint), Modifier.padding(horizontal = 4.dp))
+}
 
-    Heading(stringResource(R.string.in_car))
-    Group {
-        val count = if (state.carStart) 3 else 4
-        SwitchItem(stringResource(R.string.voice), null, state.voice, 0, count, actions.voice)
-        SwitchItem(stringResource(R.string.car_live), null, state.carLive, 1, count, actions.carLive)
-        SwitchItem(stringResource(R.string.stop_on_disconnect), null, state.stopOnDisconnect, 2, count, actions.stopOnDisconnect)
-        if (!state.carStart) {
-            SegmentedListItem(
-                onClick = actions.carStart, shapes = ListItemDefaults.segmentedShapes(3, count), colors = listColors(),
-                supportingContent = { Text(stringResource(R.string.car_start_off)) },
-                trailingContent = { Icon(painterResource(R.drawable.chevron_next), null) }
-            ) { Text(stringResource(R.string.car_start_button)) }
-        }
-    }
-    if (state.carStart) Soft(stringResource(R.string.car_start_on), Modifier.padding(horizontal = 4.dp))
+@Composable
+private fun StartSettings(state: UiState, actions: SettingsActions) {
+    Heading(stringResource(R.string.launch))
+    Choice(Launch.entries, state.launch, actions.launch) { stringResource(it.title) }
+    Soft(stringResource(R.string.launch_hint), Modifier.padding(horizontal = 4.dp))
+
+    SwitchItem(stringResource(R.string.rollout), stringResource(R.string.rollout_detail), state.rollout, 0, 1, actions.rollout)
 
     Heading(stringResource(R.string.idle_heading))
     Choice(IDLE_CHOICES, state.idleMinutes, actions.idleMinutes) {
         if (it == 0) stringResource(R.string.idle_never) else "$it"
     }
+}
 
-    Heading(stringResource(R.string.language))
-    Choice(Language.CHOICES, state.language, actions.language) {
-        when (it) {
-            "de" -> "Deutsch"
-            "en" -> "English"
-            else -> stringResource(R.string.language_auto)
-        }
-    }
-
+@Composable
+private fun LookSettings(state: UiState, actions: SettingsActions) {
     Heading(stringResource(R.string.look))
-    Choice(Design.entries, state.design, actions.design) {
-        stringResource(when (it) {
-            Design.AUTO -> R.string.language_auto
-            Design.LIGHT -> R.string.design_light
-            Design.DARK -> R.string.design_dark
-        })
-    }
+    Choice(Design.entries, state.design, actions.design) { stringResource(it.title) }
     Choice(listOf(false, true), state.swapped, actions.swapped) { stringResource(if (it) R.string.variant_2 else R.string.variant_1) }
     Soft(stringResource(R.string.variant_hint), Modifier.padding(horizontal = 4.dp))
     if (canUseWallpaperColors) {
@@ -523,12 +555,30 @@ fun SettingsPage(state: UiState, padding: PaddingValues, actions: SettingsAction
             stringResource(R.string.wallpaper), stringResource(R.string.wallpaper_detail), state.wallpaper, 0, 1, actions.wallpaper
         )
     }
-    if (state.phase == Phase.OFF) LinkItem(stringResource(R.string.demo_play), actions.demo)
-    LinkItem(stringResource(R.string.guide)) { actions.configure("guide") }
-    LinkItem("${stringResource(R.string.news)} (${actions.version})") { actions.configure("news") }
-    Soft(stringResource(R.string.safety), Modifier.padding(horizontal = 4.dp))
-    Soft(stringResource(R.string.weather_hint), Modifier.padding(horizontal = 4.dp))
-    Soft(stringResource(R.string.map_hint), Modifier.padding(horizontal = 4.dp))
+    Heading(stringResource(R.string.language))
+    Choice(Language.CHOICES, state.language, actions.language) { languageName(it) }
+
+    Heading(stringResource(R.string.unit))
+    Choice(listOf(false, true), state.mph, actions.mph) { if (it) "mph" else "km/h" }
+}
+
+private val Launch.title get() = when (this) {
+    Launch.LOW -> R.string.launch_low
+    Launch.NORMAL -> R.string.launch_normal
+    Launch.HIGH -> R.string.launch_high
+}
+
+private val Design.title get() = when (this) {
+    Design.AUTO -> R.string.language_auto
+    Design.LIGHT -> R.string.design_light
+    Design.DARK -> R.string.design_dark
+}
+
+@Composable
+private fun languageName(key: String) = when (key) {
+    "de" -> "Deutsch"
+    "en" -> "English"
+    else -> stringResource(R.string.language_auto)
 }
 
 data class Tab(val key: String, val title: Int, @param:DrawableRes val icon: Int)

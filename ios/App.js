@@ -35,7 +35,8 @@ import { hasEngine, partnerFor } from './motor';
 import { promptFor } from './motortext';
 import { Rahmen, choose } from './rahmen';
 import {
-  DriveDetails, EnginePage, MeasurePage, NewSplit, Page, PowerCard, RunDetails, RunsPage, SettingsPage, SpeedPage, driveTitle, mainCard, readSplit,
+  DriveDetails, EnginePage, GoalSettings, LookSettings, MeasurePage, NewSplit, Page, PowerCard, RunDetails, RunsPage, SettingsPage, SpeedPage, StartSettings, driveTitle, mainCard,
+  readSplit,
 } from './seiten';
 import { ANALYSIS, DEFAULT_VALUES, ObdLog, VALUES } from './obd';
 import { PREVIEW, SIGNALS } from './signal';
@@ -516,7 +517,7 @@ function Main() {
   useEffect(() => {
     if (!carplay) return;
     try {
-      if (off && ready) return carplay.show({ curve: [], fresh: false, goal: 0, active: true, label: main.label, title: t('Startklar'), detail: t('Starten über Widget oder Uhr'), short: t('Startklar') });
+      if (off && ready) return carplay.show({ curve: [], fresh: false, goal: 0, active: true, label: main.label, title: t('Startklar'), detail: t('Starten über das Widget'), short: t('Startklar') });
       if (off) return carplay.hide();
       const split = result ? headline(result, settings) : main;
       const { label } = split;
@@ -910,7 +911,7 @@ function Main() {
       onClose: () => setSetup(false),
       content: (
         <SettingsPage
-          cfg={settings} onChange={change} off={off} onNew={() => setDraft({ from: '', to: '', error: false })}
+          cfg={settings} onChange={change} off={off}
           onConfig={setConfig}
           onGuide={() => setGuide(true)}
           garage={{
@@ -1006,6 +1007,9 @@ function Main() {
       setPreview(Date.now());
     };
     const [title, content] = {
+      goal: ['Ziel und Abschnitte', <GoalSettings cfg={settings} onChange={change} onNew={() => setDraft({ from: '', to: '', error: false })} />],
+      start: ['Start und Ende', <StartSettings cfg={settings} onChange={change} />],
+      look: ['Design, Sprache und Einheit', <LookSettings cfg={settings} onChange={change} />],
       values: ['Messwerte', <ValuePicker cfg={settings} onChange={change} />],
       tiles: ['Kacheln', <TilePicker cfg={settings} onChange={change} />],
       signal: ['Anzeige beim Messen', <SignalPicker cfg={settings} onPick={pick} />],
