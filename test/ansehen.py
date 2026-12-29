@@ -116,7 +116,7 @@ try:
     pic('22'); th=threading.Thread(target=drive,kwargs=dict(telefon=False)); th.start(); t0=time.time(); tap('Messung starten',scroll=0)
     for at,q in ((14,'23'),(27,'24'),(30,'25'),(41,'26')): time.sleep(max(0,at-(time.time()-t0))); pic(q)
     th.join(); tap('Messung beenden',scroll=1); time.sleep(1); tap('Fahrten',last=True); time.sleep(1); pic('27')
-    n=[x for x in nodes() if x[2][1]>900 and x[0]=='0\u2013112 km/h' and x[2][3]<2150]
+    n=[x for x in nodes() if x[2][1]>900 and x[0]=='0\u00a0-\u00a0112 km/h' and x[2][3]<2150]
     if n: b=n[0][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(2); pic('28')
     for k in range(6):
         if [x for x in nodes() if x[0].startswith('Beschleunigung gemessen') and x[2][1]<1900]: break
@@ -128,7 +128,7 @@ try:
     S('input swipe 540 1700 540 1000 300'); time.sleep(1); pic('35c')
     tap('Fahrten',last=True); time.sleep(1); hoch(); pic('36'); tap('0\u2013',scroll=1) if False else None
     def erste():
-        n=[x for x in nodes() if x[2][1]>900 and re.match(r'^(0\u2013\d+ km/h|\u00bc Meile)$',x[0]) and x[2][3]<2150]
+        n=[x for x in nodes() if x[2][1]>900 and re.match(r'^(0\u00a0-\u00a0\d+ km/h|\u00bc Meile)$',x[0]) and x[2][3]<2150]
         if not n: print('KEINE FAHRT',[x[0] for x in nodes()][:40]); return
         b=n[0][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(2)
     erste(); pic('37'); tap('\u00bc Meile',scroll=0); time.sleep(1); S('input swipe 200 1900 200 1150 500'); time.sleep(1); pic('38'); S('input swipe 200 1900 200 1300 500'); time.sleep(1); pic('38a'); n=[x for x in nodes() if x[0]=='Zeit']; print('ZEIT',n)
@@ -143,7 +143,7 @@ try:
         y=n[0][2][1]+350
         for _ in range(2): S(f'input swipe 900 {y} 150 {y} 250'); time.sleep(1)
     pic('39'); tap('Zur\u00fcck',desc=True,scroll=0)
-    tap('Messen',last=True); time.sleep(1); hoch(); pic('40'); n=[x for x in nodes() if x[0]=='\u00bc Meile' and x[2][1]<300][0][2]; S(f'input tap {(n[0]+n[2])//2} {(n[1]+n[3])//2}'); time.sleep(1); pic('41'); tap('0\u2013100 km/h',scroll=0)
+    tap('Messen',last=True); time.sleep(1); hoch(); pic('40'); n=[x for x in nodes() if x[0]=='\u00bc Meile' and x[2][1]<300][0][2]; S(f'input tap {(n[0]+n[2])//2} {(n[1]+n[3])//2}'); time.sleep(1); pic('41'); tap('0\u00a0-\u00a0100 km/h',scroll=0)
     demo('Aus dem Stand',14,shots=[(8,'42')]); pic('43'); time.sleep(5); demo('Aus dem Stand mit RaceBox',18,shots=[(3,'50'),(8,'51')]); pic('52'); time.sleep(5)
     zahnrad(); tap('Design, Sprache',scroll=8); time.sleep(1); pic('60'); tap('Nur Symbol',scroll=1); tap('Grau',desc=True,scroll=0); time.sleep(1); pic('61'); tap('Dunkel',scroll=0); time.sleep(3); pic('62'); back(); back(); time.sleep(1); hoch(); pic('63'); tap('Fahrten',last=True); time.sleep(1); hoch(); pic('64'); tap('Live',last=True); time.sleep(2); pic('65')
     tap('Analyse',last=True); time.sleep(1); pic('44'); tap('Werkzeuge',scroll=0); tap('Korrigierte',scroll=2); time.sleep(1); pic('45')
