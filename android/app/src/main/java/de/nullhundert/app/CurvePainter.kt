@@ -8,7 +8,6 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Shader
-import android.graphics.Typeface
 import kotlin.math.max
 
 /** Farben einer Zeichnung: am Handy hell oder dunkel, im Auto immer dunkel mit Orange. */
@@ -59,6 +58,7 @@ class CurvePainter(private val unit: Float, private val colors: Palette) {
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = colors.soft
         textSize = 13 * unit
+        typeface = Faces.normal
     }
     private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = colors.ground }
     private val ring = Paint(line).apply { strokeWidth = 3.5f * unit }
@@ -122,12 +122,13 @@ class CurvePainter(private val unit: Float, private val colors: Palette) {
             val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = colors.soft
                 textSize = s * 0.1f
+                typeface = Faces.normal
             }
             canvas.drawText("${run.headline.label} ${Units.name}", s * 0.08f, s * 0.16f, label)
             val number = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = colors.ink
                 textSize = s * 0.32f
-                typeface = Typeface.create("sans-serif", Typeface.BOLD)
+                typeface = Faces.bold
             }
             val width = number.measureText(run.headlineValue)
             if (width > s * 0.72f) number.textSize *= s * 0.72f / width
@@ -147,7 +148,7 @@ class CurvePainter(private val unit: Float, private val colors: Palette) {
             fun paint(size: Float, color: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 this.color = color
                 textSize = size
-                typeface = Typeface.create("sans-serif", Typeface.BOLD)
+                typeface = Faces.bold
             }
             canvas.drawText(name, s * 0.08f, s * 0.24f, paint(s * 0.11f, colors.soft))
             val number = paint(s * 0.34f, colors.ink)

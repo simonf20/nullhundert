@@ -721,6 +721,7 @@ object Runs {
 
     fun init(context: Context) {
         if (::prefs.isInitialized) return
+        Faces.init(context)
         folder = File(context.filesDir, "raw")
         prefs = context.applicationContext.getSharedPreferences("runs", Context.MODE_PRIVATE)
         firstStart = prefs.all.isEmpty()

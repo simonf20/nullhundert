@@ -68,9 +68,9 @@ function Legend({ name, value, color }) {
   const { C, s } = useTheme();
   return (
     <View style={{ flex: 1, gap: 1 }}>
-      <Text style={{ color, fontSize: 14, fontWeight: '600' }}>{name}</Text>
+      <Text style={{ color, fontSize: 15, fontWeight: '600' }}>{name}</Text>
       <Text numberOfLines={1} adjustsFontSizeToFit style={[tabular, { color: C.ink, fontSize: 20, fontWeight: '600' }]}>{value[0]}</Text>
-      <Text style={[s.soft, { fontSize: 14 }]}>{value[1]}</Text>
+      <Text style={[s.soft, { fontSize: 15 }]}>{value[1]}</Text>
     </View>
   );
 }
@@ -90,7 +90,7 @@ function PowerCurve({ info, other, heat }) {
         <Legend name={t('Leistung')} color={COLORS.power[dark ? 1 : 0]} value={[`${number(peakPower[1])} PS`, at(peakPower[0], peakPower[0])]} />
       </View>
       <PowerPlot info={info} other={other} />
-      <Text style={[s.soft, { fontSize: 14 }]}>
+      <Text style={[s.soft, { fontSize: 15 }]}>
         {[t(info.measured ? 'So meldet es das Steuergerät.' : 'Geschätzt aus Beschleunigung und Gewicht.'), other && t('Gestrichelt die Vergleichsfahrt.'),
           heat && heat.per10 < -1 && t('Je 10 °C wärmerer Ansaugluft fehlen etwa {x} PS (aus {y} Fahrten).', { x: number(-heat.per10), y: heat.count })].filter(Boolean).join(' ')}
       </Text>
@@ -112,9 +112,9 @@ function Health({ checks }) {
       <View style={[styles.dot, { backgroundColor: C[DOTS[check.state]] }]} />
       <View style={{ flex: 1 }}>
         <Text style={s.text}>{checkTitle(check)}</Text>
-        <Text style={[s.soft, { fontSize: 14 }]}>{checkText(check)}</Text>
+        <Text style={[s.soft, { fontSize: 15 }]}>{checkText(check)}</Text>
       </View>
-      {check.state !== 'good' && <Text style={[s.soft, { fontSize: 14, fontWeight: '600' }]}>{t(WORDS[check.state])}</Text>}
+      {check.state !== 'good' && <Text style={[s.soft, { fontSize: 15, fontWeight: '600' }]}>{t(WORDS[check.state])}</Text>}
     </View>
   );
   return (
@@ -149,18 +149,18 @@ function Shifts({ info }) {
             <Text style={[s.strong, tabular, { width: 54 }]}>{shiftName(x)}</Text>
             <View style={{ flex: 1 }}>
               <Text style={[s.text, tabular]}>{number(x.rpm)} {rpmUnit()}</Text>
-              <Text style={[s.soft, tabular, { fontSize: 14 }]}>{shown(x.kmh)} {unitName()}{x.load !== null ? `, ${t('Last {x} %', { x: number(x.load) })}` : ''}</Text>
+              <Text style={[s.soft, tabular, { fontSize: 15 }]}>{shown(x.kmh)} {unitName()}{x.load !== null ? `, ${t('Last {x} %', { x: number(x.load) })}` : ''}</Text>
             </View>
             {x.best && (
               <View style={{ alignItems: 'flex-end' }}>
-                <Text style={[s.soft, { fontSize: 14 }, (early || late) && { color: C.ink, fontWeight: '600' }]}>{t(early ? 'später schalten' : late ? 'früher schalten' : 'passt')}</Text>
-                <Text style={[s.soft, tabular, { fontSize: 14 }]}>{x.best.late ? t('ab {x}', { x: x.best.rpm }) : t('ideal {x}', { x: x.best.rpm })}</Text>
+                <Text style={[s.soft, { fontSize: 15 }, (early || late) && { color: C.ink, fontWeight: '600' }]}>{t(early ? 'später schalten' : late ? 'früher schalten' : 'passt')}</Text>
+                <Text style={[s.soft, tabular, { fontSize: 15 }]}>{x.best.late ? t('ab {x}', { x: x.best.rpm }) : t('ideal {x}', { x: x.best.rpm })}</Text>
               </View>
             )}
           </View>
         );
       })}
-      <Text style={[s.soft, { fontSize: 14, paddingBottom: 14 }]}>{t('Ideal ist die Drehzahl, ab der der nächste Gang mehr Zug bringt.')}</Text>
+      <Text style={[s.soft, { fontSize: 15, paddingBottom: 14 }]}>{t('Ideal ist die Drehzahl, ab der der nächste Gang mehr Zug bringt.')}</Text>
     </View>
   );
 }
@@ -227,7 +227,7 @@ function Compare({ run, info, partner, other, runs, cfg, onChoose }) {
       <Pressable accessibilityRole="button" onPress={onChoose} style={[s.row, { minHeight: 64 }]}>
         <View style={{ flex: 1 }}>
           <Text style={s.strong}>{t('Vergleich')}</Text>
-          <Text numberOfLines={1} style={[s.soft, { fontSize: 14 }]}>{date(partner)}{changed ? `, ${stateName(partner)}` : ''}</Text>
+          <Text numberOfLines={1} style={[s.soft, { fontSize: 15 }]}>{date(partner)}{changed ? `, ${stateName(partner)}` : ''}</Text>
         </View>
         <Text style={s.link}>{t('Ändern')}</Text>
       </Pressable>
@@ -248,7 +248,7 @@ function Compare({ run, info, partner, other, runs, cfg, onChoose }) {
           </View>
         );
       })}
-      {changed && <Text style={[s.soft, { fontSize: 14, paddingVertical: 12 }]}>{t('Nach einer neuen Motorsoftware kann das gemeldete Drehmoment falsch sein. „Leistung aus der Fahrt“ ist davon unabhängig.')}</Text>}
+      {changed && <Text style={[s.soft, { fontSize: 15, paddingVertical: 12 }]}>{t('Nach einer neuen Motorsoftware kann das gemeldete Drehmoment falsch sein. „Leistung aus der Fahrt“ ist davon unabhängig.')}</Text>}
     </View>
   );
 }
@@ -281,7 +281,7 @@ export function EngineView({ run, partner, runs, cfg, codes, onOpen, onChoose, o
       <Pressable accessibilityRole="button" onPress={() => onOpen(run)} style={[s.card, { flexDirection: 'row', alignItems: 'center', gap: 8 }]}>
         <View style={{ flex: 1 }}>
           <Text style={s.strong}>{headline(run, cfg).label} {unitName()}</Text>
-          <Text style={[s.soft, { fontSize: 14 }]}>{date(run)}</Text>
+          <Text style={[s.soft, { fontSize: 15 }]}>{date(run)}</Text>
         </View>
         <Text style={s.number}>{headlineValue(run, cfg)} {headlineUnit(run, cfg)}</Text>
         <Icon name="next" color={C.soft} size={20} />
@@ -300,7 +300,7 @@ export function EngineView({ run, partner, runs, cfg, codes, onOpen, onChoose, o
 }
 
 const styles = StyleSheet.create({
-  hint: { paddingHorizontal: 4, fontSize: 14 },
+  hint: { paddingHorizontal: 4, fontSize: 13 },
   dot: { width: 10, height: 10, borderRadius: 5, marginTop: 6 },
   cell: { flex: 1, textAlign: 'right', fontSize: 15 },
 });

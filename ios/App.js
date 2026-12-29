@@ -35,7 +35,8 @@ import { hasEngine, partnerFor } from './motor';
 import { promptFor } from './motortext';
 import { Rahmen, choose } from './rahmen';
 import {
-  DriveDetails, EnginePage, MeasurePage, NewSplit, Page, PowerCard, RunDetails, RunsPage, SettingsPage, SpeedPage, driveTitle, mainCard, readSplit,
+  DriveDetails, EnginePage, GoalSettings, LookSettings, MeasurePage, NewSplit, Page, PowerCard, RunDetails, RunsPage, SettingsPage, SpeedPage, StartSettings, driveTitle, mainCard,
+  readSplit,
 } from './seiten';
 import { ANALYSIS, DEFAULT_VALUES, ObdLog, VALUES } from './obd';
 import { PREVIEW, SIGNALS } from './signal';
@@ -70,15 +71,16 @@ const PHASES = {
 };
 
 /** Während der Fahrt ist die App bereit, wenn das Ziel nicht im Stand beginnt. */
-function phaseTexts(phase, main, accuracy) {
-  const rolling = phase === 'WAIT_STOP' && main.from > 0;
+function phaseTexts(phase, main, accuracy, timing) {
+  const rolling = (phase === 'WAIT_STOP' || phase === 'READY') && main.from > 0;
+  const early = phase === 'RUNNING' && !timing && main.from > 0; // Losgefahren, die Zeit für das Ziel beginnt erst
   const [title, detail] = PHASES[phase];
   return {
     canGo: rolling || phase === 'READY' || phase === 'RUNNING',
     title: t(rolling ? 'Bereit' : title),
-    detail: accuracy > MAX_ACCURACY && phase !== 'OFF' ? t('GPS zu ungenau, so zählt die Fahrt nicht') : !rolling ? t(detail) : main.brakes
+    detail: accuracy > MAX_ACCURACY && phase !== 'OFF' ? t('GPS zu ungenau, so zählt die Fahrt nicht') : !rolling && !early ? t(detail) : main.brakes
       ? t('Schneller als {x} {u} fahren, dann bremsen', { x: shown(main.from) })
-      : t('Etwas unter {x} {u} beginnen, dann Gas geben', { x: shown(main.from) }),
+      : t(early ? 'Die Zeit beginnt bei {x} {u}' : 'Etwas unter {x} {u} beginnen, dann Gas geben', { x: shown(main.from) }),
   };
 }
 
@@ -437,7 +439,7 @@ function Main() {
   useEffect(() => radio?.use(needed ? devices : {}), [needed, devices.gps?.id, devices.obd?.id]);
 
   const { main, splits } = settings;
-  const texts = phaseTexts(timing ? 'RUNNING' : phase, main, accuracy);
+  const texts = phaseTexts(timing ? 'RUNNING' : phase, main, accuracy, timing);
   const running = phase === 'RUNNING' || timing;
   const off = phase === 'OFF';
 
@@ -515,7 +517,7 @@ function Main() {
   useEffect(() => {
     if (!carplay) return;
     try {
-      if (off && ready) return carplay.show({ curve: [], fresh: false, goal: 0, active: true, label: main.label, title: t('Startklar'), detail: t('Starten über Widget oder Uhr'), short: t('Startklar') });
+      if (off && ready) return carplay.show({ curve: [], fresh: false, goal: 0, active: true, label: main.label, title: t('Startklar'), detail: t('Starten über das Widget'), short: t('Startklar') });
       if (off) return carplay.hide();
       const split = result ? headline(result, settings) : main;
       const { label } = split;
@@ -523,7 +525,7 @@ function Main() {
       const reference = bestRun(main, counted(runsOf(runs, settings)), settings);
       const curve = thin(result?.curve ?? (running ? course.current : reference?.curve ?? []));
       // Bei Zielen aus der Fahrt sieht man sonst nicht, worauf die App wartet
-      const state = running ? t('{x} läuft', { x: main.label }) : texts.canGo ? t('Bereit für {x}', { x: main.label }) : texts.title;
+      const state = running && (timing || !main.from) ? t('{x} läuft', { x: main.label }) : texts.canGo && !running ? t('Bereit für {x}', { x: main.label }) : texts.title;
       const last = runs.find((r) => r.time >= startedAt.current);
       const look = { curve, fresh: !!result || running, goal: split.brakes ? split.from : split.to, active: texts.canGo };
       if (result) {
@@ -544,7 +546,7 @@ function Main() {
           detail: [
             (texts.canGo || snapshot.kmh <= 3) && state,
             accuracy > MAX_ACCURACY ? texts.detail
-              : last && !running && (texts.canGo || snapshot.kmh <= 3) ? t('Zuletzt {x}', { x: `${headlineValue(last, settings)} ${headlineUnit(last, settings)}` })
+              : running && !timing && main.from > 0 ? texts.detail : last && !running && (texts.canGo || snapshot.kmh <= 3) ? t('Zuletzt {x}', { x: `${headlineValue(last, settings)} ${headlineUnit(last, settings)}` })
                 : gLine(snapshot) || texts.detail,
           ].filter(Boolean).join(' · '),
           short: `${shown(snapshot.kmh)}`,
@@ -561,7 +563,7 @@ function Main() {
     } catch (e) {
       console.warn('CarPlay-Anzeige nicht verfügbar', e); // etwa in den Einstellungen abgeschaltet
     }
-  }, [phase, speed, result, snapshot, settings, runs, accuracy, ready]);
+  }, [phase, timing, speed, result, snapshot, settings, runs, accuracy, ready]);
 
   function stop() {
     release.current?.();
@@ -817,6 +819,7 @@ function Main() {
   const rangeMenu = {
     title: t('Fahrten anzeigen'),
     label: range?.label ?? t('Min–Max'),
+    icon: range ? 'line.3.horizontal.decrease.circle.fill' : 'line.3.horizontal.decrease',
     hint: t('Bereich {x}, ändern', { x: range?.label ?? t('Min–Max') }),
     items: [null, ...splits].map((x) => ({
       title: x ? `${x.label} ${unitName()}` : t('Min–Max'), selected: x?.key === range?.key, onPress: () => change({ range: x }),
@@ -833,7 +836,7 @@ function Main() {
   };
   const partner = engineRun && (comparable.find((r) => r.time === engine.partner) ?? partnerFor(engineRun, comparable, rating));
   const engineMenu = engineRuns.length > 1 ? {
-    title: t('Fahrt auswerten'), label: clock(engineRun), hint: t('Fahrt {x}, ändern', { x: date(engineRun) }),
+    title: t('Fahrt auswerten'), icon: 'clock.arrow.circlepath', label: clock(engineRun), hint: t('Fahrt {x}, ändern', { x: date(engineRun) }),
     items: engineRuns.slice(0, 20).map((r) => ({ title: `${date(r)}: ${about(r)}`, selected: r.time === engineRun.time, onPress: () => setEngine({ run: r.time, partner: null }) })),
   } : undefined;
   const playDemo = () => choose(t('Welche Demo?'), DEMOS.map(([kind, name]) => ({
@@ -852,6 +855,7 @@ function Main() {
       profile,
       menu: {
         title: t('Ziel beim Messen'),
+        icon: 'flag.checkered',
         label: main.label,
         hint: t('Ziel {x}, ändern', { x: main.label }),
         items: splits.map((x) => ({ title: `${x.label} ${unitName()}`, selected: x.key === main.key, onPress: () => change({ main: x }) })),
@@ -909,7 +913,7 @@ function Main() {
       onClose: () => setSetup(false),
       content: (
         <SettingsPage
-          cfg={settings} onChange={change} off={off} onNew={() => setDraft({ from: '', to: '', error: false })}
+          cfg={settings} onChange={change} off={off}
           onConfig={setConfig}
           onGuide={() => setGuide(true)}
           garage={{
@@ -1005,6 +1009,9 @@ function Main() {
       setPreview(Date.now());
     };
     const [title, content] = {
+      goal: ['Ziel und Abschnitte', <GoalSettings cfg={settings} onChange={change} onNew={() => setDraft({ from: '', to: '', error: false })} />],
+      start: ['Start und Ende', <StartSettings cfg={settings} onChange={change} />],
+      look: ['Design, Sprache und Einheit', <LookSettings cfg={settings} onChange={change} />],
       values: ['Messwerte', <ValuePicker cfg={settings} onChange={change} />],
       tiles: ['Kacheln', <TilePicker cfg={settings} onChange={change} />],
       signal: ['Anzeige beim Messen', <SignalPicker cfg={settings} onPick={pick} />],

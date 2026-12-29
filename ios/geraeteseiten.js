@@ -20,7 +20,7 @@ export function stateText(slot, status) {
   }
 }
 
-const SLOTS = [['gps', 'Externes GPS', 'RaceBox oder dragy verbinden'], ['obd', 'OBD-Adapter', 'Adapter verbinden']];
+const SLOTS = [['gps', 'Externes GPS', 'RaceBox oder dragy verbinden, für bis zu 25 Hz'], ['obd', 'OBD-Adapter', 'Adapter verbinden']];
 
 /** Je eine Zeile für externes GPS und OBD-Adapter: verbundenes Gerät oder Einladung zum Verbinden. */
 export function DeviceSettings({ cfg, status, onAdd, onRemove, onChange }) {
@@ -40,7 +40,7 @@ export function DeviceSettings({ cfg, status, onAdd, onRemove, onChange }) {
                 <Pressable {...actions} accessibilityRole="button" onPress={press(() => (device ? ask(slot) : onAdd(slot)))} style={[s.row, { minHeight: 64 }, i > 0 && s.divider]}>
                   <View style={{ flex: 1 }}>
                     <Text style={s.text}>{device ? `${t(title)}: ${device.name}` : t(title)}</Text>
-                    <Text style={[s.soft, { fontSize: 14 }, !device && { color: C.blue }]}>{device ? stateText(slot, status[slot]) : t(invite)}</Text>
+                    <Text style={[s.soft, { fontSize: 15 }, !device && { color: C.blue }]}>{device ? stateText(slot, status[slot]) : t(invite)}</Text>
                   </View>
                   {device ? status[slot]?.state === 'on' && <Icon name="check" color={C.good} size={22} /> : <Icon name="next" color={C.soft} size={20} />}
                 </Pressable>
@@ -52,7 +52,7 @@ export function DeviceSettings({ cfg, status, onAdd, onRemove, onChange }) {
       </View>
       <Text style={[s.soft, styles.hint]}>{t('Ersetzt die Geschwindigkeit vom Handy-GPS, solange der Adapter verbunden ist. Sie kommt öfter und auch im Tunnel, das GPS gleicht sie ab. Externes GPS geht immer vor.')}</Text>
       <Text style={[s.soft, styles.hint]}>
-        {t('Externes GPS macht die Zeiten genauer. Ein OBD-Adapter mit Bluetooth LE liest Werte wie Drehmoment und Ladedruck aus dem Auto. Beide gehen gleichzeitig.')}
+        {t('Externes GPS macht die Zeiten genauer. Ein OBD-Adapter liest Werte wie Drehmoment und Ladedruck aus dem Auto. Beide funktionieren gleichzeitig.')}
       </Text>
     </>
   );
@@ -86,7 +86,7 @@ export function DeviceSearch({ radio, slot, onPick, cfg }) {
                 <Pressable key={d.id} accessibilityRole="button" onPress={() => onPick({ ...d, slot })} style={[s.row, { minHeight: 60 }, i > 0 && s.divider]}>
                   <View style={{ flex: 1 }}>
                     <Text style={s.strong}>{d.name}</Text>
-                    {!all && slot === 'gps' && <Text style={[s.soft, { fontSize: 14 }]}>{GPS_KINDS[d.kind].label}</Text>}
+                    {!all && slot === 'gps' && <Text style={[s.soft, { fontSize: 15 }]}>{GPS_KINDS[d.kind].label}</Text>}
                   </View>
                   <Text style={s.link}>{t('Verbinden')}</Text>
                 </Pressable>
@@ -94,16 +94,16 @@ export function DeviceSearch({ radio, slot, onPick, cfg }) {
             </View>
           )}
           {!all && slot === 'obd' && <View style={s.list}><LinkRow first label={t('Mein OBD-Adapter fehlt')} onPress={() => setAll(true)} /></View>}
-          <Text style={[s.soft, styles.hint]}>
-            {t('Koppeln in den iPhone-Einstellungen ist nicht nötig. Andere Apps wie Car Scanner vorher schließen, das Gerät verbindet sich immer nur mit einer.')}
-          </Text>
         </>
       )}
+      <Text style={[s.soft, styles.info]}>{t(slot === 'gps' ? 'Passende Geräte sind zum Beispiel dragy DRG70-C, dragy Pro und RaceBox Mini (S). Sie liefern die GPS-Daten mit bis zu 25 Hz. Die Beschleunigung misst weiterhin das Handy.' : 'Nötig ist ein OBD2-Adapter mit ELM327 und Bluetooth LE ab 4.0, zum Beispiel der Veepeak OBDCheck BLE+.')}</Text>
+      <Text style={[s.soft, styles.info]}>{t(slot === 'gps' ? 'Koppeln in den iPhone-Einstellungen ist nicht nötig. Schließe vorher die RaceBox- oder dragy-App, das Gerät verbindet sich immer nur mit einer App.' : 'Koppeln in den iPhone-Einstellungen ist nicht nötig. Schließe vorher andere OBD-Apps wie Car Scanner, der Adapter verbindet sich immer nur mit einer App.')}</Text>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   page: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 20, gap: 12 },
-  hint: { paddingHorizontal: 4, fontSize: 14 },
+  hint: { paddingHorizontal: 4, fontSize: 13 },
+  info: { paddingHorizontal: 4 },
 });

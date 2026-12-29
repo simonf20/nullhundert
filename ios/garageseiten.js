@@ -219,7 +219,7 @@ export function CarForm({ form, onChange }) {
   const setMod = (key) => (value) => onChange({ ...form, mod: { ...form.mod, [key]: value }, error: null });
   return (
     <ScrollView contentInsetAdjustmentBehavior="automatic" automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.page, { gap: 12 }]}>
-      {form.error && <Text accessibilityLiveRegion="assertive" style={[styles.hint, { color: C.bad, fontSize: 16 }]}>{form.error}</Text>}
+      {form.error && <Text accessibilityLiveRegion="assertive" style={[styles.hint, { color: C.bad, fontSize: 17 }]}>{form.error}</Text>}
       <Look form={form} onChange={onChange} />
       <View style={s.list}>
         <Field first label={t('Marke')} value={form.make} onChange={set('make')} />
@@ -314,7 +314,7 @@ export function LoadForm({ form, onChange }) {
   const set = (key) => (value) => onChange({ ...form, [key]: value, error: null });
   return (
     <ScrollView contentInsetAdjustmentBehavior="automatic" automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.page, { gap: 12 }]}>
-      {form.error && <Text accessibilityLiveRegion="assertive" style={[styles.hint, { color: C.bad, fontSize: 16 }]}>{form.error}</Text>}
+      {form.error && <Text accessibilityLiveRegion="assertive" style={[styles.hint, { color: C.bad, fontSize: 17 }]}>{form.error}</Text>}
       <Text accessibilityRole="header" style={[s.heading, { marginTop: 0 }]}>{t('Personen im Auto')}</Text>
       <Chips value={form.people} onChange={set('people')} choices={[1, 2, 3, 4, 5].map((n) => [n, `${n}`, t('{x} Personen', { x: n })])} />
       <Text accessibilityRole="header" style={s.heading}>{t('Tankfüllung')}</Text>
@@ -331,8 +331,8 @@ export function LoadForm({ form, onChange }) {
 
 const styles = StyleSheet.create({
   page: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 30 },
-  hint: { paddingHorizontal: 4, fontSize: 14 },
-  small: { fontSize: 14, marginTop: 1 },
+  hint: { paddingHorizontal: 4, fontSize: 13 },
+  small: { fontSize: 15, marginTop: 1 },
   back: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 4 },
   retry: { minHeight: 44, justifyContent: 'center' },
   search: { minHeight: 46, borderRadius: 23, paddingHorizontal: 18, fontSize: 17 },

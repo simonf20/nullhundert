@@ -25,7 +25,7 @@ import { driveChannels, loadPoints } from './fahrt';
 import { LockProvider } from './griff';
 import { TrackMap } from './karte';
 import { estimate } from './leistung';
-import { ConfigSettings } from './konfiguration';
+import { configRows } from './konfiguration';
 import { CURVE_STEP, makeSplit } from './messung';
 import { choose } from './rahmen';
 import { LANGUAGES, decimal, t as text } from './sprache';
@@ -56,7 +56,7 @@ function Comparison({ run, runs, cfg }) {
   const { C, s } = useTheme();
   const result = comparison(run, runs, cfg);
   if (!result) return null;
-  return <Text style={[s.soft, { fontSize: 14 }, isBest(run, runs, cfg) && { color: C.good, fontWeight: '600' }]}>{result}</Text>;
+  return <Text style={[s.soft, { fontSize: 15 }, isBest(run, runs, cfg) && { color: C.good, fontWeight: '600' }]}>{result}</Text>;
 }
 
 /** Wetter beim Lauf, etwa „5 °C, Wind 18 km/h“. */
@@ -114,7 +114,7 @@ function Quality({ run, cfg }) {
     <View style={[s.row, color ? null : s.divider, note && { minHeight: 60, paddingVertical: 8 }]}>
       <View style={{ flex: 1 }}>
         <Text style={s.text}>{label}</Text>
-        {note && <Text style={[s.soft, { fontSize: 14 }]}>{note}</Text>}
+        {note && <Text style={[s.soft, { fontSize: 15 }]}>{note}</Text>}
       </View>
       <Text style={[s.text, tabular, color && { color, fontWeight: '600' }]}>{value}</Text>
     </View>
@@ -162,7 +162,7 @@ function Big({ value, unit }) {
   return (
     <View style={styles.bigRow}>
       <Text style={[styles.big, { color: C.ink }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>{value}</Text>
-      <Text style={{ color: C.soft, fontSize: 24, fontWeight: '600' }}>{unit}</Text>
+      <Text style={{ color: C.soft, fontSize: 22, fontWeight: '600' }}>{unit}</Text>
     </View>
   );
 }
@@ -344,7 +344,7 @@ function DriveRow({ drive, first, cfg, avatar, onPress, onDelete }) {
               <Icon name="route" color={C.blue} size={18} />
               <Text style={s.strong}>{text('Aufzeichnung')}</Text>
             </View>
-            <Text numberOfLines={1} style={[s.soft, { fontSize: 14 }]}>{span(drive)}{drive.demo ? `, ${text('Demo')}` : ''}</Text>
+            <Text numberOfLines={1} style={[s.soft, { fontSize: 15 }]}>{span(drive)}{drive.demo ? `, ${text('Demo')}` : ''}</Text>
           </View>
           <Text style={s.number}>{distanceText(drive.meters)}</Text>
         </Pressable>
@@ -465,10 +465,10 @@ export function RunsPage({ runs: all, drives: allDrives, cfg: settings, onOpen, 
                     )}
                     <View style={{ flex: 1 }}>
                       <Text style={s.strong}>{range ? range.label : `${reach(r)} ${unitName()}`}</Text>
-                      <Text numberOfLines={1} style={[s.soft, { fontSize: 14 }]}>{text('{x} Uhr', { x: clock(r) })}{r.demo ? `, ${text('Demo')}` : ''}</Text>
+                      <Text numberOfLines={1} style={[s.soft, { fontSize: 15 }]}>{text('{x} Uhr', { x: clock(r) })}{r.demo ? `, ${text('Demo')}` : ''}</Text>
                     </View>
-                    {(range ? isBest(r, all, cfg) : isBestAnywhere(r, all, cfg)) && <Text style={{ color: C.good, fontSize: 14, fontWeight: '600' }}>{text('Bestwert')}</Text>}
-                    {problem(r) && <Text style={[s.soft, { fontSize: 14 }]}>{text('Ungültig')}</Text>}
+                    {(range ? isBest(r, all, cfg) : isBestAnywhere(r, all, cfg)) && <Text style={{ color: C.good, fontSize: 15, fontWeight: '600' }}>{text('Bestwert')}</Text>}
+                    {problem(r) && <Text style={[s.soft, { fontSize: 15 }]}>{text('Ungültig')}</Text>}
                     {range
                       ? <Text style={[s.number, { minWidth: 74, textAlign: 'right' }]}>{headlineValue(r, cfg)} {headlineUnit(r, cfg)}</Text>
                       : <Icon name="next" color={C.soft} size={20} />}
@@ -494,7 +494,7 @@ function Steps({ run }) {
   const far = miles(run);
   const row = ([label, value], i) => (
     <View key={label} style={[styles.step, i > 0 && s.divider]}>
-      <Text numberOfLines={1} style={[s.soft, { fontSize: 14 }]}>{label}</Text>
+      <Text numberOfLines={1} style={[s.soft, { fontSize: 15 }]}>{label}</Text>
       <Text style={[s.text, tabular]}>{value}</Text>
     </View>
   );
@@ -546,6 +546,7 @@ export function RunDetails({ run, runs, cfg: settings, onDelete, onCar, onLoad, 
           <Text style={[styles.runTime, { color: C.ink }]}>{headlineValue(run, cfg)}<Text style={{ fontSize: 17, color: C.soft }}> {headlineUnit(run, cfg)}</Text></Text>
         </View>
         <Weather run={run} />
+        <View style={[s.divider, { marginTop: 16 }]} />
         <RunCharts key={`${run.time} ${shownKey}`} run={run} runs={runs} cfg={cfg} />
       </View>
       <Quality run={run} cfg={cfg} />
@@ -615,7 +616,8 @@ export function NewSplit({ draft, onChange }) {
 
 const SENSE = [['low', 'Niedrig'], ['normal', 'Normal'], ['high', 'Hoch']];
 
-export function SettingsPage({ cfg, onChange, off, onDemo, onNew, onConfig, onGuide, garage, devices }) {
+/** Blatt „Ziel und Abschnitte“ */
+export function GoalSettings({ cfg, onChange, onNew }) {
   const { C, s } = useTheme();
   const { splits, main } = cfg;
 
@@ -630,26 +632,6 @@ export function SettingsPage({ cfg, onChange, off, onDemo, onNew, onConfig, onGu
 
   return (
     <Page>
-      <Text accessibilityRole="header" style={[s.heading, { marginTop: 0 }]}>{text('Garage')}</Text>
-      <Garage cfg={cfg} {...garage} />
-
-      <DeviceSettings cfg={cfg} onChange={onChange} {...devices} />
-
-      <ConfigSettings cfg={cfg} onOpen={onConfig} />
-
-      <Text accessibilityRole="header" style={s.heading}>{text('Einheit')}</Text>
-      <Chips choices={UNITS} value={cfg.unit} onChange={(unit) => onChange({ unit })} />
-
-      <View style={[s.list, { marginTop: 10 }]}>
-        <SwitchRow first label={text('1-ft-Rollout')} value={cfg.rollout} onChange={(rollout) => onChange({ rollout })} />
-      </View>
-      <Text style={[s.soft, styles.hint]}>{text('Zeiten ab 0 zählen erst nach den ersten 30 cm.')}</Text>
-
-      <Text accessibilityRole="header" style={s.heading}>{text('Empfindlichkeit beim Anfahren')}</Text>
-      <Chips choices={SENSE.map(([key, name]) => [key, text(name)])} value={cfg.launch} onChange={(launch) => onChange({ launch })} />
-      <Text style={[s.soft, styles.hint]}>{text('Niedrig startet die Messung erst bei kräftigem Gas. Die Zeit zählt trotzdem ab dem ersten Anrollen.')}</Text>
-
-      <Text accessibilityRole="header" style={s.heading}>{text('Abschnitte')}</Text>
       <View style={s.list}>
         {splits.map((x, i) => {
           const isMain = x.key === main.key;
@@ -669,21 +651,38 @@ export function SettingsPage({ cfg, onChange, off, onDemo, onNew, onConfig, onGu
         <LinkRow label={text('Eigenen Abschnitt anlegen')} onPress={onNew} />
       </View>
       <Text style={[s.soft, styles.hint]}>{text('Alle Abschnitte werden immer gemessen. Der angetippte steht beim Messen groß da, nach links wischen löscht.')}</Text>
+    </Page>
+  );
+}
 
-      <Text accessibilityRole="header" style={s.heading}>{text('Im Auto')}</Text>
+/** Blatt „Start und Ende“ */
+export function StartSettings({ cfg, onChange }) {
+  const { s } = useTheme();
+  return (
+    <Page>
+      <Text accessibilityRole="header" style={[s.heading, { marginTop: 0 }]}>{text('Empfindlichkeit beim Anfahren')}</Text>
+      <Chips choices={SENSE.map(([key, name]) => [key, text(name)])} value={cfg.launch} onChange={(launch) => onChange({ launch })} />
+      <Text style={[s.soft, styles.hint]}>{text('Niedrig startet die Messung erst bei kräftigem Gas. Die Zeit zählt trotzdem ab dem ersten Anrollen.')}</Text>
+
       <View style={s.list}>
-        <SwitchRow first label={text('Zeiten ansagen')} value={cfg.voice} onChange={(voice) => onChange({ voice })} />
-        <SwitchRow label={text('Geschwindigkeit und G-Kräfte in CarPlay')} value={cfg.carLive} onChange={(carLive) => onChange({ carLive })} />
-        <SwitchRow label={text('Startklar bleiben')} value={cfg.standby} onChange={(standby) => onChange({ standby })} />
+        <SwitchRow first label={text('1-ft-Rollout')} value={cfg.rollout} onChange={(rollout) => onChange({ rollout })} />
       </View>
-      <Text style={[s.soft, styles.hint]}>{text('Mit CarPlay oder offener Uhr-App lässt sich die Messung nach dem Verlassen noch 30 Minuten über Widget und Uhr starten.')}</Text>
+      <Text style={[s.soft, styles.hint]}>{text('Zeiten ab 0 zählen erst nach den ersten 30 cm.')}</Text>
 
       <Text accessibilityRole="header" style={s.heading}>{text('Im Stand beenden nach Minuten')}</Text>
       <Chips
         value={cfg.idleMinutes} onChange={(idleMinutes) => onChange({ idleMinutes })}
         choices={IDLE_CHOICES.map((m) => (m ? [m, `${m}`, text('{x} Minuten', { x: m })] : [m, text('Nie')]))} />
+    </Page>
+  );
+}
 
-      <Text accessibilityRole="header" style={s.heading}>{text('Design')}</Text>
+/** Blatt „Design, Sprache und Einheit“ */
+export function LookSettings({ cfg, onChange }) {
+  const { s } = useTheme();
+  return (
+    <Page>
+      <Text accessibilityRole="header" style={[s.heading, { marginTop: 0 }]}>{text('Design')}</Text>
       <Chips value={cfg.design} onChange={(design) => onChange({ design })} choices={DESIGNS.map(([key, name]) => [key, text(name)])} />
       <Chips value={cfg.swapped} onChange={(swapped) => onChange({ swapped })} choices={[[false, text('Variante 1')], [true, text('Variante 2')]]} />
       <Text style={[s.soft, styles.hint]}>{text('Zum Ausprobieren: Variante 2 tauscht die Farben von Hintergrund und Kacheln, in Hell und Dunkel.')}</Text>
@@ -693,7 +692,65 @@ export function SettingsPage({ cfg, onChange, off, onDemo, onNew, onConfig, onGu
         value={cfg.language} onChange={(language) => onChange({ language })}
         choices={LANGUAGES.map(([key, name]) => [key, key === 'auto' ? text(name) : name])} />
 
-      <View style={[s.list, { marginTop: 10 }]}>
+      <Text accessibilityRole="header" style={s.heading}>{text('Einheit')}</Text>
+      <Chips choices={UNITS} value={cfg.unit} onChange={(unit) => onChange({ unit })} />
+    </Page>
+  );
+}
+
+/** Zeile, die ein Blatt öffnet, mit dem Stand darunter */
+export function OpenRow({ label, detail, onPress, first }) {
+  const { C, s } = useTheme();
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={[s.row, { minHeight: 60 }, !first && s.divider]}>
+      <View style={{ flex: 1 }}>
+        <Text style={s.text}>{label}</Text>
+        <Text numberOfLines={1} style={[s.soft, { fontSize: 15 }]}>{detail}</Text>
+      </View>
+      <Icon name="next" color={C.soft} size={20} />
+    </Pressable>
+  );
+}
+
+/** Einstellungen. onConfig öffnet ein Blatt: 'goal', 'start', 'look', 'values', 'tiles', 'signal' oder 'news'. */
+export function SettingsPage({ cfg, onChange, off, onDemo, onConfig, onGuide, garage, devices }) {
+  const { s } = useTheme();
+  const nameOf = (list, key) => text(list.find(([k]) => k === key)[1]);
+  const sense = nameOf(SENSE, cfg.launch);
+  const start = cfg.idleMinutes ? text('{x}, Ende nach {y} min im Stand', { x: sense, y: cfg.idleMinutes }) : text('{x}, endet nicht von selbst', { x: sense });
+  return (
+    <Page>
+      <Text accessibilityRole="header" style={[s.heading, { marginTop: 0 }]}>{text('Garage')}</Text>
+      <Garage cfg={cfg} {...garage} />
+
+      <DeviceSettings cfg={cfg} onChange={onChange} {...devices} />
+
+      <Text accessibilityRole="header" style={s.heading}>{text('Messung')}</Text>
+      <View style={s.list}>
+        <OpenRow first label={text('Ziel und Abschnitte')} detail={`${cfg.main.label} ${unitName()}`} onPress={() => onConfig('goal')} />
+        <OpenRow label={text('Start und Ende')} detail={start} onPress={() => onConfig('start')} />
+        <SwitchRow label={text('Zeiten ansagen')} value={cfg.voice} onChange={(voice) => onChange({ voice })} />
+      </View>
+      <Text style={[s.soft, styles.hint]}>{text('Sprachausgabe nach jeder Fahrt, über das Handy oder das Auto.')}</Text>
+
+      <Text accessibilityRole="header" style={s.heading}>{text('Anzeige')}</Text>
+      <View style={s.list}>
+        {configRows(cfg).map(([key, name, detail], i) => <OpenRow key={key} first={!i} label={text(name)} detail={detail} onPress={() => onConfig(key)} />)}
+        <OpenRow
+          label={text('Design, Sprache und Einheit')} onPress={() => onConfig('look')}
+          detail={[...new Set([nameOf(DESIGNS, cfg.design), nameOf(LANGUAGES, cfg.language), unitName()])].join(', ')} />
+      </View>
+
+      <Text accessibilityRole="header" style={s.heading}>CarPlay</Text>
+      <View style={s.list}>
+        <SwitchRow first label={text('Geschwindigkeit und G-Kräfte in CarPlay')} value={cfg.carLive} onChange={(carLive) => onChange({ carLive })} />
+        <SwitchRow label={text('Widget 30 Minuten bereithalten')} value={cfg.standby} onChange={(standby) => onChange({ standby })} />
+      </View>
+      <Text style={[s.soft, styles.hint]}>{text('Mit dem Widget „Messung“ startest und beendest du in CarPlay die Messung und wechselst das Ziel. Die Live-Aktivität auf dem CarPlay-Startbildschirm zeigt dir dann, was zu tun ist, und danach deine Zeit.')}</Text>
+      <Text style={[s.soft, styles.hint]}>{text('Ohne das Bereithalten reagiert das Widget nur kurz nach dem Verlassen der App. Solange CarPlay verbunden ist, läuft dafür eine sparsame Ortung.')}</Text>
+
+      <Text accessibilityRole="header" style={s.heading}>{text('Hilfe')}</Text>
+      <View style={s.list}>
         {off && <LinkRow first label={text('Demo im Stand abspielen')} onPress={onDemo} />}
         <LinkRow first={!off} label={text('Kurzanleitung')} onPress={onGuide} />
         <Pressable accessibilityRole="button" onPress={() => onConfig('news')} style={[s.row, s.divider, { minHeight: 56 }]}>
@@ -711,10 +768,10 @@ const styles = StyleSheet.create({
   page: { paddingHorizontal: 16, paddingTop: 8, gap: 12 },
   bigRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   big: { fontSize: 88, fontWeight: '700', letterSpacing: -3.5, flexShrink: 1, ...tabular },
-  runTime: { fontSize: 32, marginTop: -3, fontWeight: '700', letterSpacing: -0.8, ...tabular },
+  runTime: { fontSize: 34, marginTop: -3, fontWeight: '700', letterSpacing: -0.8, ...tabular },
   power: { fontSize: 40, fontWeight: '700', letterSpacing: -1, ...tabular },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  hint: { paddingHorizontal: 4, fontSize: 14 },
+  hint: { paddingHorizontal: 4, fontSize: 13 },
   step: { minHeight: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   map: { borderRadius: 26, borderCurve: 'continuous', overflow: 'hidden' },
   reset: { minHeight: 44, justifyContent: 'center', alignSelf: 'center' },

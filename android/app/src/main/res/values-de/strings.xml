@@ -7,6 +7,7 @@
     <string name="phase_wait_stop">Anhalten</string>
     <string name="phase_wait_stop_detail">Zeiten ab 0 beginnen im Stillstand</string>
     <string name="phase_rolling_detail">Etwas unter %1$d %2$s beginnen, dann Gas geben</string>
+    <string name="phase_early_detail">Die Zeit beginnt bei %1$d %2$s</string>
     <string name="phase_braking_detail">Schneller als %1$d %2$s fahren, dann bremsen</string>
     <string name="phase_settling">Kurz stehen bleiben</string>
     <string name="phase_settling_detail">Der Sensor stellt sich ein, Handy nicht bewegen</string>
@@ -51,7 +52,7 @@
     <string name="car_ready_again">Bereit für die nächste Fahrt</string>
     <string name="channel_measure">Messung</string>
 
-    <string name="car_start_on">Du kannst die Messung direkt im Auto starten.</string>
+    <string name="car_start_on">Mit Play und Pause startest und beendest du die Messung im Auto, mit Vor und Zurück wechselst du das Ziel. Die Anzeige sagt dir dann, was zu tun ist, und zeigt danach deine Zeit.</string>
     <string name="car_start_off">Bisher startest du die Messung vor jeder Fahrt am Handy.</string>
     <string name="car_start_button">Start im Auto erlauben</string>
     <string name="car_start_title">Start im Auto erlauben</string>
@@ -75,7 +76,7 @@
     <string name="car_live_detail">Längs %1$s g, quer %2$s g</string>
 
     <string name="settings">Einstellungen</string>
-    <string name="in_car">Im Auto</string>
+    <string name="in_car">Android Auto</string>
     <string name="idle_heading">Im Stand beenden nach Minuten</string>
     <string name="last_run">Letzte Fahrt, %1$s</string>
     <string name="best">Bestwert</string>
@@ -271,7 +272,20 @@
     <string name="reset_max">Maxima zurücksetzen</string>
     <string name="none">Keine</string>
     <string name="devices">Geräte</string>
-    <string name="devices_hint">Externes GPS macht die Zeiten genauer. Ein OBD-Adapter mit Bluetooth LE liest Werte wie Drehmoment und Ladedruck aus dem Auto. Beide gehen gleichzeitig.</string>
+    <string name="search_info_gps">Passende Geräte sind zum Beispiel dragy DRG70-C, dragy Pro und RaceBox Mini (S). Sie liefern die GPS-Daten mit bis zu 25 Hz. Die Beschleunigung misst weiterhin das Handy.</string>
+    <string name="search_info_obd">Nötig ist ein OBD2-Adapter mit ELM327 und Bluetooth LE ab 4.0, zum Beispiel der Veepeak OBDCheck BLE+.</string>
+    <string name="search_hint_gps">Koppeln in den Android-Einstellungen ist nicht nötig. Schließe vorher die RaceBox- oder dragy-App, das Gerät verbindet sich immer nur mit einer App.</string>
+    <string name="search_hint_obd">Koppeln in den Android-Einstellungen ist nicht nötig. Schließe vorher andere OBD-Apps wie Car Scanner, der Adapter verbindet sich immer nur mit einer App.</string>
+    <string name="set_measure">Messung</string>
+    <string name="set_display">Anzeige</string>
+    <string name="set_help">Hilfe</string>
+    <string name="set_goal">Ziel und Abschnitte</string>
+    <string name="set_start">Start und Ende</string>
+    <string name="set_look">Design, Sprache und Einheit</string>
+    <string name="set_start_detail">%1$s, Ende nach %2$d min im Stand</string>
+    <string name="set_start_never">%1$s, endet nicht von selbst</string>
+    <string name="voice_detail">Sprachausgabe nach jeder Fahrt, über das Handy oder das Auto</string>
+    <string name="devices_hint">Externes GPS macht die Zeiten genauer. Ein OBD-Adapter liest Werte wie Drehmoment und Ladedruck aus dem Auto. Beide funktionieren gleichzeitig.</string>
     <string name="device_remove">%1$s entfernen</string>
     <string name="device_connect">Verbinden</string>
     <string name="device_off">Bluetooth ist aus</string>
@@ -289,7 +303,6 @@
     <string name="bluetooth_allow">Einstellungen öffnen</string>
     <string name="search_all">Alle Geräte in der Nähe. Tippe deinen OBD-Adapter an.</string>
     <string name="search_missing">Mein OBD-Adapter fehlt</string>
-    <string name="search_hint">Koppeln in den Android-Einstellungen ist nicht nötig. Andere Apps wie Car Scanner vorher schließen, das Gerät verbindet sich immer nur mit einer.</string>
     <string name="obd_data">Fahrzeugdaten</string>
     <string name="obd_most">Bis zu %1$d Werte. Je weniger, desto schneller kommen sie.</string>
     <string name="obd_offers">Hier stehen nur Werte, die dein Auto liefert.</string>
@@ -331,7 +344,6 @@
     <string name="watch_goal">Ziel</string>
     <string name="times">Zeiten</string>
     <string name="ways">Wege</string>
-    <string name="configuration">Konfiguration</string>
     <string name="values">Messwerte</string>
     <string name="live_values">Live-Werte</string>
     <string name="last_run_tile">Letzte Fahrt</string>
@@ -345,7 +357,7 @@
     <string name="design_light">Hell</string>
     <string name="design_dark">Dunkel</string>
     <string name="device_external">Externes GPS</string>
-    <string name="device_add_gps">RaceBox oder dragy verbinden</string>
+    <string name="device_add_gps">RaceBox oder dragy verbinden, für bis zu 25 Hz</string>
     <string name="device_add_obd">Adapter verbinden</string>
     <string name="search_gps">Suche nach RaceBox und dragy. Schalte das Gerät ein und halte es in die Nähe.</string>
     <string name="search_obd">Suche nach OBD-Adaptern. Stecke den Adapter ins Auto und schalte die Zündung ein.</string>
@@ -554,6 +566,8 @@
     <string name="code_gearbox">Getriebesteuerung</string>
     <string name="code_lambda">Lambdasonde vor Kat</string>
     <string-array name="news_1_15">
+        <item>Einstellungen neu geordnet: Messung, Anzeige, Android Auto und Hilfe, dazu passende Geräte beim Verbinden</item>
+        <item>Neues Logo</item>
         <item>Im Auto bleibt das Ergebnis länger stehen, danach steht die letzte Zeit klein dabei. Bei Zielen wie 80–120 steht da, worauf die App wartet</item>
         <item>Uhr: Geschwindigkeit, G-Kräfte und Hinweise schon vor der Fahrt</item>
         <item>Variante 2 des Designs zum Ausprobieren: Hintergrund und Kacheln tauschen die Farbe</item>

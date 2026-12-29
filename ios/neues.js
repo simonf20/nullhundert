@@ -8,6 +8,8 @@ export const VERSION = app.expo.version;
 
 const NEWS = [
   ['1.15', [
+    'Einstellungen neu geordnet: Messung, Anzeige, CarPlay und Hilfe, dazu passende Geräte beim Verbinden',
+    'Neues Logo',
     'Zweites Widget „Letzte Fahrt“: alle Zeiten mit Datum und Uhrzeit',
     'Im Auto bleibt das Ergebnis länger stehen, danach steht die letzte Zeit klein dabei. Bei Zielen wie 80–120 steht da, worauf die App wartet',
     'Uhr: Geschwindigkeit, G-Kräfte und Hinweise schon vor der Fahrt',

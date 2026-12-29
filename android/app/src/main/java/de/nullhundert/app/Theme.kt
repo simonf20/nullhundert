@@ -21,6 +21,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 
 private val Light = lightColorScheme(
     primary = Color(0xFF0060DF), onPrimary = Color.White,
@@ -64,13 +65,15 @@ private val GoogleSans = FontFamily(
     }
 )
 
-/** Überschriften und große Werte in Google Sans Flex, Fließtext in der Schrift des Systems */
+/** Alles in Google Sans Flex. Der weite Buchstabenabstand der Vorlage ist für Roboto gedacht und entfällt. */
 private val Type = Typography().run {
-    fun TextStyle.google(weight: FontWeight? = fontWeight) = copy(fontFamily = GoogleSans, fontWeight = weight)
+    fun TextStyle.google(weight: FontWeight? = fontWeight) = copy(fontFamily = GoogleSans, fontWeight = weight, letterSpacing = 0.sp)
     copy(
         displayLarge = displayLarge.google(), displayMedium = displayMedium.google(), displaySmall = displaySmall.google(),
         headlineLarge = headlineLarge.google(), headlineMedium = headlineMedium.google(FontWeight.Medium), headlineSmall = headlineSmall.google(),
-        titleLarge = titleLarge.google(FontWeight.Medium), titleMedium = titleMedium.google(), titleSmall = titleSmall.google()
+        titleLarge = titleLarge.google(FontWeight.Medium), titleMedium = titleMedium.google(), titleSmall = titleSmall.google(),
+        bodyLarge = bodyLarge.google(), bodyMedium = bodyMedium.google(), bodySmall = bodySmall.google(),
+        labelLarge = labelLarge.google(), labelMedium = labelMedium.google(), labelSmall = labelSmall.google()
     )
 }
 
