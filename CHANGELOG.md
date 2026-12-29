@@ -4,6 +4,8 @@
 
 ### Android 1.15.0
 
+- Hintergrund in sechs festen Farben wählbar
+- ⅛ und ¼ Meile stehen immer in der Tabelle in 10er-Schritten, die ¼ Meile auch bei den Bestzeiten. Neue Demo „Viertelmeile“
 - Live: Tacho und G-Kreis mit blauem Rand und orangem Akzent, die Größe richtet sich nach der Zahl der Messwerte
 - Diagramm in den Fahrtdetails mit Linie abgesetzt, Gast-Profil in Blau
 - Neues Logo mit Verlauf und weichem Schatten
@@ -29,6 +31,8 @@
 
 ### iPhone 1.15.0
 
+- Hintergrund in sechs festen Farben wählbar
+- ⅛ und ¼ Meile stehen immer in der Tabelle in 10er-Schritten, die ¼ Meile auch bei den Bestzeiten. Neue Demo „Viertelmeile“
 - Live: Tacho und G-Kreis mit blauem Rand und orangem Akzent, die Größe richtet sich nach der Zahl der Messwerte
 - Diagramm in den Fahrtdetails mit Linie abgesetzt, Gast-Profil in Blau
 - Auswahl oben rechts als runder Knopf ohne Text

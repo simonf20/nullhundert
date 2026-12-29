@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState, Share, StatusBar, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { DESIGNS, FORCES, gText, setDesign, setSwapped, useTheme } from './anzeige';
+import { DESIGNS, FORCES, GROUNDS, gText, setDesign, setFlat, useTheme } from './anzeige';
 import { CarSpeed } from './autotempo';
 import { dropPhoto, keepPhoto } from './bilder';
 import { setUnit, shown, unitName } from './einheit';
@@ -150,6 +150,7 @@ function Main() {
     launch: 'normal', // Empfindlichkeit beim Anfahren, siehe LAUNCH
     design: 'auto', // hell, dunkel oder wie das iPhone
     swapped: false, // Variante 2: Hintergrund und Kacheln getauscht
+    ground: '', // Hintergrund aus GROUNDS, leer = Standard
     signal: 'sweep', // Anzeige auf jeder Seite, solange gemessen wird
     maxima: {}, // Höchstwerte je Profil
     drives: [], // Eckdaten der Fahrten, neueste zuerst
@@ -374,6 +375,7 @@ function Main() {
           launch: LAUNCH[saved.launch] ? saved.launch : s.launch,
           design: DESIGNS.some(([key]) => key === saved.design) ? saved.design : s.design,
           swapped: saved.swapped === true,
+          ground: GROUNDS.some(([key]) => key === saved.ground) ? saved.ground : s.ground,
           // Bis 1.11 war „Pulsierende Linie“ die Voreinstellung und stand auch ohne eigene Wahl im Speicher
           signal: SIGNALS.some(([key]) => key === saved.signal) && !(saved.signal === 'line' && !saved.design) ? saved.signal : s.signal,
           maxima: saved.maxima ?? s.maxima,
@@ -431,8 +433,8 @@ function Main() {
   useEffect(() => {
     if (!loaded) return;
     setDesign(settings.design);
-    setSwapped(settings.swapped === true);
-  }, [loaded, settings.design, settings.swapped]);
+    setFlat(settings.swapped, settings.ground);
+  }, [loaded, settings.design, settings.swapped, settings.ground]);
 
   const { devices } = settings;
   const needed = loaded && (inFront || phase !== 'OFF');

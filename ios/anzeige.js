@@ -46,16 +46,35 @@ const makeStyles = (C) => StyleSheet.create({
   link: { color: C.blue, fontSize: 17 },
 });
 const theme = (C) => ({ C, s: makeStyles(C) });
-const THEMES = { light: [theme(LIGHT), theme(LIGHT2)], dark: [theme(DARK), theme(DARK2)] };
+// Hintergrundfarben zur Auswahl als [Schlüssel, Name, hell, dunkel]. Kacheln und Schrift bleiben gleich.
+export const GROUNDS = [
+  ['', 'Standard'],
+  ['blue', 'Blau', '#DCE6F7', '#0A1932'],
+  ['green', 'Grün', '#DCEBE0', '#0B2316'],
+  ['violet', 'Violett', '#E7E0F4', '#1B1232'],
+  ['red', 'Rot', '#F6E0DD', '#2C1013'],
+  ['sand', 'Sand', '#F0E7D6', '#261D0F'],
+];
+const themes = new Map();
+function themeFor(dark, second, ground) {
+  const key = `${dark}${second}${ground}`;
+  if (!themes.has(key)) {
+    const base = dark ? (second ? DARK2 : DARK) : second ? LIGHT2 : LIGHT;
+    const own = GROUNDS.find(([k]) => k === ground)?.[dark ? 3 : 2];
+    themes.set(key, theme(own ? { ...base, ground: own } : base));
+  }
+  return themes.get(key);
+}
 export const DESIGNS = [['auto', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']];
 /** Gilt auch für Leisten, Menüs und Karten von iOS. auto folgt dem iPhone. */
 export const setDesign = (design) => Appearance.setColorScheme(design);
-let swapped = false;
+let flat = ' '; // Variante und Hintergrund, etwa "2 blue"
 const waiting = new Set();
-/** Variante 1 oder 2, siehe LIGHT2 */
-export function setSwapped(on) {
-  if (on === swapped) return;
-  swapped = on;
+/** Variante 1 oder 2, siehe LIGHT2, und Hintergrund aus GROUNDS */
+export function setFlat(second, ground) {
+  const next = `${second ? 2 : ''} ${ground}`;
+  if (next === flat) return;
+  flat = next;
   waiting.forEach((f) => f());
 }
 const onSwap = (f) => {
@@ -65,8 +84,8 @@ const onSwap = (f) => {
 /** Farben und Stile passend zu Hell oder Dunkel. */
 export function useTheme() {
   const dark = useColorScheme() === 'dark';
-  const second = useSyncExternalStore(onSwap, () => swapped, () => swapped);
-  return { ...THEMES[dark ? 'dark' : 'light'][second ? 1 : 0], dark };
+  const [second, ground] = useSyncExternalStore(onSwap, () => flat, () => flat).split(' ');
+  return { ...themeFor(dark, !!second, ground), dark };
 }
 
 const ICONS = {
@@ -307,6 +326,22 @@ export function Chips({ choices, value, onChange }) {
           </Pressable>
         );
       })}
+    </View>
+  );
+}
+
+/** Runde Farbfelder zur Auswahl des Hintergrunds */
+export function GroundPicker({ value, onChange }) {
+  const { C, s, dark } = useTheme();
+  return (
+    <View style={[s.card, styles.grounds]}>
+      {GROUNDS.map(([key, name, light, night]) => (
+        <Pressable
+          key={key} accessibilityRole="radio" accessibilityLabel={t(name)} accessibilityState={{ selected: key === value }} onPress={() => onChange(key)}
+          style={[styles.ground, { borderColor: key === value ? C.blue : 'transparent' }]}>
+          <View style={[styles.groundFill, { borderColor: C.line, backgroundColor: (dark ? night : light) ?? (dark ? DARK : LIGHT).ground }]} />
+        </Pressable>
+      ))}
     </View>
   );
 }
@@ -664,6 +699,9 @@ export function LiveView({ live: source, forces, circle }) {
 }
 
 const styles = StyleSheet.create({
+  grounds: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 14, paddingHorizontal: 14 },
+  ground: { width: 48, height: 48, borderRadius: 24, borderWidth: 2.5, padding: 3 },
+  groundFill: { flex: 1, borderRadius: 20, borderWidth: 1 },
   state: { borderRadius: 30, borderCurve: 'continuous', padding: 20, minHeight: 190, overflow: 'hidden' },
   stateCurve: { position: 'absolute', right: -6, bottom: 0 },
   numbers: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },

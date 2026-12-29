@@ -378,7 +378,7 @@ fun BestCard(allRuns: List<SavedRun>, allDrives: List<Drive>, state: UiState) {
     val demo = allRuns.all { it.info.demo } && allDrives.all { it.demo }
     val runs = allRuns.filter { it.info.demo == demo && it.valid }
     val times = state.splits.filter { !it.brakes }.mapNotNull { split -> Runs.bestRun(split, runs)?.let { Fact(split.label, it.text(split)) } } +
-        quarterFact(runs.mapNotNull { it.quarter() }.minByOrNull { it.seconds })
+        quarterFact(runs.mapNotNull { it.quarter() }.minByOrNull { it.seconds }).ifEmpty { listOf(Fact(stringResource(R.string.quarter), "–")) }
     val mark = if (demo) " (${stringResource(R.string.demo)})" else ""
     ValueCard(runs, allDrives.filter { it.demo == demo }, state.splits, times, R.string.best_times, R.string.shortest_ways, mark, state.forces, state.obdValues)
 }
