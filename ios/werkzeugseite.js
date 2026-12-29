@@ -110,7 +110,7 @@ export function LevelTool({ cfg }) {
       <Chips value={down} onChange={setDown} choices={[[false, t('Bergauf')], [true, t('Bergab')]]} />
       {level !== null && (
         <Result
-          title={t('Korrigierte Zeit (auf 0 % Steigung umgerechnet)')} value={sec(level)} unit="s"
+          title={t('Korrigierte Zeit')} value={sec(level)} unit="s"
           detail={Math.abs(off) < 0.005 ? t('Kein Unterschied zur gemessenen Zeit') : t(off < 0 ? '{x} s schneller als gemessen' : '{x} s langsamer als gemessen', { x: sec(Math.abs(off)) })} />
       )}
       {ready && level === null && <Hint>{t('Zeit und Steigung passen nicht zusammen.')}</Hint>}

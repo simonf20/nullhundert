@@ -164,6 +164,7 @@ function Main() {
     blueSwitch: false, // Umschalter in Blau statt Grau
     swapped: false, // Variante 2: Hintergrund und Kacheln getauscht
     ground: '', // Hintergrund aus GROUNDS, leer = Standard
+    groundWhole: false, // färbt die ganze Seite statt nur den Kopf
     signal: 'sweep', // Anzeige auf jeder Seite, solange gemessen wird
     maxima: {}, // Höchstwerte je Profil
     drives: [], // Eckdaten der Fahrten, neueste zuerst
@@ -407,6 +408,7 @@ function Main() {
           symbols: saved.symbols === true,
           tight: saved.tight === true,
           ground: GROUNDS.some(([key]) => key === saved.ground) ? saved.ground : s.ground,
+          groundWhole: saved.groundWhole === true,
           // Bis 1.11 war „Pulsierende Linie“ die Voreinstellung und stand auch ohne eigene Wahl im Speicher
           signal: SIGNALS.some(([key]) => key === saved.signal) && !(saved.signal === 'line' && !saved.design) ? saved.signal : s.signal,
           maxima: saved.maxima ?? s.maxima,
@@ -465,8 +467,8 @@ function Main() {
   useEffect(() => {
     if (!loaded) return;
     setDesign(settings.design);
-    setFlat(settings.swapped, settings.ground, settings.blueSwitch);
-  }, [loaded, settings.design, settings.swapped, settings.ground, settings.blueSwitch]);
+    setFlat(settings.swapped, settings.ground, settings.blueSwitch, settings.groundWhole);
+  }, [loaded, settings.design, settings.swapped, settings.ground, settings.blueSwitch, settings.groundWhole]);
 
   const { devices } = settings;
   const needed = loaded && (inFront || phase !== 'OFF');

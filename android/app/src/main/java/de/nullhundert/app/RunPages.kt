@@ -333,7 +333,7 @@ private fun Steps(run: SavedRun) {
         },
         stringResource(R.string.by_way) to {
             Column(Modifier.padding(horizontal = 6.dp)) {
-                HorizontalDivider(Modifier.padding(bottom = 6.dp))
+                HorizontalDivider(Modifier.padding(top = 4.dp, bottom = 6.dp))
                 for ((name, end) in marks) StepRow(name, "${SavedRun.seconds(end.seconds)} s, ${Units.shown(end.kmh)} ${Units.name}")
             }
         }
@@ -347,13 +347,13 @@ private class Step(val label: String, val value: String, val more: String)
 /** Zwei gleich breite Spalten mit einem Strich dazwischen. */
 @Composable
 private fun StepTable(rows: List<Step>) = Column(Modifier.padding(horizontal = 6.dp)) {
-    HorizontalDivider(Modifier.padding(bottom = 4.dp))
+    HorizontalDivider(Modifier.padding(top = 4.dp, bottom = 5.dp))
     Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         rows.chunked((rows.size + 1) / 2).forEachIndexed { side, part ->
             if (side > 0) VerticalDivider(Modifier.padding(vertical = 8.dp))
             Column(Modifier.weight(1f)) {
                 for (step in part) {
-                    Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
                             step.label, Modifier.weight(1f).alignByBaseline(), MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false,
                             style = MaterialTheme.typography.bodyMedium.digits()
@@ -375,7 +375,7 @@ private fun StepTable(rows: List<Step>) = Column(Modifier.padding(horizontal = 6
 }
 
 @Composable
-private fun StepRow(label: String, value: String, modifier: Modifier = Modifier) = Row(modifier.padding(vertical = 6.dp)) {
+private fun StepRow(label: String, value: String, modifier: Modifier = Modifier) = Row(modifier.padding(vertical = 8.dp)) {
     Soft(label, Modifier.weight(1f).alignByBaseline())
     Text(value, Modifier.alignByBaseline(), style = MaterialTheme.typography.bodyLarge.digits())
 }
@@ -461,7 +461,7 @@ private fun Quality(run: SavedRun) {
         (run.info.gps?.label ?: "GPS") to "±${road.accuracy?.let { if (run.info.gps != null) Garage.decimal(it, 1) else "${it.roundToInt()}" }} m",
         if (run.info.gps == GpsKind.RACEBOX) stringResource(R.string.force_source) to (if (run.info.boxed) GpsKind.RACEBOX.label else stringResource(R.string.phone)) else null,
         stringResource(R.string.slope) to (slope ?: stringResource(R.string.slope_unknown)),
-        Tools.level(run)?.let { "${stringResource(R.string.level_time)}\n${stringResource(R.string.level_note)}" to "${SavedRun.seconds(it.seconds)} s ±${SavedRun.seconds(it.sigma)}" },
+        Tools.level(run)?.let { stringResource(R.string.level_time) to "${SavedRun.seconds(it.seconds)} s ±${SavedRun.seconds(it.sigma)}" },
         road.altitude?.let { stringResource(R.string.altitude) to height(it.roundToInt()) }
     )
     Facts(rows, if (run.valid) goodColor else MaterialTheme.colorScheme.error)

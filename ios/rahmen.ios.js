@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react';
 import { ActionSheetIOS, StyleSheet, View } from 'react-native';
 import { ScreenStack, ScreenStackHeaderLeftView, ScreenStackItem, Tabs } from 'react-native-screens';
-import { GLASS, Layer, PageTitle, useTheme } from './anzeige';
+import { GLASS, Head, Layer, PageTitle, useTheme } from './anzeige';
 import { SignalFrame, SignalLine } from './signal';
 import { t } from './sprache';
 
@@ -114,6 +114,7 @@ export function Rahmen({ symbols, pages, sheets, signal, colors, onReady, onSele
                     id={key} colors={colors}
                     config={{ ...pageHeader(colors, title, profile), headerRightBarButtonItems: menu ? [menuButton(menu, symbols), gear] : [gear] }}>
                     {content}
+                    <Head />
                     <SignalLine signal={signal} />
                   </Item>
                 </ScreenStack>
