@@ -186,7 +186,7 @@ export function Charts({ data: raw, step, zero = 0, start = 0, ghost, picked = [
   const cell = (label, value, unit, color, difference) => (
     <View key={label} style={{ flex: 1 }}>
       <Text numberOfLines={1} style={{ fontSize: 12, color: color ?? C.soft }}>{label}</Text>
-      <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: C.ink, fontSize: 17, fontWeight: '600', ...tabular }}>
+      <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: C.ink, fontSize: 16, fontWeight: '600', ...tabular }}>
         {value}<Text style={{ fontSize: 12, fontWeight: '400', color: C.soft }}> {unit}</Text>
       </Text>
       {difference && <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: C.blue, fontSize: 13, fontWeight: '600', ...tabular }}>{difference}</Text>}

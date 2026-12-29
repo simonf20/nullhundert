@@ -16,12 +16,12 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 
 /** Leisten aus Milchglas: Die Seite wird in page aufgenommen und unter den Leisten unscharf noch einmal gezeichnet. Vor Android 12 sind sie deckend. */
-class Glass(val page: GraphicsLayer, val blurred: GraphicsLayer)
+class Glass(val page: GraphicsLayer, val top: GraphicsLayer, val bottom: GraphicsLayer)
 
 private val CAN_BLUR = Build.VERSION.SDK_INT >= 31
 
 @Composable
-fun rememberGlass() = Glass(rememberGraphicsLayer(), rememberGraphicsLayer())
+fun rememberGlass() = Glass(rememberGraphicsLayer(), rememberGraphicsLayer(), rememberGraphicsLayer())
 
 /** Für die Fläche mit den Seiten. Sie beginnt wie die Leiste ganz oben am Bildschirm und darf nur einmal vorkommen, auch beim Wechsel der Seiten. */
 fun Modifier.glassUnder(glass: Glass, ground: Color) = if (!CAN_BLUR) this else drawWithContent {
@@ -44,8 +44,9 @@ private fun cover(bar: Color, ground: Color): Color {
 /** Für die Leisten: oben am Bildschirm, mit bottom = true unten. */
 fun Modifier.glassOver(glass: Glass, bar: Color, ground: Color, bottom: Boolean = false) = if (!CAN_BLUR) background(bar) else clipToBounds().drawBehind {
     val radius = 22 * density
-    glass.blurred.renderEffect = BlurEffect(radius, radius, TileMode.Clamp)
-    glass.blurred.record { drawLayer(glass.page) }
-    translate(top = if (bottom) size.height - glass.page.size.height else 0f) { drawLayer(glass.blurred) }
+    val layer = if (bottom) glass.bottom else glass.top // Jede Leiste braucht eine eigene Ebene
+    layer.renderEffect = BlurEffect(radius, radius, TileMode.Clamp)
+    layer.record { translate(top = if (bottom) size.height - glass.page.size.height else 0f) { drawLayer(glass.page) } }
+    drawLayer(layer)
     drawRect(cover(bar, ground))
 }
