@@ -23,7 +23,7 @@ export function engineOf(run, cfg, codes) {
   return analyse(run, { kg, fuel: car?.fuel ?? null, codes, gears: cfg.learned[run.demo ? 'demo' : ownerOf(run)]?.gears });
 }
 
-const COLORS = { torque: ['#00707A', '#4FD5E0'], power: ['#A3195B', '#FF7DB4'] };
+const COLORS = { torque: ['#B35A00', '#FF9F0A'], power: ['#0060DF', '#4C9BFF'] };
 const HEIGHT = 230;
 const SIDE = 40;
 

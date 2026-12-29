@@ -144,13 +144,13 @@ export function Charts({ data: raw, step, zero = 0, start = 0, ghost, picked = [
   const mark = marked === null ? null : Math.min(marked, count - 1);
   const data = useMemo(() => ({ ...raw, ...raw.obd, speed: raw.speed.map(toUnit) }), [raw]);
   const extras = Object.keys(raw.obd ?? {});
-  const wide = extras.length === 4 ? 4 : 3; // Werte pro Zeile
   const kinds = [...Object.keys(KINDS).filter((key) => data[key]), ...extras];
   const kind = (key) => kindFor(key, extras);
+  const wide = kinds.length === 3 || kinds.some((key) => t(kind(key).name).length > 12) ? 3 : 4; // Werte pro Zeile in gleich breiten Spalten, lange Namen zu dritt
   const valueCell = (key) => {
     const { name, digits, unit, color } = kind(key);
     const now = data[key][marker];
-    return cell(t(name), sign(now, digits), unit(), color[dark ? 1 : 0], key === 'speed' || key === 'rpm' ? 1.35 : 1, mark === null ? null : change(now - data[key][mark], digits));
+    return cell(t(name), sign(now, digits), unit(), color[dark ? 1 : 0], mark === null ? null : change(now - data[key][mark], digits));
   };
   const long = (count - 1) * step > LONG;
 
@@ -183,8 +183,8 @@ export function Charts({ data: raw, step, zero = 0, start = 0, ghost, picked = [
   const time = (marker - zero) * step;
   const nudge = (by) => setMarker((m) => Math.max(0, Math.min(count - 1, m + by)));
 
-  const cell = (label, value, unit, color, share, difference) => (
-    <View key={label} style={{ flex: share }}>
+  const cell = (label, value, unit, color, difference) => (
+    <View key={label} style={{ flex: 1 }}>
       <Text numberOfLines={1} style={{ fontSize: 12, color: color ?? C.soft }}>{label}</Text>
       <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: C.ink, fontSize: 17, fontWeight: '600', ...tabular }}>
         {value}<Text style={{ fontSize: 12, fontWeight: '400', color: C.soft }}> {unit}</Text>
@@ -202,20 +202,19 @@ export function Charts({ data: raw, step, zero = 0, start = 0, ghost, picked = [
           {mark !== null && (long ? `${marker < mark ? '−' : '+'}${timeText(Math.abs(marker - mark) * step, true, 1)}` : `${change((marker - mark) * step, 1)} s`)}
         </Text>
         <Pressable
-          accessibilityRole="button" onPress={() => setMarked(mark === null ? marker : null)}
+          accessibilityRole="button" hitSlop={5} onPress={() => setMarked(mark === null ? marker : null)}
           style={[styles.pick, { flexGrow: 0, flexBasis: 'auto', paddingHorizontal: 14, backgroundColor: C.inner, borderColor: mark === null ? 'transparent' : C.blue }]}>
           <Text style={{ color: C.blue, fontSize: 14, fontWeight: '600' }}>{t(mark === null ? 'Differenz ab hier' : 'Marke entfernen')}</Text>
         </Pressable>
       </View>
-      <View style={styles.cells}>
-        {kinds.filter((key) => KINDS[key]).map(valueCell)}
+      <View style={styles.values}>
+        {Array.from({ length: Math.ceil(kinds.length / wide) }, (_, i) => kinds.slice(i * wide, (i + 1) * wide)).map((row) => (
+          <View key={row[0]} style={styles.cells}>
+            {row.map(valueCell)}
+            {row.length < wide && <View style={{ flex: wide - row.length, marginLeft: 8 * (wide - row.length - 1) }} />}
+          </View>
+        ))}
       </View>
-      {Array.from({ length: Math.ceil(extras.length / wide) }, (_, i) => i * wide).map((from) => (
-        <View key={from} style={styles.cells}>
-          {extras.slice(from, from + wide).map(valueCell)}
-          {from > 0 && extras.length < from + wide && <View style={{ flex: from + wide - extras.length }} />}
-        </View>
-      ))}
       {width > 0 && (
         <Plot
           kind={kind} width={width} step={step} zero={zero} marker={marker} mark={mark}
@@ -240,10 +239,10 @@ export function Charts({ data: raw, step, zero = 0, start = 0, ghost, picked = [
             const color = kind(key).color[dark ? 1 : 0];
             return (
               <Pressable
-                key={key} accessibilityRole="checkbox" accessibilityState={{ checked: on }}
+                key={key} hitSlop={{ top: 4, bottom: 4 }} accessibilityRole="checkbox" accessibilityState={{ checked: on }}
                 onPress={() => setMixed((list) => (on ? (list.length > 1 ? list.filter((k) => k !== key) : list) : [...list, key]))}
                 style={[styles.pick, { backgroundColor: C.inner, borderColor: on ? color : 'transparent' }]}>
-                <Text style={{ color: on ? color : C.soft, fontSize: 14, fontWeight: '600' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{t(kind(key).name)}</Text>
+                <Text style={{ color: on ? color : C.soft, fontSize: 13, fontWeight: '600' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{t(kind(key).name)}</Text>
               </Pressable>
             );
           })}
@@ -254,11 +253,12 @@ export function Charts({ data: raw, step, zero = 0, start = 0, ghost, picked = [
 }
 
 const styles = StyleSheet.create({
-  cells: { flexDirection: 'row', gap: 6, marginBottom: 14 },
+  values: { gap: 10, marginBottom: 14 },
+  cells: { flexDirection: 'row', gap: 8 },
   moment: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, marginBottom: 10 },
   strip: { height: 44, justifyContent: 'center' },
   track: { position: 'absolute', left: LEFT, right: RIGHT, height: 4, borderRadius: 2 },
   knob: { position: 'absolute', width: 28, height: 28, borderRadius: 14 },
-  choice: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 },
-  pick: { flexGrow: 1, flexBasis: '30%', paddingHorizontal: 6, minHeight: 44, borderRadius: 22, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  choice: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 },
+  pick: { flexGrow: 1, flexBasis: '30%', paddingHorizontal: 6, minHeight: 34, borderRadius: 17, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
 });

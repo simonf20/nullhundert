@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -39,8 +40,8 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
@@ -515,13 +516,14 @@ class MainActivity : ComponentActivity() {
         val ground = MaterialTheme.colorScheme.surfaceContainer
         val scroll = key(page) { TopAppBarDefaults.exitUntilCollapsedScrollBehavior() }
         val glass = rememberGlass()
+        val bar = barColor
         Box {
             Scaffold(
                 Modifier.nestedScroll(scroll.nestedScrollConnection),
                 containerColor = ground,
                 topBar = {
-                    Column(Modifier.glassOver(glass, ground)) {
-                        LargeFlexibleTopAppBar(
+                    Column(Modifier.glassOver(glass, bar, ground)) {
+                        MediumFlexibleTopAppBar(
                             title = {
                                 val name = when {
                                     form != null -> stringResource(if (form.isNew) R.string.car_new else R.string.car_edit)
@@ -603,7 +605,9 @@ class MainActivity : ComponentActivity() {
                     }
                 },
                 bottomBar = {
-                    if (inTab || page == "run" || page == "drive") ShortNavigationBar {
+                    if (inTab || page == "run" || page == "drive") ShortNavigationBar(
+                        Modifier.glassOver(glass, bar, ground, bottom = true), containerColor = Color.Transparent
+                    ) {
                         for (each in TABS) {
                             ShortNavigationBarItem(
                                 selected = tab == each.key,
@@ -800,7 +804,7 @@ class MainActivity : ComponentActivity() {
         val guest = stringResource(R.string.guest)
         val hint = "${stringResource(R.string.who_drives)} ${state.car?.name ?: guest}"
         Box(Modifier.padding(start = 4.dp)) {
-            IconButton({ open = true }, Modifier.semantics { contentDescription = hint }) { Avatar(state.car, 32.dp) }
+            IconButton({ open = true }, Modifier.size(48.dp).semantics { contentDescription = hint }) { Avatar(state.car, 40.dp) }
             DropdownMenu(open, { open = false }) {
                 for (car in state.cars + null) {
                     DropdownMenuItem(
@@ -849,12 +853,13 @@ class MainActivity : ComponentActivity() {
     @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
     @Composable
     private fun ToggleMeasuring(off: Boolean, modifier: Modifier) {
-        val size = modifier.fillMaxWidth().padding(16.dp).heightIn(min = 64.dp)
+        val size = modifier.fillMaxWidth().padding(16.dp).heightIn(min = 54.dp)
         val label = @Composable {
-            Text(stringResource(if (off) R.string.start else R.string.stop), style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(if (off) R.string.start else R.string.stop), style = MaterialTheme.typography.titleMedium)
         }
         if (off) {
-            Button(::toggle, ButtonDefaults.shapes(), size) { label() }
+            val colors = MaterialTheme.colorScheme
+            Button(::toggle, ButtonDefaults.shapes(), size, colors = ButtonDefaults.buttonColors(colors.primaryContainer, colors.onPrimaryContainer)) { label() }
         } else {
             FilledTonalButton(::toggle, ButtonDefaults.shapes(), size) { label() }
         }

@@ -6,6 +6,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -14,6 +15,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.text.font.FontWeight
 
 private val Light = lightColorScheme(
     primary = Color(0xFF0060DF), onPrimary = Color.White,
@@ -44,11 +51,32 @@ private val Dark = darkColorScheme(
     surface = Color(0xFF121318), onSurface = Color(0xFFE3E2E6),
     surfaceVariant = Color(0xFF44474F), onSurfaceVariant = Color(0xFFC5C6D0),
     outline = Color(0xFF8F909A), outlineVariant = Color(0xFF44474F),
-    surfaceBright = Color(0xFF1C1D22), surfaceDim = Color(0xFF121318),
+    surfaceBright = Color(0xFF1C1C1E), surfaceDim = Color(0xFF121318),
     surfaceContainerLowest = Color(0xFF0D0E13), surfaceContainerLow = Color(0xFF1A1B20),
-    surfaceContainer = Color.Black, surfaceContainerHigh = Color(0xFF2C2D33),
+    surfaceContainer = Color.Black, surfaceContainerHigh = Color(0xFF2C2C2E),
     surfaceContainerHighest = Color(0xFF33353A)
 )
+
+@OptIn(ExperimentalTextApi::class)
+private val GoogleSans = FontFamily(
+    listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold).map {
+        Font(R.font.google_sans_flex, it, variationSettings = FontVariation.Settings(FontVariation.weight(it.weight)))
+    }
+)
+
+/** Überschriften und große Werte in Google Sans Flex, Fließtext in der Schrift des Systems */
+private val Type = Typography().run {
+    fun TextStyle.google(weight: FontWeight? = fontWeight) = copy(fontFamily = GoogleSans, fontWeight = weight)
+    copy(
+        displayLarge = displayLarge.google(), displayMedium = displayMedium.google(), displaySmall = displaySmall.google(),
+        headlineLarge = headlineLarge.google(), headlineMedium = headlineMedium.google(FontWeight.Medium), headlineSmall = headlineSmall.google(),
+        titleLarge = titleLarge.google(FontWeight.Medium), titleMedium = titleMedium.google(), titleSmall = titleSmall.google()
+    )
+}
+
+/** Farbe der Leisten oben und unten: im dunklen Design wie die Kacheln, im hellen wie der Hintergrund. */
+val barColor: Color
+    @Composable get() = MaterialTheme.colorScheme.let { if (isSystemInDarkTheme()) it.surfaceBright else it.surfaceContainer }
 
 val canUseWallpaperColors get() = Build.VERSION.SDK_INT >= 31
 
@@ -64,7 +92,7 @@ fun NullhundertTheme(wallpaper: Boolean, content: @Composable () -> Unit) {
         dark -> Dark
         else -> Light
     }
-    MaterialExpressiveTheme(colorScheme = colors, motionScheme = MotionScheme.expressive(), content = content)
+    MaterialExpressiveTheme(colorScheme = colors, motionScheme = MotionScheme.expressive(), typography = Type, content = content)
 }
 
 /** Hauptkarte in der Farbe des Zustands, in Hell und Dunkel gleich. curve ist die Linie aus dem Logo. */

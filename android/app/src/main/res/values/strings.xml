@@ -62,7 +62,8 @@
     <string name="car_play_starts">Press play to start</string>
     <string name="car_end_detail">Turn off GPS and sensor</string>
 
-    <string name="new_best">New best, %1$s better</string>
+    <string name="new_best">New best – %1$s better</string>
+    <string name="same_best">Level with your best</string>
     <string name="behind_best">%1$s behind your best</string>
     <string name="export">Save</string>
     <string name="export_done">File saved</string>

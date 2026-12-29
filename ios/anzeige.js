@@ -390,9 +390,8 @@ export function StateCard({ state, title, label, detail, value, unit, accuracy, 
       <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
         <Defs>
           <LinearGradient id={`state-${state}`} x1="0" y1="0" x2="1" y2="1">
-            <Stop offset="0" stopColor={from} />
-            {shine && <Stop offset="0.45" stopColor={shine} />}
-            <Stop offset="1" stopColor={to} />
+            {/* Als Liste, denn einen leeren Eintrag verträgt der Verlauf auf iOS nicht */}
+            {(shine ? [[0, from], [0.45, shine], [1, to]] : [[0, from], [1, to]]).map(([at, color]) => <Stop key={at} offset={at} stopColor={color} />)}
           </LinearGradient>
         </Defs>
         <Rect width="100%" height="100%" fill={`url(#state-${state})`} />

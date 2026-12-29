@@ -220,7 +220,7 @@ fun Comparison(run: SavedRun) {
     val better = run.valid && (run.gap() ?: 0.0) < 0
     Text(
         text, color = if (better) goodColor else MaterialTheme.colorScheme.onSurfaceVariant,
-        fontWeight = if (better) FontWeight.SemiBold else null, style = MaterialTheme.typography.bodyLarge
+        fontWeight = if (better) FontWeight.SemiBold else null, style = MaterialTheme.typography.bodyMedium
     )
 }
 
