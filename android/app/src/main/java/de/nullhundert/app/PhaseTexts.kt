@@ -5,7 +5,10 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** Während der Fahrt ist die App bereit, wenn das Ziel nicht im Stand beginnt. */
-private val Phase.waitsForRise get() = this == Phase.WAIT_STOP && Runs.main.from > 0
+private val Phase.waitsForRise get() = (this == Phase.WAIT_STOP || this == Phase.READY) && Runs.main.from > 0
+
+/** Losgefahren, aber die Zeit für das Ziel beginnt erst bei einer höheren Geschwindigkeit. */
+val Phase.isEarly get() = this == Phase.RUNNING && !Runs.timing && Runs.main.from > 0
 
 val Phase.canGo get() = this == Phase.READY || this == Phase.RUNNING || waitsForRise
 
@@ -15,9 +18,9 @@ fun Phase.title(context: Context): String =
 fun Phase.detail(context: Context): String =
     when {
         this != Phase.OFF && Runs.poorGps -> context.getString(R.string.gps_poor_now)
-        !waitsForRise -> context.getString(detailRes)
+        !waitsForRise && !isEarly -> context.getString(detailRes)
         Runs.main.brakes -> context.getString(R.string.phase_braking_detail, Units.shown(Runs.main.from), Units.name)
-        else -> context.getString(R.string.phase_rolling_detail, Units.shown(Runs.main.from), Units.name)
+        else -> context.getString(if (isEarly) R.string.phase_early_detail else R.string.phase_rolling_detail, Units.shown(Runs.main.from), Units.name)
     }
 
 /** Etwa „1,2 % Gefälle“. */

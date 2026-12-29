@@ -357,7 +357,7 @@ private fun DrawScope.words(text: String, x: Float, y: Float, size: Float, color
     val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
     paint.color = color.toArgb()
     paint.textSize = size
-    paint.typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
+    paint.typeface = Faces.bold
     if (center) paint.textAlign = android.graphics.Paint.Align.CENTER
     it.nativeCanvas.drawText(text, x, y, paint)
 }

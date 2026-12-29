@@ -35,7 +35,7 @@ export function ConfigSettings({ cfg, onOpen }) {
           <Pressable key={key} accessibilityRole="button" onPress={() => onOpen(key)} style={[s.row, { minHeight: 60 }, i > 0 && s.divider]}>
             <View style={{ flex: 1 }}>
               <Text style={s.text}>{t(name)}</Text>
-              <Text numberOfLines={1} style={[s.soft, { fontSize: 14 }]}>{detail}</Text>
+              <Text numberOfLines={1} style={[s.soft, { fontSize: 15 }]}>{detail}</Text>
             </View>
             <Icon name="next" color={C.soft} size={20} />
           </Pressable>
@@ -136,5 +136,5 @@ export function SignalPicker({ cfg, onPick }) {
 
 const styles = StyleSheet.create({
   page: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 20, gap: 12 },
-  hint: { paddingHorizontal: 4, fontSize: 14 },
+  hint: { paddingHorizontal: 4, fontSize: 13 },
 });

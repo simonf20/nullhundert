@@ -39,6 +39,7 @@ const EN = {
   'Der Sensor stellt sich ein, Handy nicht bewegen': 'The sensor is calibrating, don’t move the phone',
   'An, Handy nicht bewegen': 'On, don’t move the phone',
   'Bereit für {x}': 'Ready for {x}',
+  'Die Zeit beginnt bei {x} {u}': 'The time starts at {x} {u}',
   '{x} läuft': '{x} running',
   'Zuletzt {x}': 'Last {x}',
   'Noch keine Fahrt': 'No run yet',

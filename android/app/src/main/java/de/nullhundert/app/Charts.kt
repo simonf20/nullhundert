@@ -266,7 +266,7 @@ private fun Cell(label: String, value: String, unit: String, color: Color, modif
         )
         Text(
             " $unit", Modifier.alignByBaseline(), MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false,
-            style = MaterialTheme.typography.labelSmall
+            style = MaterialTheme.typography.labelMedium
         )
     }
     if (difference != null) Text(difference, color = MaterialTheme.colorScheme.primary, maxLines = 1, style = MaterialTheme.typography.labelLarge.digits())
@@ -284,7 +284,10 @@ private fun DrawScope.plot(series: List<Series>, zero: Float, step: Double, mark
     fun x(i: Float) = left + (right - left) * i / max(1, count - 1)
     fun y(one: Series, v: Double) = (bottom - (bottom - top) * (v - one.scale.min) / (one.scale.max - one.scale.min)).toFloat()
 
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 12 * density }
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 12 * density
+        typeface = Faces.normal
+    }
     fun write(text: String, x: Float, y: Float, color: Int, align: Paint.Align) {
         paint.color = color
         paint.textAlign = align

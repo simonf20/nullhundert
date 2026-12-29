@@ -133,11 +133,11 @@ export function Tile({ label, value, unit, max, sub, selected, onPress, big, siz
         styles.tile, inner ? { backgroundColor: C.inner } : { backgroundColor: C.card, borderRadius: 20, padding: 14 },
         big && styles.tileBig, onPress && { borderWidth: 2, borderColor: selected ? C.blue : 'transparent', paddingHorizontal: 8, paddingVertical: 7 },
       ]}>
-      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[s.soft, { fontSize: inner ? small : 14 }, selected && { color: C.blue, fontWeight: '600' }]}>{label}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[s.soft, { fontSize: inner ? small : 15 }, selected && { color: C.blue, fontWeight: '600' }]}>{label}</Text>
       <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: C.ink, fontSize: size, fontWeight: '600', ...tabular }}>
         {value}{unit ? <Text style={{ fontSize: big ? 15 : 13, fontWeight: '400', color: C.soft }}> {unit}</Text> : null}
       </Text>
-      {below !== undefined && <Text numberOfLines={1} style={[tabular, { color: C.soft, fontSize: inner ? small : 14 }]}>{below}</Text>}
+      {below !== undefined && <Text numberOfLines={1} style={[tabular, { color: C.soft, fontSize: inner ? small : 15 }]}>{below}</Text>}
     </Frame>
   );
 }
@@ -227,7 +227,7 @@ export function GlassButton({ label, onPress, primary }) {
       isInteractive tintColor={primary ? C.button : undefined}
       style={[styles.glass, !GLASS && [styles.flat, { backgroundColor: primary ? C.button : C.card }]]}>
       <Pressable accessibilityRole="button" onPress={onPress} style={styles.glassInner}>
-        <Text style={{ color: primary ? '#FFFFFF' : C.ink, fontSize: 18, fontWeight: '600' }}>{label}</Text>
+        <Text style={{ color: primary ? '#FFFFFF' : C.ink, fontSize: 17, fontWeight: '600' }}>{label}</Text>
       </Pressable>
     </GlassView>
   );
@@ -277,7 +277,7 @@ export function SwipeRow({ label, onDelete, disabled, children }) {
         <Pressable
           accessibilityElementsHidden importantForAccessibility="no-hide-descendants" onPress={remove}
           style={[styles.swipeDelete, { backgroundColor: C.delete }]}>
-          <Text style={{ color: '#FFFFFF', fontSize: 16, fontWeight: '600' }}>{t('Löschen')}</Text>
+          <Text style={{ color: '#FFFFFF', fontSize: 17, fontWeight: '600' }}>{t('Löschen')}</Text>
         </Pressable>
       )}
       <Animated.View style={[styles.swipeFront, { backgroundColor: C.card, transform: [{ translateX: x }] }]}>
@@ -301,7 +301,7 @@ export function Chips({ choices, value, onChange }) {
           <Pressable
             key={key} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={spoken ?? label}
             onPress={() => onChange(key)} style={[styles.chip, { backgroundColor: on ? C.button : C.inner }]}>
-            <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: on ? '#FFFFFF' : C.ink, fontSize: 16, fontWeight: '600' }}>
+            <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: on ? '#FFFFFF' : C.ink, fontSize: 17, fontWeight: '600' }}>
               {label}
             </Text>
           </Pressable>
@@ -453,7 +453,7 @@ export function StateCard({ state, title, label, detail, value, unit, accuracy, 
 const Beside = ({ value, unit, label, style, inline }) => (
   <View style={[{ marginLeft: 'auto', alignItems: 'flex-end' }, inline && { flexDirection: 'row', alignItems: 'baseline', gap: 4 }]} accessible accessibilityLabel={label}>
     <Text style={[style, tabular, { fontSize: 40, fontWeight: '700', letterSpacing: -1 }]}>{value}</Text>
-    <Text style={[style, { fontSize: inline ? 24 : 15, fontWeight: '600' }]}>{unit}</Text>
+    <Text style={[style, { fontSize: inline ? 22 : 15, fontWeight: '600' }]}>{unit}</Text>
   </View>
 );
 
@@ -545,7 +545,7 @@ function Dial({ live, max, size }) {
         adjustsFontSizeToFit allowFontScaling={false}>
         {live.gps ? shown(live.kmh) : '–'}
       </Text>
-      <Text style={{ color: C.soft, fontSize: live.gps ? 20 : 16, fontWeight: '600' }}>{live.gps ? unitName() : t('Warte auf GPS')}</Text>
+      <Text style={{ color: C.soft, fontSize: live.gps ? 20 : 17, fontWeight: '600' }}>{live.gps ? unitName() : t('Warte auf GPS')}</Text>
       {top > 0 && <MaxText value={shown(top)} style={{ position: 'absolute', left: end + 24, top: end - 12, width: 72 }} />}
     </View>
   );
@@ -557,7 +557,7 @@ function MaxText({ value, style, align = 'left' }) {
   return (
     <View style={style} accessible accessibilityLabel={t('max. {x}', { x: value })}>
       <Text allowFontScaling={false} style={{ color: C.soft, fontSize: 12, textAlign: align }}>{t('max.')}</Text>
-      <Text allowFontScaling={false} numberOfLines={1} style={[tabular, { color: C.ink, fontSize: 19, fontWeight: '600', textAlign: align }]}>{value}</Text>
+      <Text allowFontScaling={false} numberOfLines={1} style={[tabular, { color: C.ink, fontSize: 20, fontWeight: '600', textAlign: align }]}>{value}</Text>
     </View>
   );
 }
@@ -657,7 +657,7 @@ const styles = StyleSheet.create({
   state: { borderRadius: 30, borderCurve: 'continuous', padding: 20, minHeight: 190, overflow: 'hidden' },
   stateCurve: { position: 'absolute', right: -6, bottom: 0 },
   numbers: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  stateUnit: { fontSize: 24, fontWeight: '600' },
+  stateUnit: { fontSize: 22, fontWeight: '600' },
   stateNumber: { fontSize: 88, fontWeight: '700', letterSpacing: -3.5, flexShrink: 1, ...tabular },
   tile: { flex: 1, borderRadius: 16, borderCurve: 'continuous', paddingHorizontal: 10, paddingVertical: 9, gap: 1 },
   tileBig: { paddingHorizontal: 13, paddingVertical: 13, gap: 3 },
