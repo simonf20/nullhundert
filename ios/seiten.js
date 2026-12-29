@@ -824,7 +824,7 @@ export function OpenRow({ label, detail, onPress, first }) {
   );
 }
 
-/** Einstellungen. onConfig öffnet ein Blatt: 'goal', 'start', 'car', 'look', 'language', 'values', 'tiles' oder 'news'. */
+/** Einstellungen. onConfig öffnet ein Blatt: 'goal', 'start', 'carplay', 'look', 'language', 'values', 'tiles' oder 'news'. */
 export function SettingsPage({ cfg, onChange, off, onDemo, onConfig, onGuide, garage, devices }) {
   const { s } = useTheme();
   const nameOf = (list, key) => text(list.find(([k]) => k === key)[1]);
@@ -843,7 +843,7 @@ export function SettingsPage({ cfg, onChange, off, onDemo, onConfig, onGuide, ga
       </View>
       <Text style={[s.soft, styles.hint]}>{text('Sprachausgabe nach jeder Fahrt, über das Handy oder das Auto.')}</Text>
 
-      <DeviceSettings cfg={cfg} onChange={onChange} onCar={() => onConfig('car')} {...devices} />
+      <DeviceSettings cfg={cfg} onChange={onChange} onCar={() => onConfig('carplay')} {...devices} />
 
       <Text accessibilityRole="header" style={[s.heading, styles.group]}>{text('Anzeige')}</Text>
       <View style={s.list}>
