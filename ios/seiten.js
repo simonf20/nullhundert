@@ -554,7 +554,7 @@ function Steps({ run, cfg }) {
       <Rule />
     </View>
   );
-  const page = (cells, hint, more) => {
+  const page = (cells) => {
     const half = Math.ceil(cells.length / 2);
     return (
       <View style={{ paddingHorizontal: 6 }}>
@@ -564,8 +564,6 @@ function Steps({ run, cfg }) {
           <View style={{ width: THIN, marginVertical: 8, backgroundColor: C.line }} />
           <View style={{ flex: 1 }}>{cells.slice(half)}</View>
         </View>
-        {more}
-        <Text style={[s.soft, { fontSize: 13, marginTop: 12 }]}>{hint}</Text>
       </View>
     );
   };
@@ -576,18 +574,17 @@ function Steps({ run, cfg }) {
     </View>
   );
   const ways = gains(2);
+  const hundred = makeSplit(0, 100).label;
+  // Klein daneben die Zeit für die letzten 10, unter 0 - 100 dieselbe Zeit mit Rollout
+  const times = list.flatMap(([label, seconds], i) => [
+    cell(label, i ? `+${sec(taken[i])}` : '', `${sec(seconds)} s`),
+    ...(label === hundred && rollout !== null ? [cell(`${label} (1 ft)`, '', `${sec(rollout)} s`)] : []),
+  ]);
   return (
     <SwipeCard
       pages={[
-        [text('Zeiten in 10er-Schritten'), page(
-          list.map(([label, seconds], i) => cell(label, i ? `+${sec(taken[i])}` : '', `${sec(seconds)} s`)),
-          text('Klein steht die Zeit für die letzten 10 {u}.', { u: unitName() }),
-          rollout !== null && line(text('{x} mit 1-ft-Rollout', { x: makeSplit(0, 100).label }), `${sec(rollout)} s`, true),
-        )],
-        [text('Wege in 10er-Schritten'), page(
-          list.map(([label, , meters], i) => cell(label, i ? `+${decimal(ways[i], 1)}` : '', `${decimal(meters, 1)} m`)),
-          text('Klein steht der Weg für die letzten 10 {u}.', { u: unitName() }),
-        )],
+        [text('Zeiten in 10er-Schritten'), page(times)],
+        [text('Wege in 10er-Schritten'), page(list.map(([label, , meters], i) => cell(label, i ? `+${decimal(ways[i], 1)}` : '', `${decimal(meters, 1)} m`)))],
         ...(marks.length ? [[text('Nach Strecke'), (
           <View key="marks" style={{ paddingHorizontal: 6 }}>
             <Rule style={{ marginBottom: 4 }} />

@@ -270,9 +270,6 @@
     <string name="way">Distance</string>
     <string name="moment">Point in time</string>
     <string name="steps">Times in steps of 10</string>
-    <string name="steps_hint">The small number is the time for the last 10 %1$s.</string>
-    <string name="steps_rollout">%1$s with 1 ft rollout: %2$s s.</string>
-    <string name="step_ways_hint">The small number is the distance for the last 10 %1$s.</string>
     <string name="step_ways">Distances in steps of 10</string>
     <string name="slope">Slope</string>
     <string name="altitude">Altitude</string>
