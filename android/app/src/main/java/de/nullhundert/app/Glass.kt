@@ -10,11 +10,12 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 
-/** Titelleiste aus Milchglas: Die Seite wird in page aufgenommen und unter der Leiste unscharf noch einmal gezeichnet. Vor Android 12 ist die Leiste deckend. */
+/** Leisten aus Milchglas: Die Seite wird in page aufgenommen und unter den Leisten unscharf noch einmal gezeichnet. Vor Android 12 sind sie deckend. */
 class Glass(val page: GraphicsLayer, val blurred: GraphicsLayer)
 
 private val CAN_BLUR = Build.VERSION.SDK_INT >= 31
@@ -31,11 +32,20 @@ fun Modifier.glassUnder(glass: Glass, ground: Color) = if (!CAN_BLUR) this else 
     drawLayer(glass.page)
 }
 
-/** Für die Leiste */
-fun Modifier.glassOver(glass: Glass, ground: Color) = if (!CAN_BLUR) background(ground) else clipToBounds().drawBehind {
+/** Anteil der Leistenfarbe, der Rest scheint durch. */
+private const val COVER = 0.78f
+
+/** Deckt so, dass die Leiste über dem leeren Hintergrund genau die Farbe bar hat. */
+private fun cover(bar: Color, ground: Color): Color {
+    fun part(want: Float, below: Float) = ((want - below * (1 - COVER)) / COVER).coerceIn(0f, 1f)
+    return Color(part(bar.red, ground.red), part(bar.green, ground.green), part(bar.blue, ground.blue), COVER)
+}
+
+/** Für die Leisten: oben am Bildschirm, mit bottom = true unten. */
+fun Modifier.glassOver(glass: Glass, bar: Color, ground: Color, bottom: Boolean = false) = if (!CAN_BLUR) background(bar) else clipToBounds().drawBehind {
     val radius = 22 * density
     glass.blurred.renderEffect = BlurEffect(radius, radius, TileMode.Clamp)
     glass.blurred.record { drawLayer(glass.page) }
-    drawLayer(glass.blurred)
-    drawRect(ground.copy(alpha = 0.72f))
+    translate(top = if (bottom) size.height - glass.page.size.height else 0f) { drawLayer(glass.blurred) }
+    drawRect(cover(bar, ground))
 }

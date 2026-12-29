@@ -2,6 +2,23 @@
 
 ## 1.14
 
+### Android 1.14.1
+
+- Überschriften und große Werte in Google Sans Flex, Titelleiste niedriger
+- Dunkles Design: Titelleiste und Leiste unten im Grau der Kacheln, beide durchscheinend
+- „Messung starten“ niedriger und ruhiger in der Farbe, Profilbild größer
+- Laufdetails: Abschnitt größer, Vergleich kleiner und als „Neuer Bestwert – 0,20 s besser“, Zeit oben bündig
+- Laufdetails: Werte über dem Diagramm in gleich breiten Spalten, kleinere Knöpfe für die Größen
+- Laufdetails: Reihenfolge jetzt Diagramm, Wertung, „Analyse öffnen“, 10er-Schritte, dort mit Einheit
+- Ist der Unterschied zum Bestwert kleiner als die Anzeige, steht nicht mehr „0,00 s besser“ da
+
+### iPhone 1.14.1
+
+- Laufdetails: Abschnitt größer, Vergleich kleiner und als „Neuer Bestwert – 0,20 s besser“, Zeit oben bündig
+- Laufdetails: Werte über dem Diagramm in gleich breiten Spalten, kleinere Knöpfe für die Größen
+- Laufdetails: Reihenfolge jetzt Diagramm, Wertung, „Analyse öffnen“, 10er-Schritte, dort mit Einheit
+- Ist der Unterschied zum Bestwert kleiner als die Anzeige, steht nicht mehr „0,00 s besser“ da
+
 ### Android 1.14.0
 
 - Moderneres Design: Titelleiste aus Milchglas (ab Android 12), sanfte Verläufe in Hauptkarte und Kurven

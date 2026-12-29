@@ -56,7 +56,7 @@ function Comparison({ run, runs, cfg }) {
   const { C, s } = useTheme();
   const result = comparison(run, runs, cfg);
   if (!result) return null;
-  return <Text style={[s.soft, { fontSize: 16 }, isBest(run, runs, cfg) && { color: C.good, fontWeight: '600' }]}>{result}</Text>;
+  return <Text style={[s.soft, { fontSize: 14 }, isBest(run, runs, cfg) && { color: C.good, fontWeight: '600' }]}>{result}</Text>;
 }
 
 /** Wetter beim Lauf, etwa „5 °C, Wind 18 km/h“. */
@@ -506,14 +506,14 @@ function Steps({ run }) {
       </View>
     );
   };
-  const times = [...list.map(([label, seconds]) => [label, seconds]), ...(rollout === null ? [] : [[`${makeSplit(0, 100).label} (1 ft)`, rollout]]), ...far.map((x) => [text(x.name), x.seconds])];
+  const times = [...list.map(([label, seconds]) => [`${label} ${unitName()}`, seconds]), ...(rollout === null ? [] : [[`${makeSplit(0, 100).label} (1 ft)`, rollout]]), ...far.map((x) => [text(x.name), x.seconds])];
   return (
     <SwipeCard
       pages={[
         [text('Zeiten in 10er-Schritten'), table(times.map(([label, seconds]) => [label, `${sec(seconds)} s`]))],
         [text('Wege in 10er-Schritten'), (
           <View>
-            {table(list.map(([label, , meters]) => [label, `${decimal(meters, 1)} m`]))}
+            {table(list.map(([label, , meters]) => [`${label} ${unitName()}`, `${decimal(meters, 1)} m`]))}
             <View style={{ paddingHorizontal: 6 }}>
               {far.map((x) => row([`${text(x.name)} (${Math.round(x.meters)} m)`, text('mit {x} {u}', { x: shown(x.kmh) })], 1))}
             </View>
@@ -538,9 +538,9 @@ export function RunDetails({ run, runs, cfg: settings, onDelete, onCar, onLoad, 
         <Text style={[s.soft, styles.hint]}>{text('Zeiten ab 0 mit 1-ft-Rollout')}</Text>
       )}
       <View style={s.card}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View style={{ flexDirection: 'row', gap: 12 }}>
           <View style={{ flex: 1, gap: 2 }}>
-            <Text style={s.strong}>{headline(run, cfg).label} {unitName()}</Text>
+            <Text style={[s.strong, { fontSize: 22 }]}>{headline(run, cfg).label} {unitName()}</Text>
             <Comparison run={run} runs={runs} cfg={cfg} />
           </View>
           <Text style={[styles.runTime, { color: C.ink }]}>{headlineValue(run, cfg)}<Text style={{ fontSize: 17, color: C.soft }}> {headlineUnit(run, cfg)}</Text></Text>
@@ -548,9 +548,9 @@ export function RunDetails({ run, runs, cfg: settings, onDelete, onCar, onLoad, 
         <Weather run={run} />
         <RunCharts key={`${run.time} ${shownKey}`} run={run} runs={runs} cfg={cfg} />
       </View>
-      <Steps run={run} />
-      {onEngine && <View style={s.list}><LinkRow first label={text('Analyse öffnen')} onPress={onEngine} /></View>}
       <Quality run={run} cfg={cfg} />
+      {onEngine && <View style={s.list}><LinkRow first label={text('Analyse öffnen')} onPress={onEngine} /></View>}
+      <Steps run={run} />
       {run.track && (
         <Pressable accessibilityRole="button" accessibilityLabel={text('Karte groß öffnen')} onPress={() => onMap(run.track)} style={styles.map}>
           <TrackMap track={run.track} height={190} />
@@ -709,7 +709,7 @@ const styles = StyleSheet.create({
   page: { paddingHorizontal: 16, paddingTop: 8, gap: 12 },
   bigRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   big: { fontSize: 88, fontWeight: '700', letterSpacing: -3.5, flexShrink: 1, ...tabular },
-  runTime: { fontSize: 32, fontWeight: '700', letterSpacing: -0.8, ...tabular },
+  runTime: { fontSize: 32, marginTop: -3, fontWeight: '700', letterSpacing: -0.8, ...tabular },
   power: { fontSize: 40, fontWeight: '700', letterSpacing: -1, ...tabular },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   hint: { paddingHorizontal: 4, fontSize: 14 },

@@ -42,6 +42,8 @@ fun SavedRun.comparison(context: Context): String? {
     } else {
         String.format(Language.locale, "%.2f s", abs(gap))
     }
+    // Ist der Unterschied kleiner als die Anzeige, steht keine Null da
+    if (amount.none { it in '1'..'9' }) return context.getString(if (gap < 0) R.string.finished_best else R.string.same_best)
     return context.getString(if (gap < 0) R.string.new_best else R.string.behind_best, amount)
 }
 

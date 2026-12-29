@@ -6,6 +6,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -14,6 +15,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.text.font.FontWeight
 
 private val Light = lightColorScheme(
     primary = Color(0xFF0060DF), onPrimary = Color.White,
@@ -50,6 +57,27 @@ private val Dark = darkColorScheme(
     surfaceContainerHighest = Color(0xFF33353A)
 )
 
+@OptIn(ExperimentalTextApi::class)
+private val GoogleSans = FontFamily(
+    listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold).map {
+        Font(R.font.google_sans_flex, it, variationSettings = FontVariation.Settings(FontVariation.weight(it.weight)))
+    }
+)
+
+/** Überschriften und große Werte in Google Sans Flex, Fließtext in der Schrift des Systems */
+private val Type = Typography().run {
+    fun TextStyle.google(weight: FontWeight? = fontWeight) = copy(fontFamily = GoogleSans, fontWeight = weight)
+    copy(
+        displayLarge = displayLarge.google(), displayMedium = displayMedium.google(), displaySmall = displaySmall.google(),
+        headlineLarge = headlineLarge.google(), headlineMedium = headlineMedium.google(FontWeight.Medium), headlineSmall = headlineSmall.google(),
+        titleLarge = titleLarge.google(FontWeight.Medium), titleMedium = titleMedium.google(), titleSmall = titleSmall.google()
+    )
+}
+
+/** Farbe der Leisten oben und unten: im dunklen Design wie die Kacheln, im hellen wie der Hintergrund. */
+val barColor: Color
+    @Composable get() = MaterialTheme.colorScheme.let { if (isSystemInDarkTheme()) it.surfaceBright else it.surfaceContainer }
+
 val canUseWallpaperColors get() = Build.VERSION.SDK_INT >= 31
 
 /** Material 3 Expressive in unserem Blau, auf Wunsch in den Farben des Hintergrundbilds. */
@@ -64,7 +92,7 @@ fun NullhundertTheme(wallpaper: Boolean, content: @Composable () -> Unit) {
         dark -> Dark
         else -> Light
     }
-    MaterialExpressiveTheme(colorScheme = colors, motionScheme = MotionScheme.expressive(), content = content)
+    MaterialExpressiveTheme(colorScheme = colors, motionScheme = MotionScheme.expressive(), typography = Type, content = content)
 }
 
 /** Hauptkarte in der Farbe des Zustands, in Hell und Dunkel gleich. curve ist die Linie aus dem Logo. */

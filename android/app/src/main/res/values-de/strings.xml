@@ -60,7 +60,8 @@
     <string name="car_play_starts">Play startet sie</string>
     <string name="car_end_detail">GPS und Sensor ausschalten</string>
 
-    <string name="new_best">Neuer Bestwert, %1$s besser</string>
+    <string name="new_best">Neuer Bestwert – %1$s besser</string>
+    <string name="same_best">Gleichauf mit deinem Bestwert</string>
     <string name="behind_best">%1$s hinter deinem Bestwert</string>
     <string name="export">Speichern</string>
     <string name="export_done">Datei gespeichert</string>
