@@ -54,6 +54,7 @@ object WatchLink {
             putString("value", card.value)
             putString("unit", card.unit)
             putString("label", card.label)
+            putString("detail", card.detail.orEmpty())
             putBoolean("on", on)
             putString("button", Language.wrap(app).getString(if (on) R.string.watch_stop else R.string.watch_start))
             putStringArray("goals", Runs.splits.map { "${it.label} ${Units.name}" }.toTypedArray())
@@ -86,6 +87,8 @@ object WatchLink {
         val data = DataMap().apply {
             putString("speed", kmh?.let { "${Units.shown(it)}" } ?: "–")
             putString("speedUnit", Units.name)
+            val forces = live?.takeIf { it.gps && it.aligned && it.kmh > 3 }
+            putString("forces", forces?.let { Language.wrap(app).getString(R.string.car_live_detail, LivePainter.g(it.forward), LivePainter.g(it.right)) }.orEmpty())
             putString("seconds", Runs.watch.seconds?.let { "${Garage.decimal(floor(it * 10) / 10, 1)} s" }.orEmpty())
             putFloat("share", min(1.0, (kmh ?: 0.0) / if (goal.brakes) goal.from else goal.to).toFloat())
         }.toByteArray()

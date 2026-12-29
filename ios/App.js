@@ -18,7 +18,7 @@ import { DeviceSearch } from './geraeteseiten';
 import { pickFile, removeRaw, saveRaw, shareDrive, shareRun } from './export';
 import { DriveRecorder, dropPoints, loadPoints, savePoints } from './fahrt';
 import {
-  MAX_ACCURACY, bestRun, clock, comparison, counted, date, headline, headlineText, headlineUnit, headlineValue, inRuns, parseSplit, peaks, sortSplits, spoken, summary, thin, timingFor,
+  MAX_ACCURACY, bestRun, clock, comparison, counted, date, headline, headlineText, headlineUnit, headlineValue, inRuns, parseSplit, peaks, sortSplits, spoken, summary, thin, timingFor, lastTimes,
 } from './laeufe';
 import { DEMOS, startDemo } from './demo';
 import { Remote, STAY, hasPartner } from './fern';
@@ -55,17 +55,17 @@ const MAX_DEMOS = 10;
 const MAX_DRIVES = 40;
 const MAX_DEMO_DRIVES = 3;
 const SAVE_DRIVE = 60000; // So oft wird die laufende Fahrt gesichert, falls die App beendet wird
-const SHOW_RESULT = 10000; // So lange steht ein fertiger Lauf mindestens groß da
+const SHOW_RESULT = 20000; // So lange steht ein fertiger Lauf mindestens groß da
 const WEATHER_PAUSE = 5 * 60000; // Abstand zwischen zwei Versuchen
 const WEATHER_DAYS = 3 * 86400000;
 const LOAD_FRESH = 3 * 3600000; // so lange gilt die letzte Beladung für neue Läufe
 
 const PHASES = {
-  OFF: ['Messung ist aus', 'Handy fest einlegen, dann starten'],
+  OFF: ['Messung ist aus', 'Handy fest einlegen und nach dem Start nicht mehr bewegen'],
   NO_GPS: ['Warte auf GPS', 'Freie Sicht zum Himmel hilft'],
   WAIT_STOP: ['Anhalten', 'Zeiten ab 0 beginnen im Stillstand'],
-  SETTLING: ['Kurz stehen bleiben', 'Der Sensor stellt sich ein'],
-  READY: ['Bereit', 'Losfahren startet die Messung'],
+  SETTLING: ['Kurz stehen bleiben', 'Der Sensor stellt sich ein, Handy nicht bewegen'],
+  READY: ['Bereit', 'Handy nicht bewegen, Losfahren startet die Zeit'],
   RUNNING: ['Messung läuft', 'Endet, sobald du vom Gas gehst'],
 };
 
@@ -81,6 +81,9 @@ function phaseTexts(phase, main, accuracy) {
       : t('Etwas unter {x} {u} beginnen, dann Gas geben', { x: shown(main.from) }),
   };
 }
+
+/** Fahrwerte für Auto und Uhr, leer im Stand oder solange die Richtung nicht bekannt ist. */
+const gLine = ({ aligned, kmh, forward, right }) => (aligned && kmh > 3 ? t('Längs {x} g, quer {y} g', { x: gText(forward), y: gText(right) }) : '');
 
 const freshLoad = (last) => (last && Date.now() - last.time < LOAD_FRESH ? last.load : undefined);
 
@@ -164,6 +167,7 @@ function Main() {
   const release = useRef(null);
   const lastUse = useRef(0);
   const shownSince = useRef(0);
+  const startedAt = useRef(0); // Beginn der Messung, für das letzte Ergebnis im Auto
   const course = useRef([]); // Tempo seit Beginn des Laufs, für die Kurve im Auto
   const tracker = useMemo(() => new LiveTracker(), []);
   const watch = useMemo(() => new Stopwatch(), []);
@@ -320,8 +324,8 @@ function Main() {
         setSpeed(shown(fix.speed * 3.6));
         if (now.current.settings.carLive) {
           setSnapshot(tracker.current());
-          // Ein Ergebnis bleibt zehn Sekunden stehen
-          if (Date.now() - shownSince.current > 10000) setResult(null);
+          // Ein Ergebnis bleibt eine Weile stehen und danach, solange das Auto steht. Die Zeit steht dann noch klein dabei.
+          if (Date.now() - shownSince.current > SHOW_RESULT && fix.speed > 1) setResult(null);
         }
         return undefined;
       },
@@ -367,6 +371,7 @@ function Main() {
           hidden: Array.isArray(saved.hidden) ? [...saved.hidden.filter(isTile), ...(saved.launch ? [] : HIDDEN)] : s.hidden,
           launch: LAUNCH[saved.launch] ? saved.launch : s.launch,
           design: DESIGNS.some(([key]) => key === saved.design) ? saved.design : s.design,
+          swapped: saved.swapped === true,
           // Bis 1.11 war „Pulsierende Linie“ die Voreinstellung und stand auch ohne eigene Wahl im Speicher
           signal: SIGNALS.some(([key]) => key === saved.signal) && !(saved.signal === 'line' && !saved.design) ? saved.signal : s.signal,
           maxima: saved.maxima ?? s.maxima,
@@ -492,11 +497,15 @@ function Main() {
     if (loaded) publish();
   }, [loaded, phase, timing, finished, runs, settings, inFront, ready, accuracy > MAX_ACCURACY]);
   useEffect(() => {
+    if (loaded) remote.current?.publishTimes(lastTimes(runsOf(runs, settings), settings));
+  }, [loaded, runs, settings]);
+  useEffect(() => {
     if (off) return undefined;
     const id = setInterval(() => {
-      const { kmh, gps } = tracker.current();
+      const now = tracker.current();
+      const { kmh, gps } = now;
       remote.current?.live({
-        speed: gps ? `${shown(kmh)}` : '–', speedUnit: unitName(), seconds: watch.seconds === null ? '' : `${decimal(Math.floor(watch.seconds * 10) / 10, 1)} s`,
+        speed: gps ? `${shown(kmh)}` : '–', speedUnit: unitName(), forces: gps ? gLine(now) : '', seconds: watch.seconds === null ? '' : `${decimal(Math.floor(watch.seconds * 10) / 10, 1)} s`,
       });
     }, 250);
     return () => clearInterval(id);
@@ -513,14 +522,17 @@ function Main() {
       // Grau der bisher beste Lauf, orange der laufende oder gerade beendete
       const reference = bestRun(main, counted(runsOf(runs, settings)), settings);
       const curve = thin(result?.curve ?? (running ? course.current : reference?.curve ?? []));
+      // Bei Zielen aus der Fahrt sieht man sonst nicht, worauf die App wartet
+      const state = running ? t('{x} läuft', { x: main.label }) : texts.canGo ? t('Bereit für {x}', { x: main.label }) : texts.title;
+      const last = runs.find((r) => r.time >= startedAt.current);
       const look = { curve, fresh: !!result || running, goal: split.brakes ? split.from : split.to, active: texts.canGo };
       if (result) {
         carplay.show({
           ...look,
           label,
           title: `${headlineValue(result, settings)} ${headlineUnit(result, settings)}`,
-          detail: `${label} · ${comparison(result, runs, settings)
-            ?? (texts.canGo ? t('Bereit für die nächste Fahrt') : summary(result, settings) || date(result))}`,
+          detail: `${label} · ${texts.canGo && Date.now() - shownSince.current > SHOW_RESULT ? t('Bereit für die nächste Fahrt') : comparison(result, runs, settings)
+            ?? (summary(result, settings) || date(result))}`,
           short: `${headlineValue(result, settings)} ${headlineUnit(result, settings)}`,
         });
       } else if (settings.carLive && snapshot?.gps) {
@@ -530,9 +542,10 @@ function Main() {
           title: `${shown(snapshot.kmh)} ${unitName()}`,
           // Im Stand zählt der Hinweis, in Fahrt die G-Kräfte. „Anhalten“ wäre dann eine falsche Anweisung.
           detail: [
-            (texts.canGo || snapshot.kmh <= 3) && texts.title,
-            snapshot.aligned && snapshot.kmh > 3 && !(accuracy > MAX_ACCURACY)
-              ? t('Längs {x} g, quer {y} g', { x: gText(snapshot.forward), y: gText(snapshot.right) }) : texts.detail,
+            (texts.canGo || snapshot.kmh <= 3) && state,
+            accuracy > MAX_ACCURACY ? texts.detail
+              : last && !running && (texts.canGo || snapshot.kmh <= 3) ? t('Zuletzt {x}', { x: `${headlineValue(last, settings)} ${headlineUnit(last, settings)}` })
+                : gLine(snapshot) || texts.detail,
           ].filter(Boolean).join(' · '),
           short: `${shown(snapshot.kmh)}`,
         });
@@ -541,7 +554,7 @@ function Main() {
           ...look,
           label,
           title: running ? `${speed} ${unitName()}` : texts.title,
-          detail: running && !(accuracy > MAX_ACCURACY) ? texts.title : texts.detail,
+          detail: running && !(accuracy > MAX_ACCURACY) ? state : texts.detail,
           short: running ? `${speed}` : texts.canGo ? t('Bereit') : '…',
         });
       }
@@ -575,6 +588,7 @@ function Main() {
     demo.current = !!kind;
     recall();
     lastFix.current = null;
+    startedAt.current = Date.now();
     setDemoMax(NO_MAX);
     lastUse.current = Date.now();
     tracker.reset();

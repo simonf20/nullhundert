@@ -85,6 +85,19 @@ export function steps(run) {
   return list;
 }
 
+/** Zeiten der letzten Fahrt für das Widget, das Ziel zuerst: { title, date, rows: [[Name, Wert, Bestwert]] }. */
+export function lastTimes(runs, cfg) {
+  const run = runs[0];
+  if (!run) return { title: text('Letzte Fahrt'), date: text('Noch keine Fahrt'), rows: [] };
+  const good = counted(runs);
+  const first = ([x]) => (x.key === cfg.main.key ? 0 : 1);
+  const rows = [...timings(run, cfg)].sort((a, b) => first(a) - first(b))
+    .map(([x, timing]) => [x.label, `${valueText(x, timing)} ${x.brakes ? 'm' : 's'}`, !run.demo && bestRun(x, good, cfg)?.time === run.time]);
+  const quarter = quarterOf(run, cfg);
+  if (quarter) rows.push([text('¼ Meile'), `${sec(quarter.seconds)} s`, false]);
+  return { title: text(run.demo ? 'Demo' : 'Letzte Fahrt'), date: date(run), rows };
+}
+
 /** Achtel- und Viertelmeile aus dem Stand als { name, meters, seconds, kmh }, soweit der Lauf reicht. Ohne 1-ft-Rollout. */
 export function miles(run) {
   if (brakes(run)) return [];

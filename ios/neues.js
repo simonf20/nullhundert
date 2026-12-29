@@ -8,6 +8,9 @@ export const VERSION = app.expo.version;
 
 const NEWS = [
   ['1.15', [
+    'Zweites Widget „Letzte Fahrt“: alle Zeiten mit Datum und Uhrzeit',
+    'Im Auto bleibt das Ergebnis länger stehen, danach steht die letzte Zeit klein dabei. Bei Zielen wie 80–120 steht da, worauf die App wartet',
+    'Uhr: Geschwindigkeit, G-Kräfte und Hinweise schon vor der Fahrt',
     'Variante 2 des Designs zum Ausprobieren: Hintergrund und Kacheln tauschen die Farbe',
     'Messwerte größer, höchstens zwei nebeneinander',
     'Klarere Namen: Fahrt, Geschwindigkeit und Querbeschleunigung. Eine ganze mitgeschriebene Strecke heißt Aufzeichnung',
