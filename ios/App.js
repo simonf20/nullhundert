@@ -161,6 +161,7 @@ function Main() {
     design: 'auto', // hell, dunkel oder wie das iPhone
     tight: false, // Strich in Abschnitten ohne Abstand: 0-100
     symbols: false, // Auswahl oben nur als Symbol statt mit Text
+    blueSwitch: false, // Umschalter in Blau statt Grau
     swapped: false, // Variante 2: Hintergrund und Kacheln getauscht
     ground: '', // Hintergrund aus GROUNDS, leer = Standard
     signal: 'sweep', // Anzeige auf jeder Seite, solange gemessen wird
@@ -401,6 +402,7 @@ function Main() {
           hidden: Array.isArray(saved.hidden) ? [...saved.hidden.filter(isTile), ...(saved.launch ? [] : HIDDEN)] : s.hidden,
           launch: LAUNCH[saved.launch] ? saved.launch : s.launch,
           design: DESIGNS.some(([key]) => key === saved.design) ? saved.design : s.design,
+          blueSwitch: saved.blueSwitch === true,
           swapped: saved.swapped === true,
           symbols: saved.symbols === true,
           tight: saved.tight === true,
@@ -463,8 +465,8 @@ function Main() {
   useEffect(() => {
     if (!loaded) return;
     setDesign(settings.design);
-    setFlat(settings.swapped, settings.ground);
-  }, [loaded, settings.design, settings.swapped, settings.ground]);
+    setFlat(settings.swapped, settings.ground, settings.blueSwitch);
+  }, [loaded, settings.design, settings.swapped, settings.ground, settings.blueSwitch]);
 
   const { devices } = settings;
   const needed = loaded && (inFront || phase !== 'OFF');

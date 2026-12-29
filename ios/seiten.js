@@ -766,6 +766,9 @@ export function LookSettings({ cfg, onChange, onSignal }) {
       <Text accessibilityRole="header" style={s.heading}>{text('Hintergrund')}</Text>
       <GroundPicker value={cfg.ground} onChange={(ground) => onChange({ ground })} />
 
+      <Text accessibilityRole="header" style={s.heading}>{text('Umschalter')}</Text>
+      <Chips value={cfg.blueSwitch} onChange={(blueSwitch) => onChange({ blueSwitch })} choices={[[false, text('Grau')], [true, text('Blau')]]} />
+
       <Text accessibilityRole="header" style={s.heading}>{text('Auswahl oben rechts')}</Text>
       <Chips value={cfg.symbols} onChange={(symbols) => onChange({ symbols })} choices={[[false, text('Mit Text')], [true, text('Nur Symbol')]]} />
       <Text style={[s.soft, styles.hint]}>{text('Ziel, Filter und Fahrt in der Titelleiste: entweder mit dem gewählten Wert oder nur als Symbol, etwa die Rennflagge.')}</Text>

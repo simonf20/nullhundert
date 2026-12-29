@@ -492,6 +492,8 @@
     <string name="this_run">This run</string>
     <string name="other_run">Other run</string>
     <string name="difference">Change</string>
+    <string name="wallpaper">Colors from your wallpaper</string>
+    <string name="wallpaper_detail">Instead of the Nullhundert blue</string>
     <string name="speed_brief">Speed</string>
     <string name="in_car_detail">Display and starting in the car</string>
     <string name="comparison_tuned">After a new engine tune, the reported torque can be wrong. “Power from the drive” does not depend on it.</string>

@@ -1,5 +1,6 @@
 package de.nullhundert.app
 
+import android.os.Build
 import androidx.annotation.StringRes
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -8,10 +9,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -78,9 +82,11 @@ private val Type = Typography().run {
 val barColor: Color
     @Composable get() = MaterialTheme.colorScheme.let { if (isSystemInDarkTheme()) it.surfaceBright else it.surfaceContainer }
 
-/** Kräftiges Blau für Tacho und G-Kreis. Im dunklen Design ist primary dafür zu blass. */
+/** Kräftiges Blau für Tacho und G-Kreis. Im dunklen Design ist primary dafür zu blass, eigene Farben vom Hintergrundbild bleiben. */
 val dialBlue: Color
     @Composable get() = MaterialTheme.colorScheme.primary.let { if (it == Dark.primary) Color(0xFF4C9BFF) else it }
+
+val canUseWallpaperColors get() = Build.VERSION.SDK_INT >= 31
 
 /** Hintergrundfarben zur Auswahl. Kacheln und Schrift bleiben gleich, nur zu Grau gehören im dunklen Design hellere Kacheln. */
 enum class Ground(@param:StringRes val title: Int, private val light: Long?, private val dark: Long?) {
@@ -95,12 +101,18 @@ enum class Ground(@param:StringRes val title: Int, private val light: Long?, pri
     fun color(night: Boolean) = (if (night) dark else light)?.let { Color(it) }
 }
 
-/** Material 3 Expressive in unserem Blau. swapped ist Variante 2: Hintergrund und Kacheln tauschen die Farbe. */
+/** Material 3 Expressive in unserem Blau, auf Wunsch in den Farben des Hintergrundbilds. swapped ist Variante 2: Hintergrund und Kacheln tauschen die Farbe. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun NullhundertTheme(swapped: Boolean, ground: Ground, content: @Composable () -> Unit) {
+fun NullhundertTheme(wallpaper: Boolean, swapped: Boolean, ground: Ground, content: @Composable () -> Unit) {
     val dark = isSystemInDarkTheme()
-    val colors = (if (dark) Dark else Light).let {
+    val context = LocalContext.current
+    val colors = when {
+        wallpaper && Build.VERSION.SDK_INT >= 31 ->
+            if (dark) dynamicDarkColorScheme(context).let { it.copy(surfaceContainer = Color.Black, surfaceBright = it.surfaceContainer) } else dynamicLightColorScheme(context)
+        dark -> Dark
+        else -> Light
+    }.let {
         if (swapped) it.copy(surfaceContainer = it.surfaceBright, surfaceBright = it.surfaceContainer, surfaceContainerHigh = it.surfaceBright) else it
     }.let {
         val own = ground.color(dark) ?: return@let it
@@ -116,14 +128,18 @@ private val Orange = Color(0xFFFF9F0A)
 
 enum class CardState { OFF, WAIT, READY, RUNNING, DONE, BEST }
 
-/** Blau aus und fertig, grau warten, grün bereit, orange im Lauf, Gold für den Bestwert. */
+/** Blau aus und fertig, grau warten, grün bereit, orange im Lauf, Gold für den Bestwert. Mit Hintergrundbild-Farben ersetzt die Hauptfarbe das Blau. */
 @Composable
-fun stateLook(state: CardState): StateLook = when (state) {
+fun stateLook(state: CardState, wallpaper: Boolean): StateLook = when (state) {
     CardState.RUNNING -> StateLook(Orange, Color(0xFF1A0F00), Color(0xFFC97800), from = Color(0xFFFFB340), to = Color(0xFFFF9500))
     CardState.READY -> StateLook(Color(0xFF1B7A35), Color.White, Orange, from = Color(0xFF238842), to = Color(0xFF14662B))
     CardState.WAIT -> StateLook(Color(0xFF48484C), Color.White, Orange, from = Color(0xFF5C5C62), to = Color(0xFF3A3A3E))
     CardState.BEST -> StateLook(Color(0xFFE8BC3C), Color(0xFF2A1D00), Color(0xFF9A7400), Color(0xFFFBE79A))
-    else -> StateLook(Color(0xFF0060DF), Color.White, Orange, from = Color(0xFF1A72EA), to = Color(0xFF004FC0))
+    else -> if (wallpaper) {
+        MaterialTheme.colorScheme.let { StateLook(it.primaryContainer, it.onPrimaryContainer, it.primary) }
+    } else {
+        StateLook(Color(0xFF0060DF), Color.White, Orange, from = Color(0xFF1A72EA), to = Color(0xFF004FC0))
+    }
 }
 
 /** Grün für „bereit“ und Bestwerte. */

@@ -17,7 +17,6 @@
 - Diagramm in den Fahrtdetails über Zeit oder Strecke, bei einer Strecke als Ziel zuerst über der Strecke
 - Fahrtdetails: dritte Tabelle „Nach Strecke“ mit Zeit und Geschwindigkeit bei 60 ft, 330 ft, ⅛ Meile, 1000 ft, ¼ Meile und eigenen Strecken
 - Android Auto und Wear OS: im Lauf Zeit und zweiter Wert
-- Die Farben vom Hintergrundbild entfallen, Nullhundert bleibt blau
 
 ### iPhone 1.16.0
 
@@ -34,6 +33,7 @@
 - Diagramm in den Fahrtdetails über Zeit oder Strecke, bei einer Strecke als Ziel zuerst über der Strecke
 - Fahrtdetails: dritte Tabelle „Nach Strecke“ mit Zeit und Geschwindigkeit bei 60 ft, 330 ft, ⅛ Meile, 1000 ft, ¼ Meile und eigenen Strecken
 - CarPlay: im Lauf Zeit und zweiter Wert
+- Umschalter in Grau oder Blau, wählbar unter „Optik“
 - Neuer Umschalter als breite Kapsel, Ziel und Filter wieder mit Text in der Titelleiste, kleineres Profilbild mit Rand aus Glas
 - Helles Design mit weißem Hintergrund und grauen Kacheln. Einstellungen und andere Blätter liegen sichtbar eine Ebene höher: hellgrau mit weißen Kacheln, im dunklen Design dunkelgrau
 
