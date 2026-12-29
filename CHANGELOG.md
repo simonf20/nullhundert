@@ -7,7 +7,7 @@
 - RaceBox: Die Beschleunigung kommt jetzt vom Gerät statt vom Handy, 25-mal pro Sekunde und unabhängig von der Einbaulage. Reißt die Verbindung ab, übernimmt nach 2 Sekunden wieder das Handy. In den Fahrtdetails steht, was gemessen hat
 - Strecken als Ziel: ⅛ und ¼ Meile sind voreingestellt, eigene von 15 bis 3000 m unter „Ziel und Abschnitte“, einzugeben in Metern, Meilen oder Fuß
 - Kürzerer Strich mit etwas Abstand in Abschnitten wie 0 - 100
-- Diagramme und Leistungskurve: feine Trennlinien zwischen Kopf und Werten
+- Diagramme und Leistungskurve: feine Trennlinien zwischen Kopf und Werten, auch bei den 10er-Schritten und der geschätzten Motorleistung
 - Hauptkarte: Kleinere Werte sind mit einem feinen Strich abgetrennt, die große Zahl lässt ihnen mehr Platz
 - Einstellungen: neue Seite „Optik“ mit Design, Hintergrund und Anzeige beim Messen. Neu darin: Auswahl oben rechts mit Text oder nur als Symbol, Hintergrund Grau, Strich in Abschnitten mit oder ohne Abstand. Sprache und Einheit haben eine eigene Seite
 - Kacheln der Livewerte etwas kleiner
@@ -21,7 +21,7 @@
 - RaceBox: Die Beschleunigung kommt jetzt vom Gerät statt vom Handy, 25-mal pro Sekunde und unabhängig von der Einbaulage. Reißt die Verbindung ab, übernimmt nach 2 Sekunden wieder das Handy. In den Fahrtdetails steht, was gemessen hat
 - Strecken als Ziel: ⅛ und ¼ Meile sind voreingestellt, eigene von 15 bis 3000 m unter „Ziel und Abschnitte“, einzugeben in Metern, Meilen oder Fuß
 - Kürzerer Strich mit etwas Abstand in Abschnitten wie 0 - 100
-- Diagramme und Leistungskurve: feine Trennlinien zwischen Kopf und Werten
+- Diagramme und Leistungskurve: feine Trennlinien zwischen Kopf und Werten, auch bei den 10er-Schritten und der geschätzten Motorleistung
 - Hauptkarte: Kleinere Werte sind mit einem feinen Strich abgetrennt, die große Zahl lässt ihnen mehr Platz
 - Einstellungen: neue Seite „Optik“ mit Design, Hintergrund und Anzeige beim Messen. Neu darin: Auswahl oben rechts mit Text oder nur als Symbol, Hintergrund Grau, Strich in Abschnitten mit oder ohne Abstand. Sprache und Einheit haben eine eigene Seite
 - Kacheln der Livewerte etwas kleiner
