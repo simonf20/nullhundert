@@ -265,6 +265,7 @@ private fun PowerCurve(info: EngineInfo, other: EngineInfo?, heat: HeatEffect?) 
         return@InfoCard
     }
     Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        HorizontalDivider()
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val span = if (plateau.first == plateau.second) "${plateau.first}" else "${plateau.first}–${plateau.second}"
             Legend(stringResource(R.string.torque), "${number(torque.value)} Nm", stringResource(R.string.at_rpm, span, rpmUnit), TORQUE)

@@ -27,7 +27,7 @@ export const Layer = createContext(false);
 
 // Flächen in Stufen wie auf gruppierten Seiten von iOS: ground = Hintergrund, card = Kachel, inner = Kachel in der Kachel
 const LIGHT = {
-  ground: '#EEEEF3', card: '#FFFFFF', inner: '#EEEEF3', bar: '#FBFBFD', line: '#E3E3E8', ink: '#111113', soft: '#66666B',
+  ground: '#EEEEF3', card: '#FFFFFF', inner: '#EEEEF3', bar: '#FBFBFD', line: '#DADAE0', ink: '#111113', soft: '#66666B',
   blue: '#0060DF', button: '#0060DF', good: '#1B7A35', bad: '#C4281C', delete: '#D92D20', ghost: '#A9A9B0', track: '#DADAE0', thumb: '#FFFFFF', faint: '#5C5C62', record: '#E0281C', within: '#F28A00', reached: '#1B9E3F', off: '#C9C9D0',
 };
 const DARK = {
@@ -35,7 +35,7 @@ const DARK = {
   blue: '#4C9BFF', button: '#0060DF', good: '#32D76B', bad: '#FF6961', delete: '#D92D20', ghost: '#77777F', track: '#48484C', thumb: '#17171A', faint: '#B9B9C0', record: '#FF453A', within: '#FF9F0A', reached: '#32D76B', off: '#48484C',
 };
 // Variante 1 wie in den Apps von Apple: weißer oder schwarzer Hintergrund mit grauen Kacheln. Variante 2 tauscht beides.
-const WHITE = { ...LIGHT, ground: LIGHT.card, card: LIGHT.ground, inner: LIGHT.card, line: '#D9D9DF', track: '#D0D0D7' };
+const WHITE = { ...LIGHT, ground: LIGHT.card, card: LIGHT.ground, inner: LIGHT.card, line: '#CCCCD4', track: '#D0D0D7' };
 const DARK2 = { ...DARK, ground: DARK.card, card: DARK.ground, inner: DARK.card, line: '#343437' };
 export const tabular = { fontVariant: ['tabular-nums'] };
 export const gText = (v) => sec(Math.abs(v));
@@ -155,6 +155,12 @@ export function PageTitle({ title, profile, onPress }) {
       <Text accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={1.15} style={[styles.title, { color: C.ink }]}>{title}</Text>
     </View>
   );
+}
+
+/** Feine Trennlinie in einer Karte. */
+export function Rule({ style }) {
+  const { C } = useTheme();
+  return <View style={[{ height: 1, backgroundColor: C.line }, style]} />;
 }
 
 /** Kleine Kachel mit einem Wert, auf Wunsch mit dem Maximum oder einem Zusatz (sub) darunter. Mit onPress lässt sie sich auswählen. */

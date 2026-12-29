@@ -20,6 +20,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -234,6 +235,7 @@ fun Charts(
                 Text(stringResource(if (mark == null) R.string.mark_set else R.string.mark_remove))
             }
         }
+        HorizontalDivider(Modifier.padding(bottom = 10.dp))
         // Alle Werte in drei gleich breiten Spalten
         val wide = 3
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
