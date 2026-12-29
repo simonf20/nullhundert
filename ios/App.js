@@ -879,7 +879,7 @@ function Main() {
       },
       content: (
         <MeasurePage
-          texts={texts} accuracy={accuracy} gps={source} off={off} running={running} live={live} finished={finished} runs={runs} drives={shownDrives} cfg={settings} onOpen={open}
+          texts={texts} accuracy={accuracy} gps={source} off={off} running={running} live={live} finished={finished} runs={runs} drives={shownDrives} cfg={settings} onOpen={open} onOpenDrive={(d) => setOpenedDrive(d.time)}
           onToggle={off ? start : stop} />
       ),
     },

@@ -272,7 +272,7 @@
     <string name="min_max">Min–max</string>
     <string name="change_range">Range %1$s, change</string>
     <string name="range_none">No run contains %1$s %2$s.</string>
-    <string name="range_tap">Tap a time or distance to see only that range in the chart, tap again for the whole run.</string>
+    <string name="range_tap">Tap a time or distance to see only that range in the chart, tap a maximum to jump to it.</string>
     <string name="at_time">at</string>
     <string name="signal_grow">Growing edge</string>
     <string name="best_time">Best time so far</string>
@@ -579,6 +579,7 @@
     <string name="code_gearbox">Transmission control</string>
     <string name="code_lambda">Oxygen sensor before cat</string>
     <string-array name="news_1_15">
+        <item>Tap a best value twice to open its run, the first tap shows its date</item>
         <item>Live: third page with distance covered and elevation profile</item>
         <item>Charts with clearly distinguishable colors</item>
         <item>Tap a time or distance to see only that range in the chart</item>

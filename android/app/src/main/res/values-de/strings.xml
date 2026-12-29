@@ -270,7 +270,7 @@
     <string name="min_max">Min–Max</string>
     <string name="change_range">Bereich %1$s, ändern</string>
     <string name="range_none">Keine Fahrt enthält %1$s %2$s.</string>
-    <string name="range_tap">Zeit oder Weg antippen zeigt nur diesen Abschnitt im Diagramm, nochmal antippen die ganze Fahrt.</string>
+    <string name="range_tap">Zeit oder Weg antippen zeigt nur diesen Abschnitt im Diagramm, ein Höchstwert springt an seine Stelle.</string>
     <string name="at_time">bei</string>
     <string name="signal_grow">Wachsender Rand</string>
     <string name="best_time">Bisherige Bestzeit</string>
@@ -577,6 +577,7 @@
     <string name="code_gearbox">Getriebesteuerung</string>
     <string name="code_lambda">Lambdasonde vor Kat</string>
     <string-array name="news_1_15">
+        <item>Bestwert zweimal antippen öffnet die Fahrt dazu, das erste Tippen zeigt ihr Datum</item>
         <item>Live: dritte Seite mit zurückgelegter Strecke und Höhenprofil</item>
         <item>Diagramme mit deutlich unterscheidbaren Farben</item>
         <item>Zeit oder Weg antippen zeigt nur diesen Abschnitt im Diagramm</item>

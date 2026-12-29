@@ -632,7 +632,7 @@ class MainActivity : ComponentActivity() {
                     Box(Modifier.fillMaxSize()) {
                         when (shown) {
                             "measure" -> {
-                                MeasurePage(state, padding) { openedTime = it.time }
+                                MeasurePage(state, padding, { openedDrive = it.time }) { openedTime = it.time }
                                 ToggleMeasuring(
                                     state.phase == Phase.OFF,
                                     Modifier.align(Alignment.BottomCenter).padding(bottom = padding.calculateBottomPadding())

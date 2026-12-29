@@ -8,6 +8,7 @@ export const VERSION = app.expo.version;
 
 const NEWS = [
   ['1.15', [
+    'Bestwert zweimal antippen öffnet die Fahrt dazu, das erste Tippen zeigt ihr Datum',
     'Live: dritte Seite mit zurückgelegter Strecke und Höhenprofil',
     'Diagramme mit deutlich unterscheidbaren Farben',
     'Zeit oder Weg antippen zeigt nur diesen Abschnitt im Diagramm',

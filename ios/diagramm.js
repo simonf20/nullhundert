@@ -121,8 +121,8 @@ function Plot({ series, width, zero, step, marker, mark, kind }) {
 }
 
 /** Diagramme zu einem Lauf, ab dem Beginn des Abschnitts gezählt, gestrichelt der bisher beste Lauf. Von den Fahrzeugdaten nur die ausgewählten. */
-/** Diagramm eines Laufs. Mit only zeigt es nur den Abschnitt, mit etwas Rand. */
-export function RunCharts({ run, runs, cfg, only: part }) {
+/** Diagramm eines Laufs. Mit only zeigt es nur den Abschnitt, mit etwas Rand. jump = { at, key } setzt den Griff an eine Stelle und zeigt diese Größe dazu. */
+export function RunCharts({ run, runs, cfg, only: part, jump }) {
   const [zero, finish] = headlineSpan(run, cfg);
   const data = useMemo(() => channels({ ...run, obd: only(run.obd, cfg.obdValues) }, zero), [run, zero, cfg.obdValues]);
   const { ghost, shift } = curveMarks(run, runs, cfg);
@@ -133,7 +133,7 @@ export function RunCharts({ run, runs, cfg, only: part }) {
     const cut = (list) => list && list.slice(from, to);
     return { speed: cut(data.speed), g: cut(data.g), way: cut(data.way), height: cut(data.height), obd: Object.fromEntries(Object.entries(data.obd).map(([key, list]) => [key, cut(list)])) };
   }, [data, from, to]);
-  return <Charts data={seen} step={CURVE_STEP} zero={zero - from} start={finish - from} ghost={ghost.map((v, i) => [i + shift - from, toUnit(v)])} />;
+  return <Charts data={seen} step={CURVE_STEP} zero={zero - from} start={(jump?.at ?? finish) - from} picked={[...new Set(['speed', jump?.key ?? 'speed'])]} ghost={ghost.map((v, i) => [i + shift - from, toUnit(v)])} />;
 }
 
 const only = (obd, keys) => obd && Object.fromEntries(Object.entries(obd).filter(([key]) => keys.includes(key)));

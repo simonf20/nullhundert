@@ -20,7 +20,7 @@ import { distanceText } from './strecke';
 import { SWITCHER, Switcher } from './umschalter';
 import { UNITS, fromUnit, shown, toUnit, unitName } from './einheit';
 import {
-  bestRun, bestValues, byDay, clock, comparison, counted, date, gap, headline, headlineSpan, headlineUnit, headlineValue, inRuns, isBest, isBestAnywhere, miles, maximaOf, problem, quarterOf, reach, sec, steps, timingFor, timings, usesRollout, wayOf, withRollout,
+  bestRun, bestValues, byDay, clock, comparison, counted, date, gap, headline, headlineSpan, headlineUnit, headlineValue, inRuns, isBest, isBestAnywhere, miles, maximaOf, moment, problem, quarterOf, reach, sec, steps, timingFor, timings, usesRollout, wayOf, withRollout,
 } from './laeufe';
 import { driveChannels, loadPoints } from './fahrt';
 import { LockProvider } from './griff';
@@ -30,7 +30,7 @@ import { configRows } from './konfiguration';
 import { CURVE_STEP, makeSplit } from './messung';
 import { choose } from './rahmen';
 import { LANGUAGES, decimal, t as text } from './sprache';
-import { placeAt } from './verlauf';
+import { channels, placeAt } from './verlauf';
 
 const FIRST = BAND + 8; // Dort beginnt auf jedem Reiter das erste Element unter der Titelleiste
 const MIN_SPAN = 10; // in der gewählten Einheit
@@ -170,8 +170,8 @@ function Big({ value, unit }) {
   );
 }
 
-/** Seiten zum Wischen: Zeiten, Wege, höchste Werte der Fahrdynamik und Fahrzeugdaten. Leere Seiten fehlen. runs und drives sind schon ausgesucht, forces und obdValues die gewünschten Messwerte. */
-function ValueCard({ runs, drives, cfg, times, names, pick, mark = '', forces = Object.keys(FORCES), obdValues }) {
+/** Seiten zum Wischen: Zeiten, Wege, höchste Werte der Fahrdynamik und Fahrzeugdaten. Leere Seiten fehlen. runs und drives sind schon ausgesucht, forces und obdValues die gewünschten Messwerte. act(id) liefert, was beim Antippen passiert. */
+function ValueCard({ runs, drives, cfg, times, names, act = () => null, mark = '', forces = Object.keys(FORCES), obdValues }) {
   const max = maximaOf(runs, drives);
   const ways = cfg.splits.map((x) => [x, Math.min(...runs.map((r) => wayOf(r, x, cfg)).filter((w) => w !== null))]).filter(([, w]) => Number.isFinite(w));
   const force = (key) => (
@@ -179,37 +179,68 @@ function ValueCard({ runs, drives, cfg, times, names, pick, mark = '', forces = 
       : { label: text('Max. {x}', { x: text(FORCES[key]) }), value: max[key] > 0 ? decimal(max[key], 2) : '–', unit: max[key] > 0 ? 'g' : '' });
   const pages = [
     [names[0], times],
-    [names[1], ways.map(([x, w]) => ({ label: x.label, value: decimal(w, 1), unit: 'm', ...pick?.(x) }))],
-    ['Fahrdynamik', Object.keys(FORCES).filter((key) => forces.includes(key)).map(force)],
-    ['Fahrzeugdaten', obdPeakTiles(Object.fromEntries(Object.entries(max.obd).filter(([key]) => !obdValues || obdValues.includes(key))))],
+    [names[1], ways.map(([x, w]) => ({ label: x.label, value: decimal(w, 1), unit: 'm', id: `w${x.key}`, ...act(`w${x.key}`) }))],
+    ['Fahrdynamik', Object.keys(FORCES).filter((key) => forces.includes(key)).map((key) => ({ id: key, ...force(key), ...(max[key] > 0 && act(key)) }))],
+    ['Fahrzeugdaten', obdPeakTiles(Object.fromEntries(Object.entries(max.obd).filter(([key]) => !obdValues || obdValues.includes(key)))).map((item) => ({ ...item, ...act(item.id) }))],
   ].filter(([, items]) => items.length);
   if (!pages.length) return null;
   return <SwipeCard pages={pages.map(([name, items]) => [`${text(name)}${mark}`, <Tiles key={name} inner columns={columnsFor(items.length)} items={items} />])} />;
 }
 
 /** Viertelmeile mit dem Tempo am Ende. */
-const quarterTile = (quarter, always) => (quarter ? [{ label: text('¼ Meile'), value: sec(quarter.seconds), unit: 's', sub: `${shown(quarter.kmh)} ${unitName()}` }] : always ? [{ label: text('¼ Meile'), value: '–' }] : []);
+const quarterTile = (quarter, always, act) => (quarter ? [{ id: 'quarter', label: text('¼ Meile'), value: sec(quarter.seconds), unit: 's', sub: `${shown(quarter.kmh)} ${unitName()}`, ...act?.('quarter') }] : always ? [{ label: text('¼ Meile'), value: '–' }] : []);
 
-/** Bestwerte aus mehreren Läufen und Fahrten. */
-function BestCard({ runs: allRuns, drives: allDrives, cfg }) {
+/** Der Eintrag mit dem höchsten Wert */
+const highest = (list, value) => list.reduce((best, x) => (best === null || value(x) > value(best) ? x : best), null);
+
+/** Bestwerte aus mehreren Läufen und Fahrten. Der erste Tipp auf einen Wert zeigt, wann er gefallen ist, der zweite öffnet die Fahrt oder Aufzeichnung. */
+function BestCard({ runs: allRuns, drives: allDrives, cfg, onOpen, onOpenDrive }) {
+  const [chosen, setChosen] = useState(null);
   const all = [...allRuns, ...allDrives];
   if (!all.length) return null;
   // Demos zählen nur, solange es nichts anderes gibt
   const demo = all.every((x) => x.demo);
   const fits = (x) => !x.demo === !demo;
   const runs = allRuns.filter((r) => fits(r) && !problem(r));
-  const quarter = runs.map((r) => quarterOf(r, cfg)).filter(Boolean).sort((a, b) => a.seconds - b.seconds)[0];
-  const times = [...bestValues(runs, cfg).filter(([x]) => !x.brakes).map(([x, t]) => ({ label: x.label, value: sec(t.seconds), unit: 's' })), ...quarterTile(quarter, true)];
-  return <ValueCard runs={runs} drives={allDrives.filter(fits)} cfg={cfg} times={times} names={['Bestzeiten', 'Kürzeste Wege']} forces={cfg.forces} obdValues={cfg.obdValues} mark={demo ? ` (${text('Demo')})` : ''} />;
+  const drives = allDrives.filter(fits);
+  const far = highest(runs.filter((r) => quarterOf(r, cfg)), (r) => -quarterOf(r, cfg).seconds);
+  /** Fahrt oder Aufzeichnung, aus der ein Wert stammt. id wie in ValueCard. */
+  const sourceOf = (id) => {
+    if (id === 'quarter') return far;
+    const split = cfg.splits.find((x) => id === `t${x.key}` || id === `w${x.key}`);
+    if (split) return id[0] === 't' ? bestRun(split, runs, cfg) : highest(runs.filter((r) => wayOf(r, split, cfg) !== null), (r) => -wayOf(r, split, cfg));
+    const own = (x) => (x.meters === undefined ? maximaOf([x], []) : maximaOf([], [x]));
+    return highest([...runs, ...drives], (x) => (id in FORCES ? own(x)[id] : own(x).obd[id] ?? -Infinity));
+  };
+  const act = (id) => {
+    const source = chosen === id ? sourceOf(id) : null;
+    const show = source && (source.meters === undefined ? onOpen : onOpenDrive);
+    return { selected: chosen === id, onPress: () => (show ? show(source) : setChosen(chosen === id ? null : id)), ...(source && { label: `${moment(source)}${show ? ' ›' : ''}` }) };
+  };
+  const times = [...bestValues(runs, cfg).filter(([x]) => !x.brakes).map(([x, t]) => ({ id: `t${x.key}`, label: x.label, value: sec(t.seconds), unit: 's', ...act(`t${x.key}`) })), ...quarterTile(far && quarterOf(far, cfg), true, act)];
+  return <ValueCard runs={runs} drives={drives} cfg={cfg} times={times} act={act} names={['Bestzeiten', 'Kürzeste Wege']} forces={cfg.forces} obdValues={cfg.obdValues} mark={demo ? ` (${text('Demo')})` : ''} />;
 }
 
-/** Werte eines Laufs. Die angetippte Zeit bestimmt das Diagramm darunter. */
-function RunValues({ run, cfg, shownKey, onPick }) {
-  const pick = (x) => ({ selected: x.key === shownKey, onPress: () => onPick(x) });
+/** Stelle im Lauf, an der ein Höchstwert steht, als { id, at, key }: at auf dem Raster der Kurve, key die Größe im Diagramm. */
+function placeOf(id, run) {
+  if (id === 'quarter') return { id, at: miles(run)[1].seconds / CURVE_STEP, key: 'way' };
+  const { speed, g, obd } = channels(run);
+  const list = { speed, gas: g, brake: g.map((v) => -v) }[id] ?? obd[id];
+  return { id, at: list.indexOf(Math.max(...list)), key: { gas: 'g', brake: 'g' }[id] ?? id };
+}
+
+/** Werte eines Laufs. Zeit und Weg bestimmen den Abschnitt im Diagramm darunter, Höchstwerte die Stelle. Die Querbeschleunigung hat dort keine Kurve. */
+function RunValues({ run, cfg, shownKey, onPick, jump, onJump }) {
+  const pick = (x) => ({ selected: !jump && x.key === shownKey, onPress: () => onPick(x) });
+  const act = (id) => {
+    const split = cfg.splits.find((x) => id === `w${x.key}`);
+    if (split) return pick(split);
+    return id === 'side' ? null : { selected: jump?.id === id, onPress: () => onJump(jump?.id === id ? null : placeOf(id, run)) };
+  };
   const times = [...timings(run, cfg).map(([x, t]) => ({
     label: x.label, value: sec(t.seconds), unit: 's', sub: t.sigma === undefined ? undefined : `±${sec(t.sigma * 2)} s`, ...pick(x),
-  })), ...quarterTile(quarterOf(run, cfg))];
-  return <ValueCard runs={[run]} drives={[]} cfg={cfg} times={times} pick={pick} names={['Zeiten', 'Wege']} obdValues={cfg.obdValues} />;
+  })), ...quarterTile(quarterOf(run, cfg), false, act)];
+  return <ValueCard runs={[run]} drives={[]} cfg={cfg} times={times} act={act} names={['Zeiten', 'Wege']} obdValues={cfg.obdValues} />;
 }
 
 /**
@@ -240,7 +271,7 @@ export function mainCard({ texts, off, running, finished, runs, cfg }) {
   };
 }
 
-export function MeasurePage({ texts, accuracy, gps, off, running, live, finished, runs: all, drives, cfg, onOpen, onToggle }) {
+export function MeasurePage({ texts, accuracy, gps, off, running, live, finished, runs: all, drives, cfg, onOpen, onOpenDrive, onToggle }) {
   const { C, s } = useTheme();
   const runs = runsOf(all, cfg);
   const run = runs[0];
@@ -264,7 +295,7 @@ export function MeasurePage({ texts, accuracy, gps, off, running, live, finished
           </Pressable>
         )}
         {!running && !run && (seen('last') || seen('best')) && <View style={s.card}><Text style={s.soft}>{text('Nach der ersten Fahrt stehen hier Kurve und Bestwerte.')}</Text></View>}
-        {!running && seen('best') && <BestCard runs={runs} drives={runsOf(drives, cfg)} cfg={cfg} />}
+        {!running && seen('best') && <BestCard runs={runs} drives={runsOf(drives, cfg)} cfg={cfg} onOpen={onOpen} onOpenDrive={onOpenDrive} />}
       </Page>
       {/* Eigener Provider: Sein unterer Rand schließt die Reiterleiste ein */}
       <SafeAreaProvider style={styles.footer} pointerEvents="box-none">
@@ -398,7 +429,7 @@ export function DriveDetails({ drive, runs, cfg: settings, onMap, onOpen, onDele
         </Pressable>
       )}
       {data && <Places places={[['Start', ...points[0].slice(1, 3)], ['Ende', ...points[points.length - 1].slice(1, 3)]]} />}
-      <BestCard runs={inside} drives={[drive]} cfg={cfg} />
+      <BestCard runs={inside} drives={[drive]} cfg={cfg} onOpen={onOpen} />
       {inside.length > 0 && (
         <View style={s.list}>
           {inside.map((r, i) => (
@@ -443,7 +474,7 @@ export function RunsPage({ runs: all, drives: allDrives, cfg: settings, onOpen, 
       <View style={{ marginBottom: BELOW - 12 }}>
         <Chips value={everything} onChange={setEverything} choices={[[false, text(activeCar(cfg) ? 'Dieses Auto' : 'Gast')], [true, text('Alle Fahrten')]]} />
       </View>
-      <BestCard runs={mine} drives={everything ? allDrives : runsOf(allDrives, cfg)} cfg={cfg} />
+      <BestCard runs={mine} drives={everything ? allDrives : runsOf(allDrives, cfg)} cfg={cfg} onOpen={onOpen} onOpenDrive={onOpenDrive} />
       {!entries.length && (
         <View style={s.card}>
           <Text style={s.soft}>
@@ -532,13 +563,22 @@ function Steps({ run }) {
 export function RunDetails({ run, runs, cfg: settings, onDelete, onCar, onLoad, onMap, onEngine }) {
   const { C, s } = useTheme();
   const [picked, setPicked] = useState(null); // angetippter Abschnitt, er bestimmt die große Zahl und den Ausschnitt im Diagramm
+  const [jump, setJump] = useState(null); // angetippter Höchstwert, siehe placeOf
   const cfg = picked ? { ...settings, main: picked } : inRuns(settings);
   const shownKey = headline(run, cfg).key;
   const car = carOf(run, cfg);
   return (
     <Page>
-      <RunValues run={run} cfg={cfg} shownKey={shownKey} onPick={(x) => setPicked((old) => (old?.key === x.key ? null : x))} />
-      {timings(run, cfg).length > 0 && <Text style={[s.soft, styles.hint]}>{text('Zeit oder Weg antippen zeigt nur diesen Abschnitt im Diagramm, nochmal antippen die ganze Fahrt.')}</Text>}
+      <RunValues run={run} cfg={cfg} shownKey={shownKey} jump={jump}
+        onPick={(x) => {
+          setPicked((old) => (old?.key === x.key ? null : x));
+          setJump(null);
+        }}
+        onJump={(place) => {
+          setPicked(null);
+          setJump(place);
+        }} />
+      {timings(run, cfg).length > 0 && <Text style={[s.soft, styles.hint]}>{text('Zeit oder Weg antippen zeigt nur diesen Abschnitt im Diagramm, ein Höchstwert springt an seine Stelle.')}</Text>}
       {timings(run, cfg).some(([x]) => usesRollout(x, cfg)) && (
         <Text style={[s.soft, styles.hint]}>{text('Zeiten ab 0 mit 1-ft-Rollout')}</Text>
       )}
@@ -552,7 +592,7 @@ export function RunDetails({ run, runs, cfg: settings, onDelete, onCar, onLoad, 
         </View>
         <Weather run={run} />
         <View style={[s.divider, { marginTop: 16 }]} />
-        <RunCharts key={`${run.time} ${shownKey} ${!!picked}`} run={run} runs={runs} cfg={cfg} only={!!picked} />
+        <RunCharts key={`${run.time} ${shownKey} ${!!picked} ${jump?.id}`} run={run} runs={runs} cfg={cfg} only={!!picked} jump={jump} />
       </View>
       <Quality run={run} cfg={cfg} />
       {onEngine && <View style={s.list}><LinkRow first label={text('Analyse öffnen')} onPress={onEngine} /></View>}

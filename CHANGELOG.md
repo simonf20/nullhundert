@@ -4,6 +4,8 @@
 
 ### Android 1.15.0
 
+- Bestwerte: Zweimal antippen öffnet die Fahrt oder Aufzeichnung dazu, der erste Tipp zeigt Datum und Uhrzeit
+- Fahrtdetails: Ein angetippter Höchstwert setzt den Griff im Diagramm an seine Stelle
 - Live: dritte Seite „Strecke“ mit zurückgelegter Strecke, Höhenmetern und Höhenprofil seit dem Zurücksetzen
 - Diagramme: Jede Größe hat eine deutlich andere Farbe, auch bei Rot-Grün-Schwäche
 - Fahrtdetails: Zeit oder Weg antippen zeigt nur diesen Abschnitt im Diagramm. Die Strecke steht wieder in der Tabelle, die Höhe ohne Zusatz
@@ -34,6 +36,8 @@
 
 ### iPhone 1.15.0
 
+- Bestwerte: Zweimal antippen öffnet die Fahrt oder Aufzeichnung dazu, der erste Tipp zeigt Datum und Uhrzeit
+- Fahrtdetails: Ein angetippter Höchstwert setzt den Griff im Diagramm an seine Stelle
 - Live: dritte Seite „Strecke“ mit zurückgelegter Strecke, Höhenmetern und Höhenprofil seit dem Zurücksetzen
 - Diagramme: Jede Größe hat eine deutlich andere Farbe, auch bei Rot-Grün-Schwäche
 - Abstände: Auf jedem Reiter beginnt der Inhalt an derselben Stelle, unter den Umschaltern ist mehr Platz

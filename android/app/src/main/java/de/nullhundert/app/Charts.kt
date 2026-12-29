@@ -147,7 +147,7 @@ private class Series(val values: List<Double>, val color: Color, kind: Kind, val
 
 /** Diagramm zu einem Lauf, ab dem Beginn des Abschnitts gezählt, gestrichelt der bisher beste Lauf. Von den Fahrzeugdaten nur die ausgewählten. */
 @Composable
-fun RunCharts(run: SavedRun, wanted: List<ObdValue>, part: Boolean) {
+fun RunCharts(run: SavedRun, wanted: List<ObdValue>, part: Boolean, jump: Jump?) {
     val (zero, finish) = run.span()
     val data = remember(run, zero, wanted) { Track.channels(run, zero).only { it in wanted } }
     val best = run.best()
@@ -158,7 +158,9 @@ fun RunCharts(run: SavedRun, wanted: List<ObdValue>, part: Boolean) {
     val from = if (part) max(0, zero.toInt() - pad) else 0
     val to = if (part) minOf(data.speed.size, finish.toInt() + pad + 2) else data.speed.size
     val seen = remember(data, from, to) { data.cut(from, to) }
-    key(from, to) { Charts(seen, zero - from, finish - from, ghost.map { Offset(it.x - from, it.y) }) }
+    key(from, to, jump?.id) {
+        Charts(seen, zero - from, (jump?.at ?: finish) - from, ghost.map { Offset(it.x - from, it.y) }, listOfNotNull("speed", jump?.key).distinct())
+    }
 }
 
 private fun Channels.cut(from: Int, to: Int) = Channels(
