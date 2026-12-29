@@ -120,7 +120,9 @@ try:
         n=[x for x in nodes() if x[2][1]>900 and re.match(r'^(0\u2013\d+ km/h|\u00bc Meile)$',x[0]) and x[2][3]<2150]
         if not n: print('KEINE FAHRT',[x[0] for x in nodes()][:40]); return
         b=n[0][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(2)
-    erste(); pic('37'); tap('\u00bc Meile',scroll=0); time.sleep(1); S('input swipe 200 1900 200 1150 500'); time.sleep(1); pic('38'); tap('Zeit',last=True,scroll=0); pic('38b')
+    erste(); pic('37'); tap('\u00bc Meile',scroll=0); time.sleep(1); S('input swipe 200 1900 200 1150 500'); time.sleep(1); pic('38'); S('input swipe 200 1900 200 1300 500'); time.sleep(1); pic('38a'); n=[x for x in nodes() if x[0]=='Zeit']; print('ZEIT',n)
+    if n: b=n[-1][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(1)
+    pic('38b')
     for k in range(12):
         n=[x for x in nodes() if x[0].startswith('Zeiten in 10er')]
         if n and n[0][2][1]<900: break
@@ -130,7 +132,7 @@ try:
         y=n[0][2][1]+350
         for _ in range(2): S(f'input swipe 900 {y} 150 {y} 250'); time.sleep(1)
     pic('39'); tap('Zur\u00fcck',desc=True,scroll=0)
-    tap('Messen',last=True); time.sleep(1); hoch(); pic('40'); tap('\u00bc Meile',scroll=0); pic('41'); tap('0\u2013100 km/h',scroll=0)
+    tap('Messen',last=True); time.sleep(1); hoch(); pic('40'); n=[x for x in nodes() if x[0]=='\u00bc Meile' and x[2][1]<300][0][2]; S(f'input tap {(n[0]+n[2])//2} {(n[1]+n[3])//2}'); time.sleep(1); pic('41'); tap('0\u2013100 km/h',scroll=0)
     demo('Aus dem Stand',14,shots=[(8,'42')]); pic('43'); time.sleep(5)
     tap('Analyse',last=True); time.sleep(1); pic('44'); tap('Werkzeuge',scroll=0); tap('Korrigierte',scroll=2); time.sleep(1); pic('45')
     names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
