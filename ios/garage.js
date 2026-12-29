@@ -13,7 +13,7 @@ const FUELS = { B: 'Benzin', D: 'Diesel', E: 'Elektro', G: 'Gas', H: 'Hybrid', W
 const STOCK = {
   nm: ['Drehmoment', 10, 20000], rpm: ['Nenndrehzahl', 500, 25000], kg: ['Gewicht', 100, 10000],
   width: ['Breite', 100, 300], height: ['Höhe', 80, 400], area: ['Stirnfläche', 0.3, 12], cw: ['cw-Wert', 0.1, 1.5],
-  zero: ['0–100 laut Hersteller', 1, 60], year: ['Baujahr', 1885, 2100],
+  zero: ['0 - 100 laut Hersteller', 1, 60], year: ['Baujahr', 1885, 2100],
 };
 /** Was sich durch einen Umbau ändern kann, dazu Leistung und Reifen. */
 const MOD = ['nm', 'rpm', 'kg', 'area', 'cw'];

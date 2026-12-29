@@ -6,6 +6,7 @@
 
 - RaceBox: Die Beschleunigung kommt jetzt vom Gerät statt vom Handy, 25-mal pro Sekunde und unabhängig von der Einbaulage. Reißt die Verbindung ab, übernimmt nach 2 Sekunden wieder das Handy. In den Fahrtdetails steht, was gemessen hat
 - Strecken als Ziel: ⅛ und ¼ Meile sind voreingestellt, eigene von 15 bis 3000 m unter „Ziel und Abschnitte“, einzugeben in Metern, Meilen oder Fuß
+- Kürzerer Strich mit etwas Abstand in Abschnitten wie 0 - 100
 - Hauptkarte: Kleinere Werte sind mit einem feinen Strich abgetrennt, die große Zahl lässt ihnen mehr Platz
 - Einstellungen, Design: Auswahl oben rechts mit Text oder nur als Symbol, Hintergrund Grau
 - Kacheln der Livewerte etwas kleiner
@@ -18,6 +19,7 @@
 
 - RaceBox: Die Beschleunigung kommt jetzt vom Gerät statt vom Handy, 25-mal pro Sekunde und unabhängig von der Einbaulage. Reißt die Verbindung ab, übernimmt nach 2 Sekunden wieder das Handy. In den Fahrtdetails steht, was gemessen hat
 - Strecken als Ziel: ⅛ und ¼ Meile sind voreingestellt, eigene von 15 bis 3000 m unter „Ziel und Abschnitte“, einzugeben in Metern, Meilen oder Fuß
+- Kürzerer Strich mit etwas Abstand in Abschnitten wie 0 - 100
 - Hauptkarte: Kleinere Werte sind mit einem feinen Strich abgetrennt, die große Zahl lässt ihnen mehr Platz
 - Einstellungen, Design: Auswahl oben rechts mit Text oder nur als Symbol, Hintergrund Grau
 - Kacheln der Livewerte etwas kleiner
@@ -25,7 +27,8 @@
 - Diagramm in den Fahrtdetails über Zeit oder Strecke, bei einer Strecke als Ziel zuerst über der Strecke
 - Fahrtdetails: dritte Tabelle „Nach Strecke“ mit Zeit und Geschwindigkeit bei 60 ft, 330 ft, ⅛ Meile, 1000 ft, ¼ Meile und eigenen Strecken
 - CarPlay: im Lauf Zeit und zweiter Wert
-- Neuer Umschalter als breite Kapsel, Ziel und Filter wieder mit Text in der Titelleiste, kleineres Profilbild mit blauem Ring
+- Neuer Umschalter als breite Kapsel, Ziel und Filter wieder mit Text in der Titelleiste, kleineres Profilbild mit Rand aus Glas
+- Helles Design mit weißem Hintergrund und grauen Kacheln. Einstellungen und andere Blätter liegen sichtbar eine Ebene höher: hellgrau mit weißen Kacheln, im dunklen Design dunkelgrau
 
 ## 1.15
 
