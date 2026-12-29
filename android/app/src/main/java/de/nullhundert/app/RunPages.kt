@@ -316,6 +316,7 @@ private fun Steps(run: SavedRun) {
         stringResource(R.string.step_ways) to { StepTable(list.map { (label, _, meters) -> "$label ${Units.name}" to "${Garage.decimal(meters, 1)} m" }) },
         stringResource(R.string.by_way) to {
             Column(Modifier.padding(horizontal = 6.dp)) {
+                HorizontalDivider(Modifier.padding(bottom = 6.dp))
                 for ((name, end) in marks) StepRow(name, "${SavedRun.seconds(end.seconds)} s, ${Units.shown(end.kmh)} ${Units.name}")
             }
         }
@@ -324,8 +325,11 @@ private fun Steps(run: SavedRun) {
 }
 
 @Composable
-private fun StepTable(rows: List<Pair<String, String>>) = Row(Modifier.padding(horizontal = 6.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-    for (part in rows.chunked((rows.size + 1) / 2)) Column(Modifier.weight(1f)) { for ((label, value) in part) StepRow(label, value) }
+private fun StepTable(rows: List<Pair<String, String>>) = Column(Modifier.padding(horizontal = 6.dp)) {
+    HorizontalDivider(Modifier.padding(bottom = 6.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+        for (part in rows.chunked((rows.size + 1) / 2)) Column(Modifier.weight(1f)) { for ((label, value) in part) StepRow(label, value) }
+    }
 }
 
 @Composable
@@ -442,9 +446,10 @@ internal fun roundPs(kw: Double) = (Garage.toPs(kw) / 5).roundToInt() * 5
 internal fun PowerCard(power: Power, onLoad: () -> Unit) = InfoCard {
     Text(stringResource(R.string.power_estimated), style = MaterialTheme.typography.titleMedium)
     if (power.missing != null) {
-        Soft(stringResource(power.missing))
+        Soft(stringResource(power.missing), Modifier.padding(top = 6.dp))
         return@InfoCard
     }
+    HorizontalDivider(Modifier.padding(top = 10.dp, bottom = 8.dp))
     Text("${roundPs(power.kw)} PS", style = MaterialTheme.typography.displaySmall.digits(), fontWeight = FontWeight.Bold)
     Text("${roundPs(power.low)}–${roundPs(power.high)} PS", style = MaterialTheme.typography.bodyLarge)
     val basis = stringResource(if (power.paired) R.string.power_both else R.string.power_full)
