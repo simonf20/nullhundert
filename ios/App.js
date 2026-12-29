@@ -26,7 +26,7 @@ import { NO_MAX, merge, raise, raiseObd } from './hoechstwerte';
 import { News } from './neues';
 import { Welcome } from './willkommen';
 import { CodesTool, LevelTool, PowerTool, TOOLS } from './werkzeugseite';
-import { HIDDEN, SignalPicker, TilePicker, ValuePicker, isTile } from './konfiguration';
+import { HIDDEN, TilePicker, ValuePicker, isTile } from './konfiguration';
 import { roadOf } from './leistung';
 import { Trip } from './strecke';
 import { TrackMap } from './karte';
@@ -36,14 +36,14 @@ import { hasEngine, partnerFor } from './motor';
 import { promptFor } from './motortext';
 import { Rahmen, choose } from './rahmen';
 import {
-  DriveDetails, EnginePage, GoalSettings, LookSettings, MeasurePage, NewSplit, Page, PowerCard, RunDetails, RunsPage, SettingsPage, SpeedPage, StartSettings, driveTitle, mainCard,
+  DriveDetails, EnginePage, GoalSettings, LanguageSettings, LookSettings, MeasurePage, NewSplit, Page, PowerCard, RunDetails, RunsPage, SettingsPage, SpeedPage, StartSettings, driveTitle, mainCard,
   readSplit,
 } from './seiten';
 import { ANALYSIS, DEFAULT_VALUES, ObdLog, VALUES } from './obd';
 import { PREVIEW, SIGNALS } from './signal';
 import { Stopwatch } from './stoppuhr';
 import { announce, cleanUp, deviceFix, deviceForce, deviceValues, setStandby, startSensors } from './sensoren';
-import { decimal, setLanguage, t } from './sprache';
+import { setDash, decimal, setLanguage, t } from './sprache';
 import { readFile } from './tausch';
 import { Devices, hasRadio } from './verbindung';
 import { pathOf } from './verlauf';
@@ -139,7 +139,7 @@ function Main() {
   const [tools, setTools] = useState(false); // Seite „Analyse“ zeigt die Werkzeuge
   const [tool, setTool] = useState(null); // offenes Werkzeug: 'level', 'power' oder 'codes'
   const [guide, setGuide] = useState(false); // Startkarten offen
-  const [config, setConfig] = useState(null); // offenes Blatt der Konfiguration: 'values', 'tiles', 'signal' oder 'news'
+  const [config, setConfig] = useState(null); // offenes Blatt der Konfiguration: 'goal', 'start', 'look', 'language', 'values', 'tiles' oder 'news'
   const [demoMax, setDemoMax] = useState(NO_MAX); // Höchstwerte der laufenden Demo, die echten bleiben unberührt
   const [engine, setEngine] = useState({ run: null, partner: null }); // gewählte Läufe der Seite „Analyse“
   const [finished, setFinished] = useState(null); // Lauf, der gerade fertig wurde und groß in der Hauptkarte steht
@@ -159,6 +159,7 @@ function Main() {
     hidden: HIDDEN, // ausgeblendete Kacheln
     launch: 'normal', // Empfindlichkeit beim Anfahren, siehe LAUNCH
     design: 'auto', // hell, dunkel oder wie das iPhone
+    tight: false, // Strich in Abschnitten ohne Abstand: 0-100
     symbols: false, // Auswahl oben nur als Symbol statt mit Text
     swapped: false, // Variante 2: Hintergrund und Kacheln getauscht
     ground: '', // Hintergrund aus GROUNDS, leer = Standard
@@ -170,6 +171,7 @@ function Main() {
   // Vor allen Texten dieses Durchlaufs
   setLanguage(settings.language, locales[0]?.languageCode);
   setUnit(settings.unit);
+  setDash(settings.tight);
   const [tab, setTab] = useState('measure');
   const [inFront, setInFront] = useState(true);
   const [loaded, setLoaded] = useState(false);
@@ -401,6 +403,7 @@ function Main() {
           design: DESIGNS.some(([key]) => key === saved.design) ? saved.design : s.design,
           swapped: saved.swapped === true,
           symbols: saved.symbols === true,
+          tight: saved.tight === true,
           ground: GROUNDS.some(([key]) => key === saved.ground) ? saved.ground : s.ground,
           // Bis 1.11 war „Pulsierende Linie“ die Voreinstellung und stand auch ohne eigene Wahl im Speicher
           signal: SIGNALS.some(([key]) => key === saved.signal) && !(saved.signal === 'line' && !saved.design) ? saved.signal : s.signal,
@@ -1053,13 +1056,13 @@ function Main() {
     const [title, content] = {
       goal: ['Ziel und Abschnitte', <GoalSettings cfg={settings} onChange={change} onNew={() => setDraft({ kind: 'speed', from: '', to: '', meters: '', error: false })} />],
       start: ['Start und Ende', <StartSettings cfg={settings} onChange={change} />],
-      look: ['Design, Sprache und Einheit', <LookSettings cfg={settings} onChange={change} />],
+      look: ['Optik', <LookSettings cfg={settings} onChange={change} onSignal={pick} />],
+      language: ['Sprache und Einheit', <LanguageSettings cfg={settings} onChange={change} />],
       values: ['Messwerte', <ValuePicker cfg={settings} onChange={change} />],
       tiles: ['Kacheln', <TilePicker cfg={settings} onChange={change} />],
-      signal: ['Anzeige beim Messen', <SignalPicker cfg={settings} onPick={pick} />],
       news: ['Neu in dieser Version', <Page><News /></Page>],
     }[config];
-    sheets.push({ key: config, title: t(title), onClose: () => setConfig(null), content, band: config === 'signal' });
+    sheets.push({ key: config, title: t(title), onClose: () => setConfig(null), content, band: config === 'look' });
   }
   if (guide) {
     sheets.push({ key: 'guide', title: '', onClose: () => setGuide(false), content: <Welcome onDone={() => setGuide(false)} /> });

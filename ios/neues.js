@@ -10,7 +10,7 @@ const NEWS = [
   ['1.16', [
     'RaceBox misst jetzt auch die Beschleunigung. Dann muss sie fest liegen, das Handy nicht mehr',
     'Eigene Strecken auch in Meilen oder Fuß',
-    'Auswahl oben rechts mit Text oder nur als Symbol, dazu ein grauer Hintergrund (Einstellungen, „Design, Sprache und Einheit“)',
+    'Auswahl oben rechts mit Text oder nur als Symbol, dazu ein grauer Hintergrund und der Strich in 0 - 100 mit oder ohne Abstand. Alles zum Aussehen steht in den Einstellungen unter „Optik“',
     'Strecken als Ziel: ⅛ und ¼ Meile sind dabei, eigene legst du unter „Ziel und Abschnitte“ an',
     'Beim Messen stehen immer beide Werte da: zur Zeit die Strecke, zur Strecke die Zeit und die erreichte Geschwindigkeit',
     'Diagramme über Zeit oder Strecke',
@@ -21,7 +21,7 @@ const NEWS = [
     'Live: Strecke mit Höhenprofil als dritte Seite, Tacho und G-Kreis mit mehr Farbe',
     'Diagramme mit deutlich unterscheidbaren Farben',
     'Zeit oder Weg antippen zeigt nur diesen Abschnitt im Diagramm',
-    'Hintergrundfarbe wählbar, unter „Design, Sprache und Einheit“',
+    'Hintergrundfarbe wählbar, unter „Optik“',
     '⅛ und ¼ Meile stehen immer in der Tabelle in 10er-Schritten, dazu eine Demo „Viertelmeile“',
     'Einstellungen neu geordnet: Messung, Anzeige, CarPlay und Hilfe, dazu passende Geräte beim Verbinden',
     'Neues Logo',

@@ -26,9 +26,10 @@ import { driveChannels, loadPoints } from './fahrt';
 import { LockProvider } from './griff';
 import { TrackMap } from './karte';
 import { estimate } from './leistung';
-import { configRows } from './konfiguration';
+import { SignalPicker, configRows } from './konfiguration';
 import { CURVE_STEP, WAY_UNITS, makeDistance, makeSplit } from './messung';
 import { choose } from './rahmen';
+import { SIGNALS } from './signal';
 import { LANGUAGES, decimal, t as text } from './sprache';
 import { channels, placeAt } from './verlauf';
 
@@ -744,11 +745,11 @@ export function StartSettings({ cfg, onChange }) {
   );
 }
 
-/** Blatt „Design, Sprache und Einheit“ */
-export function LookSettings({ cfg, onChange }) {
+/** Blatt „Optik“. Oben läuft die Probe der Anzeige beim Messen, onSignal wählt sie. */
+export function LookSettings({ cfg, onChange, onSignal }) {
   const { s } = useTheme();
   return (
-    <Page>
+    <Page tab>
       <Text accessibilityRole="header" style={[s.heading, { marginTop: 0 }]}>{text('Design')}</Text>
       <Chips value={cfg.design} onChange={(design) => onChange({ design })} choices={DESIGNS.map(([key, name]) => [key, text(name)])} />
       <Chips value={cfg.swapped} onChange={(swapped) => onChange({ swapped })} choices={[[false, text('Variante 1')], [true, text('Variante 2')]]} />
@@ -757,11 +758,25 @@ export function LookSettings({ cfg, onChange }) {
       <Text accessibilityRole="header" style={s.heading}>{text('Hintergrund')}</Text>
       <GroundPicker value={cfg.ground} onChange={(ground) => onChange({ ground })} />
 
+      <Text accessibilityRole="header" style={s.heading}>{text('Anzeige beim Messen')}</Text>
+      <SignalPicker cfg={cfg} onPick={onSignal} />
+
       <Text accessibilityRole="header" style={s.heading}>{text('Auswahl oben rechts')}</Text>
       <Chips value={cfg.symbols} onChange={(symbols) => onChange({ symbols })} choices={[[false, text('Mit Text')], [true, text('Nur Symbol')]]} />
       <Text style={[s.soft, styles.hint]}>{text('Ziel, Filter und Fahrt in der Titelleiste: entweder mit dem gewählten Wert oder nur als Symbol, etwa die Rennflagge.')}</Text>
 
-      <Text accessibilityRole="header" style={s.heading}>{text('Sprache')}</Text>
+      <Text accessibilityRole="header" style={s.heading}>{text('Strich in Abschnitten')}</Text>
+      <Chips value={cfg.tight} onChange={(tight) => onChange({ tight })} choices={[[false, '0\u202f-\u202f100'], [true, '0-100']]} />
+    </Page>
+  );
+}
+
+/** Blatt „Sprache und Einheit“ */
+export function LanguageSettings({ cfg, onChange }) {
+  const { s } = useTheme();
+  return (
+    <Page>
+      <Text accessibilityRole="header" style={[s.heading, { marginTop: 0 }]}>{text('Sprache')}</Text>
       <Chips
         value={cfg.language} onChange={(language) => onChange({ language })}
         choices={LANGUAGES.map(([key, name]) => [key, key === 'auto' ? text(name) : name])} />
@@ -786,7 +801,7 @@ export function OpenRow({ label, detail, onPress, first }) {
   );
 }
 
-/** Einstellungen. onConfig öffnet ein Blatt: 'goal', 'start', 'look', 'values', 'tiles', 'signal' oder 'news'. */
+/** Einstellungen. onConfig öffnet ein Blatt: 'goal', 'start', 'look', 'language', 'values', 'tiles' oder 'news'. */
 export function SettingsPage({ cfg, onChange, off, onDemo, onConfig, onGuide, garage, devices }) {
   const { s } = useTheme();
   const nameOf = (list, key) => text(list.find(([k]) => k === key)[1]);
@@ -810,9 +825,8 @@ export function SettingsPage({ cfg, onChange, off, onDemo, onConfig, onGuide, ga
       <Text accessibilityRole="header" style={s.heading}>{text('Anzeige')}</Text>
       <View style={s.list}>
         {configRows(cfg).map(([key, name, detail], i) => <OpenRow key={key} first={!i} label={text(name)} detail={detail} onPress={() => onConfig(key)} />)}
-        <OpenRow
-          label={text('Design, Sprache und Einheit')} onPress={() => onConfig('look')}
-          detail={[...new Set([nameOf(DESIGNS, cfg.design), nameOf(LANGUAGES, cfg.language), unitName()])].join(', ')} />
+        <OpenRow label={text('Optik')} detail={`${nameOf(DESIGNS, cfg.design)}, ${text(SIGNALS.find(([key]) => key === cfg.signal)[1])}`} onPress={() => onConfig('look')} />
+        <OpenRow label={text('Sprache und Einheit')} detail={`${nameOf(LANGUAGES, cfg.language)}, ${unitName()}`} onPress={() => onConfig('language')} />
       </View>
 
       <Text accessibilityRole="header" style={s.heading}>CarPlay</Text>
