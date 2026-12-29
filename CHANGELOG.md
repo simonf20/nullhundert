@@ -8,7 +8,7 @@
 - Strecken als Ziel: ⅛ und ¼ Meile sind voreingestellt, eigene von 15 bis 3000 m unter „Ziel und Abschnitte“, einzugeben in Metern, Meilen oder Fuß
 - Kürzerer Strich mit etwas Abstand in Abschnitten wie 0 - 100
 - Hauptkarte: Kleinere Werte sind mit einem feinen Strich abgetrennt, die große Zahl lässt ihnen mehr Platz
-- Einstellungen, Design: Auswahl oben rechts mit Text oder nur als Symbol, Hintergrund Grau
+- Einstellungen: neue Seite „Optik“ mit Design, Hintergrund und Anzeige beim Messen. Neu darin: Auswahl oben rechts mit Text oder nur als Symbol, Hintergrund Grau, Strich in Abschnitten mit oder ohne Abstand. Sprache und Einheit haben eine eigene Seite
 - Kacheln der Livewerte etwas kleiner
 - Messen: Zu einer Zeit steht auch die Strecke, zu einer Strecke auch die erreichte Geschwindigkeit, live und im Ergebnis. Bei einer Strecke als Ziel steht sie im Lauf groß da
 - Diagramm in den Fahrtdetails über Zeit oder Strecke, bei einer Strecke als Ziel zuerst über der Strecke
@@ -21,7 +21,7 @@
 - Strecken als Ziel: ⅛ und ¼ Meile sind voreingestellt, eigene von 15 bis 3000 m unter „Ziel und Abschnitte“, einzugeben in Metern, Meilen oder Fuß
 - Kürzerer Strich mit etwas Abstand in Abschnitten wie 0 - 100
 - Hauptkarte: Kleinere Werte sind mit einem feinen Strich abgetrennt, die große Zahl lässt ihnen mehr Platz
-- Einstellungen, Design: Auswahl oben rechts mit Text oder nur als Symbol, Hintergrund Grau
+- Einstellungen: neue Seite „Optik“ mit Design, Hintergrund und Anzeige beim Messen. Neu darin: Auswahl oben rechts mit Text oder nur als Symbol, Hintergrund Grau, Strich in Abschnitten mit oder ohne Abstand. Sprache und Einheit haben eine eigene Seite
 - Kacheln der Livewerte etwas kleiner
 - Messen: Zu einer Zeit steht auch die Strecke, zu einer Strecke auch die erreichte Geschwindigkeit, live und im Ergebnis. Bei einer Strecke als Ziel steht sie im Lauf groß da
 - Diagramm in den Fahrtdetails über Zeit oder Strecke, bei einer Strecke als Ziel zuerst über der Strecke

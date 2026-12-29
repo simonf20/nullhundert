@@ -1,6 +1,6 @@
-// Was auf „Messen“ und „Live“ zu sehen ist: Messwerte, Kacheln und die Anzeige beim Messen. Dazu die drei Blätter in den Einstellungen.
+// Was auf „Messen“ und „Live“ zu sehen ist: Messwerte, Kacheln und die Anzeige beim Messen. Dazu die Blätter in den Einstellungen.
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { BAND, FORCES, Icon, SwitchRow, useTheme } from './anzeige';
+import { FORCES, Icon, SwitchRow, useTheme } from './anzeige';
 import { MOST_VALUES, VALUES } from './obd';
 import { SIGNALS } from './signal';
 import { t, unitText } from './sprache';
@@ -24,12 +24,11 @@ export function configRows(cfg) {
   return [
     ['values', 'Messwerte', names.join(', ') || t('Keine')],
     ['tiles', 'Kacheln', cfg.hidden.length ? t('Ausgeblendet: {x}', { x: cfg.hidden.map((key) => t(TILE_NAMES[key])).join(', ') }) : t('Alle sichtbar')],
-    ['signal', 'Anzeige beim Messen', t(SIGNALS.find(([key]) => key === cfg.signal)[1])],
   ];
 }
 
-const Sheet = ({ children, band }) => (
-  <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[styles.page, band && { paddingTop: BAND + 8 }]}>{children}</ScrollView>
+const Sheet = ({ children }) => (
+  <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.page}>{children}</ScrollView>
 );
 
 function CheckRow({ label, detail, on, locked, first, role = 'checkbox', onPress }) {
@@ -106,14 +105,14 @@ export function TilePicker({ cfg, onChange }) {
 export function SignalPicker({ cfg, onPick }) {
   const { s } = useTheme();
   return (
-    <Sheet band>
+    <>
       <View style={s.list}>
         {SIGNALS.map(([key, name], i) => (
           <CheckRow key={key} role="radio" first={!i} label={t(name)} on={cfg.signal === key} onPress={() => onPick(key)} />
         ))}
       </View>
       <Text style={[s.soft, styles.hint]}>{t('Rot heißt außerhalb des Messbereichs, orange darin, grün Ziel erreicht. Antippen zeigt eine Probe.')}</Text>
-    </Sheet>
+    </>
   );
 }
 

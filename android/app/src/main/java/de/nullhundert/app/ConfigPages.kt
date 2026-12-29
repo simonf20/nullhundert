@@ -39,8 +39,7 @@ fun configRows(state: UiState): List<Triple<String, Int, String>> {
     val hidden = Tile.entries.filter { it in state.hidden }.map { stringResource(it.title) }
     return listOf(
         Triple("values", R.string.values, values.map { stringResource(it) }.joinToString().ifEmpty { none }),
-        Triple("tiles", R.string.tiles, if (hidden.isEmpty()) stringResource(R.string.tiles_all) else stringResource(R.string.tiles_some, hidden.joinToString())),
-        Triple("signal", R.string.signal_heading, stringResource(state.signal.title))
+        Triple("tiles", R.string.tiles, if (hidden.isEmpty()) stringResource(R.string.tiles_all) else stringResource(R.string.tiles_some, hidden.joinToString()))
     )
 }
 
@@ -103,10 +102,10 @@ fun TilesPage(state: UiState, padding: PaddingValues) = Page(padding) {
     Soft(stringResource(R.string.tiles_hint), Modifier.padding(horizontal = 4.dp))
 }
 
-/** Seite mit den Anzeigen beim Messen. Oben läuft die Probe. */
+/** Auswahl der Anzeige beim Messen. Oben auf der Seite läuft die Probe. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun SignalPage(state: UiState, padding: PaddingValues, onPick: (Signal) -> Unit) = Page(padding) {
+fun SignalPicker(state: UiState, onPick: (Signal) -> Unit) {
     Group {
         Signal.entries.forEachIndexed { i, signal ->
             SegmentedListItem(
