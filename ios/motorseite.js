@@ -140,24 +140,35 @@ function Shifts({ info }) {
   const all = shifts.flatMap((x) => [x.rpm, ...(x.best ? [x.best.rpm] : [])]);
   const [low, high] = [Math.min(...all) * 0.6, Math.max(...all) * 1.04];
   const place = (rpm) => (rpm - low) / (high - low);
-  const items = shifts.map((x) => {
-    const early = x.best && x.best.rpm - x.rpm > 250;
-    const late = x.best && !x.best.late && x.rpm - x.best.rpm > 250;
-    const color = !x.best ? C.blue : early || late ? COLORS.torque[dark ? 1 : 0] : C.good;
-    return {
-      id: x.t, label: shiftName(x), value: number(x.rpm), unit: rpmUnit(), gauge: { at: place(x.rpm), best: x.best ? place(x.best.rpm) : null, color },
-      ...(x.best && { tag: [t(early ? 'später schalten' : late ? 'früher schalten' : 'passt'), color], sub: t(x.best.late ? 'ab {x}' : 'ideal {x}', { x: x.best.rpm }) }),
-      more: `${shown(x.kmh)} ${unitName()}${x.load !== null ? `, ${t('Last {x} %', { x: number(x.load) })}` : ''}`,
-    };
-  });
   return (
     <View style={[s.card, styles.tiled]}>
       <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, paddingHorizontal: 6 }}>
         <Text accessibilityRole="header" style={[s.strong, { flex: 1 }]}>{t('Schaltpunkte')}</Text>
-        {shiftTime !== null && <Text style={[s.soft, tabular, { fontSize: 15 }]}>{shiftTime < 0.05 ? t('unter 0,1 s je Gang') : t('etwa {x} s je Gang', { x: number(shiftTime, 1) })}</Text>}
+        {shiftTime !== null && <Text style={[s.soft, tabular]}>{shiftTime < 0.05 ? t('unter 0,1 s je Gang') : t('etwa {x} s je Gang', { x: number(shiftTime, 1) })}</Text>}
       </View>
-      <Tiles inner columns={columnsFor(items.length)} items={items} />
-      <Text style={[s.soft, { fontSize: 15, paddingHorizontal: 6 }]}>{t('Der Strich markiert die ideale Drehzahl. Ab dort bringt der nächste Gang mehr Zug.')}</Text>
+      {shifts.map((x) => {
+        const early = x.best && x.best.rpm - x.rpm > 250;
+        const late = x.best && !x.best.late && x.rpm - x.best.rpm > 250;
+        const color = !x.best ? C.blue : early || late ? COLORS.torque[dark ? 1 : 0] : C.good;
+        return (
+          <View key={x.t} accessible style={[styles.tile, { backgroundColor: C.inner }]}>
+            <View style={styles.line}>
+              <Text style={[s.text, tabular, { fontWeight: '600', width: 58 }]}>{shiftName(x)}</Text>
+              <Text style={[s.number, { flex: 1 }]}>{number(x.rpm)}<Text style={small(C)}> {rpmUnit()}</Text></Text>
+              {x.best && <Text style={{ color, fontSize: 15, fontWeight: '600' }}>{t(early ? 'später schalten' : late ? 'früher schalten' : 'passt')}</Text>}
+            </View>
+            <View style={[styles.gauge, { backgroundColor: C.line }]}>
+              <View style={{ width: `${place(x.rpm) * 100}%`, height: 6, borderRadius: 3, backgroundColor: color }} />
+              {x.best && <View style={[styles.mark, { left: `${place(x.best.rpm) * 100}%`, backgroundColor: C.ink }]} />}
+            </View>
+            <View style={styles.line}>
+              <Text style={[s.soft, tabular, { flex: 1, fontSize: 13 }]}>{shown(x.kmh)} {unitName()}{x.load !== null ? `, ${t('Last {x} %', { x: number(x.load) })}` : ''}</Text>
+              {x.best && <Text style={[s.soft, tabular, { fontSize: 13 }]}>{t(x.best.late ? 'ab {x}' : 'ideal {x}', { x: x.best.rpm })}</Text>}
+            </View>
+          </View>
+        );
+      })}
+      <Text style={[s.soft, { paddingHorizontal: 6 }]}>{t('Der Strich markiert die ideale Drehzahl. Ab dort bringt der nächste Gang mehr Zug.')}</Text>
     </View>
   );
 }
@@ -219,27 +230,40 @@ function Compare({ run, info, partner, other, runs, cfg, onChoose }) {
     [t('Leistung'), a.ps, b.ps, 'PS', 0, true, 5], [t('Leistung aus der Fahrt'), driven(run), driven(partner), 'PS', 0, true, 10], [t('Drehmoment'), a.nm, b.nm, 'Nm', 0, true, 8],
     [t('Ladedruck'), a.boost, b.boost, 'bar', 2, null], [t('Druckaufbau'), a.build, b.build, 's', 1, false, 0.15], [t('Ansaugluft'), a.intake, b.intake, '°C', 0, null],
   ].filter(([, x, y]) => x !== null && x !== undefined && y !== null && y !== undefined);
-  const items = rows.map(([label, x, y, unit, digits, more, least]) => {
-    const difference = +x.toFixed(digits) - +y.toFixed(digits); // aus den gezeigten Werten, sonst passt sie manchmal nicht dazu
-    const level = Math.abs(difference) < 0.5 * 10 ** -digits;
-    const counts = more !== null && Math.abs(difference) >= least;
-    const text = `${level ? '±0' : `${difference > 0 ? '+' : ''}${number(difference, digits)}`} ${unit}`;
-    return {
-      label, value: number(x, digits), unit,
-      sub: <><Text style={counts && { color: difference > 0 === more ? C.good : COLORS.torque[dark ? 1 : 0], fontWeight: '600' }}>{text}</Text> {t('zu {x}', { x: number(y, digits) })}</>,
-    };
-  });
+  const names = changed ? [stateName(run), stateName(partner)] : [t('Diese Fahrt'), t('Andere Fahrt')];
   const against = t('Gegenüber {x}', { x: `${date(partner)}${changed ? `, ${stateName(partner)}` : ''}` });
   return (
     <View style={[s.card, styles.tiled]}>
       <Pressable accessibilityRole="button" onPress={onChoose} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 6 }}>
         <View style={{ flex: 1 }}>
-          <Text style={s.strong}>{t('Vergleich')}{changed ? `, ${stateName(run)}` : ''}</Text>
+          <Text style={s.strong}>{t('Vergleich')}</Text>
           <Text numberOfLines={2} style={[s.soft, { fontSize: 15 }]}>{against}</Text>
         </View>
         <Text style={s.link}>{t('Ändern')}</Text>
       </Pressable>
-      <Tiles inner columns={columnsFor(items.length)} items={items} />
+      <View style={[styles.line, { paddingHorizontal: 12 }]}>
+        {[...names, t('Differenz')].map((name, i) => <Text key={i} numberOfLines={1} style={[s.soft, { flex: 1, fontSize: 13 }]}>{name}</Text>)}
+      </View>
+      {rows.map(([label, x, y, unit, digits, more, least]) => {
+        const difference = +x.toFixed(digits) - +y.toFixed(digits); // aus den gezeigten Werten, sonst passt sie manchmal nicht dazu
+        const level = Math.abs(difference) < 0.5 * 10 ** -digits;
+        const counts = more !== null && Math.abs(difference) >= least;
+        const values = [number(x, digits), number(y, digits), level ? '±0' : `${difference > 0 ? '+' : ''}${number(difference, digits)}`];
+        return (
+          <View key={label} accessible style={[styles.tile, { backgroundColor: C.inner }]}>
+            <Text style={[s.soft, { fontSize: 13 }]}>{label}</Text>
+            <View style={styles.line}>
+              {values.map((value, i) => (
+                <Text
+                  key={i} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}
+                  style={[s.number, { flex: 1, fontSize: 19 }, i === 2 && { color: counts ? (difference > 0 === more ? C.good : COLORS.torque[dark ? 1 : 0]) : C.soft }]}>
+                  {value}<Text style={small(C)}> {unit}</Text>
+                </Text>
+              ))}
+            </View>
+          </View>
+        );
+      })}
       {changed && <Text style={[s.soft, { fontSize: 15, paddingHorizontal: 6 }]}>{t('Nach einer neuen Motorsoftware kann das gemeldete Drehmoment falsch sein. „Leistung aus der Fahrt“ ist davon unabhängig.')}</Text>}
     </View>
   );
@@ -291,8 +315,14 @@ export function EngineView({ run, partner, runs, cfg, codes, onOpen, onChoose, o
   );
 }
 
+const small = (C) => ({ color: C.soft, fontSize: 13, fontWeight: '400' });
+
 const styles = StyleSheet.create({
   hint: { paddingHorizontal: 4, fontSize: 13 },
   dot: { width: 10, height: 10, borderRadius: 5, marginTop: 6 },
-  tiled: { gap: 10, paddingHorizontal: 14, paddingVertical: 14 },
+  tiled: { gap: 8, paddingHorizontal: 14, paddingVertical: 14 },
+  tile: { borderRadius: 16, borderCurve: 'continuous', paddingHorizontal: 12, paddingVertical: 10, gap: 2 },
+  line: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+  gauge: { height: 6, borderRadius: 3, marginVertical: 7 },
+  mark: { position: 'absolute', top: -3, width: 2, height: 12, marginLeft: -1, borderRadius: 1 },
 });

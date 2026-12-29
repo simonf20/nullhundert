@@ -313,7 +313,7 @@ private fun Beside(value: String, unit: String) = Row {
  */
 @Composable
 private fun StateCard(card: CardState, state: UiState, title: String, value: String, unit: String, side: Pair<String, String>?, label: String, detail: String?) {
-    val look = stateLook(card, state.wallpaper)
+    val look = stateLook(card)
     val back by animateColorAsState(look.back, label = "Fläche")
     val ink by animateColorAsState(look.ink, label = "Schrift")
     val measuring = state.phase != Phase.OFF

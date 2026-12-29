@@ -49,7 +49,7 @@ fun DeviceSettings(state: UiState, actions: SettingsActions) {
     Group {
         listOf(true, false).forEachIndexed { i, gps ->
             val title = stringResource(if (gps) R.string.device_external else R.string.device_obd)
-            val shapes = ListItemDefaults.segmentedShapes(i, 2)
+            val shapes = ListItemDefaults.segmentedShapes(i, 3)
             val (device, status) = state.devices.find { (it.first.kind != null) == gps } ?: (null to null)
             if (device == null || status == null) {
                 SegmentedListItem(
@@ -73,8 +73,11 @@ fun DeviceSettings(state: UiState, actions: SettingsActions) {
                 ) { Text("$title: ${device.name}") }
             }
         }
+        OpenItem(stringResource(R.string.in_car), stringResource(R.string.in_car_detail), 2, 3) { actions.configure("car") }
     }
-    SwitchItem(stringResource(R.string.obd_speed), stringResource(R.string.obd_speed_detail), state.obdSpeed, 0, 1, actions.obdSpeed)
+    if (state.devices.any { it.first.kind == null }) {
+        SwitchItem(stringResource(R.string.obd_speed), stringResource(R.string.obd_speed_detail), state.obdSpeed, 0, 1, actions.obdSpeed)
+    }
     Soft(stringResource(R.string.devices_hint), Modifier.padding(horizontal = 4.dp))
 }
 

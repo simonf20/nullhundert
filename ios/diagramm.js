@@ -19,7 +19,7 @@ const HEIGHT = 210;
 const LONG = 120; // s, ab hier stehen Minuten an der Achse
 
 const KINDS = {
-  speed: { name: 'Geschwindigkeit', unit: () => unitName(), digits: 0, color: ['#0060DF', '#4C9BFF'], least: [0, 50] },
+  speed: { name: 'Geschwindigkeit', brief: 'Geschw.', unit: () => unitName(), digits: 0, color: ['#0060DF', '#4C9BFF'], least: [0, 50] },
   g: { name: 'g-Kraft', unit: () => 'g', digits: 2, color: ['#C86400', '#FF9F0A'], least: [0, 0.5] },
   height: { name: 'Höhe', unit: () => 'm', digits: 1, color: ['#2E9E6B', '#3F9A70'], least: [-2, 2] },
   way: { name: 'Strecke', unit: () => 'm', digits: 0, color: ['#A86FCB', '#C65BC4'], least: [0, 20] },
@@ -280,10 +280,10 @@ export function Charts({ data: raw, step, zero = 0, start = 0, ghost, picked = [
             const color = kind(key).color[dark ? 1 : 0];
             return (
               <Pressable
-                key={key} hitSlop={{ top: 4, bottom: 4 }} accessibilityRole="checkbox" accessibilityState={{ checked: on }}
+                key={key} hitSlop={{ top: 4, bottom: 4 }} accessibilityRole="checkbox" accessibilityLabel={t(kind(key).name)} accessibilityState={{ checked: on }}
                 onPress={() => setMixed((list) => (on ? (list.length > 1 ? list.filter((k) => k !== key) : list) : [...list, key]))}
                 style={[styles.pick, { backgroundColor: C.inner, borderColor: on ? color : 'transparent' }]}>
-                <Text style={{ color: on ? color : C.soft, fontSize: 13, fontWeight: '600' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{t(kind(key).name)}</Text>
+                <Text style={{ color: on ? color : C.soft, fontSize: 13, fontWeight: '600' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{t(kind(key).brief ?? kind(key).name)}</Text>
               </Pressable>
             );
           })}

@@ -9,6 +9,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -33,7 +35,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -50,8 +54,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.pow
@@ -331,25 +340,59 @@ private fun Shifts(info: EngineInfo) {
     val low = all.min() * 0.6
     val high = all.max() * 1.04
     fun place(rpm: Double) = ((rpm - low) / (high - low)).toFloat()
-    val facts = info.shifts.map { shift ->
-        val best = shift.best
-        val early = best != null && best.rpm - shift.rpm > 250
-        val late = best != null && !best.late && shift.rpm - best.rpm > 250
-        val color = if (best == null) MaterialTheme.colorScheme.primary else if (early || late) torqueColor else goodColor
-        val load = shift.load?.let { ", ${stringResource(R.string.load_value, number(it))}" }.orEmpty()
-        Fact(
-            shiftName(shift), "${number(shift.rpm)} $rpmUnit", best?.let { stringResource(if (it.late) R.string.shift_from else R.string.shift_ideal, "${it.rpm}") },
-            tag = best?.let { stringResource(if (early) R.string.shift_later else if (late) R.string.shift_earlier else R.string.shift_fits) to color },
-            gauge = Gauge(place(shift.rpm.toDouble()), best?.let { place(it.rpm.toDouble()) }, color), more = "${Units.shown(shift.kmh)} ${Units.name}$load"
-        )
-    }
     InfoCard(inset = 14) {
         Row(Modifier.padding(start = 6.dp, end = 6.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Title(stringResource(R.string.shift_points), Modifier.weight(1f))
             Soft(if (time < 0.05) stringResource(R.string.shift_quick) else stringResource(R.string.shift_time, number(time, 1)))
         }
-        Tiles(facts, columnsFor(facts.size))
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (shift in info.shifts) InnerTile {
+                val best = shift.best
+                val early = best != null && best.rpm - shift.rpm > 250
+                val late = best != null && !best.late && shift.rpm - best.rpm > 250
+                val color = if (best == null) MaterialTheme.colorScheme.primary else if (early || late) torqueColor else goodColor
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(shiftName(shift), Modifier.width(58.dp).alignByBaseline(), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium.digits())
+                    Text(
+                        "${number(shift.rpm)} $rpmUnit", Modifier.weight(1f).alignByBaseline(), fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.titleLarge.digits().copy(fontSize = 20.sp)
+                    )
+                    if (best != null) Text(
+                        stringResource(if (early) R.string.shift_later else if (late) R.string.shift_earlier else R.string.shift_fits),
+                        Modifier.alignByBaseline(), color, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+                GaugeBar(place(shift.rpm.toDouble()), best?.let { place(it.rpm.toDouble()) }, color)
+                Row {
+                    val load = shift.load?.let { ", ${stringResource(R.string.load_value, number(it))}" }.orEmpty()
+                    Soft("${Units.shown(shift.kmh)} ${Units.name}$load", Modifier.weight(1f))
+                    if (best != null) Soft(stringResource(if (best.late) R.string.shift_from else R.string.shift_ideal, "${best.rpm}"))
+                }
+            }
+        }
         Soft(stringResource(R.string.shift_hint), Modifier.padding(start = 6.dp, end = 6.dp, top = 10.dp))
+    }
+}
+
+/** Kachel über die ganze Breite einer Karte. */
+@Composable
+private fun InnerTile(content: @Composable ColumnScope.() -> Unit) = Column(
+    Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(14.dp))
+        .padding(horizontal = 12.dp, vertical = 9.dp).semantics(mergeDescendants = true) {}, content = content
+)
+
+/** Balken bis at mit einer Marke bei best, beide von 0 bis 1. */
+@Composable
+private fun GaugeBar(at: Float, best: Float?, color: Color) {
+    val track = MaterialTheme.colorScheme.outlineVariant
+    val mark = MaterialTheme.colorScheme.onSurface
+    Canvas(Modifier.fillMaxWidth().padding(top = 3.dp, bottom = 4.dp).height(11.dp)) {
+        val bar = 5.dp.toPx()
+        val top = (size.height - bar) / 2
+        val round = CornerRadius(bar / 2)
+        drawRoundRect(track, Offset(0f, top), Size(size.width, bar), round)
+        drawRoundRect(color, Offset(0f, top), Size(size.width * at, bar), round)
+        if (best != null) drawRect(mark, Offset(size.width * best - 1.dp.toPx(), 0f), Size(2.dp.toPx(), size.height))
     }
 }
 
@@ -400,7 +443,7 @@ private fun Compare(run: SavedRun, info: EngineInfo, partner: SavedRun?, other: 
     var open by remember { mutableStateOf(false) }
     Row(Modifier.padding(start = 6.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Title(stringResource(R.string.comparison) + if (changed) ", ${stateName(run)}" else "")
+            Title(stringResource(R.string.comparison))
             Soft(stringResource(R.string.compared_with, partner.date() + if (changed) ", ${stateName(partner)}" else ""))
         }
         Box {
@@ -426,17 +469,36 @@ private fun Compare(run: SavedRun, info: EngineInfo, partner: SavedRun?, other: 
         Versus(stringResource(R.string.obd_intake), run.info.obd[ObdValue.INTAKE]?.first()?.value, partner.info.obd[ObdValue.INTAKE]?.first()?.value, "°C", 0, null, 0.0)
     ).filter { it.a != null && it.b != null }
 
-    val facts = rows.map { row ->
-        val step = 10.0.pow(row.digits)
-        val difference = ((row.a!! * step).roundToInt() - (row.b!! * step).roundToInt()) / step // aus den gezeigten Werten, sonst passt sie manchmal nicht dazu
-        val level = abs(difference) < 0.5 / step
-        val color = if (row.more == null || abs(difference) < row.least) null else if ((difference > 0) == row.more) goodColor else torqueColor
-        Fact(
-            row.name, "${number(row.a, row.digits)} ${row.unit}", stringResource(R.string.versus, number(row.b, row.digits)),
-            change = "${if (level) "±0" else (if (difference > 0) "+" else "") + number(difference, row.digits)} ${row.unit}" to color
+    Row(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val names = if (changed) listOf(stateName(run), stateName(partner)) else listOf(stringResource(R.string.this_run), stringResource(R.string.other_run))
+        for (name in names + stringResource(R.string.difference)) Text(
+            name, Modifier.weight(1f), MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.labelMedium
         )
     }
-    Tiles(facts, columnsFor(facts.size))
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (row in rows) InnerTile {
+            val step = 10.0.pow(row.digits)
+            val difference = ((row.a!! * step).roundToInt() - (row.b!! * step).roundToInt()) / step // aus den gezeigten Werten, sonst passt sie manchmal nicht dazu
+            val counts = row.more != null && abs(difference) >= row.least
+            val shown = if (abs(difference) < 0.5 / step) "±0" else (if (difference > 0) "+" else "") + number(difference, row.digits)
+            Text(row.name, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(number(row.a, row.digits), number(row.b, row.digits), shown).forEachIndexed { i, value ->
+                    val soft = MaterialTheme.colorScheme.onSurfaceVariant
+                    val ink = if (i < 2) MaterialTheme.colorScheme.onSurface else if (!counts) soft else if ((difference > 0) == row.more) goodColor else torqueColor
+                    Text(
+                        buildAnnotatedString {
+                            append(value)
+                            withStyle(SpanStyle(soft, 13.sp, FontWeight.Normal)) { append(" ${row.unit}") }
+                        },
+                        Modifier.weight(1f), ink, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
+                        style = MaterialTheme.typography.titleMedium.digits().copy(fontSize = 18.sp)
+                    )
+                }
+            }
+        }
+    }
     if (changed) Soft(stringResource(R.string.comparison_tuned), Modifier.padding(start = 6.dp, end = 6.dp, top = 10.dp))
 }
 
