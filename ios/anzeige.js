@@ -121,8 +121,8 @@ export function PageTitle({ title, profile, onPress }) {
 }
 
 /** Kleine Kachel mit einem Wert, auf Wunsch mit dem Maximum oder einem Zusatz (sub) darunter. Mit onPress lässt sie sich auswählen. */
-export function Tile({ label, value, unit, max, sub, selected, onPress, big, size = big ? 27 : 20, inner }) {
-  const small = big ? 14 : 12;
+export function Tile({ label, value, unit, max, sub, selected, onPress, big, size = big ? 28 : 20, inner }) {
+  const small = big ? 15 : 12;
   const { C, s } = useTheme();
   const below = sub ?? (max === undefined ? undefined : t('max. {x}', { x: max }));
   const Frame = onPress ? Pressable : View;
