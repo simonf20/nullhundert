@@ -306,8 +306,14 @@ export function MeasurePage({ texts, accuracy, gps, off, running, live, finished
 }
 
 /** Oben Tacho oder G-Kreis, darunter eine Kachel mit den ausgewählten Messwerten und dem Maximum des Profils. */
-export function SpeedPage({ live: source, max, demo, cfg, onReset }) {
+export function SpeedPage(props) {
+  return <SafeAreaProvider style={{ flex: 1 }}><Speed {...props} /></SafeAreaProvider>;
+}
+
+function Speed({ live: source, max, demo, cfg, onReset }) {
   const { s } = useTheme();
+  // Mit eigenem Provider sind das Titelleiste und Reiterleiste. iOS rückt den Inhalt selbst dazwischen.
+  const { top, bottom } = useSafeAreaInsets();
   const live = useLive(source);
   const extra = obdTiles(live, max.obd ?? {});
   const forces = forceTiles(live, max, cfg.forces);
@@ -315,24 +321,20 @@ export function SpeedPage({ live: source, max, demo, cfg, onReset }) {
   // Der Tacho nimmt, was die Messwerte übrig lassen
   const [room, setRoom] = useState(0);
   const [rest, setRest] = useState(0);
-  const dial = room && rest ? Math.max(236, Math.min(room - FIRST - 12 - rest, 440)) : 236;
+  const dial = room && rest ? Math.max(236, Math.min(room - top - Math.max(bottom, TABS) - FIRST - 12 - rest, 440)) : 236;
+  // Rollt nur, wenn auf kleinen iPhones viele Fahrzeugdaten gewählt sind
   return (
-    <SafeAreaProvider style={{ flex: 1 }}>
-      {/* Rollt nur, wenn auf kleinen iPhones viele Fahrzeugdaten gewählt sind */}
-      <ScrollView
-        contentContainerStyle={{ flexGrow: 1, paddingTop: FIRST, paddingHorizontal: 16, gap: 12 }} contentInsetAdjustmentBehavior="never"
-        alwaysBounceVertical={false} onLayout={(e) => setRoom(e.nativeEvent.layout.height)}>
-        <DialCard live={live} max={max} height={dial} />
-        <View onLayout={(e) => setRest(e.nativeEvent.layout.height)} style={{ gap: 12 }}>
-          {values && <ValuesCard live={live} forces={forces} extra={extra} />}
-          <Bottom>
-            {demo
-              ? <View style={styles.reset}><Text style={s.soft}>{text('Demo')}</Text></View>
-              : <Pressable accessibilityRole="button" onPress={onReset} style={styles.reset}><Text style={s.link}>{text('Werte zurücksetzen')}</Text></Pressable>}
-          </Bottom>
-        </View>
-      </ScrollView>
-    </SafeAreaProvider>
+    <ScrollView
+      contentContainerStyle={{ paddingTop: FIRST, paddingHorizontal: 16, gap: 12 }} contentInsetAdjustmentBehavior="automatic"
+      alwaysBounceVertical={false} onLayout={(e) => setRoom(e.nativeEvent.layout.height)}>
+      <DialCard live={live} max={max} height={dial} />
+      <View onLayout={(e) => setRest(e.nativeEvent.layout.height)} style={{ gap: 12 }}>
+        {values && <ValuesCard live={live} forces={forces} extra={extra} />}
+        {demo
+          ? <View style={styles.reset}><Text style={s.soft}>{text('Demo')}</Text></View>
+          : <Pressable accessibilityRole="button" onPress={onReset} style={styles.reset}><Text style={s.link}>{text('Werte zurücksetzen')}</Text></Pressable>}
+      </View>
+    </ScrollView>
   );
 }
 
@@ -359,14 +361,8 @@ export function EnginePage({ tools, onTools, onTool, ...props }) {
   );
 }
 
-/** Abstand bis über die Reiterleiste. */
-/** Platz für die Reiterleiste. Seiten, die ihre Ränder selbst setzen, erfahren deren Höhe von iOS nicht immer. */
+/** Höhe der Reiterleiste, falls iOS sie nicht im Rand meldet. */
 const TABS = (initialWindowMetrics?.insets.bottom ?? 0) + (GLASS ? 66 : 49);
-
-function Bottom({ children }) {
-  const { bottom } = useSafeAreaInsets();
-  return <View style={{ paddingBottom: Math.max(bottom, TABS) }}>{children}</View>;
-}
 
 const endOf = (entry) => entry.time + (entry.seconds ?? 0) * 1000;
 const span = (drive) => text('{x} Uhr', { x: [...new Set([clock(drive), clock({ time: endOf(drive) })])].join('–') });
