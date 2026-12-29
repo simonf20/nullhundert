@@ -32,6 +32,8 @@ data class RunInfo(
     val obd: Map<ObdValue, List<ObdPoint>> = emptyMap(),
     /** Höchste Querkraft in g, 0 bei Läufen von vor 1.11 */
     val side: Double = 0.0,
+    /** Die RaceBox hat auch die Beschleunigung gemessen. */
+    val boxed: Boolean = false,
 ) {
     /** Höchste Fahrzeugdaten des Laufs. */
     val obdPeaks get() = obd.mapValues { (_, points) -> points.maxOf { it.value } }
@@ -48,7 +50,7 @@ data class RunInfo(
                 .put("accuracy", accuracy).put("gap", gap)
         })
         .put("heights", jsonRows(heights.map { listOf(it.t, it.height) }))
-        .put("track", jsonRows(track.map { listOf(it.t, it.lat, it.lon) })).put("gps", gps?.key).put("obd", obdJson()).put("side", side)
+        .put("track", jsonRows(track.map { listOf(it.t, it.lat, it.lon) })).put("gps", gps?.key).put("obd", obdJson()).put("side", side).put("boxed", boxed)
 
     companion object {
         fun parse(o: JSONObject) = RunInfo(
@@ -69,7 +71,7 @@ data class RunInfo(
             o.optJSONObject("obd")?.let { obd ->
                 ObdValue.entries.filter { obd.has(it.key) }.associateWith { key -> obd.getJSONArray(key.key).rows().map { ObdPoint(it.getDouble(0), it.getDouble(1)) } }
             }.orEmpty(),
-            o.number("side") ?: 0.0
+            o.number("side") ?: 0.0, o.optBoolean("boxed")
         )
     }
 }
@@ -420,6 +422,12 @@ object Runs {
             field = value
             notifyListeners()
         }
+
+    /** Die RaceBox misst gerade auch die Beschleunigung. */
+    var boxed = false
+
+    /** Dann muss sie still liegen und nicht das Handy. Ohne Messung zählt, was verbunden ist. */
+    fun onBox(measuring: Boolean) = if (measuring) boxed else gps?.let { Radio.status(it).force } == true
 
     /** Externes GPS, das gerade misst, null = Handy. */
     var gpsSource: GpsKind? = null
@@ -825,7 +833,7 @@ object Runs {
             car, guest, PowerEstimate.roadOf(recording, result.timings.keys.any { it.brakes }), freshLoad, demo = demo,
             heights = Track.heightsOf(recording, result.begin, count), track = Track.trackOf(recording, result.begin, count),
             gps = recording.fixes.lastOrNull()?.source, obd = log.during(result.begin, (count - 1) * 0.1),
-            side = recording.fixes.whole().zipWithNext().fold(Maxima()) { max, (a, b) -> max.with(a, b) }.side
+            side = recording.fixes.whole().zipWithNext().fold(Maxima()) { max, (a, b) -> max.with(a, b) }.side, boxed = boxed
         )
         val run = SavedRun(now, result, info)
         writeRaw(run, recording)

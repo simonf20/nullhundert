@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -207,19 +208,24 @@ fun Heading(text: String) = Text(
     MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall
 )
 
-/** Große Zahl mit Einheit. Passt sie nicht, wird sie kleiner. beside steht rechts daneben. */
+/** Große Zahl mit Einheit. Passt sie nicht, wird sie kleiner. beside steht rechts daneben, mit einem feinen Strich abgetrennt. */
 @Composable
-fun Hero(value: String, unit: String, beside: (@Composable () -> Unit)? = null) = Row(Modifier.fillMaxWidth()) {
+fun Hero(value: String, unit: String, beside: (@Composable () -> Unit)? = null) = Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    val most = if (beside == null) 84.sp else 70.sp
+    val ink = LocalContentColor.current
     val style = MaterialTheme.typography.displayLarge.digits()
-        .copy(fontSize = 84.sp, lineHeight = 88.sp, letterSpacing = (-3).sp, fontWeight = FontWeight.Bold, color = LocalContentColor.current)
-    Row(Modifier.weight(1f).alignByBaseline()) {
+        .copy(fontSize = most, lineHeight = 88.sp, letterSpacing = (-3).sp, fontWeight = FontWeight.Bold, color = ink)
+    Row(Modifier.weight(1f)) {
         BasicText(
             value, Modifier.weight(1f, fill = false).alignByBaseline(), style = style, maxLines = 1, softWrap = false,
-            autoSize = TextAutoSize.StepBased(minFontSize = 40.sp, maxFontSize = 84.sp, stepSize = 2.sp)
+            autoSize = TextAutoSize.StepBased(minFontSize = 40.sp, maxFontSize = most, stepSize = 2.sp)
         )
-        Text(unit, Modifier.alignByBaseline().padding(horizontal = 8.dp), style = MaterialTheme.typography.headlineSmall)
+        Text(unit, Modifier.alignByBaseline().padding(horizontal = 8.dp), style = if (beside == null) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge)
     }
-    if (beside != null) Column(Modifier.alignByBaseline(), horizontalAlignment = Alignment.End) { beside() }
+    if (beside != null) {
+        Spacer(Modifier.size(1.5.dp, 60.dp).background(ink.copy(alpha = 0.3f), CircleShape))
+        Column(Modifier.padding(start = 14.dp).widthIn(min = 88.dp)) { beside() }
+    }
 }
 
 @Composable

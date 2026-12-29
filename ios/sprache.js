@@ -150,6 +150,8 @@ const EN = {
   'Gemessen werden die Zeit bis dorthin und die erreichte Geschwindigkeit.': 'You get the time to that point and the speed reached there.',
   'Achse': 'Axis',
   ' Meter': ' meters',
+  'RaceBox misst jetzt auch die Beschleunigung. Dann muss sie fest liegen, das Handy nicht mehr': 'RaceBox now measures acceleration too. It must be secured then, the phone no longer',
+  'Eigene Strecken auch in Meilen oder Fuß': 'Your own distances also in miles or feet',
   'Strecken als Ziel: ⅛ und ¼ Meile sind dabei, eigene legst du unter „Ziel und Abschnitte“ an': 'Distances as goals: ⅛ and ¼ mile are included, add your own under “Goal and ranges”',
   'Beim Messen stehen immer beide Werte da: zur Zeit die Strecke, zur Strecke die Zeit und die erreichte Geschwindigkeit': 'Both values while measuring: the distance next to a time, the time and speed reached next to a distance',
   'Diagramme über Zeit oder Strecke': 'Charts over time or distance',

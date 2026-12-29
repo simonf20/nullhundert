@@ -37,7 +37,7 @@ internal fun statusText(device: Device, status: LinkStatus) = when (status.state
     LinkState.CAR -> stringResource(R.string.device_car)
     LinkState.STRANGE -> stringResource(R.string.device_strange)
     LinkState.ON -> if (device.kind == null) stringResource(R.string.device_on) else {
-        if (status.fix) stringResource(R.string.device_satellites, status.satellites) else stringResource(R.string.device_no_fix)
+        if (status.fix) stringResource(if (status.force) R.string.device_satellites_force else R.string.device_satellites, status.satellites) else stringResource(R.string.device_no_fix)
     }
 }
 

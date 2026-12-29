@@ -87,7 +87,8 @@ class MeasureService : MediaBrowserService() {
             onFix = ::onFix,
             needsSpeed = { measurer.phase == Phase.RUNNING },
             onAir = ::onAir,
-            onObd = ::onObd
+            onObd = ::onObd,
+            onSensor = ::onSensor
         )
     }
 
@@ -104,6 +105,12 @@ class MeasureService : MediaBrowserService() {
         }
         // Ohne frisches GPS, etwa im Tunnel, gilt die letzte Genauigkeit nicht mehr
         if (++samples % 100 == 0 && !live.current().gps) Runs.accuracy = null
+    }
+
+    private fun onSensor(boxed: Boolean) {
+        Runs.boxed = boxed
+        live.moved()
+        if (measurer.phase != Phase.OFF) measurer.begin()
     }
 
     private fun onAir(air: Air) {
@@ -259,7 +266,7 @@ class MeasureService : MediaBrowserService() {
         val fresh = !started
         val kind = intent?.getStringExtra(EXTRA_DEMO)
         if (fresh && kind != null) {
-            demo = Demo(DemoKind.valueOf(kind), Runs.main, Runs.car, Runs.freshLoad, { onImu(it) }, ::onFix, ::onAir, ::onObd)
+            demo = Demo(DemoKind.valueOf(kind), Runs.main, Runs.car, Runs.freshLoad, { onImu(it) }, ::onFix, ::onAir, ::onObd, ::onSensor)
             Runs.demo = true
         }
         prepare()
@@ -341,6 +348,7 @@ class MeasureService : MediaBrowserService() {
         Runs.demo = false
         Runs.accuracy = null
         Runs.gpsSource = null
+        Runs.boxed = false
         Runs.log.reset()
         Runs.publish(Phase.OFF, null)
         showInCar()
@@ -372,6 +380,7 @@ class MeasureService : MediaBrowserService() {
                 recorder = DriveRecorder(System::currentTimeMillis)
                 driveSaved = SystemClock.elapsedRealtime()
             }
+            Runs.boxed = false
             measurer.begin()
         }
         showInCar()
