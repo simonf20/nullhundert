@@ -7,10 +7,12 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.widget.Toast
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,6 +21,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -31,6 +35,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,11 +53,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import java.util.Calendar
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -310,10 +317,22 @@ private fun Steps(run: SavedRun) {
     val list = run.steps()
     if (list.size < 3) return
     val marks = run.marks()
-    val times = list.map { "${it.first} ${Units.name}" to it.second } + listOfNotNull(run.withRollout()?.let { "${Split(0, 100).label} (1 ft)" to it })
+    val took = list.mapIndexed { i, (_, seconds) -> seconds - (list.getOrNull(i - 1)?.second ?: 0.0) }
+    val best = took.filter { it > 0 }.minOrNull() ?: 1.0
+    val legend = listOfNotNull(
+        stringResource(R.string.steps_hint, Units.name), run.withRollout()?.let { stringResource(R.string.steps_rollout, Split(0, 100).label, SavedRun.seconds(it)) }
+    ).joinToString(" ")
     val pages = listOf<Pair<String, @Composable () -> Unit>>(
-        stringResource(R.string.steps) to { StepTable(times.map { (label, seconds) -> label to "${SavedRun.seconds(seconds)} s" }) },
-        stringResource(R.string.step_ways) to { StepTable(list.map { (label, _, meters) -> "$label ${Units.name}" to "${Garage.decimal(meters, 1)} m" }) },
+        stringResource(R.string.steps) to {
+            StepTable(list.mapIndexed { i, (label, seconds) ->
+                Step(label, "${SavedRun.seconds(seconds)} s", if (i == 0) "" else "+${SavedRun.seconds(took[i])}", if (took[i] > 0) min(1.0, best / took[i]).toFloat() else 0f)
+            }, legend)
+        },
+        stringResource(R.string.step_ways) to {
+            StepTable(list.mapIndexed { i, (label, _, meters) ->
+                Step(label, "${Garage.decimal(meters, 1)} m", if (i == 0) "" else "+${Garage.decimal(meters - list[i - 1].third, 1)}", null)
+            }, stringResource(R.string.step_ways_hint, Units.name))
+        },
         stringResource(R.string.by_way) to {
             Column(Modifier.padding(horizontal = 6.dp)) {
                 HorizontalDivider(Modifier.padding(bottom = 6.dp))
@@ -324,12 +343,40 @@ private fun Steps(run: SavedRun) {
     SwipeCard(if (marks.isEmpty()) pages.dropLast(1) else pages)
 }
 
+/** more ist der Zuwachs zum Schritt davor, push der Schub von 0 bis 1. */
+private class Step(val label: String, val value: String, val more: String, val push: Float?)
+
+/** Zwei gleich breite Spalten mit einem Strich dazwischen, der Strich unter jeder Zeile ist zugleich der Balken für den Schub. */
 @Composable
-private fun StepTable(rows: List<Pair<String, String>>) = Column(Modifier.padding(horizontal = 6.dp)) {
-    HorizontalDivider(Modifier.padding(bottom = 6.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-        for (part in rows.chunked((rows.size + 1) / 2)) Column(Modifier.weight(1f)) { for ((label, value) in part) StepRow(label, value) }
+private fun StepTable(rows: List<Step>, hint: String) = Column(Modifier.padding(horizontal = 6.dp)) {
+    HorizontalDivider(Modifier.padding(bottom = 4.dp))
+    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        rows.chunked((rows.size + 1) / 2).forEachIndexed { side, part ->
+            if (side > 0) VerticalDivider(Modifier.padding(vertical = 8.dp))
+            Column(Modifier.weight(1f)) {
+                for (step in part) {
+                    Row(Modifier.padding(top = 9.dp, bottom = 5.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            step.label, Modifier.weight(1f).alignByBaseline(), MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false,
+                            style = MaterialTheme.typography.bodyMedium.digits()
+                        )
+                        Text(
+                            step.more, Modifier.alignByBaseline(), MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false,
+                            style = MaterialTheme.typography.labelSmall.digits()
+                        )
+                        Text(
+                            step.value, Modifier.widthIn(min = 52.dp).alignByBaseline(), textAlign = TextAlign.End, maxLines = 1, softWrap = false,
+                            style = MaterialTheme.typography.bodyLarge.digits()
+                        )
+                    }
+                    if (step.push == null) HorizontalDivider() else Box(Modifier.fillMaxWidth().height(3.dp).background(MaterialTheme.colorScheme.outlineVariant, CircleShape)) {
+                        Box(Modifier.fillMaxWidth(step.push).height(3.dp).background(dialBlue, CircleShape))
+                    }
+                }
+            }
+        }
     }
+    Soft(hint, Modifier.padding(top = 10.dp))
 }
 
 @Composable
