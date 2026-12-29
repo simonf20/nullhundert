@@ -494,7 +494,7 @@ function Steps({ run }) {
   const far = miles(run);
   const row = ([label, value], i) => (
     <View key={label} style={[styles.step, i > 0 && s.divider]}>
-      <Text style={s.soft}>{label}</Text>
+      <Text numberOfLines={1} style={[s.soft, { fontSize: 14 }]}>{label}</Text>
       <Text style={[s.text, tabular]}>{value}</Text>
     </View>
   );

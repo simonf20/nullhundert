@@ -69,7 +69,7 @@ function rotating({ car, rpm, tyre }, mass, speed) {
 function headwind(weather, course) {
   if (!weather || weather.wind === null) return [0, 2.5];
   const wind = (weather.wind / 3.6) * 0.55;
-  if (course === null || weather.direction === null) return [0, Math.max(1, wind * 0.7)];
+  if (course === null || (weather.direction ?? null) === null) return [0, Math.max(1, wind * 0.7)];
   return [wind * Math.cos(((weather.direction - course) * Math.PI) / 180), 1 + 0.4 * wind];
 }
 

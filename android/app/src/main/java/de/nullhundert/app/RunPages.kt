@@ -331,8 +331,8 @@ private fun StepTable(rows: List<Pair<String, String>>) = Row(Modifier.padding(h
 
 @Composable
 private fun StepRow(label: String, value: String, modifier: Modifier = Modifier) = Row(modifier.padding(vertical = 6.dp)) {
-    Soft(label, Modifier.weight(1f))
-    Text(value, style = MaterialTheme.typography.bodyLarge.digits())
+    Soft(label, Modifier.weight(1f).alignByBaseline())
+    Text(value, Modifier.alignByBaseline(), style = MaterialTheme.typography.bodyLarge.digits())
 }
 
 @Composable
