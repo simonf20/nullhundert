@@ -170,9 +170,9 @@ export function Charts({ data: raw, step, zero = 0, start = 0, ghost, picked = [
   const kinds = [...Object.keys(KINDS).filter((key) => data[key]), ...extras];
   const kind = (key) => kindFor(key, extras);
   const valueCell = (key) => {
-    const { name, digits, unit, color } = kind(key);
+    const { name, brief, digits, unit, color } = kind(key);
     const now = data[key][marker];
-    return cell(t(name), sign(now, digits), unit(), color[dark ? 1 : 0], mark === null ? null : change(now - data[key][mark], digits));
+    return cell(t(brief ?? name), sign(now, digits), unit(), color[dark ? 1 : 0], mark === null ? null : change(now - data[key][mark], digits));
   };
   const long = (count - 1) * step > LONG;
 
