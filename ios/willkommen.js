@@ -59,7 +59,7 @@ function Gear({ C }) {
 
 const CARDS = [
   [Phone, 'Handy fest einlegen', 'In eine Halterung oder so, dass es nicht verrutscht. Der Sensor misst jede Bewegung mit.'],
-  [Ready, 'Messung starten', 'Danach kurz stehen bleiben, bis „Bereit“ erscheint.'],
+  [Ready, 'Messung starten', 'Ab jetzt das Handy nicht mehr bewegen. Kurz stehen bleiben, bis „Bereit“ erscheint.'],
   [Drive, 'Losfahren', 'Die Zeit startet und stoppt von selbst. Nur dort, wo es erlaubt und die Strecke frei ist.'],
   [Gear, 'Mehr mit Zubehör', 'Externes GPS von RaceBox oder dragy macht die Zeiten genauer. Ein OBD-Adapter mit Bluetooth LE zeigt Drehmoment, Ladedruck und Fehlerspeicher. Beides ist freiwillig und lässt sich in den Einstellungen unter „Geräte“ verbinden.'],
 ];

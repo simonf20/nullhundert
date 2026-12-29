@@ -4,6 +4,11 @@
 
 ### Android 1.15.0
 
+- Hinweis überall: Nach dem Start darf sich das Handy nicht mehr bewegen
+- Im Auto bleibt das Ergebnis 20 Sekunden groß stehen und danach, solange das Auto steht. Danach steht es klein als „Zuletzt 4,03 s“ dabei, sobald die App wieder bereit ist
+- Im Auto steht jetzt „Bereit für 80–120“ und „80–120 läuft“, wichtig bei Zielen aus der Fahrt
+- Android Auto: Unter „Fahrten“ stehen auch die übrigen Zeiten
+- Wear OS: Geschwindigkeit, G-Kräfte und Hinweise auch vor der Fahrt, Zielwechsel auch bei laufender Messung
 - Einstellung „Variante 2“ zum Ausprobieren: Hintergrund und Kacheln tauschen die Farbe, in Hell und Dunkel
 - Messwerte in größeren Kacheln, höchstens zwei nebeneinander
 - Neue Namen: „Lauf“ heißt „Fahrt“, „Tempo“ „Geschwindigkeit“, „Querkraft“ „Querbeschleunigung“. Die mitgeschriebene ganze Strecke heißt jetzt „Aufzeichnung“
@@ -18,6 +23,11 @@
 
 ### iPhone 1.15.0
 
+- Zweites Widget „Letzte Fahrt“ mit allen Zeiten, Datum und Uhrzeit, klein und mittel
+- Hinweis überall: Nach dem Start darf sich das Handy nicht mehr bewegen
+- Im Auto bleibt das Ergebnis 20 Sekunden groß stehen und danach, solange das Auto steht. Danach steht es klein als „Zuletzt 4,03 s“ dabei, sobald die App wieder bereit ist
+- Im Auto steht jetzt „Bereit für 80–120“ und „80–120 läuft“, wichtig bei Zielen aus der Fahrt
+- Apple Watch: Geschwindigkeit, G-Kräfte und Hinweise auch vor der Fahrt
 - Hauptkarte: Farbverlauf ohne Kante, auch wenn die Karte ihre Größe ändert
 - Profilbild so groß wie der Knopf für die Einstellungen
 - „Analyse“: Umschalter etwas tiefer und mit größerer Schrift

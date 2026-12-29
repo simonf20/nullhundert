@@ -11,6 +11,8 @@ final class Phone: NSObject, ObservableObject {
   @Published private(set) var value = "–"
   @Published private(set) var unit = "s"
   @Published private(set) var label = ""
+  /// Hinweis zum Zustand, etwa „Handy nicht bewegen“, oder der Vergleich mit dem Bestwert
+  @Published private(set) var detail = ""
   @Published private(set) var isOn = false
   @Published private(set) var button = Phone.german ? "Starten" : "Start"
   @Published private(set) var goals: [String] = []
@@ -19,6 +21,7 @@ final class Phone: NSObject, ObservableObject {
   @Published private(set) var speed = ""
   @Published private(set) var speedUnit = "km/h"
   @Published private(set) var seconds = ""
+  @Published private(set) var forces = ""
   /// Hinweis statt des Knopfs, wenn das iPhone nicht mitspielt
   @Published private(set) var hint: String?
   @Published private(set) var waiting = false
@@ -59,6 +62,7 @@ final class Phone: NSObject, ObservableObject {
     if let text = values["speed"] as? String { speed = text }
     if let text = values["speedUnit"] as? String { speedUnit = text }
     if let text = values["seconds"] as? String { seconds = text }
+    if let text = values["forces"] as? String { forces = text }
     guard let next = values["mode"] as? String else { return }
     waiting = false
     hint = values["hint"] as? String
@@ -66,7 +70,9 @@ final class Phone: NSObject, ObservableObject {
     value = values["value"] as? String ?? "–"
     unit = values["unit"] as? String ?? "s"
     label = values["label"] as? String ?? ""
+    detail = values["detail"] as? String ?? ""
     isOn = values["on"] as? Bool ?? false
+    if !isOn { (speed, seconds, forces) = ("", "", "") }
     button = values["button"] as? String ?? button
     goals = values["goals"] as? [String] ?? []
     goal = values["goal"] as? Int ?? 0

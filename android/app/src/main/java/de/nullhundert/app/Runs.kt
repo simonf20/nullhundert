@@ -318,7 +318,7 @@ class SavedRun(val time: Long, val result: RunResult, val info: RunInfo = RunInf
 /** Zustand für Handy-Oberfläche und Auto. Wird nur vom Main-Thread benutzt. */
 object Runs {
 
-    const val SHOW_RESULT = 10_000L // ms, so lange steht ein Ergebnis groß da
+    const val SHOW_RESULT = 20_000L // ms, so lange steht ein Ergebnis groß da
     private const val MAX = 50
     private const val MAX_DEMOS = 10
     private const val LOAD_FRESH = 3 * 3_600_000L // so lange gilt die letzte Beladung für neue Läufe

@@ -107,6 +107,14 @@ private fun Measure(phone: Phone, onGoals: () -> Unit) {
     val card = phone.card
     val now = phone.now
     val running = card.mode == "running"
+    // Wie im Auto steht während der Messung die Geschwindigkeit groß da, nach der Fahrt die Zeit
+    val speed = running || (card.mode in listOf("wait", "ready") && now.speed != "–")
+    val small = when {
+        running -> now.forces.ifEmpty { card.label }
+        speed -> now.forces.ifEmpty { card.detail }
+        card.on && card.detail.isNotEmpty() -> "${card.label}\n${card.detail}"
+        else -> card.label
+    }
     val color by animateColorAsState(colorOf(card.mode), label = "Zustand")
     // Der Ring füllt sich im Lauf bis zum Ziel
     val share by animateFloatAsState(if (running) now.share else 1f, label = "Ring")
@@ -123,15 +131,14 @@ private fun Measure(phone: Phone, onGoals: () -> Unit) {
             Alignment.CenterHorizontally
         ) {
             Text(card.title, color = color, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis, style = style(14))
-            // Im Lauf zählt das Tempo, sonst die Zeit
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(if (running) now.speed else card.value, Modifier.alignByBaseline(), Color.White, maxLines = 1, style = style(46, FontWeight.Bold))
-                Text(if (running) now.unit else card.unit, Modifier.alignByBaseline(), Color(0xFFA5A5AD), maxLines = 1, style = style(15))
+                Text(if (speed) now.speed else card.value, Modifier.alignByBaseline(), Color.White, maxLines = 1, style = style(46, FontWeight.Bold))
+                Text(if (speed) now.unit else card.unit, Modifier.alignByBaseline(), Color(0xFFA5A5AD), maxLines = 1, style = style(15))
             }
+            if (running && now.seconds.isNotEmpty()) Text(now.seconds, color = Color.White, maxLines = 1, style = style(22, FontWeight.Bold))
             Text(
-                if (running && now.seconds.isNotEmpty()) now.seconds else card.label, color = if (running) Color.White else Color(0xFFC8C8CE),
-                textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                style = if (running) style(22, FontWeight.Bold) else style(12, FontWeight.Normal)
+                small, color = Color(0xFFC8C8CE), textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                style = style(12, FontWeight.Normal)
             )
             if (card.hint != null) {
                 Text(card.hint, Modifier.padding(top = 4.dp), Color.White, textAlign = TextAlign.Center, style = style(12))
@@ -141,7 +148,7 @@ private fun Measure(phone: Phone, onGoals: () -> Unit) {
                 Button(
                     phone::toggle, Modifier.height(40.dp), enabled = !phone.waiting, colors = filled, contentPadding = PaddingValues(horizontal = 16.dp)
                 ) { Text(if (phone.waiting) "…" else card.button ?: stringResource(R.string.start), style = style(15)) }
-                if (!card.on && card.goals.isNotEmpty()) {
+                if (!running && card.goals.isNotEmpty()) {
                     Button(
                         onGoals, Modifier.height(40.dp), contentPadding = PaddingValues(horizontal = 12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A2E), contentColor = Color.White)

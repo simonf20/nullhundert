@@ -17,12 +17,12 @@ import com.google.android.gms.wearable.Wearable
 
 /** Hauptkarte vom Handy, mode = off, wait, ready, running, done oder best. Alle Texte kommen fertig von dort, auch die Sprache. */
 data class Card(
-    val mode: String = "off", val title: String = "Nullhundert", val value: String = "–", val unit: String = "s", val label: String = "",
+    val mode: String = "off", val title: String = "Nullhundert", val value: String = "–", val unit: String = "s", val label: String = "", val detail: String = "",
     val on: Boolean = false, val button: String? = null, val goals: List<String> = emptyList(), val goal: Int = 0, val hint: String? = null, val goalTitle: String? = null,
 )
 
 /** Laufende Werte, etwa „74“, „km/h“, „3,5 s“ und wie weit es bis zum Ziel ist (0 bis 1). */
-data class Now(val speed: String = "–", val unit: String = "km/h", val seconds: String = "", val share: Float = 0f)
+data class Now(val speed: String = "–", val unit: String = "km/h", val seconds: String = "", val forces: String = "", val share: Float = 0f)
 
 /** Verbindung zur App auf dem Handy. Gemessen wird dort, die Uhr zeigt und steuert. */
 class Phone(private val context: Context) : DataClient.OnDataChangedListener, MessageClient.OnMessageReceivedListener {
@@ -81,12 +81,12 @@ class Phone(private val context: Context) : DataClient.OnDataChangedListener, Me
     override fun onMessageReceived(message: com.google.android.gms.wearable.MessageEvent) {
         if (message.path != LIVE) return
         val map = DataMap.fromByteArray(message.data)
-        main.post { now = Now(map.getString("speed", "–"), map.getString("speedUnit", "km/h"), map.getString("seconds", ""), map.getFloat("share", 0f)) }
+        main.post { now = Now(map.getString("speed", "–"), map.getString("speedUnit", "km/h"), map.getString("seconds", ""), map.getString("forces", ""), map.getFloat("share", 0f)) }
     }
 
     private fun take(map: DataMap) = show(
         Card(
-            map.getString("mode", "off"), map.getString("title", ""), map.getString("value", "–"), map.getString("unit", "s"), map.getString("label", ""),
+            map.getString("mode", "off"), map.getString("title", ""), map.getString("value", "–"), map.getString("unit", "s"), map.getString("label", ""), map.getString("detail", ""),
             map.getBoolean("on"), map.getString("button"), map.getStringArray("goals")?.toList().orEmpty(), map.getInt("goal"), map.getString("hint"),
             map.getString("goalTitle")
         )
@@ -97,6 +97,7 @@ class Phone(private val context: Context) : DataClient.OnDataChangedListener, Me
         waiting = false
         val before = card.mode
         card = next
+        if (!next.on) now = Now()
         if (next.mode != before) when (next.mode) {
             "running" -> buzz(120)
             "done" -> buzz(80, 80, 80)
