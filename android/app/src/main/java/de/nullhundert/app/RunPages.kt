@@ -380,13 +380,13 @@ fun RunPage(
                 Comparison(run)
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text("${run.headlineValue} ${run.headlineUnit}", style = MaterialTheme.typography.headlineLarge.digits(), fontWeight = FontWeight.Bold, maxLines = 1)
+                Text("${run.headlineValue} ${run.headlineUnit}", style = MaterialTheme.typography.headlineMedium.digits(), fontWeight = FontWeight.Bold, maxLines = 1)
                 run.headlineSide?.let { (value, unit) ->
-                    Text("$value $unit", color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium.digits())
+                    Text("$value $unit", color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium.digits())
                 }
             }
         }
-        run.info.weather?.let { Soft(weatherText(it)) }
+        run.info.weather?.let { Soft(weatherText(it), Modifier.padding(top = 10.dp)) }
         HorizontalDivider(Modifier.padding(top = 14.dp, bottom = 4.dp))
         RunCharts(run, state.obdValues, picked != null, jump)
     }
@@ -450,7 +450,7 @@ internal fun PowerCard(power: Power, onLoad: () -> Unit) = InfoCard {
         return@InfoCard
     }
     HorizontalDivider(Modifier.padding(top = 10.dp, bottom = 8.dp))
-    Text("${roundPs(power.kw)} PS", style = MaterialTheme.typography.displaySmall.digits(), fontWeight = FontWeight.Bold)
+    Text("${roundPs(power.kw)} PS", style = MaterialTheme.typography.headlineSmall.digits(), fontWeight = FontWeight.Bold)
     Text("${roundPs(power.low)}–${roundPs(power.high)} PS", style = MaterialTheme.typography.bodyLarge)
     val basis = stringResource(if (power.paired) R.string.power_both else R.string.power_full)
     Soft(listOfNotNull(basis, power.hint?.let { stringResource(it) }).joinToString(" "), Modifier.padding(top = 4.dp))

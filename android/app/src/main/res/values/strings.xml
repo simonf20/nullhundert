@@ -112,8 +112,6 @@
     <string name="variant_1">Variant 1</string>
     <string name="variant_2">Variant 2</string>
     <string name="variant_hint">To try out: variant 2 swaps the colors of background and tiles, in light and dark.</string>
-    <string name="wallpaper">Colors from your wallpaper</string>
-    <string name="wallpaper_detail">Instead of the Nullhundert blue</string>
 
     <string name="language">Language</string>
     <string name="language_auto">Automatic</string>
@@ -491,7 +489,11 @@
     <string name="quarter">¼ mile</string>
     <string name="power_driven">Power from the drive</string>
     <string name="compared_with">Compared with %1$s</string>
-    <string name="versus">vs. %1$s</string>
+    <string name="this_run">This run</string>
+    <string name="other_run">Other run</string>
+    <string name="difference">Change</string>
+    <string name="speed_brief">Speed</string>
+    <string name="in_car_detail">Display and starting in the car</string>
     <string name="comparison_tuned">After a new engine tune, the reported torque can be wrong. “Power from the drive” does not depend on it.</string>
     <string name="motor_question">What does the engine do under acceleration?</string>
     <string name="motor_empty">With an OBD adapter, the app analyzes every run here: power curve, shift points, boost, condition and the comparison before and after a modification.</string>

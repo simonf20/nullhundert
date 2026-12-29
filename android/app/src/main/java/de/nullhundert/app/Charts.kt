@@ -77,6 +77,8 @@ private class Kind(
     val key: String, @param:StringRes val title: Int, val unit: String, val digits: Int, val light: Color, val dark: Color,
     val low: Double, val high: Double, val values: List<Double>
 ) {
+    /** Kurzer Name, die Spalten im Diagramm sind schmal. */
+    val brief get() = if (key == SPEED) R.string.speed_brief else title
     val basic get() = key in BASIC
 
     companion object {
@@ -285,7 +287,7 @@ fun Charts(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    stringResource(kind.title), color = if (on) one.color else colors.onSurfaceVariant, maxLines = 1,
+                                    stringResource(kind.brief), color = if (on) one.color else colors.onSurfaceVariant, maxLines = 1,
                                     overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium
                                 )
                             }
@@ -300,7 +302,7 @@ fun Charts(
 
 @Composable
 private fun RowScope.ValueCell(kind: Kind, one: Series, marker: Int, mark: Int?) = Cell(
-    stringResource(kind.title), signed(one.values[marker], kind.digits), kind.unit, one.color,
+    stringResource(kind.brief), signed(one.values[marker], kind.digits), kind.unit, one.color,
     Modifier.weight(1f),
     mark?.let { change(one.values[marker] - one.values[it], kind.digits) }
 )

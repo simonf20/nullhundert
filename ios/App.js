@@ -36,7 +36,7 @@ import { hasEngine, partnerFor } from './motor';
 import { promptFor } from './motortext';
 import { Rahmen, choose } from './rahmen';
 import {
-  DriveDetails, EnginePage, GoalSettings, LanguageSettings, LookSettings, MeasurePage, NewSplit, Page, PowerCard, RunDetails, RunsPage, SettingsPage, SpeedPage, StartSettings, driveTitle, mainCard,
+  CarSettings, DriveDetails, EnginePage, GoalSettings, LanguageSettings, LookSettings, MeasurePage, NewSplit, Page, PowerCard, RunDetails, RunsPage, SettingsPage, SpeedPage, StartSettings, driveTitle, mainCard,
   readSplit,
 } from './seiten';
 import { ANALYSIS, DEFAULT_VALUES, ObdLog, VALUES } from './obd';
@@ -139,7 +139,7 @@ function Main() {
   const [tools, setTools] = useState(false); // Seite „Analyse“ zeigt die Werkzeuge
   const [tool, setTool] = useState(null); // offenes Werkzeug: 'level', 'power' oder 'codes'
   const [guide, setGuide] = useState(false); // Startkarten offen
-  const [config, setConfig] = useState(null); // offenes Blatt der Konfiguration: 'goal', 'start', 'look', 'language', 'values', 'tiles' oder 'news'
+  const [config, setConfig] = useState(null); // offenes Blatt der Konfiguration: 'goal', 'start', 'car', 'look', 'language', 'values', 'tiles' oder 'news'
   const [demoMax, setDemoMax] = useState(NO_MAX); // Höchstwerte der laufenden Demo, die echten bleiben unberührt
   const [engine, setEngine] = useState({ run: null, partner: null }); // gewählte Läufe der Seite „Analyse“
   const [finished, setFinished] = useState(null); // Lauf, der gerade fertig wurde und groß in der Hauptkarte steht
@@ -1056,6 +1056,7 @@ function Main() {
     const [title, content] = {
       goal: ['Ziel und Abschnitte', <GoalSettings cfg={settings} onChange={change} onNew={() => setDraft({ kind: 'speed', from: '', to: '', meters: '', error: false })} />],
       start: ['Start und Ende', <StartSettings cfg={settings} onChange={change} />],
+      car: ['CarPlay', <CarSettings cfg={settings} onChange={change} />],
       look: ['Optik', <LookSettings cfg={settings} onChange={change} onSignal={pick} />],
       language: ['Sprache und Einheit', <LanguageSettings cfg={settings} onChange={change} />],
       values: ['Messwerte', <ValuePicker cfg={settings} onChange={change} />],

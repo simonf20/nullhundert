@@ -110,8 +110,6 @@
     <string name="variant_1">Variante 1</string>
     <string name="variant_2">Variante 2</string>
     <string name="variant_hint">Zum Ausprobieren: Variante 2 tauscht die Farben von Hintergrund und Kacheln, in Hell und Dunkel.</string>
-    <string name="wallpaper">Farben vom Hintergrundbild</string>
-    <string name="wallpaper_detail">Statt des Blaus von Nullhundert</string>
 
     <string name="language">Sprache</string>
     <string name="language_auto">Automatisch</string>
@@ -489,7 +487,11 @@
     <string name="quarter">¼ Meile</string>
     <string name="power_driven">Leistung aus der Fahrt</string>
     <string name="compared_with">Gegenüber %1$s</string>
-    <string name="versus">zu %1$s</string>
+    <string name="this_run">Diese Fahrt</string>
+    <string name="other_run">Andere Fahrt</string>
+    <string name="difference">Differenz</string>
+    <string name="speed_brief">Geschw.</string>
+    <string name="in_car_detail">Anzeige und Start im Auto</string>
     <string name="comparison_tuned">Nach einer neuen Motorsoftware kann das gemeldete Drehmoment falsch sein. „Leistung aus der Fahrt“ ist davon unabhängig.</string>
     <string name="motor_question">Was macht der Motor beim Beschleunigen?</string>
     <string name="motor_empty">Mit einem OBD-Adapter wertet die App hier jede Fahrt aus: Leistungskurve, Schaltpunkte, Ladedruck, Zustand und den Vergleich vor und nach einem Umbau.</string>

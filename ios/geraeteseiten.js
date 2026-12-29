@@ -23,14 +23,14 @@ export function stateText(slot, status) {
 const SLOTS = [['gps', 'Externes GPS', 'RaceBox oder dragy für bis zu 25 Hz'], ['obd', 'OBD-Adapter', 'Adapter verbinden']];
 
 /** Je eine Zeile für externes GPS und OBD-Adapter: verbundenes Gerät oder Einladung zum Verbinden. */
-export function DeviceSettings({ cfg, status, onAdd, onRemove, onChange }) {
+export function DeviceSettings({ cfg, status, onAdd, onRemove, onChange, onCar }) {
   const { C, s } = useTheme();
   const ask = (slot) => Alert.alert(t('{x} entfernen?', { x: cfg.devices[slot].name }), t('Du kannst es jederzeit wieder verbinden.'), [
     { text: t('Abbrechen'), style: 'cancel' }, { text: t('Entfernen'), style: 'destructive', onPress: () => onRemove(slot) },
   ]);
   return (
     <>
-      <Text accessibilityRole="header" style={s.heading}>{t('Geräte')}</Text>
+      <Text accessibilityRole="header" style={[s.heading, { marginTop: 20 }]}>{t('Geräte')}</Text>
       <View style={s.list}>
         {SLOTS.map(([slot, title, invite], i) => {
           const device = cfg.devices[slot];
@@ -48,9 +48,16 @@ export function DeviceSettings({ cfg, status, onAdd, onRemove, onChange }) {
             </SwipeRow>
           );
         })}
-        <SwitchRow label={t('Geschwindigkeit vom OBD-Adapter')} value={cfg.obdSpeed} onChange={(obdSpeed) => onChange({ obdSpeed })} />
+        {cfg.devices.obd && <SwitchRow label={t('Geschwindigkeit vom OBD-Adapter')} value={cfg.obdSpeed} onChange={(obdSpeed) => onChange({ obdSpeed })} />}
+        <Pressable accessibilityRole="button" onPress={onCar} style={[s.row, s.divider, { minHeight: 64 }]}>
+          <View style={{ flex: 1 }}>
+            <Text style={s.text}>CarPlay</Text>
+            <Text style={s.soft}>{t('Anzeige und Widget im Auto')}</Text>
+          </View>
+          <Icon name="next" color={C.soft} size={20} />
+        </Pressable>
       </View>
-      <Text style={[s.soft, styles.hint]}>{t('Ersetzt die Geschwindigkeit vom Handy-GPS, solange der Adapter verbunden ist. Sie kommt öfter und auch im Tunnel, das GPS gleicht sie ab. Externes GPS geht immer vor.')}</Text>
+      {cfg.devices.obd && <Text style={[s.soft, styles.hint]}>{t('Ersetzt die Geschwindigkeit vom Handy-GPS, solange der Adapter verbunden ist. Sie kommt öfter und auch im Tunnel, das GPS gleicht sie ab. Externes GPS geht immer vor.')}</Text>}
       <Text style={[s.soft, styles.hint]}>
         {t('Externes GPS macht die Zeiten genauer. Ein OBD-Adapter liest Werte wie Drehmoment und Ladedruck aus dem Auto. Beide funktionieren gleichzeitig.')}
       </Text>
