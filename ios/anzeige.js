@@ -22,7 +22,7 @@ export const BAND = 14;
 // Blätter liegen eine Ebene höher und sind darum im dunklen Design heller, im hellen leicht grau mit weißen Kacheln.
 const SHEET = { ground: '#252528', card: '#353538', inner: '#444448', line: '#525257', track: '#525257' };
 const SHEET_LIGHT = '#F4F4F8';
-const THIN = StyleSheet.hairlineWidth * 2; // alle Trennlinien
+export const THIN = StyleSheet.hairlineWidth * 2; // alle Trennlinien
 /** Mischt zu einer Farbe wie #1E1F21 einen Anteil Weiß. */
 const lighter = (color, share) => `#${[1, 3, 5].map((i) => Math.round(parseInt(color.slice(i, i + 2), 16) * (1 - share) + 255 * share).toString(16).padStart(2, '0')).join('')}`;
 export const Layer = createContext(false);
