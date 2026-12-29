@@ -48,9 +48,9 @@ export function DeviceSettings({ cfg, status, onAdd, onRemove, onChange }) {
             </SwipeRow>
           );
         })}
-        <SwitchRow label={t('Tempo vom OBD-Adapter')} value={cfg.obdSpeed} onChange={(obdSpeed) => onChange({ obdSpeed })} />
+        <SwitchRow label={t('Geschwindigkeit vom OBD-Adapter')} value={cfg.obdSpeed} onChange={(obdSpeed) => onChange({ obdSpeed })} />
       </View>
-      <Text style={[s.soft, styles.hint]}>{t('Ersetzt das Tempo vom Handy-GPS, solange der Adapter verbunden ist. Es kommt öfter und auch im Tunnel, das GPS gleicht es ab. Externes GPS geht immer vor.')}</Text>
+      <Text style={[s.soft, styles.hint]}>{t('Ersetzt die Geschwindigkeit vom Handy-GPS, solange der Adapter verbunden ist. Sie kommt öfter und auch im Tunnel, das GPS gleicht sie ab. Externes GPS geht immer vor.')}</Text>
       <Text style={[s.soft, styles.hint]}>
         {t('Externes GPS macht die Zeiten genauer. Ein OBD-Adapter mit Bluetooth LE liest Werte wie Drehmoment und Ladedruck aus dem Auto. Beide gehen gleichzeitig.')}
       </Text>

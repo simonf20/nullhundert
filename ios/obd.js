@@ -38,7 +38,7 @@ export const VALUES = {
   pedal: { name: 'Gaspedal', unit: '%', digits: 0, from: [0x49], calc: same, least: [0, 100] },
   throttle: { name: 'Drosselklappe', unit: '%', digits: 0, from: [0x11], calc: same, pace: 'mid', least: [0, 100] },
   load: { name: 'Motorlast', unit: '%', digits: 0, from: [0x04], calc: same, pace: 'mid', least: [0, 100] },
-  car: { name: 'Tempo laut Auto', unit: 'km/h', digits: 0, from: [0x0d], calc: same, least: [0, 50] },
+  car: { name: 'Geschwindigkeit laut Auto', unit: 'km/h', digits: 0, from: [0x0d], calc: same, least: [0, 50] },
   timing: { name: 'Zündwinkel', unit: '°', digits: 1, from: [0x0e], calc: same, least: [0, 20] },
   inject: { name: 'Einspritzbeginn', unit: '°', digits: 1, from: [0x5d], calc: same, pace: 'mid', least: [0, 20] },
   rail: { name: 'Kraftstoffdruck', unit: 'bar', digits: 0, from: [0x23], calc: same, pace: 'mid', least: [0, 200], or: [{ from: [0x59], calc: same }] },

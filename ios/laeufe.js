@@ -190,7 +190,9 @@ export function comparison(run, runs, cfg) {
   if (g === null) return null;
   const amount = headline(run, cfg).brakes
     ? `${decimal(Math.abs(g), 1)} m` : `${sec(Math.abs(g))} s`;
-  return g < 0 ? text('Neuer Bestwert, {x} besser', { x: amount }) : text('{x} hinter deinem Bestwert', { x: amount });
+  // Ist der Unterschied kleiner als die Anzeige, steht keine Null da
+  if (!/[1-9]/.test(amount)) return text(g < 0 ? 'Neuer Bestwert' : 'Gleichauf mit deinem Bestwert');
+  return g < 0 ? text('Neuer Bestwert – {x} besser', { x: amount }) : text('{x} hinter deinem Bestwert', { x: amount });
 }
 
 export function summary(run, cfg) {

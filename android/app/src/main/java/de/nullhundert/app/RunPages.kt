@@ -307,14 +307,14 @@ private fun Steps(run: SavedRun) {
     if (list.size < 3) return
     val far = listOf(R.string.eighth to Motor.QUARTER_MILE / 2, R.string.quarter to Motor.QUARTER_MILE)
         .mapNotNull { (name, meters) -> run.after(meters)?.let { Triple(stringResource(name), meters, it) } }
-    val times = list.map { it.first to it.second } + listOfNotNull(run.withRollout()?.let { "${Split(0, 100).label} (1 ft)" to it }) +
+    val times = list.map { "${it.first} ${Units.name}" to it.second } + listOfNotNull(run.withRollout()?.let { "${Split(0, 100).label} (1 ft)" to it }) +
         far.map { (name, _, it) -> name to it.seconds }
     SwipeCard(
         listOf(
             stringResource(R.string.steps) to { StepTable(times.map { (label, seconds) -> label to "${SavedRun.seconds(seconds)} s" }) },
             stringResource(R.string.step_ways) to {
                 Column {
-                    StepTable(list.map { (label, _, meters) -> label to "${Garage.decimal(meters, 1)} m" })
+                    StepTable(list.map { (label, _, meters) -> "$label ${Units.name}" to "${Garage.decimal(meters, 1)} m" })
                     for ((name, meters, end) in far) {
                         StepRow("$name (${meters.roundToInt()} m)", stringResource(R.string.with_speed, "${Units.shown(end.kmh)}", Units.name), Modifier.padding(horizontal = 6.dp))
                     }
@@ -331,8 +331,8 @@ private fun StepTable(rows: List<Pair<String, String>>) = Row(Modifier.padding(h
 
 @Composable
 private fun StepRow(label: String, value: String, modifier: Modifier = Modifier) = Row(modifier.padding(vertical = 6.dp)) {
-    Soft(label, Modifier.weight(1f))
-    Text(value, style = MaterialTheme.typography.bodyLarge.digits())
+    Soft(label, Modifier.weight(1f).alignByBaseline())
+    Text(value, Modifier.alignByBaseline(), style = MaterialTheme.typography.bodyLarge.digits())
 }
 
 @Composable
@@ -360,9 +360,9 @@ fun RunPage(
         Soft(stringResource(R.string.rollout_used), Modifier.padding(horizontal = 4.dp))
     }
     InfoCard {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
-                Text("${run.headline.label} ${Units.name}", style = MaterialTheme.typography.titleMedium)
+                Text("${run.headline.label} ${Units.name}", style = MaterialTheme.typography.titleLarge)
                 Comparison(run)
             }
             Text("${run.headlineValue} ${run.headlineUnit}", style = MaterialTheme.typography.headlineLarge.digits(), fontWeight = FontWeight.Bold, maxLines = 1)
@@ -370,9 +370,9 @@ fun RunPage(
         run.info.weather?.let { Soft(weatherText(it)) }
         RunCharts(run, state.obdValues)
     }
-    Steps(run)
-    if (onEngine != null) LinkItem(stringResource(R.string.motor_open), onEngine)
     if (run.rated) Quality(run)
+    if (onEngine != null) LinkItem(stringResource(R.string.motor_open), onEngine)
+    Steps(run)
     if (run.info.track.isNotEmpty()) {
         MapCard(run.info.track, onMap)
         val (from, to) = run.span()

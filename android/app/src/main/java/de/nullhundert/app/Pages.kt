@@ -108,6 +108,8 @@ class UiState(
     val stopOnDisconnect: Boolean,
     val idleMinutes: Int,
     val wallpaper: Boolean,
+    /** Variante 2: Hintergrund und Kacheln getauscht */
+    val swapped: Boolean,
     val language: String,
     val mph: Boolean,
     val rollout: Boolean,
@@ -220,15 +222,15 @@ fun Comparison(run: SavedRun) {
     val better = run.valid && (run.gap() ?: 0.0) < 0
     Text(
         text, color = if (better) goodColor else MaterialTheme.colorScheme.onSurfaceVariant,
-        fontWeight = if (better) FontWeight.SemiBold else null, style = MaterialTheme.typography.bodyLarge
+        fontWeight = if (better) FontWeight.SemiBold else null, style = MaterialTheme.typography.bodyMedium
     )
 }
 
 /** Ein Wert in einer kleinen Kachel. sub steht klein darunter, etwa das Maximum. Mit onPick lässt sie sich auswählen. */
 class Fact(val label: String, val value: String, val sub: String? = null, val picked: Boolean = false, val onPick: (() -> Unit)? = null)
 
-/** Zwei oder vier Kacheln stehen zu zweit, eine allein, sonst zu dritt. */
-fun columnsFor(count: Int) = if (count == 1) 1 else if (count < 5 && count % 2 == 0) 2 else 3
+/** Höchstens zwei Kacheln stehen nebeneinander. */
+fun columnsFor(count: Int) = if (count == 1) 1 else 2
 
 /** Die gewünschten Fahrwerte: groß der aktuelle Wert, darunter das Maximum. */
 @Composable
@@ -268,7 +270,7 @@ fun obdFacts(view: ObdView, max: Map<ObdValue, Double> = view.max): List<Fact> =
 
 /** Kacheln in gleich breiten Spalten. inner = true in einer Karte, sonst stehen sie für sich auf der Seite. */
 @Composable
-fun Tiles(facts: List<Fact>, columns: Int = 2, inner: Boolean = true) {
+fun Tiles(facts: List<Fact>, columns: Int = 2, inner: Boolean = true, big: Boolean = false) {
     val colors = MaterialTheme.colorScheme
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (row in facts.chunked(columns)) {
@@ -281,21 +283,21 @@ fun Tiles(facts: List<Fact>, columns: Int = 2, inner: Boolean = true) {
                     }
                     Column(
                         Modifier.weight(1f).background(if (inner) colors.surfaceContainerHigh else colors.surfaceBright, shape).then(choice)
-                            .padding(horizontal = if (inner) 10.dp else 14.dp, vertical = if (inner) 8.dp else 12.dp)
+                            .padding(horizontal = if (big) 13.dp else if (inner) 10.dp else 14.dp, vertical = if (inner && !big) 8.dp else 12.dp)
                     ) {
                         Text(
                             fact.label, color = if (fact.picked) colors.primary else colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            style = if (inner) MaterialTheme.typography.labelMedium else MaterialTheme.typography.bodyMedium
+                            style = if (inner && !big) MaterialTheme.typography.labelMedium else MaterialTheme.typography.bodyMedium
                         )
                         BasicText(
                             fact.value, maxLines = 1, softWrap = false,
                             style = MaterialTheme.typography.titleLarge.digits().copy(fontWeight = FontWeight.SemiBold, color = colors.onSurface),
-                            autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = if (inner) 20.sp else 24.sp, stepSize = 1.sp)
+                            autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = if (big) 26.sp else if (inner) 20.sp else 24.sp, stepSize = 1.sp)
                         )
                         if (fact.sub != null) {
                             Text(
                                 fact.sub, color = colors.onSurfaceVariant, maxLines = 1,
-                                style = (if (inner) MaterialTheme.typography.labelMedium else MaterialTheme.typography.bodyMedium).digits()
+                                style = (if (inner && !big) MaterialTheme.typography.labelMedium else MaterialTheme.typography.bodyMedium).digits()
                             )
                         }
                     }
@@ -405,6 +407,7 @@ class SettingsActions(
     val stopOnDisconnect: (Boolean) -> Unit,
     val idleMinutes: (Int) -> Unit,
     val wallpaper: (Boolean) -> Unit,
+    val swapped: (Boolean) -> Unit,
     val language: (String) -> Unit,
     val mph: (Boolean) -> Unit,
     val rollout: (Boolean) -> Unit,
@@ -513,6 +516,8 @@ fun SettingsPage(state: UiState, padding: PaddingValues, actions: SettingsAction
             Design.DARK -> R.string.design_dark
         })
     }
+    Choice(listOf(false, true), state.swapped, actions.swapped) { stringResource(if (it) R.string.variant_2 else R.string.variant_1) }
+    Soft(stringResource(R.string.variant_hint), Modifier.padding(horizontal = 4.dp))
     if (canUseWallpaperColors) {
         SwitchItem(
             stringResource(R.string.wallpaper), stringResource(R.string.wallpaper_detail), state.wallpaper, 0, 1, actions.wallpaper

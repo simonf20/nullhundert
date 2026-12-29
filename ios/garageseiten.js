@@ -301,7 +301,7 @@ export function CarForm({ form, onChange }) {
           </>
         )}
       </View>
-      {form.tuned && <Text style={[s.soft, styles.hint]}>{t('Gilt nur für neue Läufe. Leere Felder bleiben wie in der Serie.')}</Text>}
+      {form.tuned && <Text style={[s.soft, styles.hint]}>{t('Gilt nur für neue Fahrten. Leere Felder bleiben wie in der Serie.')}</Text>}
     </ScrollView>
   );
 }
@@ -324,7 +324,7 @@ export function LoadForm({ form, onChange }) {
         <Field numeric keyboard="numbers-and-punctuation" label={t('Außentemperatur')} unit="°C" value={form.temperature} onChange={set('temperature')}
           placeholder={form.measured === null ? '' : decimal(form.measured, 1)} />
       </View>
-      <Text style={[s.soft, styles.hint]}>{t('75 kg je Person. Gilt auch für neue Läufe in den nächsten drei Stunden.')}</Text>
+      <Text style={[s.soft, styles.hint]}>{t('75 kg je Person. Gilt auch für neue Fahrten in den nächsten drei Stunden.')}</Text>
     </ScrollView>
   );
 }

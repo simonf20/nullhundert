@@ -91,8 +91,8 @@ function PowerCurve({ info, other, heat }) {
       </View>
       <PowerPlot info={info} other={other} />
       <Text style={[s.soft, { fontSize: 14 }]}>
-        {[t(info.measured ? 'So meldet es das Steuergerät.' : 'Geschätzt aus Beschleunigung und Gewicht.'), other && t('Gestrichelt der Vergleichslauf.'),
-          heat && heat.per10 < -1 && t('Je 10 °C wärmerer Ansaugluft fehlen etwa {x} PS (aus {y} Läufen).', { x: number(-heat.per10), y: heat.count })].filter(Boolean).join(' ')}
+        {[t(info.measured ? 'So meldet es das Steuergerät.' : 'Geschätzt aus Beschleunigung und Gewicht.'), other && t('Gestrichelt die Vergleichsfahrt.'),
+          heat && heat.per10 < -1 && t('Je 10 °C wärmerer Ansaugluft fehlen etwa {x} PS (aus {y} Fahrten).', { x: number(-heat.per10), y: heat.count })].filter(Boolean).join(' ')}
       </Text>
     </View>
   );
@@ -205,7 +205,7 @@ const stateName = (run) => (run.car?.mod ? run.car.mod.note || t('Umgebaut') : t
 function Compare({ run, info, partner, other, runs, cfg, onChoose }) {
   const { C, s } = useTheme();
   if (!partner) {
-    return <View style={s.card}><Text style={s.strong}>{t('Vergleich')}</Text><Text style={s.soft}>{t('Mit einem zweiten Lauf mit OBD-Werten siehst du hier den Unterschied, etwa vor und nach einem Umbau.')}</Text></View>;
+    return <View style={s.card}><Text style={s.strong}>{t('Vergleich')}</Text><Text style={s.soft}>{t('Mit einer zweiten Fahrt mit OBD-Werten siehst du hier den Unterschied, etwa vor und nach einem Umbau.')}</Text></View>;
   }
   const [a, b] = [headFigures(run, info), headFigures(partner, other)];
   const split = headline(run, cfg);
@@ -267,7 +267,7 @@ export function EngineView({ run, partner, runs, cfg, codes, onOpen, onChoose, o
       <>
         <View style={[s.card, { gap: 8 }]}>
           <Text style={s.strong}>{t('Was macht der Motor beim Beschleunigen?')}</Text>
-          <Text style={s.soft}>{t('Mit einem OBD-Adapter wertet die App hier jeden Lauf aus: Leistungskurve, Schaltpunkte, Ladedruck, Zustand und den Vergleich vor und nach einem Umbau.')}</Text>
+          <Text style={s.soft}>{t('Mit einem OBD-Adapter wertet die App hier jede Fahrt aus: Leistungskurve, Schaltpunkte, Ladedruck, Zustand und den Vergleich vor und nach einem Umbau.')}</Text>
         </View>
         <View style={s.list}>
           {!cfg.devices.obd && <LinkRow first label={t('OBD-Adapter verbinden')} onPress={onConnect} />}

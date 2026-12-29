@@ -56,7 +56,7 @@ function Comparison({ run, runs, cfg }) {
   const { C, s } = useTheme();
   const result = comparison(run, runs, cfg);
   if (!result) return null;
-  return <Text style={[s.soft, { fontSize: 16 }, isBest(run, runs, cfg) && { color: C.good, fontWeight: '600' }]}>{result}</Text>;
+  return <Text style={[s.soft, { fontSize: 14 }, isBest(run, runs, cfg) && { color: C.good, fontWeight: '600' }]}>{result}</Text>;
 }
 
 /** Wetter beim Lauf, etwa „5 °C, Wind 18 km/h“. */
@@ -172,7 +172,7 @@ function ValueCard({ runs, drives, cfg, times, names, mark = '', forces = Object
   const max = maximaOf(runs, drives);
   const ways = cfg.splits.map((x) => [x, Math.min(...runs.map((r) => wayOf(r, x, cfg)).filter((w) => w !== null))]).filter(([, w]) => Number.isFinite(w));
   const force = (key) => (
-    key === 'speed' ? { label: text('Max. Tempo'), value: Math.floor(toUnit(max.speed)), unit: unitName() }
+    key === 'speed' ? { label: text('Max. Geschwindigkeit'), value: Math.floor(toUnit(max.speed)), unit: unitName() }
       : { label: text('Max. {x}', { x: text(FORCES[key]) }), value: max[key] > 0 ? decimal(max[key], 2) : '–', unit: max[key] > 0 ? 'g' : '' });
   const pages = [
     [names[0], times],
@@ -219,7 +219,7 @@ export function mainCard({ texts, off, running, finished, runs, cfg }) {
     const split = headline(finished, cfg);
     const amount = record && (split.brakes ? `${decimal(-difference, 1)} m` : `${sec(-difference)} s`);
     return {
-      state: record ? 'best' : 'done', title: text(record ? 'Neuer Bestwert' : 'Lauf fertig'), value: headlineValue(finished, cfg),
+      state: record ? 'best' : 'done', title: text(record ? 'Neuer Bestwert' : 'Fahrt fertig'), value: headlineValue(finished, cfg),
       unit: headlineUnit(finished, cfg), label: `${split.label} ${unitName()}`,
       detail: record ? text('{x} besser als bisher', { x: amount }) : comparison(finished, runs, cfg),
     };
@@ -248,9 +248,9 @@ export function MeasurePage({ texts, accuracy, gps, off, running, live, finished
         {!off && seen('live') && <LiveView live={live} forces={cfg.forces} circle={seen('circle')} />}
         {/* Während des Laufs zählt nur, was gerade passiert */}
         {!running && run && seen('last') && (
-          <Pressable accessibilityRole="button" accessibilityLabel={text('Letzter Lauf, Einzelheiten öffnen')} onPress={() => onOpen(run)} style={s.card}>
+          <Pressable accessibilityRole="button" accessibilityLabel={text('Letzte Fahrt, Einzelheiten öffnen')} onPress={() => onOpen(run)} style={s.card}>
             <View style={styles.between}>
-              <Text style={[s.strong, { flex: 1 }]}>{text(run.demo ? 'Demo' : 'Letzter Lauf')}, {headline(run, cfg).label}</Text>
+              <Text style={[s.strong, { flex: 1 }]}>{text(run.demo ? 'Demo' : 'Letzte Fahrt')}, {headline(run, cfg).label}</Text>
               <Text style={s.number}>{headlineValue(run, cfg)} {headlineUnit(run, cfg)}</Text>
               <Icon name="next" color={C.soft} size={20} />
             </View>
@@ -259,7 +259,7 @@ export function MeasurePage({ texts, accuracy, gps, off, running, live, finished
             <Curve run={run} runs={runs} cfg={cfg} />
           </Pressable>
         )}
-        {!running && !run && (seen('last') || seen('best')) && <View style={s.card}><Text style={s.soft}>{text('Nach dem ersten Lauf stehen hier Kurve und Bestwerte.')}</Text></View>}
+        {!running && !run && (seen('last') || seen('best')) && <View style={s.card}><Text style={s.soft}>{text('Nach der ersten Fahrt stehen hier Kurve und Bestwerte.')}</Text></View>}
         {!running && seen('best') && <BestCard runs={runs} drives={runsOf(drives, cfg)} cfg={cfg} />}
       </Page>
       {/* Eigener Provider: Sein unterer Rand schließt die Reiterleiste ein */}
@@ -295,13 +295,13 @@ export function SpeedPage({ live: source, max, demo, cfg, onReset }) {
   );
 }
 
-const SWITCHER = 52; // Höhe des Umschalters mit Abstand
+const SWITCHER = 68; // Höhe des Umschalters mit Abstand
 
 /** Umschalter fest unter der Titelleiste, der Inhalt rollt darunter durch. Der eigene Provider kennt die Höhe der Titelleiste. */
 function Fixed({ children }) {
   const { C } = useTheme();
   const { top } = useSafeAreaInsets();
-  return <View style={{ paddingTop: top + BAND, height: top + BAND + SWITCHER, paddingHorizontal: 16, backgroundColor: GLASS ? 'transparent' : C.ground }}>{children}</View>;
+  return <View style={{ paddingTop: top + BAND + 6, height: top + BAND + SWITCHER, paddingHorizontal: 16, backgroundColor: GLASS ? 'transparent' : C.ground }}>{children}</View>;
 }
 
 /** Analyse mit zwei Ansichten: ein Lauf mit Fahrzeugdaten oder die Werkzeuge. */
@@ -312,7 +312,7 @@ export function EnginePage({ tools, onTools, onTool, ...props }) {
         {tools ? <ToolList onOpen={onTool} /> : <EngineView {...props} />}
       </Page>
       <SafeAreaProvider style={styles.fixed} pointerEvents="box-none">
-        <Fixed><Switcher big names={[text('Lauf'), text('Werkzeuge')]} at={tools ? 1 : 0} onChange={(i) => onTools(i === 1)} /></Fixed>
+        <Fixed><Switcher big names={[text('Fahrt'), text('Werkzeuge')]} at={tools ? 1 : 0} onChange={(i) => onTools(i === 1)} /></Fixed>
       </SafeAreaProvider>
     </>
   );
@@ -333,7 +333,7 @@ function DriveRow({ drive, first, cfg, avatar, onPress, onDelete }) {
   const { C, s } = useTheme();
   const car = carOf(drive, cfg);
   return (
-    <SwipeRow label={text('Fahrt')} onDelete={onDelete}>
+    <SwipeRow label={text('Aufzeichnung')} onDelete={onDelete}>
       {(actions, press) => (
         <Pressable
           {...actions} accessibilityRole="button" onPress={press(onPress)}
@@ -342,7 +342,7 @@ function DriveRow({ drive, first, cfg, avatar, onPress, onDelete }) {
           <View style={{ flex: 1 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Icon name="route" color={C.blue} size={18} />
-              <Text style={s.strong}>{text('Fahrt')}</Text>
+              <Text style={s.strong}>{text('Aufzeichnung')}</Text>
             </View>
             <Text numberOfLines={1} style={[s.soft, { fontSize: 14 }]}>{span(drive)}{drive.demo ? `, ${text('Demo')}` : ''}</Text>
           </View>
@@ -385,7 +385,7 @@ export function DriveDetails({ drive, runs, cfg: settings, onMap, onOpen, onDele
   return (
     <Page>
       <View style={s.card}>
-        <Text style={s.strong}>{text('Fahrt')}, {span(drive)}</Text>
+        <Text style={s.strong}>{text('Aufzeichnung')}, {span(drive)}</Text>
         <Big value={big} unit={unit} />
         {data && <Charts data={data} step={data.step} />}
       </View>
@@ -418,7 +418,7 @@ export function DriveDetails({ drive, runs, cfg: settings, onMap, onOpen, onDele
           {cfg.cars.length > 0 && <LinkRow first={!car} label={text(car ? 'Auto neu zuordnen' : 'Auto zuordnen')} onPress={() => onCar(drive)} />}
         </View>
       )}
-      <View style={s.list}><LinkRow first danger label={text('Diese Fahrt löschen')} onPress={() => onDelete(drive)} /></View>
+      <View style={s.list}><LinkRow first danger label={text('Diese Aufzeichnung löschen')} onPress={() => onDelete(drive)} /></View>
     </Page>
   );
 }
@@ -437,12 +437,12 @@ export function RunsPage({ runs: all, drives: allDrives, cfg: settings, onOpen, 
     .sort((a, b) => endOf(b) - endOf(a) || (a.drive ? 1 : 0) - (b.drive ? 1 : 0));
   return (
     <Page tab>
-      <Chips value={everything} onChange={setEverything} choices={[[false, text(activeCar(cfg) ? 'Dieses Auto' : 'Gast')], [true, text('Alle Läufe')]]} />
+      <Chips value={everything} onChange={setEverything} choices={[[false, text(activeCar(cfg) ? 'Dieses Auto' : 'Gast')], [true, text('Alle Fahrten')]]} />
       <BestCard runs={mine} drives={everything ? allDrives : runsOf(allDrives, cfg)} cfg={cfg} />
       {!entries.length && (
         <View style={s.card}>
           <Text style={s.soft}>
-            {mine.length ? text('Kein Lauf enthält {x} {u}.', { x: range.label, u: unitName() }) : text('Noch keine Läufe. Starte auf der Seite „Messen“.')}
+            {mine.length ? text('Keine Fahrt enthält {x} {u}.', { x: range.label, u: unitName() }) : text('Noch keine Fahrten. Starte auf der Seite „Messen“.')}
           </Text>
         </View>
       )}
@@ -455,7 +455,7 @@ export function RunsPage({ runs: all, drives: allDrives, cfg: settings, onOpen, 
                 key={`f${r.time}`} drive={r.drive} first={!i} cfg={cfg} avatar={everything} onPress={() => onOpenDrive(r.drive)}
                 onDelete={() => onDeleteDrive(r.drive)} />
             ) : (
-              <SwipeRow key={r.time} label={text('Lauf {x}', { x: range?.label ?? reach(r) })} onDelete={() => onDelete(r)}>
+              <SwipeRow key={r.time} label={text('Fahrt {x}', { x: range?.label ?? reach(r) })} onDelete={() => onDelete(r)}>
                 {(actions, press) => (
                   <Pressable
                     {...actions} accessibilityRole="button" onPress={press(() => onOpen(r))}
@@ -494,7 +494,7 @@ function Steps({ run }) {
   const far = miles(run);
   const row = ([label, value], i) => (
     <View key={label} style={[styles.step, i > 0 && s.divider]}>
-      <Text style={s.soft}>{label}</Text>
+      <Text numberOfLines={1} style={[s.soft, { fontSize: 14 }]}>{label}</Text>
       <Text style={[s.text, tabular]}>{value}</Text>
     </View>
   );
@@ -506,14 +506,14 @@ function Steps({ run }) {
       </View>
     );
   };
-  const times = [...list.map(([label, seconds]) => [label, seconds]), ...(rollout === null ? [] : [[`${makeSplit(0, 100).label} (1 ft)`, rollout]]), ...far.map((x) => [text(x.name), x.seconds])];
+  const times = [...list.map(([label, seconds]) => [`${label} ${unitName()}`, seconds]), ...(rollout === null ? [] : [[`${makeSplit(0, 100).label} (1 ft)`, rollout]]), ...far.map((x) => [text(x.name), x.seconds])];
   return (
     <SwipeCard
       pages={[
         [text('Zeiten in 10er-Schritten'), table(times.map(([label, seconds]) => [label, `${sec(seconds)} s`]))],
         [text('Wege in 10er-Schritten'), (
           <View>
-            {table(list.map(([label, , meters]) => [label, `${decimal(meters, 1)} m`]))}
+            {table(list.map(([label, , meters]) => [`${label} ${unitName()}`, `${decimal(meters, 1)} m`]))}
             <View style={{ paddingHorizontal: 6 }}>
               {far.map((x) => row([`${text(x.name)} (${Math.round(x.meters)} m)`, text('mit {x} {u}', { x: shown(x.kmh) })], 1))}
             </View>
@@ -538,9 +538,9 @@ export function RunDetails({ run, runs, cfg: settings, onDelete, onCar, onLoad, 
         <Text style={[s.soft, styles.hint]}>{text('Zeiten ab 0 mit 1-ft-Rollout')}</Text>
       )}
       <View style={s.card}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View style={{ flexDirection: 'row', gap: 12 }}>
           <View style={{ flex: 1, gap: 2 }}>
-            <Text style={s.strong}>{headline(run, cfg).label} {unitName()}</Text>
+            <Text style={[s.strong, { fontSize: 22 }]}>{headline(run, cfg).label} {unitName()}</Text>
             <Comparison run={run} runs={runs} cfg={cfg} />
           </View>
           <Text style={[styles.runTime, { color: C.ink }]}>{headlineValue(run, cfg)}<Text style={{ fontSize: 17, color: C.soft }}> {headlineUnit(run, cfg)}</Text></Text>
@@ -548,9 +548,9 @@ export function RunDetails({ run, runs, cfg: settings, onDelete, onCar, onLoad, 
         <Weather run={run} />
         <RunCharts key={`${run.time} ${shownKey}`} run={run} runs={runs} cfg={cfg} />
       </View>
-      <Steps run={run} />
-      {onEngine && <View style={s.list}><LinkRow first label={text('Analyse öffnen')} onPress={onEngine} /></View>}
       <Quality run={run} cfg={cfg} />
+      {onEngine && <View style={s.list}><LinkRow first label={text('Analyse öffnen')} onPress={onEngine} /></View>}
+      <Steps run={run} />
       {run.track && (
         <Pressable accessibilityRole="button" accessibilityLabel={text('Karte groß öffnen')} onPress={() => onMap(run.track)} style={styles.map}>
           <TrackMap track={run.track} height={190} />
@@ -570,7 +570,7 @@ export function RunDetails({ run, runs, cfg: settings, onDelete, onCar, onLoad, 
           {cfg.cars.length > 0 && <LinkRow first={!car} label={text(car ? 'Auto neu zuordnen' : 'Auto zuordnen')} onPress={() => onCar(run)} />}
         </View>
       )}
-      <View style={s.list}><LinkRow first danger label={text('Diesen Lauf löschen')} onPress={() => onDelete(run)} /></View>
+      <View style={s.list}><LinkRow first danger label={text('Diese Fahrt löschen')} onPress={() => onDelete(run)} /></View>
     </Page>
   );
 }
@@ -673,7 +673,7 @@ export function SettingsPage({ cfg, onChange, off, onDemo, onNew, onConfig, onGu
       <Text accessibilityRole="header" style={s.heading}>{text('Im Auto')}</Text>
       <View style={s.list}>
         <SwitchRow first label={text('Zeiten ansagen')} value={cfg.voice} onChange={(voice) => onChange({ voice })} />
-        <SwitchRow label={text('Tempo und G-Kräfte in CarPlay')} value={cfg.carLive} onChange={(carLive) => onChange({ carLive })} />
+        <SwitchRow label={text('Geschwindigkeit und G-Kräfte in CarPlay')} value={cfg.carLive} onChange={(carLive) => onChange({ carLive })} />
         <SwitchRow label={text('Startklar bleiben')} value={cfg.standby} onChange={(standby) => onChange({ standby })} />
       </View>
       <Text style={[s.soft, styles.hint]}>{text('Mit CarPlay oder offener Uhr-App lässt sich die Messung nach dem Verlassen noch 30 Minuten über Widget und Uhr starten.')}</Text>
@@ -685,6 +685,8 @@ export function SettingsPage({ cfg, onChange, off, onDemo, onNew, onConfig, onGu
 
       <Text accessibilityRole="header" style={s.heading}>{text('Design')}</Text>
       <Chips value={cfg.design} onChange={(design) => onChange({ design })} choices={DESIGNS.map(([key, name]) => [key, text(name)])} />
+      <Chips value={cfg.swapped} onChange={(swapped) => onChange({ swapped })} choices={[[false, text('Variante 1')], [true, text('Variante 2')]]} />
+      <Text style={[s.soft, styles.hint]}>{text('Zum Ausprobieren: Variante 2 tauscht die Farben von Hintergrund und Kacheln, in Hell und Dunkel.')}</Text>
 
       <Text accessibilityRole="header" style={s.heading}>{text('Sprache')}</Text>
       <Chips
@@ -709,7 +711,7 @@ const styles = StyleSheet.create({
   page: { paddingHorizontal: 16, paddingTop: 8, gap: 12 },
   bigRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   big: { fontSize: 88, fontWeight: '700', letterSpacing: -3.5, flexShrink: 1, ...tabular },
-  runTime: { fontSize: 32, fontWeight: '700', letterSpacing: -0.8, ...tabular },
+  runTime: { fontSize: 32, marginTop: -3, fontWeight: '700', letterSpacing: -0.8, ...tabular },
   power: { fontSize: 40, fontWeight: '700', letterSpacing: -1, ...tabular },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   hint: { paddingHorizontal: 4, fontSize: 14 },

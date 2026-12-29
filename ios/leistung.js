@@ -69,7 +69,7 @@ function rotating({ car, rpm, tyre }, mass, speed) {
 function headwind(weather, course) {
   if (!weather || weather.wind === null) return [0, 2.5];
   const wind = (weather.wind / 3.6) * 0.55;
-  if (course === null || weather.direction === null) return [0, Math.max(1, wind * 0.7)];
+  if (course === null || (weather.direction ?? null) === null) return [0, Math.max(1, wind * 0.7)];
   return [wind * Math.cos(((weather.direction - course) * Math.PI) / 180), 1 + 0.4 * wind];
 }
 
@@ -144,10 +144,10 @@ const HINTS = {
 export function estimate(run, runs, cfg) {
   if (!isRise(run)) return null;
   const car = carOf(run, cfg);
-  if (!car) return { reason: t('Ordne dem Lauf ein Auto zu, dann schätzt die App die Motorleistung.') };
+  if (!car) return { reason: t('Ordne der Fahrt ein Auto zu, dann schätzt die App die Motorleistung.') };
   if (!current(car).kg) return { reason: t('Trage beim Auto das Gewicht ein, dann schätzt die App die Motorleistung.') };
   const own = solve(run, car);
-  if (!own) return { reason: t('Für eine Schätzung muss der Lauf mindestens eine Sekunde lang schneller als 60 km/h sein.') };
+  if (!own) return { reason: t('Für eine Schätzung muss die Fahrt mindestens eine Sekunde lang schneller als 60 km/h sein.') };
 
   let { watt } = own;
   const parts = { ...own.parts };

@@ -1,5 +1,36 @@
 # Änderungen
 
+## 1.15
+
+### Android 1.15.0
+
+- Einstellung „Variante 2“ zum Ausprobieren: Hintergrund und Kacheln tauschen die Farbe, in Hell und Dunkel
+- Messwerte in größeren Kacheln, höchstens zwei nebeneinander
+- Neue Namen: „Lauf“ heißt „Fahrt“, „Tempo“ „Geschwindigkeit“, „Querkraft“ „Querbeschleunigung“. Die mitgeschriebene ganze Strecke heißt jetzt „Aufzeichnung“
+- Dunkles Design: Kacheln eine Spur heller
+- Überschriften und große Werte in Google Sans Flex, Titelleiste niedriger
+- Dunkles Design: Titelleiste und Leiste unten im Grau der Kacheln, beide durchscheinend
+- „Messung starten“ niedriger und ruhiger in der Farbe, Profilbild größer
+- Laufdetails: Abschnitt größer, Vergleich kleiner und als „Neuer Bestwert – 0,20 s besser“, Zeit oben bündig
+- Laufdetails: Werte über dem Diagramm in gleich breiten Spalten, kleinere Knöpfe für die Größen
+- Laufdetails: Reihenfolge jetzt Diagramm, Wertung, „Analyse öffnen“, 10er-Schritte, dort mit Einheit
+- Ist der Unterschied zum Bestwert kleiner als die Anzeige, steht nicht mehr „0,00 s besser“ da
+
+### iPhone 1.15.0
+
+- Hauptkarte: Farbverlauf ohne Kante, auch wenn die Karte ihre Größe ändert
+- Profilbild so groß wie der Knopf für die Einstellungen
+- „Analyse“: Umschalter etwas tiefer und mit größerer Schrift
+- Helles Design: Hintergrund eine Spur dunkler
+- Einstellung „Variante 2“ zum Ausprobieren: Hintergrund und Kacheln tauschen die Farbe, in Hell und Dunkel
+- Messwerte in größeren Kacheln, höchstens zwei nebeneinander
+- Neue Namen: „Lauf“ heißt „Fahrt“, „Tempo“ „Geschwindigkeit“, „Querkraft“ „Querbeschleunigung“. Die mitgeschriebene ganze Strecke heißt jetzt „Aufzeichnung“
+- Dunkles Design: Kacheln eine Spur heller
+- Laufdetails: Abschnitt größer, Vergleich kleiner und als „Neuer Bestwert – 0,20 s besser“, Zeit oben bündig
+- Laufdetails: Werte über dem Diagramm in gleich breiten Spalten, kleinere Knöpfe für die Größen
+- Laufdetails: Reihenfolge jetzt Diagramm, Wertung, „Analyse öffnen“, 10er-Schritte, dort mit Einheit
+- Ist der Unterschied zum Bestwert kleiner als die Anzeige, steht nicht mehr „0,00 s besser“ da
+
 ## 1.14
 
 ### Android 1.14.0

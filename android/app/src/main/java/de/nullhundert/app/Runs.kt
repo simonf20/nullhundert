@@ -660,6 +660,11 @@ object Runs {
     }
 
     /** Farben des Hintergrundbilds statt unseres Blaus. */
+    /** Variante 2: Hintergrund und Kacheln getauscht */
+    var swapped: Boolean
+        get() = prefs.getBoolean("swapped", false)
+        set(value) = prefs.edit().putBoolean("swapped", value).apply()
+
     var wallpaper: Boolean
         get() = prefs.getBoolean("wallpaper", false)
         set(value) = prefs.edit().putBoolean("wallpaper", value).apply()

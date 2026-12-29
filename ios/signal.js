@@ -8,7 +8,7 @@ import { BAND, GLASS, useTheme } from './anzeige';
 import { t } from './sprache';
 
 export const SIGNALS = [
-  ['line', 'Pulsierende Linie'], ['sweep', 'Lauflicht'], ['speed', 'Tempolinie'], ['middle', 'Tempolinie aus der Mitte'], ['leds', 'Schaltblitz'],
+  ['line', 'Pulsierende Linie'], ['sweep', 'Lauflicht'], ['speed', 'Geschwindigkeitslinie'], ['middle', 'Geschwindigkeitslinie aus der Mitte'], ['leds', 'Schaltblitz'],
   ['glow', 'Leuchtrand'], ['grow', 'Wachsender Rand'], ['sides', 'Seitenbalken'], ['haze', 'Farbschein'], ['off', 'Keine'],
 ];
 

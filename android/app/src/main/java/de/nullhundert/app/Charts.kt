@@ -199,15 +199,14 @@ fun Charts(
                 Text(stringResource(if (mark == null) R.string.mark_set else R.string.mark_remove))
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            for ((kind, one) in series.filter { it.first.basic }) ValueCell(kind, one, marker, mark)
-        }
-        val extras = series.filter { !it.first.basic }
-        val wide = if (extras.size == 4) 4 else 3
-        for (row in extras.chunked(wide)) {
-            Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for ((kind, one) in row) ValueCell(kind, one, marker, mark)
-                if (row.size < wide && extras.size > wide) Spacer(Modifier.weight((wide - row.size).toFloat()))
+        // Alle Werte in drei gleich breiten Spalten
+        val wide = 3
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (row in series.chunked(wide)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for ((kind, one) in row) ValueCell(kind, one, marker, mark)
+                    repeat(wide - row.size) { Spacer(Modifier.weight(1f)) }
+                }
             }
         }
         val palette = cardPalette()
@@ -224,13 +223,13 @@ fun Charts(
             valueRange = 0f..count - 1f
         )
         if (series.size > 1) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (row in series.chunked(3)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         for ((kind, one) in row) {
                             val on = kind.key in mixed
                             Box(
-                                Modifier.weight(1f).height(44.dp).clip(CircleShape).background(colors.surfaceContainerHigh)
+                                Modifier.weight(1f).height(34.dp).clip(CircleShape).background(colors.surfaceContainerHigh)
                                     .border(2.dp, if (on) one.color else Color.Transparent, CircleShape)
                                     .toggleable(on, role = Role.Checkbox) { mixed = if (it) mixed + kind.key else (mixed - kind.key).ifEmpty { mixed } }
                                     .padding(horizontal = 8.dp),
@@ -238,7 +237,7 @@ fun Charts(
                             ) {
                                 Text(
                                     stringResource(kind.title), color = if (on) one.color else colors.onSurfaceVariant, maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge
+                                    overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium
                                 )
                             }
                         }
@@ -253,7 +252,7 @@ fun Charts(
 @Composable
 private fun RowScope.ValueCell(kind: Kind, one: Series, marker: Int, mark: Int?) = Cell(
     stringResource(kind.title), signed(one.values[marker], kind.digits), kind.unit, one.color,
-    Modifier.weight(if (kind.key == Kind.SPEED || kind.key == ObdValue.RPM.key) 1.35f else 1f),
+    Modifier.weight(1f),
     mark?.let { change(one.values[marker] - one.values[it], kind.digits) }
 )
 
