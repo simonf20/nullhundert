@@ -345,8 +345,9 @@ fun MeasurePage(state: UiState, padding: PaddingValues, onOpen: (SavedRun) -> Un
 /** Seiten zum Wischen: Zeiten, Maxima, Wege und Fahrzeugdaten. Leere Seiten fehlen. runs und drives sind schon ausgesucht, forces und obdValues die gewünschten Messwerte. */
 @Composable
 private fun ValueCard(
-    runs: List<SavedRun>, drives: List<Drive>, splits: List<Split>, times: List<Fact>, timesName: Int, waysName: Int, mark: String = "", pick: ((Split) -> Pair<Boolean, () -> Unit>)? = null,
-    forces: Set<Force> = Force.entries.toSet(), obdValues: List<ObdValue> = ObdValue.entries
+    runs: List<SavedRun>, drives: List<Drive>, splits: List<Split>, times: List<Fact>, timesName: Int, waysName: Int, mark: String = "",
+    forces: Set<Force> = Force.entries.toSet(), obdValues: List<ObdValue> = ObdValue.entries,
+    pick: ((Split) -> Pair<Boolean, () -> Unit>)? = null
 ) {
     val top = Maxima.of(runs, drives)
     val ways = splits.mapNotNull { split -> runs.mapNotNull { it.way(split) }.minOrNull()?.let { way ->
