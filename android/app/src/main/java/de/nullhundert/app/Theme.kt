@@ -1,6 +1,7 @@
 package de.nullhundert.app
 
 import android.os.Build
+import androidx.annotation.StringRes
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialExpressiveTheme
@@ -81,12 +82,28 @@ private val Type = Typography().run {
 val barColor: Color
     @Composable get() = MaterialTheme.colorScheme.let { if (isSystemInDarkTheme()) it.surfaceBright else it.surfaceContainer }
 
+/** Kräftiges Blau für Tacho und G-Kreis. Im dunklen Design ist primary dafür zu blass, eigene Farben vom Hintergrundbild bleiben. */
+val dialBlue: Color
+    @Composable get() = MaterialTheme.colorScheme.primary.let { if (it == Dark.primary) Color(0xFF4C9BFF) else it }
+
 val canUseWallpaperColors get() = Build.VERSION.SDK_INT >= 31
+
+/** Hintergrundfarben zur Auswahl. Kacheln und Schrift bleiben gleich. */
+enum class Ground(@param:StringRes val title: Int, private val light: Long?, private val dark: Long?) {
+    PLAIN(R.string.ground_plain, null, null),
+    BLUE(R.string.ground_blue, 0xFFDCE6F7, 0xFF0A1932),
+    GREEN(R.string.ground_green, 0xFFDCEBE0, 0xFF0B2316),
+    VIOLET(R.string.ground_violet, 0xFFE7E0F4, 0xFF1B1232),
+    RED(R.string.ground_red, 0xFFF6E0DD, 0xFF2C1013),
+    SAND(R.string.ground_sand, 0xFFF0E7D6, 0xFF261D0F);
+
+    fun color(night: Boolean) = (if (night) dark else light)?.let { Color(it) }
+}
 
 /** Material 3 Expressive in unserem Blau, auf Wunsch in den Farben des Hintergrundbilds. swapped ist Variante 2: Hintergrund und Kacheln tauschen die Farbe. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun NullhundertTheme(wallpaper: Boolean, swapped: Boolean, content: @Composable () -> Unit) {
+fun NullhundertTheme(wallpaper: Boolean, swapped: Boolean, ground: Ground, content: @Composable () -> Unit) {
     val dark = isSystemInDarkTheme()
     val context = LocalContext.current
     val colors = when {
@@ -96,6 +113,8 @@ fun NullhundertTheme(wallpaper: Boolean, swapped: Boolean, content: @Composable 
         else -> Light
     }.let {
         if (swapped) it.copy(surfaceContainer = it.surfaceBright, surfaceBright = it.surfaceContainer, surfaceContainerHigh = it.surfaceBright) else it
+    }.let {
+        ground.color(dark)?.let { own -> it.copy(surfaceContainer = own) } ?: it
     }
     MaterialExpressiveTheme(colorScheme = colors, motionScheme = MotionScheme.expressive(), typography = Type, content = content)
 }

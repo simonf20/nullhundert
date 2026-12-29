@@ -8,7 +8,7 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /** Simulierte Fahrten durch dieselbe Messlogik, um alles im Stand zu prüfen. Gleich wie demo.js in der iPhone-App. */
-enum class DemoKind { LAUNCH, BACK, ROLLING, BRAKE, CURVES, POOR_GPS, RACEBOX, DRAGY }
+enum class DemoKind { LAUNCH, QUARTER, BACK, ROLLING, BRAKE, CURVES, POOR_GPS, RACEBOX, DRAGY }
 
 /**
  * Neue Funktionen der App sollen auch hier zu sehen sein: Die Demo liefert alles, was Sensor, GPS und Barometer liefern.
@@ -34,6 +34,7 @@ class Demo(
     private var lat = AIRFIELD.lat
     private var lon = AIRFIELD.lon
     private var height = 0.0
+    private var way = 0.0 // m
     private var lifted = false
     private var ended = Double.NaN
     private var clock = 0.0
@@ -48,6 +49,11 @@ class Demo(
             DemoKind.LAUNCH, DemoKind.BACK, DemoKind.POOR_GPS, DemoKind.RACEBOX, DemoKind.DRAGY -> {
                 from = 0.0
                 to = min(215.0, max(if (rises) main.to else 0.0, 100.0) * 1.06)
+                speed = 0.0
+            }
+            DemoKind.QUARTER -> {
+                from = 0.0
+                to = 0.0
                 speed = 0.0
             }
             DemoKind.ROLLING -> {
@@ -80,6 +86,12 @@ class Demo(
     /** m/s², null heißt fertig. */
     private fun acceleration(t: Double): Double? = when (kind) {
         DemoKind.LAUNCH, DemoKind.BACK, DemoKind.POOR_GPS, DemoKind.RACEBOX, DemoKind.DRAGY -> drive(t, STAND, 55.0, 0.15) ?: if (speed > 0) -3.0 else null
+        DemoKind.QUARTER -> when {
+            t < STAND -> 0.0
+            way < 445 && t < STAND + 55 -> min(1.0, (t - STAND) / 0.15) * fullThrottle()
+            speed > 0 -> -4.0
+            else -> null
+        }
         DemoKind.ROLLING -> drive(t, CRUISE, 50.0, 0.3) ?: if (speed > from / 3.6) -1.5 else null
         DemoKind.BRAKE -> if (t < CRUISE) 0.0 else if (speed > to / 3.6) -min(1.0, (t - CRUISE) / 0.2) * 1.02 * G else null
         DemoKind.CURVES -> if (t < 3) 0.0 else if (t < 36) 3 * sin(t / 2) else null
@@ -106,6 +118,7 @@ class Demo(
             }
             speed = max(0.0, speed + a * STEP)
             height += speed * grade * STEP
+            way += speed * STEP
             if (speed > 1) course = (course + side / speed * STEP * 180 / PI + 360) % 360
             lat += speed * STEP * cos(course * PI / 180) / 111_320
             lon += speed * STEP * sin(course * PI / 180) / (111_320 * cos(lat * PI / 180))

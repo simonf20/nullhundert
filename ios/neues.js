@@ -8,11 +8,14 @@ export const VERSION = app.expo.version;
 
 const NEWS = [
   ['1.15', [
+    'Zeit oder Weg antippen zeigt nur diesen Abschnitt im Diagramm',
+    'Hintergrundfarbe wählbar, unter „Design, Sprache und Einheit“',
+    '⅛ und ¼ Meile stehen immer in der Tabelle in 10er-Schritten, dazu eine Demo „Viertelmeile“',
     'Einstellungen neu geordnet: Messung, Anzeige, CarPlay und Hilfe, dazu passende Geräte beim Verbinden',
     'Neues Logo',
     'Zweites Widget „Letzte Fahrt“: alle Zeiten mit Datum und Uhrzeit',
     'Im Auto bleibt das Ergebnis länger stehen, danach steht die letzte Zeit klein dabei. Bei Zielen wie 80–120 steht da, worauf die App wartet',
-    'Uhr: Geschwindigkeit, G-Kräfte und Hinweise schon vor der Fahrt',
+    'Live: Tacho und G-Kreis mit Farbe, so groß wie der Platz erlaubt',
     'Variante 2 des Designs zum Ausprobieren: Hintergrund und Kacheln tauschen die Farbe',
     'Messwerte größer, höchstens zwei nebeneinander',
     'Klarere Namen: Fahrt, Geschwindigkeit und Querbeschleunigung. Eine ganze mitgeschriebene Strecke heißt Aufzeichnung',

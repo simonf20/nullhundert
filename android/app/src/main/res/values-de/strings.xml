@@ -207,6 +207,14 @@
     <string name="demo_launch">Aus dem Stand</string>
     <string name="demo_back">Aus dem Stand, Gegenrichtung</string>
     <string name="demo_rolling">Aus der Fahrt</string>
+    <string name="ground_blue">Blau</string>
+    <string name="ground_green">Grün</string>
+    <string name="ground_violet">Violett</string>
+    <string name="ground_red">Rot</string>
+    <string name="ground_sand">Sand</string>
+    <string name="ground">Hintergrund</string>
+    <string name="ground_plain">Standard</string>
+    <string name="demo_quarter">Viertelmeile</string>
     <string name="demo_brake">Vollbremsung</string>
     <string name="demo_curves">Kurvige Strecke</string>
     <string name="gps_gap">GPS-Aussetzer</string>
@@ -240,7 +248,6 @@
     <string name="with_speed">mit %1$s %2$s</string>
     <string name="slope">Steigung</string>
     <string name="altitude">Höhe über dem Meer</string>
-    <string name="air_like">(Luft so dicht wie auf %1$s)</string>
     <string name="drive_title">Aufzeichnung</string>
     <string name="drive_delete">Diese Aufzeichnung löschen</string>
     <string name="drive_delete_question">Diese Aufzeichnung löschen?</string>
@@ -263,7 +270,7 @@
     <string name="min_max">Min–Max</string>
     <string name="change_range">Bereich %1$s, ändern</string>
     <string name="range_none">Keine Fahrt enthält %1$s %2$s.</string>
-    <string name="range_tap">Zeit antippen, um den Abschnitt im Diagramm zu sehen.</string>
+    <string name="range_tap">Zeit oder Weg antippen zeigt nur diesen Abschnitt im Diagramm, nochmal antippen die ganze Fahrt.</string>
     <string name="at_time">bei</string>
     <string name="signal_grow">Wachsender Rand</string>
     <string name="best_time">Bisherige Bestzeit</string>
@@ -357,7 +364,7 @@
     <string name="design_light">Hell</string>
     <string name="design_dark">Dunkel</string>
     <string name="device_external">Externes GPS</string>
-    <string name="device_add_gps">RaceBox oder dragy verbinden, für bis zu 25 Hz</string>
+    <string name="device_add_gps">RaceBox oder dragy für bis zu 25 Hz</string>
     <string name="device_add_obd">Adapter verbinden</string>
     <string name="search_gps">Suche nach RaceBox und dragy. Schalte das Gerät ein und halte es in die Nähe.</string>
     <string name="search_obd">Suche nach OBD-Adaptern. Stecke den Adapter ins Auto und schalte die Zündung ein.</string>
@@ -566,10 +573,14 @@
     <string name="code_gearbox">Getriebesteuerung</string>
     <string name="code_lambda">Lambdasonde vor Kat</string>
     <string-array name="news_1_15">
+        <item>Zeit oder Weg antippen zeigt nur diesen Abschnitt im Diagramm</item>
+        <item>Hintergrundfarbe wählbar, unter „Design, Sprache und Einheit“</item>
+        <item>⅛ und ¼ Meile stehen immer in der Tabelle in 10er-Schritten, dazu eine Demo „Viertelmeile“</item>
         <item>Einstellungen neu geordnet: Messung, Anzeige, Android Auto und Hilfe, dazu passende Geräte beim Verbinden</item>
         <item>Neues Logo</item>
         <item>Im Auto bleibt das Ergebnis länger stehen, danach steht die letzte Zeit klein dabei. Bei Zielen wie 80–120 steht da, worauf die App wartet</item>
-        <item>Uhr: Geschwindigkeit, G-Kräfte und Hinweise schon vor der Fahrt</item>
+        <item>Android Smartwatch: Geschwindigkeit, G-Kräfte und Hinweise schon vor der Fahrt</item>
+        <item>Live: Tacho und G-Kreis mit Farbe, so groß wie der Platz erlaubt</item>
         <item>Variante 2 des Designs zum Ausprobieren: Hintergrund und Kacheln tauschen die Farbe</item>
         <item>Messwerte größer, höchstens zwei nebeneinander</item>
         <item>Klarere Namen: Fahrt, Geschwindigkeit und Querbeschleunigung. Eine ganze mitgeschriebene Strecke heißt Aufzeichnung</item>

@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -110,6 +111,7 @@ class UiState(
     val wallpaper: Boolean,
     /** Variante 2: Hintergrund und Kacheln getauscht */
     val swapped: Boolean,
+    val ground: Ground,
     val language: String,
     val mph: Boolean,
     val rollout: Boolean,
@@ -417,6 +419,7 @@ class SettingsActions(
     val idleMinutes: (Int) -> Unit,
     val wallpaper: (Boolean) -> Unit,
     val swapped: (Boolean) -> Unit,
+    val ground: (Ground) -> Unit,
     val language: (String) -> Unit,
     val mph: (Boolean) -> Unit,
     val rollout: (Boolean) -> Unit,
@@ -550,6 +553,21 @@ private fun LookSettings(state: UiState, actions: SettingsActions) {
     Choice(Design.entries, state.design, actions.design) { stringResource(it.title) }
     Choice(listOf(false, true), state.swapped, actions.swapped) { stringResource(if (it) R.string.variant_2 else R.string.variant_1) }
     Soft(stringResource(R.string.variant_hint), Modifier.padding(horizontal = 4.dp))
+    Heading(stringResource(R.string.ground))
+    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+        val dark = isSystemInDarkTheme()
+        for (ground in Ground.entries) {
+            val on = ground == state.ground
+            val name = stringResource(ground.title)
+            Box(
+                Modifier.size(52.dp).clip(CircleShape).selectable(on, role = Role.RadioButton) { actions.ground(ground) }
+                    .semantics { contentDescription = name }
+                    .border(2.5.dp, if (on) MaterialTheme.colorScheme.primary else Color.Transparent, CircleShape).padding(6.dp)
+                    .background(ground.color(dark) ?: if (dark) Color.Black else Color(0xFFEEEDF1), CircleShape)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+            )
+        }
+    }
     if (canUseWallpaperColors) {
         SwitchItem(
             stringResource(R.string.wallpaper), stringResource(R.string.wallpaper_detail), state.wallpaper, 0, 1, actions.wallpaper

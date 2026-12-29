@@ -38,12 +38,14 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -72,7 +74,7 @@ fun LivePage(state: UiState, padding: PaddingValues, onReset: () -> Unit, read: 
         val rows = listOf(forces.size, extra.size).sumOf { (it + columnsFor(it) - 1) / columnsFor(it) }
         // Der Tacho nimmt, was die Messwerte übrig lassen. Gerollt wird nur auf kleinen Handys mit vielen Fahrzeugdaten.
         val free = maxHeight - 56.dp - 64.dp
-        val dial = if (values) (free - 32.dp - 102.dp * rows).coerceIn(180.dp, 236.dp) else free.coerceIn(180.dp, 440.dp)
+        val dial = if (values) (free - 32.dp - 102.dp * rows).coerceIn(180.dp, 380.dp) else free.coerceIn(180.dp, 440.dp)
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally
@@ -128,6 +130,7 @@ private fun GDial(live: Live?, highest: Maxima) = BoxWithConstraints(Modifier.fi
         return@BoxWithConstraints
     }
     val palette = cardPalette()
+    val rim = dialBlue.toArgb()
     val description = stringResource(R.string.live_description)
     // Der Sensor ist schneller als das GPS, von dem die Höchstwerte kommen
     fun high(most: Double, now: Double) = max(most, now).let { if (it > 0.005) Garage.decimal(it, 2) else "–" }
@@ -148,7 +151,7 @@ private fun GDial(live: Live?, highest: Maxima) = BoxWithConstraints(Modifier.fi
             // In der Rechtskurve drückt es nach links
             MaxText(high(highest.right, live.right), Modifier.width(side).padding(end = 8.dp), Alignment.End)
             Canvas(Modifier.size(size).semantics { contentDescription = description }) {
-                drawIntoCanvas { LivePainter.circle(it.nativeCanvas, live, this.size.width / 2, this.size.height / 2, this.size.width / 2 - 2 * density, density, palette) }
+                drawIntoCanvas { LivePainter.circle(it.nativeCanvas, live, this.size.width / 2, this.size.height / 2, this.size.width / 2 - 2 * density, density, palette, rim) }
             }
             MaxText(high(highest.left, -live.right), Modifier.width(side).padding(start = 8.dp))
         }
@@ -164,17 +167,22 @@ private fun Dial(highest: Double, live: Live?) {
     val kmh = live?.kmh ?: 0.0
     val top = max(highest, kmh)
     val colors = MaterialTheme.colorScheme
+    val blue = dialBlue
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        val size = minOf(maxWidth, maxHeight, 380.dp)
+        val size = minOf(maxWidth, maxHeight, (maxWidth / 2 - 54.dp) / 0.354f, 380.dp) // rechts bleibt Platz für das Maximum
         Box(Modifier.size(size), contentAlignment = Alignment.Center) {
             Canvas(Modifier.fillMaxSize()) {
                 val stroke = Stroke(16.dp.toPx(), cap = StrokeCap.Round)
                 val inset = 8.dp.toPx()
                 val area = Size(this.size.width - 2 * inset, this.size.height - 2 * inset)
-                fun arc(color: Color, share: Float) =
-                    drawArc(color, 90 + (360 - SWEEP) / 2, SWEEP * share, false, Offset(inset, inset), area, style = stroke)
-                arc(colors.outlineVariant, 1f)
-                if (top > 0 && kmh / top > 0.005) arc(colors.primary, (kmh / top).toFloat())
+                fun arc(brush: Brush, share: Float) =
+                    drawArc(brush, 90 + (360 - SWEEP) / 2, SWEEP * share, false, Offset(inset, inset), area, style = stroke)
+                arc(SolidColor(blue.copy(alpha = 0.24f)), 1f)
+                // Der Höchstwert am Ende des Bogens, orange wie die Nadel im Logo
+                val end = this.size.width / 2 + area.width / 2 * 0.7071f
+                if (top > 0) drawCircle(Amber, 4.dp.toPx(), Offset(end, end))
+                val fresh = Brush.linearGradient(listOf(Color(0xFF0060DF), blue), Offset(0f, this.size.height), Offset(this.size.width, 0f))
+                if (top > 0 && kmh / top > 0.005) arc(fresh, (kmh / top).toFloat())
             }
             Column(Modifier.semantics(mergeDescendants = true) {}, horizontalAlignment = Alignment.CenterHorizontally) {
                 val number = with(LocalDensity.current) { (size * 0.38f).toSp() }
@@ -204,6 +212,7 @@ private fun Dial(highest: Double, live: Live?) {
 private fun LiveCard(wanted: Set<Force>, circle: Boolean) {
     val now = rememberLive { Runs.live?.current() } ?: return
     val palette = cardPalette()
+    val rim = dialBlue.toArgb()
     val description = stringResource(R.string.live_description)
     val extra = obdFacts(rememberLive(Runs::obdView))
     val forces = forceFacts(now, Maxima(now.peakSpeed, now.peakForward, now.peakBrake, now.peakSide), wanted)
@@ -211,7 +220,7 @@ private fun LiveCard(wanted: Set<Force>, circle: Boolean) {
     if (!circle) return ValuesCard(forces, extra)
     ValuesCard(forces, extra) {
         Canvas(Modifier.size(104.dp).semantics { contentDescription = description }) {
-            drawIntoCanvas { LivePainter.circle(it.nativeCanvas, now, size.width / 2, size.height / 2, size.width / 2 - 2 * density, density, palette) }
+            drawIntoCanvas { LivePainter.circle(it.nativeCanvas, now, size.width / 2, size.height / 2, size.width / 2 - 2 * density, density, palette, rim) }
         }
     }
 }
@@ -336,11 +345,15 @@ fun MeasurePage(state: UiState, padding: PaddingValues, onOpen: (SavedRun) -> Un
 /** Seiten zum Wischen: Zeiten, Maxima, Wege und Fahrzeugdaten. Leere Seiten fehlen. runs und drives sind schon ausgesucht, forces und obdValues die gewünschten Messwerte. */
 @Composable
 private fun ValueCard(
-    runs: List<SavedRun>, drives: List<Drive>, splits: List<Split>, times: List<Fact>, timesName: Int, waysName: Int, mark: String = "",
+    runs: List<SavedRun>, drives: List<Drive>, splits: List<Split>, times: List<Fact>, timesName: Int, waysName: Int, mark: String = "", pick: ((Split) -> Pair<Boolean, () -> Unit>)? = null,
     forces: Set<Force> = Force.entries.toSet(), obdValues: List<ObdValue> = ObdValue.entries
 ) {
     val top = Maxima.of(runs, drives)
-    val ways = splits.mapNotNull { split -> runs.mapNotNull { it.way(split) }.minOrNull()?.let { Fact(split.label, "${Garage.decimal(it, 1)} m") } }
+    val ways = splits.mapNotNull { split -> runs.mapNotNull { it.way(split) }.minOrNull()?.let { way ->
+            val choice = pick?.invoke(split)
+            Fact(split.label, "${Garage.decimal(way, 1)} m", picked = choice?.first == true, onPick = choice?.second)
+        }
+    }
     fun force(value: Double) = if (value > 0) "${Garage.decimal(value, 2)} g" else "–"
     val pages = listOf(
         timesName to times,
@@ -372,7 +385,7 @@ fun BestCard(allRuns: List<SavedRun>, allDrives: List<Drive>, state: UiState) {
     val demo = allRuns.all { it.info.demo } && allDrives.all { it.demo }
     val runs = allRuns.filter { it.info.demo == demo && it.valid }
     val times = state.splits.filter { !it.brakes }.mapNotNull { split -> Runs.bestRun(split, runs)?.let { Fact(split.label, it.text(split)) } } +
-        quarterFact(runs.mapNotNull { it.quarter() }.minByOrNull { it.seconds })
+        quarterFact(runs.mapNotNull { it.quarter() }.minByOrNull { it.seconds }).ifEmpty { listOf(Fact(stringResource(R.string.quarter), "–")) }
     val mark = if (demo) " (${stringResource(R.string.demo)})" else ""
     ValueCard(runs, allDrives.filter { it.demo == demo }, state.splits, times, R.string.best_times, R.string.shortest_ways, mark, state.forces, state.obdValues)
 }
@@ -385,7 +398,7 @@ fun RunValues(run: SavedRun, splits: List<Split>, onPick: (Split) -> Unit) {
         val range = if (timing.sigma.isNaN()) null else "±${SavedRun.seconds(timing.sigma * 2)} s"
         Fact(split.label, "${SavedRun.seconds(timing.seconds)} s", range, split == run.headline) { onPick(split) }
     } + quarterFact(run.quarter())
-    ValueCard(listOf(run), emptyList(), splits, times, R.string.times, R.string.ways, obdValues = Runs.obdValues)
+    ValueCard(listOf(run), emptyList(), splits, times, R.string.times, R.string.ways, pick = { split -> (split == run.headline) to { onPick(split) } }, obdValues = Runs.obdValues)
 }
 
 @Composable

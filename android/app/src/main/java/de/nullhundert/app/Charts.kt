@@ -24,6 +24,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -140,14 +141,23 @@ private class Series(val values: List<Double>, val color: Color, kind: Kind, val
 
 /** Diagramm zu einem Lauf, ab dem Beginn des Abschnitts gezählt, gestrichelt der bisher beste Lauf. Von den Fahrzeugdaten nur die ausgewählten. */
 @Composable
-fun RunCharts(run: SavedRun, wanted: List<ObdValue>) {
+fun RunCharts(run: SavedRun, wanted: List<ObdValue>, part: Boolean) {
     val (zero, finish) = run.span()
     val data = remember(run, zero, wanted) { Track.channels(run, zero).only { it in wanted } }
     val best = run.best()
     val shift = if (best != null) zero - best.crossingOf(run.headline) else 0f
     val ghost = best?.result?.curve.orEmpty().mapIndexed { i, v -> Offset(i + shift, Units.toUnit(v.toDouble()).toFloat()) }
-    Charts(data, zero, finish, ghost)
+    // Ein angetippter Abschnitt steht allein im Diagramm, mit etwas Rand
+    val pad = max(2, ((finish - zero) * 0.08f).roundToInt())
+    val from = if (part) max(0, zero.toInt() - pad) else 0
+    val to = if (part) minOf(data.speed.size, finish.toInt() + pad + 2) else data.speed.size
+    val seen = remember(data, from, to) { data.cut(from, to) }
+    key(from, to) { Charts(seen, zero - from, finish - from, ghost.map { Offset(it.x - from, it.y) }) }
 }
+
+private fun Channels.cut(from: Int, to: Int) = Channels(
+    step, speed.subList(from, to), g.subList(from, to), height?.subList(from, to), way.subList(from, to), obd.mapValues { it.value.subList(from, to) }
+)
 
 private fun Channels.only(test: (ObdValue) -> Boolean) = Channels(step, speed, g, height, way, obd.filterKeys(test))
 

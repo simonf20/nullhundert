@@ -46,16 +46,35 @@ const makeStyles = (C) => StyleSheet.create({
   link: { color: C.blue, fontSize: 17 },
 });
 const theme = (C) => ({ C, s: makeStyles(C) });
-const THEMES = { light: [theme(LIGHT), theme(LIGHT2)], dark: [theme(DARK), theme(DARK2)] };
+// Hintergrundfarben zur Auswahl als [Schlüssel, Name, hell, dunkel]. Kacheln und Schrift bleiben gleich.
+export const GROUNDS = [
+  ['', 'Standard'],
+  ['blue', 'Blau', '#DCE6F7', '#0A1932'],
+  ['green', 'Grün', '#DCEBE0', '#0B2316'],
+  ['violet', 'Violett', '#E7E0F4', '#1B1232'],
+  ['red', 'Rot', '#F6E0DD', '#2C1013'],
+  ['sand', 'Sand', '#F0E7D6', '#261D0F'],
+];
+const themes = new Map();
+function themeFor(dark, second, ground) {
+  const key = `${dark}${second}${ground}`;
+  if (!themes.has(key)) {
+    const base = dark ? (second ? DARK2 : DARK) : second ? LIGHT2 : LIGHT;
+    const own = GROUNDS.find(([k]) => k === ground)?.[dark ? 3 : 2];
+    themes.set(key, theme(own ? { ...base, ground: own } : base));
+  }
+  return themes.get(key);
+}
 export const DESIGNS = [['auto', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']];
 /** Gilt auch für Leisten, Menüs und Karten von iOS. auto folgt dem iPhone. */
 export const setDesign = (design) => Appearance.setColorScheme(design);
-let swapped = false;
+let flat = ' '; // Variante und Hintergrund, etwa "2 blue"
 const waiting = new Set();
-/** Variante 1 oder 2, siehe LIGHT2 */
-export function setSwapped(on) {
-  if (on === swapped) return;
-  swapped = on;
+/** Variante 1 oder 2, siehe LIGHT2, und Hintergrund aus GROUNDS */
+export function setFlat(second, ground) {
+  const next = `${second ? 2 : ''} ${ground}`;
+  if (next === flat) return;
+  flat = next;
   waiting.forEach((f) => f());
 }
 const onSwap = (f) => {
@@ -65,8 +84,8 @@ const onSwap = (f) => {
 /** Farben und Stile passend zu Hell oder Dunkel. */
 export function useTheme() {
   const dark = useColorScheme() === 'dark';
-  const second = useSyncExternalStore(onSwap, () => swapped, () => swapped);
-  return { ...THEMES[dark ? 'dark' : 'light'][second ? 1 : 0], dark };
+  const [second, ground] = useSyncExternalStore(onSwap, () => flat, () => flat).split(' ');
+  return { ...themeFor(dark, !!second, ground), dark };
 }
 
 const ICONS = {
@@ -311,6 +330,22 @@ export function Chips({ choices, value, onChange }) {
   );
 }
 
+/** Runde Farbfelder zur Auswahl des Hintergrunds */
+export function GroundPicker({ value, onChange }) {
+  const { C, s, dark } = useTheme();
+  return (
+    <View style={[s.card, styles.grounds]}>
+      {GROUNDS.map(([key, name, light, night]) => (
+        <Pressable
+          key={key} accessibilityRole="radio" accessibilityLabel={t(name)} accessibilityState={{ selected: key === value }} onPress={() => onChange(key)}
+          style={[styles.ground, { borderColor: key === value ? C.blue : 'transparent' }]}>
+          <View style={[styles.groundFill, { borderColor: C.line, backgroundColor: (dark ? night : light) ?? (dark ? DARK : LIGHT).ground }]} />
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
 /** Verlauf für die Fläche unter einer Kurve, zu benutzen mit fill="url(#id)" */
 export const Shade = ({ id, color }) => (
   <Defs>
@@ -475,6 +510,7 @@ function LiveNumbers({ live, style }) {
   );
 }
 
+const AMBER = '#FF9F0A';
 const SWEEP = 270; // Grad, unten bleibt der Bogen offen wie beim Tacho im Logo
 
 /** Bogen vom Anfang des Tachos bis share (0 bis 1). */
@@ -537,8 +573,16 @@ function Dial({ live, max, size }) {
       style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}
       accessible accessibilityLabel={live.gps ? t('Geschwindigkeit {x} {u}', { x: shown(live.kmh) }) : t('Warte auf GPS')}>
       <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
-        <Path d={arc(center, radius, 1)} fill="none" stroke={C.track} strokeWidth={16} strokeLinecap="round" />
-        {share > 0.005 && <Path d={arc(center, radius, share)} fill="none" stroke={C.blue} strokeWidth={16} strokeLinecap="round" />}
+        <Defs>
+          <LinearGradient id="tacho" x1={0} y1={size} x2={size} y2={0} gradientUnits="userSpaceOnUse">
+            <Stop offset={0} stopColor={C.button} />
+            <Stop offset={1} stopColor="#4C9BFF" />
+          </LinearGradient>
+        </Defs>
+        <Path d={arc(center, radius, 1)} fill="none" stroke={C.blue} strokeOpacity={0.24} strokeWidth={16} strokeLinecap="round" />
+        {/* Der Höchstwert am Ende des Bogens, orange wie die Nadel im Logo */}
+        {top > 0 && <Circle cx={end} cy={end} r={4} fill={AMBER} />}
+        {share > 0.005 && <Path d={arc(center, radius, share)} fill="none" stroke="url(#tacho)" strokeWidth={16} strokeLinecap="round" />}
       </Svg>
       <Text
         style={[styles.speedNumber, { color: C.ink, fontSize: size * 0.38, lineHeight: size * 0.43, letterSpacing: size * -0.014, paddingHorizontal: 6 }]} numberOfLines={1}
@@ -571,11 +615,12 @@ function GCircle({ live, size = 104 }) {
   const py = 58 + live.forward * scale;
   return (
     <Svg width={size} height={size} viewBox="0 0 116 116" accessible accessibilityLabel={live.aligned ? `${gText(total)} g` : '–'}>
-      {[54, 54 / RANGE, 27 / RANGE].map((r) => <Circle key={r} cx={58} cy={58} r={r} fill="none" stroke={C.line} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />)}
-      <Line x1={4} x2={112} y1={58} y2={58} stroke={C.line} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
-      <Line x1={58} x2={58} y1={4} y2={112} stroke={C.line} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
-      {live.aligned && <Line x1={58} y1={58} x2={px} y2={py} stroke={C.blue} strokeWidth={size > 104 ? 2.5 : 4} strokeLinecap="round" />}
-      {live.aligned && <Circle cx={px} cy={py} r={size > 104 ? 5 : 8} fill={C.blue} />}
+      <Circle cx={58} cy={58} r={54} fill={C.blue} fillOpacity={0.07} stroke={C.blue} strokeOpacity={0.55} strokeWidth={size > 104 ? 3 : 2} vectorEffect="non-scaling-stroke" />
+      {[54 / RANGE, 27 / RANGE].map((r) => <Circle key={r} cx={58} cy={58} r={r} fill="none" stroke={C.blue} strokeOpacity={0.25} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />)}
+      <Line x1={4} x2={112} y1={58} y2={58} stroke={C.blue} strokeOpacity={0.25} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+      <Line x1={58} x2={58} y1={4} y2={112} stroke={C.blue} strokeOpacity={0.25} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+      {live.aligned && <Line x1={58} y1={58} x2={px} y2={py} stroke={AMBER} strokeWidth={size > 104 ? 2.5 : 4} strokeLinecap="round" />}
+      {live.aligned && <Circle cx={px} cy={py} r={size > 104 ? 5 : 8} fill={AMBER} />}
     </Svg>
   );
 }
@@ -609,7 +654,7 @@ function GDial({ live, max, width, height }) {
   );
 }
 
-/** Oberste Kachel der Seite „Live“: Tacho, nach dem Wischen der G-Kreis. small lässt Platz für die Messwerte darunter. */
+/** Oberste Kachel der Seite „Live“: Tacho, nach dem Wischen der G-Kreis. Er nimmt den Platz, den die Messwerte darunter übrig lassen (small). */
 export function DialCard({ live, max = NO_MAX, small }) {
   const centered = (content) => ({ width, height }) => (
     <View style={{ height, alignItems: 'center', justifyContent: 'center' }}>{height > 0 && content(width, height)}</View>
@@ -617,9 +662,9 @@ export function DialCard({ live, max = NO_MAX, small }) {
   const { s } = useTheme();
   return (
     <SwipeCard
-      fill style={[{ flexGrow: 1, minHeight: 236 }, small && { maxHeight: 290 }]}
+      fill style={[{ flexGrow: 1, minHeight: 236 }, small && { maxHeight: 420 }]}
       pages={[
-        [t('Geschwindigkeit'), centered((width, height) => <Dial live={live} max={max.speed} size={Math.min(width, height, 380)} />)],
+        [t('Geschwindigkeit'), centered((width, height) => <Dial live={live} max={max.speed} size={Math.min(width, height, (width / 2 - 54) / 0.354 /* rechts bleibt Platz für das Maximum */, 380)} />)],
         [t('G-Kräfte'), centered((width, height) => (live.aligned ? <GDial live={live} max={max} width={width} height={height} />
           : <Text style={[s.soft, { textAlign: 'center' }]}>{t('Einmal geradeaus beschleunigen, dann erscheinen die G-Kräfte')}</Text>))],
       ]} />
@@ -654,6 +699,9 @@ export function LiveView({ live: source, forces, circle }) {
 }
 
 const styles = StyleSheet.create({
+  grounds: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 14, paddingHorizontal: 14 },
+  ground: { width: 48, height: 48, borderRadius: 24, borderWidth: 2.5, padding: 3 },
+  groundFill: { flex: 1, borderRadius: 20, borderWidth: 1 },
   state: { borderRadius: 30, borderCurve: 'continuous', padding: 20, minHeight: 190, overflow: 'hidden' },
   stateCurve: { position: 'absolute', right: -6, bottom: 0 },
   numbers: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },

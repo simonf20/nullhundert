@@ -4,6 +4,10 @@
 
 ### Android 1.15.0
 
+- Fahrtdetails: Zeit oder Weg antippen zeigt nur diesen Abschnitt im Diagramm. Die Strecke steht wieder in der Tabelle, die Höhe ohne Zusatz
+- Hintergrund in sechs festen Farben wählbar
+- ⅛ und ¼ Meile stehen immer in der Tabelle in 10er-Schritten, die ¼ Meile auch bei den Bestzeiten. Neue Demo „Viertelmeile“
+- Live: Tacho und G-Kreis mit blauem Rand und orangem Akzent, die Größe richtet sich nach der Zahl der Messwerte
 - Diagramm in den Fahrtdetails mit Linie abgesetzt, Gast-Profil in Blau
 - Neues Logo mit Verlauf und weichem Schatten
 - Einstellungen neu geordnet: Garage, Geräte, Messung, Anzeige, Android Auto und Hilfe. Die Sprachausgabe steht jetzt unter „Messung“
@@ -28,6 +32,10 @@
 
 ### iPhone 1.15.0
 
+- Fahrtdetails: Zeit oder Weg antippen zeigt nur diesen Abschnitt im Diagramm. Die Strecke steht wieder in der Tabelle, die Höhe ohne Zusatz
+- Hintergrund in sechs festen Farben wählbar
+- ⅛ und ¼ Meile stehen immer in der Tabelle in 10er-Schritten, die ¼ Meile auch bei den Bestzeiten. Neue Demo „Viertelmeile“
+- Live: Tacho und G-Kreis mit blauem Rand und orangem Akzent, die Größe richtet sich nach der Zahl der Messwerte
 - Diagramm in den Fahrtdetails mit Linie abgesetzt, Gast-Profil in Blau
 - Auswahl oben rechts als runder Knopf ohne Text
 - Neues Logo mit Verlauf und weichem Schatten

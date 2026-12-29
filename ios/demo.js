@@ -5,7 +5,7 @@ import { GPS_KINDS, GpsStream, packMessage } from './geraete';
 import { NO_LOAD } from './leistung';
 
 export const DEMOS = [
-  ['launch', 'Aus dem Stand'], ['back', 'Aus dem Stand, Gegenrichtung'], ['rolling', 'Aus der Fahrt'],
+  ['launch', 'Aus dem Stand'], ['quarter', 'Viertelmeile'], ['back', 'Aus dem Stand, Gegenrichtung'], ['rolling', 'Aus der Fahrt'],
   ['brake', 'Vollbremsung'], ['curves', 'Kurvige Strecke'], ['poor', 'Schlechtes GPS'], ['racebox', 'Aus dem Stand mit RaceBox'], ['dragy', 'Aus dem Stand mit dragy'],
 ];
 
@@ -33,6 +33,18 @@ function fullThrottle(car, load) {
 /** Fahrplan: accel(t, v) in m/s², null heißt fertig. turn ist die Querbeschleunigung in m/s². */
 function plan(kind, main, pull, grade) {
   const rises = !main.brakes;
+  if (kind === 'quarter') {
+    let way = 0;
+    return {
+      v: 0,
+      accel(t, v) {
+        way += v * STEP;
+        if (t < STAND) return 0;
+        if (way < 445 && t < STAND + 55) return Math.min(1, (t - STAND) / 0.15) * pull(v, grade);
+        return v > 0 ? -4 : null;
+      },
+    };
+  }
   if (kind === 'launch' || ['back', 'poor', 'racebox', 'dragy'].includes(kind)) {
     const top = kmh(Math.min(215, Math.max(rises ? main.to : 0, 100) * 1.06));
     let lifted = false;
