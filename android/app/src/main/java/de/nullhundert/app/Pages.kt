@@ -116,6 +116,8 @@ class UiState(
     val ground: Ground,
     /** Auswahl oben nur als Symbol statt mit Text */
     val symbols: Boolean,
+    /** Strich in Abschnitten ohne Abstand */
+    val tight: Boolean,
     val language: String,
     val mph: Boolean,
     val rollout: Boolean,
@@ -434,12 +436,14 @@ class SettingsActions(
     val swapped: (Boolean) -> Unit,
     val ground: (Ground) -> Unit,
     val symbols: (Boolean) -> Unit,
+    val tight: (Boolean) -> Unit,
+    val signal: (Signal) -> Unit,
     val language: (String) -> Unit,
     val mph: (Boolean) -> Unit,
     val rollout: (Boolean) -> Unit,
     val launch: (Launch) -> Unit,
     val design: (Design) -> Unit,
-    /** Öffnet "goal", "start", "look", "values", "tiles", "signal", "guide" oder "news". */
+    /** Öffnet "goal", "start", "look", "language", "values", "tiles", "guide" oder "news". */
     val configure: (String) -> Unit,
     val demo: () -> Unit,
     val version: String,
@@ -460,6 +464,7 @@ fun SettingsPage(state: UiState, padding: PaddingValues, actions: SettingsAction
         "goal" -> GoalSettings(state, actions)
         "start" -> StartSettings(state, actions)
         "look" -> LookSettings(state, actions)
+        "language" -> LanguageSettings(state, actions)
         else -> AllSettings(state, actions)
     }
 }
@@ -486,11 +491,11 @@ private fun AllSettings(state: UiState, actions: SettingsActions) {
     Heading(stringResource(R.string.set_display))
     Group {
         val rows = configRows(state)
-        rows.forEachIndexed { i, (key, name, detail) -> OpenItem(stringResource(name), detail, i, rows.size + 1) { actions.configure(key) } }
+        rows.forEachIndexed { i, (key, name, detail) -> OpenItem(stringResource(name), detail, i, rows.size + 2) { actions.configure(key) } }
         OpenItem(
-            stringResource(R.string.set_look),
-            listOf(stringResource(state.design.title), languageName(state.language), Units.name).distinct().joinToString(), rows.size, rows.size + 1
+            stringResource(R.string.set_look), "${stringResource(state.design.title)}, ${stringResource(state.signal.title)}", rows.size, rows.size + 2
         ) { actions.configure("look") }
+        OpenItem(stringResource(R.string.set_language), "${languageName(state.language)}, ${Units.name}", rows.size + 1, rows.size + 2) { actions.configure("language") }
     }
 
     Heading(stringResource(R.string.in_car))
@@ -587,9 +592,17 @@ private fun LookSettings(state: UiState, actions: SettingsActions) {
             stringResource(R.string.wallpaper), stringResource(R.string.wallpaper_detail), state.wallpaper, 0, 1, actions.wallpaper
         )
     }
+    Heading(stringResource(R.string.signal_heading))
+    SignalPicker(state, actions.signal)
     Heading(stringResource(R.string.top_menu))
     Choice(listOf(false, true), state.symbols, actions.symbols) { stringResource(if (it) R.string.menu_symbol else R.string.menu_text) }
     Soft(stringResource(R.string.menu_hint), Modifier.padding(horizontal = 4.dp))
+    Heading(stringResource(R.string.dash))
+    Choice(listOf(false, true), state.tight, actions.tight) { if (it) "0-100" else "0\u00A0-\u00A0100" }
+}
+
+@Composable
+private fun LanguageSettings(state: UiState, actions: SettingsActions) {
     Heading(stringResource(R.string.language))
     Choice(Language.CHOICES, state.language, actions.language) { languageName(it) }
 

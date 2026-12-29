@@ -164,7 +164,7 @@ class MeasureService : MediaBrowserService() {
     private var knownSplits = ""
     private var knownLanguage: Locale? = null
     private val onRunsChange: () -> Unit = {
-        val splitsKey = "${Runs.main.key} ${Runs.splits} ${Units.name} ${Runs.rollout}"
+        val splitsKey = "${Runs.main.key} ${Runs.splits} ${Units.name} ${Units.tight} ${Runs.rollout}"
         val runsKey = Runs.own.let { "${it.size} ${it.firstOrNull()?.time} ${Runs.car?.id} $splitsKey" }
         if (runsKey != knownRuns) {
             knownRuns = runsKey

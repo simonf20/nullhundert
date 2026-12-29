@@ -2,10 +2,7 @@
 // Änderungen bitte immer in beiden Apps machen.
 // Zeiten in Sekunden, Beschleunigung in m/s², Geschwindigkeit in m/s.
 import { shown, unitName } from './einheit';
-import { decimal, t as text } from './sprache';
-
-/** Zwischen Start und Ziel: kurzer Strich mit schmalen Abständen, an denen keine Zeile umbricht. */
-export const DASH = '\u202f-\u202f';
+import { dash, decimal, t as text } from './sprache';
 
 /** Abschnitt in km/h. from = 0 heißt: ab Stillstand. Ist to kleiner als from, geht es ums Bremsen. */
 export function makeSplit(from, to) {
@@ -13,7 +10,7 @@ export function makeSplit(from, to) {
     key: `${from}-${to}`, from, to, brakes: to < from,
     /** Name in der gewählten Einheit */
     get label() {
-      return `${shown(from)}${DASH}${shown(to)}`;
+      return `${shown(from)}${dash()}${shown(to)}`;
     },
     /** Name mit Einheit */
     get title() {

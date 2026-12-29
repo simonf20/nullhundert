@@ -42,7 +42,7 @@ data class Split(val from: Double, val to: Double, val meters: Double = 0.0) {
     /** Name in der gewählten Einheit. */
     val label: String
         get() = when {
-            !isWay -> "${Units.shown(from)}$DASH${Units.shown(to)}"
+            !isWay -> "${Units.shown(from)}${Units.dash}${Units.shown(to)}"
             else -> wayName()
         }
 
@@ -72,9 +72,6 @@ data class Split(val from: Double, val to: Double, val meters: Double = 0.0) {
 
     companion object {
         const val MILE = 1609.344 // m
-
-        /** Zwischen Start und Ziel: kurzer Strich mit Abständen, an denen keine Zeile umbricht. */
-        const val DASH = "\u00A0-\u00A0"
         private val NAMES = listOf(MILE / 8 to "⅛", MILE / 4 to "¼", MILE / 2 to "½", MILE to "1")
         val WAYS = listOf(way(MILE / 8), way(MILE / 4))
         val DEFAULTS = listOf(Split(0, 50), Split(0, 100), Split(80, 120), Split(0, 200), Split(100, 200)) + WAYS + Split(100, 0)

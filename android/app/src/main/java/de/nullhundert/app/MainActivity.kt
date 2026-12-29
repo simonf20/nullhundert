@@ -212,7 +212,7 @@ class MainActivity : ComponentActivity() {
         state = UiState(
             Runs.shownPhase, Runs.all, Runs.own, Runs.cars, Runs.car, Runs.highest,
             Runs.splits, Runs.main, Runs.range, Runs.finished, Runs.shownDrives, Runs.signal, Runs.forces, Runs.hidden, Runs.design, Runs.voice, Runs.carLive, Runs.stopOnDisconnect, Runs.idleMinutes,
-            Runs.wallpaper, Runs.swapped, Runs.ground, Runs.symbols, Runs.language, Runs.mph, Runs.rollout, Runs.launch,
+            Runs.wallpaper, Runs.swapped, Runs.ground, Runs.symbols, Runs.tight, Runs.language, Runs.mph, Runs.rollout, Runs.launch,
             Runs.demo, Runs.accuracy, Runs.gpsSource, listOfNotNull(Runs.gps, Runs.obd).map { it to Radio.status(it) }, Runs.obdValues, Runs.obdSpeed,
             Radio.found.orEmpty(),
             if (!Radio.exists) Bluetooth.MISSING else if (!Radio.allowed) Bluetooth.DENIED else if (!Radio.isOn) Bluetooth.OFF else Bluetooth.ON,
@@ -455,7 +455,7 @@ class MainActivity : ComponentActivity() {
         /** Gewählter Lauf der Seite „Analyse“, 0 = der neueste */
         var engineRun by rememberSaveable { mutableStateOf(0L) }
         var setup by rememberSaveable { mutableStateOf(false) }
-        /** Seite aus den Einstellungen: "goal", "start", "look", "gps", "obd", "values", "tiles", "signal" oder leer */
+        /** Seite aus den Einstellungen: "goal", "start", "look", "language", "gps", "obd", "values", "tiles" oder leer */
         var sub by rememberSaveable { mutableStateOf(if (Runs.firstStart) "guide" else "") }
         /** Seite „Analyse“ zeigt die Werkzeuge */
         var tools by rememberSaveable { mutableStateOf(false) }
@@ -595,7 +595,7 @@ class MainActivity : ComponentActivity() {
                             scrollBehavior = scroll
                         )
                         // Eigener Streifen für die Messanzeige in der Farbe der Titelleiste
-                        if (inTab || page == "signal") {
+                        if (inTab || page == "look") {
                             Box(Modifier.fillMaxWidth().height(BAND)) {
                                 if (signal != null) SignalBand(signal, state.main, preview)
                             }
@@ -687,10 +687,6 @@ class MainActivity : ComponentActivity() {
                                 sub = ""
                             }
                             "tiles" -> TilesPage(state, padding)
-                            "signal" -> SignalPage(state, padding) { chosen ->
-                                change { Runs.signal = chosen }
-                                preview = System.currentTimeMillis()
-                            }
                             "load" -> load?.let { LoadPage(it, padding) { next -> editing.load = next } }
                             else -> SettingsPage(
                                 state, padding,
@@ -703,6 +699,11 @@ class MainActivity : ComponentActivity() {
                                     swapped = { on -> change { Runs.swapped = on } },
                                     ground = { change { Runs.ground = it } },
                                     symbols = { on -> change { Runs.symbols = on } },
+                                    tight = { on -> change { Runs.tight = on } },
+                                    signal = { chosen ->
+                                        change { Runs.signal = chosen }
+                                        preview = System.currentTimeMillis()
+                                    },
                                     language = ::chooseLanguage,
                                     mph = { on -> change { Runs.mph = on } },
                                     rollout = { on -> change { Runs.rollout = on } },
@@ -890,7 +891,7 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun <T : Split?> SplitMenu(chosen: T, items: List<T>, hint: Int, symbol: Int?, onChoose: (T) -> Unit) {
         var open by remember { mutableStateOf(false) }
-        val whole = stringResource(R.string.min_max)
+        val whole = stringResource(R.string.min_max, Units.dash)
         val label = chosen?.label ?: whole
         val description = stringResource(hint, label)
         Box(Modifier.padding(end = 8.dp)) {
@@ -1022,8 +1023,8 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         val SUB_TITLES = mapOf(
-            "goal" to R.string.set_goal, "start" to R.string.set_start, "look" to R.string.set_look, "gps" to R.string.device_external, "obd" to R.string.device_obd, "values" to R.string.values, "tiles" to R.string.tiles,
-            "signal" to R.string.signal_heading, "level" to R.string.level_time, "power" to R.string.tool_power, "codes" to R.string.check_codes,
+            "goal" to R.string.set_goal, "start" to R.string.set_start, "look" to R.string.set_look, "language" to R.string.set_language, "gps" to R.string.device_external, "obd" to R.string.device_obd, "values" to R.string.values, "tiles" to R.string.tiles,
+            "level" to R.string.level_time, "power" to R.string.tool_power, "codes" to R.string.check_codes,
             "news" to R.string.news, "guide" to R.string.guide
         )
         val DEMOS = listOf(

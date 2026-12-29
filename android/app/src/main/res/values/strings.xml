@@ -146,7 +146,7 @@
     <string name="torque">Torque</string>
     <string name="weight">Weight</string>
     <string name="maker_zero">0 - 100 per maker</string>
-    <string name="maker_zero_value">0 - 100 per maker: %1$s s</string>
+    <string name="maker_zero_value">0%2$s100 per maker: %1$s s</string>
     <string name="hybrid_hint">Hybrid: the register lists %1$s kW engine and %2$s kW motor. Enter the combined system power.</string>
     <string name="differs">Differs from stock</string>
     <string name="car_nameless">Enter at least a make or a model.</string>
@@ -294,7 +294,7 @@
     <string name="import_known">This recording is already in your list.</string>
     <string name="goal">Goal when measuring</string>
     <string name="change_goal">Goal %1$s, change</string>
-    <string name="min_max">Min - max</string>
+    <string name="min_max">Min%1$smax</string>
     <string name="change_range">Range %1$s, change</string>
     <string name="range_tap">Tap a time or distance to see only that range in the chart, tap a maximum to jump to it.</string>
     <string name="at_time">at</string>
@@ -318,7 +318,9 @@
     <string name="set_help">Help</string>
     <string name="set_goal">Goal and ranges</string>
     <string name="set_start">Start and stop</string>
-    <string name="set_look">Appearance, language and unit</string>
+    <string name="set_language">Language and unit</string>
+    <string name="dash">Dash in ranges</string>
+    <string name="set_look">Appearance</string>
     <string name="set_start_detail">%1$s, stops after %2$d min parked</string>
     <string name="set_start_never">%1$s, never stops by itself</string>
     <string name="voice_detail">Spoken after every run, through the phone or the car</string>
@@ -604,7 +606,7 @@
     <string-array name="news_1_16">
         <item>RaceBox now measures acceleration too. It must be secured then, the phone no longer</item>
         <item>Your own distances also in miles or feet</item>
-        <item>Selection at the top right with text or as a symbol only, plus a gray background (Settings, “Design, language and unit”)</item>
+        <item>Selection at the top right with text or as a symbol only, a gray background and the dash in 0 - 100 with or without spaces. Everything about the look is in the settings under “Appearance”</item>
         <item>Distances as goals: ⅛ and ¼ mile are included, add your own under “Goal and ranges”</item>
         <item>Both values while measuring: the distance next to a time, the time and speed reached next to a distance</item>
         <item>Charts over time or distance</item>
@@ -615,7 +617,7 @@
         <item>Live: distance with elevation profile as a third page, more color for speedometer and g-circle</item>
         <item>Charts with clearly distinguishable colors</item>
         <item>Tap a time or distance to see only that range in the chart</item>
-        <item>Choose a background color under “Appearance, language and unit”</item>
+        <item>Choose a background color under “Appearance”</item>
         <item>⅛ and ¼ mile always appear in the table in steps of 10, plus a “Quarter mile” demo</item>
         <item>Settings reorganized: measuring, display, Android Auto and help, plus suitable devices when connecting</item>
         <item>New logo</item>

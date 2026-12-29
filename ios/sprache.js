@@ -126,7 +126,7 @@ const EN = {
   'Nur Symbol': 'Symbol only',
   'Ziel, Filter und Fahrt in der Titelleiste: entweder mit dem gewählten Wert oder nur als Symbol, etwa die Rennflagge.': 'Goal, filter and run in the title bar: either with the chosen value or just as a symbol, such as the racing flag.',
   'Blau': 'Blue',
-  'Hintergrundfarbe wählbar, unter „Design, Sprache und Einheit“': 'Choose a background color under “Appearance, language and unit”',
+  'Hintergrundfarbe wählbar, unter „Optik“': 'Choose a background color under “Appearance”',
   '⅛ und ¼ Meile stehen immer in der Tabelle in 10er-Schritten, dazu eine Demo „Viertelmeile“': '⅛ and ¼ mile always appear in the table in steps of 10, plus a “Quarter mile” demo',
   'Werte zurücksetzen': 'Reset values',
   'Werte zurücksetzen?': 'Reset values?',
@@ -156,7 +156,7 @@ const EN = {
   'Achse': 'Axis',
   ' Meter': ' meters',
   'RaceBox misst jetzt auch die Beschleunigung. Dann muss sie fest liegen, das Handy nicht mehr': 'RaceBox now measures acceleration too. It must be secured then, the phone no longer',
-  'Auswahl oben rechts mit Text oder nur als Symbol, dazu ein grauer Hintergrund (Einstellungen, „Design, Sprache und Einheit“)': 'Selection at the top right with text or as a symbol only, plus a gray background (Settings, “Design, language and unit”)',
+  'Auswahl oben rechts mit Text oder nur als Symbol, dazu ein grauer Hintergrund und der Strich in 0 - 100 mit oder ohne Abstand. Alles zum Aussehen steht in den Einstellungen unter „Optik“': 'Selection at the top right with text or as a symbol only, a gray background and the dash in 0 - 100 with or without spaces. Everything about the look is in the settings under “Appearance”',
   'Eigene Strecken auch in Meilen oder Fuß': 'Your own distances also in miles or feet',
   'Strecken als Ziel: ⅛ und ¼ Meile sind dabei, eigene legst du unter „Ziel und Abschnitte“ an': 'Distances as goals: ⅛ and ¼ mile are included, add your own under “Goal and ranges”',
   'Beim Messen stehen immer beide Werte da: zur Zeit die Strecke, zur Strecke die Zeit und die erreichte Geschwindigkeit': 'Both values while measuring: the distance next to a time, the time and speed reached next to a distance',
@@ -362,7 +362,9 @@ const EN = {
   'Hilfe': 'Help',
   'Ziel und Abschnitte': 'Goal and ranges',
   'Start und Ende': 'Start and stop',
-  'Design, Sprache und Einheit': 'Appearance, language and unit',
+  Optik: 'Appearance',
+  'Sprache und Einheit': 'Language and unit',
+  'Strich in Abschnitten': 'Dash in ranges',
   '{x}, Ende nach {y} min im Stand': '{x}, stops after {y} min parked',
   '{x}, endet nicht von selbst': '{x}, never stops by itself',
   'Sprachausgabe nach jeder Fahrt, über das Handy oder das Auto.': 'Spoken after every run, through the phone or the car.',
@@ -681,10 +683,18 @@ export function setLanguage(choice, device) {
   language = choice === 'de' || choice === 'en' ? choice : device === 'de' ? 'de' : 'en';
 }
 
+const SPACED = '\u202f-\u202f';
+let between = SPACED;
+/** Strich in Abschnitten wie 0 - 100: mit schmalen Abständen, an denen keine Zeile umbricht, oder mit tight ohne. */
+export const dash = () => between;
+export const setDash = (tight) => {
+  between = tight ? '-' : SPACED;
+};
+
 export function t(text, values = {}) {
   const found = language === 'de' ? text : EN[text];
   if (found === undefined) console.warn('Übersetzung fehlt:', text);
-  return (found ?? text).replace(/\{(\w)\}/g, (_, key) => (key === 'u' ? unitName() : values[key]));
+  return (found ?? text).replaceAll(SPACED, between).replace(/\{(\w)\}/g, (_, key) => (key === 'u' ? unitName() : values[key]));
 }
 
 /** Einheiten der Fahrzeugdaten. */
