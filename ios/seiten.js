@@ -16,6 +16,7 @@ import { EngineView } from './motorseite';
 import { VERSION } from './neues';
 import { levelTime } from './werkzeuge';
 import { ToolList } from './werkzeugseite';
+import { distanceText } from './strecke';
 import { SWITCHER, Switcher } from './umschalter';
 import { UNITS, fromUnit, shown, toUnit, unitName } from './einheit';
 import {
@@ -291,7 +292,7 @@ export function SpeedPage({ live: source, max, demo, cfg, onReset }) {
         <Bottom>
           {demo
             ? <View style={styles.reset}><Text style={s.soft}>{text('Demo')}</Text></View>
-            : <Pressable accessibilityRole="button" onPress={onReset} style={styles.reset}><Text style={s.link}>{text('Maxima zurücksetzen')}</Text></Pressable>}
+            : <Pressable accessibilityRole="button" onPress={onReset} style={styles.reset}><Text style={s.link}>{text('Werte zurücksetzen')}</Text></Pressable>}
         </Bottom>
       </ScrollView>
     </SafeAreaProvider>
@@ -328,7 +329,6 @@ function Bottom({ children }) {
 }
 
 const endOf = (entry) => entry.time + (entry.seconds ?? 0) * 1000;
-const distanceText = (meters) => (meters < 1000 ? `${Math.round(meters)} m` : `${decimal(toUnit(meters / 1000), 1)} ${unitName() === 'mph' ? 'mi' : 'km'}`);
 const span = (drive) => text('{x} Uhr', { x: [...new Set([clock(drive), clock({ time: endOf(drive) })])].join('–') });
 export const driveTitle = (drive) => date(drive);
 
@@ -485,7 +485,7 @@ export function RunsPage({ runs: all, drives: allDrives, cfg: settings, onOpen, 
         </View>
       ))}
       <View style={[s.list, { marginTop: 10 }]}><LinkRow first label={text('Datei einlesen')} onPress={onImport} /></View>
-      <Text style={[s.soft, styles.hint]}>{text('CSV aus Nullhundert, auch von Android, oder GPX.')}</Text>
+      <Text style={[s.soft, styles.hint]}>{text('CSV aus App Export (Nullhundert)')}</Text>
     </Page>
   );
 }

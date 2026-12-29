@@ -129,7 +129,7 @@ private fun RunRow(run: SavedRun, range: Split?, shapes: ListItemShapes, showOwn
     }
 ) { Text(range?.label ?: "${run.reach} ${Units.name}", fontWeight = FontWeight.SemiBold) }
 
-private fun distanceText(meters: Double) =
+fun distanceText(meters: Double) =
     if (meters < 1000) "${meters.roundToInt()} m" else "${Garage.decimal(Units.toUnit(meters / 1000), 1)} ${if (Units.mph) "mi" else "km"}"
 
 /** Etwa „14:05–14:32 Uhr“. */

@@ -107,6 +107,7 @@ class MeasureService : MediaBrowserService() {
 
     private fun onAir(air: Air) {
         measurer.onAir(air)
+        Runs.trip.onAir(air)
         recorder?.onAir(air)
     }
 
@@ -121,6 +122,7 @@ class MeasureService : MediaBrowserService() {
     private fun saveDrive() {
         driveSaved = SystemClock.elapsedRealtime()
         recorder?.let(Runs::saveDrive)
+        Runs.saveTrip()
     }
 
     private fun onObd(t: Double, values: Map<ObdValue, Double>) {
@@ -134,6 +136,7 @@ class MeasureService : MediaBrowserService() {
         val fix = CarData.fix(raw)
         Runs.gpsSource = fix.source
         live.onFix(fix)
+        Runs.trip.onFix(fix)
         Runs.watchMaxima(fix)
         recorder?.onFix(fix)
         if (SystemClock.elapsedRealtime() - driveSaved > SAVE_DRIVE) saveDrive()
@@ -360,6 +363,7 @@ class MeasureService : MediaBrowserService() {
                 return
             }
             live.reset()
+            Runs.beginTrip()
             Runs.log.reset()
             CarData.recall()
             Runs.live = live
