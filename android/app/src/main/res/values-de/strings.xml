@@ -282,8 +282,8 @@
     <string name="set_goal">Ziel und Abschnitte</string>
     <string name="set_start">Start und Ende</string>
     <string name="set_look">Design, Sprache und Einheit</string>
-    <string name="set_start_detail">Startempfindlichkeit %1$s, Ende nach %2$d Minuten Stand</string>
-    <string name="set_start_never">Startempfindlichkeit %1$s, endet nicht von selbst</string>
+    <string name="set_start_detail">%1$s, Ende nach %2$d min im Stand</string>
+    <string name="set_start_never">%1$s, endet nicht von selbst</string>
     <string name="voice_detail">Sprachausgabe nach jeder Fahrt, über das Handy oder das Auto</string>
     <string name="devices_hint">Externes GPS macht die Zeiten genauer. Ein OBD-Adapter liest Werte wie Drehmoment und Ladedruck aus dem Auto. Beide funktionieren gleichzeitig.</string>
     <string name="device_remove">%1$s entfernen</string>

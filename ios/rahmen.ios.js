@@ -48,9 +48,10 @@ function Item({ id, colors, config, children, ...rest }) {
   );
 }
 
-function menuButton({ title, label, hint, items }) {
+/** Runder Knopf mit Auswahl, so groß wie Profilbild und Zahnrad. Was gewählt ist, steht auf der Seite. */
+function menuButton({ title, icon, hint, items }) {
   return {
-    type: 'menu', title: `${label} ▾`, accessibilityLabel: hint,
+    type: 'menu', icon: symbol(icon), accessibilityLabel: hint, sharesBackground: false,
     menu: {
       title, singleSelection: true,
       items: items.map((x) => ({ type: 'action', title: x.title, state: x.selected ? 'on' : 'off', onPress: x.onPress })),

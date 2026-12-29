@@ -99,8 +99,8 @@ export function Avatar({ car, size, uri }) {
   const round = { width: size, height: size, borderRadius: size / 2 };
   if (photo && photo !== broken) return <Image source={{ uri: photo }} onError={() => setBroken(photo)} style={round} />;
   return (
-    <View style={[round, styles.avatar, { backgroundColor: car ? car.color ?? COLORS[0] : C.off }]}>
-      <Icon name={car ? 'car' : 'guest'} color={car ? '#FFFFFF' : C.ink} size={size * 0.6} />
+    <View style={[round, styles.avatar, { backgroundColor: car?.color ?? COLORS[0] }]}>
+      <Icon name={car ? 'car' : 'guest'} color="#FFFFFF" size={size * 0.6} />
     </View>
   );
 }

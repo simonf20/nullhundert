@@ -64,17 +64,16 @@ fun Avatar(car: Car?, size: Dp, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val photo = car?.photo
     val bitmap = remember(photo) { photo?.let { Photos.load(context, it) }?.asImageBitmap() }
-    val colors = MaterialTheme.colorScheme
     if (bitmap != null) {
         Image(bitmap, null, modifier.size(size).clip(CircleShape), contentScale = ContentScale.Crop)
     } else {
         Box(
-            modifier.size(size).background(car?.let { Color(it.color) } ?: colors.surfaceContainerHighest, CircleShape),
+            modifier.size(size).background(Color(car?.color ?: Garage.COLORS.first()), CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 painterResource(if (car == null) R.drawable.profile_guest else R.drawable.profile_car), null,
-                Modifier.size(size * 0.6f), if (car == null) colors.onSurface else Color.White
+                Modifier.size(size * 0.6f), Color.White
             )
         }
     }
