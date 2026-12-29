@@ -149,15 +149,11 @@ try:
     tap('Analyse',last=True); time.sleep(1); pic('70'); [(S('input swipe 200 1900 200 900 500'),time.sleep(.8),pic(f'71_{k}')) for k in range(5)]
     time.sleep(1); pic('72'); hoch()
     tap('Analyse',last=True); time.sleep(1); pic('44'); tap('Werkzeuge',scroll=0); tap('Korrigierte',scroll=2); time.sleep(1); pic('45')
-    tap('Zur\u00fcck',desc=True,scroll=0); tap('Messen',last=True); time.sleep(1); hoch(); zahnrad(); tap('Auto hinzu'); tap('Ohne Liste'); time.sleep(1); pic('80')
-    weg=lambda: (S('input keyevent 111'),time.sleep(.8))
-    for name,x in (('Marke','Audi'),('Modell','RS3'),('Leistung (PS)','400'),('Gewicht (kg)','1650')): tap(name,scroll=2); type_(x); weg()
-    pic('81'); tap('Sichern',scroll=0); time.sleep(1); pic('82')
-    for _ in range(3):
-        if any(x[0]=='Live' for x in nodes()): break
-        back()
-    hoch(); demo('Aus dem Stand',16); time.sleep(6); tap('Fahrten',last=True); time.sleep(1); hoch(); pic('83'); erste()
-    for k in range(9): S('input swipe 200 1950 200 1000 500'); time.sleep(.8); pic(f'84_{k}')
+    tap('Zur\u00fcck',desc=True,scroll=0); tap('Messen',last=True); time.sleep(1); hoch(); zahnrad(); time.sleep(1); pic('80')
+    for k in range(3): S('input swipe 540 1900 540 900 500'); time.sleep(.8); pic(f'81_{k}')
+    hoch(); tap('Android Auto',scroll=6); time.sleep(1); pic('82'); back(); back(); time.sleep(1)
+    tap('Fahrten',last=True); time.sleep(1); hoch(); erste(); time.sleep(1); pic('83')
+    for k in range(6): S('input swipe 200 1900 200 1000 500'); time.sleep(.8); pic(f'84_{k}')
     names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
     for x in names:
         t=S(f'run-as {A} cat files/{x}.txt')
