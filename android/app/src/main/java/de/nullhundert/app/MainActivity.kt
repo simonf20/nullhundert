@@ -378,7 +378,7 @@ class MainActivity : ComponentActivity() {
         return out.toByteArray()
     }
 
-    private fun date(time: Long) = moment(time)
+    private fun date(time: Long) = shortMoment(time)
 
     // --- Garage ---
 
