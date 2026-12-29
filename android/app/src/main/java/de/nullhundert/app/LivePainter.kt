@@ -6,6 +6,7 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import kotlin.math.abs
 import kotlin.math.hypot
+import kotlin.math.roundToInt
 
 /**
  * Zeichnet Tempo und G-Kreis. Der Punkt zeigt, wohin es einen drückt: beim Gasgeben nach hinten (unten), beim Bremsen nach vorn,
@@ -25,16 +26,16 @@ object LivePainter {
 
     fun g(value: Double): String = String.format(Language.locale, "%.2f", abs(value))
 
-    /** Auto: quadratisches Bild, Tempo oben, Kreis unten. */
-    fun car(live: Live, size: Int, colors: Palette = Palette.CAR): Bitmap {
+    /** Auto: quadratisches Bild, Tempo oben, Kreis unten. way ist der Weg im Lauf in m, wenn das Ziel eine Strecke ist. Er steht dann statt des Tempos da. */
+    fun car(live: Live, size: Int, colors: Palette = Palette.CAR, way: Double? = null): Bitmap {
         val s = size.toFloat()
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         canvas.drawColor(colors.ground)
         val speed = text(colors.ink, s * 0.34f, bold)
-        val value = Units.shown(live.kmh).toString()
+        val value = if (way != null) "${way.roundToInt()}" else Units.shown(live.kmh).toString()
         canvas.drawText(value, s * 0.07f, s * 0.34f, speed)
-        canvas.drawText(Units.name, s * 0.1f + speed.measureText(value), s * 0.34f, text(colors.soft, s * 0.09f))
+        canvas.drawText(if (way != null) "m" else Units.name, s * 0.1f + speed.measureText(value), s * 0.34f, text(colors.soft, s * 0.09f))
         circle(canvas, live, s * 0.7f, s * 0.68f, s * 0.24f, s / 320, colors)
         if (live.aligned) {
             canvas.drawText(g(hypot(live.forward, live.right)), s * 0.07f, s * 0.72f, text(colors.accent, s * 0.17f, bold))
