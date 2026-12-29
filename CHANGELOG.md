@@ -8,16 +8,16 @@
 - Strecken als Ziel: ⅛ und ¼ Meile sind voreingestellt, eigene von 15 bis 3000 m unter „Ziel und Abschnitte“, einzugeben in Metern, Meilen oder Fuß
 - Kürzerer Strich mit etwas Abstand in Abschnitten wie 0 - 100
 - Diagramme und Leistungskurve: feine Trennlinien zwischen Kopf und Werten, auch bei den 10er-Schritten und der geschätzten Motorleistung
-- Analyse: Schaltpunkte mit Balken und Marke für die ideale Drehzahl. Im Vergleich stehen beide Werte und die Differenz groß nebeneinander
+- Analyse: Schaltpunkte mit Balken und Marke für die ideale Drehzahl. Im Vergleich stehen beide Werte und die Differenz gleich groß nebeneinander, Besseres grün
 - Einstellungen kürzer: Alles fürs Auto liegt auf einer eigenen Seite unter „Geräte“, die Geschwindigkeit vom OBD-Adapter erscheint erst mit Adapter
 - Hauptkarte: Kleinere Werte sind mit einem feinen Strich abgetrennt, die große Zahl lässt ihnen mehr Platz
 - Einstellungen: neue Seite „Optik“ mit Design, Hintergrund und Anzeige beim Messen. Neu darin: Auswahl oben rechts mit Text oder nur als Symbol, Hintergrund Grau, Strich in Abschnitten mit oder ohne Abstand. Sprache und Einheit haben eine eigene Seite
+- Tabelle in 10er-Schritten: Ein Balken je Zeile zeigt, wie der Schub nachlässt, daneben die Zeit für die letzten 10 km/h. ⅛ und ¼ Meile stehen nur noch unter „Nach Strecke“
 - Kacheln der Livewerte etwas kleiner
 - Messen: Zu einer Zeit steht auch die Strecke, zu einer Strecke auch die erreichte Geschwindigkeit, live und im Ergebnis. Bei einer Strecke als Ziel steht sie im Lauf groß da
 - Diagramm in den Fahrtdetails über Zeit oder Strecke, bei einer Strecke als Ziel zuerst über der Strecke
 - Fahrtdetails: dritte Tabelle „Nach Strecke“ mit Zeit und Geschwindigkeit bei 60 ft, 330 ft, ⅛ Meile, 1000 ft, ¼ Meile und eigenen Strecken
 - Android Auto und Wear OS: im Lauf Zeit und zweiter Wert
-- Die Farben vom Hintergrundbild entfallen, Nullhundert bleibt blau
 
 ### iPhone 1.16.0
 
@@ -25,15 +25,17 @@
 - Strecken als Ziel: ⅛ und ¼ Meile sind voreingestellt, eigene von 15 bis 3000 m unter „Ziel und Abschnitte“, einzugeben in Metern, Meilen oder Fuß
 - Kürzerer Strich mit etwas Abstand in Abschnitten wie 0 - 100
 - Diagramme und Leistungskurve: feine Trennlinien zwischen Kopf und Werten, auch bei den 10er-Schritten und der geschätzten Motorleistung
-- Analyse: Schaltpunkte mit Balken und Marke für die ideale Drehzahl. Im Vergleich stehen beide Werte und die Differenz groß nebeneinander
+- Analyse: Schaltpunkte mit Balken und Marke für die ideale Drehzahl. Im Vergleich stehen beide Werte und die Differenz gleich groß nebeneinander, Besseres grün
 - Einstellungen kürzer: Alles fürs Auto liegt auf einer eigenen Seite unter „Geräte“, die Geschwindigkeit vom OBD-Adapter erscheint erst mit Adapter
 - Hauptkarte: Kleinere Werte sind mit einem feinen Strich abgetrennt, die große Zahl lässt ihnen mehr Platz
 - Einstellungen: neue Seite „Optik“ mit Design, Hintergrund und Anzeige beim Messen. Neu darin: Auswahl oben rechts mit Text oder nur als Symbol, Hintergrund Grau, Strich in Abschnitten mit oder ohne Abstand. Sprache und Einheit haben eine eigene Seite
+- Tabelle in 10er-Schritten: Ein Balken je Zeile zeigt, wie der Schub nachlässt, daneben die Zeit für die letzten 10 km/h. ⅛ und ¼ Meile stehen nur noch unter „Nach Strecke“
 - Kacheln der Livewerte etwas kleiner
 - Messen: Zu einer Zeit steht auch die Strecke, zu einer Strecke auch die erreichte Geschwindigkeit, live und im Ergebnis. Bei einer Strecke als Ziel steht sie im Lauf groß da
 - Diagramm in den Fahrtdetails über Zeit oder Strecke, bei einer Strecke als Ziel zuerst über der Strecke
 - Fahrtdetails: dritte Tabelle „Nach Strecke“ mit Zeit und Geschwindigkeit bei 60 ft, 330 ft, ⅛ Meile, 1000 ft, ¼ Meile und eigenen Strecken
 - CarPlay: im Lauf Zeit und zweiter Wert
+- Umschalter in Grau oder Blau, wählbar unter „Optik“
 - Neuer Umschalter als breite Kapsel, Ziel und Filter wieder mit Text in der Titelleiste, kleineres Profilbild mit Rand aus Glas
 - Helles Design mit weißem Hintergrund und grauen Kacheln. Einstellungen und andere Blätter liegen sichtbar eine Ebene höher: hellgrau mit weißen Kacheln, im dunklen Design dunkelgrau
 

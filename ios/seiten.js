@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaProvider, initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  Avatar, BAND, Chips, Curve, DESIGNS, DialCard, FORCES, GLASS, GlassButton, GroundPicker, Icon, LinkRow, LiveView, Rule, StateCard, Veil, SwipeCard, SwipeRow, SwitchRow, Tiles, ValuesCard, columnsFor, forceTiles, obdPeakTiles, obdTiles,
+  Avatar, BAND, Chips, Curve, DESIGNS, DialCard, FORCES, GLASS, GlassButton, GroundPicker, Icon, LinkRow, LiveView, Rule, StateCard, THIN, Veil, SwipeCard, SwipeRow, SwitchRow, Tiles, ValuesCard, columnsFor, forceTiles, obdPeakTiles, obdTiles,
   tabular, useLive, useTheme,
 } from './anzeige';
 import { activeCar, carName, carOf, current, runsOf, specText, toPs } from './garage';
@@ -20,7 +20,7 @@ import { distanceText } from './strecke';
 import { SWITCHER, Switcher } from './umschalter';
 import { UNITS, fromUnit, shown, toUnit, unitName } from './einheit';
 import {
-  bestRun, bestValues, byDay, clock, comparison, counted, date, gap, headline, headlineSide, headlineSpan, headlineUnit, headlineValue, inRuns, isBest, isBestAnywhere, marksOf, miles, maximaOf, moment, problem, reach, sec, steps, timingFor, timings, usesRollout, wayOf, withRollout,
+  bestRun, bestValues, byDay, clock, comparison, counted, date, gap, headline, headlineSide, headlineSpan, headlineUnit, headlineValue, inRuns, isBest, isBestAnywhere, marksOf, maximaOf, moment, problem, reach, sec, steps, timingFor, timings, usesRollout, wayOf, withRollout,
 } from './laeufe';
 import { driveChannels, loadPoints } from './fahrt';
 import { LockProvider } from './griff';
@@ -535,36 +535,69 @@ export function RunsPage({ runs: all, drives: allDrives, cfg: settings, onOpen, 
   );
 }
 
-/** Zeiten und Wege in 10er-Schritten, dazu Achtel- und Viertelmeile. */
+/** Zeiten und Wege in 10er-Schritten, dazu Zeit und Geschwindigkeit nach festen Strecken. */
 function Steps({ run, cfg }) {
-  const { s } = useTheme();
+  const { C, s } = useTheme();
   const list = steps(run);
   if (list.length < 3) return null;
   const rollout = withRollout(run);
-  const far = miles(run);
   const marks = marksOf(run, cfg);
-  const row = ([label, value], i) => (
-    <View key={label} style={[styles.step, i > 0 && s.divider]}>
-      <Text numberOfLines={1} style={[s.soft, { fontSize: 15 }]}>{label}</Text>
-      <Text style={[s.text, tabular]}>{value}</Text>
+  const gains = (at) => list.map((x, i) => x[at] - (i ? list[i - 1][at] : 0));
+  const taken = gains(1);
+  const best = Math.min(...taken);
+  // Ohne thrust ist der Strich unter der Zeile eine gewöhnliche Trennlinie
+  const cell = (label, gain, value, thrust) => (
+    <View key={label} accessible>
+      <View style={styles.step}>
+        <Text style={[s.soft, tabular]}>{label}</Text>
+        <Text numberOfLines={1} style={[s.soft, tabular, { flex: 1, textAlign: 'right', fontSize: 12 }]}>{gain}</Text>
+        <Text style={[s.text, tabular, styles.stepValue]}>{value}</Text>
+      </View>
+      {thrust === undefined ? <Rule /> : (
+        <View style={[styles.thrust, { backgroundColor: C.line }]}><View style={[styles.thrust, { width: `${thrust * 100}%`, backgroundColor: C.blue }]} /></View>
+      )}
     </View>
   );
-  const ruled = (content) => <View key="page" style={{ paddingHorizontal: 6 }}><Rule style={{ marginBottom: 4 }} />{content}</View>;
-  const table = (rows) => {
-    const half = Math.ceil(rows.length / 2);
-    return ruled(
-      <View style={{ flexDirection: 'row', gap: 24 }}>
-        {[rows.slice(0, half), rows.slice(half)].map((part, side) => <View key={side} style={{ flex: 1 }}>{part.map(row)}</View>)}
+  const page = (cells, hint, more) => {
+    const half = Math.ceil(cells.length / 2);
+    return (
+      <View style={{ paddingHorizontal: 6 }}>
+        <Rule style={{ marginBottom: 4 }} />
+        <View style={{ flexDirection: 'row', gap: 14 }}>
+          <View style={{ flex: 1 }}>{cells.slice(0, half)}</View>
+          <View style={{ width: THIN, marginVertical: 8, backgroundColor: C.line }} />
+          <View style={{ flex: 1 }}>{cells.slice(half)}</View>
+        </View>
+        {more}
+        <Text style={[s.soft, { fontSize: 13, marginTop: 12 }]}>{hint}</Text>
       </View>
     );
   };
-  const times = [...list.map(([label, seconds]) => [`${label} ${unitName()}`, seconds]), ...(rollout === null ? [] : [[`${makeSplit(0, 100).label} (1 ft)`, rollout]]), ...far.map((x) => [text(x.name), x.seconds])];
+  const line = (label, value, first) => (
+    <View key={label} style={[s.row, { minHeight: 40 }, !first && s.divider]}>
+      <Text style={[s.soft, { flex: 1 }]}>{label}</Text>
+      <Text style={[s.text, tabular]}>{value}</Text>
+    </View>
+  );
+  const ways = gains(2);
   return (
     <SwipeCard
       pages={[
-        [text('Zeiten in 10er-Schritten'), table(times.map(([label, seconds]) => [label, seconds ? `${sec(seconds)} s` : '–']))],
-        [text('Wege in 10er-Schritten'), table(list.map(([label, , meters]) => [`${label} ${unitName()}`, `${decimal(meters, 1)} m`]))],
-        ...(marks.length ? [[text('Nach Strecke'), ruled(marks.map((x, i) => row([x.name, `${sec(x.seconds)} s, ${shown(x.kmh)} ${unitName()}`], i)))]] : []),
+        [text('Zeiten in 10er-Schritten'), page(
+          list.map(([label, seconds], i) => cell(label, i ? `+${sec(taken[i])}` : '', `${sec(seconds)} s`, best / taken[i])),
+          text('Klein steht die Zeit für die letzten 10 {u}. Je kürzer der Strich, desto weniger Schub.', { u: unitName() }),
+          rollout !== null && line(text('{x} mit 1-ft-Rollout', { x: makeSplit(0, 100).label }), `${sec(rollout)} s`, true),
+        )],
+        [text('Wege in 10er-Schritten'), page(
+          list.map(([label, , meters], i) => cell(label, i ? `+${decimal(ways[i], 1)}` : '', `${decimal(meters, 1)} m`)),
+          text('Klein steht der Weg für die letzten 10 {u}.', { u: unitName() }),
+        )],
+        ...(marks.length ? [[text('Nach Strecke'), (
+          <View key="marks" style={{ paddingHorizontal: 6 }}>
+            <Rule style={{ marginBottom: 4 }} />
+            {marks.map((x, i) => line(x.name, `${sec(x.seconds)} s, ${shown(x.kmh)} ${unitName()}`, !i))}
+          </View>
+        )]] : []),
       ]} />
   );
 }
@@ -766,6 +799,9 @@ export function LookSettings({ cfg, onChange, onSignal }) {
       <Text accessibilityRole="header" style={s.heading}>{text('Hintergrund')}</Text>
       <GroundPicker value={cfg.ground} onChange={(ground) => onChange({ ground })} />
 
+      <Text accessibilityRole="header" style={s.heading}>{text('Umschalter')}</Text>
+      <Chips value={cfg.blueSwitch} onChange={(blueSwitch) => onChange({ blueSwitch })} choices={[[false, text('Grau')], [true, text('Blau')]]} />
+
       <Text accessibilityRole="header" style={s.heading}>{text('Auswahl oben rechts')}</Text>
       <Chips value={cfg.symbols} onChange={(symbols) => onChange({ symbols })} choices={[[false, text('Mit Text')], [true, text('Nur Symbol')]]} />
       <Text style={[s.soft, styles.hint]}>{text('Ziel, Filter und Fahrt in der Titelleiste: entweder mit dem gewählten Wert oder nur als Symbol, etwa die Rennflagge.')}</Text>
@@ -824,7 +860,7 @@ export function OpenRow({ label, detail, onPress, first }) {
   );
 }
 
-/** Einstellungen. onConfig öffnet ein Blatt: 'goal', 'start', 'car', 'look', 'language', 'values', 'tiles' oder 'news'. */
+/** Einstellungen. onConfig öffnet ein Blatt: 'goal', 'start', 'carplay', 'look', 'language', 'values', 'tiles' oder 'news'. */
 export function SettingsPage({ cfg, onChange, off, onDemo, onConfig, onGuide, garage, devices }) {
   const { s } = useTheme();
   const nameOf = (list, key) => text(list.find(([k]) => k === key)[1]);
@@ -843,7 +879,7 @@ export function SettingsPage({ cfg, onChange, off, onDemo, onConfig, onGuide, ga
       </View>
       <Text style={[s.soft, styles.hint]}>{text('Sprachausgabe nach jeder Fahrt, über das Handy oder das Auto.')}</Text>
 
-      <DeviceSettings cfg={cfg} onChange={onChange} onCar={() => onConfig('car')} {...devices} />
+      <DeviceSettings cfg={cfg} onChange={onChange} onCar={() => onConfig('carplay')} {...devices} />
 
       <Text accessibilityRole="header" style={[s.heading, styles.group]}>{text('Anzeige')}</Text>
       <View style={s.list}>
@@ -876,7 +912,9 @@ const styles = StyleSheet.create({
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   hint: { paddingHorizontal: 4, fontSize: 13 },
   group: { marginTop: 20 },
-  step: { minHeight: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  step: { minHeight: 38, flexDirection: 'row', alignItems: 'baseline', gap: 6, paddingTop: 10 },
+  thrust: { height: 3, borderRadius: 1.5 },
+  stepValue: { minWidth: 52, textAlign: 'right' },
   map: { borderRadius: 26, borderCurve: 'continuous', overflow: 'hidden' },
   reset: { minHeight: 44, justifyContent: 'center', alignSelf: 'center' },
   input: { width: 90, minHeight: 48, fontSize: 20, textAlign: 'right', ...tabular },

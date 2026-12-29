@@ -139,7 +139,7 @@ function Main() {
   const [tools, setTools] = useState(false); // Seite „Analyse“ zeigt die Werkzeuge
   const [tool, setTool] = useState(null); // offenes Werkzeug: 'level', 'power' oder 'codes'
   const [guide, setGuide] = useState(false); // Startkarten offen
-  const [config, setConfig] = useState(null); // offenes Blatt der Konfiguration: 'goal', 'start', 'car', 'look', 'language', 'values', 'tiles' oder 'news'
+  const [config, setConfig] = useState(null); // offenes Blatt der Konfiguration: 'goal', 'start', 'carplay', 'look', 'language', 'values', 'tiles' oder 'news'
   const [demoMax, setDemoMax] = useState(NO_MAX); // Höchstwerte der laufenden Demo, die echten bleiben unberührt
   const [engine, setEngine] = useState({ run: null, partner: null }); // gewählte Läufe der Seite „Analyse“
   const [finished, setFinished] = useState(null); // Lauf, der gerade fertig wurde und groß in der Hauptkarte steht
@@ -161,6 +161,7 @@ function Main() {
     design: 'auto', // hell, dunkel oder wie das iPhone
     tight: false, // Strich in Abschnitten ohne Abstand: 0-100
     symbols: false, // Auswahl oben nur als Symbol statt mit Text
+    blueSwitch: false, // Umschalter in Blau statt Grau
     swapped: false, // Variante 2: Hintergrund und Kacheln getauscht
     ground: '', // Hintergrund aus GROUNDS, leer = Standard
     signal: 'sweep', // Anzeige auf jeder Seite, solange gemessen wird
@@ -401,6 +402,7 @@ function Main() {
           hidden: Array.isArray(saved.hidden) ? [...saved.hidden.filter(isTile), ...(saved.launch ? [] : HIDDEN)] : s.hidden,
           launch: LAUNCH[saved.launch] ? saved.launch : s.launch,
           design: DESIGNS.some(([key]) => key === saved.design) ? saved.design : s.design,
+          blueSwitch: saved.blueSwitch === true,
           swapped: saved.swapped === true,
           symbols: saved.symbols === true,
           tight: saved.tight === true,
@@ -463,8 +465,8 @@ function Main() {
   useEffect(() => {
     if (!loaded) return;
     setDesign(settings.design);
-    setFlat(settings.swapped, settings.ground);
-  }, [loaded, settings.design, settings.swapped, settings.ground]);
+    setFlat(settings.swapped, settings.ground, settings.blueSwitch);
+  }, [loaded, settings.design, settings.swapped, settings.ground, settings.blueSwitch]);
 
   const { devices } = settings;
   const needed = loaded && (inFront || phase !== 'OFF');
@@ -1056,7 +1058,7 @@ function Main() {
     const [title, content] = {
       goal: ['Ziel und Abschnitte', <GoalSettings cfg={settings} onChange={change} onNew={() => setDraft({ kind: 'speed', from: '', to: '', meters: '', error: false })} />],
       start: ['Start und Ende', <StartSettings cfg={settings} onChange={change} />],
-      car: ['CarPlay', <CarSettings cfg={settings} onChange={change} />],
+      carplay: ['CarPlay', <CarSettings cfg={settings} onChange={change} />],
       look: ['Optik', <LookSettings cfg={settings} onChange={change} onSignal={pick} />],
       language: ['Sprache und Einheit', <LanguageSettings cfg={settings} onChange={change} />],
       values: ['Messwerte', <ValuePicker cfg={settings} onChange={change} />],

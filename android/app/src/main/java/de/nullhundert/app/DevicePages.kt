@@ -73,7 +73,7 @@ fun DeviceSettings(state: UiState, actions: SettingsActions) {
                 ) { Text("$title: ${device.name}") }
             }
         }
-        OpenItem(stringResource(R.string.in_car), stringResource(R.string.in_car_detail), 2, 3) { actions.configure("car") }
+        OpenItem(stringResource(R.string.in_car), stringResource(R.string.in_car_detail), 2, 3) { actions.configure("inCar") }
     }
     if (state.devices.any { it.first.kind == null }) {
         SwitchItem(stringResource(R.string.obd_speed), stringResource(R.string.obd_speed_detail), state.obdSpeed, 0, 1, actions.obdSpeed)

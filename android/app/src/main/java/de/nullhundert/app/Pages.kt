@@ -110,6 +110,7 @@ class UiState(
     val carLive: Boolean,
     val stopOnDisconnect: Boolean,
     val idleMinutes: Int,
+    val wallpaper: Boolean,
     /** Variante 2: Hintergrund und Kacheln getauscht */
     val swapped: Boolean,
     val ground: Ground,
@@ -429,6 +430,7 @@ class SettingsActions(
     val carLive: (Boolean) -> Unit,
     val stopOnDisconnect: (Boolean) -> Unit,
     val idleMinutes: (Int) -> Unit,
+    val wallpaper: (Boolean) -> Unit,
     val swapped: (Boolean) -> Unit,
     val ground: (Ground) -> Unit,
     val symbols: (Boolean) -> Unit,
@@ -439,7 +441,7 @@ class SettingsActions(
     val rollout: (Boolean) -> Unit,
     val launch: (Launch) -> Unit,
     val design: (Design) -> Unit,
-    /** Öffnet "goal", "start", "car", "look", "language", "values", "tiles", "guide" oder "news". */
+    /** Öffnet "goal", "start", "inCar", "look", "language", "values", "tiles", "guide" oder "news". */
     val configure: (String) -> Unit,
     val demo: () -> Unit,
     val version: String,
@@ -459,7 +461,7 @@ fun SettingsPage(state: UiState, padding: PaddingValues, actions: SettingsAction
     when (part) {
         "goal" -> GoalSettings(state, actions)
         "start" -> StartSettings(state, actions)
-        "car" -> CarSettings(state, actions)
+        "inCar" -> CarSettings(state, actions)
         "look" -> LookSettings(state, actions)
         "language" -> LanguageSettings(state, actions)
         else -> AllSettings(state, actions)
@@ -568,6 +570,9 @@ private fun LookSettings(state: UiState, actions: SettingsActions) {
                     .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
             )
         }
+    }
+    if (canUseWallpaperColors) {
+        SwitchItem(stringResource(R.string.wallpaper), stringResource(R.string.wallpaper_detail), state.wallpaper, 0, 1, actions.wallpaper)
     }
     Heading(stringResource(R.string.top_menu))
     Choice(listOf(false, true), state.symbols, actions.symbols) { stringResource(if (it) R.string.menu_symbol else R.string.menu_text) }

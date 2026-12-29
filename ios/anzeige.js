@@ -22,7 +22,7 @@ export const BAND = 14;
 // Blätter liegen eine Ebene höher und sind darum im dunklen Design heller, im hellen leicht grau mit weißen Kacheln.
 const SHEET = { ground: '#252528', card: '#353538', inner: '#444448', line: '#525257', track: '#525257' };
 const SHEET_LIGHT = '#F4F4F8';
-const THIN = StyleSheet.hairlineWidth * 2; // alle Trennlinien
+export const THIN = StyleSheet.hairlineWidth * 2; // alle Trennlinien
 /** Mischt zu einer Farbe wie #1E1F21 einen Anteil Weiß. */
 const lighter = (color, share) => `#${[1, 3, 5].map((i) => Math.round(parseInt(color.slice(i, i + 2), 16) * (1 - share) + 255 * share).toString(16).padStart(2, '0')).join('')}`;
 export const Layer = createContext(false);
@@ -79,14 +79,16 @@ function themeFor(dark, second, ground, up) {
   }
   return themes.get(key);
 }
+/** Fläche und Schrift des Gewählten im blauen Umschalter, hell und dunkel */
+const PICKED = [['#D3E4FD', '#004FC0'], ['#0B3F8F', '#FFFFFF']];
 export const DESIGNS = [['auto', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']];
 /** Gilt auch für Leisten, Menüs und Karten von iOS. auto folgt dem iPhone. */
 export const setDesign = (design) => Appearance.setColorScheme(design);
-let flat = ' '; // Variante und Hintergrund, etwa "2 blue"
+let flat = '  '; // Variante, Hintergrund und Umschalter, etwa "2 gray blue"
 const waiting = new Set();
-/** Variante 1 oder 2, siehe LIGHT2, und Hintergrund aus GROUNDS */
-export function setFlat(second, ground) {
-  const next = `${second ? 2 : ''} ${ground}`;
+/** Variante 1 oder 2, siehe WHITE, Hintergrund aus GROUNDS und Umschalter in Blau statt Grau */
+export function setFlat(second, ground, blue) {
+  const next = `${second ? 2 : ''} ${ground} ${blue ? 'blue' : ''}`;
   if (next === flat) return;
   flat = next;
   waiting.forEach((f) => f());
@@ -98,8 +100,8 @@ const onSwap = (f) => {
 /** Farben und Stile passend zu Hell oder Dunkel und zur Ebene, siehe Layer. */
 export function useTheme() {
   const dark = useColorScheme() === 'dark';
-  const [second, ground] = useSyncExternalStore(onSwap, () => flat, () => flat).split(' ');
-  return { ...themeFor(dark, !!second, ground, useContext(Layer)), dark };
+  const [second, ground, blue] = useSyncExternalStore(onSwap, () => flat, () => flat).split(' ');
+  return { ...themeFor(dark, !!second, ground, useContext(Layer)), dark, picked: blue ? PICKED[dark ? 1 : 0] : null };
 }
 
 const ICONS = {
