@@ -544,18 +544,14 @@ function Steps({ run, cfg }) {
   const marks = marksOf(run, cfg);
   const gains = (at) => list.map((x, i) => x[at] - (i ? list[i - 1][at] : 0));
   const taken = gains(1);
-  const best = Math.min(...taken);
-  // Ohne thrust ist der Strich unter der Zeile eine gewöhnliche Trennlinie
-  const cell = (label, gain, value, thrust) => (
+  const cell = (label, gain, value) => (
     <View key={label} accessible>
       <View style={styles.step}>
         <Text style={[s.soft, tabular]}>{label}</Text>
         <Text numberOfLines={1} style={[s.soft, tabular, { flex: 1, textAlign: 'right', fontSize: 12 }]}>{gain}</Text>
         <Text style={[s.text, tabular, styles.stepValue]}>{value}</Text>
       </View>
-      {thrust === undefined ? <Rule /> : (
-        <View style={[styles.thrust, { backgroundColor: C.line }]}><View style={[styles.thrust, { width: `${thrust * 100}%`, backgroundColor: C.blue }]} /></View>
-      )}
+      <Rule />
     </View>
   );
   const page = (cells, hint, more) => {
@@ -584,8 +580,8 @@ function Steps({ run, cfg }) {
     <SwipeCard
       pages={[
         [text('Zeiten in 10er-Schritten'), page(
-          list.map(([label, seconds], i) => cell(label, i ? `+${sec(taken[i])}` : '', `${sec(seconds)} s`, best / taken[i])),
-          text('Klein steht die Zeit für die letzten 10 {u}. Je kürzer der Strich, desto weniger Schub.', { u: unitName() }),
+          list.map(([label, seconds], i) => cell(label, i ? `+${sec(taken[i])}` : '', `${sec(seconds)} s`)),
+          text('Klein steht die Zeit für die letzten 10 {u}.', { u: unitName() }),
           rollout !== null && line(text('{x} mit 1-ft-Rollout', { x: makeSplit(0, 100).label }), `${sec(rollout)} s`, true),
         )],
         [text('Wege in 10er-Schritten'), page(
@@ -913,7 +909,6 @@ const styles = StyleSheet.create({
   hint: { paddingHorizontal: 4, fontSize: 13 },
   group: { marginTop: 20 },
   step: { minHeight: 38, flexDirection: 'row', alignItems: 'baseline', gap: 6, paddingTop: 10 },
-  thrust: { height: 3, borderRadius: 1.5 },
   stepValue: { minWidth: 52, textAlign: 'right' },
   map: { borderRadius: 26, borderCurve: 'continuous', overflow: 'hidden' },
   reset: { minHeight: 44, justifyContent: 'center', alignSelf: 'center' },
