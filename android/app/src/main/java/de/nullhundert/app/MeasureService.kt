@@ -24,6 +24,7 @@ import android.service.media.MediaBrowserService
 import android.util.Log
 import java.util.Locale
 import kotlin.math.max
+import kotlin.math.floor
 import kotlin.math.roundToInt
 
 /** Misst im Hintergrund und liefert Android Auto Listen, Zustand und Ergebnis. */
@@ -55,7 +56,7 @@ class MeasureService : MediaBrowserService() {
     /** Lauf, der gerade im Auto-Player steht. Sonst zeigt er den Zustand. */
     private var shownRun: SavedRun? = null
 
-    private val measurer = Measurer(splits = { Runs.splits }, onPhase = { onPhase(it) }, onRun = { result, recording -> onRun(result, recording) }, launch = { Runs.launch })
+    private val measurer = Measurer(splits = { Split.measured(Runs.splits) }, onPhase = { onPhase(it) }, onRun = { result, recording -> onRun(result, recording) }, launch = { Runs.launch })
     private val live = LiveTracker()
     private var shownSince = 0L
 
@@ -86,7 +87,8 @@ class MeasureService : MediaBrowserService() {
             onFix = ::onFix,
             needsSpeed = { measurer.phase == Phase.RUNNING },
             onAir = ::onAir,
-            onObd = ::onObd
+            onObd = ::onObd,
+            onSensor = ::onSensor
         )
     }
 
@@ -103,6 +105,12 @@ class MeasureService : MediaBrowserService() {
         }
         // Ohne frisches GPS, etwa im Tunnel, gilt die letzte Genauigkeit nicht mehr
         if (++samples % 100 == 0 && !live.current().gps) Runs.accuracy = null
+    }
+
+    private fun onSensor(boxed: Boolean) {
+        Runs.boxed = boxed
+        live.moved()
+        if (measurer.phase != Phase.OFF) measurer.begin()
     }
 
     private fun onAir(air: Air) {
@@ -258,7 +266,7 @@ class MeasureService : MediaBrowserService() {
         val fresh = !started
         val kind = intent?.getStringExtra(EXTRA_DEMO)
         if (fresh && kind != null) {
-            demo = Demo(DemoKind.valueOf(kind), Runs.main, Runs.car, Runs.freshLoad, { onImu(it) }, ::onFix, ::onAir, ::onObd)
+            demo = Demo(DemoKind.valueOf(kind), Runs.main, Runs.car, Runs.freshLoad, { onImu(it) }, ::onFix, ::onAir, ::onObd, ::onSensor)
             Runs.demo = true
         }
         prepare()
@@ -340,6 +348,7 @@ class MeasureService : MediaBrowserService() {
         Runs.demo = false
         Runs.accuracy = null
         Runs.gpsSource = null
+        Runs.boxed = false
         Runs.log.reset()
         Runs.publish(Phase.OFF, null)
         showInCar()
@@ -371,6 +380,7 @@ class MeasureService : MediaBrowserService() {
                 recorder = DriveRecorder(System::currentTimeMillis)
                 driveSaved = SystemClock.elapsedRealtime()
             }
+            Runs.boxed = false
             measurer.begin()
         }
         showInCar()
@@ -459,7 +469,7 @@ class MeasureService : MediaBrowserService() {
         val title: String
         val detail: String
         if (goal != null) {
-            title = "${getString(R.string.car_goal)} ${goal.label} ${Units.name}"
+            title = "${getString(R.string.car_goal)} ${goal.title}"
             detail = Runs.bestRun(goal, Runs.counted(Runs.own))?.text(goal)?.let { "${getString(if (goal.brakes) R.string.best_braking else R.string.best_time)}: $it" }.orEmpty()
         } else if (run != null) {
             title = run.headlineText
@@ -470,7 +480,10 @@ class MeasureService : MediaBrowserService() {
                 else -> run.summary().ifEmpty { run.date() }
             }
         } else if (snapshot != null) {
-            title = "${Units.shown(snapshot.kmh)} ${Units.name}"
+            // Im Lauf stehen Zeit und zweiter Wert darunter. Ist das Ziel eine Strecke, zählt zuerst der Weg.
+            val way = "${Runs.watch.meters?.roundToInt() ?: 0} m"
+            val pace = "${Units.shown(snapshot.kmh)} ${Units.name}"
+            title = if (Runs.main.isWay && Runs.watch.active) way else pace
             // Im Stand zählt der Hinweis, in Fahrt die G-Kräfte. „Anhalten“ wäre dann eine falsche Anweisung.
             val driving = snapshot.kmh > 3
             // Bei Zielen aus der Fahrt sieht man sonst nicht, worauf die App wartet
@@ -481,7 +494,9 @@ class MeasureService : MediaBrowserService() {
                 else -> phase.title(this)
             }
             val last = Runs.own.firstOrNull()?.takeIf { it.time >= startedAt && phase != Phase.RUNNING }
-            detail = (if (phase.canGo || !driving) "$doing · " else "") + if (last != null && !Runs.poorGps && (phase.canGo || !driving)) {
+            detail = (if (phase.canGo || !driving) "$doing · " else "") + if (Runs.watch.active) {
+                "${Garage.decimal(floor((Runs.watch.seconds ?: 0.0) * 10) / 10, 1)} s, ${if (Runs.main.isWay) pace else way}"
+            } else if (last != null && !Runs.poorGps && (phase.canGo || !driving)) {
                 getString(R.string.car_last, last.headlineText)
             } else if (snapshot.aligned && driving && !Runs.poorGps && !phase.isEarly) {
                 getString(R.string.car_live_detail, LivePainter.g(snapshot.forward), LivePainter.g(snapshot.right))
@@ -511,7 +526,7 @@ class MeasureService : MediaBrowserService() {
                     when {
                         goal != null -> CurvePainter.goal(goal, getString(R.string.car_goal), 480)
                         run != null -> CurvePainter.cover(run, 480, Palette.car(look))
-                        snapshot != null -> LivePainter.car(snapshot, 480, Palette.car(look))
+                        snapshot != null -> LivePainter.car(snapshot, 480, Palette.car(look), Runs.watch.meters.takeIf { Runs.main.isWay && Runs.watch.active })
                         else -> CurvePainter.status(Runs.shownPhase.canGo, 320)
                     }
                 )
@@ -592,7 +607,7 @@ class MeasureService : MediaBrowserService() {
                 MediaItem(
                     MediaDescription.Builder()
                         .setMediaId(split.key)
-                        .setTitle("${split.label} ${Units.name}")
+                        .setTitle(split.title)
                         .setSubtitle(if (split == Runs.main) getString(R.string.goal) else "")
                         .setIconBitmap(CurvePainter.status(split == Runs.main, 128))
                         .build(),

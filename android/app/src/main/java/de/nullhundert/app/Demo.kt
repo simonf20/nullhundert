@@ -15,9 +15,9 @@ enum class DemoKind { LAUNCH, QUARTER, BACK, ROLLING, BRAKE, CURVES, POOR_GPS, R
  * Kennt kein Android. advance() mit der vergangenen Zeit aufrufen, bis es false liefert.
  */
 class Demo(
-    private val kind: DemoKind, main: Split, private val car: Car?, load: Load?,
+    private val kind: DemoKind, private val main: Split, private val car: Car?, load: Load?,
     private val onImu: (Imu) -> Unit, private val onFix: (Fix) -> Unit, private val onAir: (Air) -> Unit,
-    private val onObd: (Double, Map<ObdValue, Double>) -> Unit = { _, _ -> },
+    private val onObd: (Double, Map<ObdValue, Double>) -> Unit = { _, _ -> }, private val onSensor: (Boolean) -> Unit = {},
 ) {
     private val grade = if (kind == DemoKind.BACK) -0.025 else 0.005 // bergab zählt der Lauf nicht
     private val specs = car?.current ?: Specs()
@@ -42,7 +42,11 @@ class Demo(
 
     /** RaceBox und dragy: Die Demo packt ihre Werte wie das Gerät in Bluetooth-Stücke und liest sie wieder aus. */
     private val device = GpsKind.entries.find { it.name == kind.name }
-    private val stream = device?.let { GpsStream(it, onFix) }
+    private val stream = device?.let { GpsStream(it, onFix, onImu) }
+
+    /** Bei der RaceBox kommt auch die Beschleunigung vom Gerät. */
+    private val boxed = device == GpsKind.RACEBOX
+    private var sum = Vec(0.0, 0.0, 0.0)
 
     init {
         when (kind) {
@@ -85,16 +89,22 @@ class Demo(
 
     /** m/s², null heißt fertig. */
     private fun acceleration(t: Double): Double? = when (kind) {
-        DemoKind.LAUNCH, DemoKind.BACK, DemoKind.POOR_GPS, DemoKind.RACEBOX, DemoKind.DRAGY -> drive(t, STAND, 55.0, 0.15) ?: if (speed > 0) -3.0 else null
-        DemoKind.QUARTER -> when {
-            t < STAND -> 0.0
-            way < 445 && t < STAND + 55 -> min(1.0, (t - STAND) / 0.15) * fullThrottle()
-            speed > 0 -> -4.0
-            else -> null
-        }
+        DemoKind.LAUNCH -> if (main.isWay) stretch(t, main.meters) else launch(t)
+        DemoKind.BACK, DemoKind.POOR_GPS, DemoKind.RACEBOX, DemoKind.DRAGY -> launch(t)
+        DemoKind.QUARTER -> stretch(t, Motor.QUARTER_MILE)
         DemoKind.ROLLING -> drive(t, CRUISE, 50.0, 0.3) ?: if (speed > from / 3.6) -1.5 else null
         DemoKind.BRAKE -> if (t < CRUISE) 0.0 else if (speed > to / 3.6) -min(1.0, (t - CRUISE) / 0.2) * 1.02 * G else null
         DemoKind.CURVES -> if (t < 3) 0.0 else if (t < 36) 3 * sin(t / 2) else null
+    }
+
+    private fun launch(t: Double) = drive(t, STAND, 55.0, 0.15) ?: if (speed > 0) -3.0 else null
+
+    /** Vollgas aus dem Stand bis kurz hinter diese Strecke. */
+    private fun stretch(t: Double, meters: Double): Double? = when {
+        t < STAND -> 0.0
+        way < meters + 43 && t < STAND + 55 -> min(1.0, (t - STAND) / 0.15) * fullThrottle()
+        speed > 0 -> -4.0
+        else -> null
     }
 
     /** Erst warten, dann Vollgas bis zum Ziel. null, sobald der Fuß vom Gas geht. */
@@ -122,14 +132,18 @@ class Demo(
             if (speed > 1) course = (course + side / speed * STEP * 180 / PI + 360) % 360
             lat += speed * STEP * cos(course * PI / 180) / 111_320
             lon += speed * STEP * sin(course * PI / 180) / (111_320 * cos(lat * PI / 180))
-            onImu(Imu(t, side + noise(0.1), a + G * grade + noise(0.1), G + noise(0.1)))
+            if (step == 0 && boxed) onSensor(true)
+            val force = Vec(side + noise(0.1), a + G * grade + noise(0.1), G + noise(0.1))
+            if (boxed) sum += force else onImu(Imu(t, force.x, force.y, force.z))
             if (step % 10 == 0) onObd(t, engine.next(t, speed, a))
             if (device != null && step % (100 / device.rate) == 0) {
                 val fix = Fix(
                     t, max(0.0, speed + if (speed > 0) noise(0.03) else 0.0), 0.05, 370 + height, 0.7, course, accuracy = 0.4, position = Place(lat, lon)
                 )
                 val arrived = t + Random.nextDouble(0.03, 0.06)
-                for (part in GpsStream.pack(device, 200_000 + t, fix).toList().chunked(20)) stream?.add(part.toByteArray(), arrived)
+                val mean = sum * (if (step == 0) 1.0 else device.rate / 100.0)
+                sum = Vec(0.0, 0.0, 0.0)
+                for (part in GpsStream.pack(device, 200_000 + t, fix, mean).toList().chunked(20)) stream?.add(part.toByteArray(), arrived)
             }
             if (step % 100 == 0) {
                 val accuracy = if (kind == DemoKind.POOR_GPS && t > STAND + 1) 23.0 else 5.0

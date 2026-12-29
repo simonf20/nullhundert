@@ -158,7 +158,10 @@ export function startDemo(kind, { main, car, load }, target, onEnd) {
   const engine = new Engine(car);
   // RaceBox und dragy: Die Demo packt ihre Werte wie das Gerät in Bluetooth-Stücke und liest sie wieder aus
   const device = GPS_KINDS[kind];
-  const stream = device && new GpsStream(kind, ({ time, ...fix }) => target.onFix({ ...fix, t: time, place: [48.7, 11.5] }));
+  const stream = device && new GpsStream(kind, ({ time, ...fix }) => target.onFix({ ...fix, t: time, place: [48.7, 11.5] }), null, ({ time, ...force }) => target.onImu({ ...force, t: time }));
+  const boxed = kind === 'racebox'; // Dann kommt auch die Beschleunigung vom Gerät
+  if (boxed) target.onSensor?.(true);
+  let sum = [0, 0, 0];
   const id = setInterval(() => {
     const now = Date.now();
     clock += Math.min(0.2, (now - last) / 1000);
@@ -176,12 +179,15 @@ export function startDemo(kind, { main, car, load }, target, onEnd) {
       lat += (v * STEP * Math.cos((course * Math.PI) / 180)) / 111320;
       lon += (v * STEP * Math.sin((course * Math.PI) / 180)) / (111320 * Math.cos((lat * Math.PI) / 180));
       if (v > 1) course = (course + ((side / v) * STEP * 180) / Math.PI + 360) % 360;
-      target.onImu({ t, x: side + noise(0.1), y: a + G * grade + noise(0.1), z: G + noise(0.1) });
+      const force = [side + noise(0.1), a + G * grade + noise(0.1), G + noise(0.1)];
+      if (boxed) sum = sum.map((v, i) => v + force[i]);
+      else target.onImu({ t, x: force[0], y: force[1], z: force[2] });
       if (step % 10 === 0) target.onObd(t, engine.next(t, v, a));
       if (device && step % (100 / device.rate) === 0) {
         const bytes = packMessage(kind, 200000 + t, {
           speed: Math.max(0, v + (v > 0 ? noise(0.03) : 0)), sigma: 0.05, accuracy: 0.4, altitude: 370 + height, altitudeSigma: 0.7, course, lat, lon,
-        });
+        }, boxed ? Object.fromEntries(['x', 'y', 'z'].map((key, i) => [key, sum[i] / (step ? 100 / device.rate : 1)])) : undefined);
+        sum = [0, 0, 0];
         const arrived = t + 0.03 + Math.random() * 0.03;
         for (let i = 0; i < bytes.length; i += 20) stream.add(bytes.slice(i, i + 20), arrived);
       }

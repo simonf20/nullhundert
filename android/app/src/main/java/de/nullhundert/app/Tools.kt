@@ -46,7 +46,7 @@ object Tools {
         val road = run.info.road ?: return null
         val grade = road.grade ?: return null
         val split = run.headline
-        if (split.brakes) return null
+        if (split.brakes || split.isWay) return null
         val speeds = edges(split.from, split.to)
         val at = speeds.map { (if (it == 0.0) 0f else run.crossing(it) ?: return null).toDouble() }
         val bins = List(speeds.size - 1) { Bin((speeds[it + 1] - speeds[it]) / 3.6, max(0.001, at[it + 1] - at[it]) * 0.1) }

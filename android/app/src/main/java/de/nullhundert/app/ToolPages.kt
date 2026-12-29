@@ -118,12 +118,12 @@ private fun Pick(label: String, value: String, items: @Composable (() -> Unit) -
 /** Auswahl des Abschnitts, nur Beschleunigungen. */
 @Composable
 private fun splitPick(state: UiState): Split? {
-    val rising = state.splits.filter { !it.brakes }
+    val rising = state.splits.filter { !it.brakes && !it.isWay }
     var key by rememberSaveable { mutableStateOf("") }
     val split = rising.find { it.key == key } ?: rising.find { it == Split(0, 100) } ?: rising.firstOrNull()
-    if (split == null) Hint(stringResource(R.string.no_rising)) else Pick(stringResource(R.string.one_range), "${split.label} ${Units.name}") { close ->
+    if (split == null) Hint(stringResource(R.string.no_rising)) else Pick(stringResource(R.string.one_range), split.title) { close ->
         for (each in rising) DropdownMenuItem(
-            text = { Text("${each.label} ${Units.name}") }, onClick = {
+            text = { Text(each.title) }, onClick = {
                 key = each.key
                 close()
             },
@@ -174,7 +174,7 @@ fun LevelPage(state: UiState, padding: PaddingValues) = Page(padding, form = tru
 /** Leistung aus einem gespeicherten Lauf oder einer eingetippten Zeit. */
 @Composable
 fun PowerPage(state: UiState, padding: PaddingValues, onLoad: (SavedRun) -> Unit) = Page(padding, form = true) {
-    val runs = state.own.map { it.about(Runs.rangeFocus) }.filter { !it.headline.brakes }.take(20)
+    val runs = state.own.map { it.about(Runs.rangeFocus) }.filter { !it.headline.brakes && !it.headline.isWay }.take(20)
     val car = state.car
     var typed by rememberSaveable { mutableStateOf(runs.isEmpty()) }
     var chosen by rememberSaveable { mutableStateOf(0L) }
@@ -332,7 +332,7 @@ private fun CodeGroup(title: Int, codes: List<String>) {
 /** Neuerungen der letzten Versionen. */
 @Composable
 fun NewsPage(version: String, padding: PaddingValues) = Page(padding) {
-    listOf(version to R.array.news_1_15, "1.14" to R.array.news_1_14, "1.13" to R.array.news_1_13, "1.12" to R.array.news_1_12, "1.11" to R.array.news_1_11).forEach { (name, points) ->
+    listOf(version to R.array.news_1_16, "1.15" to R.array.news_1_15, "1.14" to R.array.news_1_14, "1.13" to R.array.news_1_13, "1.12" to R.array.news_1_12, "1.11" to R.array.news_1_11).forEach { (name, points) ->
         InfoCard {
             Text(stringResource(R.string.version, name), Modifier.padding(bottom = 6.dp), style = MaterialTheme.typography.titleMedium)
             for (point in stringArrayResource(points)) Row(Modifier.padding(vertical = 4.dp)) {

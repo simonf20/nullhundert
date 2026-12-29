@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -113,6 +114,8 @@ class UiState(
     /** Variante 2: Hintergrund und Kacheln getauscht */
     val swapped: Boolean,
     val ground: Ground,
+    /** Auswahl oben nur als Symbol statt mit Text */
+    val symbols: Boolean,
     val language: String,
     val mph: Boolean,
     val rollout: Boolean,
@@ -207,19 +210,24 @@ fun Heading(text: String) = Text(
     MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall
 )
 
-/** Große Zahl mit Einheit. Passt sie nicht, wird sie kleiner. beside steht rechts daneben. */
+/** Große Zahl mit Einheit. Passt sie nicht, wird sie kleiner. beside steht rechts daneben, mit einem feinen Strich abgetrennt. */
 @Composable
-fun Hero(value: String, unit: String, beside: (@Composable () -> Unit)? = null) = Row(Modifier.fillMaxWidth()) {
+fun Hero(value: String, unit: String, beside: (@Composable () -> Unit)? = null) = Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    val most = if (beside == null) 84.sp else 70.sp
+    val ink = LocalContentColor.current
     val style = MaterialTheme.typography.displayLarge.digits()
-        .copy(fontSize = 84.sp, lineHeight = 88.sp, letterSpacing = (-3).sp, fontWeight = FontWeight.Bold, color = LocalContentColor.current)
-    Row(Modifier.weight(1f).alignByBaseline()) {
+        .copy(fontSize = most, lineHeight = 88.sp, letterSpacing = (-3).sp, fontWeight = FontWeight.Bold, color = ink)
+    Row(Modifier.weight(1f)) {
         BasicText(
             value, Modifier.weight(1f, fill = false).alignByBaseline(), style = style, maxLines = 1, softWrap = false,
-            autoSize = TextAutoSize.StepBased(minFontSize = 40.sp, maxFontSize = 84.sp, stepSize = 2.sp)
+            autoSize = TextAutoSize.StepBased(minFontSize = 40.sp, maxFontSize = most, stepSize = 2.sp)
         )
-        Text(unit, Modifier.alignByBaseline().padding(horizontal = 8.dp), style = MaterialTheme.typography.headlineSmall)
+        Text(unit, Modifier.alignByBaseline().padding(horizontal = 8.dp), style = if (beside == null) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge)
     }
-    if (beside != null) Column(Modifier.alignByBaseline(), horizontalAlignment = Alignment.End) { beside() }
+    if (beside != null) {
+        Spacer(Modifier.size(1.5.dp, 60.dp).background(ink.copy(alpha = 0.3f), CircleShape))
+        Column(Modifier.padding(start = 14.dp).widthIn(min = 88.dp)) { beside() }
+    }
 }
 
 @Composable
@@ -278,6 +286,7 @@ fun obdFacts(view: ObdView, max: Map<ObdValue, Double> = view.max): List<Fact> =
 @Composable
 fun Tiles(facts: List<Fact>, columns: Int = 2, inner: Boolean = true, big: Boolean = false) {
     val colors = MaterialTheme.colorScheme
+    val small = if (big) MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 18.sp) else if (inner) MaterialTheme.typography.labelMedium else MaterialTheme.typography.bodyMedium
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (row in facts.chunked(columns)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -289,21 +298,21 @@ fun Tiles(facts: List<Fact>, columns: Int = 2, inner: Boolean = true, big: Boole
                     }
                     Column(
                         Modifier.weight(1f).background(if (inner) colors.surfaceContainerHigh else colors.surfaceBright, shape).then(choice)
-                            .padding(horizontal = if (big) 13.dp else if (inner) 10.dp else 14.dp, vertical = if (inner && !big) 8.dp else 12.dp)
+                            .padding(horizontal = if (big) 12.dp else if (inner) 10.dp else 14.dp, vertical = if (big) 9.dp else if (inner) 8.dp else 12.dp)
                     ) {
                         Text(
                             fact.label, color = if (fact.picked) colors.primary else colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            style = if (inner && !big) MaterialTheme.typography.labelMedium else MaterialTheme.typography.bodyMedium
+                            style = small
                         )
                         BasicText(
                             fact.value, maxLines = 1, softWrap = false,
                             style = MaterialTheme.typography.titleLarge.digits().copy(fontWeight = FontWeight.SemiBold, color = colors.onSurface),
-                            autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = if (big) 26.sp else if (inner) 20.sp else 24.sp, stepSize = 1.sp)
+                            autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = if (big) 24.sp else if (inner) 20.sp else 24.sp, stepSize = 1.sp)
                         )
                         if (fact.sub != null) {
                             Text(
                                 fact.sub, color = colors.onSurfaceVariant, maxLines = 1,
-                                style = (if (inner && !big) MaterialTheme.typography.labelMedium else MaterialTheme.typography.bodyMedium).digits()
+                                style = small.digits()
                             )
                         }
                     }
@@ -424,6 +433,7 @@ class SettingsActions(
     val wallpaper: (Boolean) -> Unit,
     val swapped: (Boolean) -> Unit,
     val ground: (Ground) -> Unit,
+    val symbols: (Boolean) -> Unit,
     val language: (String) -> Unit,
     val mph: (Boolean) -> Unit,
     val rollout: (Boolean) -> Unit,
@@ -464,7 +474,7 @@ private fun AllSettings(state: UiState, actions: SettingsActions) {
 
     Heading(stringResource(R.string.set_measure))
     Group {
-        OpenItem(stringResource(R.string.set_goal), "${state.main.label} ${Units.name}", 0, 3) { actions.configure("goal") }
+        OpenItem(stringResource(R.string.set_goal), state.main.title, 0, 3) { actions.configure("goal") }
         val sense = stringResource(state.launch.title)
         OpenItem(
             stringResource(R.string.set_start),
@@ -525,7 +535,7 @@ private fun GoalSettings(state: UiState, actions: SettingsActions) {
                         }
                     }
                 }
-            ) { Text("${split.label} ${Units.name}") }
+            ) { Text(split.title) }
         }
         SegmentedListItem(
             onClick = actions.newSplit,
@@ -564,9 +574,9 @@ private fun LookSettings(state: UiState, actions: SettingsActions) {
             val on = ground == state.ground
             val name = stringResource(ground.title)
             Box(
-                Modifier.size(52.dp).clip(CircleShape).selectable(on, role = Role.RadioButton) { actions.ground(ground) }
+                Modifier.size(46.dp).clip(CircleShape).selectable(on, role = Role.RadioButton) { actions.ground(ground) }
                     .semantics { contentDescription = name }
-                    .border(2.5.dp, if (on) MaterialTheme.colorScheme.primary else Color.Transparent, CircleShape).padding(6.dp)
+                    .border(2.5.dp, if (on) MaterialTheme.colorScheme.primary else Color.Transparent, CircleShape).padding(5.dp)
                     .background(ground.color(dark) ?: if (dark) Color.Black else Color(0xFFEEEDF1), CircleShape)
                     .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
             )
@@ -577,6 +587,9 @@ private fun LookSettings(state: UiState, actions: SettingsActions) {
             stringResource(R.string.wallpaper), stringResource(R.string.wallpaper_detail), state.wallpaper, 0, 1, actions.wallpaper
         )
     }
+    Heading(stringResource(R.string.top_menu))
+    Choice(listOf(false, true), state.symbols, actions.symbols) { stringResource(if (it) R.string.menu_symbol else R.string.menu_text) }
+    Soft(stringResource(R.string.menu_hint), Modifier.padding(horizontal = 4.dp))
     Heading(stringResource(R.string.language))
     Choice(Language.CHOICES, state.language, actions.language) { languageName(it) }
 

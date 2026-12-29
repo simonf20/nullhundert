@@ -74,7 +74,7 @@ fun RunsPage(
     }
     BestCard(mine, if (everything) state.drives else state.drives.filter { it.owner == owner }, state, onOpen, onOpenDrive)
     if (runs.isEmpty() && drives.isEmpty()) InfoCard {
-        Soft(if (mine.isEmpty() || range == null) stringResource(R.string.runs_empty) else stringResource(R.string.range_none, range.label, Units.name))
+        Soft(if (mine.isEmpty() || range == null) stringResource(R.string.runs_empty) else stringResource(R.string.range_none, range.title))
     }
     // Fahrten und Läufe zusammen, neueste zuerst. Ein Lauf steht über der Fahrt, zu der er gehört.
     val entries = (runs.map { Entry(it.time, run = it) } + drives.map { Entry(it.end, drive = it) }).sortedByDescending { it.end }
@@ -235,7 +235,7 @@ private fun RunLinks(runs: List<SavedRun>, onOpen: (SavedRun) -> Unit) = Group {
                     Icon(painterResource(R.drawable.chevron_next), null)
                 }
             }
-        ) { Text("${run.headline.label} ${Units.name}") }
+        ) { Text(run.headline.title) }
     }
 }
 
@@ -301,29 +301,23 @@ private fun CarCard(state: UiState, car: Car?, onCar: () -> Unit) {
     if (state.cars.isNotEmpty()) LinkItem(stringResource(if (car == null) R.string.car_assign else R.string.car_reassign), onCar)
 }
 
-/** Zeiten und Wege in 10er-Schritten, dazu Achtel- und Viertelmeile. */
+/** Zeiten und Wege in 10er-Schritten, dazu Zeit und Tempo nach festen Strecken. */
 @Composable
 private fun Steps(run: SavedRun) {
     val list = run.steps()
     if (list.size < 3) return
-    val far = listOf(R.string.eighth to Motor.QUARTER_MILE / 2, R.string.quarter to Motor.QUARTER_MILE)
-        .takeIf { run.result.curve.first() < 5 }.orEmpty().map { (name, meters) -> Triple(stringResource(name), meters, run.after(meters)) }
-    val times: List<Pair<String, Double?>> = list.map { "${it.first} ${Units.name}" to it.second } + listOfNotNull(run.withRollout()?.let { "${Split(0, 100).label} (1 ft)" to it }) +
-        far.map { (name, _, it) -> name to it?.seconds }
-    SwipeCard(
-        listOf(
-            stringResource(R.string.steps) to { StepTable(times.map { (label, seconds) -> label to (seconds?.let { "${SavedRun.seconds(it)} s" } ?: "–") }) },
-            stringResource(R.string.step_ways) to {
-                Column {
-                    StepTable(list.map { (label, _, meters) -> "$label ${Units.name}" to "${Garage.decimal(meters, 1)} m" })
-                    for ((name, meters, end) in far) {
-                        val speed = end?.let { stringResource(R.string.with_speed, "${Units.shown(it.kmh)}", Units.name) } ?: "–"
-                        StepRow("$name (${meters.roundToInt()} m)", speed, Modifier.padding(horizontal = 6.dp))
-                    }
-                }
+    val marks = run.marks()
+    val times = list.map { "${it.first} ${Units.name}" to it.second } + listOfNotNull(run.withRollout()?.let { "${Split(0, 100).label} (1 ft)" to it })
+    val pages = listOf<Pair<String, @Composable () -> Unit>>(
+        stringResource(R.string.steps) to { StepTable(times.map { (label, seconds) -> label to "${SavedRun.seconds(seconds)} s" }) },
+        stringResource(R.string.step_ways) to { StepTable(list.map { (label, _, meters) -> "$label ${Units.name}" to "${Garage.decimal(meters, 1)} m" }) },
+        stringResource(R.string.by_way) to {
+            Column(Modifier.padding(horizontal = 6.dp)) {
+                for ((name, end) in marks) StepRow(name, "${SavedRun.seconds(end.seconds)} s, ${Units.shown(end.kmh)} ${Units.name}")
             }
-        )
+        }
     )
+    SwipeCard(if (marks.isEmpty()) pages.dropLast(1) else pages)
 }
 
 @Composable
@@ -375,10 +369,15 @@ fun RunPage(
     InfoCard {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
-                Text("${run.headline.label} ${Units.name}", style = MaterialTheme.typography.titleLarge)
+                Text(run.headline.title, style = MaterialTheme.typography.titleLarge)
                 Comparison(run)
             }
-            Text("${run.headlineValue} ${run.headlineUnit}", style = MaterialTheme.typography.headlineLarge.digits(), fontWeight = FontWeight.Bold, maxLines = 1)
+            Column(horizontalAlignment = Alignment.End) {
+                Text("${run.headlineValue} ${run.headlineUnit}", style = MaterialTheme.typography.headlineLarge.digits(), fontWeight = FontWeight.Bold, maxLines = 1)
+                run.headlineSide?.let { (value, unit) ->
+                    Text("$value $unit", color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium.digits())
+                }
+            }
         }
         run.info.weather?.let { Soft(weatherText(it)) }
         HorizontalDivider(Modifier.padding(top = 14.dp, bottom = 4.dp))
@@ -407,8 +406,11 @@ private fun Quality(run: SavedRun) {
     fun height(meters: Int) = "${if (meters < 0) "−" else ""}${abs(meters)} m"
     val rows = listOfNotNull(
         stringResource(R.string.verdict) to stringResource(if (run.valid) R.string.valid_run else R.string.invalid_run),
-        run.way(run.headline)?.let { "${stringResource(R.string.way)} ${run.headline.label}" to "${Garage.decimal(it, 1)} m" },
+        run.headlineSide?.takeIf { !run.headline.brakes }?.let { (value, unit) ->
+            (if (run.headline.isWay) stringResource(R.string.speed_after, run.headline.label) else "${stringResource(R.string.way)} ${run.headline.label}") to "$value $unit"
+        },
         (run.info.gps?.label ?: "GPS") to "±${road.accuracy?.let { if (run.info.gps != null) Garage.decimal(it, 1) else "${it.roundToInt()}" }} m",
+        if (run.info.gps == GpsKind.RACEBOX) stringResource(R.string.force_source) to (if (run.info.boxed) GpsKind.RACEBOX.label else stringResource(R.string.phone)) else null,
         stringResource(R.string.slope) to (slope ?: stringResource(R.string.slope_unknown)),
         Tools.level(run)?.let { "${stringResource(R.string.level_time)}\n${stringResource(R.string.level_note)}" to "${SavedRun.seconds(it.seconds)} s ±${SavedRun.seconds(it.sigma)}" },
         road.altitude?.let { stringResource(R.string.altitude) to height(it.roundToInt()) }

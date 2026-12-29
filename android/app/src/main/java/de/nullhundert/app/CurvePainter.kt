@@ -124,7 +124,7 @@ class CurvePainter(private val unit: Float, private val colors: Palette) {
                 textSize = s * 0.1f
                 typeface = Faces.normal
             }
-            canvas.drawText("${run.headline.label} ${Units.name}", s * 0.08f, s * 0.16f, label)
+            canvas.drawText(run.headline.title, s * 0.08f, s * 0.16f, label)
             val number = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = colors.ink
                 textSize = s * 0.32f
@@ -155,7 +155,7 @@ class CurvePainter(private val unit: Float, private val colors: Palette) {
             val width = number.measureText(split.label)
             if (width > s * 0.84f) number.textSize *= s * 0.84f / width
             canvas.drawText(split.label, s * 0.075f, s * 0.58f, number)
-            canvas.drawText(Units.name, s * 0.08f, s * 0.76f, paint(s * 0.11f, colors.soft))
+            if (!split.isWay) canvas.drawText(Units.name, s * 0.08f, s * 0.76f, paint(s * 0.11f, colors.soft))
             return bitmap
         }
 

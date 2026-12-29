@@ -10,6 +10,7 @@ import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Bundle
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import kotlin.math.roundToInt
 
@@ -22,20 +23,39 @@ class MotionSensors(
     private val needsSpeed: () -> Boolean = { false },
     private val onAir: ((Air) -> Unit)? = null,
     private val onObd: (Double, Map<ObdValue, Double>) -> Unit = { _, _ -> },
+    /** Ab jetzt misst ein anderer Sensor die Beschleunigung, true = RaceBox. Seine Achsen liegen anders, darum zählt nichts von vorher. */
+    private val onSensor: (Boolean) -> Unit = {},
 ) {
+
+    /** Die RaceBox misst die Beschleunigung. Sie ersetzt den Sensor im Handy, solange Werte kommen. */
+    private var boxed = false
+    private var boxAt = 0L // ms
 
     /** Externe Geräte. Ihr GPS ersetzt das vom Handy, solange es Werte liefert. */
     private val devices = object : Radio.Listener {
         override fun onFix(fix: Fix) = this@MotionSensors.onFix(fix)
+        override fun onForce(sample: Imu) {
+            boxAt = SystemClock.elapsedRealtime()
+            if (!boxed) {
+                boxed = true
+                onSensor(true)
+            }
+            onImu(sample)
+        }
+
         override fun onObd(t: Double, values: Map<ObdValue, Double>) = this@MotionSensors.onObd(t, values)
     }
-
 
     private val sensors = context.getSystemService(SensorManager::class.java)
     private val locations = context.getSystemService(LocationManager::class.java)
 
     private val sensorListener = object : SensorEventListener {
         override fun onSensorChanged(event: SensorEvent) {
+            if (boxed) {
+                if (SystemClock.elapsedRealtime() - boxAt < BOX_HOLDS) return
+                boxed = false
+                onSensor(false)
+            }
             val v = event.values
             onImu(Imu(event.timestamp / 1e9, v[0].toDouble(), v[1].toDouble(), v[2].toDouble()))
         }
@@ -88,6 +108,7 @@ class MotionSensors(
             locations.requestLocationUpdates(LocationManager.GPS_PROVIDER, 0L, 0f, locationListener, Looper.getMainLooper())
             // Luftdruck und Höhe sind eine Zugabe. Ohne Barometer misst die App normal weiter.
             airListener.first = null
+            boxed = false
             val barometer = if (onAir == null) null else sensors.getDefaultSensor(Sensor.TYPE_PRESSURE)
             if (barometer != null) sensors.registerListener(airListener, barometer, AIR_MICROS)
             Radio.listener = devices
@@ -107,6 +128,7 @@ class MotionSensors(
 
     private companion object {
         const val SAMPLE_MICROS = 10_000
+        const val BOX_HOLDS = 2000L // ms
         const val AIR_MICROS = 200_000
     }
 }

@@ -123,6 +123,7 @@ function readRun(o) {
   if (o.heights) run.heights = list(o.heights, MAX_CURVE).map(([t, h]) => [num(t), num(h, -10000, 10000)]);
   if (o.track) run.track = list(o.track, MAX_CURVE).map(([t, lat, lon]) => [num(t), num(lat, -90, 90), num(lon, -180, 180)]);
   if (o.gps in GPS_KINDS) run.gps = o.gps;
+  if (o.boxed === true) run.boxed = true;
   if (o.side !== undefined && o.side !== null) run.side = num(o.side, 0, 10);
   const obd = Object.entries(o.obd ?? {}).filter(([key]) => VALUES[key]);
   if (obd.length) run.obd = Object.fromEntries(obd.map(([key, rows]) => [key, list(rows, 20000).map(([t, v]) => [num(t), num(v, -1e5, 1e5)])]));

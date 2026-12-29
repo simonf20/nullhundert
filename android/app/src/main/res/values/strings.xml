@@ -15,6 +15,15 @@
     <string name="phase_settling_detail">The sensor is calibrating, don’t move the phone</string>
     <string name="phase_ready">Ready</string>
     <string name="phase_ready_detail">Don’t move the phone, drive off to start</string>
+    <string name="phase_off_box">Secure the RaceBox and don’t move it after starting</string>
+    <string name="phase_settling_box">The sensor is calibrating, don’t move the RaceBox</string>
+    <string name="phase_ready_box">Don’t move the RaceBox, drive off to start</string>
+    <string name="device_satellites_force">Connected, %1$d satellites, also measures acceleration</string>
+    <string name="force_source">Acceleration measured by</string>
+    <string name="phone">Phone</string>
+    <string name="meters">Meters</string>
+    <string name="miles">Miles</string>
+    <string name="feet">Feet</string>
     <string name="phase_running">Measuring</string>
     <string name="phase_running_detail">Ends when you lift off the throttle</string>
 
@@ -29,6 +38,18 @@
     <string name="ranges">Ranges</string>
     <string name="ranges_hint">All ranges are always measured. The one you tap is shown large while measuring.</string>
     <string name="range_add">Add your own range</string>
+    <string name="say_way">%1$s in %2$s seconds at %3$s</string>
+    <string name="say_quarter">Quarter mile</string>
+    <string name="say_eighth">Eighth mile</string>
+    <string name="say_meter">meters</string>
+    <string name="speed_after">Speed after %1$s</string>
+    <string name="by_way">By distance</string>
+    <string name="way_from_stand">Distance from standstill (%1$s)</string>
+    <string name="way_error">The distance must be between %1$s and %2$s.</string>
+    <string name="way_hint">You get the time to that point and the speed reached there.</string>
+    <string name="time">Time</string>
+    <string name="axis">Axis</string>
+    <string name="range_none">No run includes %1$s.</string>
     <string name="range_title">Custom range</string>
     <string name="range_from">Start (%1$s)</string>
     <string name="range_to">Target (%1$s)</string>
@@ -213,6 +234,11 @@
     <string name="ground_green">Green</string>
     <string name="ground_violet">Violet</string>
     <string name="ground_red">Red</string>
+    <string name="ground_gray">Gray</string>
+    <string name="top_menu">Selection at the top right</string>
+    <string name="menu_text">With text</string>
+    <string name="menu_symbol">Symbol only</string>
+    <string name="menu_hint">Goal, filter and run in the title bar: either with the chosen value or just as a symbol, such as the racing flag.</string>
     <string name="ground_sand">Sand</string>
     <string name="ground">Background</string>
     <string name="ground_plain">Default</string>
@@ -247,7 +273,6 @@
     <string name="moment">Point in time</string>
     <string name="steps">Times in steps of 10</string>
     <string name="step_ways">Distances in steps of 10</string>
-    <string name="with_speed">at %1$s %2$s</string>
     <string name="slope">Slope</string>
     <string name="altitude">Altitude</string>
     <string name="drive_title">Drive</string>
@@ -271,7 +296,6 @@
     <string name="change_goal">Goal %1$s, change</string>
     <string name="min_max">Min–max</string>
     <string name="change_range">Range %1$s, change</string>
-    <string name="range_none">No run contains %1$s %2$s.</string>
     <string name="range_tap">Tap a time or distance to see only that range in the chart, tap a maximum to jump to it.</string>
     <string name="at_time">at</string>
     <string name="signal_grow">Growing edge</string>
@@ -285,7 +309,7 @@
     <string name="reset_max">Reset values</string>
     <string name="none">None</string>
     <string name="devices">Devices</string>
-    <string name="search_info_gps">Suitable devices are, for example, dragy DRG70-C, dragy Pro and RaceBox Mini (S). They provide GPS data at up to 25 Hz. Acceleration is still measured by the phone.</string>
+    <string name="search_info_gps">Suitable devices are, for example, dragy DRG70-C, dragy Pro and RaceBox Mini (S). They provide GPS data at up to 25 Hz. RaceBox also measures acceleration, so it must be secured in the car. With dragy, the phone still measures it.</string>
     <string name="search_info_obd">You need an OBD2 adapter with ELM327 and Bluetooth LE 4.0 or later, for example the Veepeak OBDCheck BLE+.</string>
     <string name="search_hint_gps">No pairing in the Android settings needed. Close the RaceBox or dragy app first, the device connects to only one app at a time.</string>
     <string name="search_hint_obd">No pairing in the Android settings needed. Close other OBD apps such as Car Scanner first, the adapter connects to only one app at a time.</string>
@@ -463,7 +487,6 @@
     <string name="comparison_none">With a second run with OBD values, you see the difference here, such as before and after a modification.</string>
     <string name="change">Change</string>
     <string name="quarter">¼ mile</string>
-    <string name="eighth">⅛ mile</string>
     <string name="power_driven">Power from the drive</string>
     <string name="this_run">This</string>
     <string name="other_run">Other</string>
@@ -578,6 +601,15 @@
     <string name="code_volt">System voltage low</string>
     <string name="code_gearbox">Transmission control</string>
     <string name="code_lambda">Oxygen sensor before cat</string>
+    <string-array name="news_1_16">
+        <item>RaceBox now measures acceleration too. It must be secured then, the phone no longer</item>
+        <item>Your own distances also in miles or feet</item>
+        <item>Selection at the top right with text or as a symbol only, plus a gray background (Settings, “Design, language and unit”)</item>
+        <item>Distances as goals: ⅛ and ¼ mile are included, add your own under “Goal and ranges”</item>
+        <item>Both values while measuring: the distance next to a time, the time and speed reached next to a distance</item>
+        <item>Charts over time or distance</item>
+        <item>Run details: third table “By distance” with 60 ft, 330 ft, ⅛ mile, 1000 ft, ¼ mile and your own distances</item>
+    </string-array>
     <string-array name="news_1_15">
         <item>Tap a best value twice to open its run, the first tap shows its date</item>
         <item>Live: distance with elevation profile as a third page, more color for speedometer and g-circle</item>

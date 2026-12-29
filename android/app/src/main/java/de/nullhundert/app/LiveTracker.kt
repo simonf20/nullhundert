@@ -75,6 +75,14 @@ class LiveTracker {
         peakSide = 0.0
     }
 
+    /** Ab jetzt misst ein anderer Sensor. Die Fahrtrichtung wird neu gelernt, die Höchstwerte bleiben. */
+    fun moved() {
+        last = null
+        sum = Vec(0.0, 0.0, 0.0)
+        count = 0
+        forget()
+    }
+
     private fun forget() {
         w = 0.0
         wa = 0.0

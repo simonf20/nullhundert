@@ -75,10 +75,15 @@ class UbxReader(private val onMessage: (Int, Int, ByteBuffer) -> Unit) {
     }
 }
 
-/** clock ist die Uhr des Geräts in Sekunden. fix hat noch keine Zeit und ist null ohne brauchbares GPS. */
-class GpsMessage(val satellites: Int, val clock: Double, val fix: Fix?) {
+/**
+ * clock ist die Uhr des Geräts in Sekunden. fix hat noch keine Zeit und ist null ohne brauchbares GPS.
+ * force ist die Beschleunigung samt Schwerkraft in m/s², nur bei RaceBox: Mittel aus 1000 Werten pro Sekunde. dragy sendet keine.
+ */
+class GpsMessage(val satellites: Int, val clock: Double, val force: Vec?, val fix: Fix?) {
 
     companion object {
+        const val G = 9.80665
+
         /** null bei anderen Nachrichten. */
         fun read(type: Int, id: Int, d: ByteBuffer): GpsMessage? {
             // Tempo, Kurs, Tempofehler. Alles andere steht bei beiden an der gleichen Stelle.
@@ -89,12 +94,14 @@ class GpsMessage(val satellites: Int, val clock: Double, val fix: Fix?) {
             }
             val satellites = d.get(23).toInt() and 255
             val clock = (d.getInt(0).toLong() and 0xFFFFFFFFL) / 1000.0
-            if (d.get(20).toInt() != 3 || d.get(21).toInt() and 1 == 0) return GpsMessage(satellites, clock, null)
+            fun g(at: Int) = d.getShort(at) / 1000.0 * G
+            val force = if (type == 0xFF) Vec(g(68), g(70), g(72)) else null
+            if (d.get(20).toInt() != 3 || d.get(21).toInt() and 1 == 0) return GpsMessage(satellites, clock, force, null)
             val speed = max(0.0, d.getInt(at.first) / 1000.0)
             val lat = d.getInt(28) / 1e7
             val lon = d.getInt(24) / 1e7
             return GpsMessage(
-                satellites, clock,
+                satellites, clock, force,
                 Fix(
                     0.0, speed, d.getInt(at.third) / 1000.0, d.getInt(36) / 1000.0, d.getInt(44) / 1000.0,
                     if (speed > 1) (d.getInt(at.second) / 1e5 + 360) % 360 else null,
@@ -105,49 +112,87 @@ class GpsMessage(val satellites: Int, val clock: Double, val fix: Fix?) {
     }
 }
 
-/**
- * Rechnet die Uhr des Geräts auf die des Handys um. Der kleinste Abstand zwischen beiden passt am besten, alles darüber ist Wartezeit im Funk.
- * Nur ein Wert pro Sekunde treibt Start- und Stopperkennung an wie beim Handy-GPS, die übrigen (between) machen die Zeiten genauer.
- */
-class DeviceClock(private val source: GpsKind) {
+/** Rechnet die Uhr des Geräts auf die des Handys um. Der kleinste Abstand zwischen beiden passt am besten, alles darüber ist Wartezeit im Funk. */
+class DeviceClock {
 
     private var lag = Double.NaN
     private var last = Double.NaN
-    private var second = Double.NaN
 
     /** arrived in Sekunden auf der Uhr der Sensoren. null bei doppelten oder veralteten Werten. */
-    fun stamp(message: GpsMessage, arrived: Double): Fix? {
-        val fix = message.fix ?: return null
-        val clock = message.clock
-        // Neue GPS-Woche: Die Uhr beginnt wieder bei 0
-        if (clock < last - WEEK / 2) lag = Double.NaN else if (clock <= last) return null
+    fun stamp(clock: Double, arrived: Double): Double? {
+        // Springt sie zurück, hat das Gerät gerade erst die Uhrzeit bekommen, oder eine neue GPS-Woche beginnt
+        if (clock < last - 1) lag = Double.NaN else if (clock <= last) return null
         last = clock
         val now = arrived - clock
         // Ein Sprung heißt: Das Gerät hat seine Uhr gestellt
         if (lag.isNaN() || now < lag || now > lag + 5) lag = now
-        val whole = floor(clock + 1e-6)
-        val between = whole == second
-        second = whole
-        return Fix(
-            clock + lag, fix.speed, fix.sigma, fix.altitude, fix.altitudeSigma, fix.course, fix.place, fix.accuracy, fix.position, source, between
-        )
-    }
-
-    private companion object {
-        const val WEEK = 604_800.0 // s
+        return clock + lag
     }
 }
 
-/** Macht aus Bluetooth-Stücken Fixes auf der Uhr der Sensoren. onStatus bekommt jede Nachricht. */
-class GpsStream(kind: GpsKind, private val onFix: (Fix) -> Unit, private val onStatus: (GpsMessage) -> Unit = {}) {
+/**
+ * Füllt die 25 Werte pro Sekunde der RaceBox auf 100 auf, so viele liefert auch der Sensor im Handy.
+ * Sendet sie langsamer, etwa während sie selbst mit wenigen Werten aufzeichnet, bleibt der Sensor im Handy zuständig.
+ */
+class ForceStream(private val onImu: (Imu) -> Unit) {
 
-    private val clock = DeviceClock(kind)
+    private var before = Vec(0.0, 0.0, 0.0)
+    private var time = Double.NaN
+    private var quick = 0
+    private var slow = 0
+
+    val active get() = quick >= 10
+
+    fun add(now: Double, v: Vec) {
+        val old = before
+        val from = time
+        if (now <= from && now > from - 1) return
+        before = v
+        time = now
+        val gap = now - from
+        if (gap.isNaN() || gap <= 0) return
+        if (gap <= FAST) {
+            quick++
+            slow = 0
+        } else if (++slow >= 5) {
+            quick = 0
+        }
+        if (!active || gap > HOLE) return
+        val parts = max(1, Math.round(gap * 100).toInt())
+        for (i in 1..parts) {
+            val part = i.toDouble() / parts
+            val between = old + (v - old) * part
+            onImu(Imu(from + gap * part, between.x, between.y, between.z))
+        }
+    }
+
+    private companion object {
+        const val FAST = 0.06 // s, langsamere Werte taugen nicht für die Beschleunigung
+        const val HOLE = 2.0 // s, so lange Lücken im Funk werden überbrückt
+    }
+}
+
+/**
+ * Macht aus Bluetooth-Stücken Werte auf der Uhr der Sensoren. onImu bekommt die Beschleunigung der RaceBox.
+ * onStatus bekommt jede Nachricht und ob das Gerät auch die Beschleunigung misst.
+ * Nur ein Fix pro Sekunde treibt Start- und Stopperkennung an wie beim Handy-GPS, die übrigen (between) machen die Zeiten genauer.
+ */
+class GpsStream(kind: GpsKind, private val onFix: (Fix) -> Unit, onImu: (Imu) -> Unit = {}, private val onStatus: (GpsMessage, Boolean) -> Unit = { _, _ -> }) {
+
+    private val clock = DeviceClock()
+    private val forces = ForceStream(onImu)
+    private var second = Double.NaN
     private var arrived = 0.0
     private val reader = UbxReader { type, id, content ->
-        val message = GpsMessage.read(type, id, content)
-        if (message != null) {
-            onStatus(message)
-            clock.stamp(message, arrived)?.let(onFix)
+        val message = GpsMessage.read(type, id, content) ?: return@UbxReader
+        val time = clock.stamp(message.clock, arrived)
+        if (time != null && message.force != null) forces.add(time, message.force)
+        onStatus(message, forces.active)
+        val fix = message.fix
+        if (time != null && fix != null) {
+            val whole = floor(message.clock + 1e-6)
+            onFix(Fix(time, fix.speed, fix.sigma, fix.altitude, fix.altitudeSigma, fix.course, fix.place, fix.accuracy, fix.position, kind, whole == second))
+            second = whole
         }
     }
 
@@ -159,7 +204,7 @@ class GpsStream(kind: GpsKind, private val onFix: (Fix) -> Unit, private val onS
 
     companion object {
         /** Baut eine Nachricht, wie das Gerät sie sendet, für Demo und Tests. */
-        fun pack(kind: GpsKind, clock: Double, fix: Fix): ByteArray {
+        fun pack(kind: GpsKind, clock: Double, fix: Fix, force: Vec? = null): ByteArray {
             val racebox = kind == GpsKind.RACEBOX
             val size = if (racebox) 80 else 92
             val d = ByteBuffer.allocate(size).order(ByteOrder.LITTLE_ENDIAN)
@@ -174,6 +219,9 @@ class GpsStream(kind: GpsKind, private val onFix: (Fix) -> Unit, private val onS
             int(if (racebox) 48 else 60, fix.speed * 1000)
             int(if (racebox) 52 else 64, (fix.course ?: 0.0) * 1e5)
             int(if (racebox) 56 else 68, fix.sigma * 1000)
+            if (racebox && force != null) {
+                listOf(force.x, force.y, force.z).forEachIndexed { i, v -> d.putShort(68 + 2 * i, Math.round(v / GpsMessage.G * 1000).toInt().toShort()) }
+            }
             val body = byteArrayOf(if (racebox) -1 else 1, if (racebox) 1 else 7, size.toByte(), 0) + d.array()
             var first = 0
             var second = 0
@@ -220,5 +268,5 @@ class Found(val address: String, val name: String, val kind: GpsKind?, val obd: 
 
 enum class LinkState { OFF, DENIED, SEARCH, CAR, ON, STRANGE }
 
-/** Was ein Gerät gerade macht. fix = false heißt: Es sucht noch Satelliten. */
-data class LinkStatus(val state: LinkState, val satellites: Int = 0, val fix: Boolean = false)
+/** Was ein Gerät gerade macht. fix = false heißt: Es sucht noch Satelliten. force heißt: Es misst auch die Beschleunigung. */
+data class LinkStatus(val state: LinkState, val satellites: Int = 0, val fix: Boolean = false, val force: Boolean = false)

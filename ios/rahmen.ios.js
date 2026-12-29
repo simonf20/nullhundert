@@ -48,10 +48,10 @@ function Item({ id, colors, config, children, ...rest }) {
   );
 }
 
-/** Runder Knopf mit Auswahl, so groß wie Profilbild und Zahnrad. Was gewählt ist, steht auf der Seite. */
-function menuButton({ title, icon, hint, items }) {
+/** Knopf mit Auswahl. Er zeigt, was gewählt ist, oder mit symbols nur ein rundes Symbol. */
+function menuButton({ title, label, icon, hint, items }, symbols) {
   return {
-    type: 'menu', icon: symbol(icon), accessibilityLabel: hint, sharesBackground: false,
+    type: 'menu', accessibilityLabel: hint, ...(symbols ? { icon: symbol(icon), sharesBackground: false } : { title: `${label} ▾` }),
     menu: {
       title, singleSelection: true,
       items: items.map((x) => ({ type: 'action', title: x.title, state: x.selected ? 'on' : 'off', onPress: x.onPress })),
@@ -61,9 +61,10 @@ function menuButton({ title, icon, hint, items }) {
 
 /**
  * pages = [{ key, title, menu, profile, content }], sheets = [{ key, title, onClose, action, content, band }], action darf fehlen, mit band läuft die Messanzeige auch im Blatt.
+ * symbols = true zeigt die Auswahl oben nur als Symbol.
  * signal = { kind, ... } zeigt auf jeder Seite, dass gemessen wird, sonst null. onReady.current(key) wechselt die Seite vom Code aus, onSelect(key) meldet jeden Wechsel, onSettings das Zahnrad.
  */
-export function Rahmen({ pages, sheets, signal, colors, onReady, onSelect, onSettings }) {
+export function Rahmen({ symbols, pages, sheets, signal, colors, onReady, onSelect, onSettings }) {
   // Der letzte Knopf steht ganz rechts
   const gear = { type: 'button', icon: symbol('gearshape'), accessibilityLabel: t('Einstellungen'), sharesBackground: false, onPress: onSettings };
   // iOS führt die Auswahl. provenance ist der letzte Stand, den iOS gemeldet hat.
@@ -89,7 +90,7 @@ export function Rahmen({ pages, sheets, signal, colors, onReady, onSelect, onSet
                 <ScreenStack style={styles.fill}>
                   <Item
                     id={key} colors={colors}
-                    config={{ ...pageHeader(colors, title, profile), headerRightBarButtonItems: menu ? [menuButton(menu), gear] : [gear] }}>
+                    config={{ ...pageHeader(colors, title, profile), headerRightBarButtonItems: menu ? [menuButton(menu, symbols), gear] : [gear] }}>
                     {content}
                     <SignalLine signal={signal} />
                   </Item>

@@ -35,22 +35,57 @@ class Vec(val x: Double, val y: Double, val z: Double) {
 }
 
 /** Gemessener Abschnitt in km/h. from = 0 heißt: ab Stillstand. Ist to kleiner als from, geht es ums Bremsen. */
-data class Split(val from: Double, val to: Double) {
+data class Split(val from: Double, val to: Double, val meters: Double = 0.0) {
 
     constructor(from: Int, to: Int) : this(from.toDouble(), to.toDouble())
 
     /** Name in der gewählten Einheit. */
-    val label get() = "${Units.shown(from)}–${Units.shown(to)}"
+    val label: String
+        get() = when {
+            !isWay -> "${Units.shown(from)}–${Units.shown(to)}"
+            else -> wayName()
+        }
+
+    /** Strecken heißen so, wie sie eingegeben wurden: in Metern, Meilen oder Fuß. Woran man das erkennt: Nur dort ist die Zahl rund. */
+    private fun wayName(): String {
+        val german = Language.locale.language == "de"
+        NAMES.find { abs(it.first - meters) < 0.5 }?.let { return "${it.second} ${if (german) "Meile" else "mile"}" }
+        fun round(value: Double) = abs(value - value.roundToInt()) < 1e-4
+        return when {
+            round(meters) -> "${meters.roundToInt()} m"
+            round(meters / MILE * 100) -> "${Garage.decimal(meters / MILE, 2).removeSuffix("0")} ${if (german) "Meilen" else "miles"}"
+            round(meters / RunAnalyzer.ONE_FOOT) -> "${(meters / RunAnalyzer.ONE_FOOT).roundToInt()} ft"
+            else -> "${meters.roundToInt()} m"
+        }
+    }
+
+    /** Name mit Einheit */
+    val title get() = if (isWay) label else "$label ${Units.name}"
+
+    /** Strecke aus dem Stand statt einer Geschwindigkeit. Gemessen wird sie nicht eigens, Zeit und Tempo ergeben sich aus der Kurve des Laufs. */
+    val isWay get() = meters > 0
 
     val brakes get() = to < from
 
-    /** Schreibweise beim Speichern, zum Beispiel S80_120. */
-    val key get() = "S${plain(from)}_${plain(to)}"
+    /** Schreibweise beim Speichern, zum Beispiel S80_120 oder W402.336. */
+    val key get() = if (isWay) "W$meters" else "S${plain(from)}_${plain(to)}"
 
     companion object {
-        val DEFAULTS = listOf(Split(0, 50), Split(0, 100), Split(80, 120), Split(0, 200), Split(100, 200), Split(100, 0))
+        const val MILE = 1609.344 // m
+        private val NAMES = listOf(MILE / 8 to "⅛", MILE / 4 to "¼", MILE / 2 to "½", MILE to "1")
+        val WAYS = listOf(way(MILE / 8), way(MILE / 4))
+        val DEFAULTS = listOf(Split(0, 50), Split(0, 100), Split(80, 120), Split(0, 200), Split(100, 200)) + WAYS + Split(100, 0)
+
+        fun way(meters: Double) = Split(0.0, 0.0, meters)
+
+        /** Was die Messung selbst auswertet: nur Tempo. Daran erkennt sie einen Lauf, darum gehört immer eine Zeit ab 0 dazu. */
+        fun measured(splits: List<Split>): List<Split> {
+            val speeds = splits.filter { !it.isWay }
+            return if (speeds.any { it.from == 0.0 && !it.brakes }) speeds else speeds + DEFAULTS.take(2)
+        }
 
         fun parse(key: String): Split {
+            if (key.startsWith("W")) return way(key.drop(1).toDouble())
             val (from, to) = key.removePrefix("S").split("_")
             return Split(from.toDouble(), to.toDouble())
         }
@@ -60,8 +95,8 @@ data class Split(val from: Double, val to: Double) {
     }
 }
 
-/** meters ist nur bei Bremsungen gesetzt, sonst NaN. */
-class Timing(val seconds: Double, val sigma: Double, val meters: Double = Double.NaN)
+/** meters ist nur bei Bremsungen und Strecken gesetzt, kmh ist das Tempo am Ende einer Strecke. */
+class Timing(val seconds: Double, val sigma: Double, val meters: Double = Double.NaN, val kmh: Double = Double.NaN)
 
 class RunResult(
     val timings: Map<Split, Timing>,
