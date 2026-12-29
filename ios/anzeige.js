@@ -20,7 +20,9 @@ import { decimal, t, unitText } from './sprache';
 export const BAND = 14;
 
 // Blätter liegen eine Ebene höher und sind darum im dunklen Design heller, im hellen leicht grau mit weißen Kacheln.
-const SHEET = { ground: '#1C1C1E', card: '#2C2C2E', inner: '#3A3A3C', line: '#48484A', track: '#48484A' };
+const SHEET = { ground: '#252528', card: '#353538', inner: '#444448', line: '#525257', track: '#525257' };
+const SHEET_LIGHT = '#F4F4F8';
+const THIN = StyleSheet.hairlineWidth * 2; // alle Trennlinien
 /** Mischt zu einer Farbe wie #1E1F21 einen Anteil Weiß. */
 const lighter = (color, share) => `#${[1, 3, 5].map((i) => Math.round(parseInt(color.slice(i, i + 2), 16) * (1 - share) + 255 * share).toString(16).padStart(2, '0')).join('')}`;
 export const Layer = createContext(false);
@@ -45,7 +47,7 @@ const makeStyles = (C) => StyleSheet.create({
   card: { backgroundColor: C.card, borderRadius: 26, borderCurve: 'continuous', paddingHorizontal: 20, paddingVertical: 18 },
   list: { backgroundColor: C.card, borderRadius: 26, borderCurve: 'continuous', paddingHorizontal: 20, paddingVertical: 2, overflow: 'hidden' },
   row: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.line },
+  divider: { borderTopWidth: THIN, borderTopColor: C.line },
   strong: { color: C.ink, fontSize: 17, fontWeight: '600' },
   text: { color: C.ink, fontSize: 17 },
   soft: { color: C.soft, fontSize: 15 },
@@ -72,8 +74,8 @@ function themeFor(dark, second, ground, up) {
     // Auf farbigem Grund sind die Kacheln im hellen Design weiß
     const base = dark ? (second && !up ? DARK2 : DARK) : up || (own ? !second : second) ? LIGHT : WHITE;
     if (!up) themes.set(key, theme(own ? { ...base, ground: own, ...(dark ? tiles : null) } : base));
-    else if (!dark) themes.set(key, theme(own ? { ...base, ground: own } : base));
-    else themes.set(key, theme({ ...base, ...SHEET, ...(own ? { ground: lighter(own, 0.08), card: lighter(own, 0.15), inner: lighter(own, 0.22), line: lighter(own, 0.27), track: lighter(own, 0.27) } : null) }));
+    else if (!dark) themes.set(key, theme({ ...base, ground: own ? lighter(own, 0.25) : SHEET_LIGHT }));
+    else themes.set(key, theme({ ...base, ...SHEET, ...(own ? { ground: lighter(own, 0.11), card: lighter(own, 0.18), inner: lighter(own, 0.25), line: lighter(own, 0.31), track: lighter(own, 0.31) } : null) }));
   }
   return themes.get(key);
 }
@@ -157,17 +159,32 @@ export function PageTitle({ title, profile, onPress }) {
   );
 }
 
+/** Hintergrund in der Farbe der Seite, der bei solid (0 bis 1) anfängt auszulaufen. Darunter rollt der Inhalt weg. */
+export function Veil({ height, solid }) {
+  const { C } = useTheme();
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height }}>
+      <Svg width="100%" height={height}>
+        <Defs>
+          <LinearGradient id="veil" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset={solid} stopColor={C.ground} stopOpacity={1} />
+            <Stop offset={1} stopColor={C.ground} stopOpacity={0} />
+          </LinearGradient>
+        </Defs>
+        <Rect width="100%" height={height} fill="url(#veil)" />
+      </Svg>
+    </View>
+  );
+}
+
 /** Feine Trennlinie in einer Karte. */
 export function Rule({ style }) {
   const { C } = useTheme();
-  return <View style={[{ height: 1, backgroundColor: C.line }, style]} />;
+  return <View style={[{ height: THIN, backgroundColor: C.line }, style]} />;
 }
 
-/**
- * Kleine Kachel mit einem Wert, auf Wunsch mit dem Maximum oder einem Zusatz (sub, more) darunter.
- * tag = [Text, Farbe] steht rechts neben dem Namen, gauge = { at, best, color } ist ein Balken mit Marke, beide von 0 bis 1.
- * Mit onPress lässt sie sich auswählen. */
-export function Tile({ label, value, unit, max, sub, tag, gauge, more, selected, onPress, big, size = big ? 25 : 20, inner }) {
+/** Kleine Kachel mit einem Wert, auf Wunsch mit dem Maximum oder einem Zusatz (sub) darunter. Mit onPress lässt sie sich auswählen. */
+export function Tile({ label, value, unit, max, sub, selected, onPress, big, size = big ? 25 : 20, inner }) {
   const small = big ? 14 : 12;
   const { C, s } = useTheme();
   const below = sub ?? (max === undefined ? undefined : t('max. {x}', { x: max }));
@@ -179,20 +196,11 @@ export function Tile({ label, value, unit, max, sub, tag, gauge, more, selected,
         styles.tile, inner ? { backgroundColor: C.inner } : { backgroundColor: C.card, borderRadius: 20, padding: 14 },
         big && styles.tileBig, onPress && { borderWidth: 2, borderColor: selected ? C.blue : 'transparent', paddingHorizontal: 8, paddingVertical: 7 },
       ]}>
-      <View style={{ flexDirection: 'row', gap: 6 }}>
-        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[s.soft, { flex: 1, fontSize: inner ? small : 15 }, selected && { color: C.blue, fontWeight: '600' }]}>{label}</Text>
-        {tag && <Text numberOfLines={1} style={{ fontSize: small, fontWeight: '600', color: tag[1] }}>{tag[0]}</Text>}
-      </View>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[s.soft, { fontSize: inner ? small : 15 }, selected && { color: C.blue, fontWeight: '600' }]}>{label}</Text>
       <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: C.ink, fontSize: size, fontWeight: '600', ...tabular }}>
         {value}{unit ? <Text style={{ fontSize: big ? 14 : 13, fontWeight: '400', color: C.soft }}> {unit}</Text> : null}
       </Text>
-      {gauge && (
-        <View style={[styles.gauge, { backgroundColor: C.line }]}>
-          <View style={{ width: `${gauge.at * 100}%`, height: 5, borderRadius: 3, backgroundColor: gauge.color }} />
-          {gauge.best !== null && <View style={[styles.gaugeMark, { left: `${gauge.best * 100}%`, backgroundColor: C.ink }]} />}
-        </View>
-      )}
-      {[below, more].map((line, i) => line !== undefined && <Text key={i} numberOfLines={1} style={[tabular, { color: C.soft, fontSize: inner ? small : 15 }]}>{line}</Text>)}
+      {below !== undefined && <Text numberOfLines={1} style={[tabular, { color: C.soft, fontSize: inner ? small : 15 }]}>{below}</Text>}
     </Frame>
   );
 }
@@ -809,8 +817,6 @@ const styles = StyleSheet.create({
   parting: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 1.5, borderRadius: 1, opacity: 0.3 },
   stateUnit: { fontSize: 22, fontWeight: '600' },
   stateNumber: { fontSize: 88, fontWeight: '700', letterSpacing: -3.5, flexShrink: 1, ...tabular },
-  gauge: { height: 5, borderRadius: 3, marginTop: 5, marginBottom: 6 },
-  gaugeMark: { position: 'absolute', top: -3, width: 2, height: 11, marginLeft: -1, borderRadius: 1 },
   tile: { flex: 1, borderRadius: 16, borderCurve: 'continuous', paddingHorizontal: 10, paddingVertical: 9, gap: 1 },
   tileBig: { paddingHorizontal: 12, paddingVertical: 10, gap: 2 },
   swipeHead: { flexDirection: 'row', alignItems: 'center', paddingLeft: 20, paddingRight: 14 },

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaProvider, initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  Avatar, BAND, Chips, Curve, DESIGNS, DialCard, FORCES, GLASS, GlassButton, GroundPicker, Icon, LinkRow, LiveView, Rule, StateCard, SwipeCard, SwipeRow, SwitchRow, Tiles, ValuesCard, columnsFor, forceTiles, obdPeakTiles, obdTiles,
+  Avatar, BAND, Chips, Curve, DESIGNS, DialCard, FORCES, GLASS, GlassButton, GroundPicker, Icon, LinkRow, LiveView, Rule, StateCard, Veil, SwipeCard, SwipeRow, SwitchRow, Tiles, ValuesCard, columnsFor, forceTiles, obdPeakTiles, obdTiles,
   tabular, useLive, useTheme,
 } from './anzeige';
 import { activeCar, carName, carOf, current, runsOf, specText, toPs } from './garage';
@@ -71,7 +71,7 @@ function Weather({ run }) {
   if (!weather) return null;
   const { temperature, wind, station } = weather;
   const values = [`${decimal(temperature, 0)} °C`, wind !== null && text('Wind {x} {u}', { x: shown(wind) })].filter(Boolean).join(', ');
-  return <Text style={s.soft}>{station ? text('{x} (Station {y}, DWD)', { x: values, y: placeName(station) }) : `${values} (DWD)`}</Text>;
+  return <Text style={[s.soft, { marginTop: 10 }]}>{station ? text('{x} (Station {y}, DWD)', { x: values, y: placeName(station) }) : `${values} (DWD)`}</Text>;
 }
 
 /** Stationen heißen beim DWD teils „KOESCHING“. */
@@ -345,9 +345,14 @@ const BELOW = 16; // Abstand unter einem Umschalter, der die ganze Seite betriff
 
 /** Umschalter fest unter der Titelleiste, der Inhalt rollt darunter durch. Der eigene Provider kennt die Höhe der Titelleiste. */
 function Fixed({ children }) {
-  const { C } = useTheme();
   const { top } = useSafeAreaInsets();
-  return <View style={{ paddingTop: top + FIRST, height: top + FIRST + SWITCHER + BELOW / 2, paddingHorizontal: 16, backgroundColor: GLASS ? 'transparent' : C.ground }}>{children}</View>;
+  const height = top + FIRST + SWITCHER + BELOW;
+  return (
+    <View style={{ paddingTop: top + FIRST, height, paddingHorizontal: 16 }}>
+      <Veil height={height} solid={(top + FIRST + SWITCHER * 0.6) / height} />
+      {children}
+    </View>
+  );
 }
 
 /** Analyse mit zwei Ansichten: ein Lauf mit Fahrzeugdaten oder die Werkzeuge. */
@@ -594,8 +599,8 @@ export function RunDetails({ run, runs, cfg: settings, onDelete, onCar, onLoad, 
             <Comparison run={run} runs={runs} cfg={cfg} />
           </View>
           <View style={{ alignItems: 'flex-end' }}>
-            <Text style={[styles.runTime, { color: C.ink }]}>{headlineValue(run, cfg)}<Text style={{ fontSize: 17, color: C.soft }}> {headlineUnit(run, cfg)}</Text></Text>
-            {headlineSide(run, cfg) && <Text style={[s.soft, tabular, { fontSize: 17, fontWeight: '600' }]}>{headlineSide(run, cfg).join(' ')}</Text>}
+            <Text style={[styles.runTime, { color: C.ink }]}>{headlineValue(run, cfg)}<Text style={{ fontSize: 16, color: C.soft }}> {headlineUnit(run, cfg)}</Text></Text>
+            {headlineSide(run, cfg) && <Text style={[s.soft, tabular, { fontSize: 15, fontWeight: '600' }]}>{headlineSide(run, cfg).join(' ')}</Text>}
           </View>
         </View>
         <Weather run={run} />
@@ -790,6 +795,21 @@ export function LanguageSettings({ cfg, onChange }) {
   );
 }
 
+/** Blatt mit allem für die Anzeige im Auto. */
+export function CarSettings({ cfg, onChange }) {
+  const { s } = useTheme();
+  return (
+    <Page>
+      <View style={s.list}>
+        <SwitchRow first label={text('Geschwindigkeit und G-Kräfte in CarPlay')} value={cfg.carLive} onChange={(carLive) => onChange({ carLive })} />
+        <SwitchRow label={text('Widget 30 Minuten bereithalten')} value={cfg.standby} onChange={(standby) => onChange({ standby })} />
+      </View>
+      <Text style={[s.soft, styles.hint]}>{text('Mit dem Widget „Messung“ startest und beendest du in CarPlay die Messung und wechselst das Ziel. Die Live-Aktivität auf dem CarPlay-Startbildschirm zeigt dir dann, was zu tun ist, und danach deine Zeit.')}</Text>
+      <Text style={[s.soft, styles.hint]}>{text('Ohne das Bereithalten reagiert das Widget nur kurz nach dem Verlassen der App. Solange CarPlay verbunden ist, läuft dafür eine sparsame Ortung.')}</Text>
+    </Page>
+  );
+}
+
 /** Zeile, die ein Blatt öffnet, mit dem Stand darunter */
 export function OpenRow({ label, detail, onPress, first }) {
   const { C, s } = useTheme();
@@ -804,7 +824,7 @@ export function OpenRow({ label, detail, onPress, first }) {
   );
 }
 
-/** Einstellungen. onConfig öffnet ein Blatt: 'goal', 'start', 'look', 'language', 'values', 'tiles' oder 'news'. */
+/** Einstellungen. onConfig öffnet ein Blatt: 'goal', 'start', 'car', 'look', 'language', 'values', 'tiles' oder 'news'. */
 export function SettingsPage({ cfg, onChange, off, onDemo, onConfig, onGuide, garage, devices }) {
   const { s } = useTheme();
   const nameOf = (list, key) => text(list.find(([k]) => k === key)[1]);
@@ -815,9 +835,7 @@ export function SettingsPage({ cfg, onChange, off, onDemo, onConfig, onGuide, ga
       <Text accessibilityRole="header" style={[s.heading, { marginTop: 0 }]}>{text('Garage')}</Text>
       <Garage cfg={cfg} {...garage} />
 
-      <DeviceSettings cfg={cfg} onChange={onChange} {...devices} />
-
-      <Text accessibilityRole="header" style={s.heading}>{text('Messung')}</Text>
+      <Text accessibilityRole="header" style={[s.heading, styles.group]}>{text('Messung')}</Text>
       <View style={s.list}>
         <OpenRow first label={text('Ziel und Abschnitte')} detail={cfg.main.title} onPress={() => onConfig('goal')} />
         <OpenRow label={text('Start und Ende')} detail={start} onPress={() => onConfig('start')} />
@@ -825,22 +843,16 @@ export function SettingsPage({ cfg, onChange, off, onDemo, onConfig, onGuide, ga
       </View>
       <Text style={[s.soft, styles.hint]}>{text('Sprachausgabe nach jeder Fahrt, über das Handy oder das Auto.')}</Text>
 
-      <Text accessibilityRole="header" style={s.heading}>{text('Anzeige')}</Text>
+      <DeviceSettings cfg={cfg} onChange={onChange} onCar={() => onConfig('car')} {...devices} />
+
+      <Text accessibilityRole="header" style={[s.heading, styles.group]}>{text('Anzeige')}</Text>
       <View style={s.list}>
         {configRows(cfg).map(([key, name, detail], i) => <OpenRow key={key} first={!i} label={text(name)} detail={detail} onPress={() => onConfig(key)} />)}
         <OpenRow label={text('Optik')} detail={`${nameOf(DESIGNS, cfg.design)}, ${text(SIGNALS.find(([key]) => key === cfg.signal)[1])}`} onPress={() => onConfig('look')} />
         <OpenRow label={text('Sprache und Einheit')} detail={`${nameOf(LANGUAGES, cfg.language)}, ${unitName()}`} onPress={() => onConfig('language')} />
       </View>
 
-      <Text accessibilityRole="header" style={s.heading}>CarPlay</Text>
-      <View style={s.list}>
-        <SwitchRow first label={text('Geschwindigkeit und G-Kräfte in CarPlay')} value={cfg.carLive} onChange={(carLive) => onChange({ carLive })} />
-        <SwitchRow label={text('Widget 30 Minuten bereithalten')} value={cfg.standby} onChange={(standby) => onChange({ standby })} />
-      </View>
-      <Text style={[s.soft, styles.hint]}>{text('Mit dem Widget „Messung“ startest und beendest du in CarPlay die Messung und wechselst das Ziel. Die Live-Aktivität auf dem CarPlay-Startbildschirm zeigt dir dann, was zu tun ist, und danach deine Zeit.')}</Text>
-      <Text style={[s.soft, styles.hint]}>{text('Ohne das Bereithalten reagiert das Widget nur kurz nach dem Verlassen der App. Solange CarPlay verbunden ist, läuft dafür eine sparsame Ortung.')}</Text>
-
-      <Text accessibilityRole="header" style={s.heading}>{text('Hilfe')}</Text>
+      <Text accessibilityRole="header" style={[s.heading, styles.group]}>{text('Hilfe')}</Text>
       <View style={s.list}>
         {off && <LinkRow first label={text('Demo im Stand abspielen')} onPress={onDemo} />}
         <LinkRow first={!off} label={text('Kurzanleitung')} onPress={onGuide} />
@@ -859,10 +871,11 @@ const styles = StyleSheet.create({
   page: { paddingHorizontal: 16, paddingTop: 8, gap: 12 },
   bigRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   big: { fontSize: 88, fontWeight: '700', letterSpacing: -3.5, flexShrink: 1, ...tabular },
-  runTime: { fontSize: 34, marginTop: -3, fontWeight: '700', letterSpacing: -0.8, ...tabular },
-  power: { fontSize: 40, fontWeight: '700', letterSpacing: -1, ...tabular },
+  runTime: { fontSize: 30, marginTop: -2, fontWeight: '700', letterSpacing: -0.8, ...tabular },
+  power: { fontSize: 28, fontWeight: '700', letterSpacing: -0.6, ...tabular },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   hint: { paddingHorizontal: 4, fontSize: 13 },
+  group: { marginTop: 20 },
   step: { minHeight: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   map: { borderRadius: 26, borderCurve: 'continuous', overflow: 'hidden' },
   reset: { minHeight: 44, justifyContent: 'center', alignSelf: 'center' },

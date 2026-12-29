@@ -1,7 +1,6 @@
 package de.nullhundert.app
 
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -60,9 +59,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -73,12 +69,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -117,7 +110,6 @@ class UiState(
     val carLive: Boolean,
     val stopOnDisconnect: Boolean,
     val idleMinutes: Int,
-    val wallpaper: Boolean,
     /** Variante 2: Hintergrund und Kacheln getauscht */
     val swapped: Boolean,
     val ground: Ground,
@@ -252,12 +244,8 @@ fun Comparison(run: SavedRun) {
 /** Ein Wert in einer kleinen Kachel. sub steht klein darunter, etwa das Maximum. Mit onPick lässt sie sich auswählen. */
 class Fact(
     val label: String, val value: String, val sub: String? = null, val picked: Boolean = false,
-    val tag: Pair<String, Color>? = null, val change: Pair<String, Color?>? = null, val gauge: Gauge? = null, val more: String? = null,
     val onPick: (() -> Unit)? = null
 )
-
-/** Balken in einer Kachel mit einer Marke für den besten Wert, beide von 0 bis 1. */
-class Gauge(val at: Float, val best: Float?, val color: Color)
 
 /** Höchstens zwei Kacheln stehen nebeneinander. */
 fun columnsFor(count: Int) = if (count == 1) 1 else 2
@@ -298,20 +286,6 @@ fun obdFacts(view: ObdView, max: Map<ObdValue, Double> = view.max): List<Fact> =
     Fact(stringResource(key.title), "${key.text(view.now[key])} ${key.unit}", stringResource(R.string.max_value, key.text(most)))
 }
 
-@Composable
-private fun GaugeBar(gauge: Gauge) {
-    val track = MaterialTheme.colorScheme.outlineVariant
-    val mark = MaterialTheme.colorScheme.onSurface
-    Canvas(Modifier.fillMaxWidth().padding(top = 3.dp, bottom = 4.dp).height(11.dp)) {
-        val bar = 5.dp.toPx()
-        val top = (size.height - bar) / 2
-        val round = CornerRadius(bar / 2)
-        drawRoundRect(track, Offset(0f, top), Size(size.width, bar), round)
-        drawRoundRect(gauge.color, Offset(0f, top), Size(size.width * gauge.at, bar), round)
-        if (gauge.best != null) drawRect(mark, Offset(size.width * gauge.best - 1.dp.toPx(), 0f), Size(2.dp.toPx(), size.height))
-    }
-}
-
 /** Kacheln in gleich breiten Spalten. inner = true in einer Karte, sonst stehen sie für sich auf der Seite. */
 @Composable
 fun Tiles(facts: List<Fact>, columns: Int = 2, inner: Boolean = true, big: Boolean = false) {
@@ -330,31 +304,16 @@ fun Tiles(facts: List<Fact>, columns: Int = 2, inner: Boolean = true, big: Boole
                         Modifier.weight(1f).background(if (inner) colors.surfaceContainerHigh else colors.surfaceBright, shape).then(choice)
                             .padding(horizontal = if (big) 12.dp else if (inner) 10.dp else 14.dp, vertical = if (big) 9.dp else if (inner) 8.dp else 12.dp)
                     ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(
-                                fact.label, Modifier.weight(1f), if (fact.picked) colors.primary else colors.onSurfaceVariant, maxLines = 1,
-                                overflow = TextOverflow.Ellipsis, style = small
-                            )
-                            if (fact.tag != null) Text(fact.tag.first, color = fact.tag.second, fontWeight = FontWeight.SemiBold, maxLines = 1, style = small)
-                        }
+                        Text(
+                            fact.label, color = if (fact.picked) colors.primary else colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            style = small
+                        )
                         BasicText(
                             fact.value, maxLines = 1, softWrap = false,
                             style = MaterialTheme.typography.titleLarge.digits().copy(fontWeight = FontWeight.SemiBold, color = colors.onSurface),
                             autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = if (big) 24.sp else if (inner) 20.sp else 24.sp, stepSize = 1.sp)
                         )
-                        if (fact.gauge != null) GaugeBar(fact.gauge)
-                        if (fact.sub != null) Text(
-                            buildAnnotatedString {
-                                if (fact.change != null) {
-                                    val (text, color) = fact.change
-                                    if (color != null) withStyle(SpanStyle(color, fontWeight = FontWeight.SemiBold)) { append(text) } else append(text)
-                                    append(" ")
-                                }
-                                append(fact.sub)
-                            },
-                            color = colors.onSurfaceVariant, maxLines = 1, style = small.digits()
-                        )
-                        if (fact.more != null) Text(fact.more, color = colors.onSurfaceVariant, maxLines = 1, style = small.digits())
+                        if (fact.sub != null) Text(fact.sub, color = colors.onSurfaceVariant, maxLines = 1, style = small.digits())
                     }
                 }
                 repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
@@ -470,7 +429,6 @@ class SettingsActions(
     val carLive: (Boolean) -> Unit,
     val stopOnDisconnect: (Boolean) -> Unit,
     val idleMinutes: (Int) -> Unit,
-    val wallpaper: (Boolean) -> Unit,
     val swapped: (Boolean) -> Unit,
     val ground: (Ground) -> Unit,
     val symbols: (Boolean) -> Unit,
@@ -481,7 +439,7 @@ class SettingsActions(
     val rollout: (Boolean) -> Unit,
     val launch: (Launch) -> Unit,
     val design: (Design) -> Unit,
-    /** Öffnet "goal", "start", "look", "language", "values", "tiles", "guide" oder "news". */
+    /** Öffnet "goal", "start", "car", "look", "language", "values", "tiles", "guide" oder "news". */
     val configure: (String) -> Unit,
     val demo: () -> Unit,
     val version: String,
@@ -501,6 +459,7 @@ fun SettingsPage(state: UiState, padding: PaddingValues, actions: SettingsAction
     when (part) {
         "goal" -> GoalSettings(state, actions)
         "start" -> StartSettings(state, actions)
+        "car" -> CarSettings(state, actions)
         "look" -> LookSettings(state, actions)
         "language" -> LanguageSettings(state, actions)
         else -> AllSettings(state, actions)
@@ -513,8 +472,6 @@ private fun AllSettings(state: UiState, actions: SettingsActions) {
     Heading(stringResource(R.string.garage))
     GarageList(state.cars, actions.editCar, actions.addCar)
 
-    DeviceSettings(state, actions)
-
     Heading(stringResource(R.string.set_measure))
     Group {
         OpenItem(stringResource(R.string.set_goal), state.main.title, 0, 3) { actions.configure("goal") }
@@ -526,6 +483,8 @@ private fun AllSettings(state: UiState, actions: SettingsActions) {
         SwitchItem(stringResource(R.string.voice), stringResource(R.string.voice_detail), state.voice, 2, 3, actions.voice)
     }
 
+    DeviceSettings(state, actions)
+
     Heading(stringResource(R.string.set_display))
     Group {
         val rows = configRows(state)
@@ -535,21 +494,6 @@ private fun AllSettings(state: UiState, actions: SettingsActions) {
         ) { actions.configure("look") }
         OpenItem(stringResource(R.string.set_language), "${languageName(state.language)}, ${Units.name}", rows.size + 1, rows.size + 2) { actions.configure("language") }
     }
-
-    Heading(stringResource(R.string.in_car))
-    Group {
-        val count = if (state.carStart) 2 else 3
-        SwitchItem(stringResource(R.string.car_live), null, state.carLive, 0, count, actions.carLive)
-        SwitchItem(stringResource(R.string.stop_on_disconnect), null, state.stopOnDisconnect, 1, count, actions.stopOnDisconnect)
-        if (!state.carStart) {
-            SegmentedListItem(
-                onClick = actions.carStart, shapes = ListItemDefaults.segmentedShapes(2, count), colors = listColors(),
-                supportingContent = { Text(stringResource(R.string.car_start_off)) },
-                trailingContent = { Icon(painterResource(R.drawable.chevron_next), null) }
-            ) { Text(stringResource(R.string.car_start_button)) }
-        }
-    }
-    if (state.carStart) Soft(stringResource(R.string.car_start_on), Modifier.padding(horizontal = 4.dp))
 
     Heading(stringResource(R.string.set_help))
     if (state.phase == Phase.OFF) LinkItem(stringResource(R.string.demo_play), actions.demo)
@@ -625,11 +569,6 @@ private fun LookSettings(state: UiState, actions: SettingsActions) {
             )
         }
     }
-    if (canUseWallpaperColors) {
-        SwitchItem(
-            stringResource(R.string.wallpaper), stringResource(R.string.wallpaper_detail), state.wallpaper, 0, 1, actions.wallpaper
-        )
-    }
     Heading(stringResource(R.string.top_menu))
     Choice(listOf(false, true), state.symbols, actions.symbols) { stringResource(if (it) R.string.menu_symbol else R.string.menu_text) }
     Soft(stringResource(R.string.menu_hint), Modifier.padding(horizontal = 4.dp))
@@ -637,6 +576,24 @@ private fun LookSettings(state: UiState, actions: SettingsActions) {
     Choice(listOf(false, true), state.tight, actions.tight) { if (it) "0-100" else "0\u00A0-\u00A0100" }
     Heading(stringResource(R.string.signal_heading))
     SignalPicker(state, actions.signal)
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun CarSettings(state: UiState, actions: SettingsActions) {
+    Group {
+        val count = if (state.carStart) 2 else 3
+        SwitchItem(stringResource(R.string.car_live), null, state.carLive, 0, count, actions.carLive)
+        SwitchItem(stringResource(R.string.stop_on_disconnect), null, state.stopOnDisconnect, 1, count, actions.stopOnDisconnect)
+        if (!state.carStart) {
+            SegmentedListItem(
+                onClick = actions.carStart, shapes = ListItemDefaults.segmentedShapes(2, count), colors = listColors(),
+                supportingContent = { Text(stringResource(R.string.car_start_off)) },
+                trailingContent = { Icon(painterResource(R.drawable.chevron_next), null) }
+            ) { Text(stringResource(R.string.car_start_button)) }
+        }
+    }
+    if (state.carStart) Soft(stringResource(R.string.car_start_on), Modifier.padding(horizontal = 4.dp))
 }
 
 @Composable
