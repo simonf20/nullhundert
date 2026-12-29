@@ -54,16 +54,6 @@ export function channels({ curve, heights, obd }, zero = 0) {
 /** Ort zur Zeit t in Sekunden als [Breite, Länge]. track = [[t, Breite, Länge], …] */
 export const placeAt = (track, t) => [1, 2].map((i) => interpolate(track.map((p) => [p[0], p[i]]), t));
 
-/** Dichtehöhe in m: So hoch läge ein Ort mit gleich dichter Luft bei Normalwetter. null ohne Luftdruck oder Temperatur. */
-export function densityAltitude({ road, load, weather }) {
-  const temperature = load?.temperature ?? weather?.temperature ?? null;
-  const pressure = road?.pressure
-    ?? (weather?.pressure && road?.altitude !== null && road?.altitude !== undefined ? weather.pressure * Math.exp(-road.altitude / 8400) : null);
-  if (temperature === null || pressure === null) return null;
-  const density = (pressure * 100) / (287.05 * (273.15 + temperature));
-  return 44331 * (1 - (density / 1.225) ** 0.235);
-}
-
 /** Kartenausschnitt, in den die ganze Strecke mit etwas Rand passt. */
 export function cameraFor(track, width, height) {
   const lats = track.map((p) => p[1]);

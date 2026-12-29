@@ -20,7 +20,7 @@ export function stateText(slot, status) {
   }
 }
 
-const SLOTS = [['gps', 'Externes GPS', 'RaceBox oder dragy verbinden, für bis zu 25 Hz'], ['obd', 'OBD-Adapter', 'Adapter verbinden']];
+const SLOTS = [['gps', 'Externes GPS', 'RaceBox oder dragy für bis zu 25 Hz'], ['obd', 'OBD-Adapter', 'Adapter verbinden']];
 
 /** Je eine Zeile für externes GPS und OBD-Adapter: verbundenes Gerät oder Einladung zum Verbinden. */
 export function DeviceSettings({ cfg, status, onAdd, onRemove, onChange }) {

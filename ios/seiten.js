@@ -29,7 +29,7 @@ import { configRows } from './konfiguration';
 import { CURVE_STEP, makeSplit } from './messung';
 import { choose } from './rahmen';
 import { LANGUAGES, decimal, t as text } from './sprache';
-import { densityAltitude, placeAt } from './verlauf';
+import { placeAt } from './verlauf';
 
 const MIN_SPAN = 10; // in der gewählten Einheit
 const MAX_SPEED = 350; // km/h
@@ -108,7 +108,6 @@ function Quality({ run, cfg }) {
   const reason = problem(run);
   if (reason === undefined) return null;
   const { accuracy, grade, gradeSigma, altitude } = run.road;
-  const thin = densityAltitude(run);
   const level = levelTime(run, cfg);
   const row = (label, value, { color, note } = {}) => (
     <View style={[s.row, color ? null : s.divider, note && { minHeight: 60, paddingVertical: 8 }]}>
@@ -120,14 +119,16 @@ function Quality({ run, cfg }) {
     </View>
   );
   const height = (m) => `${m < -0.5 ? '−' : ''}${Math.abs(Math.round(m))} m`;
-  const thinText = thin !== null && height(Math.round(thin / 10) * 10);
+  const split = headline(run, cfg);
+  const way = wayOf(run, split, cfg);
   return (
     <View style={s.list}>
       {row(text('Wertung'), reason ? text('Ungültig') : text('Gültig'), { color: reason ? C.bad : C.good })}
+      {way !== null && row(`${text('Strecke')} ${split.label}`, `${decimal(way, 1)} m`)}
       {row(GPS_KINDS[run.gps]?.label ?? 'GPS', `±${run.gps ? decimal(accuracy, 1) : Math.round(accuracy)} m`)}
       {row(text('Steigung'), grade === null ? text('unbekannt') : `${grade < 0 ? '−' : '+'}${decimal(Math.abs(grade) * 100, 1)} % ±${decimal(gradeSigma * 100, 1)}`)}
       {level && row(text('Korrigierte Zeit'), `${sec(level.seconds)} s ±${sec(level.sigma)}`, { note: text('(auf 0 % Steigung umgerechnet)') })}
-      {altitude !== null && row(text('Höhe über dem Meer'), height(altitude), { note: thinText && text('(Luft so dicht wie auf {x})', { x: thinText }) })}
+      {altitude !== null && row(text('Höhe über dem Meer'), height(altitude))}
     </View>
   );
 }
@@ -168,7 +169,7 @@ function Big({ value, unit }) {
 }
 
 /** Seiten zum Wischen: Zeiten, Wege, höchste Werte der Fahrdynamik und Fahrzeugdaten. Leere Seiten fehlen. runs und drives sind schon ausgesucht, forces und obdValues die gewünschten Messwerte. */
-function ValueCard({ runs, drives, cfg, times, names, mark = '', forces = Object.keys(FORCES), obdValues }) {
+function ValueCard({ runs, drives, cfg, times, names, pick, mark = '', forces = Object.keys(FORCES), obdValues }) {
   const max = maximaOf(runs, drives);
   const ways = cfg.splits.map((x) => [x, Math.min(...runs.map((r) => wayOf(r, x, cfg)).filter((w) => w !== null))]).filter(([, w]) => Number.isFinite(w));
   const force = (key) => (
@@ -176,7 +177,7 @@ function ValueCard({ runs, drives, cfg, times, names, mark = '', forces = Object
       : { label: text('Max. {x}', { x: text(FORCES[key]) }), value: max[key] > 0 ? decimal(max[key], 2) : '–', unit: max[key] > 0 ? 'g' : '' });
   const pages = [
     [names[0], times],
-    [names[1], ways.map(([x, w]) => ({ label: x.label, value: decimal(w, 1), unit: 'm' }))],
+    [names[1], ways.map(([x, w]) => ({ label: x.label, value: decimal(w, 1), unit: 'm', ...pick?.(x) }))],
     ['Fahrdynamik', Object.keys(FORCES).filter((key) => forces.includes(key)).map(force)],
     ['Fahrzeugdaten', obdPeakTiles(Object.fromEntries(Object.entries(max.obd).filter(([key]) => !obdValues || obdValues.includes(key))))],
   ].filter(([, items]) => items.length);
@@ -202,10 +203,11 @@ function BestCard({ runs: allRuns, drives: allDrives, cfg }) {
 
 /** Werte eines Laufs. Die angetippte Zeit bestimmt das Diagramm darunter. */
 function RunValues({ run, cfg, shownKey, onPick }) {
+  const pick = (x) => ({ selected: x.key === shownKey, onPress: () => onPick(x) });
   const times = [...timings(run, cfg).map(([x, t]) => ({
-    label: x.label, value: sec(t.seconds), unit: 's', sub: t.sigma === undefined ? undefined : `±${sec(t.sigma * 2)} s`, selected: x.key === shownKey, onPress: () => onPick(x),
+    label: x.label, value: sec(t.seconds), unit: 's', sub: t.sigma === undefined ? undefined : `±${sec(t.sigma * 2)} s`, ...pick(x),
   })), ...quarterTile(quarterOf(run, cfg))];
-  return <ValueCard runs={[run]} drives={[]} cfg={cfg} times={times} names={['Zeiten', 'Wege']} obdValues={cfg.obdValues} />;
+  return <ValueCard runs={[run]} drives={[]} cfg={cfg} times={times} pick={pick} names={['Zeiten', 'Wege']} obdValues={cfg.obdValues} />;
 }
 
 /**
@@ -526,14 +528,14 @@ function Steps({ run }) {
 /** Blatt mit den Einzelheiten eines Laufs. */
 export function RunDetails({ run, runs, cfg: settings, onDelete, onCar, onLoad, onMap, onEngine }) {
   const { C, s } = useTheme();
-  const [picked, setPicked] = useState(null); // angetippter Abschnitt, er bestimmt die große Zahl und die Diagramme
+  const [picked, setPicked] = useState(null); // angetippter Abschnitt, er bestimmt die große Zahl und den Ausschnitt im Diagramm
   const cfg = picked ? { ...settings, main: picked } : inRuns(settings);
   const shownKey = headline(run, cfg).key;
   const car = carOf(run, cfg);
   return (
     <Page>
-      <RunValues run={run} cfg={cfg} shownKey={shownKey} onPick={setPicked} />
-      {timings(run, cfg).length > 1 && <Text style={[s.soft, styles.hint]}>{text('Zeit antippen, um den Abschnitt im Diagramm zu sehen.')}</Text>}
+      <RunValues run={run} cfg={cfg} shownKey={shownKey} onPick={(x) => setPicked((old) => (old?.key === x.key ? null : x))} />
+      {timings(run, cfg).length > 0 && <Text style={[s.soft, styles.hint]}>{text('Zeit oder Weg antippen zeigt nur diesen Abschnitt im Diagramm, nochmal antippen die ganze Fahrt.')}</Text>}
       {timings(run, cfg).some(([x]) => usesRollout(x, cfg)) && (
         <Text style={[s.soft, styles.hint]}>{text('Zeiten ab 0 mit 1-ft-Rollout')}</Text>
       )}
@@ -547,7 +549,7 @@ export function RunDetails({ run, runs, cfg: settings, onDelete, onCar, onLoad, 
         </View>
         <Weather run={run} />
         <View style={[s.divider, { marginTop: 16 }]} />
-        <RunCharts key={`${run.time} ${shownKey}`} run={run} runs={runs} cfg={cfg} />
+        <RunCharts key={`${run.time} ${shownKey} ${!!picked}`} run={run} runs={runs} cfg={cfg} only={!!picked} />
       </View>
       <Quality run={run} cfg={cfg} />
       {onEngine && <View style={s.list}><LinkRow first label={text('Analyse öffnen')} onPress={onEngine} /></View>}

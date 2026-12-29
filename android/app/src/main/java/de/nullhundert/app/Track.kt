@@ -2,12 +2,10 @@ package de.nullhundert.app
 
 import kotlin.math.abs
 import kotlin.math.cos
-import kotlin.math.exp
 import kotlin.math.hypot
 import kotlin.math.log2
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.pow
 import kotlin.math.roundToInt
 import org.json.JSONArray
 
@@ -91,16 +89,6 @@ object Track {
         // Fahrzeugdaten kommen mehrmals pro Sekunde und werden aufs Raster der Kurve gebracht
         val obd = run.info.obd.mapValues { (_, points) -> curve.indices.map { i -> valueAt(points, i * STEP, { it.t }, { it.value }) } }
         return Channels(STEP, curve.map { it.toDouble() }, g, height, way.map { it - way[from] }, obd)
-    }
-
-    /** So hoch läge ein Ort mit gleich dichter Luft bei Normalwetter, in m. null ohne Luftdruck oder Temperatur. */
-    fun densityAltitude(info: RunInfo): Double? {
-        val temperature = info.load?.temperature ?: info.weather?.temperature ?: return null
-        val altitude = info.road?.altitude
-        val pressure = info.road?.pressure
-            ?: info.weather?.pressure?.let { p -> altitude?.let { p * exp(-it / 8400) } } ?: return null
-        val density = pressure * 100 / (287.05 * (273.15 + temperature))
-        return 44331 * (1 - (density / 1.225).pow(0.235))
     }
 
     /** Mitte und Maßstab, mit denen die ganze Strecke mit etwas Rand auf die Karte passt. */

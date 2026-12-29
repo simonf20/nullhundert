@@ -40,7 +40,7 @@ function plan(kind, main, pull, grade) {
       accel(t, v) {
         way += v * STEP;
         if (t < STAND) return 0;
-        if (way < 415 && t < STAND + 55) return Math.min(1, (t - STAND) / 0.15) * pull(v, grade);
+        if (way < 445 && t < STAND + 55) return Math.min(1, (t - STAND) / 0.15) * pull(v, grade);
         return v > 0 ? -4 : null;
       },
     };
