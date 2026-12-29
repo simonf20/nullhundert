@@ -2,7 +2,7 @@
 // cfg = { splits, main, rollout }: gewünschte Abschnitte, der Abschnitt, um den es gerade geht, und ob der erste Fuß bei Zeiten ab 0 wegfällt.
 import { fromUnit, shown, unitName } from './einheit';
 import { carName, current, ownerOf } from './garage';
-import { CURVE_STEP, ONE_FOOT, makeDistance, makeSplit } from './messung';
+import { DASH, CURVE_STEP, ONE_FOOT, makeDistance, makeSplit } from './messung';
 import { QUARTER_MILE, distanceTime } from './motor';
 import { decimal, longDate, shortDate, t as text } from './sprache';
 
@@ -152,8 +152,8 @@ export const inRuns = (cfg) => ({ ...cfg, main: cfg.range ?? makeSplit(0, 100) }
 export function reach(run) {
   const { curve } = run;
   const top = Math.max(...curve);
-  if (brakes(run)) return `${shown(top)}–${shown(Math.min(...curve))}`;
-  return `${shown(Math.min(...curve.slice(0, curve.indexOf(top) + 1)))}–${shown(top)}`;
+  if (brakes(run)) return `${shown(top)}${DASH}${shown(Math.min(...curve))}`;
+  return `${shown(Math.min(...curve.slice(0, curve.indexOf(top) + 1)))}${DASH}${shown(top)}`;
 }
 
 /** Ob der Lauf in irgendeinem Abschnitt der beste ist. */

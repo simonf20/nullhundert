@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react';
 import { ActionSheetIOS, StyleSheet, View } from 'react-native';
 import { ScreenStack, ScreenStackHeaderLeftView, ScreenStackItem, Tabs } from 'react-native-screens';
-import { GLASS, PageTitle } from './anzeige';
+import { GLASS, Layer, PageTitle, useTheme } from './anzeige';
 import { SignalFrame, SignalLine } from './signal';
 import { t } from './sprache';
 
@@ -45,6 +45,26 @@ function Item({ id, colors, config, children, ...rest }) {
       headerConfig={config} {...SOFT} {...rest}>
       {children}
     </ScreenStackItem>
+  );
+}
+
+/** Blatt eine Ebene über den Seiten. Seine Farben sind etwas heller, dahinter bleibt der Hintergrund der Seite zu sehen. */
+function Sheet({ id, title, onClose, action, content, band, signal }) {
+  const { C } = useTheme();
+  return (
+    <Item
+      id={id} colors={C} stackPresentation="pageSheet" onDismissed={onClose}
+      config={{
+        ...sheetHeader(C, title),
+        headerLeftBarButtonItems: [{ type: 'button', icon: symbol('xmark'), accessibilityLabel: t('Schließen'), onPress: onClose }],
+        headerRightBarButtonItems: action && [{
+          type: 'button', icon: symbol(action.symbol), accessibilityLabel: action.label, onPress: action.onPress,
+          ...(action.prominent ? { variant: 'prominent', tintColor: C.button } : null),
+        }],
+      }}>
+      {content}
+      {band && <SignalLine signal={signal} />}
+    </Item>
   );
 }
 
@@ -99,21 +119,7 @@ export function Rahmen({ symbols, pages, sheets, signal, colors, onReady, onSele
             ))}
           </Tabs.Host>
         </Item>
-        {sheets.map(({ key, title, onClose, action, content, band }) => (
-          <Item
-            key={key} id={key} colors={colors} stackPresentation="pageSheet" onDismissed={onClose}
-            config={{
-              ...sheetHeader(colors, title),
-              headerLeftBarButtonItems: [{ type: 'button', icon: symbol('xmark'), accessibilityLabel: t('Schließen'), onPress: onClose }],
-              headerRightBarButtonItems: action && [{
-                type: 'button', icon: symbol(action.symbol), accessibilityLabel: action.label, onPress: action.onPress,
-                ...(action.prominent ? { variant: 'prominent', tintColor: colors.button } : null),
-              }],
-            }}>
-            {content}
-            {band && <SignalLine signal={signal} />}
-          </Item>
-        ))}
+        {sheets.map((sheet) => <Layer.Provider key={sheet.key} value><Sheet {...sheet} id={sheet.key} signal={signal} /></Layer.Provider>)}
       </ScreenStack>
       <SignalFrame signal={signal} />
     </View>

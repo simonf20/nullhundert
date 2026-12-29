@@ -143,8 +143,8 @@
     <string name="stock">Serie</string>
     <string name="torque">Drehmoment</string>
     <string name="weight">Gewicht</string>
-    <string name="maker_zero">0–100 laut Hersteller</string>
-    <string name="maker_zero_value">0–100 laut Hersteller: %1$s s</string>
+    <string name="maker_zero">0 - 100 laut Hersteller</string>
+    <string name="maker_zero_value">0 - 100 laut Hersteller: %1$s s</string>
     <string name="hybrid_hint">Hybrid: Im Register stehen %1$s kW Verbrenner und %2$s kW E-Motor. Trage als Leistung die Systemleistung ein.</string>
     <string name="differs">Weicht von der Serie ab</string>
     <string name="car_nameless">Gib mindestens Marke oder Modell ein.</string>
@@ -292,7 +292,7 @@
     <string name="import_known">Diese Aufzeichnung ist schon in deiner Liste.</string>
     <string name="goal">Ziel beim Messen</string>
     <string name="change_goal">Ziel %1$s, ändern</string>
-    <string name="min_max">Min–Max</string>
+    <string name="min_max">Min - Max</string>
     <string name="change_range">Bereich %1$s, ändern</string>
     <string name="range_tap">Zeit oder Weg antippen zeigt nur diesen Abschnitt im Diagramm, ein Höchstwert springt an seine Stelle.</string>
     <string name="at_time">bei</string>
@@ -537,7 +537,7 @@
     <string name="from_run_empty">Nach der ersten Fahrt kannst du sie hier auswählen.</string>
     <string name="weight_driver">Gewicht mit Fahrer</string>
     <string name="from_time_wrong">Diese Zeit passt zu keinem Auto mit diesem Gewicht.</string>
-    <string name="from_time_grip">Aus dem Stand entscheidet auch der Grip. Mit 100–200 wird es deutlich genauer.</string>
+    <string name="from_time_grip">Aus dem Stand entscheidet auch der Grip. Mit 100 - 200 wird es deutlich genauer.</string>
     <string name="from_time_hint">Das Gewicht steht im Fahrzeugschein im Feld G, der Fahrer ist dort schon dabei. Gerechnet wird mit einer ebenen Strecke.</string>
     <string name="codes_intro">Mit einem OBD-Adapter liest die App hier die Fehler, die dein Auto gespeichert hat, und kann sie löschen.</string>
     <string name="codes_example">Mit einem Beispiel ansehen</string>
@@ -617,7 +617,7 @@
         <item>⅛ und ¼ Meile stehen immer in der Tabelle in 10er-Schritten, dazu eine Demo „Viertelmeile“</item>
         <item>Einstellungen neu geordnet: Messung, Anzeige, Android Auto und Hilfe, dazu passende Geräte beim Verbinden</item>
         <item>Neues Logo</item>
-        <item>Im Auto bleibt das Ergebnis länger stehen, danach steht die letzte Zeit klein dabei. Bei Zielen wie 80–120 steht da, worauf die App wartet</item>
+        <item>Im Auto bleibt das Ergebnis länger stehen, danach steht die letzte Zeit klein dabei. Bei Zielen wie 80 - 120 steht da, worauf die App wartet</item>
         <item>Android Smartwatch: Geschwindigkeit, G-Kräfte und Hinweise schon vor der Fahrt</item>
         <item>Variante 2 des Designs zum Ausprobieren: Hintergrund und Kacheln tauschen die Farbe</item>
         <item>Klarere Namen: Fahrt, Geschwindigkeit und Querbeschleunigung. Eine ganze mitgeschriebene Strecke heißt Aufzeichnung</item>

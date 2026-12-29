@@ -860,11 +860,11 @@ function Main() {
   const { range } = settings;
   const rangeMenu = {
     title: t('Fahrten anzeigen'),
-    label: range?.label ?? t('Min–Max'),
+    label: range?.label ?? t('Min - Max'),
     icon: range ? 'line.3.horizontal.decrease.circle.fill' : 'line.3.horizontal.decrease',
-    hint: t('Bereich {x}, ändern', { x: range?.label ?? t('Min–Max') }),
+    hint: t('Bereich {x}, ändern', { x: range?.label ?? t('Min - Max') }),
     items: [null, ...splits].map((x) => ({
-      title: x ? x.title : t('Min–Max'), selected: x?.key === range?.key, onPress: () => change({ range: x }),
+      title: x ? x.title : t('Min - Max'), selected: x?.key === range?.key, onPress: () => change({ range: x }),
     })),
   };
   // Motoranalyse: der gewählte Lauf, sonst der neueste, und der Lauf zum Vergleichen

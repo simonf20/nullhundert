@@ -145,8 +145,8 @@
     <string name="stock">Stock</string>
     <string name="torque">Torque</string>
     <string name="weight">Weight</string>
-    <string name="maker_zero">0–100 per maker</string>
-    <string name="maker_zero_value">0–100 per maker: %1$s s</string>
+    <string name="maker_zero">0 - 100 per maker</string>
+    <string name="maker_zero_value">0 - 100 per maker: %1$s s</string>
     <string name="hybrid_hint">Hybrid: the register lists %1$s kW engine and %2$s kW motor. Enter the combined system power.</string>
     <string name="differs">Differs from stock</string>
     <string name="car_nameless">Enter at least a make or a model.</string>
@@ -294,7 +294,7 @@
     <string name="import_known">This recording is already in your list.</string>
     <string name="goal">Goal when measuring</string>
     <string name="change_goal">Goal %1$s, change</string>
-    <string name="min_max">Min–max</string>
+    <string name="min_max">Min - max</string>
     <string name="change_range">Range %1$s, change</string>
     <string name="range_tap">Tap a time or distance to see only that range in the chart, tap a maximum to jump to it.</string>
     <string name="at_time">at</string>
@@ -539,7 +539,7 @@
     <string name="from_run_empty">After your first run, you can choose it here.</string>
     <string name="weight_driver">Weight with driver</string>
     <string name="from_time_wrong">No car with this weight fits this time.</string>
-    <string name="from_time_grip">From a standstill, grip matters too. 100–200 gives a much better result.</string>
+    <string name="from_time_grip">From a standstill, grip matters too. 100 - 200 gives a much better result.</string>
     <string name="from_time_hint">In EU registration papers, the weight is in field G and already includes the driver. The calculation assumes a level road.</string>
     <string name="codes_intro">With an OBD adapter, the app reads the faults your car has stored and can clear them.</string>
     <string name="codes_example">See an example</string>
@@ -619,7 +619,7 @@
         <item>⅛ and ¼ mile always appear in the table in steps of 10, plus a “Quarter mile” demo</item>
         <item>Settings reorganized: measuring, display, Android Auto and help, plus suitable devices when connecting</item>
         <item>New logo</item>
-        <item>In the car, the result stays longer and then remains as a small line. For goals like 80–120, you see what the app is waiting for</item>
+        <item>In the car, the result stays longer and then remains as a small line. For goals like 80 - 120, you see what the app is waiting for</item>
         <item>Android smartwatch: speed, g-forces and hints even before the run</item>
         <item>Design variant 2 to try out: background and tiles swap colors</item>
         <item>Clearer names in German</item>
