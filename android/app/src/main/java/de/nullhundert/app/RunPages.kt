@@ -307,17 +307,18 @@ private fun Steps(run: SavedRun) {
     val list = run.steps()
     if (list.size < 3) return
     val far = listOf(R.string.eighth to Motor.QUARTER_MILE / 2, R.string.quarter to Motor.QUARTER_MILE)
-        .mapNotNull { (name, meters) -> run.after(meters)?.let { Triple(stringResource(name), meters, it) } }
-    val times = list.map { "${it.first} ${Units.name}" to it.second } + listOfNotNull(run.withRollout()?.let { "${Split(0, 100).label} (1 ft)" to it }) +
-        far.map { (name, _, it) -> name to it.seconds }
+        .takeIf { run.result.curve.first() < 5 }.orEmpty().map { (name, meters) -> Triple(stringResource(name), meters, run.after(meters)) }
+    val times: List<Pair<String, Double?>> = list.map { "${it.first} ${Units.name}" to it.second } + listOfNotNull(run.withRollout()?.let { "${Split(0, 100).label} (1 ft)" to it }) +
+        far.map { (name, _, it) -> name to it?.seconds }
     SwipeCard(
         listOf(
-            stringResource(R.string.steps) to { StepTable(times.map { (label, seconds) -> label to "${SavedRun.seconds(seconds)} s" }) },
+            stringResource(R.string.steps) to { StepTable(times.map { (label, seconds) -> label to (seconds?.let { "${SavedRun.seconds(it)} s" } ?: "–") }) },
             stringResource(R.string.step_ways) to {
                 Column {
                     StepTable(list.map { (label, _, meters) -> "$label ${Units.name}" to "${Garage.decimal(meters, 1)} m" })
                     for ((name, meters, end) in far) {
-                        StepRow("$name (${meters.roundToInt()} m)", stringResource(R.string.with_speed, "${Units.shown(end.kmh)}", Units.name), Modifier.padding(horizontal = 6.dp))
+                        val speed = end?.let { stringResource(R.string.with_speed, "${Units.shown(it.kmh)}", Units.name) } ?: "–"
+                        StepRow("$name (${meters.roundToInt()} m)", speed, Modifier.padding(horizontal = 6.dp))
                     }
                 }
             }

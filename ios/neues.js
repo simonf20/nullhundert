@@ -8,6 +8,8 @@ export const VERSION = app.expo.version;
 
 const NEWS = [
   ['1.15', [
+    'Hintergrundfarbe wählbar, unter „Design, Sprache und Einheit“',
+    '⅛ und ¼ Meile stehen immer in der Tabelle in 10er-Schritten, dazu eine Demo „Viertelmeile“',
     'Einstellungen neu geordnet: Messung, Anzeige, CarPlay und Hilfe, dazu passende Geräte beim Verbinden',
     'Neues Logo',
     'Zweites Widget „Letzte Fahrt“: alle Zeiten mit Datum und Uhrzeit',

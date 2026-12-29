@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  Avatar, BAND, Chips, Curve, DESIGNS, DialCard, FORCES, GLASS, GlassButton, Icon, LinkRow, LiveView, StateCard, SwipeCard, SwipeRow, SwitchRow, Tiles, ValuesCard, columnsFor, forceTiles, obdPeakTiles, obdTiles,
+  Avatar, BAND, Chips, Curve, DESIGNS, DialCard, FORCES, GLASS, GlassButton, GroundPicker, Icon, LinkRow, LiveView, StateCard, SwipeCard, SwipeRow, SwitchRow, Tiles, ValuesCard, columnsFor, forceTiles, obdPeakTiles, obdTiles,
   tabular, useLive, useTheme,
 } from './anzeige';
 import { activeCar, carName, carOf, current, runsOf, specText, toPs } from './garage';
@@ -185,7 +185,7 @@ function ValueCard({ runs, drives, cfg, times, names, mark = '', forces = Object
 }
 
 /** Viertelmeile mit dem Tempo am Ende. */
-const quarterTile = (quarter) => (quarter ? [{ label: text('¼ Meile'), value: sec(quarter.seconds), unit: 's', sub: `${shown(quarter.kmh)} ${unitName()}` }] : []);
+const quarterTile = (quarter, always) => (quarter ? [{ label: text('¼ Meile'), value: sec(quarter.seconds), unit: 's', sub: `${shown(quarter.kmh)} ${unitName()}` }] : always ? [{ label: text('¼ Meile'), value: '–' }] : []);
 
 /** Bestwerte aus mehreren Läufen und Fahrten. */
 function BestCard({ runs: allRuns, drives: allDrives, cfg }) {
@@ -196,7 +196,7 @@ function BestCard({ runs: allRuns, drives: allDrives, cfg }) {
   const fits = (x) => !x.demo === !demo;
   const runs = allRuns.filter((r) => fits(r) && !problem(r));
   const quarter = runs.map((r) => quarterOf(r, cfg)).filter(Boolean).sort((a, b) => a.seconds - b.seconds)[0];
-  const times = [...bestValues(runs, cfg).filter(([x]) => !x.brakes).map(([x, t]) => ({ label: x.label, value: sec(t.seconds), unit: 's' })), ...quarterTile(quarter)];
+  const times = [...bestValues(runs, cfg).filter(([x]) => !x.brakes).map(([x, t]) => ({ label: x.label, value: sec(t.seconds), unit: 's' })), ...quarterTile(quarter, true)];
   return <ValueCard runs={runs} drives={allDrives.filter(fits)} cfg={cfg} times={times} names={['Bestzeiten', 'Kürzeste Wege']} forces={cfg.forces} obdValues={cfg.obdValues} mark={demo ? ` (${text('Demo')})` : ''} />;
 }
 
@@ -510,12 +510,12 @@ function Steps({ run }) {
   return (
     <SwipeCard
       pages={[
-        [text('Zeiten in 10er-Schritten'), table(times.map(([label, seconds]) => [label, `${sec(seconds)} s`]))],
+        [text('Zeiten in 10er-Schritten'), table(times.map(([label, seconds]) => [label, seconds ? `${sec(seconds)} s` : '–']))],
         [text('Wege in 10er-Schritten'), (
           <View>
             {table(list.map(([label, , meters]) => [`${label} ${unitName()}`, `${decimal(meters, 1)} m`]))}
             <View style={{ paddingHorizontal: 6 }}>
-              {far.map((x) => row([`${text(x.name)} (${Math.round(x.meters)} m)`, text('mit {x} {u}', { x: shown(x.kmh) })], 1))}
+              {far.map((x) => row([`${text(x.name)} (${Math.round(x.meters)} m)`, x.seconds ? text('mit {x} {u}', { x: shown(x.kmh) }) : '–'], 1))}
             </View>
           </View>
         )],
@@ -686,6 +686,9 @@ export function LookSettings({ cfg, onChange }) {
       <Chips value={cfg.design} onChange={(design) => onChange({ design })} choices={DESIGNS.map(([key, name]) => [key, text(name)])} />
       <Chips value={cfg.swapped} onChange={(swapped) => onChange({ swapped })} choices={[[false, text('Variante 1')], [true, text('Variante 2')]]} />
       <Text style={[s.soft, styles.hint]}>{text('Zum Ausprobieren: Variante 2 tauscht die Farben von Hintergrund und Kacheln, in Hell und Dunkel.')}</Text>
+
+      <Text accessibilityRole="header" style={s.heading}>{text('Hintergrund')}</Text>
+      <GroundPicker value={cfg.ground} onChange={(ground) => onChange({ ground })} />
 
       <Text accessibilityRole="header" style={s.heading}>{text('Sprache')}</Text>
       <Chips

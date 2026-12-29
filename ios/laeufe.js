@@ -98,10 +98,10 @@ export function lastTimes(runs, cfg) {
   return { title: text(run.demo ? 'Demo' : 'Letzte Fahrt'), date: date(run), rows };
 }
 
-/** Achtel- und Viertelmeile aus dem Stand als { name, meters, seconds, kmh }, soweit der Lauf reicht. Ohne 1-ft-Rollout. */
+/** Achtel- und Viertelmeile aus dem Stand als { name, meters, seconds, kmh }, seconds fehlt, wenn der Lauf kürzer ist. Ohne 1-ft-Rollout. */
 export function miles(run) {
-  if (brakes(run)) return [];
-  return [['⅛ Meile', QUARTER_MILE / 2], ['¼ Meile', QUARTER_MILE]].map(([name, meters]) => ({ name, meters, ...distanceTime(run, meters) })).filter((x) => x.seconds);
+  if (brakes(run) || run.curve[0] > 5) return [];
+  return [['⅛ Meile', QUARTER_MILE / 2], ['¼ Meile', QUARTER_MILE]].map(([name, meters]) => ({ name, meters, ...distanceTime(run, meters) }));
 }
 
 /** 0–100 mit Rollout, wenn der Lauf es enthält. */

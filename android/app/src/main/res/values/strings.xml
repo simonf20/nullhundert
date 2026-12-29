@@ -209,6 +209,14 @@
     <string name="demo_launch">From a standstill</string>
     <string name="demo_back">From a standstill, opposite direction</string>
     <string name="demo_rolling">Rolling start</string>
+    <string name="ground_blue">Blue</string>
+    <string name="ground_green">Green</string>
+    <string name="ground_violet">Violet</string>
+    <string name="ground_red">Red</string>
+    <string name="ground_sand">Sand</string>
+    <string name="ground">Background</string>
+    <string name="ground_plain">Default</string>
+    <string name="demo_quarter">Quarter mile</string>
     <string name="demo_brake">Full braking</string>
     <string name="demo_curves">Winding road</string>
     <string name="gps_gap">GPS dropout</string>
@@ -568,6 +576,8 @@
     <string name="code_gearbox">Transmission control</string>
     <string name="code_lambda">Oxygen sensor before cat</string>
     <string-array name="news_1_15">
+        <item>Choose a background color under “Appearance, language and unit”</item>
+        <item>⅛ and ¼ mile always appear in the table in steps of 10, plus a “Quarter mile” demo</item>
         <item>Settings reorganized: measuring, display, Android Auto and help, plus suitable devices when connecting</item>
         <item>New logo</item>
         <item>In the car, the result stays longer and then remains as a small line. For goals like 80–120, you see what the app is waiting for</item>

@@ -207,6 +207,14 @@
     <string name="demo_launch">Aus dem Stand</string>
     <string name="demo_back">Aus dem Stand, Gegenrichtung</string>
     <string name="demo_rolling">Aus der Fahrt</string>
+    <string name="ground_blue">Blau</string>
+    <string name="ground_green">Grün</string>
+    <string name="ground_violet">Violett</string>
+    <string name="ground_red">Rot</string>
+    <string name="ground_sand">Sand</string>
+    <string name="ground">Hintergrund</string>
+    <string name="ground_plain">Standard</string>
+    <string name="demo_quarter">Viertelmeile</string>
     <string name="demo_brake">Vollbremsung</string>
     <string name="demo_curves">Kurvige Strecke</string>
     <string name="gps_gap">GPS-Aussetzer</string>
@@ -566,6 +574,8 @@
     <string name="code_gearbox">Getriebesteuerung</string>
     <string name="code_lambda">Lambdasonde vor Kat</string>
     <string-array name="news_1_15">
+        <item>Hintergrundfarbe wählbar, unter „Design, Sprache und Einheit“</item>
+        <item>⅛ und ¼ Meile stehen immer in der Tabelle in 10er-Schritten, dazu eine Demo „Viertelmeile“</item>
         <item>Einstellungen neu geordnet: Messung, Anzeige, Android Auto und Hilfe, dazu passende Geräte beim Verbinden</item>
         <item>Neues Logo</item>
         <item>Im Auto bleibt das Ergebnis länger stehen, danach steht die letzte Zeit klein dabei. Bei Zielen wie 80–120 steht da, worauf die App wartet</item>

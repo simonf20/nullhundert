@@ -661,6 +661,10 @@ object Runs {
 
     /** Farben des Hintergrundbilds statt unseres Blaus. */
     /** Variante 2: Hintergrund und Kacheln getauscht */
+    var ground: Ground
+        get() = Ground.entries.find { it.name == prefs.getString("ground", null) } ?: Ground.PLAIN
+        set(value) = prefs.edit().putString("ground", value.name).apply()
+
     var swapped: Boolean
         get() = prefs.getBoolean("swapped", false)
         set(value) = prefs.edit().putBoolean("swapped", value).apply()
