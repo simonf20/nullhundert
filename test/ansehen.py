@@ -128,7 +128,7 @@ try:
     S('input swipe 540 1700 540 1000 300'); time.sleep(1); pic('35c')
     tap('Fahrten',last=True); time.sleep(1); hoch(); pic('36'); tap('0\u2013',scroll=1) if False else None
     def erste():
-        n=[x for x in nodes() if x[2][1]>900 and re.match(r'^(0\u00a0-\u00a0\d+ km/h|\u00bc Meile)$',x[0]) and x[2][3]<2150]
+        n=[x for x in nodes() if x[2][1]>900 and re.match(r'^(0\u00a0?-\u00a0?\d+ km/h|\u00bc Meile)$',x[0]) and x[2][3]<2150]
         if not n: print('KEINE FAHRT',[x[0] for x in nodes()][:40]); return
         b=n[0][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(2)
     erste(); pic('37'); tap('\u00bc Meile',scroll=0); time.sleep(1); S('input swipe 200 1900 200 1150 500'); time.sleep(1); pic('38'); S('input swipe 200 1900 200 1300 500'); time.sleep(1); pic('38a'); n=[x for x in nodes() if x[0]=='Zeit']; print('ZEIT',n)
@@ -151,7 +151,7 @@ try:
     tap('Analyse',last=True); time.sleep(1); pic('44'); tap('Werkzeuge',scroll=0); tap('Korrigierte',scroll=2); time.sleep(1); pic('45')
     tap('Zur\u00fcck',desc=True,scroll=0); tap('Messen',last=True); time.sleep(1); hoch(); zahnrad(); time.sleep(1); pic('80')
     for k in range(3): S('input swipe 540 1900 540 900 500'); time.sleep(.8); pic(f'81_{k}')
-    hoch(); tap('Android Auto',scroll=6); time.sleep(1); pic('82'); back(); back(); time.sleep(1)
+    hoch(); tap('Android Auto',scroll=6); time.sleep(.5); pic('82'); time.sleep(4); pic('82b'); print([x[:2] for x in nodes()][:20]); back(); back(); time.sleep(1)
     tap('Fahrten',last=True); time.sleep(1); hoch(); erste(); time.sleep(1); pic('83')
     for k in range(6): S('input swipe 200 1900 200 1000 500'); time.sleep(.8); pic(f'84_{k}')
     names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
