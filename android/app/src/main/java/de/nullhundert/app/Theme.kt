@@ -46,17 +46,17 @@ private val Dark = darkColorScheme(
     primary = Color(0xFFAFC6FF), onPrimary = Color(0xFF002D6D),
     primaryContainer = Color(0xFF00429A), onPrimaryContainer = Color(0xFFD9E2FF),
     secondary = Color(0xFFBFC6DC), onSecondary = Color(0xFF293041),
-    secondaryContainer = Color(0xFF3F4759), onSecondaryContainer = Color(0xFFDBE2F9),
+    secondaryContainer = Color(0xFF2B3345), onSecondaryContainer = Color(0xFFDBE2F9),
     tertiary = Color(0xFFFFB870), onTertiary = Color(0xFF4A2800),
     tertiaryContainer = Color(0xFF693C00), onTertiaryContainer = Color(0xFFFFDCBE),
     background = Color.Black, onBackground = Color(0xFFE3E2E6),
     surface = Color(0xFF121318), onSurface = Color(0xFFE3E2E6),
     surfaceVariant = Color(0xFF44474F), onSurfaceVariant = Color(0xFFC5C6D0),
-    outline = Color(0xFF8F909A), outlineVariant = Color(0xFF44474F),
-    surfaceBright = Color(0xFF232325), surfaceDim = Color(0xFF121318),
+    outline = Color(0xFF8F909A), outlineVariant = Color(0xFF3A3C43),
+    surfaceBright = Color(0xFF1A1A1C), surfaceDim = Color(0xFF121318),
     surfaceContainerLowest = Color(0xFF0D0E13), surfaceContainerLow = Color(0xFF1A1B20),
-    surfaceContainer = Color.Black, surfaceContainerHigh = Color(0xFF343437),
-    surfaceContainerHighest = Color(0xFF3C3C40)
+    surfaceContainer = Color.Black, surfaceContainerHigh = Color(0xFF29292C),
+    surfaceContainerHighest = Color(0xFF313134)
 )
 
 @OptIn(ExperimentalTextApi::class)
@@ -91,7 +91,7 @@ val canUseWallpaperColors get() = Build.VERSION.SDK_INT >= 31
 /** Hintergrundfarben zur Auswahl. Kacheln und Schrift bleiben gleich, nur zu Grau gehören im dunklen Design hellere Kacheln. */
 enum class Ground(@param:StringRes val title: Int, private val light: Long?, private val dark: Long?) {
     PLAIN(R.string.ground_plain, null, null),
-    GRAY(R.string.ground_gray, 0xFFDEDFE3, 0xFF1E1F21),
+    GRAY(R.string.ground_gray, 0xFFDEDFE3, 0xFF121214),
     BLUE(R.string.ground_blue, 0xFFDCE6F7, 0xFF0A1932),
     GREEN(R.string.ground_green, 0xFFDCEBE0, 0xFF0B2316),
     VIOLET(R.string.ground_violet, 0xFFE7E0F4, 0xFF1B1232),
@@ -99,6 +99,9 @@ enum class Ground(@param:StringRes val title: Int, private val light: Long?, pri
     SAND(R.string.ground_sand, 0xFFF0E7D6, 0xFF261D0F);
 
     fun color(night: Boolean) = (if (night) dark else light)?.let { Color(it) }
+
+    /** Farbe nur für den Kopf. Grau ist dort heller, sonst wäre er im dunklen Design kaum zu sehen. */
+    fun head(night: Boolean) = if (night && this == GRAY) Color(0xFF2C2C2E) else color(night)
 }
 
 /** Material 3 Expressive in unserem Blau, auf Wunsch in den Farben des Hintergrundbilds. swapped ist Variante 2: Hintergrund und Kacheln tauschen die Farbe. */
@@ -116,7 +119,7 @@ fun NullhundertTheme(wallpaper: Boolean, swapped: Boolean, ground: Ground, conte
         if (swapped) it.copy(surfaceContainer = it.surfaceBright, surfaceBright = it.surfaceContainer, surfaceContainerHigh = it.surfaceBright) else it
     }.let {
         val own = ground.color(dark) ?: return@let it
-        if (dark && ground == Ground.GRAY) it.copy(surfaceContainer = own, surfaceBright = Color(0xFF2C2D30), surfaceContainerHigh = Color(0xFF3B3C40)) else it.copy(surfaceContainer = own)
+        if (dark && ground == Ground.GRAY) it.copy(surfaceContainer = own, surfaceBright = Color(0xFF1F1F21), surfaceContainerHigh = Color(0xFF2D2D30)) else it.copy(surfaceContainer = own)
     }
     MaterialExpressiveTheme(colorScheme = colors, motionScheme = MotionScheme.expressive(), typography = Type, content = content)
 }

@@ -236,6 +236,8 @@
     <string name="menu_symbol">Nur Symbol</string>
     <string name="menu_hint">Ziel, Filter und Fahrt in der Titelleiste: entweder mit dem gewählten Wert oder nur als Symbol, etwa die Rennflagge.</string>
     <string name="ground_sand">Sand</string>
+    <string name="ground_head">Nur Kopf</string>
+    <string name="ground_whole">Ganze Seite</string>
     <string name="ground">Hintergrund</string>
     <string name="ground_plain">Standard</string>
     <string name="demo_quarter">Viertelmeile</string>
@@ -521,9 +523,8 @@
     <string name="mark_set">Differenz ab hier</string>
     <string name="mark_remove">Marke entfernen</string>
     <string name="level_time">Korrigierte Zeit</string>
-    <string name="level_note" formatted="false">(auf 0 % Steigung umgerechnet)</string>
     <string name="level_detail" formatted="false">Auf 0 % Steigung umrechnen</string>
-    <string name="level_title" formatted="false">Korrigierte Zeit (auf 0 % Steigung umgerechnet)</string>
+    <string name="level_title">Korrigierte Zeit</string>
     <string name="level_input">Gemessene Zeit</string>
     <string name="slope_down">Gefälle</string>
     <string name="level_wrong">Zeit und Steigung passen nicht zusammen.</string>

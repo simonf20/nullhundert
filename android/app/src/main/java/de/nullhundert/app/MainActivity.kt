@@ -18,6 +18,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -181,7 +182,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         refresh()
         setContent {
-            state?.let { NullhundertTheme(it.wallpaper, it.swapped, it.ground) { App(it) } }
+            state?.let { NullhundertTheme(it.wallpaper, it.swapped, if (it.groundWhole) it.ground else Ground.PLAIN) { App(it) } }
         }
     }
 
@@ -212,7 +213,7 @@ class MainActivity : ComponentActivity() {
         state = UiState(
             Runs.shownPhase, Runs.all, Runs.own, Runs.cars, Runs.car, Runs.highest,
             Runs.splits, Runs.main, Runs.range, Runs.finished, Runs.shownDrives, Runs.signal, Runs.forces, Runs.hidden, Runs.design, Runs.voice, Runs.carLive, Runs.stopOnDisconnect, Runs.idleMinutes,
-            Runs.wallpaper, Runs.swapped, Runs.ground, Runs.symbols, Runs.tight, Runs.language, Runs.mph, Runs.rollout, Runs.launch,
+            Runs.wallpaper, Runs.swapped, Runs.ground, Runs.groundWhole, Runs.symbols, Runs.tight, Runs.language, Runs.mph, Runs.rollout, Runs.launch,
             Runs.demo, Runs.accuracy, Runs.gpsSource, listOfNotNull(Runs.gps, Runs.obd).map { it to Radio.status(it) }, Runs.obdValues, Runs.obdSpeed,
             Radio.found.orEmpty(),
             if (!Radio.exists) Bluetooth.MISSING else if (!Radio.allowed) Bluetooth.DENIED else if (!Radio.isOn) Bluetooth.OFF else Bluetooth.ON,
@@ -523,12 +524,13 @@ class MainActivity : ComponentActivity() {
         val scroll = key(page) { TopAppBarDefaults.exitUntilCollapsedScrollBehavior() }
         val glass = rememberGlass()
         val bar = barColor
+        val head = state.ground.takeIf { !state.groundWhole }?.head(isSystemInDarkTheme()) ?: bar
         Box {
             Scaffold(
                 Modifier.nestedScroll(scroll.nestedScrollConnection),
                 containerColor = ground,
                 topBar = {
-                    Column(Modifier.glassOver(glass, bar, ground)) {
+                    Column(Modifier.glassOver(glass, head, ground)) {
                         MediumFlexibleTopAppBar(
                             title = {
                                 val name = when {
@@ -698,6 +700,7 @@ class MainActivity : ComponentActivity() {
                                     wallpaper = { on -> change { Runs.wallpaper = on } },
                                     swapped = { on -> change { Runs.swapped = on } },
                                     ground = { change { Runs.ground = it } },
+                                    groundWhole = { on -> change { Runs.groundWhole = on } },
                                     symbols = { on -> change { Runs.symbols = on } },
                                     tight = { on -> change { Runs.tight = on } },
                                     signal = { chosen ->

@@ -115,11 +115,10 @@ function Quality({ run, cfg }) {
   if (reason === undefined) return null;
   const { accuracy, grade, gradeSigma, altitude } = run.road;
   const level = levelTime(run, cfg);
-  const row = (label, value, { color, note } = {}) => (
-    <View style={[s.row, color ? null : s.divider, note && { minHeight: 60, paddingVertical: 8 }]}>
+  const row = (label, value, { color } = {}) => (
+    <View style={[s.row, color ? null : s.divider]}>
       <View style={{ flex: 1 }}>
         <Text style={s.text}>{label}</Text>
-        {note && <Text style={[s.soft, { fontSize: 15 }]}>{note}</Text>}
       </View>
       <Text style={[s.text, tabular, color && { color, fontWeight: '600' }]}>{value}</Text>
     </View>
@@ -134,7 +133,7 @@ function Quality({ run, cfg }) {
       {row(GPS_KINDS[run.gps]?.label ?? 'GPS', `±${run.gps ? decimal(accuracy, 1) : Math.round(accuracy)} m`)}
       {run.gps === 'racebox' && row(text('Beschleunigung gemessen von'), run.boxed ? 'RaceBox' : 'iPhone')}
       {row(text('Steigung'), grade === null ? text('unbekannt') : `${grade < 0 ? '−' : '+'}${decimal(Math.abs(grade) * 100, 1)} % ±${decimal(gradeSigma * 100, 1)}`)}
-      {level && row(text('Korrigierte Zeit'), `${sec(level.seconds)} s ±${sec(level.sigma)}`, { note: text('(auf 0 % Steigung umgerechnet)') })}
+      {level && row(text('Korrigierte Zeit'), `${sec(level.seconds)} s ±${sec(level.sigma)}`)}
       {altitude !== null && row(text('Höhe über dem Meer'), height(altitude))}
     </View>
   );
@@ -558,7 +557,7 @@ function Steps({ run, cfg }) {
     const half = Math.ceil(cells.length / 2);
     return (
       <View style={{ paddingHorizontal: 6 }}>
-        <Rule style={{ marginBottom: 4 }} />
+        <Rule style={{ marginTop: 3, marginBottom: 6 }} />
         <View style={{ flexDirection: 'row', gap: 14 }}>
           <View style={{ flex: 1 }}>{cells.slice(0, half)}</View>
           <View style={{ width: THIN, marginVertical: 8, backgroundColor: C.line }} />
@@ -568,7 +567,7 @@ function Steps({ run, cfg }) {
     );
   };
   const line = (label, value, first) => (
-    <View key={label} style={[s.row, { minHeight: 40 }, !first && s.divider]}>
+    <View key={label} style={[s.row, { minHeight: 44 }, !first && s.divider]}>
       <Text style={[s.soft, { flex: 1 }]}>{label}</Text>
       <Text style={[s.text, tabular]}>{value}</Text>
     </View>
@@ -587,7 +586,7 @@ function Steps({ run, cfg }) {
         [text('Wege in 10er-Schritten'), page(list.map(([label, , meters], i) => cell(label, i ? `+${decimal(ways[i], 1)}` : '', `${decimal(meters, 1)} m`)))],
         ...(marks.length ? [[text('Nach Strecke'), (
           <View key="marks" style={{ paddingHorizontal: 6 }}>
-            <Rule style={{ marginBottom: 4 }} />
+            <Rule style={{ marginTop: 3, marginBottom: 6 }} />
             {marks.map((x, i) => line(x.name, `${sec(x.seconds)} s, ${shown(x.kmh)} ${unitName()}`, !i))}
           </View>
         )]] : []),
@@ -791,6 +790,7 @@ export function LookSettings({ cfg, onChange, onSignal }) {
 
       <Text accessibilityRole="header" style={s.heading}>{text('Hintergrund')}</Text>
       <GroundPicker value={cfg.ground} onChange={(ground) => onChange({ ground })} />
+      <Chips value={cfg.groundWhole} onChange={(groundWhole) => onChange({ groundWhole })} choices={[[false, text('Nur Kopf')], [true, text('Ganze Seite')]]} />
 
       <Text accessibilityRole="header" style={s.heading}>{text('Umschalter')}</Text>
       <Chips value={cfg.blueSwitch} onChange={(blueSwitch) => onChange({ blueSwitch })} choices={[[false, text('Grau')], [true, text('Blau')]]} />
@@ -905,7 +905,7 @@ const styles = StyleSheet.create({
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   hint: { paddingHorizontal: 4, fontSize: 13 },
   group: { marginTop: 20 },
-  step: { minHeight: 38, flexDirection: 'row', alignItems: 'baseline', gap: 6, paddingTop: 10 },
+  step: { minHeight: 42, flexDirection: 'row', alignItems: 'baseline', gap: 6, paddingTop: 12 },
   stepValue: { minWidth: 52, textAlign: 'right' },
   map: { borderRadius: 26, borderCurve: 'continuous', overflow: 'hidden' },
   reset: { minHeight: 44, justifyContent: 'center', alignSelf: 'center' },

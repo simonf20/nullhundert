@@ -114,6 +114,8 @@ class UiState(
     /** Variante 2: Hintergrund und Kacheln getauscht */
     val swapped: Boolean,
     val ground: Ground,
+    /** Der Hintergrund färbt die ganze Seite statt nur den Kopf */
+    val groundWhole: Boolean,
     /** Auswahl oben nur als Symbol statt mit Text */
     val symbols: Boolean,
     /** Strich in Abschnitten ohne Abstand */
@@ -433,6 +435,7 @@ class SettingsActions(
     val wallpaper: (Boolean) -> Unit,
     val swapped: (Boolean) -> Unit,
     val ground: (Ground) -> Unit,
+    val groundWhole: (Boolean) -> Unit,
     val symbols: (Boolean) -> Unit,
     val tight: (Boolean) -> Unit,
     val signal: (Signal) -> Unit,
@@ -571,6 +574,7 @@ private fun LookSettings(state: UiState, actions: SettingsActions) {
             )
         }
     }
+    Choice(listOf(false, true), state.groundWhole, actions.groundWhole) { stringResource(if (it) R.string.ground_whole else R.string.ground_head) }
     if (canUseWallpaperColors) {
         SwitchItem(stringResource(R.string.wallpaper), stringResource(R.string.wallpaper_detail), state.wallpaper, 0, 1, actions.wallpaper)
     }

@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useRef, useState, useSyncExternal
 import {
   Animated, AppState, Appearance, Image, PanResponder, Pressable, ScrollView, StyleSheet, Switch, Text, View, useColorScheme, useWindowDimensions,
 } from 'react-native';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Polyline, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { photoUri } from './bilder';
 import { fromUnit, shown, toUnit, unitName } from './einheit';
@@ -20,7 +21,7 @@ import { decimal, t, unitText } from './sprache';
 export const BAND = 14;
 
 // Blätter liegen eine Ebene höher und sind darum im dunklen Design heller, im hellen leicht grau mit weißen Kacheln.
-const SHEET = { ground: '#252528', card: '#353538', inner: '#444448', line: '#525257', track: '#525257' };
+const SHEET = { ground: '#1C1C1E', card: '#2C2C2E', inner: '#3A3A3C', line: '#404043', track: '#48484A' }; // wie im App Store
 const SHEET_LIGHT = '#F4F4F8';
 export const THIN = StyleSheet.hairlineWidth * 2; // alle Trennlinien
 /** Mischt zu einer Farbe wie #1E1F21 einen Anteil Weiß. */
@@ -33,12 +34,12 @@ const LIGHT = {
   blue: '#0060DF', button: '#0060DF', good: '#1B7A35', bad: '#C4281C', delete: '#D92D20', ghost: '#A9A9B0', track: '#DADAE0', thumb: '#FFFFFF', faint: '#5C5C62', record: '#E0281C', within: '#F28A00', reached: '#1B9E3F', off: '#C9C9D0',
 };
 const DARK = {
-  ground: '#000000', card: '#232325', inner: '#343437', bar: '#111113', line: '#414144', ink: '#FFFFFF', soft: '#A5A5AD',
-  blue: '#4C9BFF', button: '#0060DF', good: '#32D76B', bad: '#FF6961', delete: '#D92D20', ghost: '#77777F', track: '#48484C', thumb: '#17171A', faint: '#B9B9C0', record: '#FF453A', within: '#FF9F0A', reached: '#32D76B', off: '#48484C',
+  ground: '#000000', card: '#1C1C1E', inner: '#2C2C2E', bar: '#111113', line: '#38383A', ink: '#FFFFFF', soft: '#A5A5AD',
+  blue: '#4C9BFF', button: '#0060DF', good: '#32D76B', bad: '#FF6961', delete: '#D92D20', ghost: '#77777F', track: '#3A3A3C', thumb: '#17171A', faint: '#B9B9C0', record: '#FF453A', within: '#FF9F0A', reached: '#32D76B', off: '#48484C',
 };
 // Variante 1 wie in den Apps von Apple: weißer oder schwarzer Hintergrund mit grauen Kacheln. Variante 2 tauscht beides.
 const WHITE = { ...LIGHT, ground: LIGHT.card, card: LIGHT.ground, inner: LIGHT.card, line: '#CCCCD4', track: '#D0D0D7' };
-const DARK2 = { ...DARK, ground: DARK.card, card: DARK.ground, inner: DARK.card, line: '#343437' };
+const DARK2 = { ...DARK, ground: DARK.card, card: DARK.ground, inner: DARK.card, line: '#2C2C2E' };
 export const tabular = { fontVariant: ['tabular-nums'] };
 export const gText = (v) => sec(Math.abs(v));
 
@@ -58,7 +59,7 @@ const theme = (C) => ({ C, s: makeStyles(C) });
 // Hintergrundfarben zur Auswahl als [Schlüssel, Name, hell, dunkel, Farben der Kacheln dazu im dunklen Design]. Sonst bleiben Kacheln und Schrift gleich.
 export const GROUNDS = [
   ['', 'Standard'],
-  ['gray', 'Grau', '#DEDFE3', '#1E1F21', { card: '#2C2D30', inner: '#3B3C40', bar: '#232325', line: '#4A4B4F', track: '#48494D' }],
+  ['gray', 'Grau', '#DEDFE3', '#1C1C1E', { card: '#2C2C2E', inner: '#3A3A3C', bar: '#1C1C1E', line: '#404043', track: '#48484A' }],
   ['blue', 'Blau', '#DCE6F7', '#0A1932'],
   ['green', 'Grün', '#DCEBE0', '#0B2316'],
   ['violet', 'Violett', '#E7E0F4', '#1B1232'],
@@ -66,7 +67,8 @@ export const GROUNDS = [
   ['sand', 'Sand', '#F0E7D6', '#261D0F'],
 ];
 const themes = new Map();
-function themeFor(dark, second, ground, up) {
+function themeFor(dark, second, chosen, up, whole) {
+  const ground = whole ? chosen : ''; // sonst färbt die Wahl nur den Kopf der Seiten
   const key = `${dark}${second}${ground}${up}`;
   if (!themes.has(key)) {
     const [, , light, night, tiles] = GROUNDS.find(([k]) => k === ground) ?? [];
@@ -84,11 +86,11 @@ const PICKED = [['#D3E4FD', '#004FC0'], ['#0B3F8F', '#FFFFFF']];
 export const DESIGNS = [['auto', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']];
 /** Gilt auch für Leisten, Menüs und Karten von iOS. auto folgt dem iPhone. */
 export const setDesign = (design) => Appearance.setColorScheme(design);
-let flat = '  '; // Variante, Hintergrund und Umschalter, etwa "2 gray blue"
+let flat = '   '; // Variante, Hintergrund und Umschalter, dazu, ob der Hintergrund ganz gefärbt ist, etwa "2 gray blue whole"
 const waiting = new Set();
-/** Variante 1 oder 2, siehe WHITE, Hintergrund aus GROUNDS und Umschalter in Blau statt Grau */
-export function setFlat(second, ground, blue) {
-  const next = `${second ? 2 : ''} ${ground} ${blue ? 'blue' : ''}`;
+/** Variante 1 oder 2, siehe WHITE, Hintergrund aus GROUNDS und Umschalter in Blau statt Grau. whole färbt die ganze Seite, sonst nur den Kopf. */
+export function setFlat(second, ground, blue, whole) {
+  const next = `${second ? 2 : ''} ${ground} ${blue ? 'blue' : ''} ${whole ? 'whole' : ''}`;
   if (next === flat) return;
   flat = next;
   waiting.forEach((f) => f());
@@ -100,8 +102,10 @@ const onSwap = (f) => {
 /** Farben und Stile passend zu Hell oder Dunkel und zur Ebene, siehe Layer. */
 export function useTheme() {
   const dark = useColorScheme() === 'dark';
-  const [second, ground, blue] = useSyncExternalStore(onSwap, () => flat, () => flat).split(' ');
-  return { ...themeFor(dark, !!second, ground, useContext(Layer)), dark, picked: blue ? PICKED[dark ? 1 : 0] : null };
+  const [second, ground, blue, whole] = useSyncExternalStore(onSwap, () => flat, () => flat).split(' ');
+  const own = GROUNDS.find(([k]) => k === ground);
+  // head = Farbe für den Kopf der Seiten, null ohne eigene
+  return { ...themeFor(dark, !!second, ground, useContext(Layer), !!whole), dark, picked: blue ? PICKED[dark ? 1 : 0] : null, head: (!whole && own?.[dark ? 3 : 2]) || null };
 }
 
 const ICONS = {
@@ -177,6 +181,16 @@ export function Veil({ height, solid }) {
       </Svg>
     </View>
   );
+}
+
+/** Gefärbter Kopf einer Seite, hinter Titelleiste und Messanzeige. Der Inhalt rollt darunter weg. */
+export function Head() {
+  const { head } = useTheme();
+  return head && <SafeAreaProvider pointerEvents="none" style={styles.headRoom}><HeadFill color={head} /></SafeAreaProvider>;
+}
+function HeadFill({ color }) {
+  const { top } = useSafeAreaInsets(); // mit Titelleiste, dafür der eigene Provider
+  return <View style={{ height: top + BAND, backgroundColor: color }} />;
 }
 
 /** Feine Trennlinie in einer Karte. */
@@ -819,6 +833,7 @@ const styles = StyleSheet.create({
   parting: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 1.5, borderRadius: 1, opacity: 0.3 },
   stateUnit: { fontSize: 22, fontWeight: '600' },
   stateNumber: { fontSize: 88, fontWeight: '700', letterSpacing: -3.5, flexShrink: 1, ...tabular },
+  headRoom: { position: 'absolute', top: 0, left: 0, right: 0, height: 220 }, // reicht für die Titelleiste
   tile: { flex: 1, borderRadius: 16, borderCurve: 'continuous', paddingHorizontal: 10, paddingVertical: 9, gap: 1 },
   tileBig: { paddingHorizontal: 12, paddingVertical: 10, gap: 2 },
   swipeHead: { flexDirection: 'row', alignItems: 'center', paddingLeft: 20, paddingRight: 14 },
