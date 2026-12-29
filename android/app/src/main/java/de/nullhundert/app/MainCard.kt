@@ -19,9 +19,10 @@ class MainCard(
                 val record = finished.isBest && gap != null
                 val split = finished.headline
                 val better = if (!record) null else if (split.brakes) "${Garage.decimal(-gap, 1)} m" else "${SavedRun.seconds(-gap)} s"
+                val visible = better?.takeIf { text -> text.any { it in '1'..'9' } } // „0,00 s besser“ sagt nichts
                 return MainCard(
                     if (record) CardState.BEST else CardState.DONE, context.getString(if (record) R.string.finished_best else R.string.finished),
-                    split.title, better?.let { context.getString(R.string.better_by, it) } ?: finished.comparison(context),
+                    split.title, visible?.let { context.getString(R.string.better_by, it) } ?: finished.comparison(context),
                     finished.headlineValue, finished.headlineUnit, finished.headlineSide
                 )
             }

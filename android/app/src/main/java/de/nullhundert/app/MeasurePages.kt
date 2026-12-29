@@ -330,7 +330,7 @@ private fun StateCard(card: CardState, state: UiState, title: String, value: Str
             Modifier.fillMaxWidth().drawBehind {
                 val shine = look.shine
                 drawRect(if (shine != null) Brush.linearGradient(0f to look.from, 0.45f to shine, 1f to look.to) else Brush.linearGradient(listOf(look.from, look.to)))
-                if (measuring) return@drawBehind
+                if (measuring || side != null) return@drawBehind
                 val path = Path().apply {
                     moveTo(8f, 116f)
                     cubicTo(30f, 72f, 72f, 44f, 156f, 28f)
@@ -377,7 +377,7 @@ private fun StateCard(card: CardState, state: UiState, title: String, value: Str
             }
             Text(label, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
             if (detail != null) {
-                Text(detail, Modifier.fillMaxWidth(if (measuring) 1f else 0.62f), style = MaterialTheme.typography.bodyMedium)
+                Text(detail, Modifier.fillMaxWidth(if (measuring || side != null) 1f else 0.62f), style = MaterialTheme.typography.bodyMedium)
             }
         }
     }
