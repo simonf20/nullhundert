@@ -439,7 +439,7 @@ class SettingsActions(
     val rollout: (Boolean) -> Unit,
     val launch: (Launch) -> Unit,
     val design: (Design) -> Unit,
-    /** Öffnet "goal", "start", "car", "look", "language", "values", "tiles", "guide" oder "news". */
+    /** Öffnet "goal", "start", "inCar", "look", "language", "values", "tiles", "guide" oder "news". */
     val configure: (String) -> Unit,
     val demo: () -> Unit,
     val version: String,
@@ -459,7 +459,7 @@ fun SettingsPage(state: UiState, padding: PaddingValues, actions: SettingsAction
     when (part) {
         "goal" -> GoalSettings(state, actions)
         "start" -> StartSettings(state, actions)
-        "car" -> CarSettings(state, actions)
+        "inCar" -> CarSettings(state, actions)
         "look" -> LookSettings(state, actions)
         "language" -> LanguageSettings(state, actions)
         else -> AllSettings(state, actions)
