@@ -18,7 +18,7 @@ import { DeviceSearch } from './geraeteseiten';
 import { pickFile, removeRaw, saveRaw, shareDrive, shareRun } from './export';
 import { DriveRecorder, dropPoints, loadPoints, savePoints } from './fahrt';
 import {
-  MAX_ACCURACY, bestRun, clock, comparison, counted, date, headline, headlineText, headlineUnit, headlineValue, inRuns, parseSplit, peaks, sortSplits, spoken, summary, thin, timingFor, lastTimes,
+  MAX_ACCURACY, bestRun, clock, comparison, counted, date, headline, headlineText, headlineSide, headlineUnit, headlineValue, inRuns, parseSplit, peaks, sortSplits, spoken, summary, thin, timingFor, lastTimes,
 } from './laeufe';
 import { DEMOS, startDemo } from './demo';
 import { Remote, STAY, hasPartner } from './fern';
@@ -31,7 +31,7 @@ import { roadOf } from './leistung';
 import { Trip } from './strecke';
 import { TrackMap } from './karte';
 import { LiveTracker } from './live';
-import { CURVE_STEP, DEFAULT_SPLITS, LAUNCH, Measurer, makeSplit, wholeSeconds } from './messung';
+import { CURVE_STEP, DEFAULT_DISTANCES, DEFAULT_SPLITS, LAUNCH, Measurer, makeSplit, measured, wholeSeconds } from './messung';
 import { hasEngine, partnerFor } from './motor';
 import { promptFor } from './motortext';
 import { Rahmen, choose } from './rahmen';
@@ -87,6 +87,9 @@ function phaseTexts(phase, main, accuracy, timing) {
 
 /** Fahrwerte für Auto und Uhr, leer im Stand oder solange die Richtung nicht bekannt ist. */
 const gLine = ({ aligned, kmh, forward, right }) => (aligned && kmh > 3 ? t('Längs {x} g, quer {y} g', { x: gText(forward), y: gText(right) }) : '');
+
+/** Für Widget und Uhr steht der zweite Wert mit in der Beschriftung. */
+const withSide = ({ side, ...card }) => (side ? { ...card, label: `${card.label}, ${side.join(' ')}` } : card);
 
 const freshLoad = (last) => (last && Date.now() - last.time < LOAD_FRESH ? last.load : undefined);
 
@@ -183,7 +186,7 @@ function Main() {
   const carSpeed = useRef(new CarSpeed());
   /** Alles, was die Seite „Messen“ laufend neu liest. */
   const live = useMemo(() => ({ current: () => ({
-    ...tracker.current(), trip: trip().view(), seconds: watch.seconds, zone: watch.zone, obd: log.view(shownValues(now.current.settings, demo.current), tracker.last?.t ?? 0),
+    ...tracker.current(), trip: trip().view(), seconds: watch.seconds, meters: watch.meters, zone: watch.zone, obd: log.view(shownValues(now.current.settings, demo.current), tracker.last?.t ?? 0),
   }) }), []);
 
   /** Ein neuer Lauf beginnt: altes Ergebnis weg, Spitzenwerte von vorn. */
@@ -196,7 +199,7 @@ function Main() {
   }
 
   const measurer = useMemo(() => new Measurer(
-    () => now.current.settings.splits,
+    () => measured(now.current.settings.splits),
     (next) => {
       setPhase(next);
       if (next === 'RUNNING') {
@@ -358,7 +361,8 @@ function Main() {
         const saved = JSON.parse(stored ?? '{}');
         if (Array.isArray(saved.runs)) setRuns((list) => [...list, ...saved.runs]);
         setSettings((s) => ({
-          splits: Array.isArray(saved.splits) && saved.splits.length ? saved.splits.map(parseSplit) : s.splits,
+          // Seit 1.16 gibt es Strecken als Ziel. Wer vorher eigene Abschnitte hatte, bekommt sie einmal dazu.
+          splits: Array.isArray(saved.splits) && saved.splits.length ? sortSplits([...saved.splits.map(parseSplit), ...(saved.distances ? [] : DEFAULT_DISTANCES)]) : s.splits,
           main: saved.main ? parseSplit(saved.main) : s.main,
           range: saved.range ? parseSplit(saved.range) : s.range,
           voice: saved.voice ?? s.voice,
@@ -400,7 +404,7 @@ function Main() {
   useEffect(() => {
     if (!loaded) return;
     const data = {
-      ...settings, splits: settings.splits.map((s) => s.key), main: settings.main.key, range: settings.range?.key ?? null, runs,
+      ...settings, distances: true, splits: settings.splits.map((s) => s.key), main: settings.main.key, range: settings.range?.key ?? null, runs,
     };
     AsyncStorage.setItem('nullhundert', JSON.stringify(data))
       .catch(() => Alert.alert(t('Speichern fehlgeschlagen'), t('Die letzte Fahrt ist nach dem Schließen vielleicht weg.')));
@@ -495,9 +499,9 @@ function Main() {
     // iOS erlaubt den Start der Ortung nur aus der offenen App
     return publish(t('Nullhundert auf dem iPhone öffnen'));
   };
-  const publish = (hint) => remote.current?.publish(mainCard({ texts, off, running, finished, runs: runsOf(runs, settings), cfg: settings }), {
+  const publish = (hint) => remote.current?.publish(withSide(mainCard({ texts, off, running, finished, runs: runsOf(runs, settings), cfg: settings })), {
     on: !off, until: inFront ? Date.now() + STAY : ready ? leftAt.current + STAY : 0, hint,
-    goals: splits.map((x) => `${x.label} ${unitName()}`), goal: splits.findIndex((x) => x.key === main.key),
+    goals: splits.map((x) => x.title), goal: splits.findIndex((x) => x.key === main.key),
     // Was das Widget zeigt, wenn die Messung aus ist, je Ziel
     idle: splits.map((x) => mainCard({ texts: { ...texts, title: t('Messung ist aus') }, off: true, runs: runsOf(runs, settings), cfg: { ...settings, main: x } })).map(({ value, unit, label }) => ({ value: value || '–', unit, label })),
   });
@@ -516,12 +520,14 @@ function Main() {
     const id = setInterval(() => {
       const now = tracker.current();
       const { kmh, gps } = now;
+      const byWay = settings.main.meters && watch.active;
       remote.current?.live({
-        speed: gps ? `${shown(kmh)}` : '–', speedUnit: unitName(), forces: gps ? gLine(now) : '', seconds: watch.seconds === null ? '' : `${decimal(Math.floor(watch.seconds * 10) / 10, 1)} s`,
+        // Bei einer Strecke als Ziel zählt zuerst der Weg
+        speed: byWay ? `${Math.round(watch.meters)}` : gps ? `${shown(kmh)}` : '–', speedUnit: byWay ? 'm' : unitName(), forces: byWay ? `${shown(kmh)} ${unitName()}` : gps ? gLine(now) : '', seconds: watch.seconds === null ? '' : `${decimal(Math.floor(watch.seconds * 10) / 10, 1)} s`,
       });
     }, 250);
     return () => clearInterval(id);
-  }, [off]);
+  }, [off, settings.main.key]);
 
   // Anzeige in CarPlay
   useEffect(() => {
@@ -543,7 +549,7 @@ function Main() {
           ...look,
           label,
           title: `${headlineValue(result, settings)} ${headlineUnit(result, settings)}`,
-          detail: `${label} · ${texts.canGo && Date.now() - shownSince.current > SHOW_RESULT ? t('Bereit für die nächste Fahrt') : comparison(result, runs, settings)
+          detail: `${label}${headlineSide(result, settings) ? `, ${headlineSide(result, settings).join(' ')}` : ''} · ${texts.canGo && Date.now() - shownSince.current > SHOW_RESULT ? t('Bereit für die nächste Fahrt') : comparison(result, runs, settings)
             ?? (summary(result, settings) || date(result))}`,
           short: `${headlineValue(result, settings)} ${headlineUnit(result, settings)}`,
         });
@@ -551,11 +557,12 @@ function Main() {
         carplay.show({
           ...look,
           label,
-          title: `${shown(snapshot.kmh)} ${unitName()}`,
+          title: main.meters && timing ? `${Math.round(watch.meters)} m` : `${shown(snapshot.kmh)} ${unitName()}`,
           // Im Stand zählt der Hinweis, in Fahrt die G-Kräfte. „Anhalten“ wäre dann eine falsche Anweisung.
           detail: [
             (texts.canGo || snapshot.kmh <= 3) && state,
             accuracy > MAX_ACCURACY ? texts.detail
+              : timing ? `${decimal(watch.seconds, 1)} s, ${main.meters ? `${shown(snapshot.kmh)} ${unitName()}` : `${Math.round(watch.meters)} m`}`
               : running && !timing && main.from > 0 ? texts.detail : last && !running && (texts.canGo || snapshot.kmh <= 3) ? t('Zuletzt {x}', { x: `${headlineValue(last, settings)} ${headlineUnit(last, settings)}` })
                 : gLine(snapshot) || texts.detail,
           ].filter(Boolean).join(' · '),
@@ -839,7 +846,7 @@ function Main() {
     icon: range ? 'line.3.horizontal.decrease.circle.fill' : 'line.3.horizontal.decrease',
     hint: t('Bereich {x}, ändern', { x: range?.label ?? t('Min–Max') }),
     items: [null, ...splits].map((x) => ({
-      title: x ? `${x.label} ${unitName()}` : t('Min–Max'), selected: x?.key === range?.key, onPress: () => change({ range: x }),
+      title: x ? x.title : t('Min–Max'), selected: x?.key === range?.key, onPress: () => change({ range: x }),
     })),
   };
   // Motoranalyse: der gewählte Lauf, sonst der neueste, und der Lauf zum Vergleichen
@@ -875,7 +882,7 @@ function Main() {
         icon: 'flag.checkered',
         label: main.label,
         hint: t('Ziel {x}, ändern', { x: main.label }),
-        items: splits.map((x) => ({ title: `${x.label} ${unitName()}`, selected: x.key === main.key, onPress: () => change({ main: x }) })),
+        items: splits.map((x) => ({ title: x.title, selected: x.key === main.key, onPress: () => change({ main: x }) })),
       },
       content: (
         <MeasurePage
@@ -1026,7 +1033,7 @@ function Main() {
       setPreview(Date.now());
     };
     const [title, content] = {
-      goal: ['Ziel und Abschnitte', <GoalSettings cfg={settings} onChange={change} onNew={() => setDraft({ from: '', to: '', error: false })} />],
+      goal: ['Ziel und Abschnitte', <GoalSettings cfg={settings} onChange={change} onNew={() => setDraft({ kind: 'speed', from: '', to: '', meters: '', error: false })} />],
       start: ['Start und Ende', <StartSettings cfg={settings} onChange={change} />],
       look: ['Design, Sprache und Einheit', <LookSettings cfg={settings} onChange={change} />],
       values: ['Messwerte', <ValuePicker cfg={settings} onChange={change} />],

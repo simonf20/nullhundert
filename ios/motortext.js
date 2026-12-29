@@ -62,7 +62,7 @@ export function promptFor(run, info, car, cfg) {
     const { kw, nm, kg } = current(car);
     row('Auto', [carName(car), car.year, car.ccm && `${car.ccm} cm³`, kw && `${Math.round(kw)} kW`, nm && `${Math.round(nm)} Nm`, kg && `${kg} kg`, car.mod && (car.mod.note || t('Umgebaut'))].filter(Boolean).join(', '));
   }
-  row('Fahrt', `${headline(run, cfg).label} ${unitName()}, ${headlineValue(run, cfg)} ${headlineUnit(run, cfg)}`);
+  row('Fahrt', `${headline(run, cfg).title}, ${headlineValue(run, cfg)} ${headlineUnit(run, cfg)}`);
   if (run.weather) row('Außentemperatur', `${whole(run.weather.temperature)} °C`);
   if (info.peakPower) row(info.measured ? 'Leistung laut Steuergerät' : 'Leistung, geschätzt', `${whole(info.peakPower[1])} PS, ${info.peakPower[0]} ${unitText('U/min')}`);
   if (info.peakTorque) row('Drehmoment', `${whole(info.peakTorque[1])} Nm, ${info.plateau.join('–')} ${unitText('U/min')}`);

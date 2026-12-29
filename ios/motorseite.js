@@ -218,7 +218,7 @@ function Compare({ run, info, partner, other, runs, cfg, onChoose }) {
   // [Name, dieser Lauf, der andere, Einheit, Nachkommastellen, mehr ist besser, ab diesem Unterschied zählt es]
   const rows = [
     [`${split.label}`, timingFor(run, split, cfg)?.seconds, timingFor(partner, split, cfg)?.seconds, 's', 2, false, 0.05],
-    [t('¼ Meile'), qa?.seconds, qb?.seconds, 's', 2, false, 0.05],
+    ...(split.label === t('¼ Meile') ? [] : [[t('¼ Meile'), qa?.seconds, qb?.seconds, 's', 2, false, 0.05]]),
     [t('Leistung'), a.ps, b.ps, 'PS', 0, true, 5], [t('Leistung aus der Fahrt'), driven(run), driven(partner), 'PS', 0, true, 10], [t('Drehmoment'), a.nm, b.nm, 'Nm', 0, true, 8],
     [t('Ladedruck'), a.boost, b.boost, 'bar', 2, null], [t('Druckaufbau'), a.build, b.build, 's', 1, false, 0.15], [t('Ansaugluft'), a.intake, b.intake, '°C', 0, null],
   ].filter(([, x, y]) => x !== null && x !== undefined && y !== null && y !== undefined);
@@ -280,7 +280,7 @@ export function EngineView({ run, partner, runs, cfg, codes, onOpen, onChoose, o
     <>
       <Pressable accessibilityRole="button" onPress={() => onOpen(run)} style={[s.card, { flexDirection: 'row', alignItems: 'center', gap: 8 }]}>
         <View style={{ flex: 1 }}>
-          <Text style={s.strong}>{headline(run, cfg).label} {unitName()}</Text>
+          <Text style={s.strong}>{headline(run, cfg).title}</Text>
           <Text style={[s.soft, { fontSize: 15 }]}>{date(run)}</Text>
         </View>
         <Text style={s.number}>{headlineValue(run, cfg)} {headlineUnit(run, cfg)}</Text>
