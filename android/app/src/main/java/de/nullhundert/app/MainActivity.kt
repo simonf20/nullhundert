@@ -378,7 +378,7 @@ class MainActivity : ComponentActivity() {
         return out.toByteArray()
     }
 
-    private fun date(time: Long) = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, Language.locale).format(Date(time))
+    private fun date(time: Long) = moment(time)
 
     // --- Garage ---
 
