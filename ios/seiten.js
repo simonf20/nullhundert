@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaProvider, initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  Avatar, BAND, Chips, Curve, DESIGNS, DialCard, FORCES, GLASS, GlassButton, GroundPicker, Icon, LinkRow, LiveView, Rule, StateCard, SwipeCard, SwipeRow, SwitchRow, Tiles, ValuesCard, columnsFor, forceTiles, obdPeakTiles, obdTiles,
+  Avatar, BAND, Chips, Curve, DESIGNS, DialCard, FORCES, GLASS, GlassButton, GroundPicker, Icon, LinkRow, LiveView, Rule, StateCard, Veil, SwipeCard, SwipeRow, SwitchRow, Tiles, ValuesCard, columnsFor, forceTiles, obdPeakTiles, obdTiles,
   tabular, useLive, useTheme,
 } from './anzeige';
 import { activeCar, carName, carOf, current, runsOf, specText, toPs } from './garage';
@@ -345,9 +345,14 @@ const BELOW = 16; // Abstand unter einem Umschalter, der die ganze Seite betriff
 
 /** Umschalter fest unter der Titelleiste, der Inhalt rollt darunter durch. Der eigene Provider kennt die Höhe der Titelleiste. */
 function Fixed({ children }) {
-  const { C } = useTheme();
   const { top } = useSafeAreaInsets();
-  return <View style={{ paddingTop: top + FIRST, height: top + FIRST + SWITCHER + BELOW / 2, paddingHorizontal: 16, backgroundColor: GLASS ? 'transparent' : C.ground }}>{children}</View>;
+  const height = top + FIRST + SWITCHER + BELOW;
+  return (
+    <View style={{ paddingTop: top + FIRST, height, paddingHorizontal: 16 }}>
+      <Veil height={height} solid={(top + FIRST + SWITCHER * 0.6) / height} />
+      {children}
+    </View>
+  );
 }
 
 /** Analyse mit zwei Ansichten: ein Lauf mit Fahrzeugdaten oder die Werkzeuge. */

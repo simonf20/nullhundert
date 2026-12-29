@@ -157,6 +157,24 @@ export function PageTitle({ title, profile, onPress }) {
   );
 }
 
+/** Hintergrund in der Farbe der Seite, der bei solid (0 bis 1) anfängt auszulaufen. Darunter rollt der Inhalt weg. */
+export function Veil({ height, solid }) {
+  const { C } = useTheme();
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height }}>
+      <Svg width="100%" height={height}>
+        <Defs>
+          <LinearGradient id="veil" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset={solid} stopColor={C.ground} stopOpacity={1} />
+            <Stop offset={1} stopColor={C.ground} stopOpacity={0} />
+          </LinearGradient>
+        </Defs>
+        <Rect width="100%" height={height} fill="url(#veil)" />
+      </Svg>
+    </View>
+  );
+}
+
 /** Feine Trennlinie in einer Karte. */
 export function Rule({ style }) {
   const { C } = useTheme();
