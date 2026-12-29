@@ -12,7 +12,7 @@
 - Einstellungen kürzer: Alles fürs Auto liegt auf einer eigenen Seite unter „Geräte“, die Geschwindigkeit vom OBD-Adapter erscheint erst mit Adapter
 - Hauptkarte: Kleinere Werte sind mit einem feinen Strich abgetrennt, die große Zahl lässt ihnen mehr Platz
 - Einstellungen: neue Seite „Optik“ mit Design, Hintergrund und Anzeige beim Messen. Neu darin: Auswahl oben rechts mit Text oder nur als Symbol, Hintergrund Grau, Strich in Abschnitten mit oder ohne Abstand. Sprache und Einheit haben eine eigene Seite
-- Tabelle in 10er-Schritten: Ein Balken je Zeile zeigt, wie der Schub nachlässt, daneben die Zeit für die letzten 10 km/h. ⅛ und ¼ Meile stehen nur noch unter „Nach Strecke“
+- Tabelle in 10er-Schritten: Klein neben jeder Zeit steht, wie lange die letzten 10 km/h gedauert haben. ⅛ und ¼ Meile stehen nur noch unter „Nach Strecke“
 - Kacheln der Livewerte etwas kleiner
 - Messen: Zu einer Zeit steht auch die Strecke, zu einer Strecke auch die erreichte Geschwindigkeit, live und im Ergebnis. Bei einer Strecke als Ziel steht sie im Lauf groß da
 - Diagramm in den Fahrtdetails über Zeit oder Strecke, bei einer Strecke als Ziel zuerst über der Strecke
@@ -29,7 +29,7 @@
 - Einstellungen kürzer: Alles fürs Auto liegt auf einer eigenen Seite unter „Geräte“, die Geschwindigkeit vom OBD-Adapter erscheint erst mit Adapter
 - Hauptkarte: Kleinere Werte sind mit einem feinen Strich abgetrennt, die große Zahl lässt ihnen mehr Platz
 - Einstellungen: neue Seite „Optik“ mit Design, Hintergrund und Anzeige beim Messen. Neu darin: Auswahl oben rechts mit Text oder nur als Symbol, Hintergrund Grau, Strich in Abschnitten mit oder ohne Abstand. Sprache und Einheit haben eine eigene Seite
-- Tabelle in 10er-Schritten: Ein Balken je Zeile zeigt, wie der Schub nachlässt, daneben die Zeit für die letzten 10 km/h. ⅛ und ¼ Meile stehen nur noch unter „Nach Strecke“
+- Tabelle in 10er-Schritten: Klein neben jeder Zeit steht, wie lange die letzten 10 km/h gedauert haben. ⅛ und ¼ Meile stehen nur noch unter „Nach Strecke“
 - Kacheln der Livewerte etwas kleiner
 - Messen: Zu einer Zeit steht auch die Strecke, zu einer Strecke auch die erreichte Geschwindigkeit, live und im Ergebnis. Bei einer Strecke als Ziel steht sie im Lauf groß da
 - Diagramm in den Fahrtdetails über Zeit oder Strecke, bei einer Strecke als Ziel zuerst über der Strecke

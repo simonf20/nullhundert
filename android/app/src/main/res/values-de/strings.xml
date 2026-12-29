@@ -268,7 +268,7 @@
     <string name="way">Strecke</string>
     <string name="moment">Zeitpunkt</string>
     <string name="steps">Zeiten in 10er-Schritten</string>
-    <string name="steps_hint">Klein steht die Zeit für die letzten 10 %1$s. Je kürzer der Strich, desto weniger Schub.</string>
+    <string name="steps_hint">Klein steht die Zeit für die letzten 10 %1$s.</string>
     <string name="steps_rollout">%1$s mit 1-ft-Rollout: %2$s s.</string>
     <string name="step_ways_hint">Klein steht der Weg für die letzten 10 %1$s.</string>
     <string name="step_ways">Wege in 10er-Schritten</string>

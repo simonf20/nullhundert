@@ -241,32 +241,29 @@ function Compare({ run, info, partner, other, runs, cfg, onChoose }) {
         </View>
         <Text style={s.link}>{t('Ändern')}</Text>
       </Pressable>
-      <View style={{ paddingHorizontal: 6 }}>
-        <View style={styles.compare}>
-          {['', ...names, t('Differenz')].map((name, i) => <Text key={i} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[s.soft, i ? styles.figure : styles.name, { fontSize: 12 }]}>{name}</Text>)}
-        </View>
-        {rows.map(([label, x, y, unit, digits, more, least]) => {
-          const difference = +x.toFixed(digits) - +y.toFixed(digits); // aus den gezeigten Werten, sonst passt sie manchmal nicht dazu
-          const level = Math.abs(difference) < 0.5 * 10 ** -digits;
-          const counts = more !== null && Math.abs(difference) >= least;
-          const values = [number(x, digits), number(y, digits), level ? '±0' : `${difference > 0 ? '+' : ''}${number(difference, digits)}`];
-          return (
-            <View key={label} accessible>
-              <Rule />
-              <View style={[styles.compare, { minHeight: 46 }]}>
-                <Text style={[s.text, styles.name, { fontSize: 15 }]}>{label} <Text style={small(C)}>{unit}</Text></Text>
-                {values.map((value, i) => (
-                  <Text
-                    key={i} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}
-                    style={[s.text, tabular, styles.figure, { fontWeight: '600' }, i === 2 && { color: counts ? (difference > 0 === more ? C.good : COLORS.torque[dark ? 1 : 0]) : C.soft }]}>
-                    {value}
-                  </Text>
-                ))}
-              </View>
-            </View>
-          );
-        })}
+      <View style={[styles.line, { paddingHorizontal: 12 }]}>
+        {[...names, t('Differenz')].map((name, i) => <Text key={i} numberOfLines={1} style={[s.soft, { flex: 1, fontSize: 13 }]}>{name}</Text>)}
       </View>
+      {rows.map(([label, x, y, unit, digits, more, least]) => {
+        const difference = +x.toFixed(digits) - +y.toFixed(digits); // aus den gezeigten Werten, sonst passt sie manchmal nicht dazu
+        const level = Math.abs(difference) < 0.5 * 10 ** -digits;
+        const counts = more !== null && Math.abs(difference) >= least;
+        const values = [number(x, digits), number(y, digits), level ? '±0' : `${difference > 0 ? '+' : ''}${number(difference, digits)}`];
+        return (
+          <View key={label} accessible style={[styles.tile, { backgroundColor: C.inner }]}>
+            <Text style={[s.soft, { fontSize: 13 }]}>{label}</Text>
+            <View style={styles.line}>
+              {values.map((value, i) => (
+                <Text
+                  key={i} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}
+                  style={[s.number, { flex: 1, fontSize: 19 }, i === 2 && { color: counts ? (difference > 0 === more ? C.good : COLORS.torque[dark ? 1 : 0]) : C.soft }]}>
+                  {value}<Text style={small(C)}> {unit}</Text>
+                </Text>
+              ))}
+            </View>
+          </View>
+        );
+      })}
       {changed && <Text style={[s.soft, { fontSize: 15, paddingHorizontal: 6 }]}>{t('Nach einer neuen Motorsoftware kann das gemeldete Drehmoment falsch sein. „Leistung aus der Fahrt“ ist davon unabhängig.')}</Text>}
     </View>
   );
@@ -326,9 +323,6 @@ const styles = StyleSheet.create({
   tiled: { gap: 8, paddingHorizontal: 14, paddingVertical: 14 },
   tile: { borderRadius: 16, borderCurve: 'continuous', paddingHorizontal: 12, paddingVertical: 10, gap: 2 },
   line: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  compare: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 26 },
-  name: { flex: 1.5 },
-  figure: { flex: 1, textAlign: 'right' },
   gauge: { height: 6, borderRadius: 3, marginVertical: 7 },
   mark: { position: 'absolute', top: -3, width: 2, height: 12, marginLeft: -1, borderRadius: 1 },
 });

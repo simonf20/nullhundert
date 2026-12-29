@@ -7,7 +7,6 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.widget.Toast
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,7 +21,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -318,19 +316,18 @@ private fun Steps(run: SavedRun) {
     if (list.size < 3) return
     val marks = run.marks()
     val took = list.mapIndexed { i, (_, seconds) -> seconds - (list.getOrNull(i - 1)?.second ?: 0.0) }
-    val best = took.filter { it > 0 }.minOrNull() ?: 1.0
     val legend = listOfNotNull(
         stringResource(R.string.steps_hint, Units.name), run.withRollout()?.let { stringResource(R.string.steps_rollout, Split(0, 100).label, SavedRun.seconds(it)) }
     ).joinToString(" ")
     val pages = listOf<Pair<String, @Composable () -> Unit>>(
         stringResource(R.string.steps) to {
             StepTable(list.mapIndexed { i, (label, seconds) ->
-                Step(label, "${SavedRun.seconds(seconds)} s", if (i == 0) "" else "+${SavedRun.seconds(took[i])}", if (took[i] > 0) min(1.0, best / took[i]).toFloat() else 0f)
+                Step(label, "${SavedRun.seconds(seconds)} s", if (i == 0) "" else "+${SavedRun.seconds(took[i])}")
             }, legend)
         },
         stringResource(R.string.step_ways) to {
             StepTable(list.mapIndexed { i, (label, _, meters) ->
-                Step(label, "${Garage.decimal(meters, 1)} m", if (i == 0) "" else "+${Garage.decimal(meters - list[i - 1].third, 1)}", null)
+                Step(label, "${Garage.decimal(meters, 1)} m", if (i == 0) "" else "+${Garage.decimal(meters - list[i - 1].third, 1)}")
             }, stringResource(R.string.step_ways_hint, Units.name))
         },
         stringResource(R.string.by_way) to {
@@ -343,10 +340,10 @@ private fun Steps(run: SavedRun) {
     SwipeCard(if (marks.isEmpty()) pages.dropLast(1) else pages)
 }
 
-/** more ist der Zuwachs zum Schritt davor, push der Schub von 0 bis 1. */
-private class Step(val label: String, val value: String, val more: String, val push: Float?)
+/** more ist der Zuwachs zum Schritt davor. */
+private class Step(val label: String, val value: String, val more: String)
 
-/** Zwei gleich breite Spalten mit einem Strich dazwischen, der Strich unter jeder Zeile ist zugleich der Balken für den Schub. */
+/** Zwei gleich breite Spalten mit einem Strich dazwischen. */
 @Composable
 private fun StepTable(rows: List<Step>, hint: String) = Column(Modifier.padding(horizontal = 6.dp)) {
     HorizontalDivider(Modifier.padding(bottom = 4.dp))
@@ -355,7 +352,7 @@ private fun StepTable(rows: List<Step>, hint: String) = Column(Modifier.padding(
             if (side > 0) VerticalDivider(Modifier.padding(vertical = 8.dp))
             Column(Modifier.weight(1f)) {
                 for (step in part) {
-                    Row(Modifier.padding(top = 9.dp, bottom = 5.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
                             step.label, Modifier.weight(1f).alignByBaseline(), MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false,
                             style = MaterialTheme.typography.bodyMedium.digits()
@@ -369,9 +366,7 @@ private fun StepTable(rows: List<Step>, hint: String) = Column(Modifier.padding(
                             style = MaterialTheme.typography.bodyLarge.digits()
                         )
                     }
-                    if (step.push == null) HorizontalDivider() else Box(Modifier.fillMaxWidth().height(3.dp).background(MaterialTheme.colorScheme.outlineVariant, CircleShape)) {
-                        Box(Modifier.fillMaxWidth(step.push).height(3.dp).background(dialBlue, CircleShape))
-                    }
+                    HorizontalDivider()
                 }
             }
         }

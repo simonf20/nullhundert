@@ -13,10 +13,8 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -59,7 +57,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -472,36 +469,31 @@ private fun Compare(run: SavedRun, info: EngineInfo, partner: SavedRun?, other: 
         Versus(stringResource(R.string.obd_intake), run.info.obd[ObdValue.INTAKE]?.first()?.value, partner.info.obd[ObdValue.INTAKE]?.first()?.value, "°C", 0, null, 0.0)
     ).filter { it.a != null && it.b != null }
 
-    Column(Modifier.padding(horizontal = 6.dp)) {
-        val soft = MaterialTheme.colorScheme.onSurfaceVariant
-        Row(Modifier.padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val names = if (changed) listOf(stateName(run), stateName(partner)) else listOf(stringResource(R.string.this_run), stringResource(R.string.other_run))
-            Spacer(Modifier.weight(1.5f))
-            for (name in names + stringResource(R.string.difference)) Text(
-                name, Modifier.weight(1f), soft, textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall
-            )
-        }
-        for (row in rows) {
+    Row(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val names = if (changed) listOf(stateName(run), stateName(partner)) else listOf(stringResource(R.string.this_run), stringResource(R.string.other_run))
+        for (name in names + stringResource(R.string.difference)) Text(
+            name, Modifier.weight(1f), MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.labelMedium
+        )
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (row in rows) InnerTile {
             val step = 10.0.pow(row.digits)
             val difference = ((row.a!! * step).roundToInt() - (row.b!! * step).roundToInt()) / step // aus den gezeigten Werten, sonst passt sie manchmal nicht dazu
             val counts = row.more != null && abs(difference) >= row.least
             val shown = if (abs(difference) < 0.5 / step) "±0" else (if (difference > 0) "+" else "") + number(difference, row.digits)
-            HorizontalDivider()
-            Row(
-                Modifier.heightIn(min = 46.dp).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    buildAnnotatedString {
-                        append(row.name)
-                        withStyle(SpanStyle(soft, 13.sp)) { append(" ${row.unit}") }
-                    }, Modifier.weight(1.5f), style = MaterialTheme.typography.bodyMedium
-                )
+            Text(row.name, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(number(row.a, row.digits), number(row.b, row.digits), shown).forEachIndexed { i, value ->
+                    val soft = MaterialTheme.colorScheme.onSurfaceVariant
                     val ink = if (i < 2) MaterialTheme.colorScheme.onSurface else if (!counts) soft else if ((difference > 0) == row.more) goodColor else torqueColor
                     Text(
-                        value, Modifier.weight(1f), ink, textAlign = TextAlign.End, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
-                        style = MaterialTheme.typography.bodyLarge.digits()
+                        buildAnnotatedString {
+                            append(value)
+                            withStyle(SpanStyle(soft, 13.sp, FontWeight.Normal)) { append(" ${row.unit}") }
+                        },
+                        Modifier.weight(1f), ink, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
+                        style = MaterialTheme.typography.titleMedium.digits().copy(fontSize = 18.sp)
                     )
                 }
             }
