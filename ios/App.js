@@ -42,7 +42,7 @@ import {
 import { ANALYSIS, DEFAULT_VALUES, ObdLog, VALUES } from './obd';
 import { PREVIEW, SIGNALS } from './signal';
 import { Stopwatch } from './stoppuhr';
-import { announce, cleanUp, deviceFix, deviceValues, setStandby, startSensors } from './sensoren';
+import { announce, cleanUp, deviceFix, deviceForce, deviceValues, setStandby, startSensors } from './sensoren';
 import { decimal, setLanguage, t } from './sprache';
 import { readFile } from './tausch';
 import { Devices, hasRadio } from './verbindung';
@@ -71,11 +71,15 @@ const PHASES = {
   RUNNING: ['Messung läuft', 'Endet, sobald du vom Gas gehst'],
 };
 
+/** Misst die RaceBox auch die Beschleunigung, muss sie still liegen und nicht das Handy. */
+const onBox = (hint) => hint.replace('Handy', 'RaceBox');
+
 /** Während der Fahrt ist die App bereit, wenn das Ziel nicht im Stand beginnt. */
-function phaseTexts(phase, main, accuracy, timing) {
+function phaseTexts(phase, main, accuracy, timing, boxed) {
   const rolling = (phase === 'WAIT_STOP' || phase === 'READY') && main.from > 0;
   const early = phase === 'RUNNING' && !timing && main.from > 0; // Losgefahren, die Zeit für das Ziel beginnt erst
-  const [title, detail] = PHASES[phase];
+  const [title, hint] = PHASES[phase];
+  const detail = boxed ? onBox(hint) : hint;
   return {
     canGo: rolling || phase === 'READY' || phase === 'RUNNING',
     title: t(rolling ? 'Bereit' : title),
@@ -127,6 +131,8 @@ function Main() {
   const [result, setResult] = useState(null); // Lauf, der im Auto stehen bleibt
   const [accuracy, setAccuracy] = useState(null); // GPS-Genauigkeit in ganzen Metern
   const [source, setSource] = useState(null); // externes GPS, das gerade misst: racebox, dragy oder null
+  const [boxed, setBoxed] = useState(false); // Die RaceBox misst gerade auch die Beschleunigung
+  const boxedNow = useRef(false);
   const [status, setStatus] = useState({}); // je Platz (gps, obd), was das Gerät gerade macht
   const [search, setSearch] = useState(null); // 'gps' oder 'obd', solange nach einem Gerät gesucht wird
   const [setup, setSetup] = useState(false); // Einstellungen offen
@@ -212,7 +218,7 @@ function Main() {
       const { lastLoad } = now.current.settings;
       const run = {
         ...r, ...pathOf(recording, begin, r.curve.length), time: Date.now(), demo: demo.current, car: stamp(activeCar(now.current.settings)), guest: now.current.settings.guest ?? undefined, road: roadOf(recording, Object.keys(r.timings).some((key) => parseSplit(key).brakes)),
-        load: freshLoad(lastLoad), obd: log.during(begin, (r.curve.length - 1) * CURVE_STEP), gps: recording.fixes[recording.fixes.length - 1]?.source,
+        load: freshLoad(lastLoad), obd: log.during(begin, (r.curve.length - 1) * CURVE_STEP), gps: recording.fixes[recording.fixes.length - 1]?.source, boxed: boxedNow.current || undefined,
         side: wholeSeconds(recording.fixes).reduce(([max, before], fix) => [raise(max, before, fix), fix], [NO_MAX, null])[0].side,
       };
       const all = [run, ...now.current.runs];
@@ -295,6 +301,12 @@ function Main() {
     let count = 0;
     return {
       isRunning: () => measurer.phase === 'RUNNING',
+      onSensor(on) {
+        boxedNow.current = on;
+        setBoxed(on);
+        tracker.moved();
+        if (measurer.phase !== 'OFF') measurer.begin();
+      },
       onImu(sample) {
         tracker.onImu(sample);
         measurer.onImu(sample);
@@ -434,6 +446,7 @@ function Main() {
   // Geräte verbinden, solange die App zu sehen ist oder misst. Sonst bleiben sie für andere Apps frei.
   const radio = useMemo(() => (hasRadio ? new Devices({
     onFix: deviceFix,
+    onImu: deviceForce,
     onValues: deviceValues,
     wanted: () => askedValues(now.current.settings, measurer.phase !== 'OFF'),
     onStatus(slot, next) {
@@ -453,9 +466,10 @@ function Main() {
   useEffect(() => radio?.use(needed ? devices : {}), [needed, devices.gps?.id, devices.obd?.id]);
 
   const { main, splits } = settings;
-  const texts = phaseTexts(timing ? 'RUNNING' : phase, main, accuracy, timing);
   const running = phase === 'RUNNING' || timing;
   const off = phase === 'OFF';
+  const onDevice = off ? !!status.gps?.force : boxed;
+  const texts = phaseTexts(timing ? 'RUNNING' : phase, main, accuracy, timing, onDevice);
 
   useEffect(() => {
     if (!preview) return undefined;
@@ -500,7 +514,7 @@ function Main() {
     return publish(t('Nullhundert auf dem iPhone öffnen'));
   };
   const publish = (hint) => remote.current?.publish(withSide(mainCard({ texts, off, running, finished, runs: runsOf(runs, settings), cfg: settings })), {
-    on: !off, until: inFront ? Date.now() + STAY : ready ? leftAt.current + STAY : 0, hint,
+    boxed: onDevice, on: !off, until: inFront ? Date.now() + STAY : ready ? leftAt.current + STAY : 0, hint,
     goals: splits.map((x) => x.title), goal: splits.findIndex((x) => x.key === main.key),
     // Was das Widget zeigt, wenn die Messung aus ist, je Ziel
     idle: splits.map((x) => mainCard({ texts: { ...texts, title: t('Messung ist aus') }, off: true, runs: runsOf(runs, settings), cfg: { ...settings, main: x } })).map(({ value, unit, label }) => ({ value: value || '–', unit, label })),
@@ -610,6 +624,8 @@ function Main() {
     startedAt.current = Date.now();
     setDemoMax(NO_MAX);
     lastUse.current = Date.now();
+    boxedNow.current = false;
+    setBoxed(false);
     tracker.reset();
     trips.demo.reset();
     trips.own.begin();
@@ -658,7 +674,7 @@ function Main() {
     recall();
     mayLocate().then((ok) => {
       if (!ok || closed) return;
-      const viewer = { isRunning: () => false, onImu: (s) => tracker.onImu(s), onObd: takeObd, onFix(raw) {
+      const viewer = { isRunning: () => false, onSensor: () => tracker.moved(), onImu: (s) => tracker.onImu(s), onObd: takeObd, onFix(raw) {
         if (raw.between) return;
         const fix = takeFix(raw);
         tracker.onFix(fix);
@@ -843,7 +859,6 @@ function Main() {
   const rangeMenu = {
     title: t('Fahrten anzeigen'),
     label: range?.label ?? t('Min–Max'),
-    icon: range ? 'line.3.horizontal.decrease.circle.fill' : 'line.3.horizontal.decrease',
     hint: t('Bereich {x}, ändern', { x: range?.label ?? t('Min–Max') }),
     items: [null, ...splits].map((x) => ({
       title: x ? x.title : t('Min–Max'), selected: x?.key === range?.key, onPress: () => change({ range: x }),
@@ -860,7 +875,7 @@ function Main() {
   };
   const partner = engineRun && (comparable.find((r) => r.time === engine.partner) ?? partnerFor(engineRun, comparable, rating));
   const engineMenu = engineRuns.length > 1 ? {
-    title: t('Fahrt auswerten'), icon: 'clock.arrow.circlepath', label: clock(engineRun), hint: t('Fahrt {x}, ändern', { x: date(engineRun) }),
+    title: t('Fahrt auswerten'), label: clock(engineRun), hint: t('Fahrt {x}, ändern', { x: date(engineRun) }),
     items: engineRuns.slice(0, 20).map((r) => ({ title: `${date(r)}: ${about(r)}`, selected: r.time === engineRun.time, onPress: () => setEngine({ run: r.time, partner: null }) })),
   } : undefined;
   const playDemo = () => choose(t('Welche Demo?'), DEMOS.map(([kind, name]) => ({
@@ -879,7 +894,6 @@ function Main() {
       profile,
       menu: {
         title: t('Ziel beim Messen'),
-        icon: 'flag.checkered',
         label: main.label,
         hint: t('Ziel {x}, ändern', { x: main.label }),
         items: splits.map((x) => ({ title: x.title, selected: x.key === main.key, onPress: () => change({ main: x }) })),

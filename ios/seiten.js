@@ -27,7 +27,7 @@ import { LockProvider } from './griff';
 import { TrackMap } from './karte';
 import { estimate } from './leistung';
 import { configRows } from './konfiguration';
-import { CURVE_STEP, makeDistance, makeSplit } from './messung';
+import { CURVE_STEP, WAY_UNITS, makeDistance, makeSplit } from './messung';
 import { choose } from './rahmen';
 import { LANGUAGES, decimal, t as text } from './sprache';
 import { channels, placeAt } from './verlauf';
@@ -35,7 +35,7 @@ import { channels, placeAt } from './verlauf';
 const FIRST = BAND + 8; // Dort beginnt auf jedem Reiter das erste Element unter der Titelleiste
 const MIN_SPAN = 10; // in der gewählten Einheit
 const MAX_SPEED = 350; // km/h
-const MIN_WAY = 20; // m
+const MIN_WAY = 15; // m
 const MAX_WAY = 3000;
 const IDLE_CHOICES = [2, 5, 10, 20, 30, 0]; // Minuten, 0 = nie
 
@@ -130,6 +130,7 @@ function Quality({ run, cfg }) {
       {row(text('Wertung'), reason ? text('Ungültig') : text('Gültig'), { color: reason ? C.bad : C.good })}
       {side && row(text(split.meters ? 'Geschwindigkeit nach {x}' : 'Strecke {x}', { x: split.label }), side.join(' '))}
       {row(GPS_KINDS[run.gps]?.label ?? 'GPS', `±${run.gps ? decimal(accuracy, 1) : Math.round(accuracy)} m`)}
+      {run.gps === 'racebox' && row(text('Beschleunigung gemessen von'), run.boxed ? 'RaceBox' : 'iPhone')}
       {row(text('Steigung'), grade === null ? text('unbekannt') : `${grade < 0 ? '−' : '+'}${decimal(Math.abs(grade) * 100, 1)} % ±${decimal(gradeSigma * 100, 1)}`)}
       {level && row(text('Korrigierte Zeit'), `${sec(level.seconds)} s ±${sec(level.sigma)}`, { note: text('(auf 0 % Steigung umgerechnet)') })}
       {altitude !== null && row(text('Höhe über dem Meer'), height(altitude))}
@@ -355,7 +356,7 @@ export function EnginePage({ tools, onTools, onTool, ...props }) {
         {tools ? <ToolList onOpen={onTool} /> : <EngineView {...props} />}
       </Page>
       <SafeAreaProvider style={styles.fixed} pointerEvents="box-none">
-        <Fixed><Switcher big names={[text('Fahrt'), text('Werkzeuge')]} at={tools ? 1 : 0} onChange={(i) => onTools(i === 1)} /></Fixed>
+        <Fixed><Switcher names={[text('Fahrt'), text('Werkzeuge')]} at={tools ? 1 : 0} onChange={(i) => onTools(i === 1)} /></Fixed>
       </SafeAreaProvider>
     </>
   );
@@ -627,24 +628,34 @@ export function RunDetails({ run, runs, cfg: settings, onDelete, onCar, onLoad, 
 const maxSpeed = () => Math.floor(toUnit(MAX_SPEED));
 
 /** Prüft die Eingabe für einen eigenen Abschnitt, null heißt ungültig. */
-export function readSplit({ kind, from, to, meters }) {
-  if (kind === 'way') return /^\d+$/.test(meters) && meters >= MIN_WAY && meters <= MAX_WAY ? makeDistance(Number(meters)) : null;
+export function readSplit({ kind, from, to, meters, unit = 'm' }) {
+  if (kind === 'way') {
+    if (!/^\d+([.,]\d+)?$/.test(meters)) return null;
+    const way = Math.round(Number(meters.replace(',', '.')) * WAY_UNITS[unit] * 1e6) / 1e6;
+    return way >= MIN_WAY && way <= MAX_WAY ? makeDistance(way) : null;
+  }
   const a = /^\d+$/.test(from) ? Number(from) : NaN;
   const b = /^\d+$/.test(to) ? Number(to) : NaN;
   return Math.max(a, b) <= maxSpeed() && Math.abs(a - b) >= MIN_SPAN ? makeSplit(fromUnit(a), fromUnit(b)) : null;
 }
 
-/** Blatt für einen eigenen Abschnitt. draft = { kind: 'speed' oder 'way', from, to, meters, error } */
+// Name, Zeichen, Beispiel, kleinste und größte Strecke
+const WAYS = { m: ['Meter', 'm', '300', '15', '3000 m'], mi: ['Meilen', 'mi', '0,5', '0,01', '1,8 mi'], ft: ['Fuß', 'ft', '1000', '50', '9800 ft'] };
+
+/** Blatt für einen eigenen Abschnitt. draft = { kind: 'speed' oder 'way', from, to, meters, unit, error }, meters ist die Zahl in unit */
 export function NewSplit({ draft, onChange }) {
   const { C, s } = useTheme();
   const way = draft.kind === 'way';
+  const measure = draft.unit ?? 'm';
+  const [, sign, ...numbers] = WAYS[measure];
+  const [example, least, most] = numbers.map((x) => x.replace(',', decimal(0.5, 1)[1]));
   const field = (label, key, first, unit = unitName()) => (
     <View style={[s.row, { minHeight: 56 }, !first && s.divider]}>
       <Text style={[s.text, { flex: 1 }]}>{label}</Text>
       <TextInput
-        accessibilityLabel={text('{x} in {u}', { x: label, u: unit })} value={draft[key]} autoFocus={first} keyboardType="number-pad" maxLength={4}
+        accessibilityLabel={text('{x} in {u}', { x: label, u: unit })} value={draft[key]} autoFocus={first} keyboardType={way ? 'decimal-pad' : 'number-pad'} maxLength={way ? 6 : 4}
         onChangeText={(value) => onChange({ ...draft, [key]: value, error: false })}
-        placeholder={way ? '300' : first ? '0' : '100'} placeholderTextColor={C.soft} style={[styles.input, { color: C.ink }]} />
+        placeholder={way ? example : first ? '0' : '100'} placeholderTextColor={C.soft} style={[styles.input, { color: C.ink }]} />
       <Text style={s.soft}>{unit}</Text>
     </View>
   );
@@ -652,16 +663,17 @@ export function NewSplit({ draft, onChange }) {
     <Page keyboardShouldPersistTaps="handled">
       <Switcher names={[text('Geschwindigkeit'), text('Strecke')]} at={way ? 1 : 0} onChange={(i) => onChange({ ...draft, kind: i ? 'way' : 'speed', error: false })} />
       <View key={draft.kind} style={s.list}>
-        {way ? field(text('Strecke ab dem Stand'), 'meters', true, 'm') : (
+        {way ? field(text('Strecke ab dem Stand'), 'meters', true, sign) : (
           <>
             {field(text('Start'), 'from', true)}
             {field(text('Ziel'), 'to', false)}
           </>
         )}
       </View>
+      {way && <Chips value={measure} onChange={(unit) => onChange({ ...draft, unit, error: false })} choices={Object.entries(WAYS).map(([key, [name]]) => [key, text(name)])} />}
       {draft.error && (
         <Text accessibilityLiveRegion="assertive" style={[s.soft, styles.hint, { color: C.bad }]}>
-          {way ? text('Die Strecke muss zwischen {x} und {y} m liegen.', { x: MIN_WAY, y: MAX_WAY }) : text('Start und Ziel müssen mindestens {x} {u} auseinanderliegen und dürfen höchstens {y} {u} betragen.', { x: MIN_SPAN, y: maxSpeed() })}
+          {way ? text('Die Strecke muss zwischen {x} und {y} liegen.', { x: least, y: most }) : text('Start und Ziel müssen mindestens {x} {u} auseinanderliegen und dürfen höchstens {y} {u} betragen.', { x: MIN_SPAN, y: maxSpeed() })}
         </Text>
       )}
       <Text style={[s.soft, styles.hint]}>{text(way ? 'Gemessen werden die Zeit bis dorthin und die erreichte Geschwindigkeit.' : 'Ist das Ziel kleiner als der Start, misst die App den Bremsweg.')}</Text>

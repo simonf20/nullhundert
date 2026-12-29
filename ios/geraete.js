@@ -57,69 +57,116 @@ export class UbxReader {
   }
 }
 
-const WEEK = 604800; // s
+const G = 9.80665;
 
-/** Werte einer Nachricht, null ohne brauchbares GPS. clock ist die Uhr des Geräts in Sekunden. */
+/**
+ * Werte einer Nachricht. clock ist die Uhr des Geräts in Sekunden. fix fehlt ohne brauchbares GPS.
+ * force ist die Beschleunigung samt Schwerkraft in m/s², nur bei RaceBox: Mittel aus 1000 Werten pro Sekunde. dragy sendet keine.
+ */
 export function readMessage(type, id, d) {
   // [Tempo, Kurs, Tempofehler, Höhe, Ortsfehler, Höhenfehler]
   let at;
   if (type === 0xff && id === 0x01 && d.byteLength >= 80) at = [48, 52, 56, 36, 40, 44]; // RaceBox
   else if (type === 0x01 && id === 0x07 && d.byteLength >= 92) at = [60, 64, 68, 36, 40, 44]; // u-blox NAV-PVT, dragy
   else return null;
-  if (d.getUint8(20) !== 3 || !(d.getUint8(21) & 1)) return { satellites: d.getUint8(23), fix: null };
+  const clock = d.getUint32(0, true) / 1000;
+  const force = type === 0xff ? { x: (d.getInt16(68, true) / 1000) * G, y: (d.getInt16(70, true) / 1000) * G, z: (d.getInt16(72, true) / 1000) * G } : null;
+  if (d.getUint8(20) !== 3 || !(d.getUint8(21) & 1)) return { satellites: d.getUint8(23), clock, force, fix: null };
   const int = (offset) => d.getInt32(offset, true);
   const speed = Math.max(0, int(at[0]) / 1000);
   return {
-    satellites: d.getUint8(23),
+    satellites: d.getUint8(23), clock, force,
     fix: {
-      clock: d.getUint32(0, true) / 1000, speed, sigma: int(at[2]) / 1000, course: speed > 1 ? (int(at[1]) / 1e5 + 360) % 360 : undefined,
+      speed, sigma: int(at[2]) / 1000, course: speed > 1 ? (int(at[1]) / 1e5 + 360) % 360 : undefined,
       altitude: int(at[3]) / 1000, accuracy: int(at[4]) / 1000, altitudeSigma: int(at[5]) / 1000, lat: int(28) / 1e7, lon: int(24) / 1e7,
     },
   };
 }
 
-/**
- * Rechnet die Uhr des Geräts auf die des Handys um. Der kleinste Abstand zwischen beiden passt am besten, alles darüber ist Wartezeit im Funk.
- * Nur ein Wert pro Sekunde treibt Start- und Stopperkennung an wie beim Handy-GPS, die übrigen (between) machen die Zeiten genauer.
- */
+/** Rechnet die Uhr des Geräts auf die des Handys um. Der kleinste Abstand zwischen beiden passt am besten, alles darüber ist Wartezeit im Funk. */
 export class DeviceClock {
   constructor() {
     this.lag = null;
     this.last = null;
-    this.second = null;
   }
 
   /** arrived in Sekunden Uhrzeit. null bei doppelten oder veralteten Werten. */
-  stamp(fix, arrived) {
-    const { clock, ...rest } = fix;
-    if (this.last !== null && clock < this.last - WEEK / 2) this.lag = null; // neue GPS-Woche
+  stamp(clock, arrived) {
+    // Springt sie zurück, hat das Gerät gerade erst die Uhrzeit bekommen, oder eine neue GPS-Woche beginnt
+    if (this.last !== null && clock < this.last - 1) this.lag = null;
     else if (this.last !== null && clock <= this.last) return null;
     this.last = clock;
     const lag = arrived - clock;
     // Ein Sprung heißt: Das Gerät hat seine Uhr gestellt
     if (this.lag === null || lag < this.lag || lag > this.lag + 5) this.lag = lag;
-    const second = Math.floor(clock + 1e-6);
-    const between = second === this.second;
-    this.second = second;
-    return { ...rest, time: clock + this.lag, external: true, ...(between ? { between } : null) };
+    return clock + this.lag;
   }
 }
 
-/** Macht aus Bluetooth-Stücken Fixes mit der Uhrzeit des Handys. onStatus({ satellites, fix }) nur bei einer Änderung. */
+const FAST = 0.06; // s, langsamere Werte taugen nicht für die Beschleunigung
+const HOLE = 2; // s, so lange Lücken im Funk werden überbrückt
+
+/**
+ * Füllt die 25 Werte pro Sekunde der RaceBox auf 100 auf, so viele liefert auch der Sensor im Handy.
+ * Sendet sie langsamer, etwa während sie selbst mit wenigen Werten aufzeichnet, bleibt der Sensor im Handy zuständig.
+ */
+export class ForceStream {
+  constructor(onImu) {
+    this.onImu = onImu;
+    this.before = null;
+    this.quick = 0;
+    this.slow = 0;
+  }
+
+  get active() {
+    return this.quick >= 10;
+  }
+
+  add(time, v) {
+    const { before } = this;
+    if (before && time <= before.time && time > before.time - 1) return;
+    this.before = { ...v, time };
+    const gap = before ? time - before.time : 0;
+    if (gap <= 0) return;
+    if (gap <= FAST) {
+      this.quick++;
+      this.slow = 0;
+    } else if (++this.slow >= 5) this.quick = 0;
+    if (!this.active || gap > HOLE) return;
+    const parts = Math.max(1, Math.round(gap * 100));
+    for (let i = 1; i <= parts; i++) {
+      const at = (key) => before[key] + ((this.before[key] - before[key]) * i) / parts;
+      this.onImu({ time: at('time'), x: at('x'), y: at('y'), z: at('z') });
+    }
+  }
+}
+
+/**
+ * Macht aus Bluetooth-Stücken Werte mit der Uhrzeit des Handys. onImu bekommt die Beschleunigung der RaceBox.
+ * onStatus({ satellites, fix, force }) nur bei einer Änderung, force heißt: Das Gerät misst auch die Beschleunigung.
+ * Nur ein Fix pro Sekunde treibt Start- und Stopperkennung an wie beim Handy-GPS, die übrigen (between) machen die Zeiten genauer.
+ */
 export class GpsStream {
-  constructor(kind, onFix, onStatus) {
+  constructor(kind, onFix, onStatus, onImu) {
     this.clock = new DeviceClock();
     this.arrived = 0;
     this.told = '';
+    this.second = null;
+    const forces = onImu && new ForceStream(onImu);
     this.reader = new UbxReader((type, id, view) => {
       const message = readMessage(type, id, view);
       if (!message) return;
-      const { satellites, fix } = message;
-      const next = `${satellites} ${!!fix}`;
-      if (next !== this.told) onStatus?.({ satellites, fix: !!fix });
+      const { satellites, clock, fix, force } = message;
+      const time = this.clock.stamp(clock, this.arrived);
+      if (time !== null && force) forces?.add(time, force);
+      const status = { satellites, fix: !!fix, force: !!forces?.active };
+      const next = JSON.stringify(status);
+      if (next !== this.told) onStatus?.(status);
       this.told = next;
-      const stamped = fix && this.clock.stamp(fix, this.arrived);
-      if (stamped) onFix({ ...stamped, source: kind });
+      if (time === null || !fix) return;
+      const second = Math.floor(clock + 1e-6);
+      onFix({ ...fix, time, external: true, ...(second === this.second ? { between: true } : null), source: kind });
+      this.second = second;
     });
   }
 
@@ -130,8 +177,8 @@ export class GpsStream {
   }
 }
 
-/** Baut eine Nachricht, wie das Gerät sie sendet, für Demo und Tests. fix = null heißt: noch keine Satelliten. */
-export function packMessage(kind, clock, fix) {
+/** Baut eine Nachricht, wie das Gerät sie sendet, für Demo und Tests. fix = null heißt: noch keine Satelliten. force in m/s². */
+export function packMessage(kind, clock, fix, force) {
   const racebox = kind === 'racebox';
   const d = new DataView(new ArrayBuffer(racebox ? 80 : 92));
   const [speed, course, sigma] = racebox ? [48, 52, 56] : [60, 64, 68];
@@ -150,6 +197,7 @@ export function packMessage(kind, clock, fix) {
     int(course, (fix.course ?? 0) * 1e5);
     int(sigma, fix.sigma * 1000);
   }
+  if (racebox && force) ['x', 'y', 'z'].forEach((key, i) => d.setInt16(68 + 2 * i, Math.round((force[key] / G) * 1000), true));
   const body = [racebox ? 0xff : 0x01, racebox ? 0x01 : 0x07, d.byteLength & 255, d.byteLength >> 8, ...new Uint8Array(d.buffer)];
   let ckA = 0;
   let ckB = 0;

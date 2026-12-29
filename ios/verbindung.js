@@ -18,9 +18,9 @@ export function sortOut({ name, services }) {
 }
 
 class GpsLink {
-  constructor({ id, kind }, { onFix, onStatus }) {
+  constructor({ id, kind }, { onFix, onImu, onStatus }) {
     Object.assign(this, { id, kind, onStatus });
-    this.stream = new GpsStream(kind, onFix, (status) => onStatus({ state: 'on', ...status }));
+    this.stream = new GpsStream(kind, onFix, (status) => onStatus({ state: 'on', ...status }), onImu);
   }
 
   start(characteristics) {
@@ -78,7 +78,7 @@ class ObdLink {
 }
 
 /**
- * handlers = { onFix(fix), onValues(werte), onStatus(slot, status), wanted() }
+ * handlers = { onFix(fix), onImu(beschleunigung), onValues(werte), onStatus(slot, status), wanted() }
  * status.state: 'search' wird gesucht, 'car' wartet auf das Auto, 'on' liefert Werte, 'strange' unbekannter Adapter, 'off' Bluetooth aus, 'denied' nicht erlaubt.
  */
 export class Devices {

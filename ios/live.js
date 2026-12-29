@@ -32,6 +32,14 @@ export class LiveTracker {
     this.peakSpeed = this.speed * 3.6; // km/h
   }
 
+  /** Ab jetzt misst ein anderer Sensor. Die Fahrtrichtung wird neu gelernt, die Höchstwerte bleiben. */
+  moved() {
+    this.last = null;
+    this.sum = ZERO;
+    this.count = 0;
+    this.forget();
+  }
+
   forget() {
     this.w = 0;
     this.wa = 0;

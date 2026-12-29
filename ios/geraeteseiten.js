@@ -15,7 +15,7 @@ export function stateText(slot, status) {
     case 'car': return t('Verbunden, wartet auf das Auto. Ist die Zündung an?');
     case 'on':
       if (slot === 'obd') return t('Verbunden');
-      return status.fix ? t('Verbunden, {x} Satelliten', { x: status.satellites }) : t('Verbunden, sucht noch Satelliten');
+      return status.fix ? t(status.force ? 'Verbunden, {x} Satelliten, misst auch die Beschleunigung' : 'Verbunden, {x} Satelliten', { x: status.satellites }) : t('Verbunden, sucht noch Satelliten');
     default: return t('Wird gesucht. Ist es eingeschaltet?');
   }
 }
@@ -96,7 +96,7 @@ export function DeviceSearch({ radio, slot, onPick, cfg }) {
           {!all && slot === 'obd' && <View style={s.list}><LinkRow first label={t('Mein OBD-Adapter fehlt')} onPress={() => setAll(true)} /></View>}
         </>
       )}
-      <Text style={[s.soft, styles.info]}>{t(slot === 'gps' ? 'Passende Geräte sind zum Beispiel dragy DRG70-C, dragy Pro und RaceBox Mini (S). Sie liefern die GPS-Daten mit bis zu 25 Hz. Die Beschleunigung misst weiterhin das Handy.' : 'Nötig ist ein OBD2-Adapter mit ELM327 und Bluetooth LE ab 4.0, zum Beispiel der Veepeak OBDCheck BLE+.')}</Text>
+      <Text style={[s.soft, styles.info]}>{t(slot === 'gps' ? 'Passende Geräte sind zum Beispiel dragy DRG70-C, dragy Pro und RaceBox Mini (S). Sie liefern die GPS-Daten mit bis zu 25 Hz. RaceBox misst auch die Beschleunigung und muss dafür fest im Auto liegen. Bei dragy misst sie weiterhin das Handy.' : 'Nötig ist ein OBD2-Adapter mit ELM327 und Bluetooth LE ab 4.0, zum Beispiel der Veepeak OBDCheck BLE+.')}</Text>
       <Text style={[s.soft, styles.info]}>{t(slot === 'gps' ? 'Koppeln in den iPhone-Einstellungen ist nicht nötig. Schließe vorher die RaceBox- oder dragy-App, das Gerät verbindet sich immer nur mit einer App.' : 'Koppeln in den iPhone-Einstellungen ist nicht nötig. Schließe vorher andere OBD-Apps wie Car Scanner, der Adapter verbindet sich immer nur mit einer App.')}</Text>
     </ScrollView>
   );

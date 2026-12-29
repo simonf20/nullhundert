@@ -64,7 +64,8 @@ export class Remote {
    * card = { state, title, value, unit, label, detail } wie die Hauptkarte, on = Messung an, until = bis wann die App wach bleibt (ms).
    * goals sind die Namen aller Abschnitte, goal der gewählte, idle je Abschnitt { value, unit, label } ohne Messung. hint steht auf der Uhr statt eines Fehlers.
    */
-  publish(card, { on, until, goals, goal, idle, hint }) {
+  publish(card, { on, until, goals, goal, idle, hint, boxed }) {
+    const still = t(boxed ? 'An, RaceBox nicht bewegen' : 'An, Handy nicht bewegen');
     const button = t(on ? 'Beenden' : 'Starten');
     const { state: mode, title, label } = card;
     const [value, unit] = [card.value ?? '', card.unit ?? ''];
@@ -79,9 +80,9 @@ export class Remote {
     // iOS begrenzt, wie oft sich ein Widget ändern darf. Zwischenstände wie „Anhalten“ zeigt die Live-Kachel.
     const shown = mode === 'best' || mode === 'done' ? mode : on ? 'running' : 'off';
     const props = {
-      mode: shown, on, value: value || '–', unit, label, goal, idle, start: t('Starten'), stop: t('Beenden'), titleOn: t('An, Handy nicht bewegen'), titleOff: t('Messung ist aus'),
+      mode: shown, on, value: value || '–', unit, label, goal, idle, start: t('Starten'), stop: t('Beenden'), titleOn: still, titleOff: t('Messung ist aus'),
       change: t('Ziel wechseln'), asleep: until <= Date.now(), hint: t('Nullhundert auf dem iPhone öffnen'),
-      title: shown === mode || !on ? title : t('An, Handy nicht bewegen'),
+      title: shown === mode || !on ? title : still,
     };
     // Bis wann die App wach bleibt, darf sich um ein paar Minuten verschieben, ohne das Widget neu zu zeichnen
     const key = JSON.stringify([props, on ? 0 : Math.round(until / 300000)]);

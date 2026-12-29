@@ -2,7 +2,7 @@
 // Änderungen bitte immer in beiden Apps machen.
 // Zeiten in Sekunden, Beschleunigung in m/s², Geschwindigkeit in m/s.
 import { shown, unitName } from './einheit';
-import { t as text } from './sprache';
+import { decimal, t as text } from './sprache';
 
 /** Abschnitt in km/h. from = 0 heißt: ab Stillstand. Ist to kleiner als from, geht es ums Bremsen. */
 export function makeSplit(from, to) {
@@ -20,15 +20,26 @@ export function makeSplit(from, to) {
 }
 
 const MILE = 1609.344; // m
+const FOOT = 0.3048; // m
+export const WAY_UNITS = { m: 1, mi: MILE, ft: FOOT };
 const NAMES = [[MILE / 8, '⅛ Meile'], [MILE / 4, '¼ Meile'], [MILE / 2, '½ Meile'], [MILE, '1 Meile']];
+
+/** Strecken heißen so, wie sie eingegeben wurden: in Metern, Meilen oder Fuß. Woran man das erkennt: Nur dort ist die Zahl rund. */
+function wayName(meters) {
+  const name = NAMES.find(([m]) => Math.abs(m - meters) < 0.5);
+  if (name) return text(name[1]);
+  const round = (value) => Math.abs(value - Math.round(value)) < 1e-4;
+  if (round(meters)) return `${Math.round(meters)} m`;
+  if (round((meters / MILE) * 100)) return `${decimal(meters / MILE, 2).replace(/0$/, '')} ${text('Meilen')}`;
+  return round(meters / FOOT) ? `${Math.round(meters / FOOT)} ft` : `${Math.round(meters)} m`;
+}
 
 /** Strecke aus dem Stand als Ziel. Gemessen wird sie nicht eigens, Zeit und Tempo ergeben sich aus der Kurve des Laufs. */
 export function makeDistance(meters) {
   return {
     key: `m${meters}`, meters, from: 0, to: 0, brakes: false,
     get label() {
-      const name = NAMES.find(([m]) => Math.abs(m - meters) < 0.5);
-      return name ? text(name[1]) : `${Math.round(meters)} m`;
+      return wayName(meters);
     },
     get title() {
       return this.label;
