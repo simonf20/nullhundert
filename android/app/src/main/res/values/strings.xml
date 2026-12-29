@@ -284,8 +284,8 @@
     <string name="set_goal">Goal and ranges</string>
     <string name="set_start">Start and stop</string>
     <string name="set_look">Appearance, language and unit</string>
-    <string name="set_start_detail">Launch sensitivity %1$s, stops after %2$d minutes parked</string>
-    <string name="set_start_never">Launch sensitivity %1$s, never stops by itself</string>
+    <string name="set_start_detail">%1$s, stops after %2$d min parked</string>
+    <string name="set_start_never">%1$s, never stops by itself</string>
     <string name="voice_detail">Spoken after every run, through the phone or the car</string>
     <string name="devices_hint">External GPS makes the times more accurate. An OBD adapter reads values such as torque and boost from the car. Both work at the same time.</string>
     <string name="device_remove">Remove %1$s</string>

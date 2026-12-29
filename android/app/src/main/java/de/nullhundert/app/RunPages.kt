@@ -23,6 +23,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
@@ -368,6 +369,7 @@ fun RunPage(
             Text("${run.headlineValue} ${run.headlineUnit}", style = MaterialTheme.typography.headlineLarge.digits(), fontWeight = FontWeight.Bold, maxLines = 1)
         }
         run.info.weather?.let { Soft(weatherText(it)) }
+        HorizontalDivider(Modifier.padding(top = 14.dp, bottom = 4.dp))
         RunCharts(run, state.obdValues)
     }
     if (run.rated) Quality(run)

@@ -819,6 +819,7 @@ function Main() {
   const rangeMenu = {
     title: t('Fahrten anzeigen'),
     label: range?.label ?? t('Min–Max'),
+    icon: range ? 'line.3.horizontal.decrease.circle.fill' : 'line.3.horizontal.decrease',
     hint: t('Bereich {x}, ändern', { x: range?.label ?? t('Min–Max') }),
     items: [null, ...splits].map((x) => ({
       title: x ? `${x.label} ${unitName()}` : t('Min–Max'), selected: x?.key === range?.key, onPress: () => change({ range: x }),
@@ -835,7 +836,7 @@ function Main() {
   };
   const partner = engineRun && (comparable.find((r) => r.time === engine.partner) ?? partnerFor(engineRun, comparable, rating));
   const engineMenu = engineRuns.length > 1 ? {
-    title: t('Fahrt auswerten'), label: clock(engineRun), hint: t('Fahrt {x}, ändern', { x: date(engineRun) }),
+    title: t('Fahrt auswerten'), icon: 'clock.arrow.circlepath', label: clock(engineRun), hint: t('Fahrt {x}, ändern', { x: date(engineRun) }),
     items: engineRuns.slice(0, 20).map((r) => ({ title: `${date(r)}: ${about(r)}`, selected: r.time === engineRun.time, onPress: () => setEngine({ run: r.time, partner: null }) })),
   } : undefined;
   const playDemo = () => choose(t('Welche Demo?'), DEMOS.map(([kind, name]) => ({
@@ -854,6 +855,7 @@ function Main() {
       profile,
       menu: {
         title: t('Ziel beim Messen'),
+        icon: 'flag.checkered',
         label: main.label,
         hint: t('Ziel {x}, ändern', { x: main.label }),
         items: splits.map((x) => ({ title: `${x.label} ${unitName()}`, selected: x.key === main.key, onPress: () => change({ main: x }) })),

@@ -546,6 +546,7 @@ export function RunDetails({ run, runs, cfg: settings, onDelete, onCar, onLoad, 
           <Text style={[styles.runTime, { color: C.ink }]}>{headlineValue(run, cfg)}<Text style={{ fontSize: 17, color: C.soft }}> {headlineUnit(run, cfg)}</Text></Text>
         </View>
         <Weather run={run} />
+        <View style={[s.divider, { marginTop: 16 }]} />
         <RunCharts key={`${run.time} ${shownKey}`} run={run} runs={runs} cfg={cfg} />
       </View>
       <Quality run={run} cfg={cfg} />
@@ -716,7 +717,7 @@ export function SettingsPage({ cfg, onChange, off, onDemo, onConfig, onGuide, ga
   const { s } = useTheme();
   const nameOf = (list, key) => text(list.find(([k]) => k === key)[1]);
   const sense = nameOf(SENSE, cfg.launch);
-  const start = cfg.idleMinutes ? text('Startempfindlichkeit {x}, Ende nach {y} Minuten Stand', { x: sense, y: cfg.idleMinutes }) : text('Startempfindlichkeit {x}, endet nicht von selbst', { x: sense });
+  const start = cfg.idleMinutes ? text('{x}, Ende nach {y} min im Stand', { x: sense, y: cfg.idleMinutes }) : text('{x}, endet nicht von selbst', { x: sense });
   return (
     <Page>
       <Text accessibilityRole="header" style={[s.heading, { marginTop: 0 }]}>{text('Garage')}</Text>

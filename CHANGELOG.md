@@ -4,6 +4,7 @@
 
 ### Android 1.15.0
 
+- Diagramm in den Fahrtdetails mit Linie abgesetzt, Gast-Profil in Blau
 - Neues Logo mit Verlauf und weichem Schatten
 - Einstellungen neu geordnet: Garage, Geräte, Messung, Anzeige, Android Auto und Hilfe. Die Sprachausgabe steht jetzt unter „Messung“
 - Beim Verbinden steht, welche GPS-Geräte und OBD-Adapter passen
@@ -27,6 +28,8 @@
 
 ### iPhone 1.15.0
 
+- Diagramm in den Fahrtdetails mit Linie abgesetzt, Gast-Profil in Blau
+- Auswahl oben rechts als runder Knopf ohne Text
 - Neues Logo mit Verlauf und weichem Schatten
 - Einstellungen neu geordnet: Garage, Geräte, Messung, Anzeige, CarPlay und Hilfe. Die Sprachausgabe steht jetzt unter „Messung“
 - Beim Verbinden steht, welche GPS-Geräte und OBD-Adapter passen
