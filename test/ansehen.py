@@ -129,7 +129,7 @@ try:
         S('input swipe 200 1950 200 1400 500'); time.sleep(.8)
     pic('18'); tap('Zur\u00fcck',desc=True,scroll=0)
     zahnrad(); time.sleep(1); pic('18b'); S('input swipe 540 1900 540 900 500'); time.sleep(1); pic('18c'); S('input swipe 540 1900 540 900 500'); time.sleep(1); pic('18d'); [S('input swipe 540 1900 540 300 200') for _ in range(5)]; time.sleep(1); pic('19'); tap('Neu in dieser',scroll=1); pic('20'); back(); back()
-    demo('Kurvige Strecke',8,shots=[(7,'21')]); S('input swipe 900 800 150 800 250'); time.sleep(2); pic('22')
+    demo('Kurvige Strecke',8,shots=[(7,'21')]); S('input swipe 900 800 150 800 250'); time.sleep(2); pic('22'); S('input swipe 900 800 150 800 250'); time.sleep(12); pic('22a')
     tap('Messen',last=True); time.sleep(1); pic('23'); tap('Messung beenden',scroll=0); time.sleep(1)
     demo('Viertelmeile',29,shots=[(20,'24')]); time.sleep(3); pic('25'); tap('Fahrten',last=True); time.sleep(1); hoch(); pic('26')
     n=[x for x in nodes() if '\u2013' in x[0] and 'km/h' in x[0] and x[2][1]>900]; b=n[0][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(2); pic('27'); S('input swipe 900 700 150 700 250'); time.sleep(1); tap('80\u2013120',scroll=0); time.sleep(1); pic('27a'); S('input swipe 200 1900 200 900 500'); time.sleep(1); pic('27b')
