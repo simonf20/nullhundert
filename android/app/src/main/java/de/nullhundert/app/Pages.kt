@@ -251,8 +251,9 @@ fun Comparison(run: SavedRun) {
 
 /** Ein Wert in einer kleinen Kachel. sub steht klein darunter, etwa das Maximum. Mit onPick lässt sie sich auswählen. */
 class Fact(
-    val label: String, val value: String, val sub: String? = null, val picked: Boolean = false, val onPick: (() -> Unit)? = null,
-    val tag: Pair<String, Color>? = null, val change: Pair<String, Color?>? = null, val gauge: Gauge? = null, val more: String? = null
+    val label: String, val value: String, val sub: String? = null, val picked: Boolean = false,
+    val tag: Pair<String, Color>? = null, val change: Pair<String, Color?>? = null, val gauge: Gauge? = null, val more: String? = null,
+    val onPick: (() -> Unit)? = null
 )
 
 /** Balken in einer Kachel mit einer Marke für den besten Wert, beide von 0 bis 1. */
