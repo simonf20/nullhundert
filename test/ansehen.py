@@ -45,7 +45,7 @@ S(f'am start -W -n {A}/.MainActivity'); time.sleep(3); S(f'am force-stop {A}'); 
 S(f'am start -W -n {A}/.MainActivity'); time.sleep(5); pic('01_messen_gast')
 sh('push','test/foto.jpg','/sdcard/Pictures/foto.jpg'); S('am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/foto.jpg'); S('content call --uri content://media --method scan_volume --arg external_primary')
 falsch=0
-def drive():
+def drive(telefon=True):
     s=socket.create_connection(('localhost',5554)); s.settimeout(.01)
     def say(x):
         s.sendall((x+'\n').encode())
@@ -56,8 +56,8 @@ def drive():
     while time.time()-t0<48:
         t=time.time()-t0; dt=time.time()-last; last=time.time()
         a=9*math.exp(-(t-25)/4) if 25<t<33 else (-2 if t>=33 and v>0 else 0)
-        v=max(0,v+a*dt); G.state.update(v=v,lat=lat); lat+=v*dt/111320
-        say(f'sensor set acceleration 0:{a:.3f}:9.81'); 
+        v=max(0,v+a*dt); G.state.update(v=v,lat=lat,a=a); lat+=v*dt/111320
+        say(f'sensor set acceleration 0:{a if telefon else 0:.3f}:9.81'); 
         if t>=nextg:
             say(f'geo fix 11.42 {lat:.6f} {370+(lat-48.76)*111320*.01:.2f} 10 {(v+falsch*(v>0))*1.94384:.3f}'); say(f'sensor set pressure {970-(lat-48.76)*111320*.01/8.3:.3f}'); nextg+=1
         time.sleep(.02)
@@ -111,7 +111,18 @@ try:
         if n: b=n[0][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(1.5)
         else: print('FEHLT',x)
     def skip(n): print('skip',n,S(f'run-as {A} am start-foreground-service --user 0 -n {A}/.MeasureService -a TEST --ei skip {n}').strip()[-200:]); time.sleep(1.2)
-    zahnrad(); tap('Ziel und',scroll=8); time.sleep(1); pic('30'); tap('Eigenen Abschnitt'); tap('Strecke',scroll=0); time.sleep(1); tap('Strecke ab',scroll=0); type_('5'); tap('Anlegen',scroll=0); pic('31'); S('input keyevent DEL'); type_('300'); pic('31b'); tap('Anlegen',scroll=0); time.sleep(1); pic('32')
+    G.start(); time.sleep(8); zahnrad(); tap('Externes GPS',scroll=8); time.sleep(8); pic('20'); tap('RaceBox Mini',scroll=1); time.sleep(8); pic('21'); back(); time.sleep(1); pic('21b')
+    if not [x for x in nodes() if x[0].startswith('Messung starten')]: back()
+    pic('22'); th=threading.Thread(target=drive,kwargs=dict(telefon=False)); th.start(); t0=time.time(); tap('Messung starten',scroll=0)
+    for at,q in ((14,'23'),(27,'24'),(30,'25'),(41,'26')): time.sleep(max(0,at-(time.time()-t0))); pic(q)
+    th.join(); tap('Messung beenden',scroll=1); time.sleep(1); tap('Fahrten',last=True); time.sleep(1); pic('27')
+    n=[x for x in nodes() if x[2][1]>900 and x[0]=='0\u2013100 km/h' and x[2][3]<2150]
+    if n: b=n[0][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(2); pic('28')
+    for k in range(6):
+        if [x for x in nodes() if x[0].startswith('Beschleunigung gemessen') and x[2][1]<1900]: break
+        S('input swipe 200 1950 200 1200 500'); time.sleep(.8)
+    pic('29'); tap('Zur\u00fcck',desc=True,scroll=0); tap('Messen',last=True); time.sleep(1); hoch()
+    zahnrad(); tap('Ziel und',scroll=8); time.sleep(1); pic('30'); tap('Eigenen Abschnitt'); tap('Strecke',scroll=0); time.sleep(1); tap('Strecke ab',scroll=0); type_('5'); tap('Anlegen',scroll=0); pic('31'); S('input keyevent DEL'); type_('300'); pic('31b'); tap('Anlegen',scroll=0); time.sleep(1); tap('Eigenen Abschnitt'); tap('Strecke',scroll=0); tap('Fu\u00df',scroll=0); tap('Strecke ab',scroll=0); type_('1000'); pic('31c'); tap('Anlegen',scroll=0); time.sleep(1); pic('32')
     tap('\u00bc Meile',scroll=2); back(); back()
     demo('Aus dem Stand',24,shots=[(3,'33'),(10,'34'),(14,'34b')]); pic('35'); time.sleep(6); pic('35b')
     S('input swipe 540 1700 540 1000 300'); time.sleep(1); pic('35c')
@@ -133,7 +144,7 @@ try:
         for _ in range(2): S(f'input swipe 900 {y} 150 {y} 250'); time.sleep(1)
     pic('39'); tap('Zur\u00fcck',desc=True,scroll=0)
     tap('Messen',last=True); time.sleep(1); hoch(); pic('40'); n=[x for x in nodes() if x[0]=='\u00bc Meile' and x[2][1]<300][0][2]; S(f'input tap {(n[0]+n[2])//2} {(n[1]+n[3])//2}'); time.sleep(1); pic('41'); tap('0\u2013100 km/h',scroll=0)
-    demo('Aus dem Stand',14,shots=[(8,'42')]); pic('43'); time.sleep(5)
+    demo('Aus dem Stand',14,shots=[(8,'42')]); pic('43'); time.sleep(5); demo('Aus dem Stand mit RaceBox',18,shots=[(3,'50'),(8,'51')]); pic('52'); time.sleep(5)
     tap('Analyse',last=True); time.sleep(1); pic('44'); tap('Werkzeuge',scroll=0); tap('Korrigierte',scroll=2); time.sleep(1); pic('45')
     names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
     for x in names:

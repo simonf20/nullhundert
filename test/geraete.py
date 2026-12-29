@@ -5,12 +5,13 @@ from bumble.device import Device
 from bumble.gatt import Characteristic, CharacteristicValue, Service
 from bumble.hci import Address
 from bumble.transport import open_transport
-state=dict(v=0.0,lat=48.76,log=[]); T0=time.time()
+state=dict(v=0.0,a=0.0,lat=48.76,log=[]); T0=time.time()
 def note(x): state['log'].append(f'{time.time()-T0:.1f} {x}'); print('GERÄT',x,flush=True)
 def frame(kind):
     r=kind=='racebox'; d=bytearray(80 if r else 92); s,c,g=(48,52,56) if r else (60,64,68)
     struct.pack_into('<I',d,0,int((time.time()-T0+300000)*1000)); d[20]=3; d[21]=1; d[23]=17
     for at,x in ((24,11.42e7),(28,state['lat']*1e7),(36,370e3),(40,500),(44,900),(s,max(0,state['v']+(random.gauss(0,.03) if state['v'] else 0))*1000),(c,0),(g,50)): struct.pack_into('<i',d,at,int(x))
+    if r: struct.pack_into('<3h',d,68,*(int(1000*(x+random.gauss(0,.004))) for x in (-state['a']/9.80665,0.02,0.99)))
     b=(b'\xff\x01' if r else b'\x01\x07')+struct.pack('<H',len(d))+d; x=y=0
     for q in b: x=(x+q)&255; y=(y+x)&255
     return b'\xb5\x62'+bytes(b)+bytes([x,y])
