@@ -139,6 +139,7 @@ const EN = {
   'Die Strecke muss zwischen {x} und {y} m liegen.': 'The distance must be between {x} and {y} m.',
   'Gemessen werden die Zeit bis dorthin und die erreichte Geschwindigkeit.': 'You get the time to that point and the speed reached there.',
   'Achse': 'Axis',
+  ' Meter': ' meters',
   'Variante 1': 'Variant 1',
   'Variante 2': 'Variant 2',
   'Zum Ausprobieren: Variante 2 tauscht die Farben von Hintergrund und Kacheln, in Hell und Dunkel.': 'To try out: variant 2 swaps the colors of background and tiles, in light and dark.',
