@@ -580,7 +580,7 @@
     <string name="code_lambda">Oxygen sensor before cat</string>
     <string-array name="news_1_15">
         <item>Tap a best value twice to open its run, the first tap shows its date</item>
-        <item>Live: third page with distance covered and elevation profile</item>
+        <item>Live: distance with elevation profile as a third page, more color for speedometer and g-circle</item>
         <item>Charts with clearly distinguishable colors</item>
         <item>Tap a time or distance to see only that range in the chart</item>
         <item>Choose a background color under “Appearance, language and unit”</item>
@@ -589,9 +589,7 @@
         <item>New logo</item>
         <item>In the car, the result stays longer and then remains as a small line. For goals like 80–120, you see what the app is waiting for</item>
         <item>Android smartwatch: speed, g-forces and hints even before the run</item>
-        <item>Live: speedometer and g-circle with color, as large as space allows</item>
         <item>Design variant 2 to try out: background and tiles swap colors</item>
-        <item>Bigger live values, at most two side by side</item>
         <item>Clearer names in German</item>
     </string-array>
     <string-array name="news_1_14">
