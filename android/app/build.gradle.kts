@@ -18,7 +18,7 @@ android {
         minSdk = 28
         targetSdk = 34
         versionCode = 21
-        versionName = "1.14.1"
+        versionName = "1.15.0"
         ndk {
             // Handys und Emulator, die Karte bringt je Prozessor eigenen Code mit
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")

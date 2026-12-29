@@ -72,7 +72,7 @@ fun LivePage(state: UiState, padding: PaddingValues, onReset: () -> Unit, read: 
         val rows = listOf(forces.size, extra.size).sumOf { (it + columnsFor(it) - 1) / columnsFor(it) }
         // Der Tacho nimmt, was die Messwerte übrig lassen. Gerollt wird nur auf kleinen Handys mit vielen Fahrzeugdaten.
         val free = maxHeight - 56.dp - 64.dp
-        val dial = if (values) (free - 32.dp - 78.dp * rows).coerceIn(180.dp, 236.dp) else free.coerceIn(180.dp, 440.dp)
+        val dial = if (values) (free - 32.dp - 102.dp * rows).coerceIn(180.dp, 236.dp) else free.coerceIn(180.dp, 440.dp)
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally
@@ -95,13 +95,19 @@ fun LivePage(state: UiState, padding: PaddingValues, onReset: () -> Unit, read: 
 @Composable
 private fun ValuesCard(forces: List<Fact>, extra: List<Fact>, circle: (@Composable () -> Unit)? = null) = InfoCard(inset = 14) {
     if (forces.isNotEmpty()) {
-        if (circle == null) Tiles(forces, columnsFor(forces.size)) else Row(verticalAlignment = Alignment.CenterVertically) {
-            circle()
-            Box(Modifier.weight(1f).padding(start = 10.dp)) { Tiles(forces, if (forces.size < 3) 1 else 2) }
+        if (circle == null) Tiles(forces, columnsFor(forces.size), big = true) else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                circle()
+                Box(Modifier.weight(1f).padding(start = 10.dp)) { Tiles(forces.take(2), 1, big = true) }
+            }
+            if (forces.size > 2) {
+                Spacer(Modifier.height(8.dp))
+                Tiles(forces.drop(2), columnsFor(forces.size - 2), big = true)
+            }
         }
     }
     if (forces.isNotEmpty() && extra.isNotEmpty()) Spacer(Modifier.height(8.dp))
-    if (extra.isNotEmpty()) Tiles(extra, columnsFor(extra.size))
+    if (extra.isNotEmpty()) Tiles(extra, columnsFor(extra.size), big = true)
 }
 
 /** Höchstwert neben Tacho oder G-Kreis: klein „max.“, darunter die Zahl. */

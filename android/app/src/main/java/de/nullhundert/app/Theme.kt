@@ -51,10 +51,10 @@ private val Dark = darkColorScheme(
     surface = Color(0xFF121318), onSurface = Color(0xFFE3E2E6),
     surfaceVariant = Color(0xFF44474F), onSurfaceVariant = Color(0xFFC5C6D0),
     outline = Color(0xFF8F909A), outlineVariant = Color(0xFF44474F),
-    surfaceBright = Color(0xFF1C1C1E), surfaceDim = Color(0xFF121318),
+    surfaceBright = Color(0xFF232325), surfaceDim = Color(0xFF121318),
     surfaceContainerLowest = Color(0xFF0D0E13), surfaceContainerLow = Color(0xFF1A1B20),
-    surfaceContainer = Color.Black, surfaceContainerHigh = Color(0xFF2C2C2E),
-    surfaceContainerHighest = Color(0xFF33353A)
+    surfaceContainer = Color.Black, surfaceContainerHigh = Color(0xFF343437),
+    surfaceContainerHighest = Color(0xFF3C3C40)
 )
 
 @OptIn(ExperimentalTextApi::class)
@@ -80,10 +80,10 @@ val barColor: Color
 
 val canUseWallpaperColors get() = Build.VERSION.SDK_INT >= 31
 
-/** Material 3 Expressive in unserem Blau, auf Wunsch in den Farben des Hintergrundbilds. */
+/** Material 3 Expressive in unserem Blau, auf Wunsch in den Farben des Hintergrundbilds. swapped ist Variante 2: Hintergrund und Kacheln tauschen die Farbe. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun NullhundertTheme(wallpaper: Boolean, content: @Composable () -> Unit) {
+fun NullhundertTheme(wallpaper: Boolean, swapped: Boolean, content: @Composable () -> Unit) {
     val dark = isSystemInDarkTheme()
     val context = LocalContext.current
     val colors = when {
@@ -91,6 +91,8 @@ fun NullhundertTheme(wallpaper: Boolean, content: @Composable () -> Unit) {
             if (dark) dynamicDarkColorScheme(context).let { it.copy(surfaceContainer = Color.Black, surfaceBright = it.surfaceContainer) } else dynamicLightColorScheme(context)
         dark -> Dark
         else -> Light
+    }.let {
+        if (swapped) it.copy(surfaceContainer = it.surfaceBright, surfaceBright = it.surfaceContainer, surfaceContainerHigh = it.surfaceBright) else it
     }
     MaterialExpressiveTheme(colorScheme = colors, motionScheme = MotionScheme.expressive(), typography = Type, content = content)
 }

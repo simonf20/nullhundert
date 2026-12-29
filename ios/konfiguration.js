@@ -7,7 +7,7 @@ import { t, unitText } from './sprache';
 
 /** Kacheln, die sich ausblenden lassen, je Seite. Die oberste bleibt immer. */
 export const TILES = [
-  ['Messen', [['live', 'Live-Werte'], ['circle', 'G-Kreis'], ['last', 'Letzter Lauf'], ['best', 'Bestwerte']]],
+  ['Messen', [['live', 'Live-Werte'], ['circle', 'G-Kreis'], ['last', 'Letzte Fahrt'], ['best', 'Bestwerte']]],
   ['Live', [['values', 'Messwerte']]],
 ];
 const TILE_NAMES = Object.fromEntries(TILES.flatMap(([, tiles]) => tiles));

@@ -5,7 +5,7 @@ import { GlassView } from 'expo-glass-effect';
 import { StyleSheet } from 'react-native';
 import { GLASS, useTheme } from './anzeige';
 
-/** names = Texte, spoken = Texte für VoiceOver, at = Stelle des gewählten oder -1. big ist die Fassung unter der Titelleiste, sie schwebt auf Glas über dem Inhalt. */
+/** Die Schriftgröße setzt modules/uhr/ios/LookModule.swift. names = Texte, spoken = Texte für VoiceOver, at = Stelle des gewählten oder -1. big ist die Fassung unter der Titelleiste, sie schwebt auf Glas über dem Inhalt. */
 export function Switcher({ names, spoken = names, at, onChange, big }) {
   const { dark } = useTheme();
   const picker = (
@@ -18,4 +18,4 @@ export function Switcher({ names, spoken = names, at, onChange, big }) {
   return big && GLASS ? <GlassView style={styles.glass}>{picker}</GlassView> : picker;
 }
 
-const styles = StyleSheet.create({ glass: { borderRadius: 22 } });
+const styles = StyleSheet.create({ glass: { borderRadius: 26, padding: 4 } }); // ringsum gleich viel Glas

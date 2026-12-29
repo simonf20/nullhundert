@@ -1,6 +1,6 @@
 // Farben, Bausteine, Verlaufskurve und Live-Anzeige
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   Animated, AppState, Appearance, Image, PanResponder, Pressable, ScrollView, StyleSheet, Switch, Text, View, useColorScheme, useWindowDimensions,
 } from 'react-native';
@@ -18,15 +18,18 @@ import { decimal, t, unitText } from './sprache';
 /** Höhe des Streifens unter der Titelleiste, in dem die Messanzeige läuft. Die Kacheln beginnen erst darunter. */
 export const BAND = 14;
 
-// Flächen in den Stufen von iOS für gruppierte Seiten: ground = Hintergrund, card = Kachel, inner = Kachel in der Kachel
+// Flächen in Stufen wie auf gruppierten Seiten von iOS: ground = Hintergrund, card = Kachel, inner = Kachel in der Kachel
 const LIGHT = {
-  ground: '#F2F2F7', card: '#FFFFFF', inner: '#F2F2F7', bar: '#FBFBFD', line: '#E3E3E8', ink: '#111113', soft: '#66666B',
+  ground: '#EEEEF3', card: '#FFFFFF', inner: '#EEEEF3', bar: '#FBFBFD', line: '#E3E3E8', ink: '#111113', soft: '#66666B',
   blue: '#0060DF', button: '#0060DF', good: '#1B7A35', bad: '#C4281C', delete: '#D92D20', ghost: '#A9A9B0', track: '#DADAE0', record: '#E0281C', within: '#F28A00', reached: '#1B9E3F', off: '#C9C9D0',
 };
 const DARK = {
-  ground: '#000000', card: '#1C1C1E', inner: '#2C2C2E', bar: '#111113', line: '#38383A', ink: '#FFFFFF', soft: '#A5A5AD',
-  blue: '#4C9BFF', button: '#0060DF', good: '#32D76B', bad: '#FF6961', delete: '#D92D20', ghost: '#77777F', track: '#3A3A3C', record: '#FF453A', within: '#FF9F0A', reached: '#32D76B', off: '#48484C',
+  ground: '#000000', card: '#232325', inner: '#343437', bar: '#111113', line: '#414144', ink: '#FFFFFF', soft: '#A5A5AD',
+  blue: '#4C9BFF', button: '#0060DF', good: '#32D76B', bad: '#FF6961', delete: '#D92D20', ghost: '#77777F', track: '#434346', record: '#FF453A', within: '#FF9F0A', reached: '#32D76B', off: '#48484C',
 };
+// Variante 2 zum Ausprobieren: Hintergrund und Kacheln tauschen die Farbe
+const LIGHT2 = { ...LIGHT, ground: LIGHT.card, card: LIGHT.ground, inner: LIGHT.card, line: '#D9D9DF', track: '#D0D0D7' };
+const DARK2 = { ...DARK, ground: DARK.card, card: DARK.ground, inner: DARK.card, line: '#343437' };
 export const tabular = { fontVariant: ['tabular-nums'] };
 export const gText = (v) => sec(Math.abs(v));
 
@@ -42,14 +45,28 @@ const makeStyles = (C) => StyleSheet.create({
   number: { color: C.ink, fontSize: 20, fontWeight: '600', ...tabular },
   link: { color: C.blue, fontSize: 17 },
 });
-const THEMES = { light: { C: LIGHT, s: makeStyles(LIGHT) }, dark: { C: DARK, s: makeStyles(DARK) } };
+const theme = (C) => ({ C, s: makeStyles(C) });
+const THEMES = { light: [theme(LIGHT), theme(LIGHT2)], dark: [theme(DARK), theme(DARK2)] };
 export const DESIGNS = [['auto', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']];
 /** Gilt auch für Leisten, Menüs und Karten von iOS. auto folgt dem iPhone. */
 export const setDesign = (design) => Appearance.setColorScheme(design);
+let swapped = false;
+const waiting = new Set();
+/** Variante 1 oder 2, siehe LIGHT2 */
+export function setSwapped(on) {
+  if (on === swapped) return;
+  swapped = on;
+  waiting.forEach((f) => f());
+}
+const onSwap = (f) => {
+  waiting.add(f);
+  return () => waiting.delete(f);
+};
 /** Farben und Stile passend zu Hell oder Dunkel. */
 export function useTheme() {
   const dark = useColorScheme() === 'dark';
-  return { ...THEMES[dark ? 'dark' : 'light'], dark };
+  const second = useSyncExternalStore(onSwap, () => swapped, () => swapped);
+  return { ...THEMES[dark ? 'dark' : 'light'][second ? 1 : 0], dark };
 }
 
 const ICONS = {
@@ -95,7 +112,7 @@ export function PageTitle({ title, profile, onPress }) {
     <View style={styles.head}>
       {profile && (
         <Pressable accessibilityRole="button" accessibilityLabel={`${profile.hint} ${profile.name}`} onPress={onPress} hitSlop={8}>
-          <Avatar car={profile.car} size={30} />
+          <Avatar car={profile.car} size={44} />
         </Pressable>
       )}
       <Text accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={1.15} style={[styles.title, { color: C.ink }]}>{title}</Text>
@@ -104,7 +121,8 @@ export function PageTitle({ title, profile, onPress }) {
 }
 
 /** Kleine Kachel mit einem Wert, auf Wunsch mit dem Maximum oder einem Zusatz (sub) darunter. Mit onPress lässt sie sich auswählen. */
-export function Tile({ label, value, unit, max, sub, selected, onPress, size = 20, inner }) {
+export function Tile({ label, value, unit, max, sub, selected, onPress, big, size = big ? 27 : 20, inner }) {
+  const small = big ? 14 : 12;
   const { C, s } = useTheme();
   const below = sub ?? (max === undefined ? undefined : t('max. {x}', { x: max }));
   const Frame = onPress ? Pressable : View;
@@ -113,13 +131,13 @@ export function Tile({ label, value, unit, max, sub, selected, onPress, size = 2
       {...(onPress ? { onPress, accessibilityRole: 'radio', accessibilityState: { selected: !!selected } } : null)}
       style={[
         styles.tile, inner ? { backgroundColor: C.inner } : { backgroundColor: C.card, borderRadius: 20, padding: 14 },
-        onPress && { borderWidth: 2, borderColor: selected ? C.blue : 'transparent', paddingHorizontal: 8, paddingVertical: 7 },
+        big && styles.tileBig, onPress && { borderWidth: 2, borderColor: selected ? C.blue : 'transparent', paddingHorizontal: 8, paddingVertical: 7 },
       ]}>
-      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[s.soft, { fontSize: inner ? 12 : 14 }, selected && { color: C.blue, fontWeight: '600' }]}>{label}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[s.soft, { fontSize: inner ? small : 14 }, selected && { color: C.blue, fontWeight: '600' }]}>{label}</Text>
       <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: C.ink, fontSize: size, fontWeight: '600', ...tabular }}>
-        {value}{unit ? <Text style={{ fontSize: 13, fontWeight: '400', color: C.soft }}> {unit}</Text> : null}
+        {value}{unit ? <Text style={{ fontSize: big ? 15 : 13, fontWeight: '400', color: C.soft }}> {unit}</Text> : null}
       </Text>
-      {below !== undefined && <Text numberOfLines={1} style={[tabular, { color: C.soft, fontSize: inner ? 12 : 14 }]}>{below}</Text>}
+      {below !== undefined && <Text numberOfLines={1} style={[tabular, { color: C.soft, fontSize: inner ? small : 14 }]}>{below}</Text>}
     </Frame>
   );
 }
@@ -141,7 +159,7 @@ export function Tiles({ items, columns = 2, ...rest }) {
 }
 
 /** Fahrwerte vom Handy oder dem GPS-Gerät, die sich zeigen oder ausblenden lassen. */
-export const FORCES = { speed: 'Tempo', gas: 'Beschleunigung', brake: 'Verzögerung', side: 'Querkraft' };
+export const FORCES = { speed: 'Geschwindigkeit', gas: 'Beschleunigung', brake: 'Verzögerung', side: 'Querbeschleunigung' };
 
 /** Die gewünschten Fahrwerte: groß der aktuelle Wert, darunter das Maximum aus max = { speed in km/h, gas, brake, side }. */
 export function forceTiles(live, max, keys) {
@@ -172,7 +190,7 @@ export const obdPeakTiles = (high) => Object.entries(high).map(([key, v]) => (
 ));
 
 /** Zwei oder vier Kacheln stehen zu zweit, eine allein, sonst zu dritt. */
-export const columnsFor = (count) => (count === 1 ? 1 : count < 5 && count % 2 === 0 ? 2 : 3);
+export const columnsFor = (count) => (count === 1 ? 1 : 2);
 
 /** Antippbare Zeile in einer Karte. */
 export function LinkRow({ label, onPress, first, danger }) {
@@ -272,7 +290,7 @@ export function SwipeRow({ label, onDelete, disabled, children }) {
 /** Auswahl mit dem Umschalter von iOS, bei langen Texten als Reihe von Knöpfen. choices = [[Wert, Text, Text für VoiceOver]] */
 export function Chips({ choices, value, onChange }) {
   const { C, s } = useTheme();
-  if (choices.length < 7 && choices.reduce((sum, [, label]) => sum + label.length, 0) < 37) {
+  if (choices.length < 7 && choices.every(([, label]) => label.length * 8.3 + 14 < 350 / choices.length)) {
     return <Switcher names={choices.map(([, label]) => label)} spoken={choices.map(([, label, spoken]) => spoken ?? label)} at={choices.findIndex(([key]) => key === value)} onChange={(i) => onChange(choices[i][0])} />;
   }
   return (
@@ -384,18 +402,21 @@ export function useLive(tracker) {
  */
 export function StateCard({ state, title, label, detail, value, unit, accuracy, gps = 'GPS', live }) {
   const { back, from = back, to = back, ink, curve, shine } = STATES[state];
+  const [box, setBox] = useState(null); // Größe der Karte, denn ein Verlauf in Prozent wächst auf iOS nicht mit
   const text = { color: ink };
   return (
     <View style={[styles.state, { backgroundColor: back }]}>
-      <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
+      <View style={StyleSheet.absoluteFill} onLayout={(e) => setBox(e.nativeEvent.layout)}>
+        {box && <Svg key={`${box.width}x${box.height}`} width={box.width} height={box.height}>
         <Defs>
           <LinearGradient id={`state-${state}`} x1="0" y1="0" x2="1" y2="1">
             {/* Als Liste, denn einen leeren Eintrag verträgt der Verlauf auf iOS nicht */}
             {(shine ? [[0, from], [0.45, shine], [1, to]] : [[0, from], [1, to]]).map(([at, color]) => <Stop key={at} offset={at} stopColor={color} />)}
           </LinearGradient>
         </Defs>
-        <Rect width="100%" height="100%" fill={`url(#state-${state})`} />
-      </Svg>
+        <Rect width={box.width} height={box.height} fill={`url(#state-${state})`} />
+        </Svg>}
+      </View>
       {!live && (
         <Svg width={150} height={120} viewBox="0 0 150 120" style={styles.stateCurve}>
           <Defs>
@@ -438,7 +459,7 @@ const Beside = ({ value, unit, label, style, inline }) => (
 
 function LiveSpeed({ live, style }) {
   const { kmh } = useLive(live);
-  return <Beside value={shown(kmh)} unit={unitName()} label={t('Tempo {x} {u}', { x: shown(kmh) })} style={style} />;
+  return <Beside value={shown(kmh)} unit={unitName()} label={t('Geschwindigkeit {x} {u}', { x: shown(kmh) })} style={style} />;
 }
 
 /** Während des Laufs steht das Tempo groß da und die Zeit läuft daneben mit. Zehntel reichen, die Hundertstel kommen mit dem Ergebnis. */
@@ -514,7 +535,7 @@ function Dial({ live, max, size }) {
   return (
     <View
       style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}
-      accessible accessibilityLabel={live.gps ? t('Tempo {x} {u}', { x: shown(live.kmh) }) : t('Warte auf GPS')}>
+      accessible accessibilityLabel={live.gps ? t('Geschwindigkeit {x} {u}', { x: shown(live.kmh) }) : t('Warte auf GPS')}>
       <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
         <Path d={arc(center, radius, 1)} fill="none" stroke={C.track} strokeWidth={16} strokeLinecap="round" />
         {share > 0.005 && <Path d={arc(center, radius, share)} fill="none" stroke={C.blue} strokeWidth={16} strokeLinecap="round" />}
@@ -598,7 +619,7 @@ export function DialCard({ live, max = NO_MAX, small }) {
     <SwipeCard
       fill style={[{ flexGrow: 1, minHeight: 236 }, small && { maxHeight: 290 }]}
       pages={[
-        [t('Tempo'), centered((width, height) => <Dial live={live} max={max.speed} size={Math.min(width, height, 380)} />)],
+        [t('Geschwindigkeit'), centered((width, height) => <Dial live={live} max={max.speed} size={Math.min(width, height, 380)} />)],
         [t('G-Kräfte'), centered((width, height) => (live.aligned ? <GDial live={live} max={max} width={width} height={height} />
           : <Text style={[s.soft, { textAlign: 'center' }]}>{t('Einmal geradeaus beschleunigen, dann erscheinen die G-Kräfte')}</Text>))],
       ]} />
@@ -615,10 +636,11 @@ export function ValuesCard({ live, forces, extra, circle, hint }) {
       {forces.length > 0 && (circle ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <GCircle live={live} />
-          <View style={{ flex: 1 }}><Tiles inner columns={forces.length < 3 ? 1 : 2} items={forces} /></View>
+          <View style={{ flex: 1 }}><Tiles inner big columns={1} items={forces.slice(0, 2)} /></View>
         </View>
-      ) : <Tiles inner columns={columnsFor(forces.length)} items={forces} />)}
-      {extra.length > 0 && <Tiles inner columns={columnsFor(extra.length)} items={extra} />}
+      ) : <Tiles inner big columns={columnsFor(forces.length)} items={forces} />)}
+      {circle && forces.length > 2 && <Tiles inner big columns={columnsFor(forces.length - 2)} items={forces.slice(2)} />}
+      {extra.length > 0 && <Tiles inner big columns={columnsFor(extra.length)} items={extra} />}
       {learning && <Text style={s.soft}>{t('Einmal geradeaus beschleunigen, dann erscheinen die G-Kräfte')}</Text>}
     </View>
   );
@@ -638,6 +660,7 @@ const styles = StyleSheet.create({
   stateUnit: { fontSize: 24, fontWeight: '600' },
   stateNumber: { fontSize: 88, fontWeight: '700', letterSpacing: -3.5, flexShrink: 1, ...tabular },
   tile: { flex: 1, borderRadius: 16, borderCurve: 'continuous', paddingHorizontal: 10, paddingVertical: 9, gap: 1 },
+  tileBig: { paddingHorizontal: 13, paddingVertical: 13, gap: 3 },
   swipeHead: { flexDirection: 'row', alignItems: 'center', paddingLeft: 20, paddingRight: 14 },
   speedNumber: { fontWeight: '700', textAlign: 'center', ...tabular },
   title: { fontSize: 28, fontWeight: '700', letterSpacing: -0.4 },
