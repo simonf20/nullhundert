@@ -10,7 +10,7 @@ export function Switcher({ names, spoken = names, at, onChange, big }) {
         <Pressable
           key={name} accessibilityRole="tab" accessibilityLabel={spoken[i]} accessibilityState={{ selected: i === at }} onPress={() => onChange(i)}
           style={{ flex: 1, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: i !== at ? 'transparent' : dark ? '#6C6C72' : '#FFFFFF' }}>
-          <Text style={{ color: C.ink, fontSize: 16, fontWeight: i === at ? '600' : '500' }}>{name}</Text>
+          <Text style={{ color: C.ink, fontSize: 17, fontWeight: i === at ? '600' : '500' }}>{name}</Text>
         </Pressable>
       ))}
     </View>

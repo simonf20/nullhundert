@@ -70,15 +70,16 @@ const PHASES = {
 };
 
 /** Während der Fahrt ist die App bereit, wenn das Ziel nicht im Stand beginnt. */
-function phaseTexts(phase, main, accuracy) {
-  const rolling = phase === 'WAIT_STOP' && main.from > 0;
+function phaseTexts(phase, main, accuracy, timing) {
+  const rolling = (phase === 'WAIT_STOP' || phase === 'READY') && main.from > 0;
+  const early = phase === 'RUNNING' && !timing && main.from > 0; // Losgefahren, die Zeit für das Ziel beginnt erst
   const [title, detail] = PHASES[phase];
   return {
     canGo: rolling || phase === 'READY' || phase === 'RUNNING',
     title: t(rolling ? 'Bereit' : title),
-    detail: accuracy > MAX_ACCURACY && phase !== 'OFF' ? t('GPS zu ungenau, so zählt die Fahrt nicht') : !rolling ? t(detail) : main.brakes
+    detail: accuracy > MAX_ACCURACY && phase !== 'OFF' ? t('GPS zu ungenau, so zählt die Fahrt nicht') : !rolling && !early ? t(detail) : main.brakes
       ? t('Schneller als {x} {u} fahren, dann bremsen', { x: shown(main.from) })
-      : t('Etwas unter {x} {u} beginnen, dann Gas geben', { x: shown(main.from) }),
+      : t(early ? 'Die Zeit beginnt bei {x} {u}' : 'Etwas unter {x} {u} beginnen, dann Gas geben', { x: shown(main.from) }),
   };
 }
 
@@ -437,7 +438,7 @@ function Main() {
   useEffect(() => radio?.use(needed ? devices : {}), [needed, devices.gps?.id, devices.obd?.id]);
 
   const { main, splits } = settings;
-  const texts = phaseTexts(timing ? 'RUNNING' : phase, main, accuracy);
+  const texts = phaseTexts(timing ? 'RUNNING' : phase, main, accuracy, timing);
   const running = phase === 'RUNNING' || timing;
   const off = phase === 'OFF';
 
@@ -523,7 +524,7 @@ function Main() {
       const reference = bestRun(main, counted(runsOf(runs, settings)), settings);
       const curve = thin(result?.curve ?? (running ? course.current : reference?.curve ?? []));
       // Bei Zielen aus der Fahrt sieht man sonst nicht, worauf die App wartet
-      const state = running ? t('{x} läuft', { x: main.label }) : texts.canGo ? t('Bereit für {x}', { x: main.label }) : texts.title;
+      const state = running && (timing || !main.from) ? t('{x} läuft', { x: main.label }) : texts.canGo && !running ? t('Bereit für {x}', { x: main.label }) : texts.title;
       const last = runs.find((r) => r.time >= startedAt.current);
       const look = { curve, fresh: !!result || running, goal: split.brakes ? split.from : split.to, active: texts.canGo };
       if (result) {
@@ -544,7 +545,7 @@ function Main() {
           detail: [
             (texts.canGo || snapshot.kmh <= 3) && state,
             accuracy > MAX_ACCURACY ? texts.detail
-              : last && !running && (texts.canGo || snapshot.kmh <= 3) ? t('Zuletzt {x}', { x: `${headlineValue(last, settings)} ${headlineUnit(last, settings)}` })
+              : running && !timing && main.from > 0 ? texts.detail : last && !running && (texts.canGo || snapshot.kmh <= 3) ? t('Zuletzt {x}', { x: `${headlineValue(last, settings)} ${headlineUnit(last, settings)}` })
                 : gLine(snapshot) || texts.detail,
           ].filter(Boolean).join(' · '),
           short: `${shown(snapshot.kmh)}`,
@@ -561,7 +562,7 @@ function Main() {
     } catch (e) {
       console.warn('CarPlay-Anzeige nicht verfügbar', e); // etwa in den Einstellungen abgeschaltet
     }
-  }, [phase, speed, result, snapshot, settings, runs, accuracy, ready]);
+  }, [phase, timing, speed, result, snapshot, settings, runs, accuracy, ready]);
 
   function stop() {
     release.current?.();

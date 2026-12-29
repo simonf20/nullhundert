@@ -14,13 +14,13 @@ import kotlin.math.hypot
 object LivePainter {
 
     private const val RANGE = 1.2f
-    private val bold = Typeface.create("sans-serif", Typeface.BOLD)
+    private val bold get() = Faces.bold
 
     private fun fill(c: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = c }
 
-    private fun text(c: Int, size: Float, face: Typeface? = null) = fill(c).apply {
+    private fun text(c: Int, size: Float, face: Typeface = Faces.normal) = fill(c).apply {
         textSize = size
-        if (face != null) typeface = face
+        typeface = face
     }
 
     fun g(value: Double): String = String.format(Language.locale, "%.2f", abs(value))

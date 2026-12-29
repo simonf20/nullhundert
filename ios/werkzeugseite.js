@@ -25,7 +25,7 @@ export function ToolList({ onOpen }) {
         <Pressable key={key} accessibilityRole="button" onPress={() => onOpen(key)} style={[s.row, { minHeight: 68 }, i > 0 && s.divider]}>
           <View style={{ flex: 1 }}>
             <Text style={s.strong}>{t(name)}</Text>
-            <Text style={[s.soft, { fontSize: 14 }]}>{t(detail)}</Text>
+            <Text style={[s.soft, { fontSize: 15 }]}>{t(detail)}</Text>
           </View>
           <Icon name="next" color={C.soft} size={20} />
         </Pressable>
@@ -247,7 +247,7 @@ export function CodesTool({ device, status, radio, off, onSave, onConnect }) {
             {busy ? t('Einen Moment …') : !known ? t('Noch nicht ausgelesen') : clean ? t('Keine Fehler gespeichert')
               : t(known.stored.length + known.pending.length === 1 ? '1 Fehler' : '{x} Fehler', { x: known.stored.length + known.pending.length })}
           </Text>
-          <Text style={[s.soft, { fontSize: 14 }]}>
+          <Text style={[s.soft, { fontSize: 15 }]}>
             {example ? t('Beispiel') : [!connected && stateText('obd', status), device.codesAt && t('Ausgelesen: {x}', { x: date({ time: device.codesAt }) })].filter(Boolean).join(' · ') || t('Verbunden')}
           </Text>
         </View>
@@ -270,10 +270,10 @@ export function CodesTool({ device, status, radio, off, onSave, onConnect }) {
   );
 }
 
-const s0 = StyleSheet.create({ empty: { paddingVertical: 16, fontSize: 16 } });
+const s0 = StyleSheet.create({ empty: { paddingVertical: 16, fontSize: 17 } });
 
 const styles = StyleSheet.create({
-  hint: { paddingHorizontal: 4, fontSize: 14 },
+  hint: { paddingHorizontal: 4, fontSize: 13 },
   input: { width: 110, textAlign: 'right', fontSize: 20, fontWeight: '600', paddingVertical: 10, ...tabular },
-  result: { fontSize: 46, fontWeight: '700', letterSpacing: -1 },
+  result: { fontSize: 40, fontWeight: '700', letterSpacing: -1 },
 });

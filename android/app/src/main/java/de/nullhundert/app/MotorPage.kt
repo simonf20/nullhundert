@@ -214,7 +214,10 @@ private fun DrawScope.plot(info: EngineInfo, other: EngineInfo?, colors: List<Co
     val bottom = size.height - 26 * density
     fun x(rpm: Int) = side + (size.width - 2 * side) * (rpm - from) / (to - from)
     fun y(v: Double, scale: Scale) = (bottom - (bottom - 14 * density) * (v - scale.min) / (scale.max - scale.min)).toFloat()
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 12 * density }
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 12 * density
+        typeface = Faces.normal
+    }
     fun write(text: String, x: Float, y: Float, color: Int, align: Paint.Align) {
         paint.color = color
         paint.textAlign = align

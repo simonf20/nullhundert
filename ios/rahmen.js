@@ -11,7 +11,7 @@ function Button({ label, onPress }) {
   const { C } = useTheme();
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={[styles.button, { backgroundColor: C.card }]}>
-      <Text style={{ color: C.blue, fontSize: 16, fontWeight: '600' }}>{label}</Text>
+      <Text style={{ color: C.blue, fontSize: 17, fontWeight: '600' }}>{label}</Text>
     </Pressable>
   );
 }

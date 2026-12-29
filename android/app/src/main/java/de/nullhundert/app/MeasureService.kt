@@ -472,14 +472,14 @@ class MeasureService : MediaBrowserService() {
             // Bei Zielen aus der Fahrt sieht man sonst nicht, worauf die App wartet
             val label = Runs.main.label
             val doing = when {
-                phase == Phase.RUNNING -> getString(R.string.car_running, label)
-                phase.canGo -> getString(R.string.car_ready_for, label)
+                phase == Phase.RUNNING && !phase.isEarly -> getString(R.string.car_running, label)
+                phase.canGo && !phase.isEarly -> getString(R.string.car_ready_for, label)
                 else -> phase.title(this)
             }
             val last = Runs.own.firstOrNull()?.takeIf { it.time >= startedAt && phase != Phase.RUNNING }
             detail = (if (phase.canGo || !driving) "$doing · " else "") + if (last != null && !Runs.poorGps && (phase.canGo || !driving)) {
                 getString(R.string.car_last, last.headlineText)
-            } else if (snapshot.aligned && driving && !Runs.poorGps) {
+            } else if (snapshot.aligned && driving && !Runs.poorGps && !phase.isEarly) {
                 getString(R.string.car_live_detail, LivePainter.g(snapshot.forward), LivePainter.g(snapshot.right))
             } else {
                 phase.detail(this)

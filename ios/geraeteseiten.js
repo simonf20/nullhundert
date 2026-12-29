@@ -40,7 +40,7 @@ export function DeviceSettings({ cfg, status, onAdd, onRemove, onChange }) {
                 <Pressable {...actions} accessibilityRole="button" onPress={press(() => (device ? ask(slot) : onAdd(slot)))} style={[s.row, { minHeight: 64 }, i > 0 && s.divider]}>
                   <View style={{ flex: 1 }}>
                     <Text style={s.text}>{device ? `${t(title)}: ${device.name}` : t(title)}</Text>
-                    <Text style={[s.soft, { fontSize: 14 }, !device && { color: C.blue }]}>{device ? stateText(slot, status[slot]) : t(invite)}</Text>
+                    <Text style={[s.soft, { fontSize: 15 }, !device && { color: C.blue }]}>{device ? stateText(slot, status[slot]) : t(invite)}</Text>
                   </View>
                   {device ? status[slot]?.state === 'on' && <Icon name="check" color={C.good} size={22} /> : <Icon name="next" color={C.soft} size={20} />}
                 </Pressable>
@@ -86,7 +86,7 @@ export function DeviceSearch({ radio, slot, onPick, cfg }) {
                 <Pressable key={d.id} accessibilityRole="button" onPress={() => onPick({ ...d, slot })} style={[s.row, { minHeight: 60 }, i > 0 && s.divider]}>
                   <View style={{ flex: 1 }}>
                     <Text style={s.strong}>{d.name}</Text>
-                    {!all && slot === 'gps' && <Text style={[s.soft, { fontSize: 14 }]}>{GPS_KINDS[d.kind].label}</Text>}
+                    {!all && slot === 'gps' && <Text style={[s.soft, { fontSize: 15 }]}>{GPS_KINDS[d.kind].label}</Text>}
                   </View>
                   <Text style={s.link}>{t('Verbinden')}</Text>
                 </Pressable>
@@ -105,5 +105,5 @@ export function DeviceSearch({ radio, slot, onPick, cfg }) {
 
 const styles = StyleSheet.create({
   page: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 20, gap: 12 },
-  hint: { paddingHorizontal: 4, fontSize: 14 },
+  hint: { paddingHorizontal: 4, fontSize: 13 },
 });

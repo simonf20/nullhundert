@@ -187,7 +187,7 @@ export function Charts({ data: raw, step, zero = 0, start = 0, ghost, picked = [
   const cell = (label, value, unit, color, difference) => (
     <View key={label} style={{ flex: 1 }}>
       <Text numberOfLines={1} style={{ fontSize: 12, color: color ?? C.soft }}>{label}</Text>
-      <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: C.ink, fontSize: 16, fontWeight: '600', ...tabular }}>
+      <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: C.ink, fontSize: 17, fontWeight: '600', ...tabular }}>
         {value}<Text style={{ fontSize: 12, fontWeight: '400', color: C.soft }}> {unit}</Text>
       </Text>
       {difference && <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: C.blue, fontSize: 13, fontWeight: '600', ...tabular }}>{difference}</Text>}
@@ -205,7 +205,7 @@ export function Charts({ data: raw, step, zero = 0, start = 0, ghost, picked = [
         <Pressable
           accessibilityRole="button" hitSlop={5} onPress={() => setMarked(mark === null ? marker : null)}
           style={[styles.pick, { flexGrow: 0, flexBasis: 'auto', paddingHorizontal: 14, backgroundColor: C.inner, borderColor: mark === null ? 'transparent' : C.blue }]}>
-          <Text style={{ color: C.blue, fontSize: 14, fontWeight: '600' }}>{t(mark === null ? 'Differenz ab hier' : 'Marke entfernen')}</Text>
+          <Text style={{ color: C.blue, fontSize: 15, fontWeight: '600' }}>{t(mark === null ? 'Differenz ab hier' : 'Marke entfernen')}</Text>
         </Pressable>
       </View>
       <View style={styles.values}>

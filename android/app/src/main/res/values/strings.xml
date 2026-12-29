@@ -9,6 +9,7 @@
     <string name="phase_wait_stop">Stop the car</string>
     <string name="phase_wait_stop_detail">Times from 0 begin at a standstill</string>
     <string name="phase_rolling_detail">Start just below %1$d %2$s, then accelerate</string>
+    <string name="phase_early_detail">The time starts at %1$d %2$s</string>
     <string name="phase_braking_detail">Go faster than %1$d %2$s, then brake</string>
     <string name="phase_settling">Stay still briefly</string>
     <string name="phase_settling_detail">The sensor is calibrating, don’t move the phone</string>

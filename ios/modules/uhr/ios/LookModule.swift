@@ -9,8 +9,8 @@ public class LookModule: Module {
     OnCreate {
       DispatchQueue.main.async {
         let look = UISegmentedControl.appearance()
-        look.setTitleTextAttributes([.font: UIFont.systemFont(ofSize: 16, weight: .medium)], for: .normal)
-        look.setTitleTextAttributes([.font: UIFont.systemFont(ofSize: 16, weight: .semibold)], for: .selected)
+        look.setTitleTextAttributes([.font: UIFont.systemFont(ofSize: 17, weight: .medium)], for: .normal)
+        look.setTitleTextAttributes([.font: UIFont.systemFont(ofSize: 17, weight: .semibold)], for: .selected)
       }
     }
   }

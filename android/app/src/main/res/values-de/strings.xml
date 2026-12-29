@@ -7,6 +7,7 @@
     <string name="phase_wait_stop">Anhalten</string>
     <string name="phase_wait_stop_detail">Zeiten ab 0 beginnen im Stillstand</string>
     <string name="phase_rolling_detail">Etwas unter %1$d %2$s beginnen, dann Gas geben</string>
+    <string name="phase_early_detail">Die Zeit beginnt bei %1$d %2$s</string>
     <string name="phase_braking_detail">Schneller als %1$d %2$s fahren, dann bremsen</string>
     <string name="phase_settling">Kurz stehen bleiben</string>
     <string name="phase_settling_detail">Der Sensor stellt sich ein, Handy nicht bewegen</string>

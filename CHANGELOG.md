@@ -4,9 +4,10 @@
 
 ### Android 1.15.0
 
+- Einheitlich Google Sans Flex, auch in Diagrammen und Android Auto
 - Hinweis überall: Nach dem Start darf sich das Handy nicht mehr bewegen
 - Im Auto bleibt das Ergebnis 20 Sekunden groß stehen und danach, solange das Auto steht. Danach steht es klein als „Zuletzt 4,03 s“ dabei, sobald die App wieder bereit ist
-- Im Auto steht jetzt „Bereit für 80–120“ und „80–120 läuft“, wichtig bei Zielen aus der Fahrt
+- Im Auto steht jetzt „Bereit für 80–120“ und „80–120 läuft“, wichtig bei Zielen aus der Fahrt. Vorher steht dort „Die Zeit beginnt bei 80 km/h“
 - Android Auto: Unter „Fahrten“ stehen auch die übrigen Zeiten
 - Wear OS: Geschwindigkeit, G-Kräfte und Hinweise auch vor der Fahrt, Zielwechsel auch bei laufender Messung
 - Einstellung „Variante 2“ zum Ausprobieren: Hintergrund und Kacheln tauschen die Farbe, in Hell und Dunkel
@@ -23,10 +24,11 @@
 
 ### iPhone 1.15.0
 
+- Schriftgrößen einheitlich in den Stufen von Apple
 - Zweites Widget „Letzte Fahrt“ mit allen Zeiten, Datum und Uhrzeit, klein und mittel
 - Hinweis überall: Nach dem Start darf sich das Handy nicht mehr bewegen
 - Im Auto bleibt das Ergebnis 20 Sekunden groß stehen und danach, solange das Auto steht. Danach steht es klein als „Zuletzt 4,03 s“ dabei, sobald die App wieder bereit ist
-- Im Auto steht jetzt „Bereit für 80–120“ und „80–120 läuft“, wichtig bei Zielen aus der Fahrt
+- Im Auto steht jetzt „Bereit für 80–120“ und „80–120 läuft“, wichtig bei Zielen aus der Fahrt. Vorher steht dort „Die Zeit beginnt bei 80 km/h“
 - Apple Watch: Geschwindigkeit, G-Kräfte und Hinweise auch vor der Fahrt
 - Hauptkarte: Farbverlauf ohne Kante, auch wenn die Karte ihre Größe ändert
 - Profilbild so groß wie der Knopf für die Einstellungen
