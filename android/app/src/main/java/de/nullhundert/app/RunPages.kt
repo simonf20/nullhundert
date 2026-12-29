@@ -72,7 +72,7 @@ fun RunsPage(
     Choice(listOf(false, true), everything, { everything = it }) {
         stringResource(if (it) R.string.all_runs else if (state.car != null) R.string.this_car else R.string.guest)
     }
-    BestCard(mine, if (everything) state.drives else state.drives.filter { it.owner == owner }, state)
+    BestCard(mine, if (everything) state.drives else state.drives.filter { it.owner == owner }, state, onOpen, onOpenDrive)
     if (runs.isEmpty() && drives.isEmpty()) InfoCard {
         Soft(if (mine.isEmpty() || range == null) stringResource(R.string.runs_empty) else stringResource(R.string.range_none, range.label, Units.name))
     }
@@ -208,7 +208,7 @@ fun DrivePage(
         Places(points.first().let { Place(it.lat, it.lon) }, points.last().let { Place(it.lat, it.lon) })
     }
     val inside = state.runs.filter { it.info.demo == drive.demo && it.time >= drive.time && it.time <= drive.end + 2000 }
-    BestCard(inside, listOf(drive), state)
+    BestCard(inside, listOf(drive), state, onOpen)
     if (inside.isNotEmpty()) RunLinks(inside.map { it.about(Runs.rangeFocus) }, onOpen)
     Facts(
         listOf(
@@ -356,7 +356,18 @@ fun RunPage(
     var picked by rememberSaveable(opened.time) { mutableStateOf<String?>(null) }
     val run = opened.about(picked?.let(Split::parse) ?: Runs.rangeFocus)
     val timings = run.timings().toList()
-    RunValues(run, state.splits) { picked = if (picked == it.key) null else it.key }
+    var jump by remember(opened.time) { mutableStateOf<Jump?>(null) } // angetippter Höchstwert
+    RunValues(
+        run, state.splits, jump,
+        onPick = {
+            picked = if (picked == it.key) null else it.key
+            jump = null
+        },
+        onJump = {
+            picked = null
+            jump = it
+        }
+    )
     if (timings.isNotEmpty()) Soft(stringResource(R.string.range_tap), Modifier.padding(horizontal = 4.dp))
     if (timings.any { (split) -> Runs.usesRollout(split) }) {
         Soft(stringResource(R.string.rollout_used), Modifier.padding(horizontal = 4.dp))
@@ -371,7 +382,7 @@ fun RunPage(
         }
         run.info.weather?.let { Soft(weatherText(it)) }
         HorizontalDivider(Modifier.padding(top = 14.dp, bottom = 4.dp))
-        RunCharts(run, state.obdValues, picked != null)
+        RunCharts(run, state.obdValues, picked != null, jump)
     }
     if (run.rated) Quality(run)
     if (onEngine != null) LinkItem(stringResource(R.string.motor_open), onEngine)

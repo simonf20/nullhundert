@@ -169,8 +169,8 @@ export function Tiles({ items, columns = 2, ...rest }) {
   return (
     <View style={{ gap: 8 }}>
       {rows.map((row) => (
-        <View key={row[0].label} style={{ flexDirection: 'row', gap: 8 }}>
-          {row.map((item) => <Tile key={item.label} {...item} {...rest} />)}
+        <View key={row[0].id ?? row[0].label} style={{ flexDirection: 'row', gap: 8 }}>
+          {row.map(({ id, ...item }) => <Tile key={id ?? item.label} {...item} {...rest} />)}
           {Array.from({ length: columns - row.length }, (_, i) => <View key={i} style={styles.tile} />)}
         </View>
       ))}
@@ -206,7 +206,7 @@ export const obdTiles = ({ obd }, max = obd?.max ?? {}) => (obd?.keys ?? []).map
 
 /** Höchste Fahrzeugdaten eines Laufs oder einer Fahrt. */
 export const obdPeakTiles = (high) => Object.entries(high).map(([key, v]) => (
-  { label: t(VALUES[key].name), value: decimal(v, VALUES[key].digits).replace('-', '−'), unit: unitText(VALUES[key].unit) }
+  { id: key, label: t(VALUES[key].name), value: decimal(v, VALUES[key].digits).replace('-', '−'), unit: unitText(VALUES[key].unit) }
 ));
 
 /** Zwei oder vier Kacheln stehen zu zweit, eine allein, sonst zu dritt. */
