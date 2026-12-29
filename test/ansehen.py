@@ -146,13 +146,13 @@ try:
     tap('Messen',last=True); time.sleep(1); hoch(); pic('40'); n=[x for x in nodes() if x[0]=='\u00bc Meile' and x[2][1]<300][0][2]; S(f'input tap {(n[0]+n[2])//2} {(n[1]+n[3])//2}'); time.sleep(1); pic('41'); tap('0\u00a0-\u00a0100 km/h',scroll=0)
     demo('Aus dem Stand',14,shots=[(8,'42')]); pic('43'); time.sleep(5); demo('Aus dem Stand mit RaceBox',18,shots=[(3,'50'),(8,'51')]); pic('52'); time.sleep(5)
     zahnrad(); tap('Optik',scroll=8); time.sleep(1); pic('60'); tap('Grau',desc=True,scroll=0); tap('Dunkel',scroll=0); time.sleep(3); pic('61'); tap('Nur Symbol',scroll=4); tap('0-100',scroll=1); time.sleep(1); pic('62'); back(); back(); time.sleep(1); hoch(); pic('63'); tap('Fahrten',last=True); time.sleep(1); hoch(); pic('64'); tap('Live',last=True); time.sleep(2); pic('65')
-    tap('Analyse',last=True); time.sleep(1); pic('70'); [S('input swipe 200 1900 200 700 500') for _ in range(3)]; time.sleep(1); pic('71')
-    for _ in range(5): S('input swipe 200 1900 200 900 500')
+    tap('Analyse',last=True); time.sleep(1); pic('70'); [(S('input swipe 200 1900 200 900 500'),time.sleep(.8),pic(f'71_{k}')) for k in range(5)]
     time.sleep(1); pic('72'); hoch()
     tap('Analyse',last=True); time.sleep(1); pic('44'); tap('Werkzeuge',scroll=0); tap('Korrigierte',scroll=2); time.sleep(1); pic('45')
     tap('Zur\u00fcck',desc=True,scroll=0); tap('Messen',last=True); time.sleep(1); hoch(); zahnrad(); tap('Auto hinzu'); tap('Ohne Liste'); time.sleep(1); pic('80')
-    tap('Marke',scroll=1); type_('Audi'); tap('Modell',scroll=1); type_('RS3'); tap('Leistung',scroll=2); type_('400'); tap('Gewicht',scroll=5); type_('1650'); S('input keyevent BACK'); time.sleep(1); pic('81'); print([x[:2] for x in nodes()][:40])
-    tap('Fertig',scroll=8) or tap('Speichern',scroll=0) or tap('Hinzuf',scroll=0); time.sleep(1); pic('82')
+    weg=lambda: (S('input keyevent 111'),time.sleep(.8))
+    for name,x in (('Marke','Audi'),('Modell','RS3'),('Leistung (PS)','400'),('Gewicht (kg)','1650')): tap(name,scroll=2); type_(x); weg()
+    pic('81'); tap('Sichern',scroll=0); time.sleep(1); pic('82')
     for _ in range(3):
         if any(x[0]=='Live' for x in nodes()): break
         back()
