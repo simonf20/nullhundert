@@ -490,7 +490,7 @@ fun BestCard(allRuns: List<SavedRun>, allDrives: List<Drive>, state: UiState, on
             else -> null
         }
         val time = (source as? SavedRun)?.time ?: (source as? Drive)?.time
-        return Choice(chosen == id, time?.let { date(it) + if (open != null) " ›" else "" }) { if (open != null) open() else chosen = if (chosen == id) "" else id }
+        return Choice(chosen == id, time?.let { moment(it) + if (open != null) " ›" else "" }) { if (open != null) open() else chosen = if (chosen == id) "" else id }
     }
     val times = state.splits.filter { !it.brakes }.mapNotNull { split -> Runs.bestRun(split, runs)?.let { Fact(split.label, it.text(split)).with(act("t${split.key}")) } } +
         quarterFact(far?.quarter()).map { it.with(act(QUARTER)) }.ifEmpty { listOf(Fact(stringResource(R.string.quarter), "–")) }
