@@ -111,7 +111,7 @@ try:
         if n: b=n[0][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(1.5)
         else: print('FEHLT',x)
     def skip(n): print('skip',n,S(f'run-as {A} am start-foreground-service --user 0 -n {A}/.MeasureService -a TEST --ei skip {n}').strip()[-200:]); time.sleep(1.2)
-    zahnrad(); tap('Ziel und',scroll=8); time.sleep(1); pic('30'); tap('Eigenen Abschnitt'); tap('Strecke',scroll=0); time.sleep(1); tap('Strecke ab',scroll=0); type_('5'); tap('Hinzuf',scroll=0); pic('31'); S('input keyevent DEL'); type_('300'); pic('31b'); tap('Hinzuf',scroll=0); time.sleep(1); pic('32')
+    zahnrad(); tap('Ziel und',scroll=8); time.sleep(1); pic('30'); tap('Eigenen Abschnitt'); tap('Strecke',scroll=0); time.sleep(1); tap('Strecke ab',scroll=0); type_('5'); tap('Anlegen',scroll=0); pic('31'); S('input keyevent DEL'); type_('300'); pic('31b'); tap('Anlegen',scroll=0); time.sleep(1); pic('32')
     tap('\u00bc Meile',scroll=2); back(); back()
     demo('Aus dem Stand',24,shots=[(3,'33'),(10,'34'),(14,'34b')]); pic('35'); time.sleep(6); pic('35b')
     S('input swipe 540 1700 540 1000 300'); time.sleep(1); pic('35c')
