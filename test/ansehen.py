@@ -145,7 +145,7 @@ try:
     pic('39'); tap('Zur\u00fcck',desc=True,scroll=0)
     tap('Messen',last=True); time.sleep(1); hoch(); pic('40'); n=[x for x in nodes() if x[0]=='\u00bc Meile' and x[2][1]<300][0][2]; S(f'input tap {(n[0]+n[2])//2} {(n[1]+n[3])//2}'); time.sleep(1); pic('41'); tap('0\u00a0-\u00a0100 km/h',scroll=0)
     demo('Aus dem Stand',14,shots=[(8,'42')]); pic('43'); time.sleep(5); demo('Aus dem Stand mit RaceBox',18,shots=[(3,'50'),(8,'51')]); pic('52'); time.sleep(5)
-    zahnrad(); tap('Design, Sprache',scroll=8); time.sleep(1); pic('60'); tap('Nur Symbol',scroll=1); tap('Grau',desc=True,scroll=0); time.sleep(1); pic('61'); tap('Dunkel',scroll=0); time.sleep(3); pic('62'); back(); back(); time.sleep(1); hoch(); pic('63'); tap('Fahrten',last=True); time.sleep(1); hoch(); pic('64'); tap('Live',last=True); time.sleep(2); pic('65')
+    zahnrad(); tap('Optik',scroll=8); time.sleep(1); pic('60'); tap('Grau',desc=True,scroll=0); tap('Dunkel',scroll=0); time.sleep(3); pic('61'); tap('Nur Symbol',scroll=4); tap('0-100',scroll=1); time.sleep(1); pic('62'); back(); back(); time.sleep(1); hoch(); pic('63'); tap('Fahrten',last=True); time.sleep(1); hoch(); pic('64'); tap('Live',last=True); time.sleep(2); pic('65')
     tap('Analyse',last=True); time.sleep(1); pic('44'); tap('Werkzeuge',scroll=0); tap('Korrigierte',scroll=2); time.sleep(1); pic('45')
     names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
     for x in names:
