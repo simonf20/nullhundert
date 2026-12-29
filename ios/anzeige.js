@@ -47,9 +47,10 @@ const makeStyles = (C) => StyleSheet.create({
   link: { color: C.blue, fontSize: 17 },
 });
 const theme = (C) => ({ C, s: makeStyles(C) });
-// Hintergrundfarben zur Auswahl als [Schlüssel, Name, hell, dunkel]. Kacheln und Schrift bleiben gleich.
+// Hintergrundfarben zur Auswahl als [Schlüssel, Name, hell, dunkel, Farben der Kacheln dazu im dunklen Design]. Sonst bleiben Kacheln und Schrift gleich.
 export const GROUNDS = [
   ['', 'Standard'],
+  ['gray', 'Grau', '#DEDFE3', '#1E1F21', { card: '#2C2D30', inner: '#3B3C40', bar: '#232325', line: '#4A4B4F', track: '#48494D' }],
   ['blue', 'Blau', '#DCE6F7', '#0A1932'],
   ['green', 'Grün', '#DCEBE0', '#0B2316'],
   ['violet', 'Violett', '#E7E0F4', '#1B1232'],
@@ -61,8 +62,9 @@ function themeFor(dark, second, ground) {
   const key = `${dark}${second}${ground}`;
   if (!themes.has(key)) {
     const base = dark ? (second ? DARK2 : DARK) : second ? LIGHT2 : LIGHT;
-    const own = GROUNDS.find(([k]) => k === ground)?.[dark ? 3 : 2];
-    themes.set(key, theme(own ? { ...base, ground: own } : base));
+    const [, , light, night, tiles] = GROUNDS.find(([k]) => k === ground) ?? [];
+    const own = dark ? night : light;
+    themes.set(key, theme(own ? { ...base, ground: own, ...(dark ? tiles : null) } : base));
   }
   return themes.get(key);
 }
@@ -125,14 +127,14 @@ export function Avatar({ car, size, uri }) {
   );
 }
 
-/** Kopf einer Seite: Name, davor auf Wunsch das Profilbild zum Umschalten. profile = { car, name, hint } */
+/** Kopf einer Seite: Name, davor auf Wunsch das Profilbild zum Umschalten. Mit dem Ring ist es so groß wie die Knöpfe rechts. profile = { car, name, hint } */
 export function PageTitle({ title, profile, onPress }) {
   const { C } = useTheme();
   return (
     <View style={styles.head}>
       {profile && (
-        <Pressable accessibilityRole="button" accessibilityLabel={`${profile.hint} ${profile.name}`} onPress={onPress} hitSlop={8}>
-          <Avatar car={profile.car} size={30} />
+        <Pressable accessibilityRole="button" accessibilityLabel={`${profile.hint} ${profile.name}`} onPress={onPress} hitSlop={4}>
+          <View style={[styles.ring, { borderColor: C.blue }]}><Avatar car={profile.car} size={32} /></View>
         </Pressable>
       )}
       <Text accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={1.15} style={[styles.title, { color: C.ink }]}>{title}</Text>
@@ -141,8 +143,8 @@ export function PageTitle({ title, profile, onPress }) {
 }
 
 /** Kleine Kachel mit einem Wert, auf Wunsch mit dem Maximum oder einem Zusatz (sub) darunter. Mit onPress lässt sie sich auswählen. */
-export function Tile({ label, value, unit, max, sub, selected, onPress, big, size = big ? 28 : 20, inner }) {
-  const small = big ? 15 : 12;
+export function Tile({ label, value, unit, max, sub, selected, onPress, big, size = big ? 25 : 20, inner }) {
+  const small = big ? 14 : 12;
   const { C, s } = useTheme();
   const below = sub ?? (max === undefined ? undefined : t('max. {x}', { x: max }));
   const Frame = onPress ? Pressable : View;
@@ -155,7 +157,7 @@ export function Tile({ label, value, unit, max, sub, selected, onPress, big, siz
       ]}>
       <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[s.soft, { fontSize: inner ? small : 15 }, selected && { color: C.blue, fontWeight: '600' }]}>{label}</Text>
       <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: C.ink, fontSize: size, fontWeight: '600', ...tabular }}>
-        {value}{unit ? <Text style={{ fontSize: big ? 15 : 13, fontWeight: '400', color: C.soft }}> {unit}</Text> : null}
+        {value}{unit ? <Text style={{ fontSize: big ? 14 : 13, fontWeight: '400', color: C.soft }}> {unit}</Text> : null}
       </Text>
       {below !== undefined && <Text numberOfLines={1} style={[tabular, { color: C.soft, fontSize: inner ? small : 15 }]}>{below}</Text>}
     </Frame>
@@ -764,7 +766,7 @@ export function LiveView({ live: source, forces, circle }) {
 
 const styles = StyleSheet.create({
   grounds: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 14, paddingHorizontal: 14 },
-  ground: { width: 48, height: 48, borderRadius: 24, borderWidth: 2.5, padding: 3 },
+  ground: { width: 42, height: 42, borderRadius: 21, borderWidth: 2.5, padding: 2.5 },
   groundFill: { flex: 1, borderRadius: 20, borderWidth: 1 },
   state: { borderRadius: 30, borderCurve: 'continuous', padding: 20, minHeight: 190, overflow: 'hidden' },
   stateCurve: { position: 'absolute', right: -6, bottom: 0 },
@@ -775,11 +777,12 @@ const styles = StyleSheet.create({
   stateUnit: { fontSize: 22, fontWeight: '600' },
   stateNumber: { fontSize: 88, fontWeight: '700', letterSpacing: -3.5, flexShrink: 1, ...tabular },
   tile: { flex: 1, borderRadius: 16, borderCurve: 'continuous', paddingHorizontal: 10, paddingVertical: 9, gap: 1 },
-  tileBig: { paddingHorizontal: 13, paddingVertical: 13, gap: 3 },
+  tileBig: { paddingHorizontal: 12, paddingVertical: 10, gap: 2 },
   swipeHead: { flexDirection: 'row', alignItems: 'center', paddingLeft: 20, paddingRight: 14 },
   speedNumber: { fontWeight: '700', textAlign: 'center', ...tabular },
   title: { fontSize: 28, fontWeight: '700', letterSpacing: -0.4 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
+  ring: { width: 44, height: 44, borderRadius: 22, borderWidth: 2.5, alignItems: 'center', justifyContent: 'center' },
   avatar: { alignItems: 'center', justifyContent: 'center' },
   chips: { flexDirection: 'row', gap: 6, paddingHorizontal: 14, paddingVertical: 14 },
   chip: { flex: 1, minHeight: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },

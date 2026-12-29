@@ -234,6 +234,11 @@
     <string name="ground_green">Green</string>
     <string name="ground_violet">Violet</string>
     <string name="ground_red">Red</string>
+    <string name="ground_gray">Gray</string>
+    <string name="top_menu">Selection at the top right</string>
+    <string name="menu_text">With text</string>
+    <string name="menu_symbol">Symbol only</string>
+    <string name="menu_hint">Goal, filter and run in the title bar: either with the chosen value or just as a symbol, such as the racing flag.</string>
     <string name="ground_sand">Sand</string>
     <string name="ground">Background</string>
     <string name="ground_plain">Default</string>
@@ -599,6 +604,7 @@
     <string-array name="news_1_16">
         <item>RaceBox now measures acceleration too. It must be secured then, the phone no longer</item>
         <item>Your own distances also in miles or feet</item>
+        <item>Selection at the top right with text or as a symbol only, plus a gray background (Settings, “Design, language and unit”)</item>
         <item>Distances as goals: ⅛ and ¼ mile are included, add your own under “Goal and ranges”</item>
         <item>Both values while measuring: the distance next to a time, the time and speed reached next to a distance</item>
         <item>Charts over time or distance</item>

@@ -232,6 +232,11 @@
     <string name="ground_green">Grün</string>
     <string name="ground_violet">Violett</string>
     <string name="ground_red">Rot</string>
+    <string name="ground_gray">Grau</string>
+    <string name="top_menu">Auswahl oben rechts</string>
+    <string name="menu_text">Mit Text</string>
+    <string name="menu_symbol">Nur Symbol</string>
+    <string name="menu_hint">Ziel, Filter und Fahrt in der Titelleiste: entweder mit dem gewählten Wert oder nur als Symbol, etwa die Rennflagge.</string>
     <string name="ground_sand">Sand</string>
     <string name="ground">Hintergrund</string>
     <string name="ground_plain">Standard</string>
@@ -597,6 +602,7 @@
     <string-array name="news_1_16">
         <item>RaceBox misst jetzt auch die Beschleunigung. Dann muss sie fest liegen, das Handy nicht mehr</item>
         <item>Eigene Strecken auch in Meilen oder Fuß</item>
+        <item>Auswahl oben rechts mit Text oder nur als Symbol, dazu ein grauer Hintergrund (Einstellungen, „Design, Sprache und Einheit“)</item>
         <item>Strecken als Ziel: ⅛ und ¼ Meile sind dabei, eigene legst du unter „Ziel und Abschnitte“ an</item>
         <item>Beim Messen stehen immer beide Werte da: zur Zeit die Strecke, zur Strecke die Zeit und die erreichte Geschwindigkeit</item>
         <item>Diagramme über Zeit oder Strecke</item>
