@@ -10,18 +10,18 @@ cd ios; echo "SCHRITT pods"; pod install
 echo "SCHRITT xcodebuild"
 xcodebuild -workspace Nullhundert.xcworkspace -scheme Nullhundert -configuration Release -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/dd ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO -quiet
 APP=$(find /tmp/dd/Build/Products -maxdepth 2 -name 'Nullhundert.app' | head -1); echo "SCHRITT App $APP"
+(set +e
+W=$(find /tmp/dd/Build/Products -maxdepth 2 -name 'uhr.app' | head -1); echo "SCHRITT Uhr $W"
+WD=$(xcrun simctl list devices available | grep -E "Apple Watch" | head -1 | grep -oE "[0-9A-F-]{36}")
+xcrun simctl list devices available | grep "Apple Watch" | head -3
+xcrun simctl boot $WD; xcrun simctl bootstatus $WD; xcrun simctl install $WD "$W"; xcrun simctl launch $WD de.nullhundert.app.watchkitapp
+for i in 1 2 3 4 5 6 7 8; do sleep 4.5; xcrun simctl io $WD screenshot "$HOME/bilder/uhr$i.png"; done; xcrun simctl shutdown $WD) || true
 DEV=$(xcrun simctl list devices available | grep -E "iPhone 17 \(|iPhone 17 Pro \(|iPhone 16 \(" | head -1 | grep -oE "[0-9A-F-]{36}"); echo "SCHRITT Gerät $DEV"
 xcrun simctl boot $DEV; xcrun simctl bootstatus $DEV
 xcrun simctl install $DEV "$APP"
 xcrun simctl privacy $DEV grant location-always de.nullhundert.app; xcrun simctl privacy $DEV grant motion de.nullhundert.app || true
 xcrun simctl location $DEV set 48.76,11.42 || true
 xcrun simctl launch $DEV de.nullhundert.app -AppleLanguages "(de)" -AppleLocale de_DE
-(set +e
-W=$(find /tmp/dd/Build/Products -maxdepth 2 -name 'uhr.app' | head -1); echo "SCHRITT Uhr $W"
-WD=$(xcrun simctl list devices available | grep -E "Apple Watch" | head -1 | grep -oE "[0-9A-F-]{36}")
-xcrun simctl list devices available | grep "Apple Watch" | head -3
-xcrun simctl boot $WD; xcrun simctl bootstatus $WD; xcrun simctl install $WD "$W"; xcrun simctl launch $WD de.nullhundert.app.watchkitapp
-for i in 1 2 3 4 5 6 7 8 9; do sleep 4.5; xcrun simctl io $WD screenshot "$HOME/bilder/uhr$i.png"; done) &
 for i in $(seq 1 130); do sleep 4; xcrun simctl io $DEV screenshot "$HOME/bilder/$(printf %03d $i).png"; done
 xcrun simctl spawn $DEV log show --last 20m --predicate 'process == "Nullhundert"' --style compact | grep -iE "RCTFatal|JavaScript|Unhandled|terminat|ReferenceError|TypeError" | head -60 || true
 cp ~/Library/Logs/DiagnosticReports/Nullhundert* "$HOME/bilder/" 2>/dev/null || true
