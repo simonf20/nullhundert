@@ -758,15 +758,15 @@ export function LookSettings({ cfg, onChange, onSignal }) {
       <Text accessibilityRole="header" style={s.heading}>{text('Hintergrund')}</Text>
       <GroundPicker value={cfg.ground} onChange={(ground) => onChange({ ground })} />
 
-      <Text accessibilityRole="header" style={s.heading}>{text('Anzeige beim Messen')}</Text>
-      <SignalPicker cfg={cfg} onPick={onSignal} />
-
       <Text accessibilityRole="header" style={s.heading}>{text('Auswahl oben rechts')}</Text>
       <Chips value={cfg.symbols} onChange={(symbols) => onChange({ symbols })} choices={[[false, text('Mit Text')], [true, text('Nur Symbol')]]} />
       <Text style={[s.soft, styles.hint]}>{text('Ziel, Filter und Fahrt in der Titelleiste: entweder mit dem gewählten Wert oder nur als Symbol, etwa die Rennflagge.')}</Text>
 
       <Text accessibilityRole="header" style={s.heading}>{text('Strich in Abschnitten')}</Text>
       <Chips value={cfg.tight} onChange={(tight) => onChange({ tight })} choices={[[false, '0\u202f-\u202f100'], [true, '0-100']]} />
+
+      <Text accessibilityRole="header" style={s.heading}>{text('Anzeige beim Messen')}</Text>
+      <SignalPicker cfg={cfg} onPick={onSignal} />
     </Page>
   );
 }
