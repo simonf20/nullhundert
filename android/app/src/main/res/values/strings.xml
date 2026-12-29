@@ -238,6 +238,8 @@
     <string name="menu_symbol">Symbol only</string>
     <string name="menu_hint">Goal, filter and run in the title bar: either with the chosen value or just as a symbol, such as the racing flag.</string>
     <string name="ground_sand">Sand</string>
+    <string name="ground_head">Header only</string>
+    <string name="ground_whole">Whole page</string>
     <string name="ground">Background</string>
     <string name="ground_plain">Default</string>
     <string name="demo_quarter">Quarter mile</string>
@@ -523,9 +525,8 @@
     <string name="mark_set">Difference from here</string>
     <string name="mark_remove">Remove mark</string>
     <string name="level_time">Corrected time</string>
-    <string name="level_note" formatted="false">(converted to 0 % gradient)</string>
     <string name="level_detail" formatted="false">Convert to 0 % gradient</string>
-    <string name="level_title" formatted="false">Corrected time (converted to 0 % gradient)</string>
+    <string name="level_title">Corrected time</string>
     <string name="level_input">Measured time</string>
     <string name="slope_down">Downhill gradient</string>
     <string name="level_wrong">Time and gradient do not fit together.</string>

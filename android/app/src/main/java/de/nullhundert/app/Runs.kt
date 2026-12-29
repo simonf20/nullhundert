@@ -711,20 +711,25 @@ object Runs {
         update(time) { it.copy(load = load) }
     }
 
-    /** Farben des Hintergrundbilds statt unseres Blaus. */
-    /** Variante 2: Hintergrund und Kacheln getauscht */
     var ground: Ground
         get() = Ground.entries.find { it.name == prefs.getString("ground", null) } ?: Ground.PLAIN
         set(value) = prefs.edit().putString("ground", value.name).apply()
+
+    /** Der Hintergrund färbt die ganze Seite statt nur den Kopf. */
+    var groundWhole: Boolean
+        get() = prefs.getBoolean("groundWhole", false)
+        set(value) = prefs.edit().putBoolean("groundWhole", value).apply()
 
     var symbols: Boolean
         get() = prefs.getBoolean("symbols", false)
         set(value) = prefs.edit().putBoolean("symbols", value).apply()
 
+    /** Variante 2: Hintergrund und Kacheln getauscht */
     var swapped: Boolean
         get() = prefs.getBoolean("swapped", false)
         set(value) = prefs.edit().putBoolean("swapped", value).apply()
 
+    /** Farben des Hintergrundbilds statt unseres Blaus. */
     var wallpaper: Boolean
         get() = prefs.getBoolean("wallpaper", false)
         set(value) = prefs.edit().putBoolean("wallpaper", value).apply()
