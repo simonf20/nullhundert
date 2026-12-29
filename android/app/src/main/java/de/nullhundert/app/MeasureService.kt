@@ -517,7 +517,7 @@ class MeasureService : MediaBrowserService() {
                     when {
                         goal != null -> CurvePainter.goal(goal, getString(R.string.car_goal), 480)
                         run != null -> CurvePainter.cover(run, 480, Palette.car(look))
-                        snapshot != null -> LivePainter.car(snapshot, 480, Palette.car(look))
+                        snapshot != null -> LivePainter.car(snapshot, 480, Palette.car(look), Runs.watch.meters.takeIf { Runs.main.isWay && Runs.watch.active })
                         else -> CurvePainter.status(Runs.shownPhase.canGo, 320)
                     }
                 )
