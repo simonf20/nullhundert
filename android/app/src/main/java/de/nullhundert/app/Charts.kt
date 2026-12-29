@@ -199,8 +199,8 @@ fun Charts(
                 Text(stringResource(if (mark == null) R.string.mark_set else R.string.mark_remove))
             }
         }
-        // Alle Werte in gleich breiten Spalten, lange Namen zu dritt
-        val wide = if (series.size == 3 || series.any { stringResource(it.first.title).length > 12 }) 3 else 4
+        // Alle Werte in drei gleich breiten Spalten
+        val wide = 3
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for (row in series.chunked(wide)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

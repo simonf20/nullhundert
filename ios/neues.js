@@ -7,20 +7,25 @@ import app from './app.json';
 export const VERSION = app.expo.version;
 
 const NEWS = [
+  ['1.15', [
+    'Variante 2 des Designs zum Ausprobieren: Hintergrund und Kacheln tauschen die Farbe',
+    'Messwerte größer, höchstens zwei nebeneinander',
+    'Klarere Namen: Fahrt, Geschwindigkeit und Querbeschleunigung. Eine ganze mitgeschriebene Strecke heißt Aufzeichnung',
+  ]],
   ['1.14', [
     'Moderneres Design: durchscheinende Titelleiste, sanfte Verläufe, im dunklen Design schwarzer Hintergrund mit grauen Kacheln',
-    'Laufdetails neu geordnet: Werte zuerst, Tabelle in 10er-Schritten mit Zeiten, Wegen, ⅛ und ¼ Meile',
+    'Fahrtdetails neu geordnet: Werte zuerst, Tabelle in 10er-Schritten mit Zeiten, Wegen, ⅛ und ¼ Meile',
     'Umschalter von iOS für Ansichten, Filter und Einstellungen',
   ]],
   ['1.13', [
     'Werkzeuge unter „Analyse“: korrigierte Zeit, Motorleistung und Fehlerspeicher auslesen und löschen',
-    'Laufdetails zeigen die korrigierte Zeit, umgerechnet auf 0 % Steigung',
+    'Fahrtdetails zeigen die korrigierte Zeit, umgerechnet auf 0 % Steigung',
     'Widget: zuverlässiges Starten und Beenden, ein zweiter Knopf wechselt das Ziel',
     'Kurzanleitung und Neuerungen in den Einstellungen',
   ]],
   ['1.12', [
     'Seite „Analyse“: Leistungskurve, Schaltpunkte, Ladedruck, Zustand und Vergleich mit OBD-Adapter',
-    'CarPlay zeigt nach dem Start sofort das Tempo',
+    'CarPlay zeigt nach dem Start sofort die Geschwindigkeit',
     'Differenzmarke und freie Auswahl im Diagramm, Koordinaten von Start und Ende',
     'Empfindlichkeit beim Anfahren einstellbar',
   ]],

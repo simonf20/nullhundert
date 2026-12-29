@@ -18,7 +18,7 @@ android {
         minSdk = 30
         targetSdk = 34
         versionCode = 100_021 // Handy-Nummer mit 100 000 davor
-        versionName = "1.14.1"
+        versionName = "1.15.0"
     }
 
     compileOptions {

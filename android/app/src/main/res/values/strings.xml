@@ -84,6 +84,9 @@
     <string name="clock">%1$s</string>
     <string name="back">Back</string>
     <string name="look">Appearance</string>
+    <string name="variant_1">Variant 1</string>
+    <string name="variant_2">Variant 2</string>
+    <string name="variant_hint">To try out: variant 2 swaps the colors of background and tiles, in light and dark.</string>
     <string name="wallpaper">Colors from your wallpaper</string>
     <string name="wallpaper_detail">Instead of the Nullhundert blue</string>
 
@@ -549,6 +552,11 @@
     <string name="code_volt">System voltage low</string>
     <string name="code_gearbox">Transmission control</string>
     <string name="code_lambda">Oxygen sensor before cat</string>
+    <string-array name="news_1_15">
+        <item>Design variant 2 to try out: background and tiles swap colors</item>
+        <item>Bigger live values, at most two side by side</item>
+        <item>Clearer names in German</item>
+    </string-array>
     <string-array name="news_1_14">
         <item>More modern design: translucent title bar, soft gradients, black background with gray tiles in the dark design</item>
         <item>Run details reordered: values first, table in steps of 10 with times, distances, ⅛ and ¼ mile</item>

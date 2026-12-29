@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState, Share, StatusBar, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { DESIGNS, FORCES, gText, setDesign, useTheme } from './anzeige';
+import { DESIGNS, FORCES, gText, setDesign, setSwapped, useTheme } from './anzeige';
 import { CarSpeed } from './autotempo';
 import { dropPhoto, keepPhoto } from './bilder';
 import { setUnit, shown, unitName } from './einheit';
@@ -76,7 +76,7 @@ function phaseTexts(phase, main, accuracy) {
   return {
     canGo: rolling || phase === 'READY' || phase === 'RUNNING',
     title: t(rolling ? 'Bereit' : title),
-    detail: accuracy > MAX_ACCURACY && phase !== 'OFF' ? t('GPS zu ungenau, so zählt der Lauf nicht') : !rolling ? t(detail) : main.brakes
+    detail: accuracy > MAX_ACCURACY && phase !== 'OFF' ? t('GPS zu ungenau, so zählt die Fahrt nicht') : !rolling ? t(detail) : main.brakes
       ? t('Schneller als {x} {u} fahren, dann bremsen', { x: shown(main.from) })
       : t('Etwas unter {x} {u} beginnen, dann Gas geben', { x: shown(main.from) }),
   };
@@ -144,6 +144,7 @@ function Main() {
     hidden: HIDDEN, // ausgeblendete Kacheln
     launch: 'normal', // Empfindlichkeit beim Anfahren, siehe LAUNCH
     design: 'auto', // hell, dunkel oder wie das iPhone
+    swapped: false, // Variante 2: Hintergrund und Kacheln getauscht
     signal: 'sweep', // Anzeige auf jeder Seite, solange gemessen wird
     maxima: {}, // Höchstwerte je Profil
     drives: [], // Eckdaten der Fahrten, neueste zuerst
@@ -385,7 +386,7 @@ function Main() {
       ...settings, splits: settings.splits.map((s) => s.key), main: settings.main.key, range: settings.range?.key ?? null, runs,
     };
     AsyncStorage.setItem('nullhundert', JSON.stringify(data))
-      .catch(() => Alert.alert(t('Speichern fehlgeschlagen'), t('Der letzte Lauf ist nach dem Schließen vielleicht weg.')));
+      .catch(() => Alert.alert(t('Speichern fehlgeschlagen'), t('Die letzte Fahrt ist nach dem Schließen vielleicht weg.')));
   }, [runs, settings, loaded]);
 
   // Wetter zu neuen Läufen nachladen. Ohne Netz klappt es beim nächsten Öffnen der App.
@@ -421,8 +422,10 @@ function Main() {
     },
   }) : null), []);
   useEffect(() => {
-    if (loaded) setDesign(settings.design);
-  }, [loaded, settings.design]);
+    if (!loaded) return;
+    setDesign(settings.design);
+    setSwapped(settings.swapped === true);
+  }, [loaded, settings.design, settings.swapped]);
 
   const { devices } = settings;
   const needed = loaded && (inFront || phase !== 'OFF');
@@ -517,7 +520,7 @@ function Main() {
           label,
           title: `${headlineValue(result, settings)} ${headlineUnit(result, settings)}`,
           detail: `${label} · ${comparison(result, runs, settings)
-            ?? (texts.canGo ? t('Bereit für den nächsten Lauf') : summary(result, settings) || date(result))}`,
+            ?? (texts.canGo ? t('Bereit für die nächste Fahrt') : summary(result, settings) || date(result))}`,
           short: `${headlineValue(result, settings)} ${headlineUnit(result, settings)}`,
         });
       } else if (settings.carLive && snapshot?.gps) {
@@ -640,7 +643,7 @@ function Main() {
   const change = (patch) => setSettings((s) => ({ ...s, ...patch }));
 
   function confirmDelete(run) {
-    Alert.alert(t('Diesen Lauf löschen?'), `${headlineText(run, inRuns(settings))}, ${date(run)}`, [
+    Alert.alert(t('Diese Fahrt löschen?'), `${headlineText(run, inRuns(settings))}, ${date(run)}`, [
       { text: t('Abbrechen'), style: 'cancel' },
       {
         text: t('Löschen'), style: 'destructive',
@@ -656,7 +659,7 @@ function Main() {
   }
 
   function confirmDeleteDrive(drive) {
-    Alert.alert(t('Diese Fahrt löschen?'), t('Die Läufe darin bleiben erhalten.'), [
+    Alert.alert(t('Diese Aufzeichnung löschen?'), t('Die Fahrten darin bleiben erhalten.'), [
       { text: t('Abbrechen'), style: 'cancel' },
       {
         text: t('Löschen'), style: 'destructive',
@@ -724,7 +727,7 @@ function Main() {
     closeCar();
     const loose = (r) => !r.car && !r.demo;
     if (known || settings.cars.length || !runs.some(loose)) return;
-    Alert.alert(t('Bisherige Läufe übernehmen?'), t('Sollen deine gespeicherten Läufe zu {x} gehören?', { x: carName(car) }), [
+    Alert.alert(t('Bisherige Fahrten übernehmen?'), t('Sollen deine gespeicherten Fahrten zu {x} gehören?', { x: carName(car) }), [
       { text: t('Nein'), style: 'cancel' },
       ...(car.mod ? [{ text: t('Ja, im Serienzustand'), onPress: () => assign(loose, { ...car, mod: null }) }] : []),
       { text: t(car.mod ? 'Ja, mit dem Umbau' : 'Ja, übernehmen'), onPress: () => assign(loose, car) },
@@ -732,7 +735,7 @@ function Main() {
   }
 
   function deleteCar(car) {
-    Alert.alert(t('{x} aus der Garage löschen?', { x: carName(car) }), t('Die Läufe mit diesem Auto bleiben erhalten.'), [
+    Alert.alert(t('{x} aus der Garage löschen?', { x: carName(car) }), t('Die Fahrten mit diesem Auto bleiben erhalten.'), [
       { text: t('Abbrechen'), style: 'cancel' },
       {
         text: t('Löschen'), style: 'destructive',
@@ -771,7 +774,7 @@ function Main() {
   const withoutGuests = (o) => Object.fromEntries(Object.entries(o).filter(([key]) => !key.startsWith('guest')));
   const newGuest = () => setSettings((s) => ({ ...s, car: null, guest: Date.now(), maxima: withoutGuests(s.maxima), learned: withoutGuests(s.learned) }));
 
-  const resetMax = () => Alert.alert(t('Höchstwerte zurücksetzen?'), t('Deine Läufe bleiben erhalten.'), [
+  const resetMax = () => Alert.alert(t('Höchstwerte zurücksetzen?'), t('Deine Fahrten bleiben erhalten.'), [
     { text: t('Abbrechen'), style: 'cancel' },
     { text: t('Zurücksetzen'), style: 'destructive', onPress() {
       log.resetPeaks();
@@ -798,7 +801,7 @@ function Main() {
   // Eigene Auswahl für die Seite „Läufe“. Das Ziel von „Messen“ bleibt davon unberührt.
   const { range } = settings;
   const rangeMenu = {
-    title: t('Läufe anzeigen'),
+    title: t('Fahrten anzeigen'),
     label: range?.label ?? t('Min–Max'),
     hint: t('Bereich {x}, ändern', { x: range?.label ?? t('Min–Max') }),
     items: [null, ...splits].map((x) => ({
@@ -816,7 +819,7 @@ function Main() {
   };
   const partner = engineRun && (comparable.find((r) => r.time === engine.partner) ?? partnerFor(engineRun, comparable, rating));
   const engineMenu = engineRuns.length > 1 ? {
-    title: t('Lauf auswerten'), label: clock(engineRun), hint: t('Lauf {x}, ändern', { x: date(engineRun) }),
+    title: t('Fahrt auswerten'), label: clock(engineRun), hint: t('Fahrt {x}, ändern', { x: date(engineRun) }),
     items: engineRuns.slice(0, 20).map((r) => ({ title: `${date(r)}: ${about(r)}`, selected: r.time === engineRun.time, onPress: () => setEngine({ run: r.time, partner: null }) })),
   } : undefined;
   const playDemo = () => choose(t('Welche Demo?'), DEMOS.map(([kind, name]) => ({
@@ -860,7 +863,7 @@ function Main() {
           onDemo={playDemo} onConnect={() => setSearch('obd')} />
       ),
     },
-    { key: 'runs', title: t('Läufe'), profile, menu: rangeMenu, content: <RunsPage runs={runs} cfg={settings} onOpen={open} onDelete={confirmDelete}
+    { key: 'runs', title: t('Fahrten'), profile, menu: rangeMenu, content: <RunsPage runs={runs} cfg={settings} onOpen={open} onDelete={confirmDelete}
         drives={shownDrives} onOpenDrive={(d) => setOpenedDrive(d.time)} onDeleteDrive={confirmDeleteDrive} onImport={importFile} /> },
   ];
 
@@ -918,7 +921,7 @@ function Main() {
       action: {
         symbol: 'square.and.arrow.up',
         label: t('Teilen'),
-        onPress: () => shareAs(true, async (kind) => shareDrive(drive, await loadPoints(drive.time), kind, `${t('Fahrt')} ${date(drive)}`)),
+        onPress: () => shareAs(true, async (kind) => shareDrive(drive, await loadPoints(drive.time), kind, `${t('Aufzeichnung')} ${date(drive)}`)),
       },
       content: <DriveDetails drive={drive} runs={runs} cfg={settings} onMap={setMap} onOpen={open} onDelete={confirmDeleteDrive} onCar={(d) => chooseCarFor(d, true)} />,
     });

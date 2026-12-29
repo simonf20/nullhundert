@@ -13,7 +13,7 @@ import { levelInput, powerFromTime } from './werkzeuge';
 
 export const TOOLS = {
   level: ['Korrigierte Zeit', 'Auf 0 % Steigung umrechnen'],
-  power: ['Motorleistung', 'Aus einem Lauf oder einer Zeit berechnen'],
+  power: ['Motorleistung', 'Aus einer Fahrt oder einer Zeit berechnen'],
   codes: ['Fehlerspeicher', 'Mit OBD-Adapter auslesen und löschen'],
 };
 
@@ -115,7 +115,7 @@ export function LevelTool({ cfg }) {
           detail={Math.abs(off) < 0.005 ? t('Kein Unterschied zur gemessenen Zeit') : t(off < 0 ? '{x} s schneller als gemessen' : '{x} s langsamer als gemessen', { x: sec(Math.abs(off)) })} />
       )}
       {ready && level === null && <Hint>{t('Zeit und Steigung passen nicht zusammen.')}</Hint>}
-      <Hint>{t('Rechnet mit einem üblichen Beschleunigungsverlauf. Bei eigenen Läufen steht die korrigierte Zeit in den Laufdetails, dort nutzt die App den gemessenen Verlauf.')}</Hint>
+      <Hint>{t('Rechnet mit einem üblichen Beschleunigungsverlauf. Bei eigenen Fahrten steht die korrigierte Zeit in den Fahrtdetails, dort nutzt die App den gemessenen Verlauf.')}</Hint>
     </>
   );
 }
@@ -141,12 +141,12 @@ export function PowerTool({ cfg, runs, card }) {
   const found = ready ? powerFromTime(input) : null;
   return (
     <>
-      <Chips value={typed} onChange={setTyped} choices={[[false, t('Aus einem Lauf')], [true, t('Aus einer Zeit')]]} />
-      {!typed && !run && <View style={s.card}><Text style={s.soft}>{t('Nach dem ersten Lauf kannst du ihn hier auswählen.')}</Text></View>}
+      <Chips value={typed} onChange={setTyped} choices={[[false, t('Aus einer Fahrt')], [true, t('Aus einer Zeit')]]} />
+      {!typed && !run && <View style={s.card}><Text style={s.soft}>{t('Nach der ersten Fahrt kannst du sie hier auswählen.')}</Text></View>}
       {!typed && run && (
         <>
           <View style={s.list}>
-            <Pick first label={date(run)} value={about(run)} onPress={() => choose(t('Welcher Lauf?'), rising.map((r) => ({ title: `${date(r)}: ${about(r)}`, selected: r.time === run.time, onPress: () => setTime(r.time) })))} />
+            <Pick first label={date(run)} value={about(run)} onPress={() => choose(t('Welche Fahrt?'), rising.map((r) => ({ title: `${date(r)}: ${about(r)}`, selected: r.time === run.time, onPress: () => setTime(r.time) })))} />
           </View>
           {card(run)}
         </>

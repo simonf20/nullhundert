@@ -19,7 +19,7 @@ const HEIGHT = 210;
 const LONG = 120; // s, ab hier stehen Minuten an der Achse
 
 const KINDS = {
-  speed: { name: 'Tempo', unit: () => unitName(), digits: 0, color: ['#0060DF', '#4C9BFF'], least: [0, 50] },
+  speed: { name: 'Geschwindigkeit', unit: () => unitName(), digits: 0, color: ['#0060DF', '#4C9BFF'], least: [0, 50] },
   g: { name: 'g-Kraft', unit: () => 'g', digits: 2, color: ['#B35A00', '#FF9F0A'], least: [0, 0.5] },
   height: { name: 'Höhe', unit: () => 'm', digits: 1, color: ['#1B7A35', '#32D76B'], least: [-2, 2] },
   way: { name: 'Strecke', unit: () => 'm', digits: 0, color: ['#7A3FC2', '#B98CFF'], least: [0, 20] },
@@ -133,6 +133,8 @@ export function EngineCharts({ run, keys }) {
   return <Charts data={data} step={CURVE_STEP} start={(run.curve.length - 1) / 2} picked={[keys[0], 'speed']} />;
 }
 
+const wide = 3; // Werte pro Zeile, alle Spalten gleich breit
+
 /** data = { speed in km/h, g, height, way } im Abstand step (Sekunden), height darf null sein. start ist die erste Stelle des Griffs, picked die Vorauswahl. */
 export function Charts({ data: raw, step, zero = 0, start = 0, ghost, picked = ['speed'] }) {
   const { C, dark } = useTheme();
@@ -146,7 +148,6 @@ export function Charts({ data: raw, step, zero = 0, start = 0, ghost, picked = [
   const extras = Object.keys(raw.obd ?? {});
   const kinds = [...Object.keys(KINDS).filter((key) => data[key]), ...extras];
   const kind = (key) => kindFor(key, extras);
-  const wide = kinds.length === 3 || kinds.some((key) => t(kind(key).name).length > 12) ? 3 : 4; // Werte pro Zeile in gleich breiten Spalten, lange Namen zu dritt
   const valueCell = (key) => {
     const { name, digits, unit, color } = kind(key);
     const now = data[key][marker];
