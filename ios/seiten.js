@@ -2,7 +2,7 @@
 import { setStringAsync } from 'expo-clipboard';
 import { useEffect, useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaProvider, initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Avatar, BAND, Chips, Curve, DESIGNS, DialCard, FORCES, GLASS, GlassButton, GroundPicker, Icon, LinkRow, LiveView, StateCard, SwipeCard, SwipeRow, SwitchRow, Tiles, ValuesCard, columnsFor, forceTiles, obdPeakTiles, obdTiles,
   tabular, useLive, useTheme,
@@ -360,9 +360,12 @@ export function EnginePage({ tools, onTools, onTool, ...props }) {
 }
 
 /** Abstand bis über die Reiterleiste. */
+/** Platz für die Reiterleiste. Seiten, die ihre Ränder selbst setzen, erfahren deren Höhe von iOS nicht immer. */
+const TABS = (initialWindowMetrics?.insets.bottom ?? 0) + (GLASS ? 66 : 49);
+
 function Bottom({ children }) {
   const { bottom } = useSafeAreaInsets();
-  return <View style={{ paddingBottom: bottom }}>{children}</View>;
+  return <View style={{ paddingBottom: Math.max(bottom, TABS) }}>{children}</View>;
 }
 
 const endOf = (entry) => entry.time + (entry.seconds ?? 0) * 1000;

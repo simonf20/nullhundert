@@ -578,7 +578,7 @@
     <string name="code_lambda">Lambdasonde vor Kat</string>
     <string-array name="news_1_15">
         <item>Bestwert zweimal antippen öffnet die Fahrt dazu, das erste Tippen zeigt ihr Datum</item>
-        <item>Live: dritte Seite mit zurückgelegter Strecke und Höhenprofil</item>
+        <item>Live: Strecke mit Höhenprofil als dritte Seite, Tacho und G-Kreis mit mehr Farbe</item>
         <item>Diagramme mit deutlich unterscheidbaren Farben</item>
         <item>Zeit oder Weg antippen zeigt nur diesen Abschnitt im Diagramm</item>
         <item>Hintergrundfarbe wählbar, unter „Design, Sprache und Einheit“</item>
@@ -587,9 +587,7 @@
         <item>Neues Logo</item>
         <item>Im Auto bleibt das Ergebnis länger stehen, danach steht die letzte Zeit klein dabei. Bei Zielen wie 80–120 steht da, worauf die App wartet</item>
         <item>Android Smartwatch: Geschwindigkeit, G-Kräfte und Hinweise schon vor der Fahrt</item>
-        <item>Live: Tacho und G-Kreis mit Farbe, so groß wie der Platz erlaubt</item>
         <item>Variante 2 des Designs zum Ausprobieren: Hintergrund und Kacheln tauschen die Farbe</item>
-        <item>Messwerte größer, höchstens zwei nebeneinander</item>
         <item>Klarere Namen: Fahrt, Geschwindigkeit und Querbeschleunigung. Eine ganze mitgeschriebene Strecke heißt Aufzeichnung</item>
     </string-array>
     <string-array name="news_1_14">
