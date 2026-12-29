@@ -316,19 +316,20 @@ private fun Steps(run: SavedRun) {
     if (list.size < 3) return
     val marks = run.marks()
     val took = list.mapIndexed { i, (_, seconds) -> seconds - (list.getOrNull(i - 1)?.second ?: 0.0) }
-    val legend = listOfNotNull(
-        stringResource(R.string.steps_hint, Units.name), run.withRollout()?.let { stringResource(R.string.steps_rollout, Split(0, 100).label, SavedRun.seconds(it)) }
-    ).joinToString(" ")
+    val hundred = Split(0, 100).label
+    // Klein daneben die Zeit für die letzten 10, unter 0 - 100 dieselbe Zeit mit Rollout
+    val times = list.flatMapIndexed { i, (label, seconds) ->
+        listOfNotNull(
+            Step(label, "${SavedRun.seconds(seconds)} s", if (i == 0) "" else "+${SavedRun.seconds(took[i])}"),
+            run.withRollout()?.takeIf { label == hundred }?.let { Step("$label (1 ft)", "${SavedRun.seconds(it)} s", "") }
+        )
+    }
     val pages = listOf<Pair<String, @Composable () -> Unit>>(
-        stringResource(R.string.steps) to {
-            StepTable(list.mapIndexed { i, (label, seconds) ->
-                Step(label, "${SavedRun.seconds(seconds)} s", if (i == 0) "" else "+${SavedRun.seconds(took[i])}")
-            }, legend)
-        },
+        stringResource(R.string.steps) to { StepTable(times) },
         stringResource(R.string.step_ways) to {
             StepTable(list.mapIndexed { i, (label, _, meters) ->
                 Step(label, "${Garage.decimal(meters, 1)} m", if (i == 0) "" else "+${Garage.decimal(meters - list[i - 1].third, 1)}")
-            }, stringResource(R.string.step_ways_hint, Units.name))
+            })
         },
         stringResource(R.string.by_way) to {
             Column(Modifier.padding(horizontal = 6.dp)) {
@@ -345,7 +346,7 @@ private class Step(val label: String, val value: String, val more: String)
 
 /** Zwei gleich breite Spalten mit einem Strich dazwischen. */
 @Composable
-private fun StepTable(rows: List<Step>, hint: String) = Column(Modifier.padding(horizontal = 6.dp)) {
+private fun StepTable(rows: List<Step>) = Column(Modifier.padding(horizontal = 6.dp)) {
     HorizontalDivider(Modifier.padding(bottom = 4.dp))
     Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         rows.chunked((rows.size + 1) / 2).forEachIndexed { side, part ->
@@ -371,7 +372,6 @@ private fun StepTable(rows: List<Step>, hint: String) = Column(Modifier.padding(
             }
         }
     }
-    Soft(hint, Modifier.padding(top = 10.dp))
 }
 
 @Composable
