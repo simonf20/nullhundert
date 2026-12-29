@@ -464,7 +464,7 @@ private fun AllSettings(state: UiState, actions: SettingsActions) {
 
     Heading(stringResource(R.string.set_measure))
     Group {
-        OpenItem(stringResource(R.string.set_goal), "${state.main.label} ${Units.name}", 0, 3) { actions.configure("goal") }
+        OpenItem(stringResource(R.string.set_goal), state.main.title, 0, 3) { actions.configure("goal") }
         val sense = stringResource(state.launch.title)
         OpenItem(
             stringResource(R.string.set_start),
@@ -525,7 +525,7 @@ private fun GoalSettings(state: UiState, actions: SettingsActions) {
                         }
                     }
                 }
-            ) { Text("${split.label} ${Units.name}") }
+            ) { Text(split.title) }
         }
         SegmentedListItem(
             onClick = actions.newSplit,

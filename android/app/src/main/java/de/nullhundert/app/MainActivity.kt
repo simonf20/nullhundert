@@ -888,7 +888,7 @@ class MainActivity : ComponentActivity() {
             DropdownMenu(open, { open = false }) {
                 for (split in items) {
                     DropdownMenuItem(
-                        text = { Text(split?.let { "${it.label} ${Units.name}" } ?: whole) },
+                        text = { Text(split?.title ?: whole) },
                         onClick = {
                             onChoose(split)
                             open = false
@@ -940,6 +940,8 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun NewSplitDialog(onClose: () -> Unit) {
+        var byWay by rememberSaveable { mutableStateOf(false) }
+        var meters by rememberSaveable { mutableStateOf("") }
         var from by rememberSaveable { mutableStateOf("") }
         var to by rememberSaveable { mutableStateOf("") }
         var error by rememberSaveable { mutableStateOf(false) }
@@ -949,21 +951,32 @@ class MainActivity : ComponentActivity() {
             title = { Text(stringResource(R.string.range_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Choice(listOf(false, true), byWay, {
+                        byWay = it
+                        error = false
+                    }) { stringResource(if (it) R.string.way else R.string.speed) }
+                    if (byWay) NumberField(meters, stringResource(R.string.way_from_stand), error, Modifier.fillMaxWidth()) { meters = it }
+                    else Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         SpeedField(from, R.string.range_from, error, Modifier.weight(1f)) { from = it }
                         SpeedField(to, R.string.range_to, error, Modifier.weight(1f)) { to = it }
                     }
                     if (error) {
-                        Text(stringResource(R.string.range_error, MIN_SPAN, maxSpeed, Units.name), color = MaterialTheme.colorScheme.error)
+                        Text(if (byWay) stringResource(R.string.way_error, MIN_WAY, MAX_WAY) else stringResource(R.string.range_error, MIN_SPAN, maxSpeed, Units.name), color = MaterialTheme.colorScheme.error)
                     }
-                    Text(stringResource(R.string.range_brake_hint))
+                    Text(stringResource(if (byWay) R.string.way_hint else R.string.range_brake_hint))
                 }
             },
             confirmButton = {
                 TextButton({
                     val start = from.toIntOrNull()
                     val end = to.toIntOrNull()
-                    if (start == null || end == null || max(start, end) > maxSpeed || abs(end - start) < MIN_SPAN) {
+                    val far = meters.toIntOrNull()
+                    if (byWay) {
+                        if (far == null || far !in MIN_WAY..MAX_WAY) error = true else {
+                            Runs.addSplit(Split.way(far.toDouble()))
+                            onClose()
+                        }
+                    } else if (start == null || end == null || max(start, end) > maxSpeed || abs(end - start) < MIN_SPAN) {
                         error = true
                     } else {
                         val split = Split(Units.fromUnit(start.toDouble()), Units.fromUnit(end.toDouble()))
@@ -980,11 +993,15 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun SpeedField(value: String, label: Int, error: Boolean, modifier: Modifier, onChange: (String) -> Unit) =
+        NumberField(value, stringResource(label, Units.name), error, modifier, onChange)
+
+    @Composable
+    private fun NumberField(value: String, label: String, error: Boolean, modifier: Modifier, onChange: (String) -> Unit) =
         OutlinedTextField(
             value = value,
-            onValueChange = { text -> onChange(text.filter { it.isDigit() }.take(3)) },
+            onValueChange = { text -> onChange(text.filter { it.isDigit() }.take(4)) },
             modifier = modifier,
-            label = { Text(stringResource(label, Units.name)) },
+            label = { Text(label) },
             isError = error,
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
@@ -1003,6 +1020,8 @@ class MainActivity : ComponentActivity() {
         )
         const val MAX_FILE = 60_000_000 // Bytes
         const val MIN_SPAN = 10 // in der gewählten Einheit
+        const val MIN_WAY = 20 // m
+        const val MAX_WAY = 3000
         const val MAX_SPEED = 350.0 // km/h
         val LOCATION = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
     }

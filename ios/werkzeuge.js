@@ -31,7 +31,7 @@ const edges = (from, to) => {
 export function levelTime(run, cfg) {
   const { grade = null, gradeSigma } = run.road ?? {};
   const split = headline(run, cfg);
-  if (grade === null || split.brakes) return null;
+  if (grade === null || split.brakes || split.meters) return null;
   const speeds = edges(split.from, split.to);
   const at = speeds.map((v) => (v === 0 ? 0 : crossing(run, v)));
   if (at.some((x) => x === null)) return null;

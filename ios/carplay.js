@@ -30,7 +30,7 @@ const Anzeige = (props) => {
       type="line" showGrid={false} animate={false}
       data={props.curve.map((y, x) => ({ x, y }))}
       lineStyle={{ color: props.fresh ? '#FF9F0A' : '#77777F', width: 4, pointSize: 0 }}
-      referenceLines={[{ x: 'Ziel', y: props.goal }]}
+      referenceLines={props.goal ? [{ x: 'Ziel', y: props.goal }] : []}
       ruleStyle={{ color: '#77777F', lineWidth: 1.5, dashArray: [3, 4] }}
       modifiers={[frame({ width: 76, height: 48 })]} />
   ) : null;

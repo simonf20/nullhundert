@@ -171,7 +171,7 @@ fun promptFor(context: Context, run: SavedRun, info: EngineInfo): String = build
             ).joinToString()
         )
     }
-    row(R.string.run_word, "${run.headline.label} ${Units.name}, ${run.headlineValue} ${run.headlineUnit}")
+    row(R.string.run_word, "${run.headline.title}, ${run.headlineValue} ${run.headlineUnit}")
     run.info.weather?.let { row(R.string.obd_outside, "${number(it.temperature)} °C") }
     info.peakPower?.let { row(if (info.measured) R.string.power_ecu else R.string.power_guess, "${number(it.value)} PS, ${it.rpm} $rpmUnit") }
     info.peakTorque?.let { row(R.string.torque, "${number(it.value)} Nm, ${info.plateau?.first}–${info.plateau?.second} $rpmUnit") }
@@ -419,9 +419,9 @@ private fun Compare(run: SavedRun, info: EngineInfo, partner: SavedRun?, other: 
     }
     val split = run.headline
     val twin = partner.about(split)
-    val rows = listOf(
+    val rows = listOfNotNull(
         Versus(split.label, run.measure(split), twin.measure(split), "s", 2, false, 0.05),
-        Versus(stringResource(R.string.quarter), run.quarter()?.seconds, partner.quarter()?.seconds, "s", 2, false, 0.05),
+        if (split == Split.WAYS[1]) null else Versus(stringResource(R.string.quarter), run.quarter()?.seconds, partner.quarter()?.seconds, "s", 2, false, 0.05),
         Versus(stringResource(R.string.obd_power), info.peakPower?.value, other.peakPower?.value, "PS", 0, true, 5.0),
         Versus(stringResource(R.string.power_driven), driven(run), driven(partner), "PS", 0, true, 10.0),
         Versus(stringResource(R.string.torque), info.peakTorque?.value, other.peakTorque?.value, "Nm", 0, true, 8.0),
@@ -510,7 +510,7 @@ fun MotorPage(
     InfoCard(onClick = { onOpen(run) }) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f)) {
-                Text("${run.headline.label} ${Units.name}", style = MaterialTheme.typography.titleMedium)
+                Text(run.headline.title, style = MaterialTheme.typography.titleMedium)
                 Soft((if (run.info.demo) "${stringResource(R.string.demo)}, " else "") + run.date())
             }
             Text("${run.headlineValue} ${run.headlineUnit}", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleLarge.digits())

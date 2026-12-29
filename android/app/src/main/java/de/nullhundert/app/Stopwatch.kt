@@ -25,6 +25,7 @@ class Stopwatch {
     /** Startwert gerade durchfahren, noch nicht sicher. */
     private var crossed: Double? = null
     private var now = 0.0
+    private var way = 0.0 // m seit dem Beginn
 
     val active get() = begin != null && end == null
 
@@ -38,6 +39,9 @@ class Stopwatch {
 
     /** Sekunden seit dem Start, null ohne Lauf. Nach dem Ziel bleibt die Zeit stehen. */
     val seconds: Double? get() = begin?.let { max(0.0, (end ?: now) - it) }
+
+    /** Meter seit dem Start, null ohne Lauf. */
+    val meters: Double? get() = begin?.let { way }
 
     fun reset() {
         begin = null
@@ -53,6 +57,7 @@ class Stopwatch {
         val last = before
         val since = changed
         if (kmh != last) changed = t
+        if (active) way += kmh / 3.6 * min(1.0, max(0.0, t - now))
         before = kmh
         now = t
         if (last == null) return
@@ -65,8 +70,9 @@ class Stopwatch {
             if (begin == null || (stopped != null && launched > stopped)) {
                 begin = launched + if (rollout) FIRST_FOOT else 0.0
                 end = null
+                way = 0.0
             }
-            if (end == null && kmh >= main.to) end = t
+            if (end == null && (if (main.isWay) way >= main.meters else kmh >= main.to)) end = t
             return
         }
         val sign = if (main.brakes) -1 else 1
@@ -84,6 +90,7 @@ class Stopwatch {
                 end = null
                 peak = kmh
                 peakTime = t
+                way = 0.0
             }
             return
         }

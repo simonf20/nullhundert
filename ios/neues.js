@@ -7,9 +7,15 @@ import app from './app.json';
 export const VERSION = app.expo.version;
 
 const NEWS = [
+  ['1.16', [
+    'Strecken als Ziel: ⅛ und ¼ Meile sind dabei, eigene legst du unter „Ziel und Abschnitte“ an',
+    'Beim Messen stehen immer beide Werte da: zur Zeit die Strecke, zur Strecke die Zeit und die erreichte Geschwindigkeit',
+    'Diagramme über Zeit oder Strecke',
+    'Fahrtdetails: dritte Tabelle „Nach Strecke“ mit 60 ft, 330 ft, ⅛ Meile, 1000 ft, ¼ Meile und eigenen Strecken',
+  ]],
   ['1.15', [
     'Bestwert zweimal antippen öffnet die Fahrt dazu, das erste Tippen zeigt ihr Datum',
-    'Live: dritte Seite mit zurückgelegter Strecke und Höhenprofil',
+    'Live: Strecke mit Höhenprofil als dritte Seite, Tacho und G-Kreis mit mehr Farbe',
     'Diagramme mit deutlich unterscheidbaren Farben',
     'Zeit oder Weg antippen zeigt nur diesen Abschnitt im Diagramm',
     'Hintergrundfarbe wählbar, unter „Design, Sprache und Einheit“',
@@ -18,9 +24,7 @@ const NEWS = [
     'Neues Logo',
     'Zweites Widget „Letzte Fahrt“: alle Zeiten mit Datum und Uhrzeit',
     'Im Auto bleibt das Ergebnis länger stehen, danach steht die letzte Zeit klein dabei. Bei Zielen wie 80–120 steht da, worauf die App wartet',
-    'Live: Tacho und G-Kreis mit Farbe, so groß wie der Platz erlaubt',
     'Variante 2 des Designs zum Ausprobieren: Hintergrund und Kacheln tauschen die Farbe',
-    'Messwerte größer, höchstens zwei nebeneinander',
     'Klarere Namen: Fahrt, Geschwindigkeit und Querbeschleunigung. Eine ganze mitgeschriebene Strecke heißt Aufzeichnung',
   ]],
   ['1.14', [

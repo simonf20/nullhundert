@@ -436,7 +436,7 @@ export function useLive(tracker) {
  * Hauptkarte: Zustand, große Zahl, darunter was sie bedeutet, und ein Hinweis. Dahinter die Kurve aus dem Logo.
  * state = Schlüssel aus STATES. Mit live steht rechts das Tempo statt der Kurve, während des Laufs sind Tempo und Zeit vertauscht.
  */
-export function StateCard({ state, title, label, detail, value, unit, accuracy, gps = 'GPS', live }) {
+export function StateCard({ side, goal, state, title, label, detail, value, unit, accuracy, gps = 'GPS', live }) {
   const { back, from = back, to = back, ink, curve, shine } = STATES[state];
   const [box, setBox] = useState(null); // Größe der Karte, denn ein Verlauf in Prozent wächst auf iOS nicht mit
   const text = { color: ink };
@@ -472,11 +472,11 @@ export function StateCard({ state, title, label, detail, value, unit, accuracy, 
         <Text accessibilityLiveRegion="polite" style={[text, { fontSize: 17, fontWeight: '600', flex: 1 }]}>{title}</Text>
         {accuracy ? <Text style={[text, tabular, { fontSize: 15, fontWeight: '600' }]}>{`${gps} ±${accuracy} m`}</Text> : null}
       </View>
-      {live && state === 'running' ? <LiveNumbers live={live} style={text} /> : (
+      {live && state === 'running' ? <LiveNumbers live={live} goal={goal} style={text} /> : (
         <View style={styles.numbers}>
           <Text style={[text, styles.stateNumber]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>{value}</Text>
           <Text style={[text, styles.stateUnit]}>{unit}</Text>
-          {live && <LiveSpeed live={live} style={text} />}
+          {side ? <Beside value={side[0]} unit={side[1]} label={side.join(' ')} style={text} /> : live && <LiveSpeed live={live} style={text} />}
         </View>
       )}
       <Text style={[text, { fontSize: 17, fontWeight: '600' }]}>{label}</Text>
@@ -498,15 +498,23 @@ function LiveSpeed({ live, style }) {
   return <Beside value={shown(kmh)} unit={unitName()} label={t('Geschwindigkeit {x} {u}', { x: shown(kmh) })} style={style} />;
 }
 
-/** Während des Laufs steht das Tempo groß da und die Zeit läuft daneben mit. Zehntel reichen, die Hundertstel kommen mit dem Ergebnis. */
-function LiveNumbers({ live, style }) {
-  const { kmh, seconds } = useLive(live);
+/**
+ * Während des Laufs: groß das Tempo, daneben Zeit und Weg. Ist das Ziel eine Strecke, steht sie groß da und das Tempo daneben.
+ * Zehntel reichen bei der Zeit, die Hundertstel kommen mit dem Ergebnis.
+ */
+function LiveNumbers({ live, goal, style }) {
+  const { kmh, seconds, meters } = useLive(live);
+  const way = meters === null ? '–' : `${Math.round(meters)}`;
+  const [big, unit, small] = goal?.meters ? [way, 'm', `${shown(kmh)} ${unitName()}`] : [shown(kmh), unitName(), `${way} m`];
   const time = seconds === null ? '–' : decimal(Math.floor(seconds * 10) / 10, 1);
   return (
     <View style={styles.numbers}>
-      <Text style={[style, styles.stateNumber]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>{shown(kmh)}</Text>
-      <Text style={[style, styles.stateUnit]}>{unitName()}</Text>
-      <Beside inline value={time} unit="s" label={`${time} s`} style={style} />
+      <Text style={[style, styles.stateNumber]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>{big}</Text>
+      <Text style={[style, styles.stateUnit]}>{unit}</Text>
+      <View style={{ marginLeft: 'auto', alignItems: 'flex-end' }} accessible accessibilityLabel={`${time} s, ${small}`}>
+        <Beside inline value={time} unit="s" style={style} />
+        <Text style={[style, tabular, { fontSize: 20, fontWeight: '600' }]}>{small}</Text>
+      </View>
     </View>
   );
 }

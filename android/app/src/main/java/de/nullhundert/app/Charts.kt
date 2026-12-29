@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FilledTonalButton
@@ -141,7 +142,10 @@ private fun timeText(seconds: Double, long: Boolean, digits: Int): String {
     return String.format(Locale.ROOT, "%d:%02d", whole / 60, whole % 60)
 }
 
-private class Series(val values: List<Double>, val color: Color, kind: Kind, val ghost: List<Offset> = emptyList()) {
+/** Punkt der Vergleichsfahrt: Stelle auf dem Raster, Tempo und Weg in m. */
+class GhostPoint(val x: Float, val speed: Float, val way: Float)
+
+private class Series(val values: List<Double>, val color: Color, kind: Kind, val ghost: List<GhostPoint> = emptyList()) {
     val scale = Scale(values, kind.low, kind.high)
 }
 
@@ -152,14 +156,23 @@ fun RunCharts(run: SavedRun, wanted: List<ObdValue>, part: Boolean, jump: Jump?)
     val data = remember(run, zero, wanted) { Track.channels(run, zero).only { it in wanted } }
     val best = run.best()
     val shift = if (best != null) zero - best.crossingOf(run.headline) else 0f
-    val ghost = best?.result?.curve.orEmpty().mapIndexed { i, v -> Offset(i + shift, Units.toUnit(v.toDouble()).toFloat()) }
+    val ghost = remember(best, shift, zero, Units.mph) {
+        if (best == null) emptyList() else {
+            // Weg der Vergleichsfahrt ab derselben Stelle
+            val ways = Track.channels(best, zero - shift).way
+            best.result.curve.mapIndexed { i, v -> GhostPoint(i + shift, Units.toUnit(v.toDouble()).toFloat(), ways[i].toFloat()) }
+        }
+    }
     // Ein angetippter Abschnitt steht allein im Diagramm, mit etwas Rand
     val pad = max(2, ((finish - zero) * 0.08f).roundToInt())
     val from = if (part) max(0, zero.toInt() - pad) else 0
     val to = if (part) minOf(data.speed.size, finish.toInt() + pad + 2) else data.speed.size
     val seen = remember(data, from, to) { data.cut(from, to) }
     key(from, to, jump?.id) {
-        Charts(seen, zero - from, (jump?.at ?: finish) - from, ghost.map { Offset(it.x - from, it.y) }, listOfNotNull("speed", jump?.key).distinct())
+        Charts(
+            seen, zero - from, (jump?.at ?: finish) - from, ghost.map { GhostPoint(it.x - from, it.speed, it.way) }, listOfNotNull("speed", jump?.key).distinct(),
+            axis = true, byDistance = run.headline.isWay
+        )
     }
 }
 
@@ -178,11 +191,13 @@ fun EngineCharts(run: SavedRun, keys: List<ObdValue>) {
 
 /**
  * Diagramm mit freier Auswahl der Größen, darunter der Griff auf der Zeitachse.
+ * axis erlaubt die Strecke als untere Achse, byDistance beginnt damit.
  * zero ist die Stelle mit Zeit 0, start die erste Stelle des Griffs, picked die Vorauswahl. basic sind die Größen außer den Fahrzeugdaten.
  */
 @Composable
 fun Charts(
-    data: Channels, zero: Float = 0f, start: Float = 0f, ghost: List<Offset> = emptyList(), picked: List<String> = listOf("speed"), basic: List<String> = listOf("speed", "g", "height", "way")
+    data: Channels, zero: Float = 0f, start: Float = 0f, ghost: List<GhostPoint> = emptyList(), picked: List<String> = listOf("speed"), basic: List<String> = listOf("speed", "g", "height", "way"),
+    axis: Boolean = false, byDistance: Boolean = false
 ) {
     val count = data.speed.size
     val dark = isSystemInDarkTheme()
@@ -190,6 +205,8 @@ fun Charts(
     val marker = handle.roundToInt().coerceIn(0, count - 1)
     var marked by rememberSaveable(count) { mutableStateOf<Int?>(null) } // Differenzmarke
     val mark = marked
+    var byWay by rememberSaveable(byDistance) { mutableStateOf(byDistance) }
+    val way = data.way.takeIf { axis && byWay }
     var mixed by rememberSaveable(picked) { mutableStateOf(picked) }
     val series = remember(data, dark, ghost, Units.mph) {
         Kind.all(data).filter { !it.basic || it.key in basic }.map { it to Series(it.values, if (dark) it.dark else it.light, it, if (it.key == Kind.SPEED) ghost else emptyList()) }
@@ -230,16 +247,28 @@ fun Charts(
         val palette = cardPalette()
         // Sind die gewählten Größen nicht dabei, etwa bei einem anderen Lauf, steht das Tempo da
         val shown = series.filter { it.first.key in mixed }.ifEmpty { series.take(1) }.map { it.second }
-        Canvas(Modifier.fillMaxWidth().padding(top = 10.dp).height(210.dp)) { plot(shown, zero, data.step, marker, mark, palette, colors.primary) }
+        Canvas(Modifier.fillMaxWidth().padding(top = 10.dp).height(210.dp)) { plot(shown, zero, data.step, marker, mark, palette, colors.primary, way) }
         val label = stringResource(R.string.moment)
         Slider(
-            handle, { handle = it },
+            if (way == null) handle else shareOf(way, marker.toFloat()), {
+                handle = if (way == null) it else (way.indexOfFirst { m -> m >= way.first() + it * (way.last() - way.first()) }.takeIf { i -> i >= 0 } ?: (count - 1)).toFloat()
+            },
             Modifier.fillMaxWidth().padding(start = LEFT.dp, end = RIGHT.dp).holdsPage().semantics {
                 contentDescription = label
                 stateDescription = if (long) time else "$time s"
             },
-            valueRange = 0f..count - 1f
+            valueRange = 0f..(if (way == null) count - 1f else 1f)
         )
+        if (axis) Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
+            Text(stringResource(R.string.axis), color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+            for ((name, on) in listOf(R.string.time to false, R.string.way to true)) Box(
+                Modifier.height(34.dp).clip(CircleShape).background(if (byWay == on) colors.surfaceContainerHigh else Color.Transparent)
+                    .selectable(byWay == on, role = Role.RadioButton) { byWay = on }.padding(horizontal = 14.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(stringResource(name), color = if (byWay == on) colors.onSurface else colors.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
+            }
+        }
         if (series.size > 1) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (row in series.chunked(3)) {
@@ -295,14 +324,24 @@ private fun Cell(label: String, value: String, unit: String, color: Color, modif
 
 private val EVERY = listOf(0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 30.0, 60.0, 120.0, 300.0, 600.0, 1200.0, 1800.0)
 
-/** Die erste Größe steht an der linken Achse, die zweite an der rechten. mark ist die Stelle der Differenzmarke. */
-private fun DrawScope.plot(series: List<Series>, zero: Float, step: Double, marker: Int, mark: Int?, palette: Palette, accent: Color) {
+private val APART = listOf(2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000) // m
+
+/** Anteil der ganzen Strecke an einer Stelle des Rasters. */
+private fun shareOf(way: List<Double>, i: Float): Float {
+    val at = i.toInt().coerceIn(0, way.size - 1)
+    val next = way[min(at + 1, way.size - 1)]
+    return ((way[at] + (next - way[at]) * (i - at) - way.first()) / max(1.0, way.last() - way.first())).toFloat().coerceIn(0f, 1f)
+}
+
+/** Die erste Größe steht an der linken Achse, die zweite an der rechten. mark ist die Stelle der Differenzmarke. Mit way zählt die untere Achse Meter statt Sekunden. */
+private fun DrawScope.plot(series: List<Series>, zero: Float, step: Double, marker: Int, mark: Int?, palette: Palette, accent: Color, way: List<Double>? = null) {
     val count = series.firstOrNull()?.values?.size ?: return
     val left = LEFT * density
     val right = size.width - RIGHT * density
     val top = TOP * density
     val bottom = size.height - BOTTOM * density
-    fun x(i: Float) = left + (right - left) * i / max(1, count - 1)
+    fun place(share: Float) = left + (right - left) * share
+    fun x(i: Float) = place(if (way != null) shareOf(way, i) else i / max(1, count - 1))
     fun y(one: Series, v: Double) = (bottom - (bottom - top) * (v - one.scale.min) / (one.scale.max - one.scale.min)).toFloat()
 
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -330,22 +369,36 @@ private fun DrawScope.plot(series: List<Series>, zero: Float, step: Double, mark
         }
     }
     val seconds = (count - 1) * step
-    val every = EVERY.find { seconds / it <= 6 } ?: 3600.0
-    var tick = ceil(-zero * step / every) * every
-    while (tick <= seconds - zero * step + 1e-6) {
-        val text = timeText(tick, seconds > LONG, if (every < 1) 1 else 0)
-        val place = x((tick / step + zero).toFloat())
-        drawLine(grid, Offset(place, top), Offset(place, bottom), density)
-        write(text, place, size.height - 4 * density, palette.soft, Paint.Align.CENTER)
-        tick += every
+    val meters = if (way != null) way.last() - way.first() else 0.0
+    // Teilung der unteren Achse, über der Zeit oder über der Strecke
+    val ticks = ArrayList<Pair<Float, String>>()
+    if (way != null) {
+        val apart = APART.find { meters / it <= 6 } ?: 10_000
+        var tick = ceil(way.first() / apart) * apart
+        while (tick <= way.last() + 1e-6) {
+            ticks += place(((tick - way.first()) / max(1.0, meters)).toFloat()) to "${tick.roundToInt()}"
+            tick += apart
+        }
+    } else {
+        val every = EVERY.find { seconds / it <= 6 } ?: 3600.0
+        var tick = ceil(-zero * step / every) * every
+        while (tick <= seconds - zero * step + 1e-6) {
+            ticks += x((tick / step + zero).toFloat()) to timeText(tick, seconds > LONG, if (every < 1) 1 else 0)
+            tick += every
+        }
+    }
+    for ((at, text) in ticks) {
+        drawLine(grid, Offset(at, top), Offset(at, bottom), density)
+        write(text, at, size.height - 4 * density, palette.soft, Paint.Align.CENTER)
     }
 
     for (one in series) {
         val ghost = Path()
         var drawing = false
         for (p in one.ghost) {
-            if (p.x < 0 || p.x > count - 1 || p.y > one.scale.max) continue
-            if (drawing) ghost.lineTo(x(p.x), y(one, p.y.toDouble())) else ghost.moveTo(x(p.x), y(one, p.y.toDouble()))
+            val share = if (way != null) ((p.way - way.first()) / max(1.0, meters)).toFloat() else p.x / max(1, count - 1)
+            if (share !in 0f..1f || p.speed > one.scale.max) continue
+            if (drawing) ghost.lineTo(place(share), y(one, p.speed.toDouble())) else ghost.moveTo(place(share), y(one, p.speed.toDouble()))
             drawing = true
         }
         val dash = PathEffect.dashPathEffect(floatArrayOf(4 * density, 5 * density))

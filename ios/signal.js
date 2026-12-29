@@ -48,9 +48,9 @@ function useSignal({ live, goal, preview }) {
       const part = Math.min(1, (Date.now() - begin) / PREVIEW);
       return { zone: part < 0.3 ? 'out' : part < 0.7 ? 'in' : 'done', share: Math.min(1, part / 0.7) };
     }
-    const { kmh, zone } = live.current();
+    const { kmh, zone, meters } = live.current();
     // Beim Bremsen schrumpft er mit dem Tempo
-    return { zone, share: zone === 'done' ? 1 : Math.min(1, kmh / (goal.brakes ? goal.from : goal.to)) };
+    return { zone, share: zone === 'done' ? 1 : Math.min(1, goal.meters ? (meters ?? 0) / goal.meters : kmh / (goal.brakes ? goal.from : goal.to)) };
   };
   const [now, setNow] = useState(read);
   const latest = useRef(read);

@@ -74,7 +74,7 @@ private fun rememberReading(goal: Split, since: Long): Reading = rememberLive {
         val kmh = Runs.live?.current()?.kmh ?: 0.0
         val zone = Runs.watch.zone
         // Beim Bremsen schrumpft er mit dem Tempo
-        Reading(zone, if (zone == Zone.DONE) 1f else min(1.0, kmh / if (goal.brakes) goal.from else goal.to).toFloat())
+        Reading(zone, if (zone == Zone.DONE) 1f else min(1.0, if (goal.isWay) (Runs.watch.meters ?: 0.0) / goal.meters else kmh / if (goal.brakes) goal.from else goal.to).toFloat())
     }
 }
 

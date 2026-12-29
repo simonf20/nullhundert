@@ -2,7 +2,6 @@
 import { useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Chips, Icon, LinkRow, tabular, useTheme } from './anzeige';
-import { unitName } from './einheit';
 import { DRIVES, activeCar, current, parse, toPs } from './garage';
 import { stateText } from './geraeteseiten';
 import { date, headline, headlineUnit, headlineValue, sec } from './laeufe';
@@ -78,13 +77,13 @@ const inRange = (v, low, high) => v !== null && v >= low && v <= high;
 
 /** Auswahl des Abschnitts, nur Beschleunigungen. */
 function useSplit(cfg) {
-  const rising = cfg.splits.filter((x) => !x.brakes);
+  const rising = cfg.splits.filter((x) => !x.brakes && !x.meters);
   const [key, setKey] = useState(null);
   const split = rising.find((x) => x.key === key) ?? rising.find((x) => x.key === '0-100') ?? rising[0];
   const row = split && (
     <Pick
-      first label={t('Abschnitt')} value={`${split.label} ${unitName()}`}
-      onPress={() => choose(t('Abschnitt'), rising.map((x) => ({ title: `${x.label} ${unitName()}`, selected: x.key === split.key, onPress: () => setKey(x.key) })))} />
+      first label={t('Abschnitt')} value={split.title}
+      onPress={() => choose(t('Abschnitt'), rising.map((x) => ({ title: x.title, selected: x.key === split.key, onPress: () => setKey(x.key) })))} />
   );
   return [split, row ?? <Text style={[s0.empty]}>{t('Lege in den Einstellungen einen Abschnitt zum Beschleunigen an.')}</Text>];
 }
@@ -126,7 +125,7 @@ const roundPs = (kw) => Math.round(toPs(kw) / 5) * 5;
 export function PowerTool({ cfg, runs, card }) {
   const { s } = useTheme();
   const car = activeCar(cfg);
-  const rising = runs.filter((r) => !headline(r, cfg).brakes).slice(0, 20);
+  const rising = runs.filter((r) => !headline(r, cfg).brakes && !headline(r, cfg).meters).slice(0, 20);
   const [typed, setTyped] = useState(!rising.length);
   const [time, setTime] = useState(null);
   const [split, splitRow] = useSplit(cfg);

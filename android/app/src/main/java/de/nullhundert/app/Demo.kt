@@ -15,7 +15,7 @@ enum class DemoKind { LAUNCH, QUARTER, BACK, ROLLING, BRAKE, CURVES, POOR_GPS, R
  * Kennt kein Android. advance() mit der vergangenen Zeit aufrufen, bis es false liefert.
  */
 class Demo(
-    private val kind: DemoKind, main: Split, private val car: Car?, load: Load?,
+    private val kind: DemoKind, private val main: Split, private val car: Car?, load: Load?,
     private val onImu: (Imu) -> Unit, private val onFix: (Fix) -> Unit, private val onAir: (Air) -> Unit,
     private val onObd: (Double, Map<ObdValue, Double>) -> Unit = { _, _ -> },
 ) {
@@ -85,16 +85,22 @@ class Demo(
 
     /** m/s², null heißt fertig. */
     private fun acceleration(t: Double): Double? = when (kind) {
-        DemoKind.LAUNCH, DemoKind.BACK, DemoKind.POOR_GPS, DemoKind.RACEBOX, DemoKind.DRAGY -> drive(t, STAND, 55.0, 0.15) ?: if (speed > 0) -3.0 else null
-        DemoKind.QUARTER -> when {
-            t < STAND -> 0.0
-            way < 445 && t < STAND + 55 -> min(1.0, (t - STAND) / 0.15) * fullThrottle()
-            speed > 0 -> -4.0
-            else -> null
-        }
+        DemoKind.LAUNCH -> if (main.isWay) stretch(t, main.meters) else launch(t)
+        DemoKind.BACK, DemoKind.POOR_GPS, DemoKind.RACEBOX, DemoKind.DRAGY -> launch(t)
+        DemoKind.QUARTER -> stretch(t, Motor.QUARTER_MILE)
         DemoKind.ROLLING -> drive(t, CRUISE, 50.0, 0.3) ?: if (speed > from / 3.6) -1.5 else null
         DemoKind.BRAKE -> if (t < CRUISE) 0.0 else if (speed > to / 3.6) -min(1.0, (t - CRUISE) / 0.2) * 1.02 * G else null
         DemoKind.CURVES -> if (t < 3) 0.0 else if (t < 36) 3 * sin(t / 2) else null
+    }
+
+    private fun launch(t: Double) = drive(t, STAND, 55.0, 0.15) ?: if (speed > 0) -3.0 else null
+
+    /** Vollgas aus dem Stand bis kurz hinter diese Strecke. */
+    private fun stretch(t: Double, meters: Double): Double? = when {
+        t < STAND -> 0.0
+        way < meters + 43 && t < STAND + 55 -> min(1.0, (t - STAND) / 0.15) * fullThrottle()
+        speed > 0 -> -4.0
+        else -> null
     }
 
     /** Erst warten, dann Vollgas bis zum Ziel. null, sobald der Fuß vom Gas geht. */

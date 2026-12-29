@@ -39,11 +39,20 @@ class Announcer(private val context: Context) {
         ready = true
     }
 
+    /** Zeichen wie ¼ liest nicht jede Stimme vor. */
+    private fun sayable(name: String): String = when {
+        name.startsWith("¼") -> context.getString(R.string.say_quarter)
+        name.startsWith("⅛") -> context.getString(R.string.say_eighth)
+        else -> name.replace(Regex(" m$"), " " + context.getString(R.string.say_meter))
+    }
+
     fun announce(run: SavedRun) {
         if (!ready) return
         audio.requestAudioFocus(focus)
         val split = run.headline
-        val result = context.getString(
+        val result = if (split.isWay) context.getString(
+            R.string.say_way, sayable(split.label), run.headlineValue, run.headlineSide?.let { (value, unit) -> "$value $unit" }.orEmpty()
+        ) else context.getString(
             if (split.brakes) R.string.say_meters else R.string.say_seconds,
             Units.shown(split.from), Units.shown(split.to), run.headlineValue
         )
