@@ -82,6 +82,10 @@ private val Type = Typography().run {
 val barColor: Color
     @Composable get() = MaterialTheme.colorScheme.let { if (isSystemInDarkTheme()) it.surfaceBright else it.surfaceContainer }
 
+/** Kräftiges Blau für Tacho und G-Kreis. Im dunklen Design ist primary dafür zu blass, eigene Farben vom Hintergrundbild bleiben. */
+val dialBlue: Color
+    @Composable get() = MaterialTheme.colorScheme.primary.let { if (it == Dark.primary) Color(0xFF4C9BFF) else it }
+
 val canUseWallpaperColors get() = Build.VERSION.SDK_INT >= 31
 
 /** Hintergrundfarben zur Auswahl. Kacheln und Schrift bleiben gleich. */
