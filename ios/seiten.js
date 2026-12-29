@@ -614,7 +614,7 @@ export function RunDetails({ run, runs, cfg: settings, onDelete, onCar, onLoad, 
             <View style={{ paddingVertical: 14, gap: 2 }}>
               <Text style={s.strong}>{carName(car)}</Text>
               <Text style={s.soft}>{[specText(current(car)), car.mod && (car.mod.note || text('Umgebaut'))].filter(Boolean).join(' · ')}</Text>
-              {car.zero ? <Text style={s.soft}>{text('0–100 laut Hersteller: {x} s', { x: decimal(car.zero, 1) })}</Text> : null}
+              {car.zero ? <Text style={s.soft}>{text('0 - 100 laut Hersteller: {x} s', { x: decimal(car.zero, 1) })}</Text> : null}
             </View>
           )}
           {cfg.cars.length > 0 && <LinkRow first={!car} label={text(car ? 'Auto neu zuordnen' : 'Auto zuordnen')} onPress={() => onCar(run)} />}

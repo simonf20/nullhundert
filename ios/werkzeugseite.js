@@ -160,7 +160,7 @@ export function PowerTool({ cfg, runs, card }) {
           <Chips value={drive} onChange={(d) => setDrive(d === drive ? null : d)} choices={DRIVES.map(([key, name]) => [key, t(name)])} />
           {found && <Result title={t('Geschätzte Motorleistung')} value={roundPs(found.kw)} unit="PS" detail={`${roundPs(found.low)}–${roundPs(found.high)} PS`} />}
           {ready && !found && <Hint>{t('Diese Zeit passt zu keinem Auto mit diesem Gewicht.')}</Hint>}
-          {split?.from < 80 && <Hint>{t('Aus dem Stand entscheidet auch der Grip. Mit 100–200 wird es deutlich genauer.')}</Hint>}
+          {split?.from < 80 && <Hint>{t('Aus dem Stand entscheidet auch der Grip. Mit 100 - 200 wird es deutlich genauer.')}</Hint>}
           <Hint>{t('Das Gewicht steht im Fahrzeugschein im Feld G, der Fahrer ist dort schon dabei. Gerechnet wird mit einer ebenen Strecke.')}</Hint>
         </>
       )}

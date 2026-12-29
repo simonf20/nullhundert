@@ -238,7 +238,7 @@ export function CarForm({ form, onChange }) {
         <Power first form={form} onChange={(next) => onChange({ ...next, error: null })} />
         <Field numeric label={t('Drehmoment')} unit="Nm" value={form.nm} onChange={set('nm')} />
         <Field numeric label={t('Gewicht')} unit="kg" value={form.kg} onChange={set('kg')} />
-        <Field numeric label={t('0–100 laut Hersteller')} unit="s" value={form.zero} onChange={set('zero')} />
+        <Field numeric label={t('0 - 100 laut Hersteller')} unit="s" value={form.zero} onChange={set('zero')} />
       </View>
       <Text style={[s.soft, styles.hint]}>{t('Gewicht mit Fahrer und vollem Tank.')}</Text>
       {form.electricKw ? (

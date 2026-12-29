@@ -26,7 +26,7 @@ const NEWS = [
     'Einstellungen neu geordnet: Messung, Anzeige, CarPlay und Hilfe, dazu passende Geräte beim Verbinden',
     'Neues Logo',
     'Zweites Widget „Letzte Fahrt“: alle Zeiten mit Datum und Uhrzeit',
-    'Im Auto bleibt das Ergebnis länger stehen, danach steht die letzte Zeit klein dabei. Bei Zielen wie 80–120 steht da, worauf die App wartet',
+    'Im Auto bleibt das Ergebnis länger stehen, danach steht die letzte Zeit klein dabei. Bei Zielen wie 80 - 120 steht da, worauf die App wartet',
     'Variante 2 des Designs zum Ausprobieren: Hintergrund und Kacheln tauschen die Farbe',
     'Klarere Namen: Fahrt, Geschwindigkeit und Querbeschleunigung. Eine ganze mitgeschriebene Strecke heißt Aufzeichnung',
   ]],

@@ -1,6 +1,6 @@
 // Farben, Bausteine, Verlaufskurve und Live-Anzeige
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   Animated, AppState, Appearance, Image, PanResponder, Pressable, ScrollView, StyleSheet, Switch, Text, View, useColorScheme, useWindowDimensions,
 } from 'react-native';
@@ -19,6 +19,12 @@ import { decimal, t, unitText } from './sprache';
 /** Höhe des Streifens unter der Titelleiste, in dem die Messanzeige läuft. Die Kacheln beginnen erst darunter. */
 export const BAND = 14;
 
+// Blätter liegen eine Ebene höher und sind darum im dunklen Design heller, im hellen leicht grau mit weißen Kacheln.
+const SHEET = { ground: '#1C1C1E', card: '#2C2C2E', inner: '#3A3A3C', line: '#48484A', track: '#48484A' };
+/** Mischt zu einer Farbe wie #1E1F21 einen Anteil Weiß. */
+const lighter = (color, share) => `#${[1, 3, 5].map((i) => Math.round(parseInt(color.slice(i, i + 2), 16) * (1 - share) + 255 * share).toString(16).padStart(2, '0')).join('')}`;
+export const Layer = createContext(false);
+
 // Flächen in Stufen wie auf gruppierten Seiten von iOS: ground = Hintergrund, card = Kachel, inner = Kachel in der Kachel
 const LIGHT = {
   ground: '#EEEEF3', card: '#FFFFFF', inner: '#EEEEF3', bar: '#FBFBFD', line: '#E3E3E8', ink: '#111113', soft: '#66666B',
@@ -28,8 +34,8 @@ const DARK = {
   ground: '#000000', card: '#232325', inner: '#343437', bar: '#111113', line: '#414144', ink: '#FFFFFF', soft: '#A5A5AD',
   blue: '#4C9BFF', button: '#0060DF', good: '#32D76B', bad: '#FF6961', delete: '#D92D20', ghost: '#77777F', track: '#48484C', thumb: '#17171A', faint: '#B9B9C0', record: '#FF453A', within: '#FF9F0A', reached: '#32D76B', off: '#48484C',
 };
-// Variante 2 zum Ausprobieren: Hintergrund und Kacheln tauschen die Farbe
-const LIGHT2 = { ...LIGHT, ground: LIGHT.card, card: LIGHT.ground, inner: LIGHT.card, line: '#D9D9DF', track: '#D0D0D7' };
+// Variante 1 wie in den Apps von Apple: weißer oder schwarzer Hintergrund mit grauen Kacheln. Variante 2 tauscht beides.
+const WHITE = { ...LIGHT, ground: LIGHT.card, card: LIGHT.ground, inner: LIGHT.card, line: '#D9D9DF', track: '#D0D0D7' };
 const DARK2 = { ...DARK, ground: DARK.card, card: DARK.ground, inner: DARK.card, line: '#343437' };
 export const tabular = { fontVariant: ['tabular-nums'] };
 export const gText = (v) => sec(Math.abs(v));
@@ -58,13 +64,16 @@ export const GROUNDS = [
   ['sand', 'Sand', '#F0E7D6', '#261D0F'],
 ];
 const themes = new Map();
-function themeFor(dark, second, ground) {
-  const key = `${dark}${second}${ground}`;
+function themeFor(dark, second, ground, up) {
+  const key = `${dark}${second}${ground}${up}`;
   if (!themes.has(key)) {
-    const base = dark ? (second ? DARK2 : DARK) : second ? LIGHT2 : LIGHT;
     const [, , light, night, tiles] = GROUNDS.find(([k]) => k === ground) ?? [];
     const own = dark ? night : light;
-    themes.set(key, theme(own ? { ...base, ground: own, ...(dark ? tiles : null) } : base));
+    // Auf farbigem Grund sind die Kacheln im hellen Design weiß
+    const base = dark ? (second && !up ? DARK2 : DARK) : up || (own ? !second : second) ? LIGHT : WHITE;
+    if (!up) themes.set(key, theme(own ? { ...base, ground: own, ...(dark ? tiles : null) } : base));
+    else if (!dark) themes.set(key, theme(own ? { ...base, ground: own } : base));
+    else themes.set(key, theme({ ...base, ...SHEET, ...(own ? { ground: lighter(own, 0.08), card: lighter(own, 0.15), inner: lighter(own, 0.22), line: lighter(own, 0.27), track: lighter(own, 0.27) } : null) }));
   }
   return themes.get(key);
 }
@@ -84,11 +93,11 @@ const onSwap = (f) => {
   waiting.add(f);
   return () => waiting.delete(f);
 };
-/** Farben und Stile passend zu Hell oder Dunkel. */
+/** Farben und Stile passend zu Hell oder Dunkel und zur Ebene, siehe Layer. */
 export function useTheme() {
   const dark = useColorScheme() === 'dark';
   const [second, ground] = useSyncExternalStore(onSwap, () => flat, () => flat).split(' ');
-  return { ...themeFor(dark, !!second, ground), dark };
+  return { ...themeFor(dark, !!second, ground, useContext(Layer)), dark };
 }
 
 const ICONS = {
@@ -127,6 +136,12 @@ export function Avatar({ car, size, uri }) {
   );
 }
 
+/** Rand um das Profilbild, ab iOS 26 aus Glas wie bei den Knöpfen daneben. */
+function Ring({ children }) {
+  const { C } = useTheme();
+  return GLASS ? <GlassView style={styles.ring}>{children}</GlassView> : <View style={[styles.ring, { borderWidth: 1, borderColor: C.line, backgroundColor: C.card }]}>{children}</View>;
+}
+
 /** Kopf einer Seite: Name, davor auf Wunsch das Profilbild zum Umschalten. Mit dem Ring ist es so groß wie die Knöpfe rechts. profile = { car, name, hint } */
 export function PageTitle({ title, profile, onPress }) {
   const { C } = useTheme();
@@ -134,7 +149,7 @@ export function PageTitle({ title, profile, onPress }) {
     <View style={styles.head}>
       {profile && (
         <Pressable accessibilityRole="button" accessibilityLabel={`${profile.hint} ${profile.name}`} onPress={onPress} hitSlop={4}>
-          <View style={[styles.ring, { borderColor: C.blue }]}><Avatar car={profile.car} size={32} /></View>
+          <Ring><Avatar car={profile.car} size={37} /></Ring>
         </Pressable>
       )}
       <Text accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={1.15} style={[styles.title, { color: C.ink }]}>{title}</Text>
@@ -342,7 +357,7 @@ export function GroundPicker({ value, onChange }) {
         <Pressable
           key={key} accessibilityRole="radio" accessibilityLabel={t(name)} accessibilityState={{ selected: key === value }} onPress={() => onChange(key)}
           style={[styles.ground, { borderColor: key === value ? C.blue : 'transparent' }]}>
-          <View style={[styles.groundFill, { borderColor: C.line, backgroundColor: (dark ? night : light) ?? (dark ? DARK : LIGHT).ground }]} />
+          <View style={[styles.groundFill, { borderColor: C.line, backgroundColor: (dark ? night : light) ?? (dark ? DARK : WHITE).ground }]} />
         </Pressable>
       ))}
     </View>
@@ -782,7 +797,7 @@ const styles = StyleSheet.create({
   speedNumber: { fontWeight: '700', textAlign: 'center', ...tabular },
   title: { fontSize: 28, fontWeight: '700', letterSpacing: -0.4 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
-  ring: { width: 44, height: 44, borderRadius: 22, borderWidth: 2.5, alignItems: 'center', justifyContent: 'center' },
+  ring: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   avatar: { alignItems: 'center', justifyContent: 'center' },
   chips: { flexDirection: 'row', gap: 6, paddingHorizontal: 14, paddingVertical: 14 },
   chip: { flex: 1, minHeight: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
