@@ -153,7 +153,7 @@ try:
     for k in range(3): S('input swipe 540 1900 540 900 500'); time.sleep(.8); pic(f'81_{k}')
     hoch(); tap('Android Auto',scroll=6); time.sleep(.5); pic('82'); time.sleep(4); pic('82b'); print([x[:2] for x in nodes()][:20]); back(); back(); time.sleep(1)
     tap('Fahrten',last=True); time.sleep(1); hoch(); erste(); time.sleep(1); pic('83')
-    for k in range(6): S('input swipe 200 1900 200 1000 500'); time.sleep(.8); pic(f'84_{k}')
+    for k in range(6): S('input swipe 540 1000 540 250 500'); time.sleep(.8); pic(f'84_{k}')
     names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
     for x in names:
         t=S(f'run-as {A} cat files/{x}.txt')
