@@ -201,7 +201,10 @@ fun DrivePage(
     InfoCard {
         Text("${stringResource(R.string.drive_title)}, ${clockSpan(drive)}", style = MaterialTheme.typography.titleMedium)
         Hero(meters, unit)
-        if (data != null) Charts(data)
+        if (data != null) {
+            HorizontalDivider(Modifier.padding(top = 6.dp, bottom = 4.dp))
+            Charts(data)
+        }
     }
     if (points != null) {
         MapCard(remember(points) { points.track() }, onMap)

@@ -2,7 +2,7 @@
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Line, Polyline, Text as SvgText } from 'react-native-svg';
-import { Chips, Icon, LinkRow, Tiles, columnsFor, tabular, useTheme } from './anzeige';
+import { Rule, Chips, Icon, LinkRow, Tiles, columnsFor, tabular, useTheme } from './anzeige';
 import { EngineCharts, scaleOf, sign } from './diagramm';
 import { shown, unitName } from './einheit';
 import { carOf, current, ownerOf, toPs } from './garage';
@@ -85,6 +85,7 @@ function PowerCurve({ info, other, heat }) {
   return (
     <View style={[s.card, { gap: 12 }]}>
       <Text accessibilityRole="header" style={s.strong}>{t('Leistungskurve')}</Text>
+      <Rule />
       <View style={{ flexDirection: 'row', gap: 12 }}>
         <Legend name={t('Drehmoment')} color={COLORS.torque[dark ? 1 : 0]} value={[`${number(peakTorque[1])} Nm`, at(...plateau)]} />
         <Legend name={t('Leistung')} color={COLORS.power[dark ? 1 : 0]} value={[`${number(peakPower[1])} PS`, at(peakPower[0], peakPower[0])]} />

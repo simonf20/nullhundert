@@ -592,13 +592,13 @@ private fun LookSettings(state: UiState, actions: SettingsActions) {
             stringResource(R.string.wallpaper), stringResource(R.string.wallpaper_detail), state.wallpaper, 0, 1, actions.wallpaper
         )
     }
-    Heading(stringResource(R.string.signal_heading))
-    SignalPicker(state, actions.signal)
     Heading(stringResource(R.string.top_menu))
     Choice(listOf(false, true), state.symbols, actions.symbols) { stringResource(if (it) R.string.menu_symbol else R.string.menu_text) }
     Soft(stringResource(R.string.menu_hint), Modifier.padding(horizontal = 4.dp))
     Heading(stringResource(R.string.dash))
     Choice(listOf(false, true), state.tight, actions.tight) { if (it) "0-100" else "0\u00A0-\u00A0100" }
+    Heading(stringResource(R.string.signal_heading))
+    SignalPicker(state, actions.signal)
 }
 
 @Composable

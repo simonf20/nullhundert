@@ -2,7 +2,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Path, Polyline, Rect, Text as SvgText } from 'react-native-svg';
-import { Shade, tabular, useTheme } from './anzeige';
+import { Rule, Shade, tabular, useTheme } from './anzeige';
 import { toUnit, unitName } from './einheit';
 import { Grip } from './griff';
 import { curveMarks, headline, headlineSpan } from './laeufe';
@@ -235,6 +235,7 @@ export function Charts({ data: raw, step, zero = 0, start = 0, ghost, picked = [
           <Text style={{ color: C.blue, fontSize: 15, fontWeight: '600' }}>{t(mark === null ? 'Differenz ab hier' : 'Marke entfernen')}</Text>
         </Pressable>
       </View>
+      <Rule style={{ marginBottom: 12 }} />
       <View style={styles.values}>
         {Array.from({ length: Math.ceil(kinds.length / wide) }, (_, i) => kinds.slice(i * wide, (i + 1) * wide)).map((row) => (
           <View key={row[0]} style={styles.cells}>
