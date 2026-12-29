@@ -10,20 +10,13 @@ put('  const { main, splits } = settings;\n', `  const auto = useRef({});
     const steps = []; const step = (wait, f) => steps.push([wait, f]); let good = 0;
     const warm = () => { const from = Date.now(); setTimeout(() => { good = Date.now() - from < 1300 ? good + 1 : 0; good > 9 ? next() : warm(); }, 1000); };
     const next = () => { const one = steps.shift(); if (!one) return; one[1](auto.current); setTimeout(next, one[0] * 1000); };
-    const roll = (y) => globalThis.roller?.scrollTo({ y, animated: true });
+    const roll = (y) => globalThis.rollers?.forEach((r) => r?.scrollTo?.({ y, animated: true }));
     const rollSheet = (y) => globalThis.sheet?.scrollTo({ y, animated: true });
     const look = (a, x) => a.setSettings((s) => ({ ...s, ...x }));
     const goal = (a, key) => a.setSettings((s) => ({ ...s, main: s.splits.find((x) => x.key.startsWith(key)) }));
     step(13, (a) => { a.setGuide(false); look(a, { design: 'dark', language: 'de', tight: false, cars: [{ id: 't1', make: 'Audi', model: 'RS 3', year: 2025, ccm: 2480, fuel: 'B', kw: 294, nm: 500, rpm: 5600, kg: 1650, width: 185, height: 144, area: null, cw: 0.35, zero: 3.8, drive: 'A', tyre: '265/30 R19', mod: null }], car: 't1' }); a.jump('measure'); });
     step(40, (a) => a.begin('launch'));
     step(40, (a) => a.begin('launch'));
-    step(5, (a) => a.jump('runs'));
-    step(13, (a) => a.setOpened(now.current.runs[0]?.time));
-    step(13, () => rollSheet(260));
-    step(13, () => rollSheet(1150));
-    step(13, () => rollSheet(1550));
-    step(13, () => rollSheet(9999));
-    step(3, (a) => a.setOpened(null));
     step(13, (a) => a.jump('engine'));
     step(13, () => roll(700));
     step(13, () => roll(1250));
@@ -31,11 +24,6 @@ put('  const { main, splits } = settings;\n', `  const auto = useRef({});
     step(5, (a) => { roll(0); look(a, { design: 'light' }); });
     step(13, () => roll(700));
     step(13, () => roll(1250));
-    step(13, (a) => a.setOpened(now.current.runs[0]?.time));
-    step(13, () => rollSheet(260));
-    step(13, () => rollSheet(1150));
-    step(13, () => rollSheet(1550));
-    step(13, () => rollSheet(9999));
     warm();
   }, [loaded]);
   const { main, splits } = settings;
@@ -57,7 +45,7 @@ q = q.replace(page, `      <Page tab bottom={90}>
           </View>
         ))}
         <StateCard {...mainCard`);
-fs.writeFileSync('seiten.js', q.replace(old, '<ScrollView ref={(r) => { if (r && tab) globalThis.roller = r; if (r && !tab) globalThis.sheet = r; }} scrollEnabled={!held}'));
+fs.writeFileSync('seiten.js', q.replace(old, '<ScrollView ref={(r) => { if (r && tab) { globalThis.roller = r; (globalThis.rollers ??= new Set()).add(r); } if (r && !tab) globalThis.sheet = r; }} scrollEnabled={!held}'));
 // Uhr-App mit ins Projekt, dort spielt sie Beispielwerte ab
 const app = JSON.parse(fs.readFileSync('app.json', 'utf8'));
 app.expo.plugins.push('@bacons/apple-targets');
