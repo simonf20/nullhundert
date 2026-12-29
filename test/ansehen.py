@@ -111,38 +111,28 @@ try:
         if n: b=n[0][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(1.5)
         else: print('FEHLT',x)
     def skip(n): print('skip',n,S(f'run-as {A} am start-foreground-service --user 0 -n {A}/.MeasureService -a TEST --ei skip {n}').strip()[-200:]); time.sleep(1.2)
-    zahnrad(); tap('Externes GPS'); time.sleep(1); pic('09a'); back(); tap('OBD-Adapter'); time.sleep(1); pic('09b'); back()
-    tap('Ziel und',scroll=8); pic('09c'); back(); tap('Start und Ende',scroll=8); pic('09d'); back(); tap('Design, Sprache',scroll=8); pic('09e'); tap('Dunkel'); time.sleep(3); pic('10v'); back(); time.sleep(1); back(); time.sleep(1); pic('10'); S('input swipe 100 1700 100 1100 400'); time.sleep(1); pic('10a'); S('input swipe 100 900 100 1900 300')
-    demo('Aus dem Stand',2,shots=[(1,'10b')]); skip(1); pic('11'); time.sleep(3.5); skip(1); time.sleep(3.5); skip(-1); pic('11b'); time.sleep(14); pic('12')
-    tap('Analyse',last=True); pic('13'); S('input swipe 100 1900 100 900 400'); time.sleep(1); pic('13b'); tap('Werkzeuge',scroll=0); pic('13c'); tap('Fahrt',scroll=0); tap('Live',last=True); time.sleep(1); pic('14')
-    tap('Fahrten',last=True); time.sleep(1); hoch()
-    n=[x for x in nodes() if '\u2013' in x[0] and 'km/h' in x[0] and x[2][1]>900]; b=n[0][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(2)
-    pic('15'); S('input swipe 900 700 150 700 250'); time.sleep(1); pic('15b'); S('input swipe 900 700 150 700 250'); time.sleep(1); pic('15c')
-    for k in range(9):
+    zahnrad(); tap('Ziel und',scroll=8); time.sleep(1); pic('30'); tap('Eigenen Abschnitt'); tap('Strecke',scroll=0); time.sleep(1); tap('Strecke ab',scroll=0); type_('5'); tap('Hinzuf',scroll=0); pic('31'); S('input keyevent DEL'); type_('300'); pic('31b'); tap('Hinzuf',scroll=0); time.sleep(1); pic('32')
+    tap('\u00bc Meile',scroll=2); back(); back()
+    demo('Aus dem Stand',24,shots=[(3,'33'),(10,'34'),(14,'34b')]); pic('35'); time.sleep(6); pic('35b')
+    S('input swipe 540 1700 540 1000 300'); time.sleep(1); pic('35c')
+    tap('Fahrten',last=True); time.sleep(1); hoch(); pic('36'); tap('0\u2013',scroll=1) if False else None
+    def erste():
+        n=[x for x in nodes() if x[2][1]>900 and re.match(r'^(0\u2013\d+ km/h|\u00bc Meile)$',x[0]) and x[2][3]<2150]
+        if not n: print('KEINE FAHRT',[x[0] for x in nodes()][:40]); return
+        b=n[0][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(2)
+    erste(); pic('37'); tap('\u00bc Meile',scroll=0); time.sleep(1); S('input swipe 200 1900 200 1150 500'); time.sleep(1); pic('38'); tap('Zeit',last=True,scroll=0); pic('38b')
+    for k in range(12):
         n=[x for x in nodes() if x[0].startswith('Zeiten in 10er')]
         if n and n[0][2][1]<900: break
         S('input swipe 200 1950 200 1400 500'); time.sleep(.8)
-    pic('16')
-    if n: y=n[0][2][1]+350; S(f'input swipe 900 {y} 150 {y} 250'); time.sleep(1); pic('17')
-    for k in range(9):
-        if [x for x in nodes() if x[0]=='Wertung' and x[2][1]<1000]: break
-        S('input swipe 200 1950 200 1400 500'); time.sleep(.8)
-    pic('18'); tap('Zur\u00fcck',desc=True,scroll=0)
-    zahnrad(); time.sleep(1); pic('18b'); S('input swipe 540 1900 540 900 500'); time.sleep(1); pic('18c'); S('input swipe 540 1900 540 900 500'); time.sleep(1); pic('18d'); [S('input swipe 540 1900 540 300 200') for _ in range(5)]; time.sleep(1); pic('19'); tap('Neu in dieser',scroll=1); pic('20'); back(); back()
-    demo('Kurvige Strecke',8,shots=[(7,'21')]); S('input swipe 900 800 150 800 250'); time.sleep(2); pic('22'); S('input swipe 900 800 150 800 250'); time.sleep(12); pic('22a')
-    tap('Messen',last=True); time.sleep(1); pic('23'); tap('Messung beenden',scroll=0); time.sleep(1)
-    demo('Viertelmeile',29,shots=[(20,'24')]); time.sleep(3); pic('25'); tap('Fahrten',last=True); time.sleep(1); hoch(); pic('26'); tap('0\u2013100',scroll=0); time.sleep(1); pic('26a')
-    n=[x for x in nodes() if '\u203a' in x[0]]
-    if n: b=n[0][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(2); pic('26b'); back(); time.sleep(1); hoch()
-    n=[x for x in nodes() if '\u2013' in x[0] and 'km/h' in x[0] and x[2][1]>900]; b=n[0][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(2); pic('27'); S('input swipe 900 700 150 700 250'); time.sleep(1); tap('80\u2013120',scroll=0); time.sleep(1); pic('27a'); S('input swipe 200 1900 200 900 500'); time.sleep(1); pic('27b')
-    S('input swipe 200 1900 200 900 500'); time.sleep(1); pic('27c'); S('input swipe 200 700 200 2000 300'); S('input swipe 200 700 200 2000 300'); time.sleep(1); S('input swipe 900 700 150 700 250'); time.sleep(1); tap('Max. Beschl',scroll=0); time.sleep(1); S('input swipe 200 1500 200 1000 500'); time.sleep(1); pic('27d'); S('input swipe 200 700 200 2000 300')
-    for k in range(9):
-        n=[x for x in nodes() if x[0].startswith('Zeiten in 10er')]
-        if n and n[0][2][1]<900: break
-        S('input swipe 200 1950 200 1400 500'); time.sleep(.8)
-    pic('28'); tap('Zur\u00fcck',desc=True,scroll=0)
-    zahnrad(); tap('Design, Sprache',scroll=8); time.sleep(1); pic('29'); tap('Blau',desc=True); time.sleep(1); pic('29a'); back(); back(); tap('Messen',last=True); time.sleep(1); pic('29b')
-    zahnrad(); tap('Design, Sprache',scroll=8); tap('Sand',desc=True); tap('Hell'); time.sleep(3); back(); back(); time.sleep(1); pic('29c')
+        if k==3: pic('38c')
+    if n:
+        y=n[0][2][1]+350
+        for _ in range(2): S(f'input swipe 900 {y} 150 {y} 250'); time.sleep(1)
+    pic('39'); tap('Zur\u00fcck',desc=True,scroll=0)
+    tap('Messen',last=True); time.sleep(1); hoch(); pic('40'); tap('\u00bc Meile',scroll=0); pic('41'); tap('0\u2013100 km/h',scroll=0)
+    demo('Aus dem Stand',14,shots=[(8,'42')]); pic('43'); time.sleep(5)
+    tap('Analyse',last=True); time.sleep(1); pic('44'); tap('Werkzeuge',scroll=0); tap('Korrigierte',scroll=2); time.sleep(1); pic('45')
     names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
     for x in names:
         t=S(f'run-as {A} cat files/{x}.txt')
