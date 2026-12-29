@@ -1,5 +1,6 @@
 package de.nullhundert.app
 
+import android.graphics.Paint
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -40,6 +41,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.scale
@@ -60,8 +62,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.sp
+import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.max
+import kotlin.math.roundToInt
 
 /** Oben Tacho oder G-Kreis, darunter eine Kachel mit den ausgewählten Messwerten und dem Maximum des Profils. */
 @Composable
@@ -82,7 +86,8 @@ fun LivePage(state: UiState, padding: PaddingValues, onReset: () -> Unit, read: 
             SwipeCard(
                 listOf(
                     stringResource(R.string.speed) to { Dial(state.highest.speed, live?.takeIf { it.gps }) },
-                    stringResource(R.string.g_forces) to { GDial(live, state.highest) }
+                    stringResource(R.string.g_forces) to { GDial(live, state.highest) },
+                    stringResource(R.string.way) to { TripView() }
                 ),
                 dial
             )
@@ -156,6 +161,73 @@ private fun GDial(live: Live?, highest: Maxima) = BoxWithConstraints(Modifier.fi
             MaxText(high(highest.left, -live.right), Modifier.width(side).padding(start = 8.dp))
         }
         line(high(highest.gas, live.forward))
+    }
+}
+
+/** Zurückgelegte Strecke, darunter das Höhenprofil über der Strecke. */
+@Composable
+private fun TripView() {
+    val meters = rememberLive { Runs.trip.meters }
+    val trip = Runs.trip
+    val colors = MaterialTheme.colorScheme
+    val blue = dialBlue
+    val soft = colors.onSurfaceVariant.toArgb()
+    val grid = colors.outlineVariant
+    val (number, unit) = distanceText(meters).split(' ')
+    fun whole(m: Double) = "${if (m < -0.5) "−" else ""}${abs(m).roundToInt()} m"
+    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row {
+            Text(number, Modifier.alignByBaseline(), fontWeight = FontWeight.Bold, maxLines = 1, style = MaterialTheme.typography.displaySmall.digits().copy(fontSize = 40.sp))
+            Text(" $unit", Modifier.alignByBaseline(), color = colors.onSurfaceVariant, style = MaterialTheme.typography.titleLarge)
+        }
+        val height = trip.height
+        Text(
+            if (height == null) stringResource(R.string.height_unknown) else stringResource(R.string.height_now, whole(height), whole(trip.up), whole(trip.down)),
+            Modifier.padding(bottom = 8.dp), colors.onSurfaceVariant, maxLines = 1, style = MaterialTheme.typography.bodyMedium.digits()
+        )
+        val all = trip.points.map { it.way to it.height } + listOfNotNull(height?.let { meters to it })
+        if (all.size < 3) return@Column Text(
+            stringResource(R.string.profile_empty), Modifier.padding(top = 16.dp), colors.onSurfaceVariant, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium
+        )
+        val description = stringResource(R.string.profile)
+        Canvas(Modifier.fillMaxSize().semantics { contentDescription = description }) {
+            val left = 44.dp.toPx()
+            val right = size.width - 6.dp.toPx()
+            val top = 8.dp.toPx()
+            val bottom = size.height - 20.dp.toPx()
+            val high = all.maxOf { it.second }
+            val low = all.minOf { it.second }
+            val middle = (high + low) / 2
+            val span = max(20.0, (high - low) * 1.15) // flache Strecken bleiben flach
+            val start = all.first().first
+            fun x(m: Double) = left + ((right - left) * (m - start) / max(1.0, meters - start)).toFloat()
+            fun y(h: Double) = top + ((bottom - top) * (middle + span / 2 - h) / span).toFloat()
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                textSize = 12.dp.toPx()
+                typeface = Faces.normal
+                color = soft
+            }
+            fun write(text: String, at: Float, base: Float, align: Paint.Align) {
+                paint.textAlign = align
+                drawIntoCanvas { it.nativeCanvas.drawText(text, at, base, paint) }
+            }
+            for (h in listOf(middle + span / 2, middle, middle - span / 2)) {
+                drawLine(grid, Offset(left, y(h)), Offset(right, y(h)), 1.dp.toPx())
+                write("${h.roundToInt()}", left - 8.dp.toPx(), y(h) + 4.dp.toPx(), Paint.Align.RIGHT)
+            }
+            val line = Path().apply { all.forEachIndexed { i, (m, h) -> if (i == 0) moveTo(x(m), y(h)) else lineTo(x(m), y(h)) } }
+            val area = Path().apply {
+                addPath(line)
+                lineTo(x(all.last().first), bottom)
+                lineTo(left, bottom)
+                close()
+            }
+            drawPath(area, Brush.verticalGradient(listOf(blue.copy(alpha = 0.34f), blue.copy(alpha = 0.02f)), top, bottom))
+            drawPath(line, blue, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawCircle(Amber, 5.dp.toPx(), Offset(x(all.last().first), y(all.last().second)))
+            write(distanceText(start), left, size.height - 3.dp.toPx(), Paint.Align.LEFT)
+            write(distanceText(meters), right, size.height - 3.dp.toPx(), Paint.Align.RIGHT)
+        }
     }
 }
 

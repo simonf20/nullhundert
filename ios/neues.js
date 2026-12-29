@@ -8,6 +8,8 @@ export const VERSION = app.expo.version;
 
 const NEWS = [
   ['1.15', [
+    'Live: dritte Seite mit zurückgelegter Strecke und Höhenprofil',
+    'Diagramme mit deutlich unterscheidbaren Farben',
     'Zeit oder Weg antippen zeigt nur diesen Abschnitt im Diagramm',
     'Hintergrundfarbe wählbar, unter „Design, Sprache und Einheit“',
     '⅛ und ¼ Meile stehen immer in der Tabelle in 10er-Schritten, dazu eine Demo „Viertelmeile“',

@@ -4,6 +4,8 @@
 
 ### Android 1.15.0
 
+- Live: dritte Seite „Strecke“ mit zurückgelegter Strecke, Höhenmetern und Höhenprofil seit dem Zurücksetzen
+- Diagramme: Jede Größe hat eine deutlich andere Farbe, auch bei Rot-Grün-Schwäche
 - Fahrtdetails: Zeit oder Weg antippen zeigt nur diesen Abschnitt im Diagramm. Die Strecke steht wieder in der Tabelle, die Höhe ohne Zusatz
 - Hintergrund in sechs festen Farben wählbar
 - ⅛ und ¼ Meile stehen immer in der Tabelle in 10er-Schritten, die ¼ Meile auch bei den Bestzeiten. Neue Demo „Viertelmeile“
@@ -32,6 +34,8 @@
 
 ### iPhone 1.15.0
 
+- Live: dritte Seite „Strecke“ mit zurückgelegter Strecke, Höhenmetern und Höhenprofil seit dem Zurücksetzen
+- Diagramme: Jede Größe hat eine deutlich andere Farbe, auch bei Rot-Grün-Schwäche
 - Abstände: Auf jedem Reiter beginnt der Inhalt an derselben Stelle, unter den Umschaltern ist mehr Platz
 - Fahrtdetails: Zeit oder Weg antippen zeigt nur diesen Abschnitt im Diagramm. Die Strecke steht wieder in der Tabelle, die Höhe ohne Zusatz
 - Hintergrund in sechs festen Farben wählbar

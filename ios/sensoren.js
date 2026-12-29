@@ -105,21 +105,22 @@ export function startSensors(target, onError, background = true) {
   const failed = (e) => {
     if (!closed) onError(e);
   };
-  if (!background) {
-    const watch = Location.watchPositionAsync({ accuracy: Location.Accuracy.BestForNavigation }, receive);
-    watch.catch(failed);
-    return () => {
-      release();
-      imu.remove();
-      watch.then((w) => w.remove()).catch(() => {});
-    };
-  }
   // Luftdruck und Höhe sind eine Zugabe. Ohne Sensor oder Erlaubnis misst die App normal weiter.
   let air = null;
   Barometer.isAvailableAsync().then((there) => {
     if (!there || closed) return;
     air = Barometer.addListener((b) => target.onAir({ t: b.timestamp, pressure: b.pressure, altitude: b.relativeAltitude }));
   }).catch((e) => console.warn('Barometer nicht verfügbar', e));
+  if (!background) {
+    const watch = Location.watchPositionAsync({ accuracy: Location.Accuracy.BestForNavigation }, receive);
+    watch.catch(failed);
+    return () => {
+      release();
+      imu.remove();
+      air?.remove();
+      watch.then((w) => w.remove()).catch(() => {});
+    };
+  }
   enqueue(() => (closed ? undefined : Location.startLocationUpdatesAsync(TASK, {
     accuracy: Location.Accuracy.BestForNavigation,
     activityType: Location.ActivityType.AutomotiveNavigation,
