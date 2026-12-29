@@ -447,7 +447,7 @@ private fun ValueCard(
 /** Was beim Antippen einer Kachel passiert. label ersetzt ihre Beschriftung. */
 private class Choice(val picked: Boolean, val label: String? = null, val onPick: () -> Unit)
 
-private fun Fact.with(choice: Choice?) = if (choice == null) this else Fact(choice.label ?: label, value, sub, choice.picked, choice.onPick)
+private fun Fact.with(choice: Choice?) = if (choice == null) this else Fact(choice.label ?: label, value, sub, choice.picked, onPick = choice.onPick)
 
 /** Wert zu einem Namen aus Force oder dem Schlüssel eines Fahrzeugwerts. */
 private fun Maxima.of(id: String): Double? = when (id) {
