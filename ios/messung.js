@@ -1,7 +1,8 @@
 // Messlogik, gleich wie in der Android-App (Measurer.kt und RunAnalyzer.kt).
 // Änderungen bitte immer in beiden Apps machen.
 // Zeiten in Sekunden, Beschleunigung in m/s², Geschwindigkeit in m/s.
-import { shown } from './einheit';
+import { shown, unitName } from './einheit';
+import { t as text } from './sprache';
 
 /** Abschnitt in km/h. from = 0 heißt: ab Stillstand. Ist to kleiner als from, geht es ums Bremsen. */
 export function makeSplit(from, to) {
@@ -11,11 +12,39 @@ export function makeSplit(from, to) {
     get label() {
       return `${shown(from)}–${shown(to)}`;
     },
+    /** Name mit Einheit */
+    get title() {
+      return `${this.label} ${unitName()}`;
+    },
   };
 }
 
-export const DEFAULT_SPLITS = [[0, 50], [0, 100], [80, 120], [0, 200], [100, 200], [100, 0]]
-  .map(([from, to]) => makeSplit(from, to));
+const MILE = 1609.344; // m
+const NAMES = [[MILE / 8, '⅛ Meile'], [MILE / 4, '¼ Meile'], [MILE / 2, '½ Meile'], [MILE, '1 Meile']];
+
+/** Strecke aus dem Stand als Ziel. Gemessen wird sie nicht eigens, Zeit und Tempo ergeben sich aus der Kurve des Laufs. */
+export function makeDistance(meters) {
+  return {
+    key: `m${meters}`, meters, from: 0, to: 0, brakes: false,
+    get label() {
+      const name = NAMES.find(([m]) => Math.abs(m - meters) < 0.5);
+      return name ? text(name[1]) : `${Math.round(meters)} m`;
+    },
+    get title() {
+      return this.label;
+    },
+  };
+}
+export const DEFAULT_DISTANCES = [MILE / 8, MILE / 4].map(makeDistance);
+
+const SPEEDS = [[0, 50], [0, 100], [80, 120], [0, 200], [100, 200], [100, 0]].map(([from, to]) => makeSplit(from, to));
+export const DEFAULT_SPLITS = [...SPEEDS.filter((s) => !s.brakes), ...DEFAULT_DISTANCES, ...SPEEDS.filter((s) => s.brakes)];
+
+/** Was die Messung selbst auswertet: nur Tempo. Daran erkennt sie einen Lauf, darum gehört immer eine Zeit ab 0 dazu. */
+export function measured(splits) {
+  const speeds = splits.filter((s) => !s.meters);
+  return speeds.some((s) => s.from === 0 && !s.brakes) ? speeds : [...speeds, ...SPEEDS.slice(0, 2)];
+}
 
 const STANDING_HISTORY = 4;
 const DRIVING_HISTORY = 180;

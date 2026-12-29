@@ -1,19 +1,19 @@
 // Auswertung und Texte zu gespeicherten Läufen, gleich wie Runs.kt und CsvExport.kt in der Android-App.
 // cfg = { splits, main, rollout }: gewünschte Abschnitte, der Abschnitt, um den es gerade geht, und ob der erste Fuß bei Zeiten ab 0 wegfällt.
-import { fromUnit, shown } from './einheit';
+import { fromUnit, shown, unitName } from './einheit';
 import { carName, current, ownerOf } from './garage';
-import { CURVE_STEP, ONE_FOOT, makeSplit } from './messung';
+import { CURVE_STEP, ONE_FOOT, makeDistance, makeSplit } from './messung';
 import { QUARTER_MILE, distanceTime } from './motor';
 import { decimal, longDate, shortDate, t as text } from './sprache';
 
 export const sec = (v) => decimal(v, 2);
 const pad = (n) => String(n).padStart(2, '0');
-export const parseSplit = (key) => makeSplit(...key.split('-').map(Number));
+export const parseSplit = (key) => (key[0] === 'm' ? makeDistance(Number(key.slice(1))) : makeSplit(...key.split('-').map(Number)));
 const splitsOf = (run) => Object.keys(run.timings).map(parseSplit);
 const brakes = (run) => splitsOf(run).some((s) => s.brakes);
 
 export function sortSplits(list) {
-  const rank = (s) => (s.brakes ? 1e6 : 0) + s.from * 1000 + s.to;
+  const rank = (s) => (s.brakes ? 2e6 : s.meters ? 1e6 + s.meters : 0) + s.from * 1000 + s.to;
   return [...new Map(list.map((s) => [s.key, s])).values()].sort((a, b) => rank(a) - rank(b));
 }
 
@@ -60,14 +60,15 @@ function rolloutOf(run) {
 export const usesRollout = (split, cfg) => !!cfg.rollout && split.from === 0 && !split.brakes;
 
 function timingOf(run, split, cfg) {
-  const timing = run.timings[split.key] ?? fromCurve(run, split);
+  const timing = split.meters ? distanceTime(run, split.meters) : run.timings[split.key] ?? fromCurve(run, split);
   return timing && usesRollout(split, cfg) ? { ...timing, seconds: timing.seconds - rolloutOf(run) } : timing;
 }
 export const timingFor = timingOf;
 
 /** Anfang und Ende dieses Abschnitts als Stellen in der Kurve. */
 export function headlineSpan(run, cfg) {
-  const { from, to, brakes: down } = headline(run, cfg);
+  const { from, to, brakes: down, meters } = headline(run, cfg);
+  if (meters) return [0, distanceTime(run, meters).seconds / CURVE_STEP];
   const start = from === 0 ? 0 : crossing(run, from) ?? 0;
   const stop = down && to === 0 ? run.curve.findIndex((v) => v < 1) : crossing(run, to);
   return [start, stop === null || stop < 0 ? run.curve.length - 1 : stop];
@@ -93,8 +94,6 @@ export function lastTimes(runs, cfg) {
   const first = ([x]) => (x.key === cfg.main.key ? 0 : 1);
   const rows = [...timings(run, cfg)].sort((a, b) => first(a) - first(b))
     .map(([x, timing]) => [x.label, `${valueText(x, timing)} ${x.brakes ? 'm' : 's'}`, !run.demo && bestRun(x, good, cfg)?.time === run.time]);
-  const quarter = quarterOf(run, cfg);
-  if (quarter) rows.push([text('¼ Meile'), `${sec(quarter.seconds)} s`, false]);
   return { title: text(run.demo ? 'Demo' : 'Letzte Fahrt'), date: date(run), rows };
 }
 
@@ -102,6 +101,16 @@ export function lastTimes(runs, cfg) {
 export function miles(run) {
   if (brakes(run) || run.curve[0] > 5) return [];
   return [['⅛ Meile', QUARTER_MILE / 2], ['¼ Meile', QUARTER_MILE]].map(([name, meters]) => ({ name, meters, ...distanceTime(run, meters) }));
+}
+
+const FOOT = 0.3048; // m
+/** Zeit und Tempo an den üblichen Marken eines Dragstrips und an eigenen Strecken, als { name, seconds, kmh }. Nur, was der Lauf erreicht. Ohne 1-ft-Rollout. */
+export function marksOf(run, cfg) {
+  if (brakes(run) || run.curve[0] > 5) return [];
+  const own = cfg.splits.filter((s) => s.meters).map((s) => [`${s.label}${/ m$/.test(s.label) ? '' : ` (${Math.round(s.meters)} m)`}`, s.meters]);
+  const usual = [[60, '60 ft'], [330, '330 ft'], [660, text('⅛ Meile')], [1000, '1000 ft'], [1320, text('¼ Meile')]].map(([feet, name]) => [`${name} (${Math.round(feet * FOOT)} m)`, feet * FOOT]);
+  const all = [...own, ...usual].sort((a, b) => a[1] - b[1]).filter(([, m], i, list) => !i || m - list[i - 1][1] > 0.5);
+  return all.map(([name, meters]) => ({ name, ...distanceTime(run, meters) })).filter((x) => x.seconds);
 }
 
 /** 0–100 mit Rollout, wenn der Lauf es enthält. */
@@ -121,6 +130,15 @@ export function headline(run, cfg) {
 
 export const headlineValue = (run, cfg) => valueText(headline(run, cfg), timingOf(run, headline(run, cfg), cfg));
 export const headlineUnit = (run, cfg) => (headline(run, cfg).brakes ? 'm' : 's');
+/** Der zweite wichtige Wert als [Wert, Einheit]: der Weg zu einer Zeit, das erreichte Tempo zu einer Strecke, die Dauer zu einem Bremsweg. null, wenn unbekannt. */
+export function headlineSide(run, cfg) {
+  const split = headline(run, cfg);
+  const timing = timingOf(run, split, cfg);
+  if (split.meters) return [`${shown(timing.kmh)}`, unitName()];
+  if (split.brakes) return [sec(timing.seconds), 's'];
+  const way = wayOf(run, split, cfg);
+  return way === null ? null : [decimal(way, way < 100 ? 1 : 0), 'm'];
+}
 export const headlineText = (run, cfg) =>
   text('{x} in {y}', { x: headline(run, cfg).label, y: `${headlineValue(run, cfg)} ${headlineUnit(run, cfg)}` });
 
@@ -221,6 +239,7 @@ export function spoken(run, runs, cfg) {
   const s = headline(run, cfg);
   const news = problem(run) ? `. ${text('Zählt nicht als Bestwert.')}` : (gap(run, runs, cfg) ?? 0) < 0 ? `. ${text('Neuer Bestwert.')}` : '';
   const values = { x: shown(s.from), y: shown(s.to), z: headlineValue(run, cfg) };
+  if (s.meters) return text('{x} in {z} Sekunden mit {y}', { x: s.label.replace('¼ Meile', 'Viertelmeile').replace('⅛ Meile', 'Achtelmeile'), y: headlineSide(run, cfg).join(' '), z: values.z }) + news;
   return text(s.brakes ? '{x} auf {y} in {z} Metern' : '{x} auf {y} in {z} Sekunden', values) + news;
 }
 
@@ -244,6 +263,7 @@ export function wayOf(run, split, cfg) {
   const timing = timingFor(run, split, cfg);
   if (!timing) return null;
   if (split.brakes) return timing.meters;
+  if (split.meters) return split.meters;
   const at = (kmh) => (kmh === 0 ? 0 : crossing(run, kmh));
   const [a, b] = [at(split.from), at(split.to)];
   if (a === null || b === null) return null;
@@ -315,7 +335,7 @@ export function curveMarks(run, runs, cfg) {
   const start = (r) => (s.from === 0 ? 0 : crossing(r, s.from) ?? 0);
   const other = best(run, runs, cfg);
   return {
-    dots: [s.from, s.to].filter((v) => v > 0).map((v) => crossing(run, v)).filter((v) => v !== null),
+    dots: s.meters ? [headlineSpan(run, cfg)[1]] : [s.from, s.to].filter((v) => v > 0).map((v) => crossing(run, v)).filter((v) => v !== null),
     ghost: other?.curve ?? [],
     shift: other ? start(run) - start(other) : 0,
   };

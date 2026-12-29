@@ -280,7 +280,7 @@ export function EngineView({ run, partner, runs, cfg, codes, onOpen, onChoose, o
     <>
       <Pressable accessibilityRole="button" onPress={() => onOpen(run)} style={[s.card, { flexDirection: 'row', alignItems: 'center', gap: 8 }]}>
         <View style={{ flex: 1 }}>
-          <Text style={s.strong}>{headline(run, cfg).label} {unitName()}</Text>
+          <Text style={s.strong}>{headline(run, cfg).title}</Text>
           <Text style={[s.soft, { fontSize: 15 }]}>{date(run)}</Text>
         </View>
         <Text style={s.number}>{headlineValue(run, cfg)} {headlineUnit(run, cfg)}</Text>

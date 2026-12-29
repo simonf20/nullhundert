@@ -20,6 +20,7 @@ export class Stopwatch {
     this.peakTime = 0;
     this.crossed = null; // Startwert gerade durchfahren, noch nicht sicher
     this.now = 0;
+    this.way = 0; // m seit dem Beginn
   }
 
   get active() {
@@ -29,6 +30,11 @@ export class Stopwatch {
   /** Sekunden seit dem Start, null ohne Lauf. Nach dem Ziel bleibt die Zeit stehen. */
   get seconds() {
     return this.begin === null ? null : Math.max(0, (this.end ?? this.now) - this.begin);
+  }
+
+  /** Meter seit dem Start, null ohne Lauf. */
+  get meters() {
+    return this.begin === null ? null : this.way;
   }
 
   /** Für die Messanzeige: 'out' außerhalb des Messbereichs, 'in' darin, 'done' kurz nach dem Ziel. */
@@ -43,6 +49,7 @@ export class Stopwatch {
     const { changed } = this;
     if (kmh !== before) this.changed = t;
     this.before = kmh;
+    if (this.active) this.way += (kmh / 3.6) * Math.min(1, Math.max(0, t - this.now));
     this.now = t;
     if (before === null) return;
     if (main.from === 0 && !main.brakes) {
@@ -53,8 +60,9 @@ export class Stopwatch {
       if (this.begin === null || (this.end !== null && launched > this.end)) {
         this.begin = launched + (rollout ? FIRST_FOOT : 0);
         this.end = null;
+        this.way = 0;
       }
-      if (this.end === null && kmh >= main.to) this.end = t;
+      if (this.end === null && (main.meters ? this.way >= main.meters : kmh >= main.to)) this.end = t;
       return;
     }
     const sign = main.brakes ? -1 : 1;
@@ -70,6 +78,7 @@ export class Stopwatch {
         this.begin = this.crossed;
         this.crossed = null;
         this.end = null;
+        this.way = 0;
         this.peak = kmh;
         this.peakTime = t;
       }

@@ -33,14 +33,15 @@ function fullThrottle(car, load) {
 /** Fahrplan: accel(t, v) in m/s², null heißt fertig. turn ist die Querbeschleunigung in m/s². */
 function plan(kind, main, pull, grade) {
   const rises = !main.brakes;
-  if (kind === 'quarter') {
+  if (kind === 'quarter' || (kind === 'launch' && main.meters)) {
+    const goal = kind === 'quarter' ? 402 : main.meters;
     let way = 0;
     return {
       v: 0,
       accel(t, v) {
         way += v * STEP;
         if (t < STAND) return 0;
-        if (way < 445 && t < STAND + 55) return Math.min(1, (t - STAND) / 0.15) * pull(v, grade);
+        if (way < goal + 43 && t < STAND + 55) return Math.min(1, (t - STAND) / 0.15) * pull(v, grade);
         return v > 0 ? -4 : null;
       },
     };
