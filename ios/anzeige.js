@@ -163,8 +163,11 @@ export function Rule({ style }) {
   return <View style={[{ height: 1, backgroundColor: C.line }, style]} />;
 }
 
-/** Kleine Kachel mit einem Wert, auf Wunsch mit dem Maximum oder einem Zusatz (sub) darunter. Mit onPress lässt sie sich auswählen. */
-export function Tile({ label, value, unit, max, sub, selected, onPress, big, size = big ? 25 : 20, inner }) {
+/**
+ * Kleine Kachel mit einem Wert, auf Wunsch mit dem Maximum oder einem Zusatz (sub, more) darunter.
+ * tag = [Text, Farbe] steht rechts neben dem Namen, gauge = { at, best, color } ist ein Balken mit Marke, beide von 0 bis 1.
+ * Mit onPress lässt sie sich auswählen. */
+export function Tile({ label, value, unit, max, sub, tag, gauge, more, selected, onPress, big, size = big ? 25 : 20, inner }) {
   const small = big ? 14 : 12;
   const { C, s } = useTheme();
   const below = sub ?? (max === undefined ? undefined : t('max. {x}', { x: max }));
@@ -176,11 +179,20 @@ export function Tile({ label, value, unit, max, sub, selected, onPress, big, siz
         styles.tile, inner ? { backgroundColor: C.inner } : { backgroundColor: C.card, borderRadius: 20, padding: 14 },
         big && styles.tileBig, onPress && { borderWidth: 2, borderColor: selected ? C.blue : 'transparent', paddingHorizontal: 8, paddingVertical: 7 },
       ]}>
-      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[s.soft, { fontSize: inner ? small : 15 }, selected && { color: C.blue, fontWeight: '600' }]}>{label}</Text>
+      <View style={{ flexDirection: 'row', gap: 6 }}>
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[s.soft, { flex: 1, fontSize: inner ? small : 15 }, selected && { color: C.blue, fontWeight: '600' }]}>{label}</Text>
+        {tag && <Text numberOfLines={1} style={{ fontSize: small, fontWeight: '600', color: tag[1] }}>{tag[0]}</Text>}
+      </View>
       <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: C.ink, fontSize: size, fontWeight: '600', ...tabular }}>
         {value}{unit ? <Text style={{ fontSize: big ? 14 : 13, fontWeight: '400', color: C.soft }}> {unit}</Text> : null}
       </Text>
-      {below !== undefined && <Text numberOfLines={1} style={[tabular, { color: C.soft, fontSize: inner ? small : 15 }]}>{below}</Text>}
+      {gauge && (
+        <View style={[styles.gauge, { backgroundColor: C.line }]}>
+          <View style={{ width: `${gauge.at * 100}%`, height: 5, borderRadius: 3, backgroundColor: gauge.color }} />
+          {gauge.best !== null && <View style={[styles.gaugeMark, { left: `${gauge.best * 100}%`, backgroundColor: C.ink }]} />}
+        </View>
+      )}
+      {[below, more].map((line, i) => line !== undefined && <Text key={i} numberOfLines={1} style={[tabular, { color: C.soft, fontSize: inner ? small : 15 }]}>{line}</Text>)}
     </Frame>
   );
 }
@@ -797,6 +809,8 @@ const styles = StyleSheet.create({
   parting: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 1.5, borderRadius: 1, opacity: 0.3 },
   stateUnit: { fontSize: 22, fontWeight: '600' },
   stateNumber: { fontSize: 88, fontWeight: '700', letterSpacing: -3.5, flexShrink: 1, ...tabular },
+  gauge: { height: 5, borderRadius: 3, marginTop: 5, marginBottom: 6 },
+  gaugeMark: { position: 'absolute', top: -3, width: 2, height: 11, marginLeft: -1, borderRadius: 1 },
   tile: { flex: 1, borderRadius: 16, borderCurve: 'continuous', paddingHorizontal: 10, paddingVertical: 9, gap: 1 },
   tileBig: { paddingHorizontal: 12, paddingVertical: 10, gap: 2 },
   swipeHead: { flexDirection: 'row', alignItems: 'center', paddingLeft: 20, paddingRight: 14 },

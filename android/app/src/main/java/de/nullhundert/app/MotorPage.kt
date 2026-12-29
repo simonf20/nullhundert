@@ -51,8 +51,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlin.math.max
@@ -192,6 +190,9 @@ fun promptFor(context: Context, run: SavedRun, info: EngineInfo): String = build
 private val TORQUE = Color(0xFFB35A00) to Color(0xFFFF9F0A)
 private val POWER = Color(0xFF0060DF) to Color(0xFF4C9BFF)
 
+/** Orange, das sich auch auf hellen Kacheln gut lesen lässt. */
+private val torqueColor @Composable get() = if (isSystemInDarkTheme()) TORQUE.second else TORQUE.first
+
 @Composable
 private fun Title(text: String, modifier: Modifier = Modifier) = Text(text, modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
 
@@ -325,36 +326,30 @@ private fun Health(checks: List<Check>) {
 @Composable
 private fun Shifts(info: EngineInfo) {
     val time = info.shiftTime ?: return
-    InfoCard {
-        Row(Modifier.padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    // Alle Balken haben dieselbe Skala, damit sie sich vergleichen lassen
+    val all = info.shifts.flatMap { listOfNotNull(it.rpm.toDouble(), it.best?.rpm?.toDouble()) }
+    val low = all.min() * 0.6
+    val high = all.max() * 1.04
+    fun place(rpm: Double) = ((rpm - low) / (high - low)).toFloat()
+    val facts = info.shifts.map { shift ->
+        val best = shift.best
+        val early = best != null && best.rpm - shift.rpm > 250
+        val late = best != null && !best.late && shift.rpm - best.rpm > 250
+        val color = if (best == null) MaterialTheme.colorScheme.primary else if (early || late) torqueColor else goodColor
+        val load = shift.load?.let { ", ${stringResource(R.string.load_value, number(it))}" }.orEmpty()
+        Fact(
+            shiftName(shift), "${number(shift.rpm)} $rpmUnit", best?.let { stringResource(if (it.late) R.string.shift_from else R.string.shift_ideal, "${it.rpm}") },
+            tag = best?.let { stringResource(if (early) R.string.shift_later else if (late) R.string.shift_earlier else R.string.shift_fits) to color },
+            gauge = Gauge(place(shift.rpm.toDouble()), best?.let { place(it.rpm.toDouble()) }, color), more = "${Units.shown(shift.kmh)} ${Units.name}$load"
+        )
+    }
+    InfoCard(inset = 14) {
+        Row(Modifier.padding(start = 6.dp, end = 6.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Title(stringResource(R.string.shift_points), Modifier.weight(1f))
             Soft(if (time < 0.05) stringResource(R.string.shift_quick) else stringResource(R.string.shift_time, number(time, 1)))
         }
-        for (shift in info.shifts) {
-            HorizontalDivider()
-            Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(shiftName(shift), Modifier.width(54.dp), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium.digits())
-                Column(Modifier.weight(1f)) {
-                    Text("${number(shift.rpm)} $rpmUnit", style = MaterialTheme.typography.bodyLarge.digits())
-                    val load = shift.load?.let { ", ${stringResource(R.string.load_value, number(it))}" }.orEmpty()
-                    Soft("${Units.shown(shift.kmh)} ${Units.name}$load")
-                }
-                val best = shift.best
-                if (best != null) {
-                    val early = best.rpm - shift.rpm > 250
-                    val late = !best.late && shift.rpm - best.rpm > 250
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(
-                            stringResource(if (early) R.string.shift_later else if (late) R.string.shift_earlier else R.string.shift_fits),
-                            color = if (early || late) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = if (early || late) FontWeight.SemiBold else null, style = MaterialTheme.typography.bodyMedium
-                        )
-                        Soft(stringResource(if (best.late) R.string.shift_from else R.string.shift_ideal, "${best.rpm}"))
-                    }
-                }
-            }
-        }
-        Soft(stringResource(R.string.shift_hint))
+        Tiles(facts, columnsFor(facts.size))
+        Soft(stringResource(R.string.shift_hint), Modifier.padding(start = 6.dp, end = 6.dp, top = 10.dp))
     }
 }
 
@@ -395,7 +390,7 @@ private fun stateName(run: SavedRun) = run.info.car?.mod?.let { it.note.ifEmpty 
 private class Versus(val name: String, val a: Double?, val b: Double?, val unit: String, val digits: Int, val more: Boolean?, val least: Double)
 
 @Composable
-private fun Compare(run: SavedRun, info: EngineInfo, partner: SavedRun?, other: EngineInfo?, choices: List<SavedRun>, onChoose: (SavedRun) -> Unit) = InfoCard {
+private fun Compare(run: SavedRun, info: EngineInfo, partner: SavedRun?, other: EngineInfo?, choices: List<SavedRun>, onChoose: (SavedRun) -> Unit) = InfoCard(inset = if (partner == null) 20 else 14) {
     if (partner == null || other == null) {
         Title(stringResource(R.string.comparison))
         Soft(stringResource(R.string.comparison_none))
@@ -403,10 +398,10 @@ private fun Compare(run: SavedRun, info: EngineInfo, partner: SavedRun?, other: 
     }
     val changed = run.info.car?.mod != partner.info.car?.mod
     var open by remember { mutableStateOf(false) }
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.padding(start = 6.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Title(stringResource(R.string.comparison))
-            Soft(partner.date() + if (changed) ", ${stateName(partner)}" else "")
+            Title(stringResource(R.string.comparison) + if (changed) ", ${stateName(run)}" else "")
+            Soft(stringResource(R.string.compared_with, partner.date() + if (changed) ", ${stateName(partner)}" else ""))
         }
         Box {
             TextButton({ open = true }) { Text(stringResource(R.string.change)) }
@@ -431,34 +426,18 @@ private fun Compare(run: SavedRun, info: EngineInfo, partner: SavedRun?, other: 
         Versus(stringResource(R.string.obd_intake), run.info.obd[ObdValue.INTAKE]?.first()?.value, partner.info.obd[ObdValue.INTAKE]?.first()?.value, "°C", 0, null, 0.0)
     ).filter { it.a != null && it.b != null }
 
-    @Composable
-    fun RowScope.Cell(text: String, bold: Boolean = false, color: Color = MaterialTheme.colorScheme.onSurface) = Text(
-        text, Modifier.weight(1f), color = color, textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        fontWeight = if (bold) FontWeight.SemiBold else null, style = MaterialTheme.typography.bodyMedium.digits()
-    )
-    Row(Modifier.padding(vertical = 6.dp)) {
-        Text("", Modifier.weight(1.4f))
-        val soft = MaterialTheme.colorScheme.onSurfaceVariant
-        Cell(if (changed) stateName(run) else stringResource(R.string.this_run), color = soft)
-        Cell(if (changed) stateName(partner) else stringResource(R.string.other_run), color = soft)
-        Cell(stringResource(R.string.difference), color = soft)
+    val facts = rows.map { row ->
+        val step = 10.0.pow(row.digits)
+        val difference = ((row.a!! * step).roundToInt() - (row.b!! * step).roundToInt()) / step // aus den gezeigten Werten, sonst passt sie manchmal nicht dazu
+        val level = abs(difference) < 0.5 / step
+        val color = if (row.more == null || abs(difference) < row.least) null else if ((difference > 0) == row.more) goodColor else torqueColor
+        Fact(
+            row.name, "${number(row.a, row.digits)} ${row.unit}", stringResource(R.string.versus, number(row.b, row.digits)),
+            change = "${if (level) "±0" else (if (difference > 0) "+" else "") + number(difference, row.digits)} ${row.unit}" to color
+        )
     }
-    for (row in rows) {
-        val difference = row.a!! - row.b!!
-        val level = abs(difference) < 0.5 * 10.0.pow(-row.digits)
-        val better = row.more != null && abs(difference) >= row.least && (difference > 0) == row.more
-        HorizontalDivider()
-        Row(Modifier.padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(row.name, Modifier.weight(1.4f), style = MaterialTheme.typography.bodyMedium)
-            Cell(number(row.a, row.digits), bold = true)
-            Cell(number(row.b, row.digits))
-            Cell(
-                "${if (level) "±0" else (if (difference > 0) "+" else "") + number(difference, row.digits)} ${row.unit}", better,
-                if (better) goodColor else MaterialTheme.colorScheme.onSurface
-            )
-        }
-    }
-    if (changed) Soft(stringResource(R.string.comparison_tuned), Modifier.padding(top = 6.dp))
+    Tiles(facts, columnsFor(facts.size))
+    if (changed) Soft(stringResource(R.string.comparison_tuned), Modifier.padding(start = 6.dp, end = 6.dp, top = 10.dp))
 }
 
 /** Leistung aus Beschleunigung, Gewicht und Luftwiderstand in PS. */
