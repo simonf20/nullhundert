@@ -88,9 +88,10 @@ val dialBlue: Color
 
 val canUseWallpaperColors get() = Build.VERSION.SDK_INT >= 31
 
-/** Hintergrundfarben zur Auswahl. Kacheln und Schrift bleiben gleich. */
+/** Hintergrundfarben zur Auswahl. Kacheln und Schrift bleiben gleich, nur zu Grau gehören im dunklen Design hellere Kacheln. */
 enum class Ground(@param:StringRes val title: Int, private val light: Long?, private val dark: Long?) {
     PLAIN(R.string.ground_plain, null, null),
+    GRAY(R.string.ground_gray, 0xFFDEDFE3, 0xFF1E1F21),
     BLUE(R.string.ground_blue, 0xFFDCE6F7, 0xFF0A1932),
     GREEN(R.string.ground_green, 0xFFDCEBE0, 0xFF0B2316),
     VIOLET(R.string.ground_violet, 0xFFE7E0F4, 0xFF1B1232),
@@ -114,7 +115,8 @@ fun NullhundertTheme(wallpaper: Boolean, swapped: Boolean, ground: Ground, conte
     }.let {
         if (swapped) it.copy(surfaceContainer = it.surfaceBright, surfaceBright = it.surfaceContainer, surfaceContainerHigh = it.surfaceBright) else it
     }.let {
-        ground.color(dark)?.let { own -> it.copy(surfaceContainer = own) } ?: it
+        val own = ground.color(dark) ?: return@let it
+        if (dark && ground == Ground.GRAY) it.copy(surfaceContainer = own, surfaceBright = Color(0xFF2C2D30), surfaceContainerHigh = Color(0xFF3B3C40)) else it.copy(surfaceContainer = own)
     }
     MaterialExpressiveTheme(colorScheme = colors, motionScheme = MotionScheme.expressive(), typography = Type, content = content)
 }

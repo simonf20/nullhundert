@@ -10,6 +10,7 @@ const NEWS = [
   ['1.16', [
     'RaceBox misst jetzt auch die Beschleunigung. Dann muss sie fest liegen, das Handy nicht mehr',
     'Eigene Strecken auch in Meilen oder Fuß',
+    'Auswahl oben rechts mit Text oder nur als Symbol, dazu ein grauer Hintergrund (Einstellungen, „Design, Sprache und Einheit“)',
     'Strecken als Ziel: ⅛ und ¼ Meile sind dabei, eigene legst du unter „Ziel und Abschnitte“ an',
     'Beim Messen stehen immer beide Werte da: zur Zeit die Strecke, zur Strecke die Zeit und die erreichte Geschwindigkeit',
     'Diagramme über Zeit oder Strecke',

@@ -114,6 +114,8 @@ class UiState(
     /** Variante 2: Hintergrund und Kacheln getauscht */
     val swapped: Boolean,
     val ground: Ground,
+    /** Auswahl oben nur als Symbol statt mit Text */
+    val symbols: Boolean,
     val language: String,
     val mph: Boolean,
     val rollout: Boolean,
@@ -284,6 +286,7 @@ fun obdFacts(view: ObdView, max: Map<ObdValue, Double> = view.max): List<Fact> =
 @Composable
 fun Tiles(facts: List<Fact>, columns: Int = 2, inner: Boolean = true, big: Boolean = false) {
     val colors = MaterialTheme.colorScheme
+    val small = if (big) MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 18.sp) else if (inner) MaterialTheme.typography.labelMedium else MaterialTheme.typography.bodyMedium
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (row in facts.chunked(columns)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -295,21 +298,21 @@ fun Tiles(facts: List<Fact>, columns: Int = 2, inner: Boolean = true, big: Boole
                     }
                     Column(
                         Modifier.weight(1f).background(if (inner) colors.surfaceContainerHigh else colors.surfaceBright, shape).then(choice)
-                            .padding(horizontal = if (big) 13.dp else if (inner) 10.dp else 14.dp, vertical = if (inner && !big) 8.dp else 12.dp)
+                            .padding(horizontal = if (big) 12.dp else if (inner) 10.dp else 14.dp, vertical = if (big) 9.dp else if (inner) 8.dp else 12.dp)
                     ) {
                         Text(
                             fact.label, color = if (fact.picked) colors.primary else colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            style = if (inner && !big) MaterialTheme.typography.labelMedium else MaterialTheme.typography.bodyMedium
+                            style = small
                         )
                         BasicText(
                             fact.value, maxLines = 1, softWrap = false,
                             style = MaterialTheme.typography.titleLarge.digits().copy(fontWeight = FontWeight.SemiBold, color = colors.onSurface),
-                            autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = if (big) 26.sp else if (inner) 20.sp else 24.sp, stepSize = 1.sp)
+                            autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = if (big) 24.sp else if (inner) 20.sp else 24.sp, stepSize = 1.sp)
                         )
                         if (fact.sub != null) {
                             Text(
                                 fact.sub, color = colors.onSurfaceVariant, maxLines = 1,
-                                style = (if (inner && !big) MaterialTheme.typography.labelMedium else MaterialTheme.typography.bodyMedium).digits()
+                                style = small.digits()
                             )
                         }
                     }
@@ -430,6 +433,7 @@ class SettingsActions(
     val wallpaper: (Boolean) -> Unit,
     val swapped: (Boolean) -> Unit,
     val ground: (Ground) -> Unit,
+    val symbols: (Boolean) -> Unit,
     val language: (String) -> Unit,
     val mph: (Boolean) -> Unit,
     val rollout: (Boolean) -> Unit,
@@ -570,9 +574,9 @@ private fun LookSettings(state: UiState, actions: SettingsActions) {
             val on = ground == state.ground
             val name = stringResource(ground.title)
             Box(
-                Modifier.size(52.dp).clip(CircleShape).selectable(on, role = Role.RadioButton) { actions.ground(ground) }
+                Modifier.size(46.dp).clip(CircleShape).selectable(on, role = Role.RadioButton) { actions.ground(ground) }
                     .semantics { contentDescription = name }
-                    .border(2.5.dp, if (on) MaterialTheme.colorScheme.primary else Color.Transparent, CircleShape).padding(6.dp)
+                    .border(2.5.dp, if (on) MaterialTheme.colorScheme.primary else Color.Transparent, CircleShape).padding(5.dp)
                     .background(ground.color(dark) ?: if (dark) Color.Black else Color(0xFFEEEDF1), CircleShape)
                     .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
             )
@@ -583,6 +587,9 @@ private fun LookSettings(state: UiState, actions: SettingsActions) {
             stringResource(R.string.wallpaper), stringResource(R.string.wallpaper_detail), state.wallpaper, 0, 1, actions.wallpaper
         )
     }
+    Heading(stringResource(R.string.top_menu))
+    Choice(listOf(false, true), state.symbols, actions.symbols) { stringResource(if (it) R.string.menu_symbol else R.string.menu_text) }
+    Soft(stringResource(R.string.menu_hint), Modifier.padding(horizontal = 4.dp))
     Heading(stringResource(R.string.language))
     Choice(Language.CHOICES, state.language, actions.language) { languageName(it) }
 

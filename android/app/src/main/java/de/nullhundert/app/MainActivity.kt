@@ -37,6 +37,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -211,7 +212,7 @@ class MainActivity : ComponentActivity() {
         state = UiState(
             Runs.shownPhase, Runs.all, Runs.own, Runs.cars, Runs.car, Runs.highest,
             Runs.splits, Runs.main, Runs.range, Runs.finished, Runs.shownDrives, Runs.signal, Runs.forces, Runs.hidden, Runs.design, Runs.voice, Runs.carLive, Runs.stopOnDisconnect, Runs.idleMinutes,
-            Runs.wallpaper, Runs.swapped, Runs.ground, Runs.language, Runs.mph, Runs.rollout, Runs.launch,
+            Runs.wallpaper, Runs.swapped, Runs.ground, Runs.symbols, Runs.language, Runs.mph, Runs.rollout, Runs.launch,
             Runs.demo, Runs.accuracy, Runs.gpsSource, listOfNotNull(Runs.gps, Runs.obd).map { it to Radio.status(it) }, Runs.obdValues, Runs.obdSpeed,
             Radio.found.orEmpty(),
             if (!Radio.exists) Bluetooth.MISSING else if (!Radio.allowed) Bluetooth.DENIED else if (!Radio.isOn) Bluetooth.OFF else Bluetooth.ON,
@@ -578,11 +579,11 @@ class MainActivity : ComponentActivity() {
                                         Icon(painterResource(R.drawable.delete), stringResource(R.string.drive_delete))
                                     }
                                 } else if (page == "measure") {
-                                    SplitMenu(state.main, state.splits, R.string.change_goal, Runs::chooseMain)
+                                    SplitMenu(state.main, state.splits, R.string.change_goal, R.drawable.menu_goal.takeIf { state.symbols }, Runs::chooseMain)
                                 } else if (page == "motor" && !tools) {
                                     EngineMenu(state, engineRun) { engineRun = it.time }
                                 } else if (page == "runs") {
-                                    SplitMenu(state.range, listOf(null) + state.splits, R.string.change_range) { Runs.range = it }
+                                    SplitMenu(state.range, listOf(null) + state.splits, R.string.change_range, R.drawable.menu_filter.takeIf { state.symbols }) { Runs.range = it }
                                 }
                                 if (inTab) IconButton({ setup = true }) {
                                     Icon(painterResource(R.drawable.tab_settings), stringResource(R.string.settings), IconSize)
@@ -701,6 +702,7 @@ class MainActivity : ComponentActivity() {
                                     wallpaper = { on -> change { Runs.wallpaper = on } },
                                     swapped = { on -> change { Runs.swapped = on } },
                                     ground = { change { Runs.ground = it } },
+                                    symbols = { on -> change { Runs.symbols = on } },
                                     language = ::chooseLanguage,
                                     mph = { on -> change { Runs.mph = on } },
                                     rollout = { on -> change { Runs.rollout = on } },
@@ -873,18 +875,26 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Knopf für eine Auswahl in der Titelleiste. Er zeigt, was gewählt ist, oder nur symbol. */
+    @Composable
+    private fun MenuButton(label: String, description: String, symbol: Int?, onClick: () -> Unit) {
+        val spoken = Modifier.semantics { contentDescription = description }
+        if (symbol != null) FilledTonalIconButton(onClick, spoken) { Icon(painterResource(symbol), null, Modifier.size(22.dp)) }
+        else FilledTonalButton(onClick, spoken) {
+            Text(label)
+            Icon(painterResource(R.drawable.chevron_down), null)
+        }
+    }
+
     /** Auswahl eines Abschnitts in der Titelleiste, null steht für „Min–Max“. */
     @Composable
-    private fun <T : Split?> SplitMenu(chosen: T, items: List<T>, hint: Int, onChoose: (T) -> Unit) {
+    private fun <T : Split?> SplitMenu(chosen: T, items: List<T>, hint: Int, symbol: Int?, onChoose: (T) -> Unit) {
         var open by remember { mutableStateOf(false) }
         val whole = stringResource(R.string.min_max)
         val label = chosen?.label ?: whole
         val description = stringResource(hint, label)
         Box(Modifier.padding(end = 8.dp)) {
-            FilledTonalButton({ open = true }, Modifier.semantics { contentDescription = description }) {
-                Text(label)
-                Icon(painterResource(R.drawable.chevron_down), null)
-            }
+            MenuButton(label, description, symbol) { open = true }
             DropdownMenu(open, { open = false }) {
                 for (split in items) {
                     DropdownMenuItem(
@@ -911,10 +921,7 @@ class MainActivity : ComponentActivity() {
         val run = runs.find { it.time == chosen } ?: runs.first()
         val description = stringResource(R.string.change_engine, run.date())
         Box(Modifier.padding(end = 8.dp)) {
-            FilledTonalButton({ open = true }, Modifier.semantics { contentDescription = description }) {
-                Text(format("HH:mm", run.time))
-                Icon(painterResource(R.drawable.chevron_down), null)
-            }
+            MenuButton(format("HH:mm", run.time), description, R.drawable.menu_history.takeIf { state.symbols }) { open = true }
             DropdownMenu(open, { open = false }) {
                 for (each in runs.take(20)) RunItem(each, each.time == run.time) {
                     open = false

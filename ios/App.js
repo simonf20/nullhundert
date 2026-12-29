@@ -159,6 +159,7 @@ function Main() {
     hidden: HIDDEN, // ausgeblendete Kacheln
     launch: 'normal', // Empfindlichkeit beim Anfahren, siehe LAUNCH
     design: 'auto', // hell, dunkel oder wie das iPhone
+    symbols: false, // Auswahl oben nur als Symbol statt mit Text
     swapped: false, // Variante 2: Hintergrund und Kacheln getauscht
     ground: '', // Hintergrund aus GROUNDS, leer = Standard
     signal: 'sweep', // Anzeige auf jeder Seite, solange gemessen wird
@@ -399,6 +400,7 @@ function Main() {
           launch: LAUNCH[saved.launch] ? saved.launch : s.launch,
           design: DESIGNS.some(([key]) => key === saved.design) ? saved.design : s.design,
           swapped: saved.swapped === true,
+          symbols: saved.symbols === true,
           ground: GROUNDS.some(([key]) => key === saved.ground) ? saved.ground : s.ground,
           // Bis 1.11 war „Pulsierende Linie“ die Voreinstellung und stand auch ohne eigene Wahl im Speicher
           signal: SIGNALS.some(([key]) => key === saved.signal) && !(saved.signal === 'line' && !saved.design) ? saved.signal : s.signal,
@@ -859,6 +861,7 @@ function Main() {
   const rangeMenu = {
     title: t('Fahrten anzeigen'),
     label: range?.label ?? t('Min–Max'),
+    icon: range ? 'line.3.horizontal.decrease.circle.fill' : 'line.3.horizontal.decrease',
     hint: t('Bereich {x}, ändern', { x: range?.label ?? t('Min–Max') }),
     items: [null, ...splits].map((x) => ({
       title: x ? x.title : t('Min–Max'), selected: x?.key === range?.key, onPress: () => change({ range: x }),
@@ -875,7 +878,7 @@ function Main() {
   };
   const partner = engineRun && (comparable.find((r) => r.time === engine.partner) ?? partnerFor(engineRun, comparable, rating));
   const engineMenu = engineRuns.length > 1 ? {
-    title: t('Fahrt auswerten'), label: clock(engineRun), hint: t('Fahrt {x}, ändern', { x: date(engineRun) }),
+    title: t('Fahrt auswerten'), icon: 'clock.arrow.circlepath', label: clock(engineRun), hint: t('Fahrt {x}, ändern', { x: date(engineRun) }),
     items: engineRuns.slice(0, 20).map((r) => ({ title: `${date(r)}: ${about(r)}`, selected: r.time === engineRun.time, onPress: () => setEngine({ run: r.time, partner: null }) })),
   } : undefined;
   const playDemo = () => choose(t('Welche Demo?'), DEMOS.map(([kind, name]) => ({
@@ -895,6 +898,7 @@ function Main() {
       menu: {
         title: t('Ziel beim Messen'),
         label: main.label,
+        icon: 'flag.checkered',
         hint: t('Ziel {x}, ändern', { x: main.label }),
         items: splits.map((x) => ({ title: x.title, selected: x.key === main.key, onPress: () => change({ main: x }) })),
       },
@@ -1085,7 +1089,7 @@ function Main() {
   return (
     <View style={{ flex: 1, backgroundColor: C.ground }}>
       <StatusBar barStyle="default" />
-      <Rahmen pages={pages} sheets={sheets} signal={signal} colors={C} onReady={jump} onSelect={setTab} onSettings={() => setSetup(true)} />
+      <Rahmen symbols={settings.symbols} pages={pages} sheets={sheets} signal={signal} colors={C} onReady={jump} onSelect={setTab} onSettings={() => setSetup(true)} />
     </View>
   );
 }
