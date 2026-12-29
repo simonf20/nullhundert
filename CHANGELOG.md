@@ -4,6 +4,9 @@
 
 ### Android 1.15.0
 
+- Neues Logo mit Verlauf und weichem Schatten
+- Einstellungen neu geordnet: Garage, Geräte, Messung, Anzeige, Android Auto und Hilfe. Die Sprachausgabe steht jetzt unter „Messung“
+- Beim Verbinden steht, welche GPS-Geräte und OBD-Adapter passen
 - Einheitlich Google Sans Flex, auch in Diagrammen und Android Auto
 - Hinweis überall: Nach dem Start darf sich das Handy nicht mehr bewegen
 - Im Auto bleibt das Ergebnis 20 Sekunden groß stehen und danach, solange das Auto steht. Danach steht es klein als „Zuletzt 4,03 s“ dabei, sobald die App wieder bereit ist
@@ -24,6 +27,9 @@
 
 ### iPhone 1.15.0
 
+- Neues Logo mit Verlauf und weichem Schatten
+- Einstellungen neu geordnet: Garage, Geräte, Messung, Anzeige, CarPlay und Hilfe. Die Sprachausgabe steht jetzt unter „Messung“
+- Beim Verbinden steht, welche GPS-Geräte und OBD-Adapter passen
 - Schriftgrößen einheitlich in den Stufen von Apple
 - Zweites Widget „Letzte Fahrt“ mit allen Zeiten, Datum und Uhrzeit, klein und mittel
 - Hinweis überall: Nach dem Start darf sich das Handy nicht mehr bewegen

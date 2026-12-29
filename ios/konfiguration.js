@@ -18,31 +18,14 @@ export const HIDDEN = ['circle'];
 /** Fahrzeugdaten, die das Auto liefert. Ohne Verbindung sind es alle. */
 const offered = ({ devices }) => Object.keys(VALUES).filter((key) => !devices.obd?.offers || devices.obd.offers.includes(key));
 
-/** Abschnitt in den Einstellungen. onOpen bekommt 'values', 'tiles' oder 'signal'. */
-export function ConfigSettings({ cfg, onOpen }) {
-  const { C, s } = useTheme();
+/** Zeilen für die Einstellungen: [Blatt, Name, was gerade gilt] */
+export function configRows(cfg) {
   const names = [...cfg.forces.map((key) => FORCES[key]), ...cfg.obdValues.map((key) => VALUES[key].name)].map((name) => t(name));
-  const rows = [
+  return [
     ['values', 'Messwerte', names.join(', ') || t('Keine')],
     ['tiles', 'Kacheln', cfg.hidden.length ? t('Ausgeblendet: {x}', { x: cfg.hidden.map((key) => t(TILE_NAMES[key])).join(', ') }) : t('Alle sichtbar')],
     ['signal', 'Anzeige beim Messen', t(SIGNALS.find(([key]) => key === cfg.signal)[1])],
   ];
-  return (
-    <>
-      <Text accessibilityRole="header" style={s.heading}>{t('Konfiguration')}</Text>
-      <View style={s.list}>
-        {rows.map(([key, name, detail], i) => (
-          <Pressable key={key} accessibilityRole="button" onPress={() => onOpen(key)} style={[s.row, { minHeight: 60 }, i > 0 && s.divider]}>
-            <View style={{ flex: 1 }}>
-              <Text style={s.text}>{t(name)}</Text>
-              <Text numberOfLines={1} style={[s.soft, { fontSize: 15 }]}>{detail}</Text>
-            </View>
-            <Icon name="next" color={C.soft} size={20} />
-          </Pressable>
-        ))}
-      </View>
-    </>
-  );
 }
 
 const Sheet = ({ children, band }) => (
