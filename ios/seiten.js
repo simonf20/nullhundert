@@ -312,19 +312,25 @@ export function SpeedPage({ live: source, max, demo, cfg, onReset }) {
   const extra = obdTiles(live, max.obd ?? {});
   const forces = forceTiles(live, max, cfg.forces);
   const values = !cfg.hidden.includes('values') && forces.length + extra.length > 0;
+  // Der Tacho nimmt, was die Messwerte übrig lassen
+  const [room, setRoom] = useState(0);
+  const [rest, setRest] = useState(0);
+  const dial = room && rest ? Math.max(236, Math.min(room - FIRST - 12 - rest, 440)) : 236;
   return (
     <SafeAreaProvider style={{ flex: 1 }}>
       {/* Rollt nur, wenn auf kleinen iPhones viele Fahrzeugdaten gewählt sind */}
       <ScrollView
         contentContainerStyle={{ flexGrow: 1, paddingTop: FIRST, paddingHorizontal: 16, gap: 12 }} contentInsetAdjustmentBehavior="never"
-        alwaysBounceVertical={false}>
-        <DialCard live={live} max={max} small={values} />
-        {values && <ValuesCard live={live} forces={forces} extra={extra} />}
-        <Bottom>
-          {demo
-            ? <View style={styles.reset}><Text style={s.soft}>{text('Demo')}</Text></View>
-            : <Pressable accessibilityRole="button" onPress={onReset} style={styles.reset}><Text style={s.link}>{text('Werte zurücksetzen')}</Text></Pressable>}
-        </Bottom>
+        alwaysBounceVertical={false} onLayout={(e) => setRoom(e.nativeEvent.layout.height)}>
+        <DialCard live={live} max={max} height={dial} />
+        <View onLayout={(e) => setRest(e.nativeEvent.layout.height)} style={{ gap: 12 }}>
+          {values && <ValuesCard live={live} forces={forces} extra={extra} />}
+          <Bottom>
+            {demo
+              ? <View style={styles.reset}><Text style={s.soft}>{text('Demo')}</Text></View>
+              : <Pressable accessibilityRole="button" onPress={onReset} style={styles.reset}><Text style={s.link}>{text('Werte zurücksetzen')}</Text></Pressable>}
+          </Bottom>
+        </View>
       </ScrollView>
     </SafeAreaProvider>
   );
