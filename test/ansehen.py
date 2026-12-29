@@ -145,7 +145,7 @@ try:
     pic('39'); tap('Zur\u00fcck',desc=True,scroll=0)
     tap('Messen',last=True); time.sleep(1); hoch(); pic('40'); n=[x for x in nodes() if x[0]=='\u00bc Meile' and x[2][1]<300][0][2]; S(f'input tap {(n[0]+n[2])//2} {(n[1]+n[3])//2}'); time.sleep(1); pic('41'); tap('0\u00a0-\u00a0100 km/h',scroll=0)
     demo('Aus dem Stand',14,shots=[(8,'42')]); pic('43'); time.sleep(5); demo('Aus dem Stand mit RaceBox',18,shots=[(3,'50'),(8,'51')]); pic('52'); time.sleep(5)
-    zahnrad(); tap('Optik',scroll=8); time.sleep(1); pic('60'); tap('Grau',desc=True,scroll=0); tap('Dunkel',scroll=0); time.sleep(3); pic('61'); tap('Nur Symbol',scroll=4); tap('0-100',scroll=1); time.sleep(1); pic('62'); back(); back(); time.sleep(1); hoch(); pic('63'); tap('Fahrten',last=True); time.sleep(1); hoch(); pic('64'); tap('Live',last=True); time.sleep(2); pic('65')
+    zahnrad(); tap('Optik',scroll=8); time.sleep(1); pic('60'); tap('Dunkel',scroll=0); time.sleep(3); pic('61'); tap('Nur Symbol',scroll=4); tap('0-100',scroll=1); time.sleep(1); pic('62'); back(); back(); time.sleep(1); hoch(); pic('63'); tap('Fahrten',last=True); time.sleep(1); hoch(); pic('64'); tap('Live',last=True); time.sleep(2); pic('65')
     tap('Analyse',last=True); time.sleep(1); pic('70'); [(S('input swipe 200 1900 200 900 500'),time.sleep(.8),pic(f'71_{k}')) for k in range(5)]
     time.sleep(1); pic('72'); hoch()
     tap('Analyse',last=True); time.sleep(1); pic('44'); tap('Werkzeuge',scroll=0); tap('Korrigierte',scroll=2); time.sleep(1); pic('45')
@@ -154,6 +154,13 @@ try:
     hoch(); tap('Android Auto',scroll=6); time.sleep(.5); pic('82'); time.sleep(4); pic('82b'); print([x[:2] for x in nodes()][:20]); back(); back(); time.sleep(1)
     tap('Fahrten',last=True); time.sleep(1); hoch(); erste(); time.sleep(1); pic('83')
     for k in range(6): S('input swipe 540 1000 540 250 500'); time.sleep(.8); pic(f'84_{k}')
+    tap('Zur\u00fcck',desc=True,scroll=0)
+    def seiten(q):
+        back(); back(); time.sleep(1); tap('Messen',last=True); time.sleep(1); hoch(); pic(q+'a'); tap('Analyse',last=True); time.sleep(1); S('input swipe 200 1900 200 1200 500'); time.sleep(1); pic(q+'b')
+        tap('Messen',last=True); time.sleep(1); hoch(); zahnrad(); tap('Optik',scroll=8); time.sleep(1)
+    tap('Messen',last=True); time.sleep(1); hoch(); zahnrad(); tap('Optik',scroll=8); time.sleep(1); seiten('90')
+    tap('Blau',desc=True,scroll=0); time.sleep(1); pic('91'); seiten('91'); tap('Ganze Seite',scroll=0); time.sleep(1); pic('92'); seiten('92')
+    tap('Nur Kopf',scroll=0); tap('Grau',desc=True,scroll=0); time.sleep(1); seiten('93'); tap('Blau',desc=True,scroll=0); tap('Hell',scroll=0); time.sleep(3); pic('94'); seiten('94')
     names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
     for x in names:
         t=S(f'run-as {A} cat files/{x}.txt')
