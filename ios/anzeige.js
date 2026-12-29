@@ -475,6 +475,7 @@ function LiveNumbers({ live, style }) {
   );
 }
 
+const AMBER = '#FF9F0A';
 const SWEEP = 270; // Grad, unten bleibt der Bogen offen wie beim Tacho im Logo
 
 /** Bogen vom Anfang des Tachos bis share (0 bis 1). */
@@ -537,8 +538,16 @@ function Dial({ live, max, size }) {
       style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}
       accessible accessibilityLabel={live.gps ? t('Geschwindigkeit {x} {u}', { x: shown(live.kmh) }) : t('Warte auf GPS')}>
       <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
-        <Path d={arc(center, radius, 1)} fill="none" stroke={C.track} strokeWidth={16} strokeLinecap="round" />
-        {share > 0.005 && <Path d={arc(center, radius, share)} fill="none" stroke={C.blue} strokeWidth={16} strokeLinecap="round" />}
+        <Defs>
+          <LinearGradient id="tacho" x1={0} y1={size} x2={size} y2={0} gradientUnits="userSpaceOnUse">
+            <Stop offset={0} stopColor={C.button} />
+            <Stop offset={1} stopColor="#4C9BFF" />
+          </LinearGradient>
+        </Defs>
+        <Path d={arc(center, radius, 1)} fill="none" stroke={C.blue} strokeOpacity={0.2} strokeWidth={16} strokeLinecap="round" />
+        {/* Der Höchstwert am Ende des Bogens, orange wie die Nadel im Logo */}
+        {top > 0 && <Circle cx={end} cy={end} r={4} fill={AMBER} />}
+        {share > 0.005 && <Path d={arc(center, radius, share)} fill="none" stroke="url(#tacho)" strokeWidth={16} strokeLinecap="round" />}
       </Svg>
       <Text
         style={[styles.speedNumber, { color: C.ink, fontSize: size * 0.38, lineHeight: size * 0.43, letterSpacing: size * -0.014, paddingHorizontal: 6 }]} numberOfLines={1}
@@ -571,11 +580,12 @@ function GCircle({ live, size = 104 }) {
   const py = 58 + live.forward * scale;
   return (
     <Svg width={size} height={size} viewBox="0 0 116 116" accessible accessibilityLabel={live.aligned ? `${gText(total)} g` : '–'}>
-      {[54, 54 / RANGE, 27 / RANGE].map((r) => <Circle key={r} cx={58} cy={58} r={r} fill="none" stroke={C.line} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />)}
-      <Line x1={4} x2={112} y1={58} y2={58} stroke={C.line} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
-      <Line x1={58} x2={58} y1={4} y2={112} stroke={C.line} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
-      {live.aligned && <Line x1={58} y1={58} x2={px} y2={py} stroke={C.blue} strokeWidth={size > 104 ? 2.5 : 4} strokeLinecap="round" />}
-      {live.aligned && <Circle cx={px} cy={py} r={size > 104 ? 5 : 8} fill={C.blue} />}
+      <Circle cx={58} cy={58} r={54} fill={C.blue} fillOpacity={0.07} stroke={C.blue} strokeOpacity={0.55} strokeWidth={size > 104 ? 3 : 2} vectorEffect="non-scaling-stroke" />
+      {[54 / RANGE, 27 / RANGE].map((r) => <Circle key={r} cx={58} cy={58} r={r} fill="none" stroke={C.blue} strokeOpacity={0.25} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />)}
+      <Line x1={4} x2={112} y1={58} y2={58} stroke={C.blue} strokeOpacity={0.25} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+      <Line x1={58} x2={58} y1={4} y2={112} stroke={C.blue} strokeOpacity={0.25} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+      {live.aligned && <Line x1={58} y1={58} x2={px} y2={py} stroke={AMBER} strokeWidth={size > 104 ? 2.5 : 4} strokeLinecap="round" />}
+      {live.aligned && <Circle cx={px} cy={py} r={size > 104 ? 5 : 8} fill={AMBER} />}
     </Svg>
   );
 }
@@ -609,7 +619,7 @@ function GDial({ live, max, width, height }) {
   );
 }
 
-/** Oberste Kachel der Seite „Live“: Tacho, nach dem Wischen der G-Kreis. small lässt Platz für die Messwerte darunter. */
+/** Oberste Kachel der Seite „Live“: Tacho, nach dem Wischen der G-Kreis. Er nimmt den Platz, den die Messwerte darunter übrig lassen (small). */
 export function DialCard({ live, max = NO_MAX, small }) {
   const centered = (content) => ({ width, height }) => (
     <View style={{ height, alignItems: 'center', justifyContent: 'center' }}>{height > 0 && content(width, height)}</View>
@@ -617,9 +627,9 @@ export function DialCard({ live, max = NO_MAX, small }) {
   const { s } = useTheme();
   return (
     <SwipeCard
-      fill style={[{ flexGrow: 1, minHeight: 236 }, small && { maxHeight: 290 }]}
+      fill style={[{ flexGrow: 1, minHeight: 236 }, small && { maxHeight: 420 }]}
       pages={[
-        [t('Geschwindigkeit'), centered((width, height) => <Dial live={live} max={max.speed} size={Math.min(width, height, 380)} />)],
+        [t('Geschwindigkeit'), centered((width, height) => <Dial live={live} max={max.speed} size={Math.min(width, height, (width / 2 - 54) / 0.354 /* rechts bleibt Platz für das Maximum */, 380)} />)],
         [t('G-Kräfte'), centered((width, height) => (live.aligned ? <GDial live={live} max={max} width={width} height={height} />
           : <Text style={[s.soft, { textAlign: 'center' }]}>{t('Einmal geradeaus beschleunigen, dann erscheinen die G-Kräfte')}</Text>))],
       ]} />

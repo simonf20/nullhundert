@@ -37,6 +37,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -72,7 +74,7 @@ fun LivePage(state: UiState, padding: PaddingValues, onReset: () -> Unit, read: 
         val rows = listOf(forces.size, extra.size).sumOf { (it + columnsFor(it) - 1) / columnsFor(it) }
         // Der Tacho nimmt, was die Messwerte übrig lassen. Gerollt wird nur auf kleinen Handys mit vielen Fahrzeugdaten.
         val free = maxHeight - 56.dp - 64.dp
-        val dial = if (values) (free - 32.dp - 102.dp * rows).coerceIn(180.dp, 236.dp) else free.coerceIn(180.dp, 440.dp)
+        val dial = if (values) (free - 32.dp - 102.dp * rows).coerceIn(180.dp, 380.dp) else free.coerceIn(180.dp, 440.dp)
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally
@@ -148,7 +150,7 @@ private fun GDial(live: Live?, highest: Maxima) = BoxWithConstraints(Modifier.fi
             // In der Rechtskurve drückt es nach links
             MaxText(high(highest.right, live.right), Modifier.width(side).padding(end = 8.dp), Alignment.End)
             Canvas(Modifier.size(size).semantics { contentDescription = description }) {
-                drawIntoCanvas { LivePainter.circle(it.nativeCanvas, live, this.size.width / 2, this.size.height / 2, this.size.width / 2 - 2 * density, density, palette) }
+                drawIntoCanvas { LivePainter.circle(it.nativeCanvas, live, this.size.width / 2, this.size.height / 2, this.size.width / 2 - 2 * density, density, palette, palette.accent) }
             }
             MaxText(high(highest.left, -live.right), Modifier.width(side).padding(start = 8.dp))
         }
@@ -165,16 +167,20 @@ private fun Dial(highest: Double, live: Live?) {
     val top = max(highest, kmh)
     val colors = MaterialTheme.colorScheme
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        val size = minOf(maxWidth, maxHeight, 380.dp)
+        val size = minOf(maxWidth, maxHeight, (maxWidth / 2 - 54.dp) / 0.354f, 380.dp) // rechts bleibt Platz für das Maximum
         Box(Modifier.size(size), contentAlignment = Alignment.Center) {
             Canvas(Modifier.fillMaxSize()) {
                 val stroke = Stroke(16.dp.toPx(), cap = StrokeCap.Round)
                 val inset = 8.dp.toPx()
                 val area = Size(this.size.width - 2 * inset, this.size.height - 2 * inset)
-                fun arc(color: Color, share: Float) =
-                    drawArc(color, 90 + (360 - SWEEP) / 2, SWEEP * share, false, Offset(inset, inset), area, style = stroke)
-                arc(colors.outlineVariant, 1f)
-                if (top > 0 && kmh / top > 0.005) arc(colors.primary, (kmh / top).toFloat())
+                fun arc(brush: Brush, share: Float) =
+                    drawArc(brush, 90 + (360 - SWEEP) / 2, SWEEP * share, false, Offset(inset, inset), area, style = stroke)
+                arc(SolidColor(colors.primary.copy(alpha = 0.2f)), 1f)
+                // Der Höchstwert am Ende des Bogens, orange wie die Nadel im Logo
+                val end = this.size.width / 2 + area.width / 2 * 0.7071f
+                if (top > 0) drawCircle(Amber, 4.dp.toPx(), Offset(end, end))
+                val fresh = Brush.linearGradient(listOf(colors.primary.copy(alpha = 0.75f).compositeOver(colors.surfaceBright), colors.primary), Offset(0f, this.size.height), Offset(this.size.width, 0f))
+                if (top > 0 && kmh / top > 0.005) arc(fresh, (kmh / top).toFloat())
             }
             Column(Modifier.semantics(mergeDescendants = true) {}, horizontalAlignment = Alignment.CenterHorizontally) {
                 val number = with(LocalDensity.current) { (size * 0.38f).toSp() }
@@ -211,7 +217,7 @@ private fun LiveCard(wanted: Set<Force>, circle: Boolean) {
     if (!circle) return ValuesCard(forces, extra)
     ValuesCard(forces, extra) {
         Canvas(Modifier.size(104.dp).semantics { contentDescription = description }) {
-            drawIntoCanvas { LivePainter.circle(it.nativeCanvas, now, size.width / 2, size.height / 2, size.width / 2 - 2 * density, density, palette) }
+            drawIntoCanvas { LivePainter.circle(it.nativeCanvas, now, size.width / 2, size.height / 2, size.width / 2 - 2 * density, density, palette, palette.accent) }
         }
     }
 }

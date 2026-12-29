@@ -109,7 +109,7 @@ const EN = {
   Aufzeichnung: 'Drive',
   'Zweites Widget „Letzte Fahrt“: alle Zeiten mit Datum und Uhrzeit': 'Second widget “Last run”: all times with date and time',
   'Im Auto bleibt das Ergebnis länger stehen, danach steht die letzte Zeit klein dabei. Bei Zielen wie 80–120 steht da, worauf die App wartet': 'In the car, the result stays longer and then remains as a small line. For goals like 80–120, you see what the app is waiting for',
-  'Uhr: Geschwindigkeit, G-Kräfte und Hinweise schon vor der Fahrt': 'Watch: speed, g-forces and hints even before the run',
+  'Live: Tacho und G-Kreis mit Farbe, so groß wie der Platz erlaubt': 'Live: speedometer and g-circle with color, as large as space allows',
   'Variante 1': 'Variant 1',
   'Variante 2': 'Variant 2',
   'Zum Ausprobieren: Variante 2 tauscht die Farben von Hintergrund und Kacheln, in Hell und Dunkel.': 'To try out: variant 2 swaps the colors of background and tiles, in light and dark.',

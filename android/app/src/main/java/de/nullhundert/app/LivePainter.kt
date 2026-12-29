@@ -43,12 +43,23 @@ object LivePainter {
         return bitmap
     }
 
-    fun circle(canvas: Canvas, live: Live, cx: Float, cy: Float, radius: Float, unit: Float, colors: Palette) {
+    fun circle(canvas: Canvas, live: Live, cx: Float, cy: Float, radius: Float, unit: Float, colors: Palette, rim: Int? = null) {
         val ring = fill(colors.line).apply {
             style = Paint.Style.STROKE
             strokeWidth = 1.5f * unit
         }
+        if (rim != null) {
+            // In der App mit Farbe: blauer Rand, feine blaue Linien, der Punkt orange wie die Nadel im Logo
+            canvas.drawCircle(cx, cy, radius, fill(rim).apply { alpha = 18 })
+            ring.color = rim
+            ring.alpha = 140
+            ring.strokeWidth = 2.5f * unit
+        }
         canvas.drawCircle(cx, cy, radius, ring)
+        if (rim != null) {
+            ring.alpha = 64
+            ring.strokeWidth = 1.5f * unit
+        }
         canvas.drawCircle(cx, cy, radius * 0.5f / RANGE, ring)
         canvas.drawCircle(cx, cy, radius * 1f / RANGE, ring)
         canvas.drawLine(cx - radius, cy, cx + radius, cy, ring)
@@ -58,12 +69,13 @@ object LivePainter {
         val scale = radius / RANGE * if (total > RANGE) RANGE / total else 1f
         val x = cx - live.right.toFloat() * scale
         val y = cy + live.forward.toFloat() * scale
-        val trail = fill(colors.accent).apply {
+        val point = if (rim == null) colors.accent else 0xFFFF9F0A.toInt()
+        val trail = fill(point).apply {
             style = Paint.Style.STROKE
             strokeCap = Paint.Cap.ROUND
             strokeWidth = 4 * unit
         }
         canvas.drawLine(cx, cy, x, y, trail)
-        canvas.drawCircle(x, y, 9 * unit, fill(colors.accent))
+        canvas.drawCircle(x, y, 9 * unit, fill(point))
     }
 }
