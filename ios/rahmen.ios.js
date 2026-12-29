@@ -16,7 +16,9 @@ const SYMBOLS = {
 const symbol = (name) => ({ type: 'sfSymbol', name });
 // Der Inhalt rollt sichtbar unter den Leisten durch: ab iOS 26 blendet das System ihn weich aus, davor ist die Leiste milchig.
 const bar = (colors) => ({ hideShadow: true, translucent: true, ...(GLASS ? { backgroundColor: 'transparent' } : { backgroundColor: `${colors.ground}B3`, blurEffect: 'regular' }) });
-const SOFT = GLASS ? { scrollEdgeEffects: { top: 'soft', bottom: 'automatic', left: 'automatic', right: 'automatic' } } : null;
+const edge = (top) => (GLASS ? { scrollEdgeEffects: { top, bottom: 'automatic', left: 'automatic', right: 'automatic' } } : null);
+const SOFT = edge('soft');
+const HARD = edge('hard'); // in Blättern, sonst ist der Titel über der Karte kaum zu lesen
 
 /** Auswahl als Liste von iOS. options = [{ title, selected, onPress }] */
 export function choose(title, options) {
@@ -53,7 +55,7 @@ function Sheet({ id, title, onClose, action, content, band, signal }) {
   const { C } = useTheme();
   return (
     <Item
-      id={id} colors={C} stackPresentation="pageSheet" onDismissed={onClose}
+      id={id} colors={C} stackPresentation="pageSheet" onDismissed={onClose} {...HARD}
       config={{
         ...sheetHeader(C, title),
         headerLeftBarButtonItems: [{ type: 'button', icon: symbol('xmark'), accessibilityLabel: t('Schließen'), onPress: onClose }],
