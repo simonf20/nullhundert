@@ -150,6 +150,14 @@ try:
     for _ in range(5): S('input swipe 200 1900 200 900 500')
     time.sleep(1); pic('72'); hoch()
     tap('Analyse',last=True); time.sleep(1); pic('44'); tap('Werkzeuge',scroll=0); tap('Korrigierte',scroll=2); time.sleep(1); pic('45')
+    tap('Zur\u00fcck',desc=True,scroll=0); tap('Messen',last=True); time.sleep(1); hoch(); zahnrad(); tap('Auto hinzu'); tap('Ohne Liste'); time.sleep(1); pic('80')
+    tap('Marke',scroll=1); type_('Audi'); tap('Modell',scroll=1); type_('RS3'); tap('Leistung',scroll=2); type_('400'); tap('Gewicht',scroll=5); type_('1650'); S('input keyevent BACK'); time.sleep(1); pic('81'); print([x[:2] for x in nodes()][:40])
+    tap('Fertig',scroll=8) or tap('Speichern',scroll=0) or tap('Hinzuf',scroll=0); time.sleep(1); pic('82')
+    for _ in range(3):
+        if any(x[0]=='Live' for x in nodes()): break
+        back()
+    hoch(); demo('Aus dem Stand',16); time.sleep(6); tap('Fahrten',last=True); time.sleep(1); hoch(); pic('83'); erste()
+    for k in range(9): S('input swipe 200 1950 200 1000 500'); time.sleep(.8); pic(f'84_{k}')
     names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
     for x in names:
         t=S(f'run-as {A} cat files/{x}.txt')
