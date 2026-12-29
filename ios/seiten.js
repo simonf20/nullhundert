@@ -87,7 +87,7 @@ export function PowerCard({ run, runs, cfg, onLoad }) {
   if (!result) return null;
   if (result.reason) {
     return (
-      <View style={[s.card, { gap: 4 }]}>
+      <View style={[s.card, { gap: 8 }]}>
         <Text style={s.strong}>{text('Geschätzte Motorleistung')}</Text>
         <Text style={s.soft}>{result.reason}</Text>
       </View>
@@ -98,6 +98,7 @@ export function PowerCard({ run, runs, cfg, onLoad }) {
     <View style={s.list}>
       <View style={{ paddingTop: 16, paddingBottom: 14, gap: 3 }}>
         <Text style={s.strong}>{text('Geschätzte Motorleistung')}</Text>
+        <Rule style={{ marginTop: 9, marginBottom: 7 }} />
         <Text style={[styles.power, { color: C.ink }]}>{roundPs(kw)} PS</Text>
         <Text style={s.text}>{roundPs(low)}–{roundPs(high)} PS</Text>
         <Text style={s.soft}>{[text(paired ? 'Bei Vollgas, aus Hin- und Rückfahrt.' : 'Bei Vollgas.'), hint].filter(Boolean).join(' ')}</Text>
@@ -543,10 +544,11 @@ function Steps({ run, cfg }) {
       <Text style={[s.text, tabular]}>{value}</Text>
     </View>
   );
+  const ruled = (content) => <View key="page" style={{ paddingHorizontal: 6 }}><Rule style={{ marginBottom: 4 }} />{content}</View>;
   const table = (rows) => {
     const half = Math.ceil(rows.length / 2);
-    return (
-      <View style={{ flexDirection: 'row', gap: 24, paddingHorizontal: 6 }}>
+    return ruled(
+      <View style={{ flexDirection: 'row', gap: 24 }}>
         {[rows.slice(0, half), rows.slice(half)].map((part, side) => <View key={side} style={{ flex: 1 }}>{part.map(row)}</View>)}
       </View>
     );
@@ -557,7 +559,7 @@ function Steps({ run, cfg }) {
       pages={[
         [text('Zeiten in 10er-Schritten'), table(times.map(([label, seconds]) => [label, seconds ? `${sec(seconds)} s` : '–']))],
         [text('Wege in 10er-Schritten'), table(list.map(([label, , meters]) => [`${label} ${unitName()}`, `${decimal(meters, 1)} m`]))],
-        ...(marks.length ? [[text('Nach Strecke'), <View key="marks" style={{ paddingHorizontal: 6 }}>{marks.map((x, i) => row([x.name, `${sec(x.seconds)} s, ${shown(x.kmh)} ${unitName()}`], i))}</View>]] : []),
+        ...(marks.length ? [[text('Nach Strecke'), ruled(marks.map((x, i) => row([x.name, `${sec(x.seconds)} s, ${shown(x.kmh)} ${unitName()}`], i)))]] : []),
       ]} />
   );
 }
