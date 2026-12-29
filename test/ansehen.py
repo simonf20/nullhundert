@@ -129,6 +129,8 @@ try:
         S('input swipe 200 1950 200 1400 500'); time.sleep(.8)
     pic('18'); tap('Zur\u00fcck',desc=True,scroll=0)
     zahnrad(); time.sleep(1); pic('18b'); S('input swipe 540 1900 540 900 500'); time.sleep(1); pic('18c'); S('input swipe 540 1900 540 900 500'); time.sleep(1); pic('18d'); [S('input swipe 540 1900 540 300 200') for _ in range(5)]; time.sleep(1); pic('19'); tap('Neu in dieser',scroll=1); pic('20'); back(); back()
+    demo('Kurvige Strecke',8,shots=[(7,'21')]); S('input swipe 900 800 150 800 250'); time.sleep(2); pic('22')
+    tap('Messen',last=True); time.sleep(1); pic('23'); tap('Messung beenden',scroll=0)
     names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
     for x in names:
         t=S(f'run-as {A} cat files/{x}.txt')
