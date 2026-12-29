@@ -255,7 +255,8 @@ export function mainCard({ texts, off, running, finished, runs, cfg }) {
     return {
       state: record ? 'best' : 'done', title: text(record ? 'Neuer Bestwert' : 'Fahrt fertig'), value: headlineValue(finished, cfg),
       unit: headlineUnit(finished, cfg), side: headlineSide(finished, cfg), label: split.title,
-      detail: record ? text('{x} besser als bisher', { x: amount }) : comparison(finished, runs, cfg),
+      // „0,00 s besser“ sagt nichts
+      detail: record && /[1-9]/.test(amount) ? text('{x} besser als bisher', { x: amount }) : comparison(finished, runs, cfg),
     };
   }
   const { main } = cfg;
