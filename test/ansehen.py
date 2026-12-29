@@ -132,7 +132,8 @@ try:
     demo('Kurvige Strecke',8,shots=[(7,'21')]); S('input swipe 900 800 150 800 250'); time.sleep(2); pic('22')
     tap('Messen',last=True); time.sleep(1); pic('23'); tap('Messung beenden',scroll=0); time.sleep(1)
     demo('Viertelmeile',29,shots=[(20,'24')]); time.sleep(3); pic('25'); tap('Fahrten',last=True); time.sleep(1); hoch(); pic('26')
-    n=[x for x in nodes() if '\u2013' in x[0] and 'km/h' in x[0] and x[2][1]>900]; b=n[0][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(2); pic('27')
+    n=[x for x in nodes() if '\u2013' in x[0] and 'km/h' in x[0] and x[2][1]>900]; b=n[0][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(2); pic('27'); S('input swipe 900 700 150 700 250'); time.sleep(1); tap('80\u2013120',scroll=0); time.sleep(1); pic('27a'); S('input swipe 200 1900 200 900 500'); time.sleep(1); pic('27b')
+    S('input swipe 200 1900 200 900 500'); time.sleep(1); pic('27c')
     for k in range(9):
         n=[x for x in nodes() if x[0].startswith('Zeiten in 10er')]
         if n and n[0][2][1]<900: break
