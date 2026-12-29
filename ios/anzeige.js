@@ -701,15 +701,15 @@ function TripView({ trip, width, height }) {
   );
 }
 
-/** Oberste Kachel der Seite „Live“: Tacho, nach dem Wischen der G-Kreis, dann Strecke mit Höhenprofil. Er nimmt den Platz, den die Messwerte darunter übrig lassen (small). */
-export function DialCard({ live, max = NO_MAX, small }) {
+/** Oberste Kachel der Seite „Live“: Tacho, nach dem Wischen der G-Kreis, dann Strecke mit Höhenprofil. height gibt die Seite vor. */
+export function DialCard({ live, max = NO_MAX, height: whole }) {
   const centered = (content) => ({ width, height }) => (
     <View style={{ height, alignItems: 'center', justifyContent: 'center' }}>{height > 0 && content(width, height)}</View>
   );
   const { s } = useTheme();
   return (
     <SwipeCard
-      fill style={[{ flexGrow: 1, minHeight: 236 }, small && { maxHeight: 420 }]}
+      fill style={{ height: whole }}
       pages={[
         [t('Geschwindigkeit'), centered((width, height) => <Dial live={live} max={max.speed} size={Math.min(width, height, (width / 2 - 54) / 0.354 /* rechts bleibt Platz für das Maximum */, 380)} />)],
         [t('G-Kräfte'), centered((width, height) => (live.aligned ? <GDial live={live} max={max} width={width} height={height} />
