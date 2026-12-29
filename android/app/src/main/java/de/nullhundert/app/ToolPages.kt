@@ -362,7 +362,7 @@ private fun DrawScope.words(text: String, x: Float, y: Float, size: Float, color
     it.nativeCanvas.drawText(text, x, y, paint)
 }
 
-private val Amber = Color(0xFFFF9F0A)
+val Amber = Color(0xFFFF9F0A)
 
 /** Kleine Zeichnungen, 260 mal 190. */
 private fun DrawScope.picture(page: Int, ink: Ink, ready: String) {
