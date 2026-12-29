@@ -326,6 +326,9 @@ export function date(run) {
   return run.demo ? `${text('Demo')}, ${full}` : full;
 }
 
+/** Datum und Uhrzeit ohne Zusatz, für Kacheln */
+export const moment = (run) => `${shortDate(new Date(run.time))}, ${clock(run)}`;
+
 export function fileName(run) {
   const d = new Date(run.time);
   const day = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;

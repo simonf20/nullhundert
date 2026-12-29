@@ -571,6 +571,17 @@ object Runs {
     /** Demos zählen nie gegen echte Läufe. Solange es nur Demos gibt, stehen deren Werte da. */
     fun counted(runs: List<SavedRun>) = runs.filter { !it.info.demo }.ifEmpty { runs }
 
+    private val ownTrip = Trip()
+    private val demoTrip = Trip()
+
+    /** Strecke und Höhenprofil seit dem Zurücksetzen. Die Demo hat eine eigene. */
+    val trip: Trip get() = if (demo) demoTrip else ownTrip
+
+    /** Die Sensoren starten neu. Eine Demo fängt immer bei null an. */
+    fun beginTrip() = if (demo) demoTrip.reset() else ownTrip.begin()
+
+    fun saveTrip() = prefs.edit().putString("trip", ownTrip.toJson()).apply()
+
     fun watchMaxima(fix: Fix) {
         val before = lastFix
         lastFix = fix
@@ -580,6 +591,8 @@ object Runs {
 
     fun resetHighest() {
         log.resetPeaks()
+        trip.reset()
+        saveTrip()
         saveHighest(Maxima())
     }
 
@@ -742,6 +755,7 @@ object Runs {
             val saved = JSONArray(prefs.getString("cars", null) ?: "[]")
             cars = List(saved.length()) { Car.parse(saved.getJSONObject(it)) }
             lastLoad = prefs.getString("load", null)?.let { Load.parse(JSONObject(it)) }
+            prefs.getString("trip", null)?.let(ownTrip::read)
             val highs = JSONObject(prefs.getString("maxima", null) ?: "{}")
             maxima = highs.keys().asSequence().associateWith { Maxima.parse(highs.getJSONObject(it)) }
             gps = prefs.getString("gpsDevice", null)?.let { Device.parse(JSONObject(it)) }

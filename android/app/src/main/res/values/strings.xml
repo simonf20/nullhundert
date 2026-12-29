@@ -201,8 +201,8 @@
     <string name="photo_failed">The photo could not be saved.</string>
     <string name="color_name">Color %1$s</string>
     <string name="reset">Reset</string>
-    <string name="reset_question">Reset maximum values?</string>
-    <string name="reset_text">Your runs are kept.</string>
+    <string name="reset_question">Reset values?</string>
+    <string name="reset_text">Maximum values and distance start over. Your runs are kept.</string>
     <string name="demo">Demo</string>
     <string name="demo_play">Play demo while parked</string>
     <string name="demo_which">Which demo?</string>
@@ -264,7 +264,7 @@
     <string name="export_csv">CSV, can be imported into Nullhundert</string>
     <string name="export_gpx">GPX for map apps</string>
     <string name="import_file">Import a file</string>
-    <string name="import_hint">CSV from Nullhundert, including iPhone, or GPX.</string>
+    <string name="import_hint">CSV from app export (Nullhundert)</string>
     <string name="import_failed">File not readable. You can import CSV files from Nullhundert and GPX files.</string>
     <string name="import_known">This recording is already in your list.</string>
     <string name="goal">Goal when measuring</string>
@@ -272,13 +272,17 @@
     <string name="min_max">Min–max</string>
     <string name="change_range">Range %1$s, change</string>
     <string name="range_none">No run contains %1$s %2$s.</string>
-    <string name="range_tap">Tap a time or distance to see only that range in the chart, tap again for the whole run.</string>
+    <string name="range_tap">Tap a time or distance to see only that range in the chart, tap a maximum to jump to it.</string>
     <string name="at_time">at</string>
     <string name="signal_grow">Growing edge</string>
     <string name="best_time">Best time so far</string>
     <string name="best_braking">Shortest braking distance</string>
     <string name="max_value">max. %1$s</string>
-    <string name="reset_max">Reset maximums</string>
+    <string name="height_unknown">Altitude not known yet</string>
+    <string name="height_now">Altitude %1$s, ↑ %2$s, ↓ %3$s</string>
+    <string name="profile">Elevation profile</string>
+    <string name="profile_empty">The elevation profile appears here as you drive.</string>
+    <string name="reset_max">Reset values</string>
     <string name="none">None</string>
     <string name="devices">Devices</string>
     <string name="search_info_gps">Suitable devices are, for example, dragy DRG70-C, dragy Pro and RaceBox Mini (S). They provide GPS data at up to 25 Hz. Acceleration is still measured by the phone.</string>
@@ -575,6 +579,9 @@
     <string name="code_gearbox">Transmission control</string>
     <string name="code_lambda">Oxygen sensor before cat</string>
     <string-array name="news_1_15">
+        <item>Tap a best value twice to open its run, the first tap shows its date</item>
+        <item>Live: third page with distance covered and elevation profile</item>
+        <item>Charts with clearly distinguishable colors</item>
         <item>Tap a time or distance to see only that range in the chart</item>
         <item>Choose a background color under “Appearance, language and unit”</item>
         <item>⅛ and ¼ mile always appear in the table in steps of 10, plus a “Quarter mile” demo</item>

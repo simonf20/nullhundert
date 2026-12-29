@@ -1,5 +1,6 @@
 package de.nullhundert.app
 
+import android.graphics.Paint
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -40,6 +41,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.scale
@@ -60,8 +62,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.sp
+import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.max
+import kotlin.math.roundToInt
 
 /** Oben Tacho oder G-Kreis, darunter eine Kachel mit den ausgewählten Messwerten und dem Maximum des Profils. */
 @Composable
@@ -82,7 +86,8 @@ fun LivePage(state: UiState, padding: PaddingValues, onReset: () -> Unit, read: 
             SwipeCard(
                 listOf(
                     stringResource(R.string.speed) to { Dial(state.highest.speed, live?.takeIf { it.gps }) },
-                    stringResource(R.string.g_forces) to { GDial(live, state.highest) }
+                    stringResource(R.string.g_forces) to { GDial(live, state.highest) },
+                    stringResource(R.string.way) to { TripView() }
                 ),
                 dial
             )
@@ -156,6 +161,73 @@ private fun GDial(live: Live?, highest: Maxima) = BoxWithConstraints(Modifier.fi
             MaxText(high(highest.left, -live.right), Modifier.width(side).padding(start = 8.dp))
         }
         line(high(highest.gas, live.forward))
+    }
+}
+
+/** Zurückgelegte Strecke, darunter das Höhenprofil über der Strecke. */
+@Composable
+private fun TripView() {
+    val meters = rememberLive { Runs.trip.meters }
+    val trip = Runs.trip
+    val colors = MaterialTheme.colorScheme
+    val blue = dialBlue
+    val soft = colors.onSurfaceVariant.toArgb()
+    val grid = colors.outlineVariant
+    val (number, unit) = distanceText(meters).split(' ')
+    fun whole(m: Double) = "${if (m < -0.5) "−" else ""}${abs(m).roundToInt()} m"
+    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row {
+            Text(number, Modifier.alignByBaseline(), fontWeight = FontWeight.Bold, maxLines = 1, style = MaterialTheme.typography.displaySmall.digits().copy(fontSize = 40.sp))
+            Text(" $unit", Modifier.alignByBaseline(), color = colors.onSurfaceVariant, style = MaterialTheme.typography.titleLarge)
+        }
+        val height = trip.height
+        Text(
+            if (height == null) stringResource(R.string.height_unknown) else stringResource(R.string.height_now, whole(height), whole(trip.up), whole(trip.down)),
+            Modifier.padding(bottom = 8.dp), colors.onSurfaceVariant, maxLines = 1, style = MaterialTheme.typography.bodyMedium.digits()
+        )
+        val all = trip.points.map { it.way to it.height } + listOfNotNull(height?.let { meters to it })
+        if (all.size < 3) return@Column Text(
+            stringResource(R.string.profile_empty), Modifier.padding(top = 16.dp), colors.onSurfaceVariant, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium
+        )
+        val description = stringResource(R.string.profile)
+        Canvas(Modifier.fillMaxSize().semantics { contentDescription = description }) {
+            val left = 44.dp.toPx()
+            val right = size.width - 6.dp.toPx()
+            val top = 8.dp.toPx()
+            val bottom = size.height - 20.dp.toPx()
+            val high = all.maxOf { it.second }
+            val low = all.minOf { it.second }
+            val middle = (high + low) / 2
+            val span = max(20.0, (high - low) * 1.15) // flache Strecken bleiben flach
+            val start = all.first().first
+            fun x(m: Double) = left + ((right - left) * (m - start) / max(1.0, meters - start)).toFloat()
+            fun y(h: Double) = top + ((bottom - top) * (middle + span / 2 - h) / span).toFloat()
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                textSize = 12.dp.toPx()
+                typeface = Faces.normal
+                color = soft
+            }
+            fun write(text: String, at: Float, base: Float, align: Paint.Align) {
+                paint.textAlign = align
+                drawIntoCanvas { it.nativeCanvas.drawText(text, at, base, paint) }
+            }
+            for (h in listOf(middle + span / 2, middle, middle - span / 2)) {
+                drawLine(grid, Offset(left, y(h)), Offset(right, y(h)), 1.dp.toPx())
+                write("${h.roundToInt()}", left - 8.dp.toPx(), y(h) + 4.dp.toPx(), Paint.Align.RIGHT)
+            }
+            val line = Path().apply { all.forEachIndexed { i, (m, h) -> if (i == 0) moveTo(x(m), y(h)) else lineTo(x(m), y(h)) } }
+            val area = Path().apply {
+                addPath(line)
+                lineTo(x(all.last().first), bottom)
+                lineTo(left, bottom)
+                close()
+            }
+            drawPath(area, Brush.verticalGradient(listOf(blue.copy(alpha = 0.34f), blue.copy(alpha = 0.02f)), top, bottom))
+            drawPath(line, blue, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawCircle(Amber, 5.dp.toPx(), Offset(x(all.last().first), y(all.last().second)))
+            write(distanceText(start), left, size.height - 3.dp.toPx(), Paint.Align.LEFT)
+            write(distanceText(meters), right, size.height - 3.dp.toPx(), Paint.Align.RIGHT)
+        }
     }
 }
 
@@ -310,7 +382,7 @@ private fun MainCard(state: UiState) {
 }
 
 @Composable
-fun MeasurePage(state: UiState, padding: PaddingValues, onOpen: (SavedRun) -> Unit) = Page(padding, bottom = 96) {
+fun MeasurePage(state: UiState, padding: PaddingValues, onOpenDrive: (Drive) -> Unit, onOpen: (SavedRun) -> Unit) = Page(padding, bottom = 96) {
     val run = state.own.firstOrNull()
     MainCard(state)
     if (state.phase != Phase.OFF && Tile.LIVE !in state.hidden) LiveCard(state.forces, Tile.CIRCLE !in state.hidden)
@@ -338,20 +410,20 @@ fun MeasurePage(state: UiState, padding: PaddingValues, onOpen: (SavedRun) -> Un
         Curve(run, 160)
     }
     if (Tile.BEST !in state.hidden) {
-        BestCard(state.own, state.drives.filter { it.owner == SavedRun.ownerOf(state.car, Runs.guest) }, state)
+        BestCard(state.own, state.drives.filter { it.owner == SavedRun.ownerOf(state.car, Runs.guest) }, state, onOpen, onOpenDrive)
     }
 }
 
 /** Seiten zum Wischen: Zeiten, Maxima, Wege und Fahrzeugdaten. Leere Seiten fehlen. runs und drives sind schon ausgesucht, forces und obdValues die gewünschten Messwerte. */
 @Composable
 private fun ValueCard(
-    runs: List<SavedRun>, drives: List<Drive>, splits: List<Split>, times: List<Fact>, timesName: Int, waysName: Int, mark: String = "", pick: ((Split) -> Pair<Boolean, () -> Unit>)? = null,
-    forces: Set<Force> = Force.entries.toSet(), obdValues: List<ObdValue> = ObdValue.entries
+    runs: List<SavedRun>, drives: List<Drive>, splits: List<Split>, times: List<Fact>, timesName: Int, waysName: Int, mark: String = "",
+    forces: Set<Force> = Force.entries.toSet(), obdValues: List<ObdValue> = ObdValue.entries,
+    act: (String) -> Choice? = { null }
 ) {
     val top = Maxima.of(runs, drives)
     val ways = splits.mapNotNull { split -> runs.mapNotNull { it.way(split) }.minOrNull()?.let { way ->
-            val choice = pick?.invoke(split)
-            Fact(split.label, "${Garage.decimal(way, 1)} m", picked = choice?.first == true, onPick = choice?.second)
+            Fact(split.label, "${Garage.decimal(way, 1)} m").with(act("w${split.key}"))
         }
     }
     fun force(value: Double) = if (value > 0) "${Garage.decimal(value, 2)} g" else "–"
@@ -364,9 +436,9 @@ private fun ValueCard(
                 Force.GAS -> Fact(stringResource(R.string.max_value, stringResource(it.title)).replaceFirstChar(Char::uppercase), force(top.gas))
                 Force.BRAKE -> Fact(stringResource(R.string.max_value, stringResource(it.title)).replaceFirstChar(Char::uppercase), force(top.brake))
                 Force.SIDE -> Fact(stringResource(R.string.max_value, stringResource(it.title)).replaceFirstChar(Char::uppercase), force(top.side))
-            }
+            }.with(if (top.of(it.name)?.let { v -> v > 0 } == true) act(it.name) else null)
         },
-        R.string.obd_data to top.obd.filterKeys { it in obdValues }.map { (key, value) -> Fact(stringResource(key.title), "${key.text(value)} ${key.unit}") }
+        R.string.obd_data to top.obd.filterKeys { it in obdValues }.map { (key, value) -> Fact(stringResource(key.title), "${key.text(value)} ${key.unit}").with(act(key.key)) }
     ).filter { it.second.isNotEmpty() }
     if (pages.isEmpty()) return
     SwipeCard(pages.map { (title, facts) -> stringResource(title) + mark to { Tiles(facts, columnsFor(facts.size)) } })
@@ -377,28 +449,86 @@ private fun ValueCard(
 private fun quarterFact(quarter: DistanceTime?) =
     listOfNotNull(quarter?.let { Fact(stringResource(R.string.quarter), "${SavedRun.seconds(it.seconds)} s", "${Units.shown(it.kmh)} ${Units.name}") })
 
-/** Bestwerte aus mehreren Läufen und Fahrten. */
+/** Was beim Antippen einer Kachel passiert. label ersetzt ihre Beschriftung. */
+private class Choice(val picked: Boolean, val label: String? = null, val onPick: () -> Unit)
+
+private fun Fact.with(choice: Choice?) = if (choice == null) this else Fact(choice.label ?: label, value, sub, choice.picked, choice.onPick)
+
+/** Wert zu einem Namen aus Force oder dem Schlüssel eines Fahrzeugwerts. */
+private fun Maxima.of(id: String): Double? = when (id) {
+    Force.SPEED.name -> speed
+    Force.GAS.name -> gas
+    Force.BRAKE.name -> brake
+    Force.SIDE.name -> side
+    else -> obd.entries.find { it.key.key == id }?.value
+}
+
+/** Bestwerte aus mehreren Läufen und Fahrten. Der erste Tipp auf einen Wert zeigt, wann er gefallen ist, der zweite öffnet die Fahrt oder Aufzeichnung. */
 @Composable
-fun BestCard(allRuns: List<SavedRun>, allDrives: List<Drive>, state: UiState) {
+fun BestCard(allRuns: List<SavedRun>, allDrives: List<Drive>, state: UiState, onOpen: (SavedRun) -> Unit, onOpenDrive: ((Drive) -> Unit)? = null) {
     if (allRuns.isEmpty() && allDrives.isEmpty()) return
     // Demos zählen nur, solange es nichts anderes gibt
     val demo = allRuns.all { it.info.demo } && allDrives.all { it.demo }
     val runs = allRuns.filter { it.info.demo == demo && it.valid }
-    val times = state.splits.filter { !it.brakes }.mapNotNull { split -> Runs.bestRun(split, runs)?.let { Fact(split.label, it.text(split)) } } +
-        quarterFact(runs.mapNotNull { it.quarter() }.minByOrNull { it.seconds }).ifEmpty { listOf(Fact(stringResource(R.string.quarter), "–")) }
+    val drives = allDrives.filter { it.demo == demo }
+    val far = runs.filter { it.quarter() != null }.minByOrNull { it.quarter()?.seconds ?: 0.0 }
+
+    /** Lauf oder Aufzeichnung, aus der ein Wert stammt */
+    fun sourceOf(id: String): Any? {
+        if (id == QUARTER) return far
+        state.splits.find { id == "t${it.key}" }?.let { return Runs.bestRun(it, runs) }
+        state.splits.find { id == "w${it.key}" }?.let { split -> return runs.filter { it.way(split) != null }.minByOrNull { it.way(split) ?: 0.0 } }
+        val all = runs.map { it to Maxima.of(listOf(it), emptyList()).of(id) } + drives.map { it to it.max.of(id) }
+        return all.filter { it.second != null }.maxByOrNull { it.second ?: 0.0 }?.first
+    }
+    var chosen by remember { mutableStateOf("") }
+    fun act(id: String): Choice {
+        val source = if (chosen == id) sourceOf(id) else null
+        val open: (() -> Unit)? = when (source) {
+            is SavedRun -> { { onOpen(source) } }
+            is Drive -> onOpenDrive?.let { { it(source) } }
+            else -> null
+        }
+        val time = (source as? SavedRun)?.time ?: (source as? Drive)?.time
+        return Choice(chosen == id, time?.let { shortMoment(it) + if (open != null) " ›" else "" }) { if (open != null) open() else chosen = if (chosen == id) "" else id }
+    }
+    val times = state.splits.filter { !it.brakes }.mapNotNull { split -> Runs.bestRun(split, runs)?.let { Fact(split.label, it.text(split)).with(act("t${split.key}")) } } +
+        quarterFact(far?.quarter()).map { it.with(act(QUARTER)) }.ifEmpty { listOf(Fact(stringResource(R.string.quarter), "–")) }
     val mark = if (demo) " (${stringResource(R.string.demo)})" else ""
-    ValueCard(runs, allDrives.filter { it.demo == demo }, state.splits, times, R.string.best_times, R.string.shortest_ways, mark, state.forces, state.obdValues)
+    ValueCard(runs, drives, state.splits, times, R.string.best_times, R.string.shortest_ways, mark, state.forces, state.obdValues, ::act)
 }
 
-/** Werte eines Laufs. Die angetippte Zeit bestimmt das Diagramm darunter. */
+private const val QUARTER = "quarter"
+
+/** Stelle im Lauf, an der ein Höchstwert steht. at zählt auf dem Raster der Kurve, key ist die Größe im Diagramm. */
+class Jump(val id: String, val at: Float, val key: String)
+
+private fun placeOf(id: String, run: SavedRun): Jump? {
+    if (id == QUARTER) return run.after(Motor.QUARTER_MILE)?.let { Jump(id, (it.seconds / 0.1).toFloat(), "way") }
+    val data = Track.channels(run, 0f)
+    val (key, list) = when (id) {
+        Force.SPEED.name -> "speed" to data.speed
+        Force.GAS.name -> "g" to data.g
+        Force.BRAKE.name -> "g" to data.g.map { -it }
+        else -> id to (data.obd.entries.find { it.key.key == id }?.value ?: return null)
+    }
+    return Jump(id, list.indices.maxBy { list[it] }.toFloat(), key)
+}
+
+/** Werte eines Laufs. Zeit und Weg bestimmen den Abschnitt im Diagramm darunter, Höchstwerte die Stelle. Die Querbeschleunigung hat dort keine Kurve. */
 @Composable
-fun RunValues(run: SavedRun, splits: List<Split>, onPick: (Split) -> Unit) {
+fun RunValues(run: SavedRun, splits: List<Split>, jump: Jump?, onPick: (Split) -> Unit, onJump: (Jump?) -> Unit) {
+    fun act(id: String): Choice? {
+        splits.find { id == "w${it.key}" }?.let { split -> return Choice(jump == null && split == run.headline) { onPick(split) } }
+        if (id == Force.SIDE.name) return null
+        return Choice(jump?.id == id) { onJump(if (jump?.id == id) null else placeOf(id, run)) }
+    }
     val times = run.timings().map { (split, timing) ->
         // Zwei Standardabweichungen: Der wahre Wert liegt meist in diesem Bereich.
         val range = if (timing.sigma.isNaN()) null else "±${SavedRun.seconds(timing.sigma * 2)} s"
-        Fact(split.label, "${SavedRun.seconds(timing.seconds)} s", range, split == run.headline) { onPick(split) }
-    } + quarterFact(run.quarter())
-    ValueCard(listOf(run), emptyList(), splits, times, R.string.times, R.string.ways, pick = { split -> (split == run.headline) to { onPick(split) } }, obdValues = Runs.obdValues)
+        Fact(split.label, "${SavedRun.seconds(timing.seconds)} s", range, jump == null && split == run.headline) { onPick(split) }
+    } + quarterFact(run.quarter()).map { it.with(act(QUARTER)) }
+    ValueCard(listOf(run), emptyList(), splits, times, R.string.times, R.string.ways, act = ::act, obdValues = Runs.obdValues)
 }
 
 @Composable

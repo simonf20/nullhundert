@@ -28,6 +28,7 @@ import { Welcome } from './willkommen';
 import { CodesTool, LevelTool, PowerTool, TOOLS } from './werkzeugseite';
 import { HIDDEN, SignalPicker, TilePicker, ValuePicker, isTile } from './konfiguration';
 import { roadOf } from './leistung';
+import { Trip } from './strecke';
 import { TrackMap } from './karte';
 import { LiveTracker } from './live';
 import { CURVE_STEP, DEFAULT_SPLITS, LAUNCH, Measurer, makeSplit, wholeSeconds } from './messung';
@@ -173,13 +174,16 @@ function Main() {
   const startedAt = useRef(0); // Beginn der Messung, für das letzte Ergebnis im Auto
   const course = useRef([]); // Tempo seit Beginn des Laufs, für die Kurve im Auto
   const tracker = useMemo(() => new LiveTracker(), []);
+  // Strecke und Höhenprofil seit dem Zurücksetzen. Die Demo hat eine eigene.
+  const trips = useMemo(() => ({ own: new Trip(), demo: new Trip() }), []);
+  const trip = () => (demo.current ? trips.demo : trips.own);
   const watch = useMemo(() => new Stopwatch(), []);
   const log = useMemo(() => new ObdLog(), []); // Fahrzeugdaten
   const box = useRef(new GearBox());
   const carSpeed = useRef(new CarSpeed());
   /** Alles, was die Seite „Messen“ laufend neu liest. */
   const live = useMemo(() => ({ current: () => ({
-    ...tracker.current(), seconds: watch.seconds, zone: watch.zone, obd: log.view(shownValues(now.current.settings, demo.current), tracker.last?.t ?? 0),
+    ...tracker.current(), trip: trip().view(), seconds: watch.seconds, zone: watch.zone, obd: log.view(shownValues(now.current.settings, demo.current), tracker.last?.t ?? 0),
   }) }), []);
 
   /** Ein neuer Lauf beginnt: altes Ergebnis weg, Spitzenwerte von vorn. */
@@ -272,6 +276,7 @@ function Main() {
     const info = recorder.current?.summary();
     savedDrive.current = Date.now();
     if (!info) return;
+    trips.own.save();
     recorder.current.save().catch((e) => console.warn('Fahrt nicht gespeichert', e));
     const { settings: cfg } = now.current;
     const drive = { ...info, demo: demo.current, car: stamp(activeCar(cfg)), guest: cfg.guest ?? undefined };
@@ -303,6 +308,7 @@ function Main() {
       },
       onAir(air) {
         measurer.onAir(air);
+        trip().onAir(air);
         recorder.current?.onAir(air);
       },
       onObd(t, values) {
@@ -315,6 +321,7 @@ function Main() {
         const fix = takeFix(raw);
         setSource(fix.source ?? null);
         tracker.onFix(fix);
+        trip().onFix(fix);
         watchMax(fix);
         recorder.current?.onFix(fix);
         if (Date.now() - savedDrive.current > SAVE_DRIVE) saveDrive();
@@ -343,6 +350,7 @@ function Main() {
   // Gespeicherte Daten laden und Änderungen sichern
   useEffect(() => {
     cleanUp();
+    trips.own.load();
     (async () => {
       try {
         const stored = await AsyncStorage.getItem('nullhundert');
@@ -596,6 +604,8 @@ function Main() {
     setDemoMax(NO_MAX);
     lastUse.current = Date.now();
     tracker.reset();
+    trips.demo.reset();
+    trips.own.begin();
     log.reset();
     watch.reset();
     setTiming(false);
@@ -636,6 +646,7 @@ function Main() {
     let closed = false;
     let end = null;
     tracker.reset();
+    trips.own.begin();
     log.reset();
     recall();
     mayLocate().then((ok) => {
@@ -644,8 +655,9 @@ function Main() {
         if (raw.between) return;
         const fix = takeFix(raw);
         tracker.onFix(fix);
+        trips.own.onFix(fix);
         watchMax(fix);
-      } };
+      }, onAir: (air) => trips.own.onAir(air) };
       end = startSensors(viewer, () =>
         Alert.alert(t('GPS nicht verfügbar'), t('Prüfe, ob die Ortungsdienste eingeschaltet sind, und starte neu.')), false);
       activateKeepAwakeAsync('tempo').catch(() => {});
@@ -653,6 +665,7 @@ function Main() {
     return () => {
       closed = true;
       end?.();
+      trips.own.save();
       remember();
       deactivateKeepAwake('tempo').catch(() => {});
     };
@@ -792,10 +805,12 @@ function Main() {
   const withoutGuests = (o) => Object.fromEntries(Object.entries(o).filter(([key]) => !key.startsWith('guest')));
   const newGuest = () => setSettings((s) => ({ ...s, car: null, guest: Date.now(), maxima: withoutGuests(s.maxima), learned: withoutGuests(s.learned) }));
 
-  const resetMax = () => Alert.alert(t('Höchstwerte zurücksetzen?'), t('Deine Fahrten bleiben erhalten.'), [
+  const resetMax = () => Alert.alert(t('Werte zurücksetzen?'), t('Höchstwerte und Strecke beginnen von vorn. Deine Fahrten bleiben erhalten.'), [
     { text: t('Abbrechen'), style: 'cancel' },
     { text: t('Zurücksetzen'), style: 'destructive', onPress() {
       log.resetPeaks();
+      trips.own.reset();
+      trips.own.save();
       saveMax(() => ({ ...NO_MAX }));
     } },
   ]);
@@ -864,7 +879,7 @@ function Main() {
       },
       content: (
         <MeasurePage
-          texts={texts} accuracy={accuracy} gps={source} off={off} running={running} live={live} finished={finished} runs={runs} drives={shownDrives} cfg={settings} onOpen={open}
+          texts={texts} accuracy={accuracy} gps={source} off={off} running={running} live={live} finished={finished} runs={runs} drives={shownDrives} cfg={settings} onOpen={open} onOpenDrive={(d) => setOpenedDrive(d.time)}
           onToggle={off ? start : stop} />
       ),
     },

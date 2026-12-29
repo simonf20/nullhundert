@@ -199,8 +199,8 @@
     <string name="photo_failed">Das Foto ließ sich nicht sichern.</string>
     <string name="color_name">Farbe %1$s</string>
     <string name="reset">Zurücksetzen</string>
-    <string name="reset_question">Höchstwerte zurücksetzen?</string>
-    <string name="reset_text">Deine Fahrten bleiben erhalten.</string>
+    <string name="reset_question">Werte zurücksetzen?</string>
+    <string name="reset_text">Höchstwerte und Strecke beginnen von vorn. Deine Fahrten bleiben erhalten.</string>
     <string name="demo">Demo</string>
     <string name="demo_play">Demo im Stand abspielen</string>
     <string name="demo_which">Welche Demo?</string>
@@ -262,7 +262,7 @@
     <string name="export_csv">CSV, auch zum Einlesen in Nullhundert</string>
     <string name="export_gpx">GPX für Karten-Apps</string>
     <string name="import_file">Datei einlesen</string>
-    <string name="import_hint">CSV aus Nullhundert, auch vom iPhone, oder GPX.</string>
+    <string name="import_hint">CSV aus App Export (Nullhundert)</string>
     <string name="import_failed">Datei nicht lesbar. Einlesen lassen sich CSV-Dateien aus Nullhundert und GPX-Dateien.</string>
     <string name="import_known">Diese Aufzeichnung ist schon in deiner Liste.</string>
     <string name="goal">Ziel beim Messen</string>
@@ -270,13 +270,17 @@
     <string name="min_max">Min–Max</string>
     <string name="change_range">Bereich %1$s, ändern</string>
     <string name="range_none">Keine Fahrt enthält %1$s %2$s.</string>
-    <string name="range_tap">Zeit oder Weg antippen zeigt nur diesen Abschnitt im Diagramm, nochmal antippen die ganze Fahrt.</string>
+    <string name="range_tap">Zeit oder Weg antippen zeigt nur diesen Abschnitt im Diagramm, ein Höchstwert springt an seine Stelle.</string>
     <string name="at_time">bei</string>
     <string name="signal_grow">Wachsender Rand</string>
     <string name="best_time">Bisherige Bestzeit</string>
     <string name="best_braking">Kürzester Bremsweg</string>
     <string name="max_value">max. %1$s</string>
-    <string name="reset_max">Maxima zurücksetzen</string>
+    <string name="height_unknown">Höhe noch unbekannt</string>
+    <string name="height_now">Höhe %1$s, ↑ %2$s, ↓ %3$s</string>
+    <string name="profile">Höhenprofil</string>
+    <string name="profile_empty">Beim Fahren entsteht hier das Höhenprofil.</string>
+    <string name="reset_max">Werte zurücksetzen</string>
     <string name="none">Keine</string>
     <string name="devices">Geräte</string>
     <string name="search_info_gps">Passende Geräte sind zum Beispiel dragy DRG70-C, dragy Pro und RaceBox Mini (S). Sie liefern die GPS-Daten mit bis zu 25 Hz. Die Beschleunigung misst weiterhin das Handy.</string>
@@ -573,6 +577,9 @@
     <string name="code_gearbox">Getriebesteuerung</string>
     <string name="code_lambda">Lambdasonde vor Kat</string>
     <string-array name="news_1_15">
+        <item>Bestwert zweimal antippen öffnet die Fahrt dazu, das erste Tippen zeigt ihr Datum</item>
+        <item>Live: dritte Seite mit zurückgelegter Strecke und Höhenprofil</item>
+        <item>Diagramme mit deutlich unterscheidbaren Farben</item>
         <item>Zeit oder Weg antippen zeigt nur diesen Abschnitt im Diagramm</item>
         <item>Hintergrundfarbe wählbar, unter „Design, Sprache und Einheit“</item>
         <item>⅛ und ¼ Meile stehen immer in der Tabelle in 10er-Schritten, dazu eine Demo „Viertelmeile“</item>

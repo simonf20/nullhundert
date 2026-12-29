@@ -157,9 +157,10 @@ class MainActivity : ComponentActivity() {
             if (!it.between) {
                 val fix = CarData.fix(it)
                 speed.onFix(fix)
+                Runs.trip.onFix(fix)
                 Runs.watchMaxima(fix)
             }
-        }, onObd = { t, values -> CarData.take(t, values) })
+        }, onAir = { Runs.trip.onAir(it) }, onObd = { t, values -> CarData.take(t, values) })
     }
     private val version by lazy { packageManager.getPackageInfo(packageName, 0).versionName.orEmpty() }
     private var showsSpeed = false
@@ -232,13 +233,17 @@ class MainActivity : ComponentActivity() {
         if (wanted == speedRuns) return
         if (wanted) {
             speed.reset()
+            Runs.beginTrip()
             Runs.log.reset()
             CarData.recall()
             speedRuns = speedSensors.start()
         }
         if (!wanted || !speedRuns) {
             speedSensors.stop()
-            if (speedRuns) CarData.remember()
+            if (speedRuns) {
+                CarData.remember()
+                Runs.saveTrip()
+            }
             speedRuns = false
         }
         Runs.viewer = if (speedRuns) speed else null
@@ -373,7 +378,7 @@ class MainActivity : ComponentActivity() {
         return out.toByteArray()
     }
 
-    private fun date(time: Long) = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, Language.locale).format(Date(time))
+    private fun date(time: Long) = shortMoment(time)
 
     // --- Garage ---
 
@@ -627,7 +632,7 @@ class MainActivity : ComponentActivity() {
                     Box(Modifier.fillMaxSize()) {
                         when (shown) {
                             "measure" -> {
-                                MeasurePage(state, padding) { openedTime = it.time }
+                                MeasurePage(state, padding, { openedDrive = it.time }) { openedTime = it.time }
                                 ToggleMeasuring(
                                     state.phase == Phase.OFF,
                                     Modifier.align(Alignment.BottomCenter).padding(bottom = padding.calculateBottomPadding())

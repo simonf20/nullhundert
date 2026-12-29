@@ -20,16 +20,20 @@ const LONG = 120; // s, ab hier stehen Minuten an der Achse
 
 const KINDS = {
   speed: { name: 'Geschwindigkeit', unit: () => unitName(), digits: 0, color: ['#0060DF', '#4C9BFF'], least: [0, 50] },
-  g: { name: 'g-Kraft', unit: () => 'g', digits: 2, color: ['#B35A00', '#FF9F0A'], least: [0, 0.5] },
-  height: { name: 'Höhe', unit: () => 'm', digits: 1, color: ['#1B7A35', '#32D76B'], least: [-2, 2] },
-  way: { name: 'Strecke', unit: () => 'm', digits: 0, color: ['#7A3FC2', '#B98CFF'], least: [0, 20] },
+  g: { name: 'g-Kraft', unit: () => 'g', digits: 2, color: ['#C86400', '#FF9F0A'], least: [0, 0.5] },
+  height: { name: 'Höhe', unit: () => 'm', digits: 1, color: ['#2E9E6B', '#3F9A70'], least: [-2, 2] },
+  way: { name: 'Strecke', unit: () => 'm', digits: 0, color: ['#A86FCB', '#C65BC4'], least: [0, 20] },
 };
 
-// Farben der Fahrzeugdaten, der Reihe nach
-const OBD_COLORS = [['#C4281C', '#FF7A70'], ['#00707A', '#4FD5E0'], ['#A3195B', '#FF7DB4'], ['#5B5F00', '#D3D84A'], ['#3D4F9E', '#A9B6FF'], ['#6B4A2B', '#D9AE84']];
-const kindFor = (key, keys) => KINDS[key] ?? {
-  ...VALUES[key], unit: () => unitText(VALUES[key].unit), color: OBD_COLORS[Math.max(0, keys.indexOf(key)) % OBD_COLORS.length],
-};
+// Fahrzeugdaten: Die wichtigsten haben feste Farben, die übrigen nehmen, was davon frei ist. Alle zusammen sind auch bei Rot-Grün-Schwäche zu unterscheiden.
+const OBD_COLORS = { rpm: ['#D3121F', '#FF3B3B'], torque: ['#1F7F86', '#4EEDFA'], power: ['#4A4600', '#ADF535'], boost: ['#76007E', '#E29AC3'] };
+const MORE_COLORS = [['#7A5230', '#FEE5B3'], ['#7C7C84', '#C9C9D0'], ['#2E9E6B', '#3F9A70'], ['#A86FCB', '#C65BC4']];
+function obdColor(key, keys) {
+  if (OBD_COLORS[key]) return OBD_COLORS[key];
+  const free = [...Object.keys(OBD_COLORS).filter((k) => !keys.includes(k)).map((k) => OBD_COLORS[k]), ...MORE_COLORS];
+  return free[Math.max(0, keys.filter((k) => !OBD_COLORS[k]).indexOf(key)) % free.length];
+}
+const kindFor = (key, keys) => KINDS[key] ?? { ...VALUES[key], unit: () => unitText(VALUES[key].unit), color: obdColor(key, keys) };
 
 /** Runde Teilung für eine Achse mit etwa vier Strichen. */
 export function scaleOf(values, [low, high]) {
@@ -117,8 +121,8 @@ function Plot({ series, width, zero, step, marker, mark, kind }) {
 }
 
 /** Diagramme zu einem Lauf, ab dem Beginn des Abschnitts gezählt, gestrichelt der bisher beste Lauf. Von den Fahrzeugdaten nur die ausgewählten. */
-/** Diagramm eines Laufs. Mit only zeigt es nur den Abschnitt, mit etwas Rand. */
-export function RunCharts({ run, runs, cfg, only: part }) {
+/** Diagramm eines Laufs. Mit only zeigt es nur den Abschnitt, mit etwas Rand. jump = { at, key } setzt den Griff an eine Stelle und zeigt diese Größe dazu. */
+export function RunCharts({ run, runs, cfg, only: part, jump }) {
   const [zero, finish] = headlineSpan(run, cfg);
   const data = useMemo(() => channels({ ...run, obd: only(run.obd, cfg.obdValues) }, zero), [run, zero, cfg.obdValues]);
   const { ghost, shift } = curveMarks(run, runs, cfg);
@@ -129,7 +133,7 @@ export function RunCharts({ run, runs, cfg, only: part }) {
     const cut = (list) => list && list.slice(from, to);
     return { speed: cut(data.speed), g: cut(data.g), way: cut(data.way), height: cut(data.height), obd: Object.fromEntries(Object.entries(data.obd).map(([key, list]) => [key, cut(list)])) };
   }, [data, from, to]);
-  return <Charts data={seen} step={CURVE_STEP} zero={zero - from} start={finish - from} ghost={ghost.map((v, i) => [i + shift - from, toUnit(v)])} />;
+  return <Charts data={seen} step={CURVE_STEP} zero={zero - from} start={(jump?.at ?? finish) - from} picked={[...new Set(['speed', jump?.key ?? 'speed'])]} ghost={ghost.map((v, i) => [i + shift - from, toUnit(v)])} />;
 }
 
 const only = (obd, keys) => obd && Object.fromEntries(Object.entries(obd).filter(([key]) => keys.includes(key)));
@@ -194,7 +198,10 @@ export function Charts({ data: raw, step, zero = 0, start = 0, ghost, picked = [
 
   const cell = (label, value, unit, color, difference) => (
     <View key={label} style={{ flex: 1 }}>
-      <Text numberOfLines={1} style={{ fontSize: 12, color: color ?? C.soft }}>{label}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+        {color && <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color }} />}
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ flex: 1, fontSize: 12, color: C.soft }}>{label}</Text>
+      </View>
       <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: C.ink, fontSize: 17, fontWeight: '600', ...tabular }}>
         {value}<Text style={{ fontSize: 12, fontWeight: '400', color: C.soft }}> {unit}</Text>
       </Text>

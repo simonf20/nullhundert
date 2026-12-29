@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   Animated, AppState, Appearance, Image, PanResponder, Pressable, ScrollView, StyleSheet, Switch, Text, View, useColorScheme, useWindowDimensions,
 } from 'react-native';
-import Svg, { Circle, Defs, Line, LinearGradient, Path, Polyline, Rect, Stop, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Polyline, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { photoUri } from './bilder';
 import { fromUnit, shown, toUnit, unitName } from './einheit';
 import { COLORS } from './garage';
@@ -12,6 +12,7 @@ import { NO_MAX } from './hoechstwerte';
 import { VALUES } from './obd';
 import { curveMarks, sec } from './laeufe';
 import { SystemIcon } from './symbol';
+import { distanceText } from './strecke';
 import { Switcher } from './umschalter';
 import { decimal, t, unitText } from './sprache';
 
@@ -168,8 +169,8 @@ export function Tiles({ items, columns = 2, ...rest }) {
   return (
     <View style={{ gap: 8 }}>
       {rows.map((row) => (
-        <View key={row[0].label} style={{ flexDirection: 'row', gap: 8 }}>
-          {row.map((item) => <Tile key={item.label} {...item} {...rest} />)}
+        <View key={row[0].id ?? row[0].label} style={{ flexDirection: 'row', gap: 8 }}>
+          {row.map(({ id, ...item }) => <Tile key={id ?? item.label} {...item} {...rest} />)}
           {Array.from({ length: columns - row.length }, (_, i) => <View key={i} style={styles.tile} />)}
         </View>
       ))}
@@ -205,7 +206,7 @@ export const obdTiles = ({ obd }, max = obd?.max ?? {}) => (obd?.keys ?? []).map
 
 /** Höchste Fahrzeugdaten eines Laufs oder einer Fahrt. */
 export const obdPeakTiles = (high) => Object.entries(high).map(([key, v]) => (
-  { label: t(VALUES[key].name), value: decimal(v, VALUES[key].digits).replace('-', '−'), unit: unitText(VALUES[key].unit) }
+  { id: key, label: t(VALUES[key].name), value: decimal(v, VALUES[key].digits).replace('-', '−'), unit: unitText(VALUES[key].unit) }
 ));
 
 /** Zwei oder vier Kacheln stehen zu zweit, eine allein, sonst zu dritt. */
@@ -654,7 +655,53 @@ function GDial({ live, max, width, height }) {
   );
 }
 
-/** Oberste Kachel der Seite „Live“: Tacho, nach dem Wischen der G-Kreis. Er nimmt den Platz, den die Messwerte darunter übrig lassen (small). */
+/** Zurückgelegte Strecke, darunter das Höhenprofil über der Strecke. */
+function TripView({ trip, width, height }) {
+  const { C, s } = useTheme();
+  const { points } = trip;
+  const [number, unit] = distanceText(trip.meters).split(' ');
+  const whole = (m) => `${m < -0.5 ? '−' : ''}${Math.abs(Math.round(m))} m`;
+  const left = 44;
+  const chart = Math.max(60, height - 92);
+  const bottom = chart - 20;
+  const all = trip.height === null || !points.length ? points : [...points, [trip.meters, trip.height]];
+  const heights = all.map((p) => p[1]);
+  const middle = (Math.max(...heights) + Math.min(...heights)) / 2;
+  const span = Math.max(20, (Math.max(...heights) - Math.min(...heights)) * 1.15); // flache Strecken bleiben flach
+  const start = all[0]?.[0] ?? 0;
+  const x = (m) => left + ((width - left - 6) * (m - start)) / Math.max(1, trip.meters - start);
+  const y = (h) => 8 + ((bottom - 8) * (middle + span / 2 - h)) / span;
+  const line = all.map(([m, h], i) => `${i ? 'L' : 'M'}${x(m).toFixed(1)} ${y(h).toFixed(1)}`).join('');
+  return (
+    <View style={{ width, height }}>
+      <View accessible style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: 6 }}>
+        <Text allowFontScaling={false} style={[tabular, { color: C.ink, fontSize: 40, fontWeight: '700', letterSpacing: -1 }]}>{number}</Text>
+        <Text allowFontScaling={false} style={{ color: C.soft, fontSize: 20, fontWeight: '600' }}>{unit}</Text>
+      </View>
+      <Text numberOfLines={1} style={[s.soft, tabular, { textAlign: 'center', marginBottom: 8 }]}>
+        {trip.height === null ? t('Höhe noch unbekannt') : t('Höhe {x}, ↑ {y}, ↓ {z}', { x: whole(trip.height), y: whole(trip.up), z: whole(trip.down) })}
+      </Text>
+      {all.length > 2 ? (
+        <Svg width={width} height={chart} accessible accessibilityLabel={t('Höhenprofil')}>
+          <Shade id="profil" color={C.blue} />
+          {[middle + span / 2, middle, middle - span / 2].map((h) => (
+            <G key={h}>
+              <Line x1={left} x2={width - 6} y1={y(h)} y2={y(h)} stroke={C.line} strokeWidth={1} />
+              <SvgText x={left - 8} y={y(h) + 4} fill={C.soft} fontSize={12} textAnchor="end">{Math.round(h)}</SvgText>
+            </G>
+          ))}
+          <Path d={`${line}L${x(trip.meters).toFixed(1)} ${bottom}L${left} ${bottom}Z`} fill="url(#profil)" />
+          <Path d={line} fill="none" stroke={C.blue} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+          <Circle cx={x(trip.meters)} cy={y(all[all.length - 1][1])} r={5} fill={AMBER} />
+          <SvgText x={left} y={chart - 3} fill={C.soft} fontSize={12}>{distanceText(start)}</SvgText>
+          <SvgText x={width - 6} y={chart - 3} fill={C.soft} fontSize={12} textAnchor="end">{distanceText(trip.meters)}</SvgText>
+        </Svg>
+      ) : <Text style={[s.soft, { textAlign: 'center', marginTop: 16 }]}>{t('Beim Fahren entsteht hier das Höhenprofil.')}</Text>}
+    </View>
+  );
+}
+
+/** Oberste Kachel der Seite „Live“: Tacho, nach dem Wischen der G-Kreis, dann Strecke mit Höhenprofil. Er nimmt den Platz, den die Messwerte darunter übrig lassen (small). */
 export function DialCard({ live, max = NO_MAX, small }) {
   const centered = (content) => ({ width, height }) => (
     <View style={{ height, alignItems: 'center', justifyContent: 'center' }}>{height > 0 && content(width, height)}</View>
@@ -667,6 +714,7 @@ export function DialCard({ live, max = NO_MAX, small }) {
         [t('Geschwindigkeit'), centered((width, height) => <Dial live={live} max={max.speed} size={Math.min(width, height, (width / 2 - 54) / 0.354 /* rechts bleibt Platz für das Maximum */, 380)} />)],
         [t('G-Kräfte'), centered((width, height) => (live.aligned ? <GDial live={live} max={max} width={width} height={height} />
           : <Text style={[s.soft, { textAlign: 'center' }]}>{t('Einmal geradeaus beschleunigen, dann erscheinen die G-Kräfte')}</Text>))],
+        ...(live.trip ? [[t('Strecke'), centered((width, height) => <TripView trip={live.trip} width={width} height={height} />)]] : []),
       ]} />
   );
 }

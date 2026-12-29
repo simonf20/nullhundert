@@ -82,19 +82,25 @@ private class Kind(
         const val G = "g"
         val BASIC = listOf(SPEED, G, "height", "way")
 
-        /** Farben der Fahrzeugdaten, der Reihe nach */
-        private val OBD = listOf(
-            0xFFC4281C to 0xFFFF9A91, 0xFF00707A to 0xFF4FD5E0, 0xFFA3195B to 0xFFFF7DB4, 0xFF5B5F00 to 0xFFD3D84A,
-            0xFF3D4F9E to 0xFFA9B6FF, 0xFF6B4A2B to 0xFFD9AE84
+        /** Die wichtigsten Fahrzeugdaten haben feste Farben, die übrigen nehmen, was davon frei ist. Alle zusammen sind auch bei Rot-Grün-Schwäche zu unterscheiden. */
+        private val OBD = mapOf(
+            ObdValue.RPM to (0xFFD3121F to 0xFFFF3B3B), ObdValue.TORQUE to (0xFF1F7F86 to 0xFF4EEDFA),
+            ObdValue.POWER to (0xFF4A4600 to 0xFFADF535), ObdValue.BOOST to (0xFF76007E to 0xFFE29AC3)
         )
+        private val MORE = listOf(0xFF7A5230 to 0xFFFEE5B3, 0xFF7C7C84 to 0xFFC9C9D0, 0xFF2E9E6B to 0xFF3F9A70, 0xFFA86FCB to 0xFFC65BC4)
+
+        private fun colorOf(key: ObdValue, keys: Set<ObdValue>): Pair<Long, Long> = OBD[key] ?: run {
+            val free = OBD.filterKeys { it !in keys }.values + MORE
+            free[keys.filter { it !in OBD }.indexOf(key).coerceAtLeast(0) % free.size]
+        }
 
         fun all(data: Channels): List<Kind> = listOfNotNull(
-            Kind(SPEED, R.string.speed, Units.name, 0, Color(0xFF0060DF), Color(0xFFAFC6FF), 0.0, 50.0, data.speed.map { Units.toUnit(it) }),
-            Kind(G, R.string.g_force, "g", 2, Color(0xFFB35A00), Color(0xFFFF9F0A), 0.0, 0.5, data.g),
-            data.height?.let { Kind("height", R.string.height, "m", 1, Color(0xFF1B7A35), Color(0xFF7BDB8E), -2.0, 2.0, it) },
-            Kind("way", R.string.way, "m", 0, Color(0xFF7A3FC2), Color(0xFFD3B4FF), 0.0, 20.0, data.way)
-        ) + data.obd.entries.mapIndexed { i, (key, values) ->
-            val (light, dark) = OBD[i % OBD.size]
+            Kind(SPEED, R.string.speed, Units.name, 0, Color(0xFF0060DF), Color(0xFF4C9BFF), 0.0, 50.0, data.speed.map { Units.toUnit(it) }),
+            Kind(G, R.string.g_force, "g", 2, Color(0xFFC86400), Color(0xFFFF9F0A), 0.0, 0.5, data.g),
+            data.height?.let { Kind("height", R.string.height, "m", 1, Color(0xFF2E9E6B), Color(0xFF3F9A70), -2.0, 2.0, it) },
+            Kind("way", R.string.way, "m", 0, Color(0xFFA86FCB), Color(0xFFC65BC4), 0.0, 20.0, data.way)
+        ) + data.obd.map { (key, values) ->
+            val (light, dark) = colorOf(key, data.obd.keys)
             Kind(key.key, key.title, key.unit, key.digits, Color(light), Color(dark), key.low, key.high, values)
         }
     }
@@ -141,7 +147,7 @@ private class Series(val values: List<Double>, val color: Color, kind: Kind, val
 
 /** Diagramm zu einem Lauf, ab dem Beginn des Abschnitts gezählt, gestrichelt der bisher beste Lauf. Von den Fahrzeugdaten nur die ausgewählten. */
 @Composable
-fun RunCharts(run: SavedRun, wanted: List<ObdValue>, part: Boolean) {
+fun RunCharts(run: SavedRun, wanted: List<ObdValue>, part: Boolean, jump: Jump?) {
     val (zero, finish) = run.span()
     val data = remember(run, zero, wanted) { Track.channels(run, zero).only { it in wanted } }
     val best = run.best()
@@ -152,7 +158,9 @@ fun RunCharts(run: SavedRun, wanted: List<ObdValue>, part: Boolean) {
     val from = if (part) max(0, zero.toInt() - pad) else 0
     val to = if (part) minOf(data.speed.size, finish.toInt() + pad + 2) else data.speed.size
     val seen = remember(data, from, to) { data.cut(from, to) }
-    key(from, to) { Charts(seen, zero - from, finish - from, ghost.map { Offset(it.x - from, it.y) }) }
+    key(from, to, jump?.id) {
+        Charts(seen, zero - from, (jump?.at ?: finish) - from, ghost.map { Offset(it.x - from, it.y) }, listOfNotNull("speed", jump?.key).distinct())
+    }
 }
 
 private fun Channels.cut(from: Int, to: Int) = Channels(
@@ -268,7 +276,10 @@ private fun RowScope.ValueCell(kind: Kind, one: Series, marker: Int, mark: Int?)
 
 @Composable
 private fun Cell(label: String, value: String, unit: String, color: Color, modifier: Modifier, difference: String?) = Column(modifier) {
-    Text(label, color = color, maxLines = 1, style = MaterialTheme.typography.labelMedium)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Box(Modifier.size(8.dp).background(color, CircleShape))
+        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium)
+    }
     Row {
         Text(
             value, Modifier.alignByBaseline(), maxLines = 1, softWrap = false, fontWeight = FontWeight.SemiBold,
