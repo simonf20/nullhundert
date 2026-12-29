@@ -29,6 +29,18 @@
     <string name="ranges">Ranges</string>
     <string name="ranges_hint">All ranges are always measured. The one you tap is shown large while measuring.</string>
     <string name="range_add">Add your own range</string>
+    <string name="say_way">%1$s in %2$s seconds at %3$s</string>
+    <string name="say_quarter">Quarter mile</string>
+    <string name="say_eighth">Eighth mile</string>
+    <string name="say_meter">meters</string>
+    <string name="speed_after">Speed after %1$s</string>
+    <string name="by_way">By distance</string>
+    <string name="way_from_stand">Distance from standstill (m)</string>
+    <string name="way_error">The distance must be between %1$d and %2$d m.</string>
+    <string name="way_hint">You get the time to that point and the speed reached there.</string>
+    <string name="time">Time</string>
+    <string name="axis">Axis</string>
+    <string name="range_none">No run includes %1$s.</string>
     <string name="range_title">Custom range</string>
     <string name="range_from">Start (%1$s)</string>
     <string name="range_to">Target (%1$s)</string>
@@ -247,7 +259,6 @@
     <string name="moment">Point in time</string>
     <string name="steps">Times in steps of 10</string>
     <string name="step_ways">Distances in steps of 10</string>
-    <string name="with_speed">at %1$s %2$s</string>
     <string name="slope">Slope</string>
     <string name="altitude">Altitude</string>
     <string name="drive_title">Drive</string>
@@ -271,7 +282,6 @@
     <string name="change_goal">Goal %1$s, change</string>
     <string name="min_max">Min–max</string>
     <string name="change_range">Range %1$s, change</string>
-    <string name="range_none">No run contains %1$s %2$s.</string>
     <string name="range_tap">Tap a time or distance to see only that range in the chart, tap a maximum to jump to it.</string>
     <string name="at_time">at</string>
     <string name="signal_grow">Growing edge</string>
@@ -463,7 +473,6 @@
     <string name="comparison_none">With a second run with OBD values, you see the difference here, such as before and after a modification.</string>
     <string name="change">Change</string>
     <string name="quarter">¼ mile</string>
-    <string name="eighth">⅛ mile</string>
     <string name="power_driven">Power from the drive</string>
     <string name="this_run">This</string>
     <string name="other_run">Other</string>
@@ -578,6 +587,12 @@
     <string name="code_volt">System voltage low</string>
     <string name="code_gearbox">Transmission control</string>
     <string name="code_lambda">Oxygen sensor before cat</string>
+    <string-array name="news_1_16">
+        <item>Distances as goals: ⅛ and ¼ mile are included, add your own under “Goal and ranges”</item>
+        <item>Both values while measuring: the distance next to a time, the time and speed reached next to a distance</item>
+        <item>Charts over time or distance</item>
+        <item>Run details: third table “By distance” with 60 ft, 330 ft, ⅛ mile, 1000 ft, ¼ mile and your own distances</item>
+    </string-array>
     <string-array name="news_1_15">
         <item>Tap a best value twice to open its run, the first tap shows its date</item>
         <item>Live: distance with elevation profile as a third page, more color for speedometer and g-circle</item>

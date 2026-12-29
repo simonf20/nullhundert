@@ -1,5 +1,23 @@
 # Änderungen
 
+## 1.16
+
+### Android 1.16.0
+
+- Strecken als Ziel: ⅛ und ¼ Meile sind voreingestellt, eigene von 20 bis 3000 m unter „Ziel und Abschnitte“
+- Messen: Zu einer Zeit steht auch die Strecke, zu einer Strecke auch die erreichte Geschwindigkeit, live und im Ergebnis. Bei einer Strecke als Ziel steht sie im Lauf groß da
+- Diagramm in den Fahrtdetails über Zeit oder Strecke, bei einer Strecke als Ziel zuerst über der Strecke
+- Fahrtdetails: dritte Tabelle „Nach Strecke“ mit Zeit und Geschwindigkeit bei 60 ft, 330 ft, ⅛ Meile, 1000 ft, ¼ Meile und eigenen Strecken
+- Android Auto und Wear OS: im Lauf Zeit und zweiter Wert
+
+### iPhone 1.16.0
+
+- Strecken als Ziel: ⅛ und ¼ Meile sind voreingestellt, eigene von 20 bis 3000 m unter „Ziel und Abschnitte“
+- Messen: Zu einer Zeit steht auch die Strecke, zu einer Strecke auch die erreichte Geschwindigkeit, live und im Ergebnis. Bei einer Strecke als Ziel steht sie im Lauf groß da
+- Diagramm in den Fahrtdetails über Zeit oder Strecke, bei einer Strecke als Ziel zuerst über der Strecke
+- Fahrtdetails: dritte Tabelle „Nach Strecke“ mit Zeit und Geschwindigkeit bei 60 ft, 330 ft, ⅛ Meile, 1000 ft, ¼ Meile und eigenen Strecken
+- CarPlay: im Lauf Zeit und zweiter Wert
+
 ## 1.15
 
 ### Android 1.15.0

@@ -142,6 +142,16 @@ class SavedRun(val time: Long, val result: RunResult, val info: RunInfo = RunInf
 
     val headlineUnit: String get() = if (headline.brakes) "m" else "s"
 
+    /** Der zweite wichtige Wert mit Einheit: der Weg zu einer Zeit, das erreichte Tempo zu einer Strecke, die Dauer zu einem Bremsweg. */
+    val headlineSide: Pair<String, String>?
+        get() {
+            val split = headline
+            val timing = timing(split) ?: return null
+            if (split.isWay) return "${Units.shown(timing.kmh)}" to Units.name
+            if (split.brakes) return seconds(timing.seconds) to "s"
+            return way(split)?.let { Garage.decimal(it, if (it < 100) 1 else 0) to "m" }
+        }
+
     val headlineText: String get() = "${headline.label} in $headlineValue $headlineUnit"
 
     val brakes get() = result.timings.keys.any { it.brakes }
@@ -195,11 +205,12 @@ class SavedRun(val time: Long, val result: RunResult, val info: RunInfo = RunInf
 
     /** Anfang und Ende dieses Abschnitts in der Kurve. Der Stillstand selbst bekommt keine Marke. */
     fun headlineMarks(): List<Float> =
-        listOf(headline.from, headline.to).filter { it > 0 }.mapNotNull { crossing(it) }
+        if (headline.isWay) listOf(span().second) else listOf(headline.from, headline.to).filter { it > 0 }.mapNotNull { crossing(it) }
 
     /** Strecke für einen Abschnitt in m, null, wenn der Lauf ihn nicht enthält. */
     fun way(split: Split): Double? {
         val timing = timing(split) ?: return null
+        if (split.isWay) return split.meters
         if (split.brakes) return timing.meters.takeIf { !it.isNaN() }
         val a = (if (split.from == 0.0) 0f else crossing(split.from) ?: return null).toDouble()
         val b = (crossing(split.to) ?: return null).toDouble()
@@ -218,6 +229,7 @@ class SavedRun(val time: Long, val result: RunResult, val info: RunInfo = RunInf
     /** Anfang und Ende dieses Abschnitts als Stellen in der Kurve. */
     fun span(): Pair<Float, Float> {
         val curve = result.curve
+        if (headline.isWay) return 0f to ((after(headline.meters)?.seconds ?: 0.0) / 0.1).toFloat()
         val stop = if (headline.brakes && headline.to == 0.0) curve.indexOfFirst { it < 1f }.takeIf { it >= 0 }?.toFloat() else crossing(headline.to)
         return startIndex() to (stop ?: (curve.size - 1f))
     }
@@ -232,7 +244,8 @@ class SavedRun(val time: Long, val result: RunResult, val info: RunInfo = RunInf
     /** 0–100 mit Rollout, wenn der Lauf es enthält. */
     fun withRollout(): Double? = if (brakes) null else plain(Split(0, 100))?.let { it.seconds - rollout }
 
-    private fun plain(split: Split) = result.timings[split] ?: fromCurve(split)
+    private fun plain(split: Split) =
+        if (split.isWay) after(split.meters)?.let { Timing(it.seconds, Double.NaN, split.meters, it.kmh) } else result.timings[split] ?: fromCurve(split)
 
     /** Zeiten aller aktuellen Abschnitte, die dieser Lauf enthält. */
     fun timings(): Map<Split, Timing> {
@@ -242,7 +255,7 @@ class SavedRun(val time: Long, val result: RunResult, val info: RunInfo = RunInf
 
     private fun timing(split: Split): Timing? {
         val timing = plain(split) ?: return null
-        return if (Runs.usesRollout(split)) Timing(timing.seconds - rollout, timing.sigma, timing.meters) else timing
+        return if (Runs.usesRollout(split)) Timing(timing.seconds - rollout, timing.sigma, timing.meters, timing.kmh) else timing
     }
 
     /** Sekunden für den ersten Fuß. Läufe vor Version 1.6 haben den Wert nicht, dort hilft die Kurve. */
@@ -289,6 +302,16 @@ class SavedRun(val time: Long, val result: RunResult, val info: RunInfo = RunInf
     /** Viertelmeile aus dem Stand, null, wenn der Lauf kürzer ist. */
     fun quarter(): DistanceTime? = after(Motor.QUARTER_MILE)
         ?.let { if (Runs.rollout) DistanceTime(it.seconds - rollout, it.kmh) else it }
+
+    /** Zeit und Tempo an den üblichen Marken eines Dragstrips und an eigenen Strecken. Nur, was der Lauf erreicht. Ohne 1-ft-Rollout. */
+    fun marks(): List<Pair<String, DistanceTime>> {
+        val own = Runs.splits.filter { it.isWay }.map { it to it.label }
+        val usual = listOf(60, 330, 660, 1000, 1320).map { feet -> Split.way(feet * RunAnalyzer.ONE_FOOT).let { it to if (feet == 660 || feet == 1320) it.label else "$feet ft" } }
+        val all = (own + usual).sortedBy { it.first.meters }
+        return all.filterIndexed { i, (it) -> i == 0 || it.meters - all[i - 1].first.meters > 0.5 }.mapNotNull { (split, name) ->
+            after(split.meters)?.let { (if (name.endsWith(" m")) name else "$name (${split.meters.roundToInt()} m)") to it }
+        }
+    }
 
     fun date(): String =
         DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, Language.locale).format(Date(time))
@@ -727,7 +750,7 @@ object Runs {
     }
 
     private fun saveSplits(list: List<Split>, newMain: Split) {
-        splits = list.distinct().sortedBy { (if (it.brakes) 1_000_000 else 0) + it.from * 1000 + it.to }
+        splits = list.distinct().sortedBy { (if (it.brakes) 2_000_000.0 else if (it.isWay) 1_000_000 + it.meters else 0.0) + it.from * 1000 + it.to }
         main = newMain
         prefs.edit().putString("splits", splits.joinToString(",") { it.key }).putString("main", main.key).apply()
         notifyListeners()
@@ -748,6 +771,12 @@ object Runs {
             // Einmalig beim Update auf 1.2 ergänzen
             splits = (splits + Split(100, 0)).distinct()
             prefs.edit().putBoolean("hasBraking", true).putString("splits", splits.joinToString(",") { it.key }).apply()
+        }
+        if (!prefs.getBoolean("hasWays", false)) {
+            // Seit 1.16 gibt es Strecken als Ziel. Wer vorher eigene Abschnitte hatte, bekommt sie einmal dazu.
+            val bends = splits.filter { it.brakes }
+            splits = (splits - bends.toSet() + Split.WAYS + bends).distinct()
+            prefs.edit().putBoolean("hasWays", true).putString("splits", splits.joinToString(",") { it.key }).apply()
         }
         prefs.getString("main", null)?.let { main = Split.parse(it) }
         range = prefs.getString("range", null)?.let { Split.parse(it) }

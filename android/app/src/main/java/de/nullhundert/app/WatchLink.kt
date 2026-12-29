@@ -11,6 +11,7 @@ import com.google.android.gms.wearable.Wearable
 import com.google.android.gms.wearable.WearableListenerService
 import kotlin.math.floor
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /** Hält die App auf der Uhr (Wear OS) auf dem Stand. Ohne Uhr oder Google-Play-Dienste passiert nichts. */
 object WatchLink {
@@ -53,11 +54,11 @@ object WatchLink {
             putString("title", card.title)
             putString("value", card.value)
             putString("unit", card.unit)
-            putString("label", card.label)
+            putString("label", listOfNotNull(card.label, card.side?.let { (value, unit) -> "$value $unit" }).joinToString())
             putString("detail", card.detail.orEmpty())
             putBoolean("on", on)
             putString("button", Language.wrap(app).getString(if (on) R.string.watch_stop else R.string.watch_start))
-            putStringArray("goals", Runs.splits.map { "${it.label} ${Units.name}" }.toTypedArray())
+            putStringArray("goals", Runs.splits.map { it.title }.toTypedArray())
             putInt("goal", Runs.splits.indexOf(Runs.main))
             putString("goalTitle", Language.wrap(app).getString(R.string.watch_goal))
             if (hint != null) putString("hint", hint)
@@ -85,12 +86,15 @@ object WatchLink {
         val kmh = live?.takeIf { it.gps }?.kmh
         val goal = Runs.main
         val data = DataMap().apply {
-            putString("speed", kmh?.let { "${Units.shown(it)}" } ?: "–")
-            putString("speedUnit", Units.name)
+            // Bei einer Strecke als Ziel zählt im Lauf zuerst der Weg
+            val way = Runs.watch.meters?.takeIf { goal.isWay && Runs.watch.active }
+            val pace = kmh?.let { "${Units.shown(it)}" } ?: "–"
+            putString("speed", way?.let { "${it.roundToInt()}" } ?: pace)
+            putString("speedUnit", if (way != null) "m" else Units.name)
             val forces = live?.takeIf { it.gps && it.aligned && it.kmh > 3 }
-            putString("forces", forces?.let { Language.wrap(app).getString(R.string.car_live_detail, LivePainter.g(it.forward), LivePainter.g(it.right)) }.orEmpty())
+            putString("forces", if (way != null) "$pace ${Units.name}" else forces?.let { Language.wrap(app).getString(R.string.car_live_detail, LivePainter.g(it.forward), LivePainter.g(it.right)) }.orEmpty())
             putString("seconds", Runs.watch.seconds?.let { "${Garage.decimal(floor(it * 10) / 10, 1)} s" }.orEmpty())
-            putFloat("share", min(1.0, (kmh ?: 0.0) / if (goal.brakes) goal.from else goal.to).toFloat())
+            putFloat("share", min(1.0, if (goal.isWay) (Runs.watch.meters ?: 0.0) / goal.meters else (kmh ?: 0.0) / if (goal.brakes) goal.from else goal.to).toFloat())
         }.toByteArray()
         for (node in nodes) Wearable.getMessageClient(app).sendMessage(node, LIVE, data)
     }

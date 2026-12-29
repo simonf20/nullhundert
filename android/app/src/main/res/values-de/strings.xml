@@ -27,6 +27,18 @@
     <string name="ranges">Abschnitte</string>
     <string name="ranges_hint">Alle Abschnitte werden immer gemessen. Der angetippte steht beim Messen groß da.</string>
     <string name="range_add">Eigenen Abschnitt anlegen</string>
+    <string name="say_way">%1$s in %2$s Sekunden mit %3$s</string>
+    <string name="say_quarter">Viertelmeile</string>
+    <string name="say_eighth">Achtelmeile</string>
+    <string name="say_meter">Meter</string>
+    <string name="speed_after">Geschwindigkeit nach %1$s</string>
+    <string name="by_way">Nach Strecke</string>
+    <string name="way_from_stand">Strecke ab dem Stand (m)</string>
+    <string name="way_error">Die Strecke muss zwischen %1$d und %2$d m liegen.</string>
+    <string name="way_hint">Gemessen werden die Zeit bis dorthin und die erreichte Geschwindigkeit.</string>
+    <string name="time">Zeit</string>
+    <string name="axis">Achse</string>
+    <string name="range_none">Keine Fahrt enthält %1$s.</string>
     <string name="range_title">Eigener Abschnitt</string>
     <string name="range_from">Start (%1$s)</string>
     <string name="range_to">Ziel (%1$s)</string>
@@ -245,7 +257,6 @@
     <string name="moment">Zeitpunkt</string>
     <string name="steps">Zeiten in 10er-Schritten</string>
     <string name="step_ways">Wege in 10er-Schritten</string>
-    <string name="with_speed">mit %1$s %2$s</string>
     <string name="slope">Steigung</string>
     <string name="altitude">Höhe über dem Meer</string>
     <string name="drive_title">Aufzeichnung</string>
@@ -269,7 +280,6 @@
     <string name="change_goal">Ziel %1$s, ändern</string>
     <string name="min_max">Min–Max</string>
     <string name="change_range">Bereich %1$s, ändern</string>
-    <string name="range_none">Keine Fahrt enthält %1$s %2$s.</string>
     <string name="range_tap">Zeit oder Weg antippen zeigt nur diesen Abschnitt im Diagramm, ein Höchstwert springt an seine Stelle.</string>
     <string name="at_time">bei</string>
     <string name="signal_grow">Wachsender Rand</string>
@@ -461,7 +471,6 @@
     <string name="comparison_none">Mit einer zweiten Fahrt mit OBD-Werten siehst du hier den Unterschied, etwa vor und nach einem Umbau.</string>
     <string name="change">Ändern</string>
     <string name="quarter">¼ Meile</string>
-    <string name="eighth">⅛ Meile</string>
     <string name="power_driven">Leistung aus der Fahrt</string>
     <string name="this_run">Dieser</string>
     <string name="other_run">Anderer</string>
@@ -576,6 +585,12 @@
     <string name="code_volt">Bordspannung zu niedrig</string>
     <string name="code_gearbox">Getriebesteuerung</string>
     <string name="code_lambda">Lambdasonde vor Kat</string>
+    <string-array name="news_1_16">
+        <item>Strecken als Ziel: ⅛ und ¼ Meile sind dabei, eigene legst du unter „Ziel und Abschnitte“ an</item>
+        <item>Beim Messen stehen immer beide Werte da: zur Zeit die Strecke, zur Strecke die Zeit und die erreichte Geschwindigkeit</item>
+        <item>Diagramme über Zeit oder Strecke</item>
+        <item>Fahrtdetails: dritte Tabelle „Nach Strecke“ mit 60 ft, 330 ft, ⅛ Meile, 1000 ft, ¼ Meile und eigenen Strecken</item>
+    </string-array>
     <string-array name="news_1_15">
         <item>Bestwert zweimal antippen öffnet die Fahrt dazu, das erste Tippen zeigt ihr Datum</item>
         <item>Live: Strecke mit Höhenprofil als dritte Seite, Tacho und G-Kreis mit mehr Farbe</item>

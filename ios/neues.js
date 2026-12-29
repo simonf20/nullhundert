@@ -7,6 +7,12 @@ import app from './app.json';
 export const VERSION = app.expo.version;
 
 const NEWS = [
+  ['1.16', [
+    'Strecken als Ziel: ⅛ und ¼ Meile sind dabei, eigene legst du unter „Ziel und Abschnitte“ an',
+    'Beim Messen stehen immer beide Werte da: zur Zeit die Strecke, zur Strecke die Zeit und die erreichte Geschwindigkeit',
+    'Diagramme über Zeit oder Strecke',
+    'Fahrtdetails: dritte Tabelle „Nach Strecke“ mit 60 ft, 330 ft, ⅛ Meile, 1000 ft, ¼ Meile und eigenen Strecken',
+  ]],
   ['1.15', [
     'Bestwert zweimal antippen öffnet die Fahrt dazu, das erste Tippen zeigt ihr Datum',
     'Live: Strecke mit Höhenprofil als dritte Seite, Tacho und G-Kreis mit mehr Farbe',

@@ -316,10 +316,11 @@ private fun Beside(value: String, unit: String, inline: Boolean = false) {
 
 /**
  * Zustand, große Zahl, was sie bedeutet, und ein Hinweis. Ohne Messung steht dahinter die Kurve aus dem Logo.
- * Während der Messung steht rechts das Tempo, im Lauf sind Tempo und Zeit vertauscht.
+ * Während der Messung steht rechts das Tempo. Im Lauf steht es groß da, rechts Zeit und Weg. Ist das Ziel eine Strecke, tauschen Weg und Tempo.
+ * side ist der zweite Wert eines fertigen Laufs.
  */
 @Composable
-private fun StateCard(card: CardState, state: UiState, title: String, value: String, unit: String, label: String, detail: String?) {
+private fun StateCard(card: CardState, state: UiState, title: String, value: String, unit: String, side: Pair<String, String>?, label: String, detail: String?) {
     val look = stateLook(card, state.wallpaper)
     val back by animateColorAsState(look.back, label = "Fläche")
     val ink by animateColorAsState(look.ink, label = "Schrift")
@@ -362,12 +363,17 @@ private fun StateCard(card: CardState, state: UiState, title: String, value: Str
                 if (card == CardState.RUNNING) {
                     // Zehntel reichen, die Hundertstel kommen mit dem Ergebnis
                     val time = rememberLive { Runs.watch.seconds?.let { Garage.decimal(floor(it * 10) / 10, 1) } } ?: "–"
-                    Hero(speed, Units.name) { Beside(time, "s", inline = true) }
+                    val way = rememberLive { Runs.watch.meters?.let { "${it.roundToInt()}" } } ?: "–"
+                    val byWay = state.main.isWay
+                    Hero(if (byWay) way else speed, if (byWay) "m" else Units.name) {
+                        Beside(time, "s", inline = true)
+                        Text(if (byWay) "$speed ${Units.name}" else "$way m", fontWeight = FontWeight.SemiBold, maxLines = 1, style = MaterialTheme.typography.titleLarge.digits())
+                    }
                 } else {
-                    Hero(value, unit) { Beside(speed, Units.name) }
+                    Hero(value, unit) { if (side != null) Beside(side.first, side.second) else Beside(speed, Units.name) }
                 }
             } else {
-                Hero(value, unit)
+                Hero(value, unit, side?.let { { Beside(it.first, it.second) } })
             }
             Text(label, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
             if (detail != null) {
@@ -380,7 +386,7 @@ private fun StateCard(card: CardState, state: UiState, title: String, value: Str
 @Composable
 private fun MainCard(state: UiState) {
     val card = MainCard.of(LocalContext.current)
-    StateCard(card.state, state, card.title, card.value, card.unit, card.label, card.detail)
+    StateCard(card.state, state, card.title, card.value, card.unit, card.side, card.label, card.detail)
 }
 
 @Composable
@@ -424,7 +430,7 @@ private fun ValueCard(
     act: (String) -> Choice? = { null }
 ) {
     val top = Maxima.of(runs, drives)
-    val ways = splits.mapNotNull { split -> runs.mapNotNull { it.way(split) }.minOrNull()?.let { way ->
+    val ways = splits.filter { !it.isWay }.mapNotNull { split -> runs.mapNotNull { it.way(split) }.minOrNull()?.let { way ->
             Fact(split.label, "${Garage.decimal(way, 1)} m").with(act("w${split.key}"))
         }
     }
@@ -445,11 +451,6 @@ private fun ValueCard(
     if (pages.isEmpty()) return
     SwipeCard(pages.map { (title, facts) -> stringResource(title) + mark to { Tiles(facts, columnsFor(facts.size)) } })
 }
-
-/** Viertelmeile mit dem Tempo am Ende. */
-@Composable
-private fun quarterFact(quarter: DistanceTime?) =
-    listOfNotNull(quarter?.let { Fact(stringResource(R.string.quarter), "${SavedRun.seconds(it.seconds)} s", "${Units.shown(it.kmh)} ${Units.name}") })
 
 /** Was beim Antippen einer Kachel passiert. label ersetzt ihre Beschriftung. */
 private class Choice(val picked: Boolean, val label: String? = null, val onPick: () -> Unit)
@@ -473,11 +474,9 @@ fun BestCard(allRuns: List<SavedRun>, allDrives: List<Drive>, state: UiState, on
     val demo = allRuns.all { it.info.demo } && allDrives.all { it.demo }
     val runs = allRuns.filter { it.info.demo == demo && it.valid }
     val drives = allDrives.filter { it.demo == demo }
-    val far = runs.filter { it.quarter() != null }.minByOrNull { it.quarter()?.seconds ?: 0.0 }
 
     /** Lauf oder Aufzeichnung, aus der ein Wert stammt */
     fun sourceOf(id: String): Any? {
-        if (id == QUARTER) return far
         state.splits.find { id == "t${it.key}" }?.let { return Runs.bestRun(it, runs) }
         state.splits.find { id == "w${it.key}" }?.let { split -> return runs.filter { it.way(split) != null }.minByOrNull { it.way(split) ?: 0.0 } }
         val all = runs.map { it to Maxima.of(listOf(it), emptyList()).of(id) } + drives.map { it to it.max.of(id) }
@@ -494,19 +493,18 @@ fun BestCard(allRuns: List<SavedRun>, allDrives: List<Drive>, state: UiState, on
         val time = (source as? SavedRun)?.time ?: (source as? Drive)?.time
         return Choice(chosen == id, time?.let { shortMoment(it) + if (open != null) " ›" else "" }) { if (open != null) open() else chosen = if (chosen == id) "" else id }
     }
-    val times = state.splits.filter { !it.brakes }.mapNotNull { split -> Runs.bestRun(split, runs)?.let { Fact(split.label, it.text(split)).with(act("t${split.key}")) } } +
-        quarterFact(far?.quarter()).map { it.with(act(QUARTER)) }.ifEmpty { listOf(Fact(stringResource(R.string.quarter), "–")) }
+    val times = state.splits.filter { !it.brakes }.mapNotNull { split -> Runs.bestRun(split, runs)?.let { Fact(split.label, it.text(split), it.about(split).endSpeed).with(act("t${split.key}")) } }
     val mark = if (demo) " (${stringResource(R.string.demo)})" else ""
     ValueCard(runs, drives, state.splits, times, R.string.best_times, R.string.shortest_ways, mark, state.forces, state.obdValues, ::act)
 }
 
-private const val QUARTER = "quarter"
+/** Tempo am Ende einer Strecke, für die Zeile unter der Zeit. */
+private val SavedRun.endSpeed get() = if (headline.isWay) headlineSide?.let { (value, unit) -> "$value $unit" } else null
 
 /** Stelle im Lauf, an der ein Höchstwert steht. at zählt auf dem Raster der Kurve, key ist die Größe im Diagramm. */
 class Jump(val id: String, val at: Float, val key: String)
 
 private fun placeOf(id: String, run: SavedRun): Jump? {
-    if (id == QUARTER) return run.after(Motor.QUARTER_MILE)?.let { Jump(id, (it.seconds / 0.1).toFloat(), "way") }
     val data = Track.channels(run, 0f)
     val (key, list) = when (id) {
         Force.SPEED.name -> "speed" to data.speed
@@ -527,9 +525,9 @@ fun RunValues(run: SavedRun, splits: List<Split>, jump: Jump?, onPick: (Split) -
     }
     val times = run.timings().map { (split, timing) ->
         // Zwei Standardabweichungen: Der wahre Wert liegt meist in diesem Bereich.
-        val range = if (timing.sigma.isNaN()) null else "±${SavedRun.seconds(timing.sigma * 2)} s"
+        val range = if (split.isWay) run.about(split).endSpeed else if (timing.sigma.isNaN()) null else "±${SavedRun.seconds(timing.sigma * 2)} s"
         Fact(split.label, "${SavedRun.seconds(timing.seconds)} s", range, jump == null && split == run.headline) { onPick(split) }
-    } + quarterFact(run.quarter()).map { it.with(act(QUARTER)) }
+    }
     ValueCard(listOf(run), emptyList(), splits, times, R.string.times, R.string.ways, act = ::act, obdValues = Runs.obdValues)
 }
 
