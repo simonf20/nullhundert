@@ -16,7 +16,7 @@ import { EngineView } from './motorseite';
 import { VERSION } from './neues';
 import { levelTime } from './werkzeuge';
 import { ToolList } from './werkzeugseite';
-import { Switcher } from './umschalter';
+import { SWITCHER, Switcher } from './umschalter';
 import { UNITS, fromUnit, shown, toUnit, unitName } from './einheit';
 import {
   bestRun, bestValues, byDay, clock, comparison, counted, date, gap, headline, headlineSpan, headlineUnit, headlineValue, inRuns, isBest, isBestAnywhere, miles, maximaOf, problem, quarterOf, reach, sec, steps, timingFor, timings, usesRollout, wayOf, withRollout,
@@ -31,6 +31,7 @@ import { choose } from './rahmen';
 import { LANGUAGES, decimal, t as text } from './sprache';
 import { placeAt } from './verlauf';
 
+const FIRST = BAND + 8; // Dort beginnt auf jedem Reiter das erste Element unter der Titelleiste
 const MIN_SPAN = 10; // in der gewählten Einheit
 const MAX_SPEED = 350; // km/h
 const IDLE_CHOICES = [2, 5, 10, 20, 30, 0]; // Minuten, 0 = nie
@@ -39,7 +40,7 @@ const IDLE_CHOICES = [2, 5, 10, 20, 30, 0]; // Minuten, 0 = nie
 export function Page({ children, bottom = 20, tab, extra = 0, ...rest }) {
   const [held, setHeld] = useState(false); // Ein Regler wird gerade gezogen
   return (
-    <ScrollView scrollEnabled={!held} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[styles.page, tab && { paddingTop: BAND + 8 + extra }, { paddingBottom: bottom }]} {...rest}>
+    <ScrollView scrollEnabled={!held} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[styles.page, tab && { paddingTop: FIRST + extra }, { paddingBottom: bottom }]} {...rest}>
       <LockProvider value={setHeld}>{children}</LockProvider>
     </ScrollView>
   );
@@ -283,7 +284,7 @@ export function SpeedPage({ live: source, max, demo, cfg, onReset }) {
     <SafeAreaProvider style={{ flex: 1 }}>
       {/* Rollt nur, wenn auf kleinen iPhones viele Fahrzeugdaten gewählt sind */}
       <ScrollView
-        contentContainerStyle={{ flexGrow: 1, paddingTop: BAND + 8, paddingHorizontal: 16, gap: 12 }} contentInsetAdjustmentBehavior="never"
+        contentContainerStyle={{ flexGrow: 1, paddingTop: FIRST, paddingHorizontal: 16, gap: 12 }} contentInsetAdjustmentBehavior="never"
         alwaysBounceVertical={false}>
         <DialCard live={live} max={max} small={values} />
         {values && <ValuesCard live={live} forces={forces} extra={extra} />}
@@ -297,20 +298,20 @@ export function SpeedPage({ live: source, max, demo, cfg, onReset }) {
   );
 }
 
-const SWITCHER = 68; // Höhe des Umschalters mit Abstand
+const BELOW = 16; // Abstand unter einem Umschalter, der die ganze Seite betrifft
 
 /** Umschalter fest unter der Titelleiste, der Inhalt rollt darunter durch. Der eigene Provider kennt die Höhe der Titelleiste. */
 function Fixed({ children }) {
   const { C } = useTheme();
   const { top } = useSafeAreaInsets();
-  return <View style={{ paddingTop: top + BAND + 6, height: top + BAND + SWITCHER, paddingHorizontal: 16, backgroundColor: GLASS ? 'transparent' : C.ground }}>{children}</View>;
+  return <View style={{ paddingTop: top + FIRST, height: top + FIRST + SWITCHER + BELOW / 2, paddingHorizontal: 16, backgroundColor: GLASS ? 'transparent' : C.ground }}>{children}</View>;
 }
 
 /** Analyse mit zwei Ansichten: ein Lauf mit Fahrzeugdaten oder die Werkzeuge. */
 export function EnginePage({ tools, onTools, onTool, ...props }) {
   return (
     <>
-      <Page key={`${tools}`} tab extra={SWITCHER}>
+      <Page key={`${tools}`} tab extra={SWITCHER + BELOW}>
         {tools ? <ToolList onOpen={onTool} /> : <EngineView {...props} />}
       </Page>
       <SafeAreaProvider style={styles.fixed} pointerEvents="box-none">
@@ -439,7 +440,9 @@ export function RunsPage({ runs: all, drives: allDrives, cfg: settings, onOpen, 
     .sort((a, b) => endOf(b) - endOf(a) || (a.drive ? 1 : 0) - (b.drive ? 1 : 0));
   return (
     <Page tab>
-      <Chips value={everything} onChange={setEverything} choices={[[false, text(activeCar(cfg) ? 'Dieses Auto' : 'Gast')], [true, text('Alle Fahrten')]]} />
+      <View style={{ marginBottom: BELOW - 12 }}>
+        <Chips value={everything} onChange={setEverything} choices={[[false, text(activeCar(cfg) ? 'Dieses Auto' : 'Gast')], [true, text('Alle Fahrten')]]} />
+      </View>
       <BestCard runs={mine} drives={everything ? allDrives : runsOf(allDrives, cfg)} cfg={cfg} />
       {!entries.length && (
         <View style={s.card}>
