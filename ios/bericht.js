@@ -7,7 +7,7 @@ import { driveChannels } from './fahrt';
 import { carName, carOf, current, specText } from './garage';
 import { GPS_KINDS } from './geraete';
 import {
-  date, headline, headlineSide, headlineSpan, headlineUnit, headlineValue, inRuns, marksOf, maximaOf, problem, rolloutOf, sec, steps, timings, usesRollout, wayOf,
+  FOOT, date, headline, headlineSide, headlineSpan, headlineUnit, headlineValue, inRuns, marksOf, maximaOf, problem, rolloutOf, sec, steps, timings, topStep, usesRollout, wayOf,
 } from './laeufe';
 import { VALUES } from './obd';
 import { decimal, t, unitText } from './sprache';
@@ -89,7 +89,11 @@ export function runReport(run, settings) {
   const { weather } = run;
   const all = timings(run, cfg);
   const ways = all.filter(([x]) => !x.meters && !x.brakes).map(([x]) => [x.label, wayOf(run, x, cfg)]).filter(([, m]) => m !== null);
-  const both = (seconds) => [`${sec(seconds)} s`, `${sec(seconds - rollout)} s`];
+  const marks = marksOf(run, cfg);
+  // Mit 1-ft-Rollout nur eine Zeile, für das Ende des gewählten Abschnitts
+  const [top, whole, way] = list.length ? topStep(run, cfg, list) : [];
+  const rolled = (label, ...values) => [t('{x} mit 1 ft', { x: label }), ...values];
+  const mark = marks.find((x) => cfg.main.meters && Math.abs(x.meters - cfg.main.meters) < 0.5) ?? marks.at(-1);
   return {
     ...frame(), title: headline(run, cfg).title, value: headlineValue(run, cfg), unit: headlineUnit(run, cfg), side: headlineSide(run, cfg)?.join(' ') ?? '', time: date(run), car: carText(run, cfg),
     note: [weather && `${decimal(weather.temperature, 0)} °C`, weather && weather.wind !== null && t('Wind {x} {u}', { x: shown(weather.wind) }), all.some(([x]) => usesRollout(x, cfg)) && t('Zeiten ab 0 mit 1-ft-Rollout')].filter(Boolean).join(', '),
@@ -100,8 +104,8 @@ export function runReport(run, settings) {
       ...peakCards(maximaOf([run], []), cfg),
     ].filter((c) => c.items.length),
     tables: [
-      { title: t('Zeiten und Wege in 10er-Schritten'), head: ['', t('Zeit'), t('Mit 1 ft'), t('Weg')], rows: list.length < 3 ? [] : list.map(([label, seconds, meters]) => [label, ...both(seconds), `${decimal(meters, 1)} m`]) },
-      { title: t('Nach Strecke'), head: ['', t('Zeit'), t('Mit 1 ft'), t('Geschw.')], rows: marksOf(run, cfg).map((x) => [x.name, ...both(x.seconds), `${shown(x.kmh)} ${unitName()}`]) },
+      { title: t('Zeiten und Wege in 10er-Schritten'), head: ['', t('Zeit'), t('Weg')], rows: list.length < 3 ? [] : [...list.map(([label, seconds, meters]) => [label, `${sec(seconds)} s`, `${decimal(meters, 1)} m`]), rolled(top, `${sec(whole - rollout)} s`, `${decimal(way - FOOT, 1)} m`)] },
+      { title: t('Nach Strecke'), head: ['', t('Zeit'), t('Geschw.')], rows: marks.length ? [...marks.map((x) => [x.name, `${sec(x.seconds)} s`, `${shown(x.kmh)} ${unitName()}`]), rolled(mark.name, `${sec(mark.seconds - rollout)} s`, `${shown(mark.kmh)} ${unitName()}`)] : [] },
       { title: t('Einzelheiten'), rows: qualityRows(run, cfg).map(([label, value]) => [label, value]) },
     ].filter((x) => x.rows.length),
     step: data.step, zero: Math.round(finer(run, zero)), marker: Math.round(finer(run, headlineSpan(run, cfg)[1])), way: data.way.map((m) => +m.toFixed(1)), series: seriesOf(data, cfg),

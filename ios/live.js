@@ -22,10 +22,17 @@ export class LiveTracker {
     this.sum = ZERO;
     this.count = 0;
     this.boxed = false; // Die RaceBox misst die Beschleunigung
-    this.latest = null;
-    this.gap = null; // mittlerer Abstand der GPS-Werte in s
+    this.seen = 0; // Uhrzeit des letzten GPS-Werts
     this.forget();
     this.resetPeaks();
+  }
+
+  /** Von vorn, etwa beim Start der Messung. War gerade noch GPS da, liegt das Handy noch gleich und die gelernte Fahrtrichtung gilt weiter. */
+  restart() {
+    const { w, wa, waa, wm, wam, axes, boxed } = this;
+    const same = Date.now() - this.seen < 60000;
+    this.reset();
+    if (same) Object.assign(this, { w, wa, waa, wm, wam, axes, boxed });
   }
 
   resetPeaks() {
@@ -89,19 +96,10 @@ export class LiveTracker {
     }
   }
 
-  /** Abstand der GPS-Werte, mit den Zwischenwerten externer Geräte */
-  pace(fix) {
-    const { latest } = this;
-    this.latest = fix;
-    if (latest?.source !== fix.source) this.gap = null;
-    const apart = latest && latest.source === fix.source ? fix.t - latest.t : 0;
-    if (apart > 0 && apart < 3) this.gap = this.gap === null ? apart : this.gap + (apart - this.gap) * 0.1;
-  }
-
   /** Zwischenwert eines externen GPS: Das Tempo ist damit immer frisch, gelernt wird weiter nur einmal pro Sekunde. */
   quick(fix) {
     if (fix.source === 'obd') return;
-    this.pace(fix);
+    this.seen = Date.now();
     this.speed = fix.speed < 0.4 ? 0 : fix.speed;
     this.peakSpeed = Math.max(this.peakSpeed, this.speed * 3.6);
   }
@@ -109,7 +107,7 @@ export class LiveTracker {
   onFix(fix) {
     const before = this.lastFix;
     this.lastFix = fix;
-    this.pace(fix);
+    this.seen = Date.now();
     if (fix.speed < 0.4) this.speed = 0;
     else if (!this.axes) this.speed = fix.speed;
     else this.speed += (fix.speed - this.speed) * 0.5;
@@ -153,7 +151,7 @@ export class LiveTracker {
   current() {
     // Ohne frisches GPS, etwa im Tunnel, ist das Tempo nicht verlässlich
     const gps = !!this.lastFix && (this.last?.t ?? this.lastFix.t) - this.lastFix.t < 4;
-    const base = { source: this.lastFix?.source ?? null, accuracy: this.lastFix?.accuracy, rate: this.gap && 1 / this.gap, boxed: this.boxed, kmh: this.speed * 3.6, gps, aligned: !!this.axes, forward: 0, right: 0 };
+    const base = { source: this.lastFix?.source ?? null, accuracy: this.lastFix?.accuracy, boxed: this.boxed, kmh: this.speed * 3.6, gps, aligned: !!this.axes, forward: 0, right: 0 };
     if (this.axes) {
       const d = sub(this.smooth, this.axes.rest);
       base.forward = dot(d, this.axes.ahead) / G;
