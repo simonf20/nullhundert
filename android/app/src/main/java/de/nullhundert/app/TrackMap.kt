@@ -138,6 +138,7 @@ fun TrackMap(track: List<TrackPoint>, modifier: Modifier, large: Boolean, car: (
             map.addOnCameraMoveListener(::follow)
             map.addOnCameraIdleListener(::follow)
             view.addOnDidFinishLoadingMapListener(::follow)
+            view.addOnDidFinishRenderingFrameListener { _, _, _ -> follow() } // auch wenn die Karte höher oder niedriger wird
             launch { snapshotFlow(car).collect { follow() } }
         }
     }
