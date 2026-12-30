@@ -22,6 +22,7 @@ export class LiveTracker {
     this.sum = ZERO;
     this.count = 0;
     this.boxed = false; // Die RaceBox misst die Beschleunigung
+    this.gap = null; // mittlerer Abstand der GPS-Werte in s
     this.forget();
     this.resetPeaks();
   }
@@ -90,6 +91,9 @@ export class LiveTracker {
   onFix(fix) {
     const before = this.lastFix;
     this.lastFix = fix;
+    const apart = before && before.source === fix.source ? fix.t - before.t : 0;
+    if (before?.source !== fix.source) this.gap = null;
+    if (apart > 0 && apart < 3) this.gap = this.gap === null ? apart : this.gap + (apart - this.gap) * 0.1;
     if (fix.speed < 0.4) this.speed = 0;
     else if (!this.axes) this.speed = fix.speed;
     else this.speed += (fix.speed - this.speed) * 0.5;
@@ -133,7 +137,7 @@ export class LiveTracker {
   current() {
     // Ohne frisches GPS, etwa im Tunnel, ist das Tempo nicht verlässlich
     const gps = !!this.lastFix && (this.last?.t ?? this.lastFix.t) - this.lastFix.t < 4;
-    const base = { source: this.lastFix?.source ?? null, accuracy: this.lastFix?.accuracy, boxed: this.boxed, kmh: this.speed * 3.6, gps, aligned: !!this.axes, forward: 0, right: 0 };
+    const base = { source: this.lastFix?.source ?? null, accuracy: this.lastFix?.accuracy, rate: this.gap && 1 / this.gap, boxed: this.boxed, kmh: this.speed * 3.6, gps, aligned: !!this.axes, forward: 0, right: 0 };
     if (this.axes) {
       const d = sub(this.smooth, this.axes.rest);
       base.forward = dot(d, this.axes.ahead) / G;

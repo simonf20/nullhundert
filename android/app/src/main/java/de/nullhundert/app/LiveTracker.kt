@@ -22,6 +22,8 @@ class Live(
     val source: GpsKind? = null,
     /** Genauigkeit des Orts in Metern */
     val accuracy: Double? = null,
+    /** Gemessene GPS-Werte pro Sekunde */
+    val rate: Double? = null,
     /** Die RaceBox misst die Beschleunigung */
     val boxed: Boolean = false,
 )
@@ -41,6 +43,7 @@ class LiveTracker {
     private var speed = 0.0
     private var offSince = Double.NaN
     private var boxed = false
+    private var gap: Double? = null // mittlerer Abstand der GPS-Werte in s
 
     // Mittel des Sensors seit dem letzten GPS-Wert
     private var sum = Vec(0.0, 0.0, 0.0)
@@ -69,6 +72,7 @@ class LiveTracker {
         sum = Vec(0.0, 0.0, 0.0)
         count = 0
         boxed = false
+        gap = null
         forget()
         resetPeaks()
     }
@@ -143,6 +147,9 @@ class LiveTracker {
     fun onFix(fix: Fix) {
         val before = lastFix
         lastFix = fix
+        val apart = if (before != null && before.source == fix.source) fix.t - before.t else 0.0
+        if (before?.source != fix.source) gap = null
+        if (apart > 0 && apart < 3) gap = gap?.let { it + (apart - it) * 0.1 } ?: apart
         speed = when {
             fix.speed < 0.4 -> 0.0
             forward == null -> fix.speed
@@ -195,11 +202,11 @@ class LiveTracker {
         val ahead = forward
         val side = right
         if (base == null || ahead == null || side == null) {
-            return Live(speed * 3.6, false, 0.0, 0.0, 0.0, 0.0, 0.0, gps, peakSpeed, fix?.source, fix?.accuracy, boxed)
+            return Live(speed * 3.6, false, 0.0, 0.0, 0.0, 0.0, 0.0, gps, peakSpeed, fix?.source, fix?.accuracy, gap?.let { 1 / it }, boxed)
         }
         val d = smooth - base
         return Live(
-            speed * 3.6, true, (d dot ahead) / G, (d dot side) / G, peakForward, peakBrake, peakSide, gps, peakSpeed, fix?.source, fix?.accuracy, boxed
+            speed * 3.6, true, (d dot ahead) / G, (d dot side) / G, peakForward, peakBrake, peakSide, gps, peakSpeed, fix?.source, fix?.accuracy, gap?.let { 1 / it }, boxed
         )
     }
 

@@ -307,13 +307,25 @@ export function MeasurePage({ texts, accuracy, gps, off, running, live, finished
   );
 }
 
-/** Woher Tempo und Beschleunigung gerade kommen. */
+/** Woher Tempo und Beschleunigung gerade kommen, das GPS mit der gemessenen Rate. */
 function Sources({ live }) {
-  const { s } = useTheme();
-  const { gps, source, accuracy, boxed } = live;
-  const exact = accuracy === undefined ? '' : ` ±${source ? decimal(accuracy, 1) : Math.max(1, Math.round(accuracy))} m`;
-  const parts = [`GPS: ${gps ? `${GPS_KINDS[source]?.label ?? 'iPhone'}${exact}` : text('kein Signal')}`, `${text('Beschleunigung')}: ${boxed ? 'RaceBox' : 'iPhone'}`];
-  return <Text numberOfLines={1} adjustsFontSizeToFit style={[s.soft, tabular, { fontSize: 13, textAlign: 'center' }]}>{parts.join('  ·  ')}</Text>;
+  const { C, s } = useTheme();
+  const { gps, source, accuracy, rate, boxed } = live;
+  const from = (device, hertz) => {
+    const more = [device, hertz].filter(Boolean).join(', ');
+    return `${text(device ? 'Extern' : 'Handy')}${more ? ` (${more})` : ''}`;
+  };
+  const exact = gps && accuracy !== undefined ? ` ±${source ? decimal(accuracy, 1) : Math.max(1, Math.round(accuracy))} m` : '';
+  return (
+    <View style={{ flexDirection: 'row', gap: 12, paddingHorizontal: 20 }}>
+      {[[`GPS${exact}`, gps ? from(GPS_KINDS[source]?.label, rate && `${Math.max(1, Math.round(rate))} Hz`) : text('kein Signal')], [text('Beschleunigung'), from(boxed ? 'RaceBox' : null)]].map(([name, value]) => (
+        <View key={name.slice(0, 3)} accessible style={{ flex: 1 }}>
+          <Text numberOfLines={1} style={[s.soft, tabular, { fontSize: 12 }]}>{name}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[tabular, { color: C.ink, fontSize: 14, fontWeight: '600' }]}>{value}</Text>
+        </View>
+      ))}
+    </View>
+  );
 }
 
 /** Oben Tacho oder G-Kreis, darunter eine Kachel mit den ausgewählten Messwerten und dem Maximum des Profils. */
