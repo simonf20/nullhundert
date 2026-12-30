@@ -344,7 +344,7 @@
     <string name="search_all">Alle Geräte in der Nähe. Tippe deinen OBD-Adapter an.</string>
     <string name="search_missing">Mein OBD-Adapter fehlt</string>
     <string name="obd_data">Fahrzeugdaten</string>
-    <string name="obd_most">Bis zu %1$d Werte. Je weniger, desto schneller kommen sie.</string>
+    <string name="obd_most">Du kannst beliebig viele wählen. %1$s fragt die App so oft wie möglich ab, die übrigen in den Lücken dazwischen.</string>
     <string name="obd_offers">Hier stehen nur Werte, die dein Auto liefert.</string>
     <string name="obd_unknown">Nicht jedes Auto liefert alles. Nach dem ersten Verbinden stehen hier nur noch die Werte deines Autos.</string>
     <string name="obd_rpm">Drehzahl</string>
@@ -454,7 +454,7 @@
     <string name="power_curve">Leistungskurve</string>
     <string name="power_missing">Dafür fehlen Werte bei Vollgas. Ohne Drehmoment vom Auto braucht die App das Gewicht in der Garage.</string>
     <string name="at_rpm">bei %1$s %2$s</string>
-    <string name="power_reported">So meldet es das Steuergerät.</string>
+    <string name="power_reported">So meldet es das Steuergerät, samt der Reibung im Motor. Darum wirkt es oft zu hoch.</string>
     <string name="power_from_weight">Geschätzt aus Beschleunigung und Gewicht.</string>
     <string name="power_dashed">Gestrichelt die Vergleichsfahrt.</string>
     <string name="power_heat">Je 10 °C wärmerer Ansaugluft fehlen etwa %1$s PS (aus %2$d Fahrten).</string>
@@ -608,6 +608,53 @@
     <string name="code_volt">Bordspannung zu niedrig</string>
     <string name="code_gearbox">Getriebesteuerung</string>
     <string name="code_lambda">Lambdasonde vor Kat</string>
+    <string name="obd_torque_goal">Drehmoment (Soll)</string>
+    <string name="obd_boost_goal">Ladedruck (Soll)</string>
+    <string name="obd_fill">Füllung</string>
+    <string name="obd_exhaust">Abgastemperatur</string>
+    <string name="obd_tank">Tankfüllung</string>
+    <string name="obd_ethanol">Ethanolanteil</string>
+    <string name="obd_battery">Akkustand</string>
+    <string name="check_trim_full">Gemischkorrektur bei Vollgas</string>
+    <string name="check_boost_goal">Ladedruck gegen Vorgabe</string>
+    <string name="check_torque_goal">Drehmoment gegen Vorgabe</string>
+    <string name="check_exhaust">Abgas</string>
+    <string name="check_trend">Leistung gegenüber früher</string>
+    <string name="retard_often">%1$d-mal zurückgenommen, bis %2$s° bei %3$s %4$s. Das kann Klopfen sein</string>
+    <string name="trim_lean">%1$s %%, der Motor braucht mehr Kraftstoff als berechnet</string>
+    <string name="trim_rich">%1$s %%, der Motor braucht weniger Kraftstoff als berechnet</string>
+    <string name="boost_goal_good">Ist %1$s bar, Soll %2$s bar</string>
+    <string name="boost_goal_low">Ist %1$s bar, Soll %2$s bar. Undichte Schläuche oder die Regelung können der Grund sein</string>
+    <string name="throttle_good">Bleibt bei Vollgas offen</string>
+    <string name="throttle_closes">Schließt bei Vollgas von %1$s auf %2$s %%, das Steuergerät begrenzt die Leistung</string>
+    <string name="torque_goal_good">Ist %1$s Nm, Soll %2$s Nm</string>
+    <string name="torque_goal_low">Ist %1$s Nm, Soll %2$s Nm. Das Steuergerät gibt nicht alles frei</string>
+    <string name="trend_good">%1$s %% zum Mittel aus %2$d Fahrten</string>
+    <string name="trend_low">%1$s %% zum Mittel aus %2$d Fahrten. Warme Ansaugluft kann der Grund sein</string>
+    <string name="power_net">So meldet es das Steuergerät, die Reibung des Motors ist schon abgezogen.</string>
+    <string name="power_less_friction">Vom Steuergerät, abzüglich der geschätzten Reibung im Motor.</string>
+    <string name="friction_needs_ccm">Mit dem Hubraum in der Garage kann die App sie abziehen.</string>
+    <string name="friction_switch">Reibung abziehen</string>
+    <string name="shift_advice">Schaltempfehlung beim Fahren</string>
+    <string name="shift_take">Schaltpunkte dieser Fahrt übernehmen</string>
+    <string name="shift_advice_on">Blau auf „Messen“ und „Live“, sobald der nächste Gang mehr Zug bringt. Braucht den OBD-Adapter und die gelernten Gänge. Antippen zeigt eine Probe.</string>
+    <string name="shift_advice_off">Zeigt auf „Messen“ und „Live“, wann der nächste Gang mehr Zug bringt, berechnet aus dieser Fahrt.</string>
+    <string name="shift_arrow">Pfeil</string>
+    <string name="shift_bar">Balken</string>
+    <string name="shift_edge">Rand</string>
+    <string name="shift_into">In den %1$d. Gang schalten</string>
+    <string name="replay_play">Fahrt abspielen</string>
+    <string name="replay_pause">Anhalten</string>
+    <string name="replay_speed">Tempo beim Abspielen: %1$s-fach</string>
+    <string name="motor_no_rpm">Dein Auto meldet keine Drehzahl, das ist bei Elektroautos üblich. Dafür kann die App keine Leistungskurve zeichnen. „Leistung aus der Fahrt“ in den Fahrtdetails geht trotzdem.</string>
+    <string-array name="news_1_17">
+        <item>Fahrten abspielen: Ein Auto fährt auf der Karte, Diagramm und Messwerte laufen mit</item>
+        <item>Schaltempfehlung beim Fahren, einzuschalten in der Analyse unter „Schaltpunkte“</item>
+        <item>Leistungskurve mit Griff: Drehmoment und Leistung an jeder Drehzahl ablesen, auch im Vergleich</item>
+        <item>Analyse: Zustand prüft jetzt auch Ladedruck und Drehmoment gegen die Vorgabe, Drosselklappe, Gemisch bei Vollgas und die Leistung gegenüber früheren Fahrten</item>
+        <item>Beliebig viele Messwerte und neue wie Füllung, Abgastemperatur oder Akkustand. Für Elektroautos blendet die App Motorwerte aus</item>
+        <item>Leistung vom Auto auf Wunsch ohne die Reibung im Motor, der Schalter steht unter der Leistungskurve</item>
+    </string-array>
     <string-array name="news_1_16">
         <item>RaceBox misst jetzt auch die Beschleunigung. Dann muss sie fest liegen, das Handy nicht mehr</item>
         <item>Eigene Strecken auch in Meilen oder Fuß</item>

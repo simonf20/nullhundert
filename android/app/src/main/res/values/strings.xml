@@ -346,7 +346,7 @@
     <string name="search_all">All nearby devices. Tap your OBD adapter.</string>
     <string name="search_missing">My OBD adapter is missing</string>
     <string name="obd_data">Vehicle data</string>
-    <string name="obd_most">Up to %1$d values. The fewer, the faster they arrive.</string>
+    <string name="obd_most">Choose as many as you like. The app reads %1$s as often as possible and the others in the gaps between.</string>
     <string name="obd_offers">Only values your car provides are listed.</string>
     <string name="obd_unknown">Not every car provides everything. After the first connection, only the values of your car are listed.</string>
     <string name="obd_rpm">Engine speed</string>
@@ -456,7 +456,7 @@
     <string name="power_curve">Power curve</string>
     <string name="power_missing">There are no full-throttle values for this. If the car reports no torque, the app needs its weight in the garage.</string>
     <string name="at_rpm">at %1$s %2$s</string>
-    <string name="power_reported">As reported by the engine control unit.</string>
+    <string name="power_reported">As reported by the engine computer, including engine friction, so it often looks too high.</string>
     <string name="power_from_weight">Estimated from acceleration and weight.</string>
     <string name="power_dashed">Dashed: the run to compare with.</string>
     <string name="power_heat">Per 10 °C of warmer intake air, about %1$s hp are missing (from %2$d runs).</string>
@@ -610,6 +610,53 @@
     <string name="code_volt">System voltage low</string>
     <string name="code_gearbox">Transmission control</string>
     <string name="code_lambda">Oxygen sensor before cat</string>
+    <string name="obd_torque_goal">Torque (target)</string>
+    <string name="obd_boost_goal">Boost (target)</string>
+    <string name="obd_fill">Cylinder charge</string>
+    <string name="obd_exhaust">Exhaust temperature</string>
+    <string name="obd_tank">Fuel level</string>
+    <string name="obd_ethanol">Ethanol content</string>
+    <string name="obd_battery">Battery level</string>
+    <string name="check_trim_full">Fuel trim at full throttle</string>
+    <string name="check_boost_goal">Boost against target</string>
+    <string name="check_torque_goal">Torque against target</string>
+    <string name="check_exhaust">Exhaust gas</string>
+    <string name="check_trend">Power compared to earlier</string>
+    <string name="retard_often">Pulled %1$d times, up to %2$s° at %3$s %4$s. This can be knock</string>
+    <string name="trim_lean">%1$s %%, the engine needs more fuel than calculated</string>
+    <string name="trim_rich">%1$s %%, the engine needs less fuel than calculated</string>
+    <string name="boost_goal_good">Actual %1$s bar, target %2$s bar</string>
+    <string name="boost_goal_low">Actual %1$s bar, target %2$s bar. Leaking hoses or the boost control may be the cause</string>
+    <string name="throttle_good">Stays open at full throttle</string>
+    <string name="throttle_closes">Closes from %1$s to %2$s %% at full throttle, the engine computer limits power</string>
+    <string name="torque_goal_good">Actual %1$s Nm, target %2$s Nm</string>
+    <string name="torque_goal_low">Actual %1$s Nm, target %2$s Nm. The engine computer holds some back</string>
+    <string name="trend_good">%1$s %% against the average of %2$d runs</string>
+    <string name="trend_low">%1$s %% against the average of %2$d runs. Warm intake air may be the cause</string>
+    <string name="power_net">As reported by the engine computer, with engine friction already subtracted.</string>
+    <string name="power_less_friction">From the engine computer, minus estimated engine friction.</string>
+    <string name="friction_needs_ccm">With the engine size in your garage the app can subtract it.</string>
+    <string name="friction_switch">Subtract friction</string>
+    <string name="shift_advice">Shift advice while driving</string>
+    <string name="shift_take">Use shift points from this run</string>
+    <string name="shift_advice_on">Blue on “Measure” and “Live” as soon as the next gear pulls harder. Needs the OBD adapter and the learned gears. Tap to see a preview.</string>
+    <string name="shift_advice_off">Shows on “Measure” and “Live” when the next gear pulls harder, calculated from this run.</string>
+    <string name="shift_arrow">Arrow</string>
+    <string name="shift_bar">Bar</string>
+    <string name="shift_edge">Edge</string>
+    <string name="shift_into">Shift into gear %1$d</string>
+    <string name="replay_play">Play run</string>
+    <string name="replay_pause">Pause</string>
+    <string name="replay_speed">Playback speed: %1$s times</string>
+    <string name="motor_no_rpm">Your car does not report rpm, which is common for electric cars. The app cannot draw a power curve without it. “Power from the run” in the run details still works.</string>
+    <string-array name="news_1_17">
+        <item>Play runs: a car drives on the map while chart and values follow</item>
+        <item>Shift advice while driving, switch it on in the analysis below “Shift points”</item>
+        <item>Power curve with a handle: read torque and power at any rpm, also against another run</item>
+        <item>Analysis: health now also checks boost and torque against their targets, the throttle plate, fuel trim at full throttle and power compared to earlier runs</item>
+        <item>Any number of values, with new ones such as cylinder charge, exhaust temperature or battery level. For electric cars the app hides engine values</item>
+        <item>Power from the car without engine friction if you like, the switch is below the power curve</item>
+    </string-array>
     <string-array name="news_1_16">
         <item>RaceBox now measures acceleration too. It must be secured then, the phone no longer</item>
         <item>Your own distances also in miles or feet</item>

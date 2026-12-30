@@ -270,8 +270,8 @@ object Radio {
             val elm = Elm(
                 write = { send(out, it.toByteArray(Charsets.ISO_8859_1)) }, wanted = { CarData.asked(measuring) },
                 onValues = { listener?.onObd(SystemClock.elapsedRealtimeNanos() / 1e9, it) },
-                onReady = { offers, codes ->
-                    Runs.saveOffers(offers, codes)
+                onReady = { offers, codes, net ->
+                    Runs.saveOffers(offers, codes, net)
                     tell(LinkStatus(LinkState.ON))
                 }
             )

@@ -34,6 +34,8 @@ data class RunInfo(
     val side: Double = 0.0,
     /** Die RaceBox hat auch die Beschleunigung gemessen. */
     val boxed: Boolean = false,
+    /** Drehmoment schon ohne die Reibung im Motor */
+    val net: Boolean = false,
 ) {
     /** Höchste Fahrzeugdaten des Laufs. */
     val obdPeaks get() = obd.mapValues { (_, points) -> points.maxOf { it.value } }
@@ -50,7 +52,7 @@ data class RunInfo(
                 .put("accuracy", accuracy).put("gap", gap)
         })
         .put("heights", jsonRows(heights.map { listOf(it.t, it.height) }))
-        .put("track", jsonRows(track.map { listOf(it.t, it.lat, it.lon) })).put("gps", gps?.key).put("obd", obdJson()).put("side", side).put("boxed", boxed)
+        .put("track", jsonRows(track.map { listOf(it.t, it.lat, it.lon) })).put("gps", gps?.key).put("obd", obdJson()).put("side", side).put("boxed", boxed).put("net", net)
 
     companion object {
         fun parse(o: JSONObject) = RunInfo(
@@ -71,7 +73,7 @@ data class RunInfo(
             o.optJSONObject("obd")?.let { obd ->
                 ObdValue.entries.filter { obd.has(it.key) }.associateWith { key -> obd.getJSONArray(key.key).rows().map { ObdPoint(it.getDouble(0), it.getDouble(1)) } }
             }.orEmpty(),
-            o.number("side") ?: 0.0, o.optBoolean("boxed")
+            o.number("side") ?: 0.0, o.optBoolean("boxed"), o.optBoolean("net")
         )
     }
 }
@@ -470,8 +472,8 @@ object Runs {
     /** Was gerade zu sehen ist. Die Demo zeigt die Werte auch ohne Adapter. */
     fun shownValues(isDemo: Boolean = demo): List<ObdValue> {
         if (isDemo) return obdValues
-        val offers = (obd ?: return emptyList()).offers
-        return obdValues.filter { offers == null || it in offers }
+        val known = ObdValue.fitting(obd ?: return emptyList(), car)
+        return obdValues.filter { it in known }
     }
 
     fun obdView() = log.view(shownValues(), (live?.time ?: viewer?.time) ?: 0.0)
@@ -483,6 +485,28 @@ object Runs {
     var obdSpeed: Boolean
         get() = prefs.getBoolean("obdSpeed", false)
         set(value) = prefs.edit().putBoolean("obdSpeed", value).apply()
+
+    /** Die eigene Reibung des Motors vom gemeldeten Drehmoment abziehen. */
+    var netTorque: Boolean
+        get() = prefs.getBoolean("netTorque", false)
+        set(value) {
+            prefs.edit().putBoolean("netTorque", value).apply()
+            notifyListeners()
+        }
+
+    /** Schaltempfehlung beim Fahren und ihre Anzeige. Die Schaltpunkte stehen in CarData. */
+    var shiftOn: Boolean
+        get() = prefs.getBoolean("shiftOn", false)
+        set(value) {
+            prefs.edit().putBoolean("shiftOn", value).apply()
+            notifyListeners()
+        }
+    var shiftKind: ShiftKind
+        get() = ShiftKind.entries.find { it.name == prefs.getString("shiftKind", null) } ?: ShiftKind.ARROW
+        set(value) {
+            prefs.edit().putString("shiftKind", value.name).apply()
+            notifyListeners()
+        }
 
     /** Gelerntes je Auto, siehe CarData. */
     var learned: String?
@@ -502,10 +526,10 @@ object Runs {
     }
 
     /** Ab jetzt stehen nur noch Werte zur Wahl, die das Auto kennt. */
-    fun saveOffers(offers: List<ObdValue>, codes: List<String>?) {
+    fun saveOffers(offers: List<ObdValue>, codes: List<String>?, net: Boolean) {
         val now = obd ?: return
         obd = now.copy(
-            offers = offers, codes = codes, pending = emptyList(), permanent = emptyList(), codesAt = if (codes != null) System.currentTimeMillis() else null
+            offers = offers, codes = codes, pending = emptyList(), permanent = emptyList(), codesAt = if (codes != null) System.currentTimeMillis() else null, net = net
         )
         storeDevices()
     }
@@ -851,7 +875,8 @@ object Runs {
             car, guest, PowerEstimate.roadOf(recording, result.timings.keys.any { it.brakes }), freshLoad, demo = demo,
             heights = Track.heightsOf(recording, result.begin, count), track = Track.trackOf(recording, result.begin, count),
             gps = recording.fixes.lastOrNull()?.source, obd = log.during(result.begin, (count - 1) * 0.1),
-            side = recording.fixes.whole().zipWithNext().fold(Maxima()) { max, (a, b) -> max.with(a, b) }.side, boxed = boxed
+            side = recording.fixes.whole().zipWithNext().fold(Maxima()) { max, (a, b) -> max.with(a, b) }.side, boxed = boxed,
+            net = (netTorque && (car?.ccm ?: 0) > 0) || (!demo && obd?.net == true)
         )
         val run = SavedRun(now, result, info)
         writeRaw(run, recording)

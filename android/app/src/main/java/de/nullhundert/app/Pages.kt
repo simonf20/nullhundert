@@ -138,7 +138,11 @@ class UiState(
     /** Funde der Suche */
     val found: List<Found>,
     val bluetooth: Bluetooth,
-    val carStart: Boolean
+    val carStart: Boolean,
+    /** Leistung ohne die Reibung im Motor */
+    val netTorque: Boolean,
+    val shiftOn: Boolean,
+    val shiftKind: ShiftKind
 )
 
 val IDLE_CHOICES = listOf(2, 5, 10, 20, 30, 0)

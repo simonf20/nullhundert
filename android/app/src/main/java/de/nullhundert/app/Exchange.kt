@@ -170,7 +170,7 @@ object Exchange {
                 o.optJSONObject("car")?.let(::car), guest(o), road, load, weather, o.optBoolean("demo"),
                 rows(o, "heights").map { HeightPoint(it.getDouble(0), valid(it.getDouble(1), -10_000.0, 10_000.0)) },
                 rows(o, "track").map { TrackPoint(it.getDouble(0), valid(it.getDouble(1), -90.0, 90.0), valid(it.getDouble(2), -180.0, 180.0)) },
-                GpsKind.byKey(o.text("gps")), obd(o.optJSONObject("obd")), o.opt("side", 0.0, 10.0) ?: 0.0, o.optBoolean("boxed")
+                GpsKind.byKey(o.text("gps")), obd(o.optJSONObject("obd")), o.opt("side", 0.0, 10.0) ?: 0.0, o.optBoolean("boxed"), o.optBoolean("net")
             )
         )
     }

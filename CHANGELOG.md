@@ -1,5 +1,25 @@
 # Änderungen
 
+## 1.17
+
+### Android 1.17.0
+
+- Fahrten abspielen: Ein Auto fährt auf der Karte, Diagramm und Messwerte laufen mit
+- Schaltempfehlung beim Fahren, einzuschalten in der Analyse unter „Schaltpunkte“
+- Leistungskurve mit Griff: Drehmoment und Leistung an jeder Drehzahl ablesen, auch im Vergleich
+- Analyse: Zustand prüft jetzt auch Ladedruck und Drehmoment gegen die Vorgabe, Drosselklappe, Gemisch bei Vollgas und die Leistung gegenüber früheren Fahrten
+- Beliebig viele Messwerte und neue wie Füllung, Abgastemperatur oder Akkustand. Für Elektroautos blendet die App Motorwerte aus
+- Leistung vom Auto auf Wunsch ohne die Reibung im Motor, der Schalter steht unter der Leistungskurve
+
+### iPhone 1.17.0
+
+- Fahrten abspielen: Ein Auto fährt auf der Karte, Diagramm und Messwerte laufen mit
+- Schaltempfehlung beim Fahren, einzuschalten in der Analyse unter „Schaltpunkte“
+- Leistungskurve mit Griff: Drehmoment und Leistung an jeder Drehzahl ablesen, auch im Vergleich
+- Analyse: Zustand prüft jetzt auch Ladedruck und Drehmoment gegen die Vorgabe, Drosselklappe, Gemisch bei Vollgas und die Leistung gegenüber früheren Fahrten
+- Beliebig viele Messwerte und neue wie Füllung, Abgastemperatur oder Akkustand. Für Elektroautos blendet die App Motorwerte aus
+- Leistung vom Auto auf Wunsch ohne die Reibung im Motor, der Schalter steht unter der Leistungskurve
+
 ## 1.16
 
 ### Android 1.16.0

@@ -18,7 +18,8 @@ class GearBox(known: List<GearRatio> = emptyList()) {
 
     private var known = known.map { Known(it.ratio, it.seen) }
     private var last = emptyList<Sample>()
-    private var gear: Int? = null
+    var gear: Int? = null
+        private set
     private var at = -9.0
 
     val table get() = known.map { GearRatio(rounded(it.ratio, 2), min(it.seen, 200)) }
