@@ -478,7 +478,7 @@ private fun SwitchLine(text: String, on: Boolean, onChange: (Boolean) -> Unit) =
 
 /** Schalter für die Empfehlung beim Fahren, darunter ihre Anzeige und woher die Schaltpunkte stammen. */
 @Composable
-private fun ShiftSwitch(run: SavedRun, info: EngineInfo, state: UiState, onTry: () -> Unit) {
+private fun ShiftSwitch(run: SavedRun, info: EngineInfo, state: UiState, onTry: () -> Unit, onPro: () -> Unit) {
     val saved = CarData.shiftTable(run)
     val points = remember(info) { Motor.shiftPoints(info, CarData.gears(run)) }
     val on = state.shiftOn && saved != null
@@ -489,9 +489,11 @@ private fun ShiftSwitch(run: SavedRun, info: EngineInfo, state: UiState, onTry: 
     }
     InfoCard {
         SwitchLine(stringResource(R.string.shift_advice), on) {
-            if (it) CarData.saveShifts(run, points)
-            Runs.shiftOn = it
-            if (it) onTry()
+            if (!Pro.on) onPro() else {
+                if (it) CarData.saveShifts(run, points)
+                Runs.shiftOn = it
+                if (it) onTry()
+            }
         }
         if (on) SwitchLine(stringResource(R.string.shift_tone), state.shiftTone) {
             Runs.shiftTone = it
@@ -579,14 +581,18 @@ fun RunItem(run: SavedRun, picked: Boolean, note: String? = null, onPick: () -> 
 )
 
 /** Läufe des Profils, die sich auswerten lassen, mit dem Hauptwert der Seite „Läufe“. */
-fun engineRuns(state: UiState) = state.own.filter(Motor::hasEngine).map { it.about(Runs.rangeFocus) }
+/** Fahrten des Profils für die Analyse. Ohne Pro nur Demos. */
+val UiState.analysed get() = if (Pro.on) own else own.filter { it.info.demo }
+
+fun engineRuns(state: UiState) = state.analysed.filter(Motor::hasEngine).map { it.about(Runs.rangeFocus) }
 
 /** Motoranalyse nach dem Lauf. */
 @Composable
 fun MotorPage(
     state: UiState, padding: PaddingValues, chosen: Long, onOpen: (SavedRun) -> Unit, onShare: (String) -> Unit, onDemo: () -> Unit, onConnect: () -> Unit,
-    view: Int, onShiftTry: () -> Unit, onTool: (String) -> Unit, compare: @Composable () -> Unit
+    view: Int, onShiftTry: () -> Unit, onTool: (String) -> Unit, onPro: () -> Unit, compare: @Composable () -> Unit
 ) = Page(padding) {
+    if (!Pro.on) ProCard(onPro)
     if (view == 2) {
         ToolList(onTool)
         return@Page
@@ -630,7 +636,7 @@ fun MotorPage(
     if (!info.electric || checks.isNotEmpty()) Health(checks)
     PowerCurve(run, info, null, heat, state.netTorque)
     Shifts(info)
-    ShiftSwitch(run, info, state, onShiftTry)
+    ShiftSwitch(run, info, state, onShiftTry, onPro)
     Details(info.details)
     Values(run, state.obdValues)
     val context = LocalContext.current

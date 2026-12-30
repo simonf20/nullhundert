@@ -116,6 +116,7 @@ object Radio {
 
     /** Bringt Verbindungen und Suche auf den gewünschten Stand. */
     fun update() {
+        if (!::app.isInitialized) return // etwa bei einem Befehl von der Uhr
         val wanted = if (visible || measuring || waiting) listOfNotNull(Runs.gps, Runs.obd) else emptyList()
         for (address in links.keys - wanted.map { it.address }.toSet()) links.remove(address)?.close()
         for (device in wanted) links.getOrPut(device.address) { Link(device) }

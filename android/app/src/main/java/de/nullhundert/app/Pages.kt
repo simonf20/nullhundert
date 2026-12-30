@@ -529,6 +529,9 @@ fun SettingsPage(state: UiState, padding: PaddingValues, actions: SettingsAction
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun AllSettings(state: UiState, actions: SettingsActions) {
+    val pro = if (!Pro.on) R.string.pro_row else if (Pro.owned.isEmpty()) R.string.pro_row_test else R.string.pro_row_have
+    Group { OpenItem(stringResource(R.string.pro_name), stringResource(pro), 0, 1) { actions.configure("pro") } }
+
     Heading(stringResource(R.string.garage))
     GarageList(state.cars, actions.editCar, actions.addCar)
 

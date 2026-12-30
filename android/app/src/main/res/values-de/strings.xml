@@ -84,7 +84,6 @@
     <string name="new_best">Neuer Bestwert – %1$s besser</string>
     <string name="same_best">Gleichauf mit deinem Bestwert</string>
     <string name="behind_best">%1$s hinter deinem Bestwert</string>
-    <string name="export">Speichern</string>
     <string name="export_done">Datei gespeichert</string>
     <string name="export_failed">Die Datei ließ sich nicht speichern. Versuche einen anderen Ort.</string>
     <string name="live_learning">Einmal geradeaus beschleunigen, dann erscheinen die G-Kräfte</string>
@@ -279,9 +278,6 @@
     <string name="map">Karte</string>
     <string name="map_open">Karte groß öffnen</string>
     <string name="map_hint">Karten von OpenFreeMap. Dort kommt an, welchen Ausschnitt du ansiehst.</string>
-    <string name="export_which">Als welche Datei speichern?</string>
-    <string name="export_csv">CSV, auch zum Einlesen in Nullhundert</string>
-    <string name="export_gpx">GPX für Karten-Apps</string>
     <string name="import_file">Datei einlesen</string>
     <string name="import_hint">CSV aus App Export (Nullhundert)</string>
     <string name="import_failed">Datei nicht lesbar. Einlesen lassen sich CSV-Dateien aus Nullhundert und GPX-Dateien.</string>
@@ -739,6 +735,10 @@
     <string name="detail_oil">Öl, max.</string>
     <string name="detail_exhaust">Abgas, max.</string>
     <string name="detail_cat">Katalysator, max.</string>
+    <string-array name="news_1_19">
+        <item>Teilen: Fahrt als PDF, als interaktive Seite für den Browser oder mit Link und Anleitung für Nullhundert</item>
+        <item>Nullhundert Pro: Android Auto, Uhr, externe Geräte, Analyse und Teilen. Messen bleibt kostenlos</item>
+    </string-array>
     <string-array name="news_1_18">
         <item>Vergleich: neuer Reiter in der Analyse. Zwei beliebige Fahrten nebeneinander, mit allen Zeiten, Höchstwerten und Kurven</item>
         <item>Startpunkt merken: Die App führt dich zur selben Stelle wie bei einer früheren Fahrt, mit Anzeige und Ansage</item>
@@ -805,4 +805,71 @@
     </string-array>
     <string name="way_up">Bergauf</string>
     <string name="way_down">Bergab</string>
+    <string name="share">Teilen</string>
+    <string name="share_view">Zum Ansehen, ohne App</string>
+    <string name="share_app">Für Nullhundert</string>
+    <string name="share_data">Nur die Daten</string>
+    <string name="share_save">Auf dem Handy speichern</string>
+    <string name="share_pdf">PDF</string>
+    <string name="share_pdf_detail">Alle Zeiten, Werte und Verläufe zum Lesen und Drucken</string>
+    <string name="share_page">Interaktive Seite</string>
+    <string name="share_page_detail">Öffnet sich im Browser, mit Verläufen zum Antippen und Abspielen</string>
+    <string name="share_send">Fahrt mit Anleitung senden</string>
+    <string name="share_send_detail">Datei, dazu Link zur App und kurze Anleitung zum Einlesen</string>
+    <string name="share_csv">CSV</string>
+    <string name="share_csv_detail">Alle Messwerte, für Excel oder zum Einlesen in Nullhundert</string>
+    <string name="share_gpx">GPX</string>
+    <string name="share_gpx_detail">Der gefahrene Weg für Karten-Apps</string>
+    <string name="share_place">Alle Dateien enthalten den Ort der Fahrt.</string>
+    <string name="share_failed">Die Datei ließ sich nicht erstellen.</string>
+    <string name="share_how">So siehst du die Fahrt mit allen Messwerten:</string>
+    <string name="share_step_get">Nullhundert laden, für iPhone oder Android</string>
+    <string name="share_step_save">Datei auf dem Handy sichern</string>
+    <string name="share_step_open">In der App unter „Fahrten“ ganz unten „Datei einlesen“ antippen und die Datei wählen</string>
+    <string name="report_peaks">Höchstwerte</string>
+    <string name="report_obd">Fahrzeugdaten, höchste Werte</string>
+    <string name="report_curves">Verläufe</string>
+    <string name="report_way">Gefahrener Weg</string>
+    <string name="report_way_hint">Je röter, desto schneller. Der grüne Punkt ist der Start, der rote das Ende.</string>
+    <string name="report_made">Gemessen mit Nullhundert</string>
+    <string name="report_made_text">Die App misst Beschleunigung und Bremsweg mit iPhone oder Android-Handy.</string>
+    <string name="report_rolled">Mit 1 ft</string>
+    <string name="report_steps">Zeiten und Wege in 10er-Schritten</string>
+    <string name="report_details">Einzelheiten</string>
+    <string name="pro_name">Nullhundert Pro</string>
+    <string name="pro_unlock">In der Handy-App freischalten</string>
+    <string name="pro_row">Android Auto, Uhr, OBD, Analyse und mehr</string>
+    <string name="pro_row_have">Freigeschaltet</string>
+    <string name="pro_row_test">Freigeschaltet, Testversion</string>
+    <string name="pro_car">Android Auto und Wear OS</string>
+    <string name="pro_car_detail">Starten, Ziel wechseln und Ergebnis im Auto und am Handgelenk</string>
+    <string name="pro_devices">RaceBox, dragy und OBD-Adapter</string>
+    <string name="pro_devices_detail">Genauere Zeiten mit bis zu 25 Hz und Werte aus dem Auto</string>
+    <string name="pro_engine_detail">Leistungskurve, Zustand, Vergleich zweier Fahrten und Werkzeuge</string>
+    <string name="pro_shift">Schaltempfehlung</string>
+    <string name="pro_shift_detail">Zeigt und hört man, wenn der nächste Gang mehr Zug bringt</string>
+    <string name="pro_map">Fahrt auf der großen Karte abspielen</string>
+    <string name="pro_map_detail">Mit allen Messwerten an jeder Stelle</string>
+    <string name="pro_share_detail">PDF, interaktive Seite, CSV und GPX</string>
+    <string name="pro_free">Messen, eigene Abschnitte, deine Fahrten und „Live“ mit den Sensoren des Handys bleiben kostenlos. Demos zeigen dir alles aus Pro.</string>
+    <string name="pro_have">Pro ist freigeschaltet, für immer</string>
+    <string name="pro_have_month">Pro ist mit deinem Abo freigeschaltet</string>
+    <string name="pro_pending">Dein Kauf wartet noch auf die Zahlung. Danach schaltet sich Pro von selbst frei.</string>
+    <string name="pro_both">Dein Abo läuft noch. Du brauchst es nicht mehr und kannst es kündigen.</string>
+    <string name="pro_once">Einmal kaufen</string>
+    <string name="pro_once_detail">Einmal zahlen, für immer behalten</string>
+    <string name="pro_month">Monatlich</string>
+    <string name="pro_month_detail">Jederzeit kündbar</string>
+    <string name="pro_per_month">%1$s / Monat</string>
+    <string name="pro_no_prices">Der Play Store zeigt gerade keine Preise. Prüfe die Internetverbindung und öffne die Seite neu.</string>
+    <string name="pro_plain">App ohne Pro ansehen</string>
+    <string name="pro_plain_detail">Du hast eine Testversion, darin ist Pro frei.</string>
+    <string name="pro_restore">Käufe wiederherstellen</string>
+    <string name="pro_none">Kein Kauf gefunden. Prüfe, ob du im Play Store mit demselben Konto angemeldet bist.</string>
+    <string name="pro_manage">Abo verwalten oder kündigen</string>
+    <string name="privacy">Datenschutz</string>
+    <string name="pro_terms">Nullhundert Pro monatlich kostet %1$s im Monat und verlängert sich von selbst, bis du kündigst. Bezahlt wird über dein Google-Konto. Kündigen kannst du jederzeit im Play Store unter „Zahlungen und Abos“.</string>
+    <string name="pro_engine_title">Deine Fahrten auswerten</string>
+    <string name="pro_engine_text">Analyse, Vergleich und Werkzeuge gehören zu Nullhundert Pro. Mit einer Demo kannst du dir alles ansehen.</string>
+    <string name="pro_see">Nullhundert Pro ansehen</string>
 </resources>
