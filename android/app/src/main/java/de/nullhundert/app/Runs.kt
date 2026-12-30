@@ -245,9 +245,6 @@ class SavedRun(val time: Long, val result: RunResult, val info: RunInfo = RunInf
             .mapNotNull { split -> plain(split)?.let { Triple(split.label, it.seconds, way(split) ?: return@let null) } }.toList()
     }
 
-    /** 0–100 mit Rollout, wenn der Lauf es enthält. */
-    fun withRollout(): Double? = if (brakes) null else plain(Split(0, 100))?.let { it.seconds - rollout }
-
     private fun plain(split: Split) =
         if (split.isWay) after(split.meters)?.let { Timing(it.seconds, Double.NaN, split.meters, it.kmh) } else result.timings[split] ?: fromCurve(split)
 
@@ -263,7 +260,7 @@ class SavedRun(val time: Long, val result: RunResult, val info: RunInfo = RunInf
     }
 
     /** Sekunden für den ersten Fuß. Läufe vor Version 1.6 haben den Wert nicht, dort hilft die Kurve. */
-    private val rollout: Double by lazy {
+    val rollout: Double by lazy {
         if (!result.rollout.isNaN()) return@lazy result.rollout
         val curve = result.curve
         var way = 0.0
@@ -392,7 +389,41 @@ object Runs {
         get() = Signal.entries.find { it.name == prefs.getString("signal", null) } ?: Signal.SWEEP
         set(value) = prefs.edit().putString("signal", value.name).apply()
 
-    /** Gezeigte Fahrwerte. */
+    /** Die Auswahl unter den Diagrammen ist eingeklappt. */
+    var chartsClosed: Boolean
+        get() = prefs.getBoolean("chartsClosed", false)
+        set(value) = prefs.edit().putBoolean("chartsClosed", value).apply()
+
+    /** Gemerkter Startpunkt für die nächste Messung. */
+    var spot: StartPoint?
+        get() = prefs.getString("spot", null)?.let { StartPoint.parse(JSONObject(it)) }
+        set(value) {
+            prefs.edit().putString("spot", value?.toJson()?.toString()).apply()
+            near = null
+            notifyListeners()
+        }
+
+    /** Wo das Auto vom Startpunkt aus gerade ist, nur beim Messen. */
+    var near: Approach? = null
+        set(value) {
+            val old = field
+            field = value
+            // Eine neue Anzeige braucht es nur, wenn sich der Text ändert
+            if (old?.state != value?.state || (value != null && old != null && Spots.distance(old.meters) != Spots.distance(value.meters))) notifyListeners()
+        }
+
+    /** Lernt die Fahrtrichtung neu, solange kein Lauf gemessen wird. */
+    var relearn: (() -> Unit)? = null
+
+    /** Fahrwerte, die nach der Fahrt zu sehen sind. Bis 1.17 gab es nur eine Auswahl für beides. */
+    var seenForces: Set<Force>
+        get() = prefs.getStringSet("seenForces", null)?.let { names -> Force.entries.filter { it.name in names }.toSet() } ?: forces
+        set(value) {
+            prefs.edit().putStringSet("seenForces", value.map { it.name }.toSet()).apply()
+            notifyListeners()
+        }
+
+    /** Gezeigte Fahrwerte beim Messen. */
     var forces: Set<Force>
         get() = prefs.getStringSet("forces", null)?.let { names -> Force.entries.filter { it.name in names }.toSet() } ?: Force.entries.toSet()
         set(value) {
@@ -461,22 +492,41 @@ object Runs {
     /** Laufende Fahrzeugdaten. */
     val log = ObdLog()
 
-    /** Gewünschte Fahrzeugdaten in der Reihenfolge der Auswahl. */
-    var obdValues: List<ObdValue>
-        get() = prefs.getString("obdValues", null)?.split(",")?.mapNotNull(ObdValue::of) ?: ObdValue.DEFAULTS
+    /** Angehakte Fahrzeugdaten beim Messen: Sie werden abgefragt und stehen als Kacheln da. */
+    var measured: List<ObdValue>
+        get() = (prefs.getString("measured", null) ?: prefs.getString("obdValues", null))?.split(",")?.mapNotNull(ObdValue::of) ?: ObdValue.DEFAULTS
         set(value) {
+            prefs.edit().putString("measured", value.joinToString(",") { it.key }).apply()
+            notifyListeners()
+        }
+
+    /** Beim Messen auch die übrigen Werte für die Analyse mitschreiben. */
+    var recordAll: Boolean
+        get() = prefs.getBoolean("recordAll", true)
+        set(value) {
+            prefs.edit().putBoolean("recordAll", value).apply()
+            notifyListeners()
+        }
+
+    /** Fahrzeugdaten, die nach der Fahrt zu sehen sind, in der Reihenfolge der Auswahl. */
+    var obdValues: List<ObdValue>
+        get() = prefs.getString("obdValues", null)?.split(",")?.mapNotNull(ObdValue::of) ?: ObdValue.SEEN
+        set(value) {
+            // Hier stand bis 1.17 auch die Auswahl für das Messen
+            if (!prefs.contains("measured")) measured = measured
             prefs.edit().putString("obdValues", value.joinToString(",") { it.key }).apply()
             notifyListeners()
         }
 
     /** Was gerade zu sehen ist. Die Demo zeigt die Werte auch ohne Adapter. */
     fun shownValues(isDemo: Boolean = demo): List<ObdValue> {
-        if (isDemo) return obdValues
+        if (isDemo) return measured
         val known = ObdValue.fitting(obd ?: return emptyList(), car)
-        return obdValues.filter { it in known }
+        return measured.filter { it in known }
     }
 
-    fun obdView() = log.view(shownValues(), (live?.time ?: viewer?.time) ?: 0.0)
+    /** Kacheln gibt es nur, solange der Adapter wirklich Werte liefert. */
+    fun obdView() = log.view(if (log.active) shownValues() else emptyList(), (live?.time ?: viewer?.time) ?: 0.0)
 
     /** Misst nur für die Seite „Live“, ohne Messung. */
     var viewer: LiveTracker? = null
@@ -499,6 +549,12 @@ object Runs {
         get() = prefs.getBoolean("shiftOn", false)
         set(value) {
             prefs.edit().putBoolean("shiftOn", value).apply()
+            notifyListeners()
+        }
+    var shiftTone: Boolean
+        get() = prefs.getBoolean("shiftTone", true)
+        set(value) {
+            prefs.edit().putBoolean("shiftTone", value).apply()
             notifyListeners()
         }
     var shiftKind: ShiftKind
@@ -738,6 +794,21 @@ object Runs {
     var ground: Ground
         get() = Ground.entries.find { it.name == prefs.getString("ground", null) } ?: Ground.PLAIN
         set(value) = prefs.edit().putString("ground", value.name).apply()
+
+    /** Beim Rollen scheint der Inhalt hinter Titel und Knöpfen durch. */
+    var clearTop: Boolean
+        get() = prefs.getBoolean("clearTop", false)
+        set(value) = prefs.edit().putBoolean("clearTop", value).apply()
+
+    /** Minuten, die die App nach dem Verlassen startklar bleibt, 0 = nicht. */
+    var stay: Int
+        get() = prefs.getInt("stay", 30)
+        set(value) = prefs.edit().putInt("stay", value).apply()
+
+    /** Das Handy war schon einmal mit Android Auto verbunden. */
+    var carSeen: Boolean
+        get() = prefs.getBoolean("carSeen", false)
+        set(value) = prefs.edit().putBoolean("carSeen", value).apply()
 
     /** Der Hintergrund färbt die ganze Seite statt nur den Kopf. */
     var groundWhole: Boolean
@@ -995,12 +1066,15 @@ object Runs {
             "${split.key}:${timing.seconds}:${timing.sigma}:${timing.meters}"
         }
         val curve = run.result.curve.joinToString(",") { ((it * 10).roundToInt() / 10f).toString() }
-        return "${run.time}|${run.result.topSpeed}|$timings|$curve|${run.result.rollout}|${run.info.toJson()}"
+        val info = run.info.toJson()
+        if (run.result.fine.isNotEmpty()) info.put("fine", run.result.fine.joinToString(" ") { "${(it * 100).roundToInt()}" })
+        return "${run.time}|${run.result.topSpeed}|$timings|$curve|${run.result.rollout}|$info"
     }
 
     internal fun decode(line: String): SavedRun? = try {
         val fields = line.split("|", limit = 6)
         val (time, top, timings, curve) = fields
+        val info = fields.getOrNull(5)?.let(::JSONObject) // Vor 1.7 fehlte der sechste Wert
         SavedRun(
             time.toLong(),
             RunResult(
@@ -1014,10 +1088,10 @@ object Runs {
                 curve.split(",").map { it.toFloat() },
                 top.toDouble(),
                 // Vor 1.6 fehlte der fünfte Wert
-                fields.getOrNull(4)?.toDouble() ?: Double.NaN
+                fields.getOrNull(4)?.toDouble() ?: Double.NaN,
+                fine = info?.optString("fine").orEmpty().let { if (it.isEmpty()) emptyList() else it.split(" ").map { v -> v.toInt() / 100f } }
             ),
-            // Vor 1.7 fehlte der sechste Wert
-            fields.getOrNull(5)?.let { RunInfo.parse(JSONObject(it)) } ?: RunInfo()
+            info?.let(RunInfo::parse) ?: RunInfo()
         )
     } catch (e: RuntimeException) {
         null

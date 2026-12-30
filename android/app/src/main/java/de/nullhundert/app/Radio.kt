@@ -31,7 +31,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
- * Verbindet das GPS-Gerät und den OBD-Adapter über Bluetooth LE, solange die App zu sehen ist oder misst.
+ * Verbindet das GPS-Gerät und den OBD-Adapter über Bluetooth LE, solange die App zu sehen ist, misst oder startklar ist.
  * Alles läuft auf dem Main-Thread. Die Geräte müssen in Android nicht gekoppelt sein.
  */
 @SuppressLint("MissingPermission") // allowed prüft das vor jedem Zugriff
@@ -59,6 +59,7 @@ object Radio {
     private val links = HashMap<String, Link>() // nach Adresse
     private var visible = false
     private var measuring = false
+    private var waiting = false
 
     /** Funde der Suche, null ohne Suche. */
     var found: List<Found>? = null
@@ -95,6 +96,12 @@ object Radio {
         update()
     }
 
+    /** Startklar: Die Geräte bleiben auch bei gesperrtem Handy verbunden. */
+    fun ready(on: Boolean) {
+        waiting = on
+        update()
+    }
+
     /** Sucht alle Geräte in der Nähe, für die Auswahl. */
     fun search(on: Boolean) {
         found = if (on) emptyList() else null
@@ -109,7 +116,7 @@ object Radio {
 
     /** Bringt Verbindungen und Suche auf den gewünschten Stand. */
     fun update() {
-        val wanted = if (visible || measuring) listOfNotNull(Runs.gps, Runs.obd) else emptyList()
+        val wanted = if (visible || measuring || waiting) listOfNotNull(Runs.gps, Runs.obd) else emptyList()
         for (address in links.keys - wanted.map { it.address }.toSet()) links.remove(address)?.close()
         for (device in wanted) links.getOrPut(device.address) { Link(device) }
         scan()
@@ -136,7 +143,9 @@ object Radio {
     private fun scan() {
         val ready = allowed && isOn
         val missing = links.values.filter { !it.connected }.map { it.device.address }
-        val target: Any? = if (!ready) null else if (found != null) "alle" else missing.ifEmpty { null }
+        // Im Hintergrund reicht eine sparsame Suche
+        val mode = if (visible || measuring) ScanSettings.SCAN_MODE_LOW_LATENCY else ScanSettings.SCAN_MODE_LOW_POWER
+        val target: Any? = if (!ready) null else if (found != null) "alle" else missing.ifEmpty { null }?.let { it to mode }
         if (target == scanned) return
         try {
             val source = adapter?.bluetoothLeScanner
@@ -144,7 +153,7 @@ object Radio {
             scanned = null
             if (target == null || source == null) return
             val filters = if (found != null) null else missing.map { ScanFilter.Builder().setDeviceAddress(it).build() }
-            source.startScan(filters, ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), scanner)
+            source.startScan(filters, ScanSettings.Builder().setScanMode(mode).build(), scanner)
             scanned = target
         } catch (e: RuntimeException) {
             Log.w(TAG, "Suche nicht möglich", e)
@@ -273,7 +282,8 @@ object Radio {
                 onReady = { offers, codes, net ->
                     Runs.saveOffers(offers, codes, net)
                     tell(LinkStatus(LinkState.ON))
-                }
+                },
+                onAlive = { there -> tell(LinkStatus(if (there) LinkState.ON else LinkState.CAR)) }
             )
             this.elm = elm
             poll = scope.launch { elm.run() }

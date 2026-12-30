@@ -18,6 +18,7 @@ fun Phase.title(context: Context): String =
 fun Phase.detail(context: Context): String =
     when {
         this != Phase.OFF && Runs.poorGps -> context.getString(R.string.gps_poor_now)
+        Spots.hint(context, this) != null -> Spots.hint(context, this).orEmpty()
         !waitsForRise && !isEarly -> context.getString(if (Runs.onBox(this != Phase.OFF)) boxDetail ?: detailRes else detailRes)
         Runs.main.brakes -> context.getString(R.string.phase_braking_detail, Units.shown(Runs.main.from), Units.name)
         else -> context.getString(if (isEarly) R.string.phase_early_detail else R.string.phase_rolling_detail, Units.shown(Runs.main.from), Units.name)

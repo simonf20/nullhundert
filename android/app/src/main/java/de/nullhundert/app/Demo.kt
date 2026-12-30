@@ -23,7 +23,7 @@ class Demo(
     private val specs = car?.current ?: Specs()
     private val mass = (specs.kg ?: 1640.0) + 75 * ((load?.people ?: 1) - 1) + (load?.extra ?: 0.0)
     private val rises = !main.brakes
-    private val engine = Engine(specs)
+    private val engine = Engine(specs, car?.fuel == "E")
 
     /** Anfang und Ziel in km/h */
     private val from: Double
@@ -170,7 +170,7 @@ class Demo(
 }
 
 /** Motor mit Turbo und Doppelkupplungsgetriebe. next liefert Fahrzeugdaten wie ein OBD-Adapter, passend zu Tempo und Gas. */
-private class Engine(specs: Specs) {
+private class Engine(specs: Specs, private val electric: Boolean) {
     private val ps = (specs.kw ?: 294.0) * 1.35962
     private val nm = specs.nm ?: (ps * 1.25)
     private var gear = -1
@@ -192,6 +192,11 @@ private class Engine(specs: Specs) {
         val kmh = v * 3.6
         val full = a > 2 || (a > 0.5 && kmh > 120)
         val pedal = if (full) 100.0 else if (a > 0.3) 35.0 else 0.0
+        // Elektroautos melden meist weder Drehzahl noch Drehmoment
+        if (electric) return mapOf(
+            ObdValue.CAR to Math.round(kmh).toDouble(), ObdValue.PEDAL to pedal, ObdValue.VOLT to 14.1, ObdValue.BATTERY to 78 - t / 60, ObdValue.OUTSIDE to 8.0,
+            ObdValue.LOAD to pedal
+        )
         if (gear < 0) gear = max(0, RATIOS.indexOfFirst { kmh * it < 4500 })
         if (kmh * RATIOS[gear] > 6750 && a > 0 && gear < RATIOS.lastIndex) {
             shiftedAt = t

@@ -1,5 +1,6 @@
 package de.nullhundert.app
 
+import androidx.compose.material3.MaterialTheme
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -31,14 +32,19 @@ enum class Tile(@param:StringRes val title: Int, @param:StringRes val page: Int)
     VALUES(R.string.values, R.string.live)
 }
 
+/** Namen der gewählten Werte in einer Zeile */
+@Composable
+fun valueNames(forces: Set<Force>, keys: List<ObdValue>): String {
+    val none = stringResource(R.string.none)
+    return (Force.entries.filter { it in forces }.map { it.title } + keys.map { it.title }).map { stringResource(it) }.joinToString().ifEmpty { none }
+}
+
 /** Zeilen für die Einstellungen: Seite, Name und was gerade gilt */
 @Composable
 fun configRows(state: UiState): List<Triple<String, Int, String>> {
-    val none = stringResource(R.string.none)
-    val values = Force.entries.filter { it in state.forces }.map { it.title } + state.obdValues.map { it.title }
     val hidden = Tile.entries.filter { it in state.hidden }.map { stringResource(it.title) }
     return listOf(
-        Triple("values", R.string.values, values.map { stringResource(it) }.joinToString().ifEmpty { none }),
+        Triple("values", R.string.values, valueNames(state.seenForces, state.obdValues)),
         Triple("tiles", R.string.tiles, if (hidden.isEmpty()) stringResource(R.string.tiles_all) else stringResource(R.string.tiles_some, hidden.joinToString()))
     )
 }
@@ -51,38 +57,53 @@ private fun CheckItem(text: String, detail: String?, on: Boolean, index: Int, co
     trailingContent = if (on) { { Icon(painterResource(R.drawable.check), null) } } else null
 ) { Text(text) }
 
-/** Seite mit allen Messwerten. Kennt die App das Auto schon, stehen nur die Fahrzeugdaten da, die es liefert. */
+/** Zwei Listen zum Anhaken: Fahrdynamik und Fahrzeugdaten. */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun ValuesPage(state: UiState, padding: PaddingValues) = Page(padding) {
+private fun ValueLists(
+    forces: Set<Force>, keys: List<ObdValue>, chosen: List<ObdValue>, onForces: (Set<Force>) -> Unit, onKeys: (List<ObdValue>) -> Unit, hint: @Composable () -> Unit = {}
+) {
     Heading(stringResource(R.string.dynamics))
     Group {
         Force.entries.forEachIndexed { i, force ->
-            CheckItem(stringResource(force.title), null, force in state.forces, i, Force.entries.size) {
-                Runs.forces = if (it) state.forces + force else state.forces - force
-            }
+            CheckItem(stringResource(force.title), null, force in forces, i, Force.entries.size) { onForces(if (it) forces + force else forces - force) }
         }
     }
-    Soft(stringResource(R.string.driving_hint), Modifier.padding(horizontal = 4.dp))
-
     Heading(stringResource(R.string.obd_data))
-    val adapter = state.devices.find { it.first.kind == null }?.first
-    val offers = adapter?.offers
-    val keys = ObdValue.fitting(adapter, state.car)
-    val chosen = state.obdValues.filter { it in keys }
+    hint()
     Group {
+        val all = chosen.containsAll(keys)
+        SegmentedListItem(
+            onClick = { onKeys(if (all) emptyList() else keys) }, shapes = ListItemDefaults.segmentedShapes(0, keys.size + 1), colors = listColors()
+        ) { Text(stringResource(if (all) R.string.select_none else R.string.select_all), color = MaterialTheme.colorScheme.primary) }
         keys.forEachIndexed { i, key ->
-            val on = key in chosen
-            CheckItem(stringResource(key.title), key.unit, on, i, keys.size) {
-                Runs.obdValues = if (it) chosen + key else chosen - key
-            }
+            CheckItem(stringResource(key.title), key.unit, key in chosen, i + 1, keys.size + 1) { onKeys(if (it) chosen + key else chosen - key) }
         }
+    }
+}
+
+/** „Messung – Messwerte“: was der Adapter abfragt und was auf „Messen“ und „Live“ steht. Kennt die App das Auto schon, stehen nur die Fahrzeugdaten da, die es liefert. */
+@Composable
+fun MeasuredPage(state: UiState, padding: PaddingValues) = Page(padding) {
+    Soft(stringResource(R.string.measured_hint), Modifier.padding(horizontal = 4.dp))
+    val adapter = state.devices.find { it.first.kind == null }?.first
+    val keys = ObdValue.fitting(adapter, state.car)
+    ValueLists(state.forces, keys, state.measured.filter { it in keys }, { Runs.forces = it }, { Runs.measured = it }) {
+        SwitchItem(stringResource(R.string.record_all), stringResource(if (state.recordAll) R.string.record_all_on else R.string.record_all_off), state.recordAll, 0, 1) { Runs.recordAll = it }
     }
     val hints = listOfNotNull(
-        if (adapter == null) stringResource(R.string.obd_later) else null, 
+        if (adapter == null) stringResource(R.string.obd_later) else null,
         stringResource(R.string.obd_most, keys.filter { it.pace == Pace.FAST && it != ObdValue.POWER && it != ObdValue.GEAR }.map { stringResource(it.title) }.joinToString()),
-        stringResource(if (offers != null) R.string.obd_offers else R.string.obd_unknown)
+        stringResource(if (adapter?.offers != null) R.string.obd_offers else R.string.obd_unknown)
     )
     Soft(hints.joinToString(" "), Modifier.padding(horizontal = 4.dp))
+}
+
+/** „Anzeige – Messwerte“: was nach der Fahrt zu sehen ist. */
+@Composable
+fun ValuesPage(state: UiState, padding: PaddingValues) = Page(padding) {
+    Soft(stringResource(R.string.seen_hint), Modifier.padding(horizontal = 4.dp))
+    ValueLists(state.seenForces, ObdValue.entries, state.obdValues, { Runs.seenForces = it }, { Runs.obdValues = it })
 }
 
 /** Seite zum Ein- und Ausblenden der Kacheln. */

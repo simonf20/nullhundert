@@ -1,5 +1,9 @@
 package de.nullhundert.app
 
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -59,9 +63,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -81,6 +88,7 @@ import java.util.Date
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -102,7 +110,7 @@ class UiState(
     val finished: SavedRun?,
     val drives: List<Drive>,
     val signal: Signal,
-    /** Gezeigte Fahrwerte und ausgeblendete Kacheln */
+    /** Fahrwerte beim Messen und ausgeblendete Kacheln */
     val forces: Set<Force>,
     val hidden: Set<Tile>,
     val design: Design,
@@ -132,7 +140,11 @@ class UiState(
     val gpsSource: GpsKind?,
     /** Gemerkte Geräte mit dem, was sie gerade machen */
     val devices: List<Pair<Device, LinkStatus>>,
+    /** Fahrzeugdaten beim Messen, ob die übrigen mitgeschrieben werden, und was nach der Fahrt zu sehen ist */
+    val measured: List<ObdValue>,
+    val recordAll: Boolean,
     val obdValues: List<ObdValue>,
+    val seenForces: Set<Force>,
     /** Tempo vom OBD-Adapter statt vom Handy-GPS */
     val obdSpeed: Boolean,
     /** Funde der Suche */
@@ -142,7 +154,13 @@ class UiState(
     /** Leistung ohne die Reibung im Motor */
     val netTorque: Boolean,
     val shiftOn: Boolean,
-    val shiftKind: ShiftKind
+    val shiftTone: Boolean,
+    val shiftKind: ShiftKind,
+    /** Beim Rollen scheint der Inhalt oben durch */
+    val clearTop: Boolean,
+    /** Minuten startklar nach dem Verlassen */
+    val stay: Int,
+    val spot: StartPoint?
 )
 
 val IDLE_CHOICES = listOf(2, 5, 10, 20, 30, 0)
@@ -353,10 +371,21 @@ fun SwipeCard(pages: List<Pair<String, @Composable () -> Unit>>, height: Dp? = n
                 ) { Box(Modifier.size(8.dp).background(if (i == at) colors.primary else colors.outlineVariant, CircleShape)) }
             }
         }
+        // Beim Wischen wächst oder schrumpft die Karte von einer Seite zur nächsten
+        val tall = remember { mutableStateMapOf<Int, Int>() }
+        val fits = Modifier.clipToBounds().layout { measurable, constraints ->
+            val now = tall[pager.currentPage]
+            val shift = pager.currentPageOffsetFraction
+            val next = tall[pager.currentPage + if (shift > 0) 1 else -1] ?: now
+            val wanted = if (now == null || next == null) null else (now + (next - now) * abs(shift)).roundToInt()
+            val placeable = measurable.measure(if (wanted == null) constraints else constraints.copy(minHeight = wanted, maxHeight = wanted))
+            layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+        }
         HorizontalPager(
-            pager, if (height != null) Modifier.height(height) else Modifier, beyondViewportPageCount = pages.size, verticalAlignment = Alignment.Top
+            pager, if (height != null) Modifier.height(height) else fits, beyondViewportPageCount = pages.size, verticalAlignment = Alignment.Top
         ) { i ->
-            Box(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 14.dp)) { pages[i].second() }
+            val own = if (height != null) Modifier else Modifier.wrapContentHeight(Alignment.Top, unbounded = true).onSizeChanged { tall[i] = it.height }
+            Box(own.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 14.dp)) { pages[i].second() }
         }
     }
 }
@@ -411,14 +440,33 @@ fun SwitchItem(text: String, detail: String?, checked: Boolean, index: Int, coun
         trailingContent = { Switch(checked, null) }
     ) { Text(text) }
 
-/** Verbundene Knöpfe, von denen genau einer gewählt ist. */
+/** Verbundene Knöpfe, von denen genau einer gewählt ist. Antippen oder mit dem Finger darüberziehen. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun <T> Choice(items: List<T>, chosen: T, onChoose: (T) -> Unit, label: @Composable (T) -> String) =
-    Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+fun <T> Choice(items: List<T>, chosen: T, onChoose: (T) -> Unit, label: @Composable (T) -> String) {
+    var over by remember { mutableIntStateOf(-1) } // Knopf unter dem Finger beim Ziehen
+    val choose by rememberUpdatedState(onChoose)
+    val list by rememberUpdatedState(items)
+    val now by rememberUpdatedState(chosen)
+    Row(
+        Modifier.pointerInput(items.size) {
+            fun at(x: Float) = (x / size.width * list.size).toInt().coerceIn(0, list.lastIndex)
+            detectHorizontalDragGestures(
+                onDragStart = { over = at(it.x) }, onDragCancel = { over = -1 },
+                onDragEnd = {
+                    val item = list.getOrNull(over)
+                    over = -1
+                    if (item != null && item != now) choose(item)
+                }
+            ) { change, _ ->
+                change.consume()
+                over = at(change.position.x)
+            }
+        }, horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
+    ) {
         items.forEachIndexed { i, item ->
             ToggleButton(
-                checked = item == chosen, onCheckedChange = { onChoose(item) },
+                checked = if (over >= 0) i == over else item == chosen, onCheckedChange = { onChoose(item) },
                 modifier = Modifier.weight(1f).height(48.dp),
                 shapes = when (i) {
                     0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
@@ -430,6 +478,7 @@ fun <T> Choice(items: List<T>, chosen: T, onChoose: (T) -> Unit, label: @Composa
             ) { Text(label(item), maxLines = 1) }
         }
     }
+}
 
 class SettingsActions(
     val voice: (Boolean) -> Unit,
@@ -440,6 +489,8 @@ class SettingsActions(
     val swapped: (Boolean) -> Unit,
     val ground: (Ground) -> Unit,
     val groundWhole: (Boolean) -> Unit,
+    val clearTop: (Boolean) -> Unit,
+    val stay: (Int) -> Unit,
     val symbols: (Boolean) -> Unit,
     val tight: (Boolean) -> Unit,
     val signal: (Signal) -> Unit,
@@ -448,7 +499,7 @@ class SettingsActions(
     val rollout: (Boolean) -> Unit,
     val launch: (Launch) -> Unit,
     val design: (Design) -> Unit,
-    /** Öffnet "goal", "start", "inCar", "look", "language", "values", "tiles", "guide" oder "news". */
+    /** Öffnet "goal", "start", "inCar", "look", "language", "measured", "values", "tiles", "guide" oder "news". */
     val configure: (String) -> Unit,
     val demo: () -> Unit,
     val version: String,
@@ -483,13 +534,14 @@ private fun AllSettings(state: UiState, actions: SettingsActions) {
 
     Heading(stringResource(R.string.set_measure))
     Group {
-        OpenItem(stringResource(R.string.set_goal), state.main.title, 0, 3) { actions.configure("goal") }
+        OpenItem(stringResource(R.string.set_goal), state.main.title, 0, 4) { actions.configure("goal") }
         val sense = stringResource(state.launch.title)
         OpenItem(
             stringResource(R.string.set_start),
-            if (state.idleMinutes == 0) stringResource(R.string.set_start_never, sense) else stringResource(R.string.set_start_detail, sense, state.idleMinutes), 1, 3
+            if (state.idleMinutes == 0) stringResource(R.string.set_start_never, sense) else stringResource(R.string.set_start_detail, sense, state.idleMinutes), 1, 4
         ) { actions.configure("start") }
-        SwitchItem(stringResource(R.string.voice), stringResource(R.string.voice_detail), state.voice, 2, 3, actions.voice)
+        OpenItem(stringResource(R.string.values), valueNames(state.forces, state.measured), 2, 4) { actions.configure("measured") }
+        SwitchItem(stringResource(R.string.voice), stringResource(R.string.voice_detail), state.voice, 3, 4, actions.voice)
     }
 
     DeviceSettings(state, actions)
@@ -582,6 +634,9 @@ private fun LookSettings(state: UiState, actions: SettingsActions) {
     if (canUseWallpaperColors) {
         SwitchItem(stringResource(R.string.wallpaper), stringResource(R.string.wallpaper_detail), state.wallpaper, 0, 1, actions.wallpaper)
     }
+    Heading(stringResource(R.string.top_bar))
+    Choice(listOf(false, true), state.clearTop, actions.clearTop) { stringResource(if (it) R.string.top_clear else R.string.top_solid) }
+    Soft(stringResource(R.string.top_hint), Modifier.padding(horizontal = 4.dp))
     Heading(stringResource(R.string.top_menu))
     Choice(listOf(false, true), state.symbols, actions.symbols) { stringResource(if (it) R.string.menu_symbol else R.string.menu_text) }
     Soft(stringResource(R.string.menu_hint), Modifier.padding(horizontal = 4.dp))
@@ -607,6 +662,9 @@ private fun CarSettings(state: UiState, actions: SettingsActions) {
         }
     }
     if (state.carStart) Soft(stringResource(R.string.car_start_on), Modifier.padding(horizontal = 4.dp))
+    Heading(stringResource(R.string.stay_heading))
+    Choice(listOf(0, 30, 120, 480), state.stay, actions.stay) { if (it == 0) stringResource(R.string.car_off) else if (it < 60) "$it min" else "${it / 60} h" }
+    Soft(stringResource(R.string.stay_hint), Modifier.padding(horizontal = 4.dp))
 }
 
 @Composable

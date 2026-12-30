@@ -80,21 +80,24 @@ object PowerEstimate {
     /** Tempo und Beschleunigung an der Stelle mit der größten Leistung. */
     private class Strongest(val speed: Double, val a: Double)
 
+    /** Geglättetes Tempo in m/s und Beschleunigung in m/s² entlang der Kurve. */
+    private fun motion(curve: List<Float>): List<Pair<Double, Double>> = (HALF until curve.size - HALF).map { i ->
+        var sum = 0.0
+        var slope = 0.0
+        for (k in -HALF..HALF) {
+            sum += curve[i + k] / 3.6
+            slope += k * curve[i + k] / 3.6
+        }
+        sum / (2 * HALF + 1) to slope / (110 * STEP) // 110 = Summe von k² für k = -5 bis 5
+    }
+
     private fun strongest(curve: List<Float>, force: (Double, Double) -> Double): Strongest? {
         var best: Strongest? = null
         var most = 0.0
         var span = 0.0
-        for (i in HALF until curve.size - HALF) {
-            var sum = 0.0
-            var slope = 0.0
-            for (k in -HALF..HALF) {
-                sum += curve[i + k] / 3.6
-                slope += k * curve[i + k] / 3.6
-            }
-            val speed = sum / (2 * HALF + 1)
+        for ((speed, a) in motion(curve)) {
             if (speed * 3.6 < MIN_KMH) continue
             span += STEP
-            val a = slope / (110 * STEP) // 110 = Summe von k² für k = -5 bis 5
             val power = speed * force(speed, a)
             if (best == null || power > most) {
                 best = Strongest(speed, a)
@@ -131,8 +134,12 @@ object PowerEstimate {
         return Value(wind * cos((weather.direction - course) * PI / 180), 1 + 0.4 * wind)
     }
 
-    /** Rechnet mit allem, was bekannt ist. */
-    private fun solve(run: SavedRun, car: Car): Solution? {
+    /** Masse, Fahrwiderstand und Wirkungsgrad mit allem, was bekannt ist. */
+    private class Forces(
+        val mass: Double, val temperature: Double?, val drag: Double, val head: Value, val eta: Double, val etaSigma: Double, val resist: (Double) -> Double
+    )
+
+    private fun forcesOf(run: SavedRun, car: Car): Forces {
         val road = run.info.road
         val weather = run.info.weather
         val specs = car.current
@@ -148,12 +155,46 @@ object PowerEstimate {
         val head = headwind(weather, road?.course)
         fun resist(v: Double) = drag * (v + head.value) * abs(v + head.value) +
             mass * G * (0.009 + 0.0015 * (v / 27.8) + 0.0003 * (v / 27.8).pow(4) + grade)
+        val drive = EFFICIENCY[car.drive] ?: ANY_DRIVE
+        return Forces(mass, temperature, drag, head, drive.value + if (car.fuel == "E") ELECTRIC_BONUS else 0.0, drive.sigma, ::resist)
+    }
+
+    private const val BIN = 5 // km/h
+
+    /** Drehmoment am Rad in Nm und Leistung in PS über dem Tempo in km/h, für Autos ohne Schaltgetriebe. Zählt vom Losfahren bis zum höchsten Tempo. */
+    fun overSpeed(run: SavedRun, car: Car): Pair<List<RpmPoint>, List<RpmPoint>> {
+        val f = forcesOf(run, car)
+        val radius = rollRadius(car.current.tyre) ?: 0.33
+        val points = motion(run.result.curve)
+        val peak = points.indices.maxByOrNull { points[it].first } ?: return emptyList<RpmPoint>() to emptyList()
+        val bins = sortedMapOf<Int, MutableList<Pair<Double, Double>>>()
+        for ((speed, a) in points.take(peak + 1)) {
+            if (speed * 3.6 < 10) continue
+            val force = f.mass * rotating(car, car.current, f.mass, speed).value * a + f.resist(speed)
+            if (force > 0) bins.getOrPut((speed * 3.6 / BIN).roundToInt() * BIN) { ArrayList() } += force * radius to force * speed / f.eta / 735.5
+        }
+        if (bins.size < 4) return emptyList<RpmPoint>() to emptyList()
+        fun curve(pick: (Pair<Double, Double>) -> Double): List<RpmPoint> {
+            val means = bins.map { (kmh, list) -> RpmPoint(kmh, list.map(pick).average()) }
+            return means.mapIndexed { i, p -> if (i > 0 && i < means.lastIndex) RpmPoint(p.rpm, (means[i - 1].value + 2 * p.value + means[i + 1].value) / 4) else p }
+        }
+        return curve { it.first } to curve { it.second }
+    }
+
+    private fun solve(run: SavedRun, car: Car): Solution? {
+        val road = run.info.road
+        val specs = car.current
+        val f = forcesOf(run, car)
+        val mass = f.mass
+        val drag = f.drag
+        val head = f.head
+        val temperature = f.temperature
+        val eta = f.eta
+        val resist = f.resist
 
         val top = strongest(run.result.curve) { v, a -> mass * 1.1 * a + resist(v) } ?: return null
         val factor = rotating(car, specs, mass, top.speed)
         val wheel = top.speed * (mass * factor.value * top.a + resist(top.speed))
-        val drive = EFFICIENCY[car.drive] ?: ANY_DRIVE
-        val eta = drive.value + if (car.fuel == "E") ELECTRIC_BONUS else 0.0
 
         fun share(force: Double) = force * top.speed / wheel
         val inertia = share(mass * factor.value * top.a)
@@ -161,7 +202,7 @@ object PowerEstimate {
         return Solution(
             wheel / eta,
             mapOf(
-                Part.DRIVE to drive.sigma / eta,
+                Part.DRIVE to f.etaSigma / eta,
                 Part.ROTATING to inertia * factor.sigma / factor.value,
                 Part.LOAD to (inertia + share(mass * G * 0.01)) * (if (run.info.load != null) 0.015 else 0.04),
                 Part.SHAPE to air * hypot(if (specs.area != null) 0.04 else 0.1, if (specs.cw != null) 0.04 else 0.1),
