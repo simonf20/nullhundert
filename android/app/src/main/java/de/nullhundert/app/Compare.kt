@@ -82,7 +82,7 @@ private fun Table(title: String, rows: List<Versus>, note: String? = null, unit:
         Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
         HorizontalDivider(Modifier.padding(top = 10.dp, bottom = 6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Spacer(Modifier.weight(2.4f))
+            Spacer(Modifier.weight(2.7f))
             for (name in listOf(stringResource(R.string.run_number, 1), stringResource(R.string.run_number, 2), stringResource(R.string.difference))) {
                 Text(if (unit.isEmpty()) name else "$name\n[$unit]", Modifier.weight(1f), soft, textAlign = TextAlign.End, maxLines = 2, style = MaterialTheme.typography.labelMedium)
             }
@@ -98,7 +98,7 @@ private fun Table(title: String, rows: List<Versus>, note: String? = null, unit:
                 Text(buildAnnotatedString {
                     append(row.name)
                     if (row.unit.isNotEmpty() && row.unit != unit) withStyle(SpanStyle(fontSize = 11.sp)) { append(" [${row.unit.replace("/", "\u2060/\u2060")}]") }
-                }, Modifier.weight(2.4f), soft, maxLines = 2, style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp))
+                }, Modifier.weight(2.7f), soft, maxLines = 2, style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp))
                 listOf(number(row.a, row.digits), number(row.b, row.digits), gap).forEachIndexed { n, value ->
                     val ink = if (n < 2) MaterialTheme.colorScheme.onSurface else if (!counts) soft else if ((difference > 0) == row.more) goodColor else torqueColor
                     Text(

@@ -258,7 +258,7 @@ private fun EngineInfo.inUnit(): EngineInfo {
     if (!electric || !Units.mph) return this
     fun turn(kmh: Int) = Units.toUnit(kmh.toDouble()).roundToInt()
     fun turn(rows: List<RpmPoint>) = rows.map { RpmPoint(turn(it.rpm), it.value) }
-    return EngineInfo(lag, parts, turn(torque), turn(power), plateau?.let { turn(it.first) to turn(it.second) }, measured, shifts, shiftTime, boost, checks, details, true, full, weightless)
+    return EngineInfo(lag, parts, turn(torque), turn(power), plateau?.let { turn(it.first) to turn(it.second) }, measured, shifts, shiftTime, boost, checks, details, true, full, weightless, pedal)
 }
 
 /** Bereich der unteren Achse */
@@ -395,6 +395,13 @@ internal fun PowerCurve(run: SavedRun, raw: EngineInfo, second: EngineInfo? = nu
             Legend(stringResource(R.string.obd_power), "${number(power.value)} PS", stringResource(R.string.at_rpm, "${power.rpm}", unit), POWER, right = true)
         }
         PowerChart(info, other, power.rpm)
+        if (info.pedal != null || !info.full) Soft(
+            listOfNotNull(
+                info.pedal?.let { stringResource(R.string.power_pedal, number(it)) },
+                if (!info.full) stringResource(R.string.power_partial) else if ((info.pedal ?: 100.0) < 92) stringResource(R.string.power_counts) else null,
+                other?.pedal?.let { stringResource(R.string.power_pedal_second, number(it)) }
+            ).joinToString(" ")
+        )
         val known = (run.car?.ccm ?: 0) > 0
         val net = netTorque && known
         Soft(
@@ -403,7 +410,6 @@ internal fun PowerCurve(run: SavedRun, raw: EngineInfo, second: EngineInfo? = nu
                     if (info.electric) R.string.power_electric else if (!info.measured) R.string.power_from_weight else if (run.info.net) R.string.power_net
                     else if (net) R.string.power_less_friction else R.string.power_reported
                 ),
-                if (!info.full) stringResource(R.string.power_partial) else null,
                 if (other != null) stringResource(R.string.power_dashed) else null,
                 if (heat != null && heat.per10 < -1) stringResource(R.string.power_heat, number(-heat.per10), heat.count) else null,
                 if (info.measured && !run.info.net && !known) stringResource(R.string.friction_needs_ccm) else null
@@ -511,7 +517,7 @@ private fun ShiftSwitch(run: SavedRun, info: EngineInfo, state: UiState, onTry: 
     val on = state.shiftOn && saved != null
     if (info.electric) return
     if (points.isEmpty() && !on) {
-        Soft(stringResource(if (info.torque.isEmpty()) R.string.shift_no_curve else R.string.shift_no_gears), Modifier.padding(horizontal = 4.dp))
+        Soft(stringResource(if (info.torque.isEmpty()) R.string.shift_no_curve else if (!info.full) R.string.shift_needs_full else R.string.shift_no_gears), Modifier.padding(horizontal = 4.dp))
         return
     }
     InfoCard {

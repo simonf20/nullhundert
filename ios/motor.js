@@ -147,6 +147,7 @@ function torqueFromDriving({ curve }, kg, rpm, kmh, t) {
 /**
  * Drehmoment über der Drehzahl aus allen Anstiegen der Drehzahl: { rows: [[U/min, Nm], …], full }.
  * Zuerst zählt nur Vollgas. Reicht das nicht, nimmt die App alle Anstiege, dann ist full false und die Kurve womöglich zu niedrig.
+ * Ohne brauchbaren Anstieg zählt jeder Messwert, denn eine Kurve soll es immer geben.
  */
 function torqueCurve(run, lag, kg) {
   const { obd } = run;
@@ -155,9 +156,10 @@ function torqueCurve(run, lag, kg) {
     return obd.load ? (lastBefore(obd.load, t) ?? 0) >= 80 : true;
   };
   const rises = risesOf(obd.rpm);
-  const collect = (all) => {
+  const collect = (all, spans = rises, fewest = 4) => {
     const bins = new Map();
-    for (const { from, to } of rises) {
+    const pulling = obd.torque || all; // die Schätzung schwankt, bei Vollgas zählt darum ihr Mittel
+    for (const { from, to } of spans) {
       let last = null;
       const inside = obd.rpm.filter(([t]) => t >= from && t <= to);
       for (const [t, rpm] of inside) {
@@ -172,12 +174,14 @@ function torqueCurve(run, lag, kg) {
     }
     // Mehrere Gänge kommen an derselben Drehzahl vorbei. Es zählen die, in denen der Motor zieht. Ganz wenig Drehmoment gehört noch zum Gasgeben oder Schalten.
     const top = Math.max(0, ...[...bins.values()].flat());
-    const rows = [...bins].sort((a, b) => a[0] - b[0]).map(([rpm, list]) => [rpm, mean(obd.torque ? list.filter((nm) => nm >= 0.85 * Math.max(...list)) : list)]).filter(([, nm]) => !obd.torque || nm > 0.3 * top);
+    const rows = [...bins].sort((a, b) => a[0] - b[0]).map(([rpm, list]) => [rpm, mean(pulling ? list.filter((nm) => nm >= 0.85 * Math.max(...list)) : list)]).filter(([, nm]) => !pulling || nm > 0.3 * top);
     const near = (a, b) => b && Math.abs(a[0] - b[0]) <= 2 * BIN;
-    return rows.length < 4 ? [] : rows.map((row, i) => [row[0], near(row, rows[i - 1]) && near(row, rows[i + 1]) ? (rows[i - 1][1] + 2 * row[1] + rows[i + 1][1]) / 4 : row[1]]);
+    return rows.length < fewest ? [] : rows.map((row, i) => [row[0], near(row, rows[i - 1]) && near(row, rows[i + 1]) ? (rows[i - 1][1] + 2 * row[1] + rows[i + 1][1]) / 4 : row[1]]);
   };
   const best = collect(false);
-  return best.length ? { rows: best, full: true } : { rows: obd.torque ? collect(true) : [], full: false };
+  if (best.length) return { rows: best, full: true };
+  const some = collect(true);
+  return { rows: some.length ? some : collect(true, [{ from: -Infinity, to: Infinity }], 2), full: false };
 }
 
 /** Die Drehzahl, ab der der nächste Gang mehr Zug bringt. late heißt: Das tritt im gemessenen Bereich nicht ein. */
@@ -370,7 +374,7 @@ export function analyse(raw, { kg = null, fuel = null, codes, gears = [], ccm = 
   const wide = torque.filter(([, nm]) => nm >= 0.97 * most).map(([rpm]) => rpm);
   const shifts = shiftsOf(run, parts, lag).map((shift) => ({ ...shift, best: torque.length ? bestShift(torque, ...shift.ratios) : null }));
   return {
-    lag, parts, torque, power, peakTorque: top(torque), plateau: wide.length ? [Math.min(...wide), Math.max(...wide)] : null, peakPower: top(power), measured: !!run.obd.torque, full, weightless: !run.obd.torque && !kg, shifts, shiftTime: shifts.length ? mean(shifts.map((s) => s.seconds)) : null, boost: boostOf(run),
+    lag, parts, torque, power, peakTorque: top(torque), plateau: wide.length ? [Math.min(...wide), Math.max(...wide)] : null, peakPower: top(power), measured: !!run.obd.torque, full, weightless: !run.obd.torque && !kg, pedal: raw.obd.pedal ? Math.max(...raw.obd.pedal.map((p) => p[1])) : null, shifts, shiftTime: shifts.length ? mean(shifts.map((s) => s.seconds)) : null, boost: boostOf(run),
     details: detailsOf(run, pulls, fuel), checks: checksOf(run, pulls, fuel, codes),
   };
 }

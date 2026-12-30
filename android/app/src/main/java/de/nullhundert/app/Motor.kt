@@ -48,6 +48,8 @@ class EngineInfo(
     val full: Boolean = true,
     /** Das Auto meldet kein Drehmoment, und das Gewicht fehlt */
     val weightless: Boolean = false,
+    /** Höchster gemeldeter Wert des Gaspedals in %, null ohne Angabe */
+    val pedal: Double? = null,
 ) {
     val peakTorque get() = torque.maxByOrNull { it.value }
     val peakPower get() = power.maxByOrNull { it.value }
@@ -239,14 +241,16 @@ object Motor {
     /**
      * Drehmoment über der Drehzahl aus allen Anstiegen der Drehzahl, dazu, ob es Vollgas war.
      * Zuerst zählt nur Vollgas. Reicht das nicht, nimmt die App alle Anstiege, dann ist die Kurve womöglich zu niedrig.
+     * Ohne brauchbaren Anstieg zählt jeder Messwert, denn eine Kurve soll es immer geben.
      */
     private fun torqueCurve(data: Data, lag: Double, kg: Double?): Pair<List<RpmPoint>, Boolean> {
         fun wide(t: Double) = if (data[ObdValue.PEDAL] != null) data.full(t) else data[ObdValue.LOAD]?.let { (it.before(t) ?: 0.0) >= 80 } ?: true
         val torque = data[ObdValue.TORQUE]
         val rises = risesOf(data.rpm)
-        fun collect(all: Boolean): List<RpmPoint> {
+        fun collect(all: Boolean, spans: List<GearPart> = rises, fewest: Int = 4): List<RpmPoint> {
+            val pulling = torque != null || all // die Schätzung schwankt, bei Vollgas zählt darum ihr Mittel
             val bins = sortedMapOf<Int, MutableList<Double>>()
-            for (rise in rises) {
+            for (rise in spans) {
                 var last: Double? = null
                 for (p in data.rpm) {
                     if (p.t < rise.from || p.t > rise.to || (!all && !wide(p.t))) continue
@@ -259,9 +263,9 @@ object Motor {
             }
             // Mehrere Gänge kommen an derselben Drehzahl vorbei. Es zählen die, in denen der Motor zieht. Ganz wenig Drehmoment gehört noch zum Gasgeben oder Schalten.
             val top = bins.values.maxOfOrNull { it.max() } ?: 0.0
-            val rows = bins.map { (rpm, list) -> RpmPoint(rpm, if (torque == null) list.average() else list.filter { it >= 0.85 * list.max() }.average()) }
-                .filter { torque == null || it.value > 0.3 * top }
-            if (rows.size < 4) return emptyList()
+            val rows = bins.map { (rpm, list) -> RpmPoint(rpm, if (!pulling) list.average() else list.filter { it >= 0.85 * list.max() }.average()) }
+                .filter { !pulling || it.value > 0.3 * top }
+            if (rows.size < fewest) return emptyList()
             return rows.mapIndexed { i, p ->
                 val a = rows.getOrNull(i - 1)?.takeIf { p.rpm - it.rpm <= 2 * BIN }
                 val b = rows.getOrNull(i + 1)?.takeIf { it.rpm - p.rpm <= 2 * BIN }
@@ -269,7 +273,8 @@ object Motor {
             }
         }
         val best = collect(false)
-        return if (best.isNotEmpty()) best to true else (if (torque != null) collect(true) else emptyList()) to false
+        if (best.isNotEmpty()) return best to true
+        return collect(true).ifEmpty { collect(true, listOf(GearPart(0.0, Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY, 0.0, 0.0)), 2) } to false
     }
 
     private fun bestShift(curve: List<RpmPoint>, from: Double, to: Double): BestShift {
@@ -481,7 +486,7 @@ object Motor {
         return EngineInfo(
             lag, parts, torque, torque.map { RpmPoint(it.rpm, it.value * it.rpm / PS) }, if (wide.isEmpty()) null else wide.min() to wide.max(),
             data[ObdValue.TORQUE] != null, shifts, if (shifts.isEmpty()) null else shifts.map { it.seconds }.average(), boostOf(data),
-            checksOf(data, pulls, fuel, codes), detailsOf(data, pulls, fuel), full = full, weightless = torques == null && (kg == null || kg <= 0)
+            checksOf(data, pulls, fuel, codes), detailsOf(data, pulls, fuel), full = full, weightless = torques == null && (kg == null || kg <= 0), pedal = obd[ObdValue.PEDAL]?.maxOfOrNull { it.value }
         )
     }
 

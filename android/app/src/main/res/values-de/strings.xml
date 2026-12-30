@@ -441,9 +441,13 @@
     <string name="power_guess">Leistung, geschätzt</string>
     <string name="power_plot">Leistung und Drehmoment über der Drehzahl</string>
     <string name="power_curve">Leistungskurve</string>
-    <string name="power_missing">Dafür muss die Drehzahl in einem Gang länger steigen, am besten mit Vollgas.</string>
+    <string name="power_missing">Das Auto hat zu wenige Werte gemeldet.</string>
     <string name="power_missing_weight">Das Auto meldet kein Drehmoment. Mit dem Gewicht in der Garage kann die App es schätzen.</string>
-    <string name="power_partial">Ohne Vollgas gemessen. Mit Vollgas kann die Kurve höher liegen.</string>
+    <string name="power_partial">Mit Vollgas kann die Kurve höher liegen.</string>
+    <string name="power_pedal">Maximales Gaspedal: %1$s %%.</string>
+    <string name="power_pedal_second">Fahrt 2: %1$s %%.</string>
+    <string name="power_counts">Die App wertet das als Vollgas.</string>
+    <string name="shift_needs_full">Die Schaltempfehlung beim Fahren braucht eine Fahrt mit Vollgas.</string>
     <string name="at_rpm">bei %1$s %2$s</string>
     <string name="power_reported">So meldet es das Steuergerät, samt der Reibung im Motor. Darum wirkt es oft zu hoch.</string>
     <string name="power_from_weight">Geschätzt aus Beschleunigung und Gewicht.</string>
@@ -746,7 +750,7 @@
     <string name="detail_cat">Katalysator, max.</string>
     <string-array name="news_1_25">
         <item>Fahrtdetails: Startpunkt direkt unter der Karte. In der großen Karte blätterst du zwischen Diagramm, Werten und Koordinaten und wischst sie nach unten weg</item>
-        <item>Leistungskurve: klappt jetzt auch bei Autos, deren Gaspedal nie 100 % meldet, bei kurzen Fahrten und ohne erkannten Gang</item>
+        <item>Leistungskurve: entsteht jetzt bei jeder Fahrt mit Drehzahl und Drehmoment, auch ohne Vollgas. Darunter steht das maximale Gaspedal</item>
         <item>Der Gang über OBD kommt schneller und öfter</item>
         <item>Messwerte mit Minimum, wo es etwas aussagt, etwa Querbeschleunigung, Zündwinkel oder Bordspannung</item>
     </string-array>
