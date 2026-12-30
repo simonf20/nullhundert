@@ -175,7 +175,7 @@ function ValueCard({ runs, drives, cfg, times, names, act = () => null, mark = '
     [names[0], times],
     [names[1], ways.map(([x, w]) => ({ label: x.label, value: decimal(w, 1), unit: 'm', id: `w${x.key}`, ...act(`w${x.key}`) }))],
     ['Fahrdynamik', Object.keys(FORCES).filter((key) => forces.includes(key)).map((key) => ({ id: key, ...force(key), ...(max[key] > 0 && act(key)) }))],
-    ['Fahrzeugdaten', obdPeakTiles(Object.fromEntries(Object.entries(max.obd).filter(([key]) => !obdValues || obdValues.includes(key)))).map((item) => ({ ...item, ...act(item.id) }))],
+    ['Fahrzeugdaten', obdPeakTiles(Object.fromEntries(Object.entries(max.obd).filter(([key]) => !obdValues || obdValues.includes(key))), max.low).map((item) => ({ ...item, ...act(item.id) }))],
   ].filter(([, items]) => items.length);
   if (!pages.length) return null;
   const picked = pages.flatMap(([, items]) => items).find((x) => x.from);
@@ -361,7 +361,7 @@ function Speed({ live: source, max, demo, cfg, obd, onCalibrate, onReset }) {
   // Mit eigenem Provider sind das Titelleiste und Reiterleiste. iOS rückt den Inhalt selbst dazwischen.
   const { top, bottom } = useSafeAreaInsets();
   const live = useLive(source);
-  const extra = obdTiles(live, max.obd ?? {});
+  const extra = obdTiles(live, max.obd ?? {}, max.low ?? {});
   const forces = forceTiles(live, max, cfg.forces);
   const shown = tilesOf(cfg, 'speed').filter((key) => !cfg.hidden.includes(key) && (key !== 'values' || forces.length + extra.length > 0));
   // Der Tacho nimmt, was die übrigen Kacheln frei lassen

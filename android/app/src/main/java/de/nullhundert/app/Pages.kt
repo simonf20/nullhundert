@@ -307,16 +307,25 @@ fun forceFacts(live: Live?, max: Maxima, wanted: Set<Force>): List<Fact> {
             )
             Force.GAS -> fact(it, live?.forward ?: 0.0, max.gas)
             Force.BRAKE -> fact(it, -(live?.forward ?: 0.0), max.brake)
-            Force.SIDE -> fact(it, abs(live?.right ?: 0.0), max.side)
+            // Nach rechts positiv, das Minimum gehört also zur Linkskurve
+            Force.SIDE -> {
+                val now = if (known) live.right else 0.0
+                fun text(v: Double, sign: String) = if (v > 0.005) sign + Garage.decimal(v, 2) else "–"
+                Fact(
+                    stringResource(it.title), if (!known) "–" else (if (now < -0.005) "−" else "") + "${Garage.decimal(abs(now), 2)} g",
+                    stringResource(R.string.min_value, text(max(max.left, -now), "−")) + " · " + stringResource(R.string.max_value, text(max(max.right, now), ""))
+                )
+            }
         }
     }
 }
 
 /** Fahrzeugdaten des OBD-Adapters, leer ohne. Was gerade fehlt, steht als Strich. */
 @Composable
-fun obdFacts(view: ObdView, max: Map<ObdValue, Double> = view.max): List<Fact> = view.keys.map { key ->
+fun obdFacts(view: ObdView, max: Map<ObdValue, Double> = view.max, min: Map<ObdValue, Double> = view.min): List<Fact> = view.keys.map { key ->
     val most = listOfNotNull(max[key], view.max[key]).maxOrNull()
-    Fact(stringResource(key.title), "${key.text(view.now[key])} ${key.unit}", stringResource(R.string.max_value, key.text(most)))
+    val least = if (key in ObdValue.LOW) stringResource(R.string.min_value, key.text(listOfNotNull(min[key], view.min[key]).minOrNull())) + " · " else ""
+    Fact(stringResource(key.title), "${key.text(view.now[key])} ${key.unit}", least + stringResource(R.string.max_value, key.text(most)))
 }
 
 /** Kacheln in gleich breiten Spalten. inner = true in einer Karte, sonst stehen sie für sich auf der Seite. */

@@ -64,6 +64,8 @@ export class LiveTracker {
     this.peakForward = 0;
     this.peakBrake = 0;
     this.peakSide = 0;
+    this.peakLeft = 0;
+    this.peakRight = 0;
     this.peakSpeed = this.speed * 3.6; // km/h
   }
 
@@ -144,7 +146,10 @@ export class LiveTracker {
     this.speed = Math.max(0, this.speed + along * dt);
     this.peakForward = Math.max(this.peakForward, along / G);
     this.peakBrake = Math.max(this.peakBrake, -along / G);
-    this.peakSide = Math.max(this.peakSide, Math.abs(dot(d, side)) / G);
+    const across = dot(d, side) / G;
+    this.peakSide = Math.max(this.peakSide, Math.abs(across));
+    this.peakLeft = Math.max(this.peakLeft, -across);
+    this.peakRight = Math.max(this.peakRight, across);
     // Starke Kräfte nach oben oder unten kommen nicht vom Fahren, dann bewegt jemand das Handy
     if (this.offSince === null && Math.abs(dot(d, rest)) / len(rest) < 0.4 * G) this.map()?.add(dot(d, side) / G, along / G, this.lastFix?.speed > DRIVING);
 
@@ -253,6 +258,6 @@ export class LiveTracker {
       base.forward = dot(d, this.axes.ahead) / G;
       base.right = dot(d, this.axes.side) / G;
     }
-    return { ...base, peakForward: this.peakForward, peakBrake: this.peakBrake, peakSide: this.peakSide, peakSpeed: this.peakSpeed, map: this.shownMap()?.points ?? [] };
+    return { ...base, peakForward: this.peakForward, peakBrake: this.peakBrake, peakSide: this.peakSide, peakLeft: this.peakLeft, peakRight: this.peakRight, peakSpeed: this.peakSpeed, map: this.shownMap()?.points ?? [] };
   }
 }

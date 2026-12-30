@@ -140,12 +140,15 @@ function PowerChart({ info, other }) {
   );
 }
 
+/** Höchste Leistung, nur wenn sie bei Vollgas gemessen ist. Sonst taugt sie nicht für den Vergleich mit anderen Fahrten. */
+const fullPower = (info) => (info.full === false ? undefined : info.peakPower?.[1]);
+
 export function PowerCurve({ info: raw, other: second, heat, net, onNet }) {
   const { s, dark } = useTheme();
   const info = raw.torque.length ? inUnit(raw) : raw;
   const other = second && inUnit(second);
   if (!info.torque.length) {
-    return <View style={s.card}><Text style={s.strong}>{t('Leistungskurve')}</Text><Text style={s.soft}>{t(info.electric ? 'Dafür muss die Fahrt schneller und länger sein.' : 'Dafür fehlen Werte bei Vollgas. Ohne Drehmoment vom Auto braucht die App das Gewicht in der Garage.')}</Text></View>;
+    return <View style={s.card}><Text style={s.strong}>{t('Leistungskurve')}</Text><Text style={s.soft}>{t(info.electric ? 'Dafür muss die Fahrt schneller und länger sein.' : info.weightless ? 'Das Auto meldet kein Drehmoment. Mit dem Gewicht in der Garage kann die App es schätzen.' : 'Dafür muss die Drehzahl in einem Gang länger steigen, am besten mit Vollgas.')}</Text></View>;
   }
   const { peakPower, peakTorque, plateau } = info;
   const at = (a, b) => (info.electric ? `${t('bei')} ${[...new Set([Math.round(a), Math.round(b)])].join('–')} ${unitName()}` : t(a === b ? 'bei {x} U/min' : 'bei {x}–{y} U/min', { x: a, y: b }));
@@ -158,6 +161,7 @@ export function PowerCurve({ info: raw, other: second, heat, net, onNet }) {
         <Legend right name={t('Leistung')} color={COLORS.power[dark ? 1 : 0]} value={[`${number(peakPower[1])} PS`, at(peakPower[0], peakPower[0])]} />
       </View>
       <PowerChart info={info} other={other} />
+      {info.full === false && <Text style={[s.soft, { fontSize: 15 }]}>{t('Ohne Vollgas gemessen. Mit Vollgas kann die Kurve höher liegen.')}</Text>}
       <Text style={[s.soft, { fontSize: 15 }]}>
         {[t(info.measured ? (net === undefined ? 'So meldet es das Steuergerät, die Reibung des Motors ist schon abgezogen.' : net ? 'Vom Steuergerät, abzüglich der geschätzten Reibung im Motor.' : 'So meldet es das Steuergerät, samt der Reibung im Motor. Darum wirkt es oft zu hoch.') : info.electric ? 'Geschätzt aus Beschleunigung und Gewicht, über der Geschwindigkeit. Dein Auto hat nur einen Gang und meldet keine Drehzahl, darum hat das Drehmoment am Rad dieselbe Form wie am Motor.' : 'Geschätzt aus Beschleunigung und Gewicht.'), other && t('Gestrichelt Fahrt 2.'),
           heat && heat.per10 < -1 && t('Je 10 °C wärmerer Ansaugluft fehlen etwa {x} PS (aus {y} Fahrten).', { x: number(-heat.per10), y: heat.count })].filter(Boolean).join(' ')}
@@ -314,9 +318,9 @@ export function EngineView({ run, runs, cfg, codes, onOpen, onShare, onDemo, onC
   const info = useMemo(() => run && engineOf(run, cfg, run.demo ? [] : codes), [run, codes, cfg.learned, cfg.cars, cfg.netTorque]);
   // Fahrten mit demselben Umbau, für den Einfluss der Wärme und den Vergleich mit früher
   const alike = useMemo(() => runs.filter((r) => run && hasEngine(r, carOf(r, cfg)) && !r.demo === !run.demo && stateName(r) === stateName(run)).slice(0, 12)
-    .map((r) => ({ time: r.time, intake: r.obd?.intake?.[0][1], ps: engineOf(r, cfg).peakPower?.[1] })).filter((e) => e.ps), [runs, run, cfg.netTorque]);
+    .map((r) => ({ time: r.time, intake: r.obd?.intake?.[0][1], ps: fullPower(engineOf(r, cfg)) })).filter((e) => e.ps), [runs, run, cfg.netTorque]);
   const heat = useMemo(() => heatEffect(alike.filter((e) => e.intake !== undefined)), [alike]);
-  const trend = run && trendCheck(info.peakPower?.[1], alike.filter((e) => e.time < run.time).map((e) => e.ps));
+  const trend = run && trendCheck(fullPower(info), alike.filter((e) => e.time < run.time).map((e) => e.ps));
   if (!run) {
     return (
       <>

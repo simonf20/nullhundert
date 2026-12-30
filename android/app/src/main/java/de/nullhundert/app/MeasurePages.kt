@@ -97,7 +97,7 @@ import kotlinx.coroutines.delay
 fun LivePage(state: UiState, padding: PaddingValues, onReset: () -> Unit, onCalibrate: () -> Unit, onObd: () -> Unit, read: () -> Live?) =
     BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
         val live = rememberLive(read)
-        val extra = obdFacts(rememberLive(Runs::obdView), state.highest.obd)
+        val extra = obdFacts(rememberLive(Runs::obdView), state.highest.obd, state.highest.low)
         val forces = forceFacts(live, state.highest, state.forces)
         val shown = state.tilesOf(R.string.live).filter { it !in state.hidden && (it != Tile.VALUES || forces.size + extra.size > 0) }
         // Der Tacho nimmt, was die übrigen Kacheln frei lassen. Gerollt wird nur auf kleinen Handys mit vielen Fahrzeugdaten.
@@ -442,7 +442,7 @@ private fun LiveCard(wanted: Set<Force>, circle: Boolean) {
     val rim = dialBlue.toArgb()
     val description = stringResource(R.string.live_description)
     val extra = obdFacts(rememberLive(Runs::obdView))
-    val forces = forceFacts(now, Maxima(now.peakSpeed, now.peakForward, now.peakBrake, now.peakSide), wanted)
+    val forces = forceFacts(now, Maxima(now.peakSpeed, now.peakForward, now.peakBrake, now.peakSide, left = now.peakLeft, right = now.peakRight), wanted)
     if (forces.isEmpty() && extra.isEmpty()) return
     if (!circle) return ValuesCard(forces, extra)
     ValuesCard(forces, extra) {
@@ -603,7 +603,7 @@ private fun ValueCard(
                 Force.SIDE -> Fact(stringResource(R.string.max_value, stringResource(it.title)).replaceFirstChar(Char::uppercase), force(top.side))
             }.with(if (top.of(it.name)?.let { v -> v > 0 } == true) act(it.name) else null)
         },
-        R.string.obd_data to top.obd.filterKeys { it in obdValues }.map { (key, value) -> Fact(stringResource(key.title), "${key.text(value)} ${key.unit}").with(act(key.key)) }
+        R.string.obd_data to top.obd.filterKeys { it in obdValues }.map { (key, value) -> Fact(stringResource(key.title), "${key.text(value)} ${key.unit}", top.low[key]?.let { stringResource(R.string.min_value, key.text(it)) }).with(act(key.key)) }
     ).filter { it.second.isNotEmpty() }
     if (pages.isEmpty()) return
     val picked = pages.flatMap { it.second }.find { it.origin != null }

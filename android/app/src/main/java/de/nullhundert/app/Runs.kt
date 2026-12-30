@@ -41,6 +41,7 @@ data class RunInfo(
 ) {
     /** Höchste Fahrzeugdaten des Laufs. */
     val obdPeaks get() = obd.mapValues { (_, points) -> points.maxOf { it.value } }
+    val obdLows get() = obd.filterKeys { it in ObdValue.LOW }.mapValues { (_, points) -> points.minOf { it.value } }
 
     fun obdJson(): JSONObject? = if (obd.isEmpty()) null else JSONObject().also {
         for ((key, points) in obd) it.put(key.key, jsonRows(points.map { p -> listOf(p.t, p.value) }))
@@ -798,7 +799,7 @@ object Runs {
         val before = lastFix
         lastFix = fix
         // Fahrzeugdaten kommen viel öfter, einmal pro GPS-Wert reicht zum Speichern
-        saveHighest((if (before != null) highest.with(before, fix) else highest).withObd(log.max))
+        saveHighest((if (before != null) highest.with(before, fix) else highest).withObd(log.max, log.min))
     }
 
     fun resetHighest() {

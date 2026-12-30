@@ -10,7 +10,7 @@ import { photoUri } from './bilder';
 import { fromUnit, shown, toUnit, unitName } from './einheit';
 import { COLORS } from './garage';
 import { NO_MAX } from './hoechstwerte';
-import { VALUES } from './obd';
+import { LOW_VALUES, VALUES } from './obd';
 import { curveMarks, sec } from './laeufe';
 import { GPS_KINDS } from './geraete';
 import { SystemIcon } from './symbol';
@@ -229,10 +229,10 @@ export function Rule({ style }) {
 }
 
 /** Kleine Kachel mit einem Wert, auf Wunsch mit dem Maximum oder einem Zusatz (sub) darunter. Mit onPress lässt sie sich auswählen. */
-export function Tile({ label, value, unit, max, sub, selected, onPress, big, size = big ? 25 : 20, inner }) {
+export function Tile({ label, value, unit, min, max, sub, selected, onPress, big, size = big ? 25 : 20, inner }) {
   const small = big ? 14 : 12;
   const { C, s } = useTheme();
-  const below = sub ?? (max === undefined ? undefined : t('max. {x}', { x: max }));
+  const below = sub ?? (max === undefined ? undefined : [min !== undefined && t('min. {x}', { x: min }), t('max. {x}', { x: max })].filter(Boolean).join(' · '));
   const Frame = onPress ? Pressable : View;
   return (
     <Frame
@@ -267,34 +267,41 @@ export function Tiles({ items, columns = 2, ...rest }) {
 }
 
 /** Fahrwerte vom Handy oder dem GPS-Gerät, die sich zeigen oder ausblenden lassen. */
-export const FORCES = { speed: 'Geschwindigkeit', gas: 'Beschleunigung', brake: 'Verzögerung', side: 'Querbeschleunigung' };
+export const FORCES = { speed: 'Geschwindigkeit', gas: 'Beschleunigung längs', brake: 'Verzögerung längs', side: 'Querbeschleunigung' };
 
-/** Die gewünschten Fahrwerte: groß der aktuelle Wert, darunter das Maximum aus max = { speed in km/h, gas, brake, side }. */
+/** Die gewünschten Fahrwerte: groß der aktuelle Wert, darunter das Maximum aus max = { speed in km/h, gas, brake, side, left, right }. Quer ist nach rechts positiv, das Minimum gehört also zur Linkskurve. */
 export function forceTiles(live, max, keys) {
   // Der Sensor ist schneller als das GPS, von dem die Maxima kommen. Darum liegt das Maximum nie unter dem aktuellen Wert.
   const force = (key, now) => {
     const high = Math.max(max[key], live.aligned ? now : 0);
     return { label: t(FORCES[key]), value: live.aligned ? gText(Math.max(0, now)) : '–', unit: 'g', max: high > 0.005 ? gText(high) : '–' };
   };
+  const across = () => {
+    const [left, right] = [Math.max(max.left ?? 0, live.aligned ? -live.right : 0), Math.max(max.right ?? 0, live.aligned ? live.right : 0)];
+    const text = (v, sign) => (v > 0.005 ? `${sign}${gText(v)}` : '–');
+    const now = live.aligned ? live.right : 0;
+    return { label: t(FORCES.side), value: live.aligned ? text(Math.abs(now), now < 0 ? '−' : '').replace('–', gText(0)) : '–', unit: 'g', min: text(left, '−'), max: text(right, '') };
+  };
   const speed = Math.max(max.speed, live.gps ? live.kmh : 0);
   const tiles = {
     speed: { label: t(FORCES.speed), value: live.gps ? shown(live.kmh) : '–', unit: unitName(), max: speed > 0 ? shown(speed) : '–' },
-    gas: force('gas', live.forward), brake: force('brake', -live.forward), side: force('side', Math.abs(live.right)),
+    gas: force('gas', live.forward), brake: force('brake', -live.forward), side: across(),
   };
   return Object.keys(tiles).filter((key) => keys.includes(key)).map((key) => tiles[key]);
 }
 
 const higher = (a, b) => (a === undefined || b > a ? b : a);
 /** Fahrzeugdaten des OBD-Adapters, leer ohne. Was gerade fehlt, steht als Strich. */
-export const obdTiles = ({ obd }, max = obd?.max ?? {}) => (obd?.keys ?? []).map((key) => {
+const lower = (a, b) => (a === undefined || b < a ? b : a);
+export const obdTiles = ({ obd }, max = obd?.max ?? {}, min = obd?.min ?? {}) => (obd?.keys ?? []).map((key) => {
   const { name, unit, digits } = VALUES[key];
   const text = (v) => (v === undefined ? '–' : decimal(v, digits).replace('-', '−'));
-  return { label: t(name), value: text(obd.now[key]), unit: unitText(unit), max: text(higher(max[key], obd.max[key])) };
+  return { label: t(name), value: text(obd.now[key]), unit: unitText(unit), max: text(higher(max[key], obd.max[key])), ...(LOW_VALUES.includes(key) ? { min: text(lower(min[key], obd.min?.[key])) } : null) };
 });
 
-/** Höchste Fahrzeugdaten eines Laufs oder einer Fahrt. */
-export const obdPeakTiles = (high) => Object.entries(high).map(([key, v]) => (
-  { id: key, label: t(VALUES[key].name), value: decimal(v, VALUES[key].digits).replace('-', '−'), unit: unitText(VALUES[key].unit) }
+/** Höchste Fahrzeugdaten eines Laufs oder einer Fahrt, bei manchen mit dem niedrigsten Wert darunter. */
+export const obdPeakTiles = (high, low = {}) => Object.entries(high).map(([key, v]) => (
+  { id: key, label: t(VALUES[key].name), value: decimal(v, VALUES[key].digits).replace('-', '−'), unit: unitText(VALUES[key].unit), ...(low[key] === undefined ? null : { sub: t('min. {x}', { x: decimal(low[key], VALUES[key].digits).replace('-', '−') }) }) }
 ));
 
 /** Zwei oder vier Kacheln stehen zu zweit, eine allein, sonst zu dritt. */
@@ -955,7 +962,7 @@ export function ValuesCard({ live, forces, extra, circle, hint }) {
 /** Messwerte während der Messung, mit den Maxima seit dem Beginn des Laufs. */
 export function LiveView({ live: source, forces, circle }) {
   const live = useLive(source);
-  const peaks = { speed: live.peakSpeed, gas: live.peakForward, brake: live.peakBrake, side: live.peakSide };
+  const peaks = { speed: live.peakSpeed, gas: live.peakForward, brake: live.peakBrake, side: live.peakSide, left: live.peakLeft, right: live.peakRight };
   return <ValuesCard hint circle={circle} live={live} forces={forceTiles(live, peaks, forces)} extra={obdTiles(live)} />;
 }
 

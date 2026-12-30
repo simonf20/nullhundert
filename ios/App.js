@@ -305,7 +305,7 @@ function Main() {
   const watchMax = (fix) => {
     const before = lastFix.current;
     lastFix.current = fix;
-    saveMax((max) => raiseObd(raise(max, before, fix), log.max));
+    saveMax((max) => raiseObd(raise(max, before, fix), log.max, log.min));
   };
 
   /** Gelerntes über das Auto: Gänge und wie genau sein Tempo ist. Die Demo hat ihr eigenes Auto. */

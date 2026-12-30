@@ -57,7 +57,7 @@ class DriveRecorder(private val clock: () -> Long) {
     fun onObd(all: Map<ObdValue, Double>, keys: List<ObdValue>) {
         val values = all.filterKeys { it in keys }
         obd += values
-        max = max.withObd(values)
+        max = max.withObd(values, values.filterKeys { it in ObdValue.LOW })
     }
 
     fun onAir(value: Air) {

@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import java.util.UUID
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.min
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
@@ -114,6 +115,8 @@ enum class ObdValue(
         val DEFAULTS = listOf(RPM, TORQUE, POWER, BOOST)
 
         /** Was nach der Fahrt am Anfang zu sehen ist */
+        /** Bei diesen zählt auch der niedrigste Wert: zurückgenommene Zündung, zu wenig Kraftstoffdruck, schwache Batterie oder mageres und fettes Gemisch. */
+        val LOW = listOf(TIMING, MIX, LAMBDA, TRIM_SHORT, TRIM_LONG, RAIL, VOLT, BATTERY)
         val SEEN = listOf(RPM, GEAR, TORQUE, POWER, BOOST, PEDAL, TIMING, MIX, INTAKE, COOLANT, OIL)
 
         /** Was es nur mit Verbrennungsmotor gibt. Für Elektroautos blendet die App es aus. */
@@ -366,8 +369,11 @@ class Elm(
                 slowAt = now()
             }
             // Seltenere Werte füllen freie Plätze der Sammelanfrage, sonst bekommen sie jede dritte Runde eine eigene
-            val free = (batch - round.size % batch) % batch
-            val room = minOf(mid.size, if (free > 0) free else if (count % 3 == 0 || fast.isEmpty()) batch else 0)
+            // Drehzahl und Tempo fahren in jeder Sammelanfrage mit, damit der Gang so oft wie möglich kommt
+            val core = if (batch >= 4 && fast.containsAll(GEAR)) GEAR else emptyList()
+            val size = batch - core.size
+            val free = (size - (round.size - core.size) % size) % size
+            val room = minOf(mid.size, if (free > 0) free else if (count % 3 == 0 || fast.isEmpty()) size else 0)
             repeat(room) { round += mid[midNext++ % mid.size] }
             count++
             if (round.isEmpty()) {
@@ -375,29 +381,35 @@ class Elm(
                 if (count % 10 == 0) check()
                 continue
             }
-            val fresh = HashSet<Int>()
-            for (part in round.chunked(batch)) {
-                val found = Obd.readPids(Obd.answerBytes(ask("01" + part.joinToString("", transform = ::hex))))
+            var heard = false
+            for (part in (round - core.toSet()).chunked(size).ifEmpty { listOf(emptyList()) }) {
+                val found = Obd.readPids(Obd.answerBytes(ask("01" + (core + part).joinToString("", transform = ::hex))))
                 known += found
-                fresh += found.keys
+                if (found.isNotEmpty()) heard = true
+                report(ways, found.keys)
             }
-            misses = if (fresh.isEmpty()) misses + 1 else 0
+            misses = if (heard) 0 else misses + 1
             // Manche Adapter können keine Sammelanfragen
             if (misses == 3 && batch > 1) batch = 1
-            if (fresh.isNotEmpty()) tell(true)
+            if (heard) tell(true)
             if (misses > 3) delay(500)
             if (misses > 5) check()
-            val values = LinkedHashMap<ObdValue, Double>()
-            for ((key, way) in ways) {
-                val all = way.parts
-                if (way.from.any { it in fresh } && all.all { it in known }) way.calc(all.map(known::getValue))?.takeIf { !it.isNaN() }?.let { values[key] = it }
-            }
-            if (values.isNotEmpty()) onValues(values)
         }
+    }
+
+    /** Rechnet aus einer Antwort die Werte aus. fresh = die neuen Einzelwerte, der erste eines Wegs muss dabei sein. */
+    private fun report(ways: List<Pair<ObdValue, Way>>, fresh: Set<Int>) {
+        val values = LinkedHashMap<ObdValue, Double>()
+        for ((key, way) in ways) {
+            val all = way.parts
+            if (way.from.first() in fresh && all.all { it in known }) way.calc(all.map(known::getValue))?.takeIf { !it.isNaN() }?.let { values[key] = it }
+        }
+        if (values.isNotEmpty()) onValues(values)
     }
 
     private companion object {
         const val SLOW = 3000L // ms zwischen langsamen Werten
+        val GEAR = listOf(0x0c, 0x0d) // Drehzahl und Tempo, daraus wird der Gang
     }
 }
 
@@ -405,7 +417,7 @@ class Elm(
 class ObdPoint(val t: Double, val value: Double)
 
 /** Für die Kacheln: aktuelle Werte und Maxima der gewünschten keys. */
-class ObdView(val keys: List<ObdValue>, val now: Map<ObdValue, Double>, val max: Map<ObdValue, Double>)
+class ObdView(val keys: List<ObdValue>, val now: Map<ObdValue, Double>, val max: Map<ObdValue, Double>, val min: Map<ObdValue, Double> = emptyMap())
 
 /** Verlauf der letzten Minuten, dazu aktueller Wert und Maximum seit dem Beginn des Laufs. */
 class ObdLog {
@@ -413,6 +425,9 @@ class ObdLog {
     private val now = HashMap<ObdValue, Double>()
     private val at = HashMap<ObdValue, Double>()
     val max = HashMap<ObdValue, Double>()
+
+    /** nur ObdValue.LOW */
+    val min = HashMap<ObdValue, Double>()
     private var heard = 0L // Uhrzeit der letzten Werte in ms
 
     /** Ob der Adapter gerade Werte liefert. Nur ausgewählt oder verbunden zu sein reicht nicht. */
@@ -423,6 +438,7 @@ class ObdLog {
         now.clear()
         at.clear()
         max.clear()
+        min.clear()
         heard = 0L
     }
 
@@ -434,19 +450,22 @@ class ObdLog {
             now[key] = value
             at[key] = t
             max[key] = max(max[key] ?: value, value)
+            if (key in ObdValue.LOW) min[key] = min(min[key] ?: value, value)
         }
     }
 
     fun resetPeaks() {
         max.clear()
         max.putAll(now)
+        min.clear()
+        min.putAll(now.filterKeys { it in ObdValue.LOW })
     }
 
     /** Wert von höchstens age Sekunden vor t */
     fun fresh(key: ObdValue, t: Double, age: Double = 1.0) = now[key]?.takeIf { t - (at[key] ?: 0.0) < age }
 
     /** t ist die Zeit des Sensors. */
-    fun view(keys: List<ObdValue>, t: Double) = ObdView(keys, now.filter { t - (at[it.key] ?: 0.0) < 5 }, max.toMap())
+    fun view(keys: List<ObdValue>, t: Double) = ObdView(keys, now.filter { t - (at[it.key] ?: 0.0) < 5 }, max.toMap(), min.toMap())
 
     /** Werte eines Laufs, leer ohne Daten. */
     fun during(begin: Double, seconds: Double): Map<ObdValue, List<ObdPoint>> {

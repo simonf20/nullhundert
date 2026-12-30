@@ -291,6 +291,7 @@
     <string name="signal_grow">Wachsender Rand</string>
     <string name="best_time">Bisherige Bestzeit</string>
     <string name="best_braking">Kürzester Bremsweg</string>
+    <string name="min_value">min. %1$s</string>
     <string name="max_value">max. %1$s</string>
     <string name="height_unknown">Höhe noch unbekannt</string>
     <string name="height_now">Höhe %1$s, ↑ %2$s, ↓ %3$s</string>
@@ -351,8 +352,8 @@
     <string name="obd_intake">Ansaugluft</string>
     <string name="obd_outside">Außentemperatur</string>
     <string name="obd_volt">Bordspannung</string>
-    <string name="acceleration">Beschleunigung</string>
-    <string name="deceleration">Verzögerung</string>
+    <string name="acceleration">Beschleunigung längs</string>
+    <string name="deceleration">Verzögerung längs</string>
     <string name="lateral">Querbeschleunigung</string>
     <string name="g_forces">G-Kräfte</string>
     <string name="best_times">Bestzeiten</string>
@@ -440,7 +441,9 @@
     <string name="power_guess">Leistung, geschätzt</string>
     <string name="power_plot">Leistung und Drehmoment über der Drehzahl</string>
     <string name="power_curve">Leistungskurve</string>
-    <string name="power_missing">Dafür fehlen Werte bei Vollgas. Ohne Drehmoment vom Auto braucht die App das Gewicht in der Garage.</string>
+    <string name="power_missing">Dafür muss die Drehzahl in einem Gang länger steigen, am besten mit Vollgas.</string>
+    <string name="power_missing_weight">Das Auto meldet kein Drehmoment. Mit dem Gewicht in der Garage kann die App es schätzen.</string>
+    <string name="power_partial">Ohne Vollgas gemessen. Mit Vollgas kann die Kurve höher liegen.</string>
     <string name="at_rpm">bei %1$s %2$s</string>
     <string name="power_reported">So meldet es das Steuergerät, samt der Reibung im Motor. Darum wirkt es oft zu hoch.</string>
     <string name="power_from_weight">Geschätzt aus Beschleunigung und Gewicht.</string>
@@ -736,6 +739,11 @@
     <string name="detail_oil">Öl, max.</string>
     <string name="detail_exhaust">Abgas, max.</string>
     <string name="detail_cat">Katalysator, max.</string>
+    <string-array name="news_1_25">
+        <item>Leistungskurve: klappt jetzt auch bei Autos, deren Gaspedal nie 100 % meldet, bei kurzen Fahrten und ohne erkannten Gang</item>
+        <item>Der Gang über OBD kommt schneller und öfter</item>
+        <item>Messwerte mit Minimum, wo es etwas aussagt, etwa Querbeschleunigung, Zündwinkel oder Bordspannung</item>
+    </string-array>
     <string-array name="news_1_24">
         <item>Status: GPS, Kalibrierung und OBD zeigen nacheinander Quelle, Abweichung, Satelliten und Adapter. Abschalten unter „Kacheln“</item>
         <item>Startpunkt merken stellt gleich das passende Ziel ein, und die Ansage nennt die letzte Messung dort</item>
