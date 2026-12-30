@@ -111,6 +111,8 @@ try:
     def zu():
         S('input keyevent BACK'); time.sleep(1.5)
     wisch=lambda: (S('input swipe 850 900 200 900 200'),time.sleep(1))
+    drive(); time.sleep(8); S(f'input tap 896 2230'); time.sleep(2); pic('f0'); S('input tap 400 1420'); time.sleep(2); pic('f1')
+    [S('input swipe 540 1700 540 700 400') for _ in range(2)]; time.sleep(1); pic('f2'); S('input swipe 540 1700 540 700 400'); time.sleep(1); pic('f3'); back()
     reiter=lambda x: (S(f'input tap {x} 2230'),time.sleep(2))
     demo('Aus dem Stand',45); reiter(896); pic('a0'); erste(); pic('b0'); runter(); pic('b1'); runter(); pic('b2'); hoch()
     if not tap('Karte',desc=True,scroll=3): print([x[:2] for x in nodes()][:50])
