@@ -674,9 +674,13 @@
     <string name="spot_far">Startpunkt %1$s entfernt</string>
     <string name="say_spot_in">Noch %1$d Meter</string>
     <string name="say_spot_go">Jetzt</string>
+    <string name="sats_short">%1$d Sat.</string>
+    <string name="show_sats">Satelliten anzeigen</string>
+    <string name="show_accuracy">Genauigkeit anzeigen</string>
+    <string name="show_adapter">Namen des Adapters anzeigen</string>
+    <string name="open_devices">Geräte öffnen</string>
     <string name="spot_next">Nächste Messung hier starten</string>
     <string name="spot_forget">Startpunkt vergessen</string>
-    <string name="spot_next_hint">Die App führt dich beim Messen genau an diesen Startpunkt. So lassen sich zwei Fahrten am besten vergleichen.</string>
     <string name="spot_kept_text">Startpunkt gemerkt. Starte die Messung und fahr hin, die App zeigt und sagt dir, wie weit es noch ist.</string>
     <string name="spot_same">gleicher Startpunkt</string>
     <string name="spot_first">Nächste Messung am Startpunkt von Fahrt 1</string>
@@ -731,6 +735,9 @@
     <string name="detail_cat">Katalysator, max.</string>
     <string-array name="news_1_23">
         <item>G-Kräfte als Karte: Die Fläche zeigt den stärksten Wert in jeder Richtung, davor bewegt sich nur noch der Punkt</item>
+        <item>Status antippen: GPS wechselt zwischen Genauigkeit und Satelliten, OBD zeigt den verbundenen Adapter oder öffnet die Geräte</item>
+        <item>In der Analyse machen die drei Reiter beim schnellen Rollen Platz</item>
+        <item>Startpunkt merken steht in der Fahrt jetzt weiter oben: „Nächste Messung hier starten“</item>
     </string-array>
     <string-array name="news_1_22">
         <item>Kacheln auf „Messen“ und „Live“ lassen sich verschieben, auch die Hauptkachel lässt sich ausblenden</item>

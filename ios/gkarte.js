@@ -73,24 +73,45 @@ export const reach = (points) => ({
   right: Math.max(0, ...points.map((p) => p[0])), left: Math.max(0, ...points.map((p) => -p[0])),
 });
 
-/** Weiche geschlossene Linie durch die Punkte als SVG-Pfad. place macht aus einem Punkt [x, y] im Bild. Fehlt mehr als ein Drittel der Richtungen am Stück, geht sie dort durch die Mitte. */
+const CORE = 0.07; // g, so weit reicht die Fläche rundum mindestens. Sonst wäre sie nach reinem Gasgeben nur ein Strich.
+/** Umriss um alle Punkte und die Mitte, ohne Dellen und gegen den Uhrzeigersinn */
+function hull(points) {
+  const ring = Array.from({ length: 16 }, (_, i) => [CORE * Math.cos((i * Math.PI) / 8), CORE * Math.sin((i * Math.PI) / 8)]);
+  const all = [...points, ...ring].sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+  const half = (list) => {
+    const out = [];
+    for (const p of list) {
+      while (out.length > 1) {
+        const [a, b] = out.slice(-2);
+        if ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) > 0) break;
+        out.pop();
+      }
+      out.push(p);
+    }
+    return out.slice(0, -1);
+  };
+  return [...half(all), ...half(all.reverse())];
+}
+
+/** Weiche geschlossene Linie um die Punkte als SVG-Pfad. place macht aus einem Punkt [x, y] im Bild. */
 export function outline(points, place) {
   if (!points.length) return '';
-  const turn = ([right, forward]) => Math.atan2(forward, right);
-  const all = [];
-  points.forEach((p, i) => {
-    all.push(place(p));
-    const next = points[(i + 1) % points.length];
-    const gap = (turn(next) - turn(p) + 4 * Math.PI) % (2 * Math.PI);
-    if (points.length < 2 || gap > (Math.PI * 2) / 3) all.push(place([0, 0]));
-  });
+  const all = hull(points).map(place);
   const n = all.length;
   const at = (i) => all[(i + n) % n];
   const f = (v) => v.toFixed(1);
+  // Griff der Kurve am Punkt p in Richtung seiner Nachbarn, höchstens ein Drittel so lang wie das Stück bis zum nächsten Punkt
+  const grip = (before, p, after, part, sign) => {
+    const [dx, dy] = [after[0] - before[0], after[1] - before[1]];
+    const long = Math.hypot(dx, dy) || 1;
+    const reach = (sign * Math.min(long / 8, part / 3)) / long;
+    return `${f(p[0] + dx * reach)} ${f(p[1] + dy * reach)}`;
+  };
   let path = `M${f(all[0][0])} ${f(all[0][1])}`;
   for (let i = 0; i < n; i++) {
     const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
-    path += `C${f(b[0] + (c[0] - a[0]) / 8)} ${f(b[1] + (c[1] - a[1]) / 8)} ${f(c[0] - (d[0] - b[0]) / 8)} ${f(c[1] - (d[1] - b[1]) / 8)} ${f(c[0])} ${f(c[1])}`;
+    const part = Math.hypot(c[0] - b[0], c[1] - b[1]);
+    path += `C${grip(a, b, c, part, 1)} ${grip(b, c, d, part, -1)} ${f(c[0])} ${f(c[1])}`;
   }
   return `${path}Z`;
 }

@@ -9,6 +9,9 @@ export const VERSION = app.expo.version;
 const NEWS = [
   ['1.23', [
     'G-Kräfte als Karte: Die Fläche zeigt den stärksten Wert in jeder Richtung, davor bewegt sich nur noch der Punkt',
+    'Status antippen: GPS wechselt zwischen Genauigkeit und Satelliten, OBD zeigt den verbundenen Adapter oder öffnet die Geräte',
+    'In der Analyse macht der Umschalter beim schnellen Rollen Platz',
+    'Startpunkt merken steht in der Fahrt jetzt weiter oben: „Nächste Messung hier starten“',
   ]],
   ['1.22', [
     'Kacheln auf „Messen“ und „Live“ lassen sich verschieben, auch die Hauptkachel lässt sich ausblenden',

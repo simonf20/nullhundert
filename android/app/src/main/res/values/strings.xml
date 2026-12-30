@@ -676,9 +676,13 @@
     <string name="spot_far">Starting point %1$s away</string>
     <string name="say_spot_in">%1$d meters to go</string>
     <string name="say_spot_go">Now</string>
+    <string name="sats_short">%1$d sats</string>
+    <string name="show_sats">Show satellites</string>
+    <string name="show_accuracy">Show accuracy</string>
+    <string name="show_adapter">Show the name of the adapter</string>
+    <string name="open_devices">Open devices</string>
     <string name="spot_next">Start the next run here</string>
     <string name="spot_forget">Forget starting point</string>
-    <string name="spot_next_hint">While measuring, the app guides you to exactly this starting point. That makes two runs easiest to compare.</string>
     <string name="spot_kept_text">Starting point saved. Start measuring and drive there, the app shows and tells you how far it is.</string>
     <string name="spot_same">same starting point</string>
     <string name="spot_first">Start the next run where run 1 started</string>
@@ -733,6 +737,9 @@
     <string name="detail_cat">Catalyst, max.</string>
     <string-array name="news_1_23">
         <item>G-forces as a map: the area shows the strongest value in every direction, and only the dot moves in front of it</item>
+        <item>Tap the status: GPS switches between accuracy and satellites, OBD shows the connected adapter or opens the devices</item>
+        <item>In the analysis the three tabs make room when you scroll quickly</item>
+        <item>Saving a starting point is now further up in a run: “Start the next run here”</item>
     </string-array>
     <string-array name="news_1_22">
         <item>Tiles on “Measure” and “Live” can be moved, and even the main tile can be hidden</item>

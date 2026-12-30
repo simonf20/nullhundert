@@ -44,6 +44,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -88,7 +89,7 @@ import kotlin.math.roundToInt
 
 /** Oben Tacho oder G-Kreis, darunter eine Kachel mit den ausgewählten Messwerten und dem Maximum des Profils. */
 @Composable
-fun LivePage(state: UiState, padding: PaddingValues, onReset: () -> Unit, onCalibrate: () -> Unit, read: () -> Live?) =
+fun LivePage(state: UiState, padding: PaddingValues, onReset: () -> Unit, onCalibrate: () -> Unit, onObd: () -> Unit, read: () -> Live?) =
     BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
         val live = rememberLive(read)
         val extra = obdFacts(rememberLive(Runs::obdView), state.highest.obd)
@@ -116,7 +117,7 @@ fun LivePage(state: UiState, padding: PaddingValues, onReset: () -> Unit, onCali
                             ),
                             dial
                         )
-                        Tile.SOURCES_LIVE -> SourceBar(state, live, onCalibrate)
+                        Tile.SOURCES_LIVE -> SourceBar(state, live, onCalibrate, onObd)
                         Tile.VALUES -> ValuesCard(forces, extra)
                         else -> Box(Modifier.height(48.dp), contentAlignment = Alignment.Center) {
                             if (state.demo) Soft(stringResource(R.string.demo)) else TextButton(onReset) { Text(stringResource(R.string.reset_max)) }
@@ -134,16 +135,30 @@ private const val RECENT = 10 * 60_000L // So lange bleibt ein verlorener OBD-Ad
 /**
  * Status auf „Messen“ und „Live“: GPS mit Genauigkeit, ob die Fahrtrichtung gelernt ist und OBD, je mit einem Punkt an fester Stelle.
  * Ohne live ist kein Sensor an, etwa ohne Erlaubnis für den Standort. onCalibrate richtet den Sensor neu aus.
+ * Ein Tipp auf GPS wechselt zwischen Genauigkeit und Satelliten. Ein Tipp auf OBD zeigt den Namen des Adapters, ohne Verbindung öffnet onObd die Geräte.
  */
 @Composable
-private fun SourceBar(state: UiState, live: Live?, onCalibrate: () -> Unit) {
+private fun SourceBar(state: UiState, live: Live?, onCalibrate: () -> Unit, onObd: () -> Unit) {
     val gps = live?.status ?: GpsStatus()
     val aligned = live?.aligned == true
     val boxed = live?.boxed == true
     val three = state.statusLook == StatusLook.THREE
     val kind = gps.source?.label ?: "GPS"
-    val exact = gps.accuracy?.takeIf { gps.on }?.let { "±${Garage.decimal(it, 1)} m" }.orEmpty()
+    val satellites = when {
+        !gps.on || !state.statusSats -> null
+        state.demo -> 17
+        gps.source != null -> state.devices.find { it.first.kind != null }?.second?.satellites
+        else -> MotionSensors.used
+    }
+    val exact = when {
+        !gps.on -> ""
+        satellites != null -> stringResource(R.string.sats_short, satellites)
+        else -> gps.accuracy?.let { "±${Garage.decimal(it, 1)} m" }.orEmpty()
+    }
     val obd = state.demo || state.devices.any { it.first.kind == null && it.second.state == LinkState.ON }
+    var named by rememberSaveable { mutableStateOf(false) } // Name des Adapters statt „OBD“
+    val demo = stringResource(R.string.demo)
+    val adapter = if (!named || !obd) null else if (state.demo) demo else state.devices.find { it.first.kind == null }?.first?.name
     val lost = Radio.obdLost > 0 && SystemClock.elapsedRealtime() - Radio.obdLost < RECENT
     val colors = MaterialTheme.colorScheme
     fun color(on: Boolean, off: Boolean) = if (on) LIVE_GREEN else if (off) colors.outlineVariant else LOST_RED
@@ -154,7 +169,7 @@ private fun SourceBar(state: UiState, live: Live?, onCalibrate: () -> Unit) {
         val head = @Composable {
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(6.dp).background(color, CircleShape))
-                Text(name, color = colors.onSurfaceVariant, maxLines = 1, softWrap = false, style = MaterialTheme.typography.bodySmall.digits().copy(fontSize = 13.sp))
+                Text(name, Modifier.weight(1f, false), colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall.digits().copy(fontSize = 13.sp))
             }
         }
         if (!three) Box(modifier) { head() } else Column(modifier.background(colors.surfaceBright, RoundedCornerShape(18.dp)).padding(horizontal = 12.dp, vertical = 10.dp), Arrangement.spacedBy(2.dp)) {
@@ -166,6 +181,8 @@ private fun SourceBar(state: UiState, live: Live?, onCalibrate: () -> Unit) {
         }
     }
     val hint = stringResource(R.string.learn_yes)
+    val other = stringResource(if (state.statusSats) R.string.show_accuracy else R.string.show_sats)
+    val more = stringResource(if (obd) R.string.show_adapter else R.string.open_devices)
     val answer = stringResource(if (aligned) R.string.yes else R.string.no)
     val noSignal = stringResource(R.string.source_none)
     val link = stringResource(if (obd) R.string.obd_connected else R.string.obd_missing)
@@ -176,15 +193,17 @@ private fun SourceBar(state: UiState, live: Live?, onCalibrate: () -> Unit) {
     ) {
         item(
             if (three) kind else "$kind $exact".trim(), exact.ifEmpty { if (gps.on) stringResource(R.string.status_on) else "–" }, color(gps.good, live == null),
-            Modifier.weight(if (three) 1f else 0.37f).semantics { if (!gps.on) contentDescription = "GPS, $noSignal" }
+            Modifier.weight(if (three) 1f else 0.37f).clickable(enabled = gps.on, onClickLabel = other, role = Role.Button) { Runs.statusSats = !state.statusSats }
+                .semantics { if (!gps.on) contentDescription = "GPS, $noSignal" }
         )
         item(
-            stringResource(if (boxed && !three) R.string.calibration_box else R.string.calibration), if (boxed) "$answer, RaceBox" else answer, color(aligned, live == null),
-            Modifier.weight(if (three) 1f else 0.46f).clickable(enabled = live != null, onClickLabel = hint, role = Role.Button, onClick = onCalibrate).semantics { stateDescription = answer }
+            stringResource(if (boxed && !three && adapter == null) R.string.calibration_box else R.string.calibration), if (boxed) "$answer, RaceBox" else answer, color(aligned, live == null),
+            Modifier.weight(if (three) 1f else if (adapter != null) 0.31f else 0.46f).clickable(enabled = live != null, onClickLabel = hint, role = Role.Button, onClick = onCalibrate).semantics { stateDescription = answer }
         )
         item(
-            "OBD", stringResource(if (obd) R.string.status_on else if (lost) R.string.status_lost else R.string.status_off), color(obd, !lost),
-            Modifier.weight(if (three) 1f else 0.17f).semantics { contentDescription = link }
+            adapter?.takeIf { !three } ?: "OBD", adapter ?: stringResource(if (obd) R.string.status_on else if (lost) R.string.status_lost else R.string.status_off), color(obd, !lost),
+            Modifier.weight(if (three) 1f else if (adapter != null) 0.32f else 0.17f).clickable(onClickLabel = more, role = Role.Button) { if (obd) named = !named else onObd() }
+                .semantics { contentDescription = listOfNotNull(link, adapter).joinToString() }
         )
     }
 }
@@ -513,7 +532,7 @@ private fun MainCard(state: UiState) {
 }
 
 @Composable
-fun MeasurePage(state: UiState, padding: PaddingValues, read: () -> Live?, onCalibrate: () -> Unit, onOpenDrive: (Drive) -> Unit, onOpen: (SavedRun) -> Unit) = Page(padding, bottom = 96) {
+fun MeasurePage(state: UiState, padding: PaddingValues, read: () -> Live?, onCalibrate: () -> Unit, onObd: () -> Unit, onOpenDrive: (Drive) -> Unit, onOpen: (SavedRun) -> Unit) = Page(padding, bottom = 96) {
     val run = state.own.firstOrNull()
     val shown = state.tilesOf(R.string.car_tab_measure).filter { it !in state.hidden }
     // Der gemerkte Startpunkt gehört zur Hauptkachel
@@ -527,7 +546,7 @@ fun MeasurePage(state: UiState, padding: PaddingValues, read: () -> Live?, onCal
                 MainCard(state)
                 if (spot != null) SpotCard(spot, state)
             }
-            Tile.SOURCES -> SourceBar(state, rememberLive(read), onCalibrate)
+            Tile.SOURCES -> SourceBar(state, rememberLive(read), onCalibrate, onObd)
             Tile.LIVE -> if (state.phase != Phase.OFF) LiveCard(state.forces, Tile.CIRCLE !in state.hidden)
             Tile.LAST -> if (after) {
                 if (run == null) InfoCard { Soft(stringResource(R.string.no_runs)) } else LastRun(run, state, onOpen)

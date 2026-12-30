@@ -464,6 +464,14 @@ object Runs {
             notifyListeners()
         }
 
+    /** Status zeigt Satelliten statt der Genauigkeit */
+    var statusSats: Boolean
+        get() = prefs.getBoolean("statusSats", false)
+        set(value) {
+            prefs.edit().putBoolean("statusSats", value).apply()
+            notifyListeners()
+        }
+
     var statusLook: StatusLook
         get() = StatusLook.entries.find { it.name == prefs.getString("statusLook", null) } ?: StatusLook.NONE
         set(value) {

@@ -1,7 +1,7 @@
 // Inhalte der Seiten und der beiden Blätter. Titel und Leisten liefert rahmen.ios.js.
 import { setStringAsync } from 'expo-clipboard';
-import { Fragment, useEffect, useMemo, useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaProvider, initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Avatar, BAND, Chips, Curve, DESIGNS, DialCard, FORCES, GLASS, GlassButton, GroundPicker, Icon, LinkRow, LiveView, Rule, SourceBar, StateCard, THIN, Veil, SwipeCard, SwipeRow, SwitchRow, Tiles, ValuesCard, columnsFor, forceTiles, obdPeakTiles, obdTiles,
@@ -21,6 +21,7 @@ import { CompareView } from './vergleich';
 import { approachText } from './startpunkt';
 import { distanceText } from './strecke';
 import { usePro } from './pro';
+import { Hiding } from './rollen';
 import { SWITCHER, Switcher } from './umschalter';
 import { UNITS, fromUnit, shown, toUnit, unitName } from './einheit';
 import {
@@ -44,10 +45,10 @@ const MAX_WAY = 3000;
 const IDLE_CHOICES = [2, 5, 10, 20, 30, 0]; // Minuten, 0 = nie
 
 /** tab = true für die Seiten der Reiter: Dort bleibt oben ein Streifen für die Messanzeige frei, dazu extra Punkte. Die ScrollView muss ganz außen stehen, damit iOS die Ränder für Titel und Reiter selbst setzt. */
-export function Page({ children, bottom = 20, tab, extra = 0, ...rest }) {
+export function Page({ children, bottom = 20, tab, extra = 0, list, ...rest }) {
   const [held, setHeld] = useState(false); // Ein Regler wird gerade gezogen
   return (
-    <ScrollView scrollEnabled={!held} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[styles.page, tab && { paddingTop: FIRST + extra }, { paddingBottom: bottom }]} {...rest}>
+    <ScrollView ref={list} scrollEnabled={!held} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[styles.page, tab && { paddingTop: FIRST + extra }, { paddingBottom: bottom }]} {...rest}>
       <LockProvider value={setHeld}>{children}</LockProvider>
     </ScrollView>
   );
@@ -282,7 +283,7 @@ export function mainCard({ texts, off, running, finished, runs, cfg }) {
   };
 }
 
-export function MeasurePage({ texts, obd, onCalibrate, idle, off, running, live, finished, runs: all, drives, cfg, onOpen, onOpenDrive, onToggle, spot, near, spotRun, onSpot }) {
+export function MeasurePage({ texts, onSats, obd, onCalibrate, idle, off, running, live, finished, runs: all, drives, cfg, onOpen, onOpenDrive, onToggle, spot, near, spotRun, onSpot }) {
   const { C, s } = useTheme();
   const runs = runsOf(all, cfg);
   const run = runs[0];
@@ -293,7 +294,7 @@ export function MeasurePage({ texts, obd, onCalibrate, idle, off, running, live,
   // Während des Laufs zählt nur, was gerade passiert
   const tiles = {
     main: <><StateCard {...mainCard({ texts, off, running, finished, runs, cfg })} goal={cfg.main} live={off ? null : live} />{spotCard}</>,
-    sources: <SourceBar live={live} look={cfg.statusLook} idle={idle} obd={obd} onCalibrate={onCalibrate} />,
+    sources: <SourceBar live={live} look={cfg.statusLook} sats={cfg.statusSats} onSats={onSats} idle={idle} obd={obd} onCalibrate={onCalibrate} />,
     live: !off && <LiveView live={live} forces={cfg.forces} circle={seen('circle')} />,
     last: !running && (run ? (
       <Pressable accessibilityRole="button" accessibilityLabel={text('Letzte Fahrt, Einzelheiten öffnen')} onPress={() => onOpen(run)} style={s.card}>
@@ -355,7 +356,7 @@ export function SpeedPage(props) {
   return <SafeAreaProvider style={{ flex: 1 }}><Speed {...props} /></SafeAreaProvider>;
 }
 
-function Speed({ live: source, max, demo, cfg, obd, onCalibrate, onReset }) {
+function Speed({ live: source, max, demo, cfg, onSats, obd, onCalibrate, onReset }) {
   const { s } = useTheme();
   // Mit eigenem Provider sind das Titelleiste und Reiterleiste. iOS rückt den Inhalt selbst dazwischen.
   const { top, bottom } = useSafeAreaInsets();
@@ -375,7 +376,7 @@ function Speed({ live: source, max, demo, cfg, obd, onCalibrate, onReset }) {
   const dial = room && rest ? Math.max(236, Math.min(room - top - Math.max(bottom, TABS) - FIRST - rest, 440)) : 236;
   const tiles = {
     dial: <DialCard live={live} max={max} height={dial} />,
-    sourcesLive: <SourceBar live={source} look={cfg.statusLook} obd={obd} onCalibrate={onCalibrate} />,
+    sourcesLive: <SourceBar live={source} look={cfg.statusLook} sats={cfg.statusSats} onSats={onSats} obd={obd} onCalibrate={onCalibrate} />,
     values: <ValuesCard live={live} forces={forces} extra={extra} />,
   };
   // Rollt nur, wenn auf kleinen iPhones viele Fahrzeugdaten gewählt sind
@@ -396,14 +397,20 @@ function Speed({ live: source, max, demo, cfg, obd, onCalibrate, onReset }) {
 const BELOW = 16; // Abstand unter einem Umschalter, der die ganze Seite betrifft
 
 /** Umschalter fest unter der Titelleiste, der Inhalt rollt darunter durch. Der eigene Provider kennt die Höhe der Titelleiste. */
-function Fixed({ children }) {
+function Fixed({ children, hidden }) {
   const { top } = useSafeAreaInsets();
+  const away = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(away, { toValue: hidden ? 1 : 0, duration: 220, useNativeDriver: true }).start();
+  }, [hidden]);
   const height = top + FIRST + SWITCHER + BELOW;
   return (
-    <View style={{ paddingTop: top + FIRST, height, paddingHorizontal: 16 }}>
+    <Animated.View
+      pointerEvents={hidden ? 'none' : 'box-none'} accessibilityElementsHidden={hidden}
+      style={{ paddingTop: top + FIRST, height, paddingHorizontal: 16, opacity: away.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }), transform: [{ translateY: away.interpolate({ inputRange: [0, 1], outputRange: [0, -SWITCHER] }) }] }}>
       <Veil height={height} solid={(top + FIRST + SWITCHER * 0.6) / height} />
       {children}
-    </View>
+    </Animated.View>
   );
 }
 
@@ -411,14 +418,23 @@ function Fixed({ children }) {
 export const ENGINE_VIEWS = ['run', 'compare', 'tools'];
 /** Mit locked fehlen eigene Fahrten, weil Pro nicht freigeschaltet ist. */
 export function EnginePage({ view, onView, onTool, compare, locked, onPro, ...props }) {
+  // Der Umschalter macht beim schnellen Rollen nach unten Platz
+  const hiding = useRef(new Hiding()).current;
+  const [hidden, setHidden] = useState(false);
+  const onScroll = ({ nativeEvent: { contentOffset, contentSize, layoutMeasurement } }) => setHidden(hiding.scrolled(contentOffset.y, contentSize.height - layoutMeasurement.height, Date.now()));
+  const show = (next) => {
+    hiding.reset();
+    setHidden(false);
+    onView(next);
+  };
   return (
     <>
-      <Page key={view} tab extra={SWITCHER + BELOW}>
+      <Page key={view} tab extra={SWITCHER + BELOW} onScroll={onScroll} scrollEventThrottle={16}>
         {locked && <ProCard title={text('Deine Fahrten auswerten')} text={text('Analyse, Vergleich und Werkzeuge gehören zu Nullhundert PRO. Mit einer Demo kannst du dir alles ansehen.')} onOpen={onPro} />}
         {view === 'tools' ? <ToolList onOpen={onTool} /> : view === 'compare' ? <CompareView {...compare} runs={props.runs} cfg={props.cfg} onDemo={props.onDemo} /> : <EngineView {...props} />}
       </Page>
       <SafeAreaProvider style={styles.fixed} pointerEvents="box-none">
-        <Fixed><Switcher names={[text('Fahrt'), text('Vergleich'), text('Werkzeuge')]} at={ENGINE_VIEWS.indexOf(view)} onChange={(i) => onView(ENGINE_VIEWS[i])} /></Fixed>
+        <Fixed hidden={hidden}><Switcher names={[text('Fahrt'), text('Vergleich'), text('Werkzeuge')]} at={ENGINE_VIEWS.indexOf(view)} onChange={(i) => show(ENGINE_VIEWS[i])} /></Fixed>
       </SafeAreaProvider>
     </>
   );
@@ -707,15 +723,14 @@ export function RunDetails({ run, runs, cfg: settings, onDelete, onCar, onLoad, 
         }} />
       )}
       <Quality run={run} cfg={cfg} />
-      {onEngine && <View style={s.list}><LinkRow first label={text('Analyse öffnen')} onPress={onEngine} /></View>}
+      {(onEngine || onSpot) && (
+        <View style={s.list}>
+          {onEngine && <LinkRow first label={text('Analyse öffnen')} onPress={onEngine} />}
+          {onSpot && <LinkRow first={!onEngine} label={text(cfg.spot?.time === run.time ? 'Startpunkt vergessen' : 'Nächste Messung hier starten')} onPress={() => onSpot(run)} />}
+        </View>
+      )}
       <Steps run={run} cfg={cfg} />
       {run.track && <Places places={headlineSpan(run, cfg).map((i, n) => [n ? 'Ende' : 'Start', ...placeAt(run.track, i * CURVE_STEP)])} />}
-      {onSpot && (
-        <>
-          <View style={s.list}><LinkRow first label={text(cfg.spot?.time === run.time ? 'Startpunkt vergessen' : 'Nächste Messung hier starten')} onPress={() => onSpot(run)} /></View>
-          <Text style={[s.soft, styles.hint]}>{text('Die App führt dich beim Messen genau an diesen Startpunkt. So lassen sich zwei Fahrten am besten vergleichen.')}</Text>
-        </>
-      )}
       <PowerCard run={run} runs={runs} cfg={cfg} onLoad={onLoad} />
       {(car || cfg.cars.length > 0) && (
         <View style={s.list}>
@@ -935,19 +950,21 @@ export function OpenRow({ label, detail, onPress, first }) {
 }
 
 /** Einstellungen. onConfig öffnet ein Blatt: 'goal', 'start', 'carplay', 'look', 'language', 'measured', 'values', 'tiles' oder 'news'. */
-export function SettingsPage({ cfg, onChange, off, onDemo, onConfig, onPro, onGuide, garage, devices }) {
+/** Mit toDevices rollt die Seite gleich zu den Geräten. */
+export function SettingsPage({ toDevices, cfg, onChange, off, onDemo, onConfig, onPro, onGuide, garage, devices }) {
   const { s } = useTheme();
   const { pro, owned } = usePro();
   const nameOf = (list, key) => text(list.find(([k]) => k === key)[1]);
   const sense = nameOf(SENSE, cfg.launch);
   const start = cfg.idleMinutes ? text('{x}, Ende nach {y} min im Stand', { x: sense, y: cfg.idleMinutes }) : text('{x}, endet nicht von selbst', { x: sense });
+  const list = useRef(null);
   const proRow = (
     <View style={s.list}>
       <OpenRow first label="Nullhundert PRO" detail={text(!pro ? 'CarPlay, Uhr, Analyse und mehr' : owned.length ? 'Freigeschaltet' : 'Freigeschaltet, Testversion')} onPress={onPro} />
     </View>
   );
   return (
-    <Page>
+    <Page list={list}>
       {/* Freigeschaltet steht es weiter unten */}
       {!pro && proRow}
 
@@ -967,7 +984,9 @@ export function SettingsPage({ cfg, onChange, off, onDemo, onConfig, onPro, onGu
         <OpenRow label={text('Sprache und Einheit')} detail={`${nameOf(LANGUAGES, cfg.language)}, ${unitName()}`} onPress={() => onConfig('language')} />
       </View>
 
-      <DeviceSettings cfg={cfg} onChange={onChange} onCar={() => onConfig('carplay')} {...devices} />
+      <View style={{ gap: 12 }} onLayout={toDevices ? (e) => list.current?.scrollTo({ y: Math.max(0, e.nativeEvent.layout.y - 80), animated: false }) : undefined}>
+        <DeviceSettings cfg={cfg} onChange={onChange} onCar={() => onConfig('carplay')} {...devices} />
+      </View>
 
       <Text accessibilityRole="header" style={[s.heading, styles.group]}>{text('Garage')}</Text>
       <Garage cfg={cfg} {...garage} />

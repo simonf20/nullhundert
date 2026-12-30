@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import android.view.WindowManager
@@ -19,6 +20,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -65,8 +67,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -238,7 +244,7 @@ class MainActivity : ComponentActivity() {
             Radio.found.orEmpty(),
             if (!Radio.exists) Bluetooth.MISSING else if (!Radio.allowed) Bluetooth.DENIED else if (!Radio.isOn) Bluetooth.OFF else Bluetooth.ON,
             MeasureService.canStartInCar(this), Runs.netTorque, Runs.shiftOn, Runs.shiftTone, Runs.shiftKind,
-            Runs.clearTop, Runs.stay, Runs.spot, Runs.tiles, Runs.statusLook
+            Runs.clearTop, Runs.stay, Runs.spot, Runs.tiles, Runs.statusLook, Runs.statusSats
         )
         keepScreenOn()
     }
@@ -595,13 +601,37 @@ class MainActivity : ComponentActivity() {
             else -> tab
         }
         val inTab = page == tab
+        /** Die Einstellungen öffnen gleich bei den Geräten */
+        var toDevices by rememberSaveable { mutableStateOf(false) }
+        val openObd = {
+            if (state.devices.any { it.first.kind == null }) {
+                toDevices = true
+                setup = true
+            } else withPro { sub = "obd" }
+        }
+        // Die Ansichten der „Analyse“ machen beim schnellen Rollen nach unten Platz
+        val density = LocalDensity.current.density
+        var away by remember(page, view) { mutableStateOf(false) }
+        val rolling = remember(page, view) {
+            object : NestedScrollConnection {
+                private val hiding = Hiding()
+
+                override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                    if (page == "motor") away = hiding.moved(-consumed.y / density, SystemClock.uptimeMillis())
+                    return Offset.Zero
+                }
+            }
+        }
         fun goBack() {
             if (paywall) paywall = false else if (!closeEditing()) when (page) {
                 "share" -> sharing = false
                 "map" -> mapOpen = false
                 "run" -> openedTime = 0L // Kam der Lauf aus einer Fahrt, steht die wieder da
                 "drive" -> openedDrive = 0L
-                "settings" -> setup = false
+                "settings" -> {
+                    setup = false
+                    toDevices = false
+                }
                 else -> sub = ""
             }
         }
@@ -643,7 +673,7 @@ class MainActivity : ComponentActivity() {
         val head = state.ground.takeIf { !state.groundWhole }?.head(isSystemInDarkTheme()) ?: bar
         Box {
             Scaffold(
-                Modifier.nestedScroll(scroll.nestedScrollConnection),
+                Modifier.nestedScroll(scroll.nestedScrollConnection).nestedScroll(rolling),
                 containerColor = ground,
                 topBar = {
                     Column(if (state.clearTop) Modifier else Modifier.glassOver(glass, head, ground)) {
@@ -719,12 +749,12 @@ class MainActivity : ComponentActivity() {
                             Box(Modifier.fillMaxWidth().height(BAND)) {
                                 if (signal != null) SignalBand(signal, state.main, preview)
                             }
-                            // Drei Ansichten der Seite „Analyse“. Hier oben bleiben sie beim Rollen stehen.
-                            if (page == "motor") PrimaryTabRow(
-                                view, containerColor = Color.Transparent
-                            ) {
-                                listOf(R.string.run_word, R.string.comparison, R.string.tools).forEachIndexed { i, name ->
-                                    Tab(selected = view == i, onClick = { view = i }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant, text = { Text(stringResource(name), style = MaterialTheme.typography.titleMedium) })
+                            // Drei Ansichten der Seite „Analyse“. Nur beim schnellen Rollen nach unten verschwinden sie.
+                            if (page == "motor") AnimatedVisibility(!away) {
+                                PrimaryTabRow(view, containerColor = Color.Transparent) {
+                                    listOf(R.string.run_word, R.string.comparison, R.string.tools).forEachIndexed { i, name ->
+                                        Tab(selected = view == i, onClick = { view = i }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant, text = { Text(stringResource(name), style = MaterialTheme.typography.titleMedium) })
+                                    }
                                 }
                             }
                         }
@@ -753,13 +783,13 @@ class MainActivity : ComponentActivity() {
                     Box(Modifier.fillMaxSize()) {
                         when (shown) {
                             "measure" -> {
-                                MeasurePage(state, padding, { Runs.live?.current() ?: if (speedRuns) speed.current() else null }, { dialog = "learn" }, { openedDrive = it.time }) { openedTime = it.time }
+                                MeasurePage(state, padding, { Runs.live?.current() ?: if (speedRuns) speed.current() else null }, { dialog = "learn" }, openObd, { openedDrive = it.time }) { openedTime = it.time }
                                 ToggleMeasuring(
                                     state.phase == Phase.OFF,
                                     Modifier.align(Alignment.BottomCenter).padding(bottom = padding.calculateBottomPadding())
                                 )
                             }
-                            "speed" -> LivePage(state, padding, { dialog = "maxima" }, { dialog = "learn" }) { (Runs.live ?: speed).current() }
+                            "speed" -> LivePage(state, padding, { dialog = "maxima" }, { dialog = "learn" }, openObd) { (Runs.live ?: speed).current() }
                             "motor" -> MotorPage(state, padding, engineRun, { openedTime = it.time }, ::shareText, { dialog = "demo" }, { withPro { sub = "obd" } }, view, { shiftPreview = System.currentTimeMillis() }, { withPro { sub = it } }, { paywall = true }) {
                                 val (a, b) = pairOf(state, engineRun, firstRun, secondRun)
                                 fun pick(first: SavedRun?, second: SavedRun?) {
@@ -878,7 +908,7 @@ class MainActivity : ComponentActivity() {
                                     obdSpeed = { on -> change { Runs.obdSpeed = on } },
                                     newSplit = { dialog = "split" }
                                 ),
-                                shown
+                                shown, toDevices
                             )
                         }
                     }
@@ -907,6 +937,7 @@ class MainActivity : ComponentActivity() {
                 DEMOS.map { (kind, name) ->
                     stringResource(name) to {
                         setup = false
+                        toDevices = false
                         tab = if (kind == DemoKind.CURVES) "speed" else "measure"
                         start(kind)
                     }

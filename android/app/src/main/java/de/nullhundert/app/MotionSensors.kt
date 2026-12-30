@@ -5,10 +5,12 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.location.GnssStatus
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Bundle
+import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
@@ -76,6 +78,12 @@ class MotionSensors(
         override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
     }
 
+    private val satellites = object : GnssStatus.Callback() {
+        override fun onSatelliteStatusChanged(status: GnssStatus) {
+            used = (0 until status.satelliteCount).count(status::usedInFix)
+        }
+    }
+
     private val locationListener = object : LocationListener {
         override fun onLocationChanged(location: Location) {
             if (Radio.hasFix || !location.hasSpeed() && needsSpeed()) return
@@ -105,6 +113,7 @@ class MotionSensors(
     fun start(wasBoxed: Boolean = false): Boolean {
         val sensor = sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) ?: return false
         return try {
+            locations.registerGnssStatusCallback(satellites, Handler(Looper.getMainLooper()))
             locations.requestLocationUpdates(LocationManager.GPS_PROVIDER, 0L, 0f, locationListener, Looper.getMainLooper())
             // Luftdruck und Höhe sind eine Zugabe. Ohne Barometer misst die App normal weiter.
             airListener.first = null
@@ -125,11 +134,17 @@ class MotionSensors(
         sensors.unregisterListener(sensorListener)
         sensors.unregisterListener(airListener)
         locations.removeUpdates(locationListener)
+        locations.unregisterGnssStatusCallback(satellites)
     }
 
-    private companion object {
-        const val SAMPLE_MICROS = 10_000
-        const val BOX_HOLDS = 2000L // ms
-        const val AIR_MICROS = 200_000
+    companion object {
+        /** Satelliten, aus denen das GPS im Handy den Ort bestimmt */
+        @Volatile
+        var used: Int? = null
+            private set
+
+        private const val SAMPLE_MICROS = 10_000
+        private const val BOX_HOLDS = 2000L // ms
+        private const val AIR_MICROS = 200_000
     }
 }

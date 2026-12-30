@@ -462,14 +462,11 @@ fun RunPage(
     if (run.info.track.size > 1) MapCard(remember(opened.time) { Track.course(opened.info.track, Track.channels(opened, 0f, detail = true).way, Track.stepOf(opened)) }, player, onMap)
     if (run.rated) Quality(run)
     if (onEngine != null) LinkItem(stringResource(R.string.motor_open), onEngine)
+    if (!run.info.demo && Spots.of(opened) != null) LinkItem(stringResource(if (state.spot?.time == run.time) R.string.spot_forget else R.string.spot_next), onSpot)
     Steps(run)
     if (run.info.track.isNotEmpty()) {
         val (from, to) = run.span()
         Places(Track.placeAt(run.info.track, from * 0.1), Track.placeAt(run.info.track, to * 0.1))
-    }
-    if (!run.info.demo && Spots.of(opened) != null) {
-        LinkItem(stringResource(if (state.spot?.time == run.time) R.string.spot_forget else R.string.spot_next), onSpot)
-        Soft(stringResource(R.string.spot_next_hint), Modifier.padding(horizontal = 4.dp))
     }
     PowerEstimate.of(run, state.runs)?.let { PowerCard(it, onLoad) }
     CarCard(state, run.car, onCar)

@@ -165,7 +165,7 @@ export class GpsStream {
       this.told = next;
       if (time === null || !fix) return;
       const second = Math.floor(clock + 1e-6);
-      onFix({ ...fix, time, external: true, ...(second === this.second ? { between: true } : null), source: kind });
+      onFix({ ...fix, time, satellites, external: true, ...(second === this.second ? { between: true } : null), source: kind });
       this.second = second;
     });
   }
