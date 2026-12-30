@@ -109,9 +109,7 @@ try:
     def zu():
         S('input keyevent BACK'); time.sleep(1.5)
     wisch=lambda: (S('input swipe 850 900 200 900 200'),time.sleep(1))
-    zahnrad(); tap('Optik',scroll=4); time.sleep(1); pic('a0'); tap('Sand',desc=True,scroll=0); runter(); pic('a1')
-    n=[x for x in nodes() if x[0]=='Hintergrund'][-1][2]; S(f'input tap {(n[0]+n[2])//2} {(n[1]+n[3])//2}'); time.sleep(1); pic('a2'); tap('Grau',scroll=0); time.sleep(1); S('cmd uimode night yes'); time.sleep(3); pic('a3')
-    n=[x for x in nodes() if x[0]=='Hintergrund'][-1][2]; S(f'input tap {(n[0]+n[2])//2} {(n[1]+n[3])//2}'); time.sleep(1); pic('a4'); back(); back(); tap('Fahrten',last=True); time.sleep(1); pic('a5')
+    zahnrad(); tap('Kacheln',scroll=4); tap('Drei Kacheln',scroll=3); back(); back(); demo('Aus dem Stand mit RaceBox',2); tap('Live',last=True,scroll=0); time.sleep(6); pic('a0'); time.sleep(8); pic('a1')
     names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
     for x in names:
         t=S(f'run-as {A} cat files/{x}.txt')
