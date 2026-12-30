@@ -103,7 +103,7 @@ const EN = {
   'Ziel beim Messen': 'Goal when measuring',
   'Ziel {x}, ändern': 'Goal {x}, change',
   'Fahrten anzeigen': 'Show runs',
-  'Min - Max': 'Min - max',
+  'Min-Max': 'Min-max',
   'Bereich {x}, ändern': 'Range {x}, change',
   'Zeit oder Weg antippen zeigt nur diesen Abschnitt im Diagramm, ein Höchstwert springt an seine Stelle.': 'Tap a time or distance to see only that range in the chart, tap a maximum to jump to it.',
   'Bestwert zweimal antippen öffnet die Fahrt dazu, das erste Tippen zeigt ihr Datum': 'Tap a best value twice to open its run, the first tap shows its date',
