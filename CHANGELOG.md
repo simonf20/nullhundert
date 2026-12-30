@@ -1,5 +1,20 @@
 # Änderungen
 
+## 1.19
+
+### Android 1.19.0
+
+- Teilen: Fahrt oder Aufzeichnung als PDF, als interaktive Seite für den Browser oder als CSV mit Link und Anleitung. CSV und GPX gibt es weiter einzeln
+- Nullhundert Pro als Einmalkauf oder Monatsabo. Dazu gehören Android Auto, Uhr, externe Geräte, Analyse, Schaltempfehlung, große Karte und Teilen. Messen, eigene Abschnitte, Fahrten und Live bleiben kostenlos, Demos zeigen alles
+- Testversionen haben Pro immer. Mit „App ohne Pro ansehen“ zeigt die App sich wie ohne Kauf
+- Baut für Android 16, wie es Google Play verlangt. Signierte Dateien für die Play Console entstehen über `.github/workflows/play.yml`
+
+### iPhone 1.19.0
+
+- Teilen: Fahrt oder Aufzeichnung als PDF, als interaktive Seite für den Browser oder als CSV mit Link und Anleitung. CSV und GPX gibt es weiter einzeln
+- Nullhundert Pro als Einmalkauf oder Monatsabo. Dazu gehören CarPlay, Apple Watch, externe Geräte, Analyse, Schaltempfehlung, große Karte und Teilen. Messen, eigene Abschnitte, Fahrten und Live bleiben kostenlos, Demos zeigen alles
+- Testversionen haben Pro immer. Mit „App ohne Pro ansehen“ zeigt die App sich wie ohne Kauf
+
 ## 1.18
 
 ### Android 1.18.0

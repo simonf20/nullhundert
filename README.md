@@ -3,6 +3,16 @@
 Misst Beschleunigungen und Bremswege mit Sensor und GPS, mit Anzeige im Auto.
 Nur dort testen, wo es erlaubt und die Strecke frei ist.
 
+## Eine Fahrt bekommen?
+
+1. Nullhundert laden. Die App ist noch nicht im App Store und bei Google Play, bis dahin gibt es sie als Testversion.
+2. Die Datei auf dem Handy sichern.
+3. In der App unter „Fahrten“ ganz unten „Datei einlesen“ antippen und die Datei wählen.
+
+PDF und interaktive Seite brauchen keine App.
+
+## Aufbau
+
 | | iPhone | Android |
 |---|---|---|
 | Ordner | `ios/` | `android/` |
@@ -12,8 +22,8 @@ Nur dort testen, wo es erlaubt und die Strecke frei ist.
 
 ## Versionen
 
-- **1.13**.x: Die ersten beiden Zahlen sind auf beiden Plattformen gleich und stehen für den Funktionsstand.
-- 1.13.**x**: Fehlerbehebungen, darf je Plattform abweichen.
+- **1.19**.x: Die ersten beiden Zahlen sind auf beiden Plattformen gleich und stehen für den Funktionsstand.
+- 1.19.**x**: Fehlerbehebungen, darf je Plattform abweichen.
 - Build-Nummern laufen getrennt: `versionCode` bei Android, automatisch durch Expo beim iPhone.
 - Jede Änderung kommt in `CHANGELOG.md`.
 
@@ -48,9 +58,13 @@ Beide Apps rechnen gleich. Wer hier etwas ändert, ändert es auf beiden Seiten:
 | `widget.js`, `fern.js` | – |
 | `modules/uhr`, `targets/uhr` (Apple Watch) | `WatchLink.kt`, `wear/` (Wear OS) |
 | `geraete.js`, `verbindung.js`, `modules/funk` | `Devices.kt`, `Radio.kt` |
+| `pro.js`, `kaufseite.js`, `modules/kauf` | `Pro.kt`, `ProPages.kt` |
+| `teilen.js`, `bericht.js`, `berichtseite.js` | `Sharing.kt`, `Report.kt`, `assets/bericht.html` |
 
 Texte der iPhone-App: im Code deutsch, englisch in `sprache.js`, Abfragen von iOS in `sprachen/`.
 Texte der Android-App: englisch in `res/values/strings.xml`, deutsch in `res/values-de/strings.xml`.
+
+Die Vorlage für PDF und interaktive Seite liegt in `android/app/src/main/assets/bericht.html`. Nach einer Änderung `node werkzeug/bericht.mjs` ausführen, dann stimmt auch das iPhone.
 
 ## Android bauen
 
