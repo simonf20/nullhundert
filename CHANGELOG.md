@@ -1,5 +1,21 @@
 # Änderungen
 
+## 1.25
+
+### Android 1.25.0
+
+- Leistungskurve: Die App sucht zusammenhängende Anstiege der Drehzahl, ein Abfall heißt geschaltet. Den Gang braucht sie dafür nicht mehr. Meldet ein Auto bei Vollgas nur rund 80 % Gaspedal, zählt das als Vollgas. Fuhr niemand Vollgas, entsteht die Kurve trotzdem, mit Hinweis, und zählt nicht für Trend und Schaltempfehlung. Frühere Fahrten rechnet die App damit neu
+- Gang über OBD: Drehzahl und Tempo stecken in jeder Abfrage, die App lernt die Gänge schneller und zählt auch, solange nur der zweite Gang bekannt ist
+- Messwerte mit Minimum: Querbeschleunigung (Linkskurve negativ), Zündwinkel, Lambda, Gemischkorrektur, Kraftstoffdruck, Bordspannung und Akkustand
+- Beschleunigung und Verzögerung heißen „längs“
+
+### iPhone 1.25.0
+
+- Leistungskurve: Die App sucht zusammenhängende Anstiege der Drehzahl, ein Abfall heißt geschaltet. Den Gang braucht sie dafür nicht mehr. Meldet ein Auto bei Vollgas nur rund 80 % Gaspedal, zählt das als Vollgas. Fuhr niemand Vollgas, entsteht die Kurve trotzdem, mit Hinweis, und zählt nicht für Trend und Schaltempfehlung. Frühere Fahrten rechnet die App damit neu
+- Gang über OBD: Drehzahl und Tempo stecken in jeder Abfrage, die App lernt die Gänge schneller und zählt auch, solange nur der zweite Gang bekannt ist
+- Messwerte mit Minimum: Querbeschleunigung (Linkskurve negativ), Zündwinkel, Lambda, Gemischkorrektur, Kraftstoffdruck, Bordspannung und Akkustand
+- Beschleunigung und Verzögerung heißen „längs“
+
 ## 1.24
 
 ### Android 1.24.0

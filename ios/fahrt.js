@@ -1,6 +1,7 @@
 // Zeichnet die ganze Fahrt auf, solange die Messung an ist, unabhängig von einzelnen Läufen.
 // Eine Fahrt besteht aus Eckdaten (in den Einstellungen gespeichert) und Punkten in einer eigenen Ablage:
 // Punkt = [Sekunden seit dem Start, Breite, Länge, km/h, Höhe in m oder null, g längs, dann Fahrzeugdaten in der Reihenfolge von drive.obd]
+import { LOW_VALUES } from './obd';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NO_MAX, raise } from './hoechstwerte';
 
@@ -29,6 +30,7 @@ export class DriveRecorder {
     this.keys = []; // Fahrzeugdaten in der Reihenfolge, in der sie zuerst kamen
     this.obd = {};
     this.high = {};
+    this.lowest = {};
   }
 
   /** keys = Werte, die angezeigt werden. Nur sie kommen in die Fahrt. */
@@ -38,6 +40,7 @@ export class DriveRecorder {
       if (!this.keys.includes(key)) this.keys.push(key);
       this.obd[key] = v;
       this.high[key] = Math.max(this.high[key] ?? -Infinity, v);
+      if (LOW_VALUES.includes(key)) this.lowest[key] = Math.min(this.lowest[key] ?? Infinity, v);
     }
   }
 
@@ -85,7 +88,7 @@ export class DriveRecorder {
   summary(least = MIN_METERS) {
     if (this.meters < least || this.points.length < 5) return null;
     return {
-      time: this.time, seconds: this.points[this.points.length - 1][0], meters: Math.round(this.meters), max: this.keys.length ? { ...this.max, obd: { ...this.high } } : this.max, climb: Math.round(this.climb),
+      time: this.time, seconds: this.points[this.points.length - 1][0], meters: Math.round(this.meters), max: this.keys.length ? { ...this.max, obd: { ...this.high }, low: { ...this.lowest } } : this.max, climb: Math.round(this.climb),
       altitude: this.ground === null ? null : Math.round(this.ground),
       ...(this.keys.length ? { obd: [...this.keys] } : null),
     };

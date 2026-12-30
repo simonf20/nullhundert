@@ -1,6 +1,6 @@
 // Motoranalyse nach einem Lauf, gleich wie Motor.kt in der Android-App. Rechnet nur mit gespeicherten Werten, nie live.
 // run.obd = { rpm: [[Sekunden ab dem Anfang der Kurve, Wert], …], … }
-import { FIRST, JUMP, numbers } from './gaenge';
+import { FIRST, JUMP, numbers, surely } from './gaenge';
 import { current } from './garage';
 import { overSpeed } from './leistung';
 import { CURVE_STEP } from './messung';
@@ -15,6 +15,7 @@ const RETARD = 4; // °, so weit nimmt ein gesunder Motor bei Vollgas nichts zur
 const G = 9.81;
 export const QUARTER_MILE = 402.336; // m
 
+const sureOf = (gears) => surely(gears.map(([r, n]) => ({ r, n })), 3).map((g) => g.r);
 const sum = (list) => list.reduce((a, b) => a + b, 0);
 const mean = (list) => sum(list) / list.length;
 const median = (list) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)];
@@ -65,6 +66,37 @@ export function lagOf({ curve, obd }) {
   return best && best.span > 20 ? best.lag : 0.1;
 }
 
+/**
+ * Viele Autos melden am Gaspedal die Spannung des Fühlers, etwa 15 % ohne und 80 % mit Vollgas. Dann rechnet die App auf 0 bis 100 % um.
+ * Wer nie richtig Gas gab, soll dabei nicht auf Vollgas kommen.
+ */
+export function pedalOf(rows) {
+  if (!rows?.length) return rows;
+  const values = rows.map((r) => r[1]);
+  const [low, high] = [Math.min(...values), Math.max(...values)];
+  const offset = low >= 5 && low < 30;
+  if (high >= 92 || high < (offset ? 65 : 75)) return rows;
+  const zero = offset ? low : 0;
+  return rows.map(([t, v]) => [t, Math.max(0, ((v - zero) / (high - zero)) * 100)]);
+}
+
+/** Zusammenhängende Anstiege der Drehzahl: [{ from, to }]. Fällt sie, hat das Getriebe geschaltet oder der Fuß ist vom Gas. Den Gang braucht es dafür nicht. */
+export function risesOf(rows) {
+  const list = [];
+  let open = [];
+  const close = () => {
+    if (open.length >= 3 && open[open.length - 1][1] - open[0][1] >= 700) list.push({ from: open[0][0], to: open[open.length - 1][0] });
+    open = [];
+  };
+  for (const row of rows) {
+    const before = open[open.length - 1];
+    if (row[1] < 1200 || (before && (row[1] < before[1] - Math.max(80, before[1] * 0.03) || row[0] - before[0] > 2))) close();
+    if (row[1] >= 1200) open.push(row);
+  }
+  close();
+  return list;
+}
+
 /** Zeitabschnitte mit festem Verhältnis von Drehzahl zu Tempo: [{ ratio, from, to, first, last, gear }], Drehzahlen am Anfang und Ende. gears = gelernte Verhältnisse. */
 function gearParts({ curve, obd }, lag, gears) {
   const points = obd.rpm.map(([t, rpm]) => ({ t, rpm, kmh: speedAt(curve, t - lag) })).filter((p) => p.kmh !== null && p.kmh > 8 && p.rpm > 1000);
@@ -86,7 +118,7 @@ function gearParts({ curve, obd }, lag, gears) {
   }
   close();
   // Nummern aus den gelernten Verhältnissen, ersatzweise beginnt ein Lauf aus dem Stand im ersten Gang
-  const sure = gears.filter(([, n]) => n >= 3).map(([r]) => r);
+  const sure = sureOf(gears);
   const names = numbers(sure);
   let before = null;
   for (const part of parts) {
@@ -112,25 +144,40 @@ function torqueFromDriving({ curve }, kg, rpm, kmh, t) {
   return (((force * v) / 0.88) / (rpm * Math.PI / 30));
 }
 
-/** Drehmoment über der Drehzahl bei Vollgas: [[U/min, Nm], …]. */
-function torqueCurve(run, parts, lag, kg) {
+/**
+ * Drehmoment über der Drehzahl aus allen Anstiegen der Drehzahl: { rows: [[U/min, Nm], …], full }.
+ * Zuerst zählt nur Vollgas. Reicht das nicht, nimmt die App alle Anstiege, dann ist full false und die Kurve womöglich zu niedrig.
+ */
+function torqueCurve(run, lag, kg) {
   const { obd } = run;
-  const wanted = (t) => {
+  const wide = (t) => {
     if (obd.pedal) return (valueAt(obd.pedal, t) ?? 0) >= FULL;
     return obd.load ? (lastBefore(obd.load, t) ?? 0) >= 80 : true;
   };
-  const bins = new Map();
-  for (const [t, rpm] of obd.rpm) {
-    const part = parts.find((p) => t >= p.from && t <= p.to);
-    if (!part || !wanted(t)) continue;
-    const nm = obd.torque ? valueAt(obd.torque, t) : torqueFromDriving(run, kg, rpm, speedAt(run.curve, t - lag), t - lag);
-    if (nm === null || nm <= 0) continue;
-    const key = Math.round(rpm / BIN) * BIN;
-    bins.set(key, [...(bins.get(key) ?? []), nm]);
-  }
-  const rows = [...bins].sort((a, b) => a[0] - b[0]).map(([rpm, list]) => [rpm, mean(list)]);
-  if (rows.length < 4) return [];
-  return rows.map(([rpm, nm], i) => [rpm, i > 0 && i < rows.length - 1 ? (rows[i - 1][1] + 2 * nm + rows[i + 1][1]) / 4 : nm]);
+  const rises = risesOf(obd.rpm);
+  const collect = (all) => {
+    const bins = new Map();
+    for (const { from, to } of rises) {
+      let last = null;
+      const inside = obd.rpm.filter(([t]) => t >= from && t <= to);
+      for (const [t, rpm] of inside) {
+        if (!all && !wide(t)) continue;
+        const nm = obd.torque ? valueAt(obd.torque, t) : torqueFromDriving(run, kg, rpm, speedAt(run.curve, t - lag), t - lag);
+        // Kurz vor dem Schalten nimmt das Getriebe Drehmoment weg
+        if (nm === null || nm <= 0 || (t === to && last !== null && nm < 0.8 * last)) continue;
+        last = nm;
+        const key = Math.round(rpm / BIN) * BIN;
+        bins.set(key, [...(bins.get(key) ?? []), nm]);
+      }
+    }
+    // Mehrere Gänge kommen an derselben Drehzahl vorbei. Es zählen die, in denen der Motor zieht. Ganz wenig Drehmoment gehört noch zum Gasgeben oder Schalten.
+    const top = Math.max(0, ...[...bins.values()].flat());
+    const rows = [...bins].sort((a, b) => a[0] - b[0]).map(([rpm, list]) => [rpm, mean(obd.torque ? list.filter((nm) => nm >= 0.85 * Math.max(...list)) : list)]).filter(([, nm]) => !obd.torque || nm > 0.3 * top);
+    const near = (a, b) => b && Math.abs(a[0] - b[0]) <= 2 * BIN;
+    return rows.length < 4 ? [] : rows.map((row, i) => [row[0], near(row, rows[i - 1]) && near(row, rows[i + 1]) ? (rows[i - 1][1] + 2 * row[1] + rows[i + 1][1]) / 4 : row[1]]);
+  };
+  const best = collect(false);
+  return best.length ? { rows: best, full: true } : { rows: obd.torque ? collect(true) : [], full: false };
 }
 
 /** Die Drehzahl, ab der der nächste Gang mehr Zug bringt. late heißt: Das tritt im gemessenen Bereich nicht ein. */
@@ -309,10 +356,13 @@ export const hasEngine = (run, car) => ((run.obd?.rpm?.length ?? 0) > 5 || isEle
 
 /** kg = Gewicht mit Fahrer, fuel = Kraftstoff des Autos, codes = gespeicherte Fehler oder undefined, gears = gelernte Verhältnisse des Autos (gaenge.js). ccm = Hubraum, dann zieht die App die eigene Reibung des Motors vom gemeldeten Drehmoment ab. */
 export function analyse(raw, { kg = null, fuel = null, codes, gears = [], ccm = null } = {}) {
-  const run = ccm && raw.obd.torque ? { ...raw, obd: { ...raw.obd, torque: raw.obd.torque.map(([t, nm]) => [t, withoutFriction({ torque: nm }, ccm, valueAt(raw.obd.rpm, t)).torque]) } } : raw;
+  const run = { ...raw, obd: { ...raw.obd } };
+  if (ccm && raw.obd.torque) run.obd.torque = raw.obd.torque.map(([t, nm]) => [t, withoutFriction({ torque: nm }, ccm, valueAt(raw.obd.rpm, t)).torque]);
+  if (raw.obd.pedal) run.obd.pedal = pedalOf(raw.obd.pedal);
   const lag = lagOf(run);
   const parts = gearParts(run, lag, gears);
-  const torque = torqueCurve(run, parts, lag, kg);
+  const { rows: torque, full } = torqueCurve(run, lag, kg);
+  const pulls = parts.length ? parts : risesOf(run.obd.rpm); // ohne brauchbares Tempo zählen die Anstiege der Drehzahl
   const power = torque.map(([rpm, nm]) => [rpm, (nm * rpm) / PS]);
   const top = (rows) => (rows.length ? rows.reduce((a, b) => (b[1] > a[1] ? b : a)) : null);
   // Drehzahlbereich mit fast vollem Drehmoment
@@ -320,8 +370,8 @@ export function analyse(raw, { kg = null, fuel = null, codes, gears = [], ccm = 
   const wide = torque.filter(([, nm]) => nm >= 0.97 * most).map(([rpm]) => rpm);
   const shifts = shiftsOf(run, parts, lag).map((shift) => ({ ...shift, best: torque.length ? bestShift(torque, ...shift.ratios) : null }));
   return {
-    lag, parts, torque, power, peakTorque: top(torque), plateau: wide.length ? [Math.min(...wide), Math.max(...wide)] : null, peakPower: top(power), measured: !!run.obd.torque, shifts, shiftTime: shifts.length ? mean(shifts.map((s) => s.seconds)) : null, boost: boostOf(run),
-    details: detailsOf(run, parts, fuel), checks: checksOf(run, parts, fuel, codes),
+    lag, parts, torque, power, peakTorque: top(torque), plateau: wide.length ? [Math.min(...wide), Math.max(...wide)] : null, peakPower: top(power), measured: !!run.obd.torque, full, weightless: !run.obd.torque && !kg, shifts, shiftTime: shifts.length ? mean(shifts.map((s) => s.seconds)) : null, boost: boostOf(run),
+    details: detailsOf(run, pulls, fuel), checks: checksOf(run, pulls, fuel, codes),
   };
 }
 
@@ -363,8 +413,8 @@ export function trendCheck(ps, earlier) {
  * Aus den gelernten Gängen, ergänzt um die Schaltvorgänge der Fahrt.
  */
 export function shiftTable(info, gears = []) {
-  if (!info.torque.length) return [];
-  const sure = gears.filter(([, n]) => n >= 3).map(([r]) => r);
+  if (!info.torque.length || info.full === false) return [];
+  const sure = sureOf(gears);
   const names = numbers(sure);
   const found = new Map();
   for (const { from, to, ratios } of info.shifts) if (from !== null && to === from + 1) found.set(from, ratios);

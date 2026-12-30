@@ -258,7 +258,7 @@ private fun EngineInfo.inUnit(): EngineInfo {
     if (!electric || !Units.mph) return this
     fun turn(kmh: Int) = Units.toUnit(kmh.toDouble()).roundToInt()
     fun turn(rows: List<RpmPoint>) = rows.map { RpmPoint(turn(it.rpm), it.value) }
-    return EngineInfo(lag, parts, turn(torque), turn(power), plateau?.let { turn(it.first) to turn(it.second) }, measured, shifts, shiftTime, boost, checks, details, true)
+    return EngineInfo(lag, parts, turn(torque), turn(power), plateau?.let { turn(it.first) to turn(it.second) }, measured, shifts, shiftTime, boost, checks, details, true, full, weightless)
 }
 
 /** Bereich der unteren Achse */
@@ -383,7 +383,7 @@ internal fun PowerCurve(run: SavedRun, raw: EngineInfo, second: EngineInfo? = nu
     val power = info.peakPower
     val plateau = info.plateau
     if (torque == null || power == null || plateau == null) {
-        Soft(stringResource(if (info.electric) R.string.power_missing_electric else R.string.power_missing))
+        Soft(stringResource(if (info.electric) R.string.power_missing_electric else if (info.weightless) R.string.power_missing_weight else R.string.power_missing))
         return@InfoCard
     }
     Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -403,6 +403,7 @@ internal fun PowerCurve(run: SavedRun, raw: EngineInfo, second: EngineInfo? = nu
                     if (info.electric) R.string.power_electric else if (!info.measured) R.string.power_from_weight else if (run.info.net) R.string.power_net
                     else if (net) R.string.power_less_friction else R.string.power_reported
                 ),
+                if (!info.full) stringResource(R.string.power_partial) else null,
                 if (other != null) stringResource(R.string.power_dashed) else null,
                 if (heat != null && heat.per10 < -1) stringResource(R.string.power_heat, number(-heat.per10), heat.count) else null,
                 if (info.measured && !run.info.net && !known) stringResource(R.string.friction_needs_ccm) else null
@@ -644,10 +645,10 @@ fun MotorPage(
     val info = remember(run.time, adapter?.codes, learned, state.cars, state.netTorque) { engineOf(run, if (run.info.demo) emptyList() else adapter?.codes) }
     // Fahrten mit demselben Umbau, für den Einfluss der Wärme und den Vergleich mit früher
     val alike = remember(run.time, runs.size, state.netTorque) {
-        runs.filter { it.info.demo == run.info.demo && it.info.car?.mod == run.info.car?.mod }.take(12).mapNotNull { each -> engineOf(each).peakPower?.let { each to it.value } }
+        runs.filter { it.info.demo == run.info.demo && it.info.car?.mod == run.info.car?.mod }.take(12).mapNotNull { each -> engineOf(each).fullPower?.let { each to it } }
     }
     val heat = remember(alike) { Motor.heatEffect(alike.mapNotNull { (each, ps) -> each.info.obd[ObdValue.INTAKE]?.let { it.first().value to ps } }) }
-    val trend = Motor.trendCheck(info.peakPower?.value, alike.filter { it.first.time < run.time }.map { it.second })
+    val trend = Motor.trendCheck(info.fullPower, alike.filter { it.first.time < run.time }.map { it.second })
     InfoCard(onClick = { onOpen(run) }) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f)) {

@@ -28,6 +28,9 @@ class Live(
     val status: GpsStatus = GpsStatus(),
     /** Karte der G-Kräfte, siehe GMap */
     val map: List<GPoint> = emptyList(),
+    /** Höchste Querbeschleunigung in der Links- und Rechtskurve */
+    val peakLeft: Double = 0.0,
+    val peakRight: Double = 0.0,
 )
 
 /** good heißt genau genug zum Messen, source ist ein externes GPS. */
@@ -127,6 +130,8 @@ class LiveTracker {
     private var peakForward = 0.0
     private var peakBrake = 0.0
     private var peakSide = 0.0
+    private var peakLeft = 0.0
+    private var peakRight = 0.0
 
     fun reset() {
         last = null
@@ -175,6 +180,8 @@ class LiveTracker {
         peakForward = 0.0
         peakBrake = 0.0
         peakSide = 0.0
+        peakLeft = 0.0
+        peakRight = 0.0
     }
 
     /** Ab jetzt misst ein anderer Sensor. Die Fahrtrichtung wird neu gelernt, die Höchstwerte bleiben. */
@@ -274,7 +281,10 @@ class LiveTracker {
         speed = max(0.0, speed + (d dot ahead) * dt)
         peakForward = max(peakForward, (d dot ahead) / G)
         peakBrake = max(peakBrake, -(d dot ahead) / G)
-        peakSide = max(peakSide, kotlin.math.abs(d dot side) / G)
+        val across = (d dot side) / G
+        peakSide = max(peakSide, kotlin.math.abs(across))
+        peakLeft = max(peakLeft, -across)
+        peakRight = max(peakRight, across)
         // Starke Kräfte nach oben oder unten kommen nicht vom Fahren, dann bewegt jemand das Handy
         if (offSince.isNaN() && kotlin.math.abs(d dot base) / base.length < 0.4 * G) map?.add((d dot side) / G, (d dot ahead) / G, (lastFix?.speed ?: 0.0) > DRIVING)
 
@@ -350,7 +360,7 @@ class LiveTracker {
         }
         val d = smooth - base
         return Live(
-            speed * 3.6, true, (d dot ahead) / G, (d dot side) / G, peakForward, peakBrake, peakSide, gps, peakSpeed, fix?.source, fix?.accuracy, boxed, signal.status(), Runs.gMap.points
+            speed * 3.6, true, (d dot ahead) / G, (d dot side) / G, peakForward, peakBrake, peakSide, gps, peakSpeed, fix?.source, fix?.accuracy, boxed, signal.status(), Runs.gMap.points, peakLeft, peakRight
         )
     }
 

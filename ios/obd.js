@@ -73,6 +73,8 @@ export const VALUES = {
   ethanol: { name: 'Ethanolanteil', unit: '%', digits: 0, from: [0x52], calc: same, pace: 'slow', least: [0, 100] },
   battery: { name: 'Akkustand', unit: '%', digits: 0, from: [0x5b], calc: same, pace: 'slow', least: [0, 100] },
 };
+/** Bei diesen zählt auch der niedrigste Wert: zurückgenommene Zündung, zu wenig Kraftstoffdruck, schwache Batterie oder mageres und fettes Gemisch. */
+export const LOW_VALUES = ['timing', 'mix', 'lambda', 'trimShort', 'trimLong', 'rail', 'volt', 'battery'];
 export const DEFAULT_VALUES = ['rpm', 'torque', 'power', 'boost'];
 /** Was nach der Fahrt am Anfang zu sehen ist */
 export const SEEN_VALUES = ['rpm', 'gear', 'torque', 'power', 'boost', 'pedal', 'timing', 'mix', 'intake', 'coolant', 'oil'];
@@ -175,6 +177,7 @@ export function supported(bytes, base) {
 const hex = (n) => n.toString(16).toUpperCase().padStart(2, '0');
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 const SLOW = 3; // s zwischen langsamen Werten
+const GEAR = [0x0c, 0x0d]; // Drehzahl und Tempo, daraus wird der Gang
 
 /**
  * Fragt reihum die gewünschten Werte ab. write(text) schickt an den Adapter, seine Antworten kommen über receive(text) zurück.
@@ -314,8 +317,12 @@ export class Elm {
         slowAt = Date.now();
       }
       // Seltenere Werte füllen freie Plätze der Sammelanfrage, sonst bekommen sie jede dritte Runde eine eigene
-      const free = (this.batch - (round.length % this.batch)) % this.batch;
-      const room = Math.min(mid.length, free || (count % 3 === 0 || !fast.size ? this.batch : 0));
+      // Drehzahl und Tempo fahren in jeder Sammelanfrage mit, damit der Gang so oft wie möglich kommt
+      const core = this.batch >= 4 && GEAR.every((p) => fast.has(p)) ? GEAR : [];
+      const size = this.batch - core.length;
+      const used = round.length - core.length;
+      const free = (size - (used % size)) % size;
+      const room = Math.min(mid.length, free || (count % 3 === 0 || !fast.size ? size : 0));
       for (let i = 0; i < room; i++) round.push(mid[midNext++ % mid.length]);
       count++;
       if (!round.length) {
@@ -323,31 +330,35 @@ export class Elm {
         if (count % 10 === 0) await this.check();
         continue;
       }
-      const fresh = new Set();
-      for (let i = 0; i < round.length; i += this.batch) {
-        const part = round.slice(i, i + this.batch);
-        const found = readPids(answerBytes(await this.ask(`01${part.map(hex).join('')}`)));
-        found.forEach((v, p) => {
-          this.known.set(p, v);
-          fresh.add(p);
-        });
+      const rest = round.filter((p) => !core.includes(p));
+      let heard = false;
+      for (let i = 0; i === 0 || i < rest.length; i += size) {
+        const part = [...core, ...rest.slice(i, i + size)];
+        const fresh = readPids(answerBytes(await this.ask(`01${part.map(hex).join('')}`)));
+        fresh.forEach((v, p) => this.known.set(p, v));
+        if (fresh.size) heard = true;
+        this.report(ways, fresh);
       }
-      misses = fresh.size ? 0 : misses + 1;
+      misses = heard ? 0 : misses + 1;
       // Manche Adapter können keine Sammelanfragen
       if (misses === 3 && this.batch > 1) this.batch = 1;
-      if (fresh.size) this.tell(true);
+      if (heard) this.tell(true);
       if (misses > 3) await wait(500);
       if (misses > 5) await this.check();
-      const values = {};
-      for (const way of ways) {
-        const { key, from, calc } = way;
-        const all = partsOf(way);
-        if (!from.some((p) => fresh.has(p)) || !all.every((p) => this.known.has(p))) continue;
-        const value = calc(...all.map((p) => this.known.get(p)));
-        if (value !== undefined && !Number.isNaN(value)) values[key] = value;
-      }
-      if (Object.keys(values).length && !this.closed) this.onValues(values);
     }
+  }
+
+  /** Rechnet aus einer Antwort die Werte aus. fresh = die neuen Einzelwerte, der erste eines Wegs muss dabei sein. */
+  report(ways, fresh) {
+    const values = {};
+    for (const way of ways) {
+      const { key, from, calc } = way;
+      const all = partsOf(way);
+      if (!fresh.has(from[0]) || !all.every((p) => this.known.has(p))) continue;
+      const value = calc(...all.map((p) => this.known.get(p)));
+      if (value !== undefined && !Number.isNaN(value)) values[key] = value;
+    }
+    if (Object.keys(values).length && !this.closed) this.onValues(values);
   }
 }
 
@@ -365,6 +376,7 @@ export class ObdLog {
     this.now = {};
     this.at = {};
     this.max = {};
+    this.min = {}; // nur LOW_VALUES
     this.t = 0;
     this.heard = 0; // Uhrzeit der letzten Werte, in ms
   }
@@ -383,16 +395,18 @@ export class ObdLog {
       this.now[key] = v;
       this.at[key] = t;
       this.max[key] = Math.max(this.max[key] ?? -Infinity, v);
+      if (LOW_VALUES.includes(key)) this.min[key] = Math.min(this.min[key] ?? Infinity, v);
     }
   }
 
   resetPeaks() {
     this.max = { ...this.now };
+    this.min = Object.fromEntries(Object.entries(this.now).filter(([key]) => LOW_VALUES.includes(key)));
   }
 
   /** Für die Kacheln: aktuelle Werte und Maxima der gewünschten keys. t ist die Zeit des Sensors. */
   view(keys, t) {
-    return { keys, now: Object.fromEntries(keys.filter((k) => t - this.at[k] < 5).map((k) => [k, this.now[k]])), max: { ...this.max } };
+    return { keys, now: Object.fromEntries(keys.filter((k) => t - this.at[k] < 5).map((k) => [k, this.now[k]])), max: { ...this.max }, min: { ...this.min } };
   }
 
   /** Werte eines Laufs als { rpm: [[Sekunden ab dem Anfang der Kurve, Wert], …] }, undefined ohne Daten. */

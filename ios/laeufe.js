@@ -1,5 +1,6 @@
 // Auswertung und Texte zu gespeicherten Läufen, gleich wie Runs.kt und CsvExport.kt in der Android-App.
 // cfg = { splits, main, rollout }: gewünschte Abschnitte, der Abschnitt, um den es gerade geht, und ob der erste Fuß bei Zeiten ab 0 wegfällt.
+import { LOW_VALUES } from './obd';
 import { fromUnit, shown, unitName } from './einheit';
 import { carName, current, ownerOf } from './garage';
 import { CURVE_STEP, ONE_FOOT, makeDistance, makeSplit } from './messung';
@@ -281,16 +282,22 @@ export function wayOf(run, split, cfg) {
 
 /** Höchstwerte aus Läufen und Fahrten. Läufe von vor 1.11 kennen keine Querkraft. */
 export function maximaOf(runs, drives) {
-  const max = { ...peaks(runs), side: Math.max(0, ...runs.map((r) => r.side ?? 0)), obd: {} };
+  const max = { ...peaks(runs), side: Math.max(0, ...runs.map((r) => r.side ?? 0)), obd: {}, low: {} };
   for (const { max: m } of drives) for (const key of ['speed', 'gas', 'brake', 'side']) max[key] = Math.max(max[key], m[key]);
   for (const obd of [...runs.map(obdPeaks), ...drives.map((d) => d.max.obd ?? {})]) {
     for (const [key, v] of Object.entries(obd)) max.obd[key] = Math.max(max.obd[key] ?? -Infinity, v);
+  }
+  for (const low of [...runs.map(obdLows), ...drives.map((d) => d.max.low ?? {})]) {
+    for (const [key, v] of Object.entries(low)) max.low[key] = Math.min(max.low[key] ?? Infinity, v);
   }
   return max;
 }
 
 /** Höchste Fahrzeugdaten eines Laufs als { rpm: 6800, … }. */
 export const obdPeaks = ({ obd }) => Object.fromEntries(Object.entries(obd ?? {}).map(([key, rows]) => [key, rows.reduce((a, [, v]) => Math.max(a, v), -Infinity)]));
+
+/** Die niedrigsten, soweit sie etwas aussagen, siehe LOW_VALUES. */
+const obdLows = ({ obd }) => Object.fromEntries(Object.entries(obd ?? {}).filter(([key]) => LOW_VALUES.includes(key)).map(([key, rows]) => [key, rows.reduce((a, [, v]) => Math.min(a, v), Infinity)]));
 
 /** Viertelmeile aus dem Stand: { seconds, kmh }, null, wenn der Lauf kürzer ist. */
 export function quarterOf(run, cfg) {

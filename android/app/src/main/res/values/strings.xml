@@ -293,6 +293,7 @@
     <string name="signal_grow">Growing edge</string>
     <string name="best_time">Best time so far</string>
     <string name="best_braking">Shortest braking distance</string>
+    <string name="min_value">min. %1$s</string>
     <string name="max_value">max. %1$s</string>
     <string name="height_unknown">Altitude not known yet</string>
     <string name="height_now">Altitude %1$s, ↑ %2$s, ↓ %3$s</string>
@@ -353,8 +354,8 @@
     <string name="obd_intake">Intake air</string>
     <string name="obd_outside">Outside temperature</string>
     <string name="obd_volt">Battery voltage</string>
-    <string name="acceleration">Acceleration</string>
-    <string name="deceleration">Deceleration</string>
+    <string name="acceleration">Acceleration (long.)</string>
+    <string name="deceleration">Braking (long.)</string>
     <string name="lateral">Lateral</string>
     <string name="g_forces">G-forces</string>
     <string name="best_times">Best times</string>
@@ -442,7 +443,9 @@
     <string name="power_guess">Power, estimated</string>
     <string name="power_plot">Power and torque over engine speed</string>
     <string name="power_curve">Power curve</string>
-    <string name="power_missing">There are no full-throttle values for this. If the car reports no torque, the app needs its weight in the garage.</string>
+    <string name="power_missing">For this the engine speed has to rise for a while in one gear, ideally at full throttle.</string>
+    <string name="power_missing_weight">The car reports no torque. With its weight in the garage the app can estimate it.</string>
+    <string name="power_partial">Measured without full throttle. At full throttle the curve may be higher.</string>
     <string name="at_rpm">at %1$s %2$s</string>
     <string name="power_reported">As reported by the engine computer, including engine friction, so it often looks too high.</string>
     <string name="power_from_weight">Estimated from acceleration and weight.</string>
@@ -738,6 +741,11 @@
     <string name="detail_oil">Oil, max.</string>
     <string name="detail_exhaust">Exhaust, max.</string>
     <string name="detail_cat">Catalyst, max.</string>
+    <string-array name="news_1_25">
+        <item>Power curve: now also works for cars whose pedal never reports 100 %, on short runs and without a detected gear</item>
+        <item>The gear via OBD arrives faster and more often</item>
+        <item>Values with a minimum where it is meaningful, such as lateral acceleration, ignition timing or battery voltage</item>
+    </string-array>
     <string-array name="news_1_24">
         <item>Status: GPS, calibration and OBD show source, accuracy, satellites and adapter one after the other. Turn it off under “Tiles”</item>
         <item>Saving a starting point also sets the matching goal, and the announcement names the last run there</item>

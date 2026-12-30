@@ -7,6 +7,11 @@ import app from './app.json';
 export const VERSION = app.expo.version;
 
 const NEWS = [
+  ['1.25', [
+    'Leistungskurve: klappt jetzt auch bei Autos, deren Gaspedal nie 100 % meldet, bei kurzen Fahrten und ohne erkannten Gang',
+    'Der Gang über OBD kommt schneller und öfter',
+    'Messwerte mit Minimum, wo es etwas aussagt, etwa Querbeschleunigung, Zündwinkel oder Bordspannung',
+  ]],
   ['1.24', [
     'CarPlay: Widget und Live-Aktivität bleiben aktuell, auch wenn die App lange offen ist',
     'Status: GPS, Kalibrierung und OBD zeigen nacheinander Quelle, Abweichung, Satelliten und Adapter. Abschalten unter „Kacheln“',
