@@ -1,4 +1,4 @@
-// Blatt „Nullhundert Pro“: was dazugehört, Einmalkauf oder Abo.
+// Blatt „Nullhundert PRO“: was dazugehört, Einmalkauf oder Abo.
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, AppState, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Icon, LinkRow, SwitchRow, tabular, useTheme } from './anzeige';
@@ -107,7 +107,7 @@ export function ProPage({ onDone }) {
       </View>
       {prices?.[MONTHLY] && (
         <Text style={[s.soft, styles.hint]}>
-          {t('Nullhundert Pro monatlich kostet {x} im Monat und verlängert sich von selbst, bis du kündigst, spätestens 24 Stunden vor Ablauf. Bezahlt wird über deinen Apple-Account. Kündigen kannst du jederzeit in den Einstellungen des iPhones unter deinem Namen, Abonnements.', { x: prices[MONTHLY] })}
+          {t('Nullhundert PRO monatlich kostet {x} im Monat und verlängert sich von selbst, bis du kündigst, spätestens 24 Stunden vor Ablauf. Bezahlt wird über deinen Apple-Account. Kündigen kannst du jederzeit in den Einstellungen des iPhones unter deinem Namen, Abonnements.', { x: prices[MONTHLY] })}
         </Text>
       )}
     </ScrollView>
@@ -123,7 +123,7 @@ export function ProCard({ title, text, onOpen }) {
         <Text style={s.strong}>{title}</Text>
         <Text style={s.soft}>{text}</Text>
       </View>
-      <LinkRow label={t('Nullhundert Pro ansehen')} onPress={onOpen} />
+      <LinkRow label={t('Nullhundert PRO ansehen')} onPress={onOpen} />
     </View>
   );
 }

@@ -63,7 +63,7 @@ function Table({ title, rows, note }) {
 }
 
 /** pair = [erste, zweite Fahrt], about(run) = Kurztext, onPick(0 oder 1) öffnet die Auswahl, onSpot merkt den Startpunkt der ersten. spot = gemerkter Startpunkt */
-export function CompareView({ pair: [a, b], about, onPick, onSwap, onSpot, spot, runs, cfg, onDemo }) {
+export function CompareView({ pair: [a, b], about, onPick, onSwap, onSpot, onShare, spot, runs, cfg, onDemo }) {
   const { C, s } = useTheme();
   const both = a && b;
   const motor = both && [a, b].every((r) => hasEngine(r, carOf(r, cfg)));
@@ -165,6 +165,8 @@ export function CompareView({ pair: [a, b], about, onPick, onSwap, onSpot, spot,
       <Table title={t('Schaltpunkte')} rows={shifts.map(([x, y]) => [shiftName(x), x.rpm, y.rpm, unitText('U/min'), 0, null])} />
       {motor && ia.torque.length > 0 && ib.torque.length > 0 && !ia.electric === !ib.electric && <PowerCurve info={ia} other={ib} />}
       <Text style={[s.soft, styles.hint]}>{t('Grün ist besser, orange schlechter als Fahrt 2. Kleine Unterschiede bleiben grau.')}</Text>
+      <View style={s.list}><LinkRow first label={t('Mit einer KI besprechen')} onPress={() => onShare([ia, ib])} /></View>
+      <Text style={[s.soft, styles.hint]}>{t('Teilt Frage und Messwerte beider Fahrten als Text, etwa an die Claude-App. Vorher geht nichts ins Netz.')}</Text>
     </>
   );
 }

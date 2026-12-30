@@ -145,7 +145,7 @@ export function PowerTool({ cfg, runs, card }) {
       {!typed && run && (
         <>
           <View style={s.list}>
-            <Pick first label={date(run)} value={about(run)} onPress={() => choose(t('Welche Fahrt?'), rising.map((r) => ({ title: `${date(r)}: ${about(r)}`, selected: r.time === run.time, onPress: () => setTime(r.time) })))} />
+            <Pick first label={date(run)} value={about(run)} onPress={() => choose(t('Welche Fahrt?'), rising.map((r) => ({ title: about(r), detail: date(r), selected: r.time === run.time, onPress: () => setTime(r.time) })))} />
           </View>
           {card(run)}
         </>

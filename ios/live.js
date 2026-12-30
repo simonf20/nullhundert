@@ -2,6 +2,8 @@
 import { add, dot, len, mul, sub } from './messung';
 
 const G = 9.81;
+const HOLD = 15000; // ms, so lange gilt im Stand der letzte GPS-Wert
+const EXACT = 15; // m, wie MAX_ACCURACY in laeufe.js
 const ZERO = { x: 0, y: 0, z: 0 };
 const angle = (a, b) => (Math.acos(Math.min(1, Math.max(-1, dot(a, b) / len(a) / len(b)))) * 180) / Math.PI;
 
@@ -26,6 +28,7 @@ function axesOf(rest, front) {
  */
 export class LiveTracker {
   constructor() {
+    this.signal = { at: 0 }; // GPS für die Statusanzeige, siehe note
     this.saved = {}; // Zuletzt gelernte Achsen, je Sensor: { phone, box }
     this.onSaved = null;
     this.keeps = true; // false in der Demo: Ihre Werte gelten nicht für das Handy
@@ -161,6 +164,7 @@ export class LiveTracker {
   }
 
   onFix(fix) {
+    this.note(fix, Date.now());
     const before = this.lastFix;
     this.lastFix = fix;
     this.seen = Date.now();
@@ -199,11 +203,41 @@ export class LiveTracker {
     this.keep();
   }
 
+  /** Merkt sich einen GPS-Wert für die Statusanzeige. Ein Wechsel von Genauigkeit oder Quelle zählt erst, wenn er ein paar Sekunden anhält. */
+  note(fix, now) {
+    const s = this.signal;
+    const fine = fix.accuracy === undefined || fix.accuracy <= EXACT;
+    const source = fix.source === 'obd' ? null : fix.source ?? null;
+    if (!this.status(now).on) this.signal = { at: now, still: fix.speed < 0.5, good: fine, source, accuracy: fix.accuracy };
+    else {
+      s.at = now;
+      s.still = fix.speed < 0.5;
+      s.accuracy = fix.accuracy === undefined || s.accuracy === undefined || source !== s.source ? fix.accuracy : s.accuracy * 0.7 + fix.accuracy * 0.3;
+      if (fine === s.good) s.goodSince = undefined;
+      else if (now - (s.goodSince ??= now) >= (s.good ? 5000 : 2000)) {
+        s.good = fine;
+        s.goodSince = undefined;
+      }
+      if (source === s.source) s.sourceSince = undefined;
+      else if (now - (s.sourceSince ??= now) >= 3000) {
+        s.source = source;
+        s.sourceSince = undefined;
+      }
+    }
+  }
+
+  /** GPS für die Statusanzeige, entprellt: { on, good, source, accuracy }. Im Stand meldet sich das GPS seltener, dann gilt der letzte Wert länger. */
+  status(now = Date.now()) {
+    const { at, still, good, source, accuracy } = this.signal;
+    const on = at > 0 && now - at < (still ? HOLD : 6000);
+    return on ? { on, good, source, accuracy } : { on: false, good: false, source: null };
+  }
+
   /** forward und right in g, right nach rechts positiv. aligned: Fahrtrichtung ist bekannt. */
   current() {
-    // Ohne frisches GPS, etwa im Tunnel, ist das Tempo nicht verlässlich
-    const gps = !!this.lastFix && (this.last?.t ?? this.lastFix.t) - this.lastFix.t < 4;
-    const base = { source: this.lastFix?.source ?? null, accuracy: this.lastFix?.accuracy, boxed: this.boxed, kmh: this.speed * 3.6, gps, aligned: !!this.axes, forward: 0, right: 0 };
+    // Ohne frisches GPS, etwa im Tunnel, ist das Tempo nicht verlässlich. Im Stand kommen die Werte seltener.
+    const gps = !!this.lastFix && (this.last?.t ?? this.lastFix.t) - this.lastFix.t < (this.speed < 0.5 ? HOLD / 1000 : 4);
+    const base = { status: this.status(), source: this.lastFix?.source ?? null, accuracy: this.lastFix?.accuracy, boxed: this.boxed, kmh: this.speed * 3.6, gps, aligned: !!this.axes, forward: 0, right: 0 };
     if (this.axes) {
       const d = sub(this.smooth, this.axes.rest);
       base.forward = dot(d, this.axes.ahead) / G;
