@@ -66,8 +66,10 @@ def drive(telefon=True):
 def zahnrad(): tap('Einstellungen',desc=True,scroll=0)
 def demo(name,wait,shots=(),ziel=None):
     zahnrad()
-    for _ in range(4): S('input swipe 540 1900 540 300 200')
-    time.sleep(.6); tap('Demo im Stand',scroll=1)
+    for _ in range(4): S('input swipe 540 1900 540 300 260')
+    time.sleep(.6)
+    if not [x for x in nodes() if x[0].startswith('Demo im')]: back(); zahnrad(); [S('input swipe 540 1700 540 500 400') for _ in range(5)]; time.sleep(1)
+    tap('Demo im Stand',scroll=1)
     n=[x for x in nodes() if x[0]==name][0][2]; S(f'input tap {(n[0]+n[2])//2} {(n[1]+n[3])//2}'); t=time.time()
     for at,q in shots:
         time.sleep(max(0,at-(time.time()-t)))
@@ -111,8 +113,14 @@ try:
     wisch=lambda: (S('input swipe 850 900 200 900 200'),time.sleep(1))
     demo('Kurvige Strecke',2); tap('Live',last=True,scroll=0); time.sleep(3)
     for i in range(5): pic(f'a{i}'); time.sleep(1.4)
-    time.sleep(12); S('input swipe 540 1900 540 900 300'); time.sleep(1); pic('b0')
-    demo('Aus dem Stand',26); tap('Analyse',last=True,scroll=0); time.sleep(2); S('input swipe 540 1900 540 900 300'); time.sleep(1); pic('b1')
+    time.sleep(14)
+    tap('Fahrten',last=True,scroll=0); time.sleep(1); erste(); pic('b0'); runter(); pic('b1'); runter(); pic('b2'); hoch()
+    if not tap('Karte',desc=True,scroll=2): print([x[:2] for x in nodes()][:50])
+    time.sleep(4); pic('c0'); tap('Diagramm',last=True,scroll=0); pic('c1'); tap('Start und Ende',last=True,scroll=0); pic('c2'); tap('Werte',last=True,scroll=0)
+    n=[x for x in nodes() if x[1]=='Werte einklappen']; print(n)
+    if n: b=n[0][2]; S(f'input swipe 540 {b[3]+60} 540 {b[3]+500} 200'); time.sleep(1); pic('c3')
+    back(); back(); tap('Analyse',last=True,scroll=0); time.sleep(1); tap('Vergleich',scroll=0); pic('d0')
+    for i in range(1,5): runter(); pic(f'd{i}')
     names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
     for x in names:
         t=S(f'run-as {A} cat files/{x}.txt')
