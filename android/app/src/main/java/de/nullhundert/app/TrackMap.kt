@@ -83,7 +83,7 @@ private fun Style.draw(track: List<TrackPoint>, car: Place?, context: Context) {
         )
     }
     if (car == null) return
-    addImage("car", carImage(context))
+    addImage("own-car", carImage(context)) // „car“ gibt es im Stil der Karte schon
     addSource(GeoJsonSource("car", car.json()))
     addLayer(
         CircleLayer("ring", "car").withProperties(
@@ -91,7 +91,7 @@ private fun Style.draw(track: List<TrackPoint>, car: Place?, context: Context) {
             PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(2f)
         )
     )
-    addLayer(SymbolLayer("car", "car").withProperties(PropertyFactory.iconImage("car"), PropertyFactory.iconAllowOverlap(true), PropertyFactory.iconIgnorePlacement(true)))
+    addLayer(SymbolLayer("car", "car").withProperties(PropertyFactory.iconImage("own-car"), PropertyFactory.iconAllowOverlap(true), PropertyFactory.iconIgnorePlacement(true)))
 }
 
 /** Der gefahrene Weg auf der Karte, Start grün und Ziel rot. Ohne Netz steht der Weg allein da. large lässt sich bewegen. car liefert den Ort des Autos, das beim Abspielen darauf fährt. */
