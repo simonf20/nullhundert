@@ -254,7 +254,7 @@ export function OptionList({ options, onDone }) {
             }}>
             <View style={{ flex: 1 }}>
               <Text numberOfLines={1} style={[s.text, tabular, { fontWeight: o.selected || o.detail ? '600' : '400' }]}>{o.title}</Text>
-              {o.detail && <Text numberOfLines={1} style={[s.soft, tabular, { fontSize: 14 }]}>{o.detail}</Text>}
+              {o.detail && <Text numberOfLines={2} style={[s.soft, tabular, { fontSize: 14 }]}>{o.detail}</Text>}
             </View>
             <View style={{ width: 24 }}>{o.selected && <Icon name="check" color={C.blue} size={22} />}</View>
           </Pressable>

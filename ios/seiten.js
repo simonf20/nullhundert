@@ -611,8 +611,8 @@ function Steps({ run, cfg }) {
   // Mit 1-ft-Rollout nur einmal, für das Ende des gewählten Abschnitts: Zeit und Weg zählen erst nach dem ersten Fuß
   const rolled = (label, value) => (
     <View key="1ft" accessible style={styles.rolled}>
-      <Text numberOfLines={1} style={[s.soft, tabular, { fontSize: 12 }]}>{text('{x} mit 1 ft', { x: label })}</Text>
-      <Text style={[s.soft, tabular, { fontSize: 13 }]}>{value}</Text>
+      <Text numberOfLines={1} style={[s.soft, tabular, { flexShrink: 1 }]}>{label}<Text style={{ fontSize: 11 }}> (1 ft)</Text></Text>
+      <Text style={[s.text, tabular]}>{value}</Text>
     </View>
   );
   const [name, whole, way] = topStep(run, cfg, list);
@@ -1002,7 +1002,7 @@ const styles = StyleSheet.create({
   stepValue: { minWidth: 46, textAlign: 'right' },
   bar: { height: 8, borderRadius: 4, overflow: 'hidden', marginVertical: 4 },
   origin: { flexDirection: 'row', alignItems: 'center', gap: 4, borderTopWidth: THIN, paddingTop: 10 },
-  rolled: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 6, paddingTop: 11, paddingBottom: 4 },
+  rolled: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 6, paddingVertical: 11 },
   reset: { minHeight: 44, justifyContent: 'center', alignSelf: 'center' },
   input: { width: 90, minHeight: 48, fontSize: 20, textAlign: 'right', ...tabular },
   fixed: { position: 'absolute', top: 0, left: 0, right: 0, height: 220 }, // reicht für Titelleiste und Umschalter

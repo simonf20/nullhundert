@@ -755,9 +755,44 @@ object Runs {
     val trip: Trip get() = if (demo) demoTrip else ownTrip
 
     /** Die Sensoren starten neu. Eine Demo fängt immer bei null an. */
-    fun beginTrip() = if (demo) demoTrip.reset() else ownTrip.begin()
+    fun beginTrip() {
+        if (demo) {
+            demoTrip.reset()
+            demoMap.reset()
+        } else ownTrip.begin()
+    }
 
-    fun saveTrip() = prefs.edit().putString("trip", ownTrip.toJson()).apply()
+    fun saveTrip() {
+        prefs.edit().putString("trip", ownTrip.toJson()).apply()
+        saveMap()
+    }
+
+    private val ownMap = GMap()
+    private val demoMap = GMap()
+    private var mapOwner: String? = null
+
+    /** Karte der G-Kräfte des gewählten Profils, die Demo hat eine eigene. Beim Wechsel wird die alte gesichert. */
+    val gMap: GMap
+        get() {
+            if (demo) return demoMap
+            val owner = SavedRun.ownerOf(car, guest)
+            if (owner != mapOwner) synchronized(ownMap) {
+                saveMap()
+                mapOwner = owner
+                ownMap.read(savedMaps().optJSONArray(owner))
+            }
+            return ownMap
+        }
+
+    private fun savedMaps() = JSONObject(prefs.getString("gMaps", null) ?: "{}")
+
+    /** Karten gelöschter Autos und früherer Gäste fallen weg. */
+    private fun saveMap() {
+        val owner = mapOwner ?: return
+        val all = savedMaps().put(owner, ownMap.toJson())
+        all.keys().asSequence().toList().filter { key -> key != owner && cars.none { it.id == key } }.forEach(all::remove)
+        prefs.edit().putString("gMaps", all.toString()).apply()
+    }
 
     fun watchMaxima(fix: Fix) {
         val before = lastFix
@@ -769,6 +804,7 @@ object Runs {
     fun resetHighest() {
         log.resetPeaks()
         trip.reset()
+        gMap.reset()
         saveTrip()
         saveHighest(Maxima())
     }

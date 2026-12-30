@@ -3,6 +3,7 @@ import { add, dot, len, mul, sub } from './messung';
 
 const G = 9.81;
 const HOLD = 15000; // ms, so lange gilt im Stand der letzte GPS-Wert
+const DRIVING = 1.4; // m/s, ab dann zählen die G-Kräfte für die Karte
 const EXACT = 15; // m, wie MAX_ACCURACY in laeufe.js
 const ZERO = { x: 0, y: 0, z: 0 };
 const angle = (a, b) => (Math.acos(Math.min(1, Math.max(-1, dot(a, b) / len(a) / len(b)))) * 180) / Math.PI;
@@ -29,6 +30,8 @@ function axesOf(rest, front) {
 export class LiveTracker {
   constructor() {
     this.signal = { at: 0 }; // GPS für die Statusanzeige, siehe note
+    this.map = () => null; // Karte der G-Kräfte, in die gerade gezeichnet wird, sonst null
+    this.shownMap = () => null;
     this.saved = {}; // Zuletzt gelernte Achsen, je Sensor: { phone, box }
     this.onSaved = null;
     this.keeps = true; // false in der Demo: Ihre Werte gelten nicht für das Handy
@@ -142,6 +145,8 @@ export class LiveTracker {
     this.peakForward = Math.max(this.peakForward, along / G);
     this.peakBrake = Math.max(this.peakBrake, -along / G);
     this.peakSide = Math.max(this.peakSide, Math.abs(dot(d, side)) / G);
+    // Starke Kräfte nach oben oder unten kommen nicht vom Fahren, dann bewegt jemand das Handy
+    if (this.offSince === null && Math.abs(dot(d, rest)) / len(rest) < 0.4 * G) this.map()?.add(dot(d, side) / G, along / G, this.lastFix?.speed > DRIVING);
 
     // Handy umgelegt: neu lernen. Beim Beschleunigen wirkt mehr als nur die Schwerkraft, dann liegt es noch richtig.
     if (len(sub(this.slow, rest)) > 5 && Math.abs(len(this.slow) - len(rest)) < 1) {
@@ -165,6 +170,7 @@ export class LiveTracker {
 
   onFix(fix) {
     this.note(fix, Date.now());
+    this.map()?.confirm(!fix.guess && fix.speed > DRIVING);
     const before = this.lastFix;
     this.lastFix = fix;
     this.seen = Date.now();
@@ -198,6 +204,8 @@ export class LiveTracker {
     const rest = sub(mul(this.wm, 1 / this.w), mul(raw, this.wa / this.w));
     const axes = axesOf(rest, raw);
     if (!axes) return;
+    if (!this.axes) this.map()?.mark();
+    else if (angle(this.axes.ahead, axes.ahead) > 25) this.map()?.back(); // Bis hierher war die Richtung nur angenommen
     this.axes = axes;
     this.wanted = false;
     this.keep();
@@ -243,6 +251,6 @@ export class LiveTracker {
       base.forward = dot(d, this.axes.ahead) / G;
       base.right = dot(d, this.axes.side) / G;
     }
-    return { ...base, peakForward: this.peakForward, peakBrake: this.peakBrake, peakSide: this.peakSide, peakSpeed: this.peakSpeed };
+    return { ...base, peakForward: this.peakForward, peakBrake: this.peakBrake, peakSide: this.peakSide, peakSpeed: this.peakSpeed, map: this.shownMap()?.points ?? [] };
   }
 }

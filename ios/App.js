@@ -39,6 +39,7 @@ import { CURVE_STEP, DEFAULT_DISTANCES, DEFAULT_SPLITS, LAUNCH, Measurer, makeSp
 import { hasEngine, partnerFor, shiftTable } from './motor';
 import { SpotCaller, alike, approach, approachText, startOf } from './startpunkt';
 import { promptFor, promptForPair } from './motortext';
+import { GMap, GMaps } from './gkarte';
 import { Rahmen, choose, setLongList } from './rahmen';
 import {
   CarSettings, DriveDetails, EnginePage, GoalSettings, LanguageSettings, LookSettings, MeasurePage, NewSplit, Page, PowerCard, RunDetails, RunsPage, SettingsPage, SpeedPage, StartSettings, driveTitle, mainCard,
@@ -219,6 +220,11 @@ function Main() {
   // Strecke und Höhenprofil seit dem Zurücksetzen. Die Demo hat eine eigene.
   const trips = useMemo(() => ({ own: new Trip(), demo: new Trip() }), []);
   const trip = () => (demo.current ? trips.demo : trips.own);
+  // Karte der G-Kräfte: Gezeichnet wird wie bei den Höchstwerten beim Messen und auf „Live“
+  const maps = useMemo(() => ({ own: new GMaps(), demo: new GMap() }), []);
+  tracker.shownMap = () => (demo.current ? maps.demo : maps.own.of(ownerOf({ car: activeCar(now.current.settings), guest: now.current.settings.guest })));
+  tracker.map = () => (measurer.phase !== 'OFF' || liveNow.current ? tracker.shownMap() : null);
+  const saveMap = () => maps.own.save(now.current.settings.cars.map((c) => c.id));
   const watch = useMemo(() => new Stopwatch(), []);
   const log = useMemo(() => new ObdLog(), []); // Fahrzeugdaten
   const box = useRef(new GearBox());
@@ -338,6 +344,7 @@ function Main() {
     savedDrive.current = Date.now();
     if (!info) return;
     trips.own.save();
+    saveMap();
     recorder.current.save().catch((e) => console.warn('Fahrt nicht gespeichert', e));
     const { settings: cfg } = now.current;
     const drive = { ...info, demo: demo.current, car: stamp(activeCar(cfg)), guest: cfg.guest ?? undefined };
@@ -434,6 +441,7 @@ function Main() {
   useEffect(() => {
     cleanUp();
     trips.own.load();
+    maps.own.load();
     (async () => {
       try {
         const stored = await AsyncStorage.getItem('nullhundert');
@@ -724,6 +732,7 @@ function Main() {
     boxedNow.current = tracker.boxed;
     setBoxed(tracker.boxed);
     trips.demo.reset();
+    maps.demo.reset();
     trips.own.begin();
     log.reset();
     watch.reset();
@@ -807,6 +816,7 @@ function Main() {
     activateKeepAwakeAsync('tempo').catch(() => {});
     return () => {
       trips.own.save();
+      saveMap();
       remember();
       deactivateKeepAwake('tempo').catch(() => {});
     };
@@ -967,6 +977,8 @@ function Main() {
       log.resetPeaks();
       trips.own.reset();
       trips.own.save();
+      tracker.shownMap().reset();
+      saveMap();
       saveMax(() => ({ ...NO_MAX }));
     } },
   ]);

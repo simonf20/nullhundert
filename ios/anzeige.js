@@ -1,6 +1,6 @@
 // Farben, Bausteine, Verlaufskurve und Live-Anzeige
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
-import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   Alert, Animated, AppState, Appearance, Image, PanResponder, Pressable, ScrollView, StyleSheet, Switch, Text, View, useColorScheme, useWindowDimensions,
 } from 'react-native';
@@ -15,6 +15,7 @@ import { curveMarks, sec } from './laeufe';
 import { GPS_KINDS } from './geraete';
 import { SystemIcon } from './symbol';
 import { distanceText } from './strecke';
+import { outline, reach } from './gkarte';
 import { Grip } from './griff';
 import { Switcher } from './umschalter';
 import { decimal, t, unitText } from './sprache';
@@ -770,21 +771,32 @@ function MaxText({ value, style, align = 'left' }) {
   );
 }
 
-/** G-Kreis. Der Punkt zeigt, wohin es einen drückt: beim Gasgeben nach hinten (unten), beim Bremsen nach vorn, in der Rechtskurve nach links. */
+/**
+ * G-Kreis. Der Punkt zeigt, wohin es einen drückt: beim Gasgeben nach hinten (unten), beim Bremsen nach vorn, in der Rechtskurve nach links.
+ * Die Fläche dahinter ist die Karte der Höchstwerte: der stärkste Wert in jeder Richtung.
+ */
 function GCircle({ live, size = 104 }) {
   const { C } = useTheme();
-  const total = Math.hypot(live.forward, live.right);
-  const scale = (54 / RANGE) * (total > RANGE ? RANGE / total : 1);
-  const px = 58 - live.right * scale;
-  const py = 58 + live.forward * scale;
+  const big = size > 104;
+  const place = ([right, forward]) => {
+    const scale = 54 / Math.max(RANGE, Math.hypot(right, forward));
+    return [58 - right * scale, 58 + forward * scale];
+  };
+  const [px, py] = place([live.right, live.forward]);
+  const map = useMemo(() => outline(live.map, place), [live.map]);
+  const grid = { fill: 'none', stroke: C.blue, strokeOpacity: 0.25, strokeWidth: 1.5, vectorEffect: 'non-scaling-stroke' };
   return (
-    <Svg width={size} height={size} viewBox="0 0 116 116" accessible accessibilityLabel={live.aligned ? `${gText(total)} g` : '–'}>
-      <Circle cx={58} cy={58} r={54} fill={C.blue} fillOpacity={0.07} stroke={C.blue} strokeOpacity={0.55} strokeWidth={size > 104 ? 3 : 2} vectorEffect="non-scaling-stroke" />
-      {[54 / RANGE, 27 / RANGE].map((r) => <Circle key={r} cx={58} cy={58} r={r} fill="none" stroke={C.blue} strokeOpacity={0.25} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />)}
-      <Line x1={4} x2={112} y1={58} y2={58} stroke={C.blue} strokeOpacity={0.25} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
-      <Line x1={58} x2={58} y1={4} y2={112} stroke={C.blue} strokeOpacity={0.25} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
-      {live.aligned && <Line x1={58} y1={58} x2={px} y2={py} stroke={AMBER} strokeWidth={size > 104 ? 2.5 : 4} strokeLinecap="round" />}
-      {live.aligned && <Circle cx={px} cy={py} r={size > 104 ? 5 : 8} fill={AMBER} />}
+    <Svg width={size} height={size} viewBox="0 0 116 116" accessible accessibilityLabel={live.aligned ? `${gText(Math.hypot(live.forward, live.right))} g` : '–'}>
+      <Circle cx={58} cy={58} r={54} fill={C.blue} fillOpacity={0.07} stroke={C.blue} strokeOpacity={0.55} strokeWidth={big ? 3 : 2} vectorEffect="non-scaling-stroke" />
+      {[54 / RANGE, 27 / RANGE].map((r) => <Circle key={r} cx={58} cy={58} r={r} {...grid} />)}
+      <Line x1={4} x2={112} y1={58} y2={58} {...grid} />
+      <Line x1={58} x2={58} y1={4} y2={112} {...grid} />
+      {!!map && <Path d={map} fill={C.blue} fillOpacity={0.22} stroke={C.blue} strokeWidth={big ? 2.5 : 1.5} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />}
+      {big && live.map.map((p, i) => {
+        const [x, y] = place(p);
+        return <Circle key={i} cx={x} cy={y} r={1.5} fill={C.blue} />;
+      })}
+      {live.aligned && <Circle cx={px} cy={py} r={big ? 5 : 8} fill={AMBER} stroke={C.card} strokeWidth={2} vectorEffect="non-scaling-stroke" />}
     </Svg>
   );
 }
@@ -794,8 +806,9 @@ const SIDE = 56; // Platz neben dem G-Kreis für die Höchstwerte
 /** Großer G-Kreis, außen die Höchstwerte in der Richtung, in die der Punkt dann zeigt. */
 function GDial({ live, max, width, height }) {
   const size = Math.min(width - 2 * SIDE, height - 40, 340);
+  const mapped = reach(live.map);
   const high = (key, now) => {
-    const value = Math.max(max[key] ?? 0, live.aligned ? now : 0);
+    const value = Math.max(max[key] ?? 0, mapped[key], live.aligned ? now : 0);
     return value > 0.005 ? gText(value) : '–';
   };
   const { C } = useTheme();

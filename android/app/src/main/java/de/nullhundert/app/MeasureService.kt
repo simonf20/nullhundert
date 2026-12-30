@@ -472,6 +472,7 @@ class MeasureService : MediaBrowserService() {
         if (started && paused) {
             paused = false
             live.keeps = demo == null
+            live.draws = true
             if (demo != null) live.reset() else {
                 live.restart(Runs.lastTracker ?: live)
                 Runs.lastTracker = live

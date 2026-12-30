@@ -255,6 +255,7 @@ class MainActivity : ComponentActivity() {
         val wanted = showsSpeed && visible && hasLocation
         if (counting && !(wanted && onLive)) {
             counting = false
+            speed.draws = false
             CarData.remember()
             Runs.saveTrip()
             Runs.viewer = null
@@ -272,6 +273,7 @@ class MainActivity : ComponentActivity() {
         }
         if (speedRuns && onLive && !counting) {
             counting = true
+            speed.draws = true
             speed.resetPeaks()
             Runs.beginTrip()
             Runs.log.reset()
