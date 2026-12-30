@@ -17,7 +17,7 @@ def nodes():
     return r
 def tap(t,last=False,desc=False,scroll=6,field=False):
     for i in range(scroll+1):
-        n=[x for x in nodes() if (x[1] if desc else x[0]).startswith(t) and x[2][3]>x[2][1] and x[2][1]<(2400 if last else 2200)]
+        n=[x for x in nodes() if re.sub(r'[\s\u2060]','',x[1] if desc else x[0]).startswith(re.sub(r'\s','',t)) and x[2][3]>x[2][1] and x[2][1]<(2400 if last else 2200)]
         if n:
             b=n[-1 if last else 0][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(1.2); return True
         S('input swipe 540 1700 540 1000 300'); time.sleep(.6)
@@ -109,11 +109,8 @@ try:
     def zu():
         S('input keyevent BACK'); time.sleep(1.5)
     tap('Messen',last=True); time.sleep(4); pic('a0')
-    tap('Kalibrierung',scroll=0); time.sleep(1); pic('a1'); tap('Kalibrieren',scroll=0,last=True); time.sleep(5); pic('a2')
-    tap('Live',last=True,scroll=0); time.sleep(3); pic('a3')
-    S(f'am force-stop {A}'); S(f'monkey -p {A} -c android.intent.category.LAUNCHER 1'); time.sleep(8); pic('a4')
-    demo('Aus dem Stand mit RaceBox',26,((9,'b0'),)); time.sleep(3); hoch()
-    tap('Fahrten',last=True); time.sleep(1); hoch(); tap('0 - 100',scroll=0); time.sleep(1); pic('c0'); tap('Fahrt öffnen',scroll=0); time.sleep(2); pic('c1')
+    demo('Aus dem Stand',26); time.sleep(3); hoch()
+    tap('Fahrten',last=True); time.sleep(1); hoch(); tap('3,31',scroll=0); time.sleep(1); pic('c0'); tap('Fahrt öffnen',scroll=0); time.sleep(2); pic('c1')
     tap('0 - 100',scroll=0); time.sleep(1); pic('c2'); tap('0 - 100',scroll=0); time.sleep(1); pic('c3')
     if tap('Zeiten in',scroll=14): S('input swipe 540 1700 540 1000 500'); time.sleep(1); pic('d2'); S('input swipe 900 1200 150 1200 200'); time.sleep(1); S('input swipe 900 1200 150 1200 200'); time.sleep(1); pic('d4')
     hoch(); tap('Teilen',desc=True,scroll=0); tap('PDF',scroll=0); time.sleep(8); hol('pdf','teilen.pdf'); zu(); back(); back()
