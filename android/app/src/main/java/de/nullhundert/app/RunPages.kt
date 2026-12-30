@@ -357,19 +357,19 @@ private class Step(val label: String, val value: String, val more: String)
 @Composable
 private fun StepTable(rows: List<Step>, name: String, rolled: String) = Column(Modifier.padding(horizontal = 6.dp)) {
     HorizontalDivider(Modifier.padding(top = 4.dp, bottom = 5.dp))
-    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         rows.chunked((rows.size + 1) / 2).forEachIndexed { side, part ->
             if (side > 0) VerticalDivider(Modifier.padding(vertical = 8.dp))
             Column(Modifier.weight(1f)) {
                 for (step in part) {
-                    Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
                             step.label, Modifier.weight(1f).alignByBaseline(), MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false,
                             style = MaterialTheme.typography.bodyMedium.digits()
                         )
                         Text(
                             step.more, Modifier.alignByBaseline(), MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false,
-                            style = MaterialTheme.typography.labelSmall.digits()
+                            style = MaterialTheme.typography.labelSmall.digits().copy(fontSize = 9.5.sp)
                         )
                         Text(
                             step.value, Modifier.widthIn(min = 52.dp).alignByBaseline(), textAlign = TextAlign.End, maxLines = 1, softWrap = false,
@@ -385,14 +385,14 @@ private fun StepTable(rows: List<Step>, name: String, rolled: String) = Column(M
 }
 
 @Composable
-private fun RolledRow(name: String, value: String, modifier: Modifier = Modifier) = Row(modifier.padding(top = 8.dp, bottom = 2.dp), Arrangement.SpaceBetween) {
+private fun RolledRow(name: String, value: String, modifier: Modifier = Modifier) = Row(modifier.padding(top = 10.dp, bottom = 4.dp), Arrangement.SpaceBetween) {
     val style = MaterialTheme.typography.bodySmall.digits()
     Text(stringResource(R.string.with_foot, name), Modifier.padding(end = 8.dp).alignByBaseline(), MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false, style = style)
     Text(value, Modifier.alignByBaseline(), MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false, style = style.copy(fontSize = 13.sp))
 }
 
 @Composable
-private fun StepRow(label: String, value: String) = Row(Modifier.padding(vertical = 8.dp)) {
+private fun StepRow(label: String, value: String) = Row(Modifier.padding(vertical = 10.dp)) {
     Soft(label, Modifier.weight(1f).alignByBaseline())
     Text(value, Modifier.alignByBaseline(), style = MaterialTheme.typography.bodyLarge.digits())
 }

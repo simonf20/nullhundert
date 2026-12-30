@@ -382,7 +382,7 @@
     <string name="tiles">Tiles</string>
     <string name="tiles_all">All visible</string>
     <string name="tiles_some">Hidden: %1$s</string>
-    <string name="tiles_hint">The main tile on each page always stays.</string>
+    <string name="tiles_hint">Drag the handle on the right to move a tile.</string>
     <string name="obd_later">Shown once an OBD adapter is connected.</string>
     <string name="design_light">Light</string>
     <string name="design_dark">Dark</string>
@@ -731,6 +731,12 @@
     <string name="detail_oil">Oil, max.</string>
     <string name="detail_exhaust">Exhaust, max.</string>
     <string name="detail_cat">Catalyst, max.</string>
+    <string-array name="news_1_22">
+        <item>Tiles on “Measure” and “Live” can be moved, and even the main tile can be hidden</item>
+        <item>Status with GPS, calibration and OBD: steadier, in fixed places, and in one or three tiles if you like</item>
+        <item>Comparison: discuss with an AI and pick runs from a clear list</item>
+        <item>Design variants 1 and 2 now also apply to settings and run details</item>
+    </string-array>
     <string-array name="news_1_21">
         <item>Best values: the chosen value stays visible and its drive opens from the line below. Tap again to deselect</item>
         <item>You can now calibrate while standing still, and the calibration is saved</item>
@@ -744,7 +750,7 @@
     </string-array>
     <string-array name="news_1_19">
         <item>Sharing: send a run as a PDF, as an interactive browser page or with a link and instructions for Nullhundert</item>
-        <item>Nullhundert Pro: Android Auto, watch, external devices, analysis and sharing. Measuring stays free</item>
+        <item>Nullhundert PRO: Android Auto, watch, external devices, analysis and sharing. Measuring stays free</item>
     </string-array>
     <string-array name="news_1_18">
         <item>Comparison: new tab in the analysis. Any two runs side by side, with all times, peak values and curves</item>
@@ -814,7 +820,7 @@
     <string name="way_down">Downhill</string>
     <string name="share">Share</string>
     <string name="share_view">To view, no app needed</string>
-    <string name="share_app">For Nullhundert</string>
+    <string name="share_app">For the Nullhundert app</string>
     <string name="share_data">Data only</string>
     <string name="share_save">Save on this phone</string>
     <string name="share_pdf">PDF</string>
@@ -842,7 +848,7 @@
     <string name="report_made_text">The app measures acceleration and braking distance with an iPhone or Android phone.</string>
     <string name="report_steps">Times and distances in steps of 10</string>
     <string name="report_details">Details</string>
-    <string name="pro_name">Nullhundert Pro</string>
+    <string name="pro_name">Nullhundert PRO</string>
     <string name="pro_unlock">Unlock it in the phone app</string>
     <string name="pro_row">Android Auto, watch, OBD, analysis and more</string>
     <string name="pro_row_have">Unlocked</string>
@@ -874,15 +880,32 @@
     <string name="pro_none">No purchase found. Check that you are signed in to the Play Store with the same account.</string>
     <string name="pro_manage">Manage or cancel subscription</string>
     <string name="privacy">Privacy policy</string>
-    <string name="pro_terms">Nullhundert Pro monthly costs %1$s per month and renews automatically until you cancel. Payment is charged to your Google account. You can cancel any time in the Play Store under “Payments &amp; subscriptions”.</string>
+    <string name="pro_terms">Nullhundert PRO monthly costs %1$s per month and renews automatically until you cancel. Payment is charged to your Google account. You can cancel any time in the Play Store under “Payments &amp; subscriptions”.</string>
     <string name="pro_engine_title">Analyze your runs</string>
-    <string name="pro_engine_text">Analysis, comparison and tools are part of Nullhundert Pro. A demo lets you try everything.</string>
-    <string name="pro_see">See Nullhundert Pro</string>
-    <string name="sources_tile">GPS, calibration and OBD</string>
-    <string name="measure_and_live">Measure and Live</string>
+    <string name="pro_engine_text">Analysis, comparison and tools are part of Nullhundert PRO. A demo lets you try everything.</string>
+    <string name="pro_see">See Nullhundert PRO</string>
+    <string name="sources_tile">Status (GPS, calibration, OBD)</string>
     <string name="with_foot">%1$s with 1 ft</string>
     <string name="calibration">Calibration</string>
     <string name="calibration_box">Calibration RaceBox</string>
     <string name="open_drive">Open drive</string>
     <string name="yes">Yes</string>
+    <string name="main_tile">Main tile</string>
+    <string name="look_none">No tile</string>
+    <string name="look_one">One tile</string>
+    <string name="look_three">Three tiles</string>
+    <string name="status">Status</string>
+    <string name="circle_in_live">G circle in the live values</string>
+    <string name="tiles_reset">Reset order</string>
+    <string name="move_up">Move up</string>
+    <string name="move_down">Move down</string>
+    <string name="status_on">On</string>
+    <string name="status_off">Off</string>
+    <string name="status_lost">Lost</string>
+    <string name="ai_hint_pair">Shares the question and values of both runs as text, for example with the Claude app. Nothing goes online before that.</string>
+    <string name="ai_prompt_pair">You are a master automotive technician and engine specialist. Below are two acceleration runs to compare, recorded with the Nullhundert app.\n\nPlease assess:\n1. Which run was faster, and in which range does the difference arise?\n2. What is the most likely cause: launch and traction, shifting, power, boost, ignition, temperatures, slope or weather?\n3. Does either run look unusual, and which measurement would make things clearer?\n\nClearly separate what the values prove from assumptions. If a detail is unknown for this car, say so.</string>
+    <string name="guide_level">Calibrate once</string>
+    <string name="guide_level_text">When the car is standing still, tap “Calibration” below the main tile. The app then knows which way is forward and shows g-forces correctly. This is saved.</string>
+    <string name="guide_after">After the run</string>
+    <string name="guide_after_text">“Runs” shows times and charts, “Analysis” compares two runs and evaluates engine values. Choose which tiles you see, and in which order, in the settings under “Tiles”.</string>
 </resources>

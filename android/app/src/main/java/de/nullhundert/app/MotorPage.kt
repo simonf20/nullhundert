@@ -187,10 +187,9 @@ private fun checkText(context: Context, check: Check): String {
 
 private fun shiftName(shift: Shift) = "${shift.from ?: "?"} → ${shift.to ?: "?"}"
 
-/** Der Text zum Teilen mit einer KI: Frage, Auto, Kennwerte und Messwerte als Tabelle. */
-fun promptFor(context: Context, run: SavedRun, info: EngineInfo): String = buildString {
+/** Auto, Kennwerte und Messwerte einer Fahrt für die KI. info darf fehlen. most = höchstens so viele Zeilen in der Tabelle */
+private fun StringBuilder.describe(context: Context, run: SavedRun, info: EngineInfo?, most: Int) {
     fun row(name: Int, value: String?) = value?.let { appendLine("${context.getString(name)}: $it") }
-    appendLine(context.getString(R.string.ai_prompt)).appendLine()
     run.car?.let { car ->
         val specs = car.current
         row(
@@ -203,20 +202,40 @@ fun promptFor(context: Context, run: SavedRun, info: EngineInfo): String = build
     }
     row(R.string.run_word, "${run.headline.title}, ${run.headlineValue} ${run.headlineUnit}")
     run.info.weather?.let { row(R.string.obd_outside, "${number(it.temperature)} °C") }
-    val axis = if (info.electric) "km/h" else rpmUnit
-    info.peakPower?.let { row(if (info.measured) R.string.power_ecu else R.string.power_guess, "${number(it.value)} PS, ${it.rpm} $axis") }
-    info.peakTorque?.let { row(if (info.electric) R.string.wheel_torque else R.string.torque, "${number(it.value)} Nm, ${info.plateau?.first}–${info.plateau?.second} $axis") }
-    for (s in info.shifts) row(R.string.shift_word, "${shiftName(s)}, ${Units.shown(s.kmh)} ${Units.name}, ${number(s.rpm)} $rpmUnit")
-    for (c in info.checks) row(title(c.key), checkText(context, c))
+    if (info != null) {
+        val axis = if (info.electric) "km/h" else rpmUnit
+        info.peakPower?.let { row(if (info.measured) R.string.power_ecu else R.string.power_guess, "${number(it.value)} PS, ${it.rpm} $axis") }
+        info.peakTorque?.let { row(if (info.electric) R.string.wheel_torque else R.string.torque, "${number(it.value)} Nm, ${info.plateau?.first}–${info.plateau?.second} $axis") }
+        for (s in info.shifts) row(R.string.shift_word, "${shiftName(s)}, ${Units.shown(s.kmh)} ${Units.name}, ${number(s.rpm)} $rpmUnit")
+        for (c in info.checks) row(title(c.key), checkText(context, c))
+    }
     appendLine()
     val channels = Track.channels(run, 0f)
     val keys = run.info.obd.keys.toList()
     appendLine((listOf("s", "km/h") + keys.map { key -> context.getString(key.title) + if (key.unit.isEmpty()) "" else " [${key.unit}]" }).joinToString(";"))
     // Fünf Zeilen pro Sekunde, bei langen Läufen weniger, damit der Text handlich bleibt
-    val every = max(2, (channels.speed.size + 159) / 160)
+    val every = max(2, (channels.speed.size + most - 1) / most)
     for (i in channels.speed.indices step every) {
         fun plain(v: Double, digits: Int) = String.format(java.util.Locale.ROOT, "%.${digits}f", v)
         appendLine((listOf(plain(i * 0.1, 1), plain(channels.speed[i], 1)) + keys.map { plain(channels.obd.getValue(it)[i], it.digits) }).joinToString(";"))
+    }
+}
+
+/** Der Text zum Teilen mit einer KI: Frage, Auto, Kennwerte und Messwerte als Tabelle. */
+fun promptFor(context: Context, run: SavedRun, info: EngineInfo): String = buildString {
+    appendLine(context.getString(R.string.ai_prompt)).appendLine()
+    describe(context, run, info, 160)
+}.trimEnd()
+
+/** Dasselbe für zwei Fahrten im Vergleich, infos sind null ohne Fahrzeugdaten. */
+fun promptForPair(context: Context, runs: List<SavedRun>, infos: List<EngineInfo?>): String = buildString {
+    appendLine(context.getString(R.string.ai_prompt_pair))
+    runs.forEachIndexed { n, run ->
+        appendLine().appendLine("## ${context.getString(R.string.run_number, n + 1)}, ${run.date()}")
+        run.info.road?.grade?.let { appendLine("${context.getString(R.string.slope)}: ${number(it * 100, 1)} %") }
+        val tens = run.steps()
+        if (tens.isNotEmpty()) appendLine("${context.getString(R.string.steps)}: ${tens.joinToString { (label, seconds, _) -> "$label ${SavedRun.seconds(seconds)} s" }}")
+        describe(context, run, infos[n], 100)
     }
 }.trimEnd()
 

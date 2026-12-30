@@ -448,10 +448,26 @@ object Runs {
         get() {
             // Den G-Kreis kann man seit 1.12 ausblenden, und so fängt er auch an
             val names = prefs.getStringSet("tiles", null) ?: (prefs.getStringSet("hidden", null).orEmpty() + Tile.CIRCLE.name)
-            return Tile.entries.filter { it.name in names }.toSet()
+            val both = if (Tile.SOURCES.name in names && !prefs.getBoolean("statusSplit", false)) names + Tile.SOURCES_LIVE.name else names // bis 1.21 eine Kachel für beide Seiten
+            return Tile.entries.filter { it.name in both }.toSet()
         }
         set(value) {
-            prefs.edit().putStringSet("tiles", value.map { it.name }.toSet()).apply()
+            prefs.edit().putStringSet("tiles", value.map { it.name }.toSet()).putBoolean("statusSplit", true).apply()
+            notifyListeners()
+        }
+
+    /** Alle Kacheln in der gewählten Reihenfolge. */
+    var tiles: List<Tile>
+        get() = (prefs.getString("tileOrder", null)?.split(',')?.mapNotNull { name -> Tile.entries.find { it.name == name } }.orEmpty() + Tile.entries).distinct()
+        set(value) {
+            prefs.edit().putString("tileOrder", value.joinToString(",") { it.name }).apply()
+            notifyListeners()
+        }
+
+    var statusLook: StatusLook
+        get() = StatusLook.entries.find { it.name == prefs.getString("statusLook", null) } ?: StatusLook.NONE
+        set(value) {
+            prefs.edit().putString("statusLook", value.name).apply()
             notifyListeners()
         }
 

@@ -27,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -107,7 +108,7 @@ private fun Table(title: String, rows: List<Versus>, note: String? = null) {
 /** onPick(0 oder 1, Lauf) wählt eine der Fahrten, onSpot merkt den Startpunkt der ersten. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun CompareView(state: UiState, a: SavedRun?, b: SavedRun?, onPick: (Int, SavedRun) -> Unit, onSwap: () -> Unit, onSpot: (SavedRun) -> Unit, onDemo: () -> Unit) {
+fun CompareView(state: UiState, a: SavedRun?, b: SavedRun?, onPick: (Int, SavedRun) -> Unit, onSwap: () -> Unit, onSpot: (SavedRun) -> Unit, onShare: (String) -> Unit, onDemo: () -> Unit) {
     if (a == null || b == null) {
         InfoCard {
             Text(stringResource(R.string.compare_title), style = MaterialTheme.typography.titleMedium)
@@ -221,4 +222,7 @@ fun CompareView(state: UiState, a: SavedRun?, b: SavedRun?, onPick: (Int, SavedR
         if (x.torque.isNotEmpty() && y.torque.isNotEmpty() && x.electric == y.electric) PowerCurve(a, x, y)
     }
     Soft(stringResource(R.string.compare_colors), Modifier.padding(horizontal = 4.dp))
+    val context = LocalContext.current
+    LinkItem(stringResource(R.string.ai_share)) { onShare(promptForPair(context, listOf(a, b), listOf(x, y))) }
+    Soft(stringResource(R.string.ai_hint_pair), Modifier.padding(horizontal = 4.dp))
 }

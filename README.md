@@ -22,8 +22,8 @@ PDF und interaktive Seite brauchen keine App.
 
 ## Versionen
 
-- **1.21**.x: Die ersten beiden Zahlen sind auf beiden Plattformen gleich und stehen für den Funktionsstand.
-- 1.21.**x**: Fehlerbehebungen, darf je Plattform abweichen.
+- **1.22**.x: Die ersten beiden Zahlen sind auf beiden Plattformen gleich und stehen für den Funktionsstand.
+- 1.22.**x**: Fehlerbehebungen, darf je Plattform abweichen.
 - Build-Nummern laufen getrennt: `versionCode` bei Android, automatisch durch Expo beim iPhone.
 - Jede Änderung kommt in `CHANGELOG.md`.
 

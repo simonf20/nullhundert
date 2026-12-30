@@ -24,7 +24,59 @@ class Live(
     val accuracy: Double? = null,
     /** Die RaceBox misst die Beschleunigung */
     val boxed: Boolean = false,
+    /** GPS für die Statusanzeige, entprellt */
+    val status: GpsStatus = GpsStatus(),
 )
+
+/** good heißt genau genug zum Messen, source ist ein externes GPS. */
+class GpsStatus(val on: Boolean = false, val good: Boolean = false, val source: GpsKind? = null, val accuracy: Double? = null)
+
+private const val HOLD = 15_000L // ms, so lange gilt im Stand der letzte GPS-Wert
+
+/** Beruhigt die Statusanzeige: Ein Wechsel von Genauigkeit oder Quelle zählt erst, wenn er ein paar Sekunden anhält. */
+class GpsSignal {
+    private var at = 0L
+    private var still = false
+    private var good = false
+    private var source: GpsKind? = null
+    private var accuracy: Double? = null
+    private var goodSince = 0L
+    private var sourceSince = 0L
+
+    fun note(fix: Fix, now: Long = System.currentTimeMillis()) {
+        val fine = fix.accuracy == null || fix.accuracy <= SavedRun.MAX_ACCURACY
+        val from = fix.source.takeIf { it != GpsKind.OBD }
+        val fresh = !status(now).on
+        val old = accuracy
+        accuracy = if (fresh || old == null || fix.accuracy == null || from != source) fix.accuracy else old * 0.7 + fix.accuracy * 0.3
+        at = now
+        still = fix.speed < 0.5
+        if (fresh || fine == good) {
+            good = fine
+            goodSince = 0L
+        } else {
+            if (goodSince == 0L) goodSince = now
+            if (now - goodSince >= if (good) 5000 else 2000) {
+                good = fine
+                goodSince = 0L
+            }
+        }
+        if (fresh || from == source) {
+            source = from
+            sourceSince = 0L
+        } else {
+            if (sourceSince == 0L) sourceSince = now
+            if (now - sourceSince >= 3000) {
+                source = from
+                sourceSince = 0L
+            }
+        }
+    }
+
+    /** Im Stand meldet sich das GPS seltener, dann gilt der letzte Wert länger. */
+    fun status(now: Long = System.currentTimeMillis()) =
+        if (at > 0 && now - at < if (still) HOLD else 6000) GpsStatus(true, good, source, accuracy) else GpsStatus()
+}
 
 /**
  * Berechnet laufend Tempo und G-Kräfte.
@@ -42,6 +94,7 @@ class LiveTracker {
     private var speed = 0.0
     private var offSince = Double.NaN
     private var boxed = false
+    private var signal = GpsSignal()
     private var seen = 0L // Uhrzeit des letzten GPS-Werts
     private var wanted = false // Im Stand kalibrieren, sobald das Gerät ruhig liegt
     private var calmSince = Double.NaN
@@ -87,6 +140,7 @@ class LiveTracker {
      */
     fun restart(other: LiveTracker) {
         val same = System.currentTimeMillis() - other.seen < 60_000
+        signal = other.signal
         val sums = listOf(other.w, other.wa, other.waa)
         val means = listOf(other.wm, other.wam)
         val axes = listOf(other.rest, other.forward, other.right)
@@ -235,6 +289,7 @@ class LiveTracker {
     }
 
     fun onFix(fix: Fix) {
+        signal.note(fix)
         val before = lastFix
         lastFix = fix
         seen = System.currentTimeMillis()
@@ -275,16 +330,16 @@ class LiveTracker {
 
     fun current(): Live {
         val fix = lastFix
-        val gps = fix != null && (last?.t ?: fix.t) - fix.t < 4
+        val gps = fix != null && (last?.t ?: fix.t) - fix.t < if (speed < 0.5) HOLD / 1000 else 4
         val base = rest
         val ahead = forward
         val side = right
         if (base == null || ahead == null || side == null) {
-            return Live(speed * 3.6, false, 0.0, 0.0, 0.0, 0.0, 0.0, gps, peakSpeed, fix?.source, fix?.accuracy, boxed)
+            return Live(speed * 3.6, false, 0.0, 0.0, 0.0, 0.0, 0.0, gps, peakSpeed, fix?.source, fix?.accuracy, boxed, signal.status())
         }
         val d = smooth - base
         return Live(
-            speed * 3.6, true, (d dot ahead) / G, (d dot side) / G, peakForward, peakBrake, peakSide, gps, peakSpeed, fix?.source, fix?.accuracy, boxed
+            speed * 3.6, true, (d dot ahead) / G, (d dot side) / G, peakForward, peakBrake, peakSide, gps, peakSpeed, fix?.source, fix?.accuracy, boxed, signal.status()
         )
     }
 
