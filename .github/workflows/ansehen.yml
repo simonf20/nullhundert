@@ -48,7 +48,7 @@ jobs:
         if: hashFiles('test/app.apk') != ''
         continue-on-error: true
         with:
-          api-level: 34
+          api-level: 36
           target: google_apis
           arch: x86_64
           profile: pixel_7
