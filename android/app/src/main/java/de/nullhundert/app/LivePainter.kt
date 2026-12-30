@@ -80,8 +80,7 @@ object LivePainter {
                 strokeJoin = Paint.Join.ROUND
                 strokeWidth = 2 * unit
             })
-            // Im kleinen Kreis neben den Werten reicht die Linie
-            if (radius > 60 * unit) for (p in live.map) place(p).let { (x, y) -> canvas.drawCircle(x, y, 3 * unit, fill(tone)) }
+            for (p in live.map) place(p).let { (x, y) -> canvas.drawCircle(x, y, (if (radius > 60 * unit) 3.2f else 2.4f) * unit, fill(tone)) }
         }
         if (!live.aligned) return
         val (x, y) = place(GPoint(live.right, live.forward))

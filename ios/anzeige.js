@@ -24,7 +24,9 @@ import { decimal, t, unitText } from './sprache';
 export const BAND = 14;
 
 // Blätter liegen eine Ebene höher und sind darum im dunklen Design heller, im hellen leicht grau mit weißen Kacheln.
-const SHEET = { ground: '#1C1C1E', card: '#2C2C2E', inner: '#3A3A3C', line: '#404043', track: '#48484A' }; // wie im App Store
+const SHEET = { ground: '#131315', card: '#2A2A2D', inner: '#3A3A3C', line: '#404043', track: '#48484A' };
+// In Variante 2 ist der Hintergrund das Grau und die Kachel dunkler
+const SHEET2 = { ...SHEET, ground: '#232326', card: '#121214', inner: '#232326' };
 const SHEET_LIGHT = '#F4F4F8';
 export const THIN = StyleSheet.hairlineWidth * 2; // alle Trennlinien
 /** Mischt zu einer Farbe wie #1E1F21 einen Anteil Weiß. */
@@ -37,12 +39,12 @@ const LIGHT = {
   blue: '#0060DF', button: '#0060DF', good: '#1B7A35', bad: '#C4281C', delete: '#D92D20', ghost: '#A9A9B0', track: '#DADAE0', thumb: '#FFFFFF', faint: '#5C5C62', record: '#E0281C', within: '#F28A00', reached: '#1B9E3F', off: '#C9C9D0', live: '#00B341', lost: '#FF1A12',
 };
 const DARK = {
-  ground: '#000000', card: '#1C1C1E', inner: '#2C2C2E', bar: '#111113', line: '#38383A', ink: '#FFFFFF', soft: '#A5A5AD',
+  ground: '#000000', card: '#1F1F22', inner: '#2E2E31', bar: '#111113', line: '#38383A', ink: '#FFFFFF', soft: '#A5A5AD',
   blue: '#4C9BFF', button: '#0060DF', good: '#32D76B', bad: '#FF6961', delete: '#D92D20', ghost: '#77777F', track: '#3A3A3C', thumb: '#17171A', faint: '#B9B9C0', record: '#FF453A', within: '#FF9F0A', reached: '#32D76B', off: '#48484C', live: '#1FE066', lost: '#FF3B30',
 };
 // Variante 1 wie in den Apps von Apple: weißer oder schwarzer Hintergrund mit grauen Kacheln. Variante 2 tauscht beides.
 const WHITE = { ...LIGHT, ground: LIGHT.card, card: LIGHT.ground, inner: LIGHT.card, line: '#CCCCD4', track: '#D0D0D7' };
-const DARK2 = { ...DARK, ground: DARK.card, card: DARK.ground, inner: DARK.card, line: '#2C2C2E' };
+const DARK2 = { ...DARK, ground: '#1C1C1E', card: DARK.ground, inner: '#1C1C1E', line: '#2C2C2E' };
 export const tabular = { fontVariant: ['tabular-nums'] };
 export const gText = (v) => sec(Math.abs(v));
 
@@ -82,8 +84,8 @@ function themeFor(dark, second, chosen, up, whole) {
     const tint = (steps) => (own ? Object.fromEntries(Object.entries(steps).map(([name, share]) => [name, lighter(own, share)])) : null);
     if (!up) themes.set(key, theme(own ? { ...base, ground: own, ...(dark ? tiles : null) } : base));
     else if (!dark) themes.set(key, theme({ ...base, ground: own ? lighter(own, 0.25) : second ? SHEET_LIGHT : base.ground }));
-    else if (second) themes.set(key, theme({ ...base, ...SHEET, ground: SHEET.card, card: SHEET.ground, inner: SHEET.card, ...tint({ ground: 0.18, card: 0.07, inner: 0.18, line: 0.25, track: 0.31 }) }));
-    else themes.set(key, theme({ ...base, ...SHEET, ...tint({ ground: 0.11, card: 0.18, inner: 0.25, line: 0.31, track: 0.31 }) }));
+    else if (second) themes.set(key, theme({ ...base, ...SHEET2, ...tint({ ground: 0.14, card: 0.05, inner: 0.14, line: 0.25, track: 0.31 }) }));
+    else themes.set(key, theme({ ...base, ...SHEET, ...tint({ ground: 0.07, card: 0.18, inner: 0.25, line: 0.31, track: 0.31 }) }));
   }
   return themes.get(key);
 }
@@ -173,12 +175,12 @@ export function PageTitle({ title, profile, onPress }) {
   );
 }
 
-/** Hintergrund in der Farbe der Seite, der bei solid (0 bis 1) anfängt auszulaufen. Darunter rollt der Inhalt weg. */
-export function Veil({ height, solid }) {
+/** Hintergrund in der Farbe der Seite, der bei solid (0 bis 1) anfängt auszulaufen. Darunter rollt der Inhalt weg. top = Abstand von oben */
+export function Veil({ height, solid, top = 0 }) {
   const { C, clear } = useTheme();
   if (clear) return null;
   return (
-    <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height }}>
+    <View pointerEvents="none" style={{ position: 'absolute', top, left: 0, right: 0, height }}>
       <Svg width="100%" height={height}>
         <Defs>
           <LinearGradient id="veil" x1="0" y1="0" x2="0" y2="1">
@@ -192,6 +194,8 @@ export function Veil({ height, solid }) {
   );
 }
 
+const SOFT = 14; // So weit läuft der Inhalt unter einem gefärbten Kopf aus
+
 /** Kopf einer Seite hinter Titelleiste und Messanzeige, darunter rollt der Inhalt weg: gefärbt oder in der Farbe der Seite mit weicher Kante. */
 export function Head() {
   return <SafeAreaProvider pointerEvents="none" style={styles.headRoom}><HeadFill /></SafeAreaProvider>;
@@ -200,7 +204,14 @@ function HeadFill() {
   const { head, clear } = useTheme();
   const { top } = useSafeAreaInsets(); // mit Titelleiste, dafür der eigene Provider
   const height = top + BAND;
-  return head ? <View style={{ height, backgroundColor: head, opacity: clear ? 0.45 : 1 }} /> : <Veil height={height} solid={(top - 6) / height} />;
+  if (!head) return <Veil height={height} solid={(top - 6) / height} />;
+  // Der Inhalt läuft unter der Kante aus, statt hart abgeschnitten zu werden. Gedeckt scheint er nur minimal durch.
+  return (
+    <>
+      <View style={{ height, backgroundColor: head, opacity: clear ? 0.45 : 0.97 }} />
+      <Veil top={height} height={SOFT} solid={0} />
+    </>
+  );
 }
 
 /** Feine Trennlinie in einer Karte. */
@@ -616,17 +627,22 @@ export const STATUS_LOOKS = [['none', 'Ohne Kachel'], ['one', 'Eine Kachel'], ['
 
 /**
  * Status auf „Messen“ und „Live“: GPS mit Genauigkeit, ob die Fahrtrichtung gelernt ist und OBD, je mit einem Punkt an fester Stelle. look = Schlüssel aus STATUS_LOOKS.
- * idle = Es ist kein Sensor an, etwa ohne Erlaubnis für den Standort. obd = { on, lost }, lost = wann die Verbindung abbrach. onCalibrate richtet den Sensor neu aus.
+ * idle = Es ist kein Sensor an, etwa ohne Erlaubnis für den Standort. obd = { on, lost, name, onOpen }, lost = wann die Verbindung abbrach. onCalibrate richtet den Sensor neu aus.
+ * Ein Tipp auf GPS wechselt zwischen Genauigkeit und Satelliten (sats, onSats). iOS nennt sie für das eigene GPS nicht, dann steht dort die Rate.
+ * Ein Tipp auf OBD zeigt den Namen des Adapters, ohne Verbindung öffnet er die Geräte.
  */
-export function SourceBar({ live: source, look, idle, obd, onCalibrate }) {
+export function SourceBar({ live: source, look, idle, obd, onCalibrate, sats, onSats }) {
   const { C, s } = useTheme();
   const { status, boxed, aligned } = useLive(source);
-  const { on, good, accuracy } = status;
+  const { on, good, accuracy, satellites, rate } = status;
+  const [named, setNamed] = useState(false); // Name des Adapters statt „OBD“
+  const adapter = named && obd.on ? obd.name : null;
   const asleep = idle && !on;
   const three = look === 'three';
   const kind = GPS_KINDS[status.source]?.label ?? 'GPS';
-  const exact = on && accuracy !== undefined ? `±${decimal(accuracy, 1)} m` : '';
-  const calibration = t(boxed && !three ? 'Kalibrierung RaceBox' : 'Kalibrierung');
+  const count = satellites !== undefined ? [t('{x} Sat.', { x: satellites }), t('{x} Satelliten', { x: satellites })] : rate ? Array(2).fill(`${rate} Hz`) : null;
+  const [exact, spoken] = !on ? ['', ''] : sats && count ? count : accuracy !== undefined ? Array(2).fill(`±${decimal(accuracy, 1)} m`) : ['', ''];
+  const calibration = t(boxed && !three && !adapter ? 'Kalibrierung RaceBox' : 'Kalibrierung');
   const lost = obd.lost && Date.now() - obd.lost < RECENT;
   const dot = (color) => <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: color }} />;
   const small = [s.soft, tabular, { fontSize: 13, flexShrink: 1 }];
@@ -638,21 +654,26 @@ export function SourceBar({ live: source, look, idle, obd, onCalibrate }) {
     </View>
   ) : <View style={styles.sourceName}>{dot(color)}<Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={small}>{name}</Text></View>);
   const yes = t(aligned ? 'Ja' : 'Nein');
+  const tap = three ? 0 : { top: 12, bottom: 12 };
   return (
     <View style={three ? { flexDirection: 'row', gap: 8 } : [styles.sources, look === 'one' && { backgroundColor: C.card, borderRadius: 20, borderCurve: 'continuous', paddingVertical: 13, paddingHorizontal: 16 }]}>
-      <View accessible accessibilityLabel={`${kind} ${exact}, ${t(good ? 'gut' : on ? 'ungenau' : 'kein Signal')}`} style={{ flex: three ? 1 : 37 }}>
-        {item(three ? kind : `${kind} ${exact}`.trim(), exact || (on ? t('An') : '–'), good ? C.live : asleep ? C.off : C.lost)}
-      </View>
       <Pressable
-        accessibilityRole="button" accessibilityLabel={`${calibration}, ${yes}`} hitSlop={three ? 0 : { top: 12, bottom: 12 }} disabled={asleep} style={{ flex: three ? 1 : 46 }}
+        accessibilityRole="button" accessibilityLabel={`${kind} ${spoken}, ${t(good ? 'gut' : on ? 'ungenau' : 'kein Signal')}`} accessibilityHint={t(sats ? 'Zeigt die Genauigkeit' : 'Zeigt die Satelliten')}
+        hitSlop={tap} disabled={!on} onPress={() => onSats(!sats)} style={{ flex: three ? 1 : 37 }}>
+        {item(three ? kind : `${kind} ${exact}`.trim(), exact || (on ? t('An') : '–'), good ? C.live : asleep ? C.off : C.lost)}
+      </Pressable>
+      <Pressable
+        accessibilityRole="button" accessibilityLabel={`${calibration}, ${yes}`} hitSlop={tap} disabled={asleep} style={{ flex: three ? 1 : adapter ? 31 : 46 }}
         onPress={() => Alert.alert(t('Kalibrieren?'), t(boxed ? 'Im Stand auf ebener Fläche. Die RaceBox liegt fest und zeigt nach vorn. Beim nächsten Beschleunigen wird die Richtung genauer.' : 'Im Stand auf ebener Fläche. Das Handy steckt fest in der Halterung mit dem Display zu dir oder liegt flach mit der Oberkante nach vorn. Beim nächsten Beschleunigen wird die Richtung genauer.'), [
           { text: t('Abbrechen'), style: 'cancel' }, { text: t('Kalibrieren'), onPress: onCalibrate },
         ])}>
         {item(calibration, boxed ? `${yes}, RaceBox` : yes, aligned ? C.live : asleep ? C.off : C.lost)}
       </Pressable>
-      <View accessible accessibilityLabel={t(obd.on ? 'OBD verbunden' : 'OBD nicht verbunden')} style={{ flex: three ? 1 : 17 }}>
-        {item('OBD', t(obd.on ? 'An' : lost ? 'Getrennt' : 'Aus'), obd.on ? C.live : lost ? C.lost : C.off)}
-      </View>
+      <Pressable
+        accessibilityRole="button" accessibilityLabel={[t(obd.on ? 'OBD verbunden' : 'OBD nicht verbunden'), adapter].filter(Boolean).join(', ')} accessibilityHint={t(obd.on ? 'Zeigt den Namen des Adapters' : 'Öffnet die Geräte')}
+        hitSlop={tap} onPress={() => (obd.on ? setNamed(!named) : obd.onOpen())} style={{ flex: three ? 1 : adapter ? 32 : 17 }}>
+        {item(three ? 'OBD' : adapter ?? 'OBD', adapter ?? t(obd.on ? 'An' : lost ? 'Getrennt' : 'Aus'), obd.on ? C.live : lost ? C.lost : C.off)}
+      </Pressable>
     </View>
   );
 }
@@ -792,9 +813,9 @@ function GCircle({ live, size = 104 }) {
       <Line x1={4} x2={112} y1={58} y2={58} {...grid} />
       <Line x1={58} x2={58} y1={4} y2={112} {...grid} />
       {!!map && <Path d={map} fill={C.blue} fillOpacity={0.22} stroke={C.blue} strokeWidth={big ? 2.5 : 1.5} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />}
-      {big && live.map.map((p, i) => {
+      {live.map.map((p, i) => {
         const [x, y] = place(p);
-        return <Circle key={i} cx={x} cy={y} r={1.5} fill={C.blue} />;
+        return <Circle key={i} cx={x} cy={y} r={big ? 1.7 : 2.2} fill={C.blue} />;
       })}
       {live.aligned && <Circle cx={px} cy={py} r={big ? 5 : 8} fill={AMBER} stroke={C.card} strokeWidth={2} vectorEffect="non-scaling-stroke" />}
     </Svg>

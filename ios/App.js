@@ -181,6 +181,7 @@ function Main() {
     forces: Object.keys(FORCES), // Fahrwerte beim Messen
     hidden: HIDDEN, // ausgeblendete Kacheln
     order: {}, // Reihenfolge der Kacheln je Seite, siehe tilesOf
+    statusSats: false, // Status zeigt Satelliten statt der Genauigkeit
     statusLook: 'none', // Aussehen des Status, siehe STATUS_LOOKS
     launch: 'normal', // Empfindlichkeit beim Anfahren, siehe LAUNCH
     design: 'auto', // hell, dunkel oder wie das iPhone
@@ -477,7 +478,7 @@ function Main() {
           forces: Array.isArray(saved.forces) ? saved.forces.filter((key) => FORCES[key]) : s.forces,
           // Den G-Kreis kann man seit 1.12 ausblenden, und so fängt er auch an
           hidden: Array.isArray(saved.hidden) ? [...oldHidden(saved.hidden, saved.order).filter(isTile), ...(saved.launch ? [] : HIDDEN)] : s.hidden,
-          order: saved.order ?? s.order, statusLook: STATUS_LOOKS.some(([key]) => key === saved.statusLook) ? saved.statusLook : s.statusLook,
+          order: saved.order ?? s.order, statusSats: saved.statusSats === true, statusLook: STATUS_LOOKS.some(([key]) => key === saved.statusLook) ? saved.statusLook : s.statusLook,
           launch: LAUNCH[saved.launch] ? saved.launch : s.launch,
           design: DESIGNS.some(([key]) => key === saved.design) ? saved.design : s.design,
           blueSwitch: saved.blueSwitch === true,
@@ -968,7 +969,12 @@ function Main() {
     if (measurer.phase !== 'OFF') measurer.begin();
   };
   // Verbunden heißt: Das Auto antwortet. Die Demo bringt ihr eigenes mit.
-  const onObd = { on: (!off && demo.current) || status.obd?.state === 'on', lost: status.lost };
+  const onObd = {
+    on: (!off && demo.current) || status.obd?.state === 'on', lost: status.lost,
+    name: !off && demo.current ? t('Demo') : devices.obd?.name,
+    onOpen: () => (devices.obd ? setSetup('devices') : withPro(() => setSearch('obd'))()),
+  };
+  const onSats = (statusSats) => change({ statusSats });
   const newGuest = () => setSettings((s) => ({ ...s, car: null, guest: Date.now(), maxima: withoutGuests(s.maxima), learned: withoutGuests(s.learned) }));
 
   const resetMax = () => Alert.alert(t('Werte zurücksetzen?'), t('Höchstwerte und Strecke beginnen von vorn. Deine Fahrten bleiben erhalten.'), [
@@ -1097,11 +1103,11 @@ function Main() {
       },
       content: (
         <MeasurePage
-          texts={texts} obd={onObd} onCalibrate={calibrate} idle={off && !located} off={off} running={running} live={live} finished={finished} runs={runs} drives={shownDrives} cfg={settings} onOpen={open} onOpenDrive={(d) => setOpenedDrive(d.time)}
+          texts={texts} onSats={onSats} obd={onObd} onCalibrate={calibrate} idle={off && !located} off={off} running={running} live={live} finished={finished} runs={runs} drives={shownDrives} cfg={settings} onOpen={open} onOpenDrive={(d) => setOpenedDrive(d.time)}
           onToggle={off ? start : stop} spot={spot} near={near} spotRun={runs.find((r) => r.time === spot?.time)} onSpot={() => change({ spot: null })} />
       ),
     },
-    { key: 'speed', title: t('Live'), profile, content: <SpeedPage cfg={settings} obd={onObd} onCalibrate={calibrate} live={live} demo={!off && demo.current} max={!off && demo.current ? demoMax : maxOf(settings, runs)} onReset={resetMax} /> },
+    { key: 'speed', title: t('Live'), profile, content: <SpeedPage cfg={settings} onSats={onSats} obd={onObd} onCalibrate={calibrate} live={live} demo={!off && demo.current} max={!off && demo.current ? demoMax : maxOf(settings, runs)} onReset={resetMax} /> },
     {
       key: 'engine',
       title: t('Analyse'),
@@ -1148,7 +1154,7 @@ function Main() {
       onClose: () => setSetup(false),
       content: (
         <SettingsPage
-          cfg={settings} onChange={change} off={off}
+          toDevices={setup === 'devices'} cfg={settings} onChange={change} off={off}
           onConfig={(key) => (key === 'carplay' && !pro ? setPaywall(true) : setConfig(key))} onPro={() => setPaywall(true)}
           onGuide={() => setGuide(true)}
           garage={{

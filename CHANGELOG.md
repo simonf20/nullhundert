@@ -7,12 +7,21 @@
 - G-Kräfte als Karte: Eine Fläche zeigt den stärksten Wert in jeder Richtung, alle 15 Grad mit einem Punkt. Davor bewegt sich nur noch der orange Punkt, der Strich dorthin ist weg. Jedes Profil hat seine Karte, sie bleibt gespeichert und beginnt mit „Werte zurücksetzen“ von vorn. Bewegungen des Handys im Stand zählen nicht
 - 1-ft-Zeile in den 10er-Schritten: „0-100 (1 ft)“ in der Größe der übrigen Zeiten
 - Teilen: Die Gruppen heißen „Dokument“, „Für App-Import“ und „Daten“
+- Status antippen: GPS wechselt zwischen Genauigkeit und Zahl der Satelliten, auch beim GPS im Handy. OBD zeigt den Namen des Adapters, ohne Verbindung öffnet es die Geräte
+- Analyse: Fahrt, Vergleich und Werkzeuge verschwinden beim schnellen Rollen nach unten und kommen beim Rollen nach oben wieder
+- „Nächste Messung hier starten“ steht in der Fahrt weiter oben, unter „Analyse öffnen“
+- Gedeckte Leiste oben scheint nur noch minimal durch, Kacheln im dunklen Design minimal heller
 
 ### iPhone 1.23.0
 
 - G-Kräfte als Karte: Eine Fläche zeigt den stärksten Wert in jeder Richtung, alle 15 Grad mit einem Punkt. Davor bewegt sich nur noch der orange Punkt, der Strich dorthin ist weg. Jedes Profil hat seine Karte, sie bleibt gespeichert und beginnt mit „Werte zurücksetzen“ von vorn. Bewegungen des Handys im Stand zählen nicht
 - 1-ft-Zeile in den 10er-Schritten: „0-100 (1 ft)“ in der Größe der übrigen Zeiten
 - Teilen: Die Gruppen heißen „Dokument“, „Für App-Import“ und „Daten“
+- Status antippen: Bei RaceBox und dragy wechselt die Genauigkeit zur Zahl der Satelliten. iOS nennt sie für das eigene GPS nicht, dort steht die Zahl der Werte pro Sekunde. OBD zeigt den Namen des Adapters, ohne Verbindung öffnet es die Geräte
+- Analyse: Fahrt, Vergleich und Werkzeuge verschwinden beim schnellen Rollen nach unten und kommen beim Rollen nach oben wieder
+- „Nächste Messung hier starten“ steht in der Fahrt weiter oben, unter „Analyse öffnen“
+- Hintergrund „Nur Kopf“ mit gedeckter Leiste: Der Inhalt läuft unter der Leiste weich aus
+- Dunkles Design: Hintergrund in Einstellungen und Fahrtdetails dunkler, Kacheln minimal heller
 
 ## 1.22
 

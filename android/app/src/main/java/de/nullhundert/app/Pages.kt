@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -163,7 +165,8 @@ class UiState(
     val spot: StartPoint?,
     /** Kacheln in der gewählten Reihenfolge und wie der Status aussieht */
     val tiles: List<Tile>,
-    val statusLook: StatusLook
+    val statusLook: StatusLook,
+    val statusSats: Boolean
 )
 
 val IDLE_CHOICES = listOf(2, 5, 10, 20, 30, 0)
@@ -522,20 +525,23 @@ class SettingsActions(
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun SettingsPage(state: UiState, padding: PaddingValues, actions: SettingsActions, part: String) = Page(padding) {
+fun SettingsPage(state: UiState, padding: PaddingValues, actions: SettingsActions, part: String, toDevices: Boolean) = Page(padding) {
     when (part) {
         "goal" -> GoalSettings(state, actions)
         "start" -> StartSettings(state, actions)
         "inCar" -> CarSettings(state, actions)
         "look" -> LookSettings(state, actions)
         "language" -> LanguageSettings(state, actions)
-        else -> AllSettings(state, actions)
+        else -> AllSettings(state, actions, toDevices)
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+/** Mit toDevices rollt die Seite gleich zu den Geräten. */
 @Composable
-private fun AllSettings(state: UiState, actions: SettingsActions) {
+private fun AllSettings(state: UiState, actions: SettingsActions, toDevices: Boolean) {
+    val devices = remember { BringIntoViewRequester() }
+    LaunchedEffect(toDevices) { if (toDevices) devices.bringIntoView() }
     val pro = if (!Pro.on) R.string.pro_row else if (Pro.owned.isEmpty()) R.string.pro_row_test else R.string.pro_row_have
     val proRow = @Composable { Group { OpenItem(stringResource(R.string.pro_name), stringResource(pro), 0, 1) { actions.configure("pro") } } }
     if (!Pro.on) proRow() // Freigeschaltet steht es weiter unten
@@ -562,7 +568,7 @@ private fun AllSettings(state: UiState, actions: SettingsActions) {
         OpenItem(stringResource(R.string.set_language), "${languageName(state.language)}, ${Units.name}", rows.size + 1, rows.size + 2) { actions.configure("language") }
     }
 
-    DeviceSettings(state, actions)
+    Column(Modifier.bringIntoViewRequester(devices), Arrangement.spacedBy(12.dp)) { DeviceSettings(state, actions) }
 
     Heading(stringResource(R.string.garage))
     GarageList(state.cars, actions.editCar, actions.addCar)
