@@ -307,6 +307,15 @@ export function MeasurePage({ texts, accuracy, gps, off, running, live, finished
   );
 }
 
+/** Woher Tempo und Beschleunigung gerade kommen. */
+function Sources({ live }) {
+  const { s } = useTheme();
+  const { gps, source, accuracy, boxed } = live;
+  const exact = accuracy === undefined ? '' : ` ±${source ? decimal(accuracy, 1) : Math.max(1, Math.round(accuracy))} m`;
+  const parts = [`GPS: ${gps ? `${GPS_KINDS[source]?.label ?? 'iPhone'}${exact}` : text('kein Signal')}`, `${text('Beschleunigung')}: ${boxed ? 'RaceBox' : 'iPhone'}`];
+  return <Text numberOfLines={1} adjustsFontSizeToFit style={[s.soft, tabular, { fontSize: 13, textAlign: 'center' }]}>{parts.join('  ·  ')}</Text>;
+}
+
 /** Oben Tacho oder G-Kreis, darunter eine Kachel mit den ausgewählten Messwerten und dem Maximum des Profils. */
 export function SpeedPage(props) {
   return <SafeAreaProvider style={{ flex: 1 }}><Speed {...props} /></SafeAreaProvider>;
@@ -331,6 +340,7 @@ function Speed({ live: source, max, demo, cfg, onReset }) {
       alwaysBounceVertical={false} onLayout={(e) => setRoom(e.nativeEvent.layout.height)}>
       <DialCard live={live} max={max} height={dial} />
       <View onLayout={(e) => setRest(e.nativeEvent.layout.height)} style={{ gap: 12 }}>
+        <Sources live={live} />
         {values && <ValuesCard live={live} forces={forces} extra={extra} />}
         {demo
           ? <View style={styles.reset}><Text style={s.soft}>{text('Demo')}</Text></View>

@@ -309,7 +309,7 @@ function Main() {
       onSensor(on) {
         boxedNow.current = on;
         setBoxed(on);
-        tracker.moved();
+        tracker.moved(on);
         if (measurer.phase !== 'OFF') measurer.begin();
       },
       onImu(sample) {
@@ -683,7 +683,7 @@ function Main() {
     recall();
     mayLocate().then((ok) => {
       if (!ok || closed) return;
-      const viewer = { isRunning: () => false, onSensor: () => tracker.moved(), onImu: (s) => tracker.onImu(s), onObd: takeObd, onFix(raw) {
+      const viewer = { isRunning: () => false, onSensor: (on) => tracker.moved(on), onImu: (s) => tracker.onImu(s), onObd: takeObd, onFix(raw) {
         if (raw.between) return;
         const fix = takeFix(raw);
         tracker.onFix(fix);
