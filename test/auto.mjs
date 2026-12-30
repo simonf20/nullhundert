@@ -3,7 +3,8 @@ import fs from 'fs';
 let s = fs.readFileSync('App.js', 'utf8');
 const put = (a, b) => { if (!s.includes(a)) throw new Error(a); s = s.replace(a, b); };
 put('  const { main, splits } = settings;\n', `  const auto = useRef({});
-  auto.current = { begin, setDraft, setSettings, setSearch, setConfig, setSetup, setOpened, setTools, setTool, setGuide, jump: (k) => jump.current?.(k) };
+
+  auto.current = { begin, setDraft, setSettings, setSearch, setConfig, setSetup, setOpened, setView, setTool, stop, setMap, setRuns, editCar: (car) => setForm(toForm(car)), setGuide, jump: (k) => jump.current?.(k) };
   useEffect(() => {
     if (!loaded) return;
     // Erst wenn der Simulator flüssig läuft, dann ein Schritt nach dem anderen
@@ -14,19 +15,34 @@ put('  const { main, splits } = settings;\n', `  const auto = useRef({});
     const rollSheet = (y) => globalThis.sheet?.scrollTo({ y, animated: true });
     const look = (a, x) => a.setSettings((s) => ({ ...s, ...x }));
     const goal = (a, key) => a.setSettings((s) => ({ ...s, main: s.splits.find((x) => x.key.startsWith(key)) }));
-    step(13, (a) => { a.setGuide(false); look(a, { design: 'dark', language: 'de', tight: false, cars: [{ id: 't1', make: 'Audi', model: 'RS 3', year: 2025, ccm: 2480, fuel: 'B', kw: 294, nm: 500, rpm: 5600, kg: 1650, width: 185, height: 144, area: null, cw: 0.35, zero: 3.8, drive: 'A', tyre: '265/30 R19', mod: null }], car: 't1' }); a.jump('measure'); });
+    const car = { id: 't1', make: 'Audi', model: 'RS 3', year: 2025, ccm: 2480, fuel: 'B', kw: 294, nm: 500, rpm: 5600, kg: 1650, width: 185, height: 144, area: null, cw: 0.35, zero: 3.8, drive: 'A', tyre: '265/30 R19', mod: null };
+    step(13, (a) => { a.setGuide(false); look(a, { design: 'dark', language: 'de', tight: false, cars: [car], car: 't1' }); a.jump('measure'); });
     step(32, (a) => a.begin('launch'));
-    step(16, (a) => { look(a, { obdValues: ['rpm', 'torque', 'power', 'boost', 'fill', 'exhaust'] }); a.jump('engine'); });
-    step(16, () => roll(420));
-    step(16, () => roll(860));
-    step(16, () => { globalThis.tryShift?.(true); });
-    step(16, (a) => { look(a, { shiftKind: 'bar' }); });
-    step(16, (a) => { look(a, { shiftKind: 'edge', netTorque: true }); roll(300); });
-    step(3, (a) => { look(a, { shiftKind: 'arrow' }); });
-    step(12, (a) => a.setOpened(globalThis.newest?.()));
-    step(14, () => { rollSheet(420); globalThis.player?.seek(20); });
-    step(14, () => globalThis.player?.seek(32));
+    step(3, (a) => { look(a, { spot: { time: 1, lat: 48.7118 + 0.0016, lon: 11.5165 + 0.0063, course: 69, rolling: true } }); a.stop(); });
+    step(30, (a) => a.begin('rolling'));
+    step(12, (a) => { a.stop(); look(a, { spot: null, design: 'light' }); a.jump('engine'); });
+    step(12, () => roll(560));
+    step(12, () => roll(1100));
+    step(12, () => { globalThis.pagers?.forEach((r) => r?.scrollTo?.({ x: 362, animated: true })); });
+    step(12, () => roll(1600));
+    step(12, (a) => { roll(0); a.setView('compare'); });
+    step(12, () => roll(520));
+    step(12, () => roll(1150));
+    step(12, () => roll(1800));
+    step(12, () => roll(2500));
+    step(14, (a) => a.setOpened(globalThis.newest?.()));
+    step(12, () => { rollSheet(330); globalThis.player?.seek(150); });
+    step(12, () => rollSheet(900));
+    step(12, () => rollSheet(1300));
     step(14, () => { globalThis.openMap?.(); });
+    step(12, (a) => { a.setMap(null); a.setOpened(null); a.setView('run'); look(a, { fuel: 'E', cars: [{ ...car, fuel: 'E', kg: 2050, drive: 'A', ccm: null }], obdValues: ['rpm', 'boost'] }); a.setRuns((all) => all.map((r) => ({ ...r, obd: undefined }))); });
+    step(12, () => roll(200));
+    step(12, (a) => { a.jump('speed'); });
+    step(12, (a) => { a.jump('measure'); a.setSetup(true); a.setConfig('measured'); });
+    step(12, (a) => { a.setConfig('values'); });
+    step(12, (a) => { a.setConfig('look'); });
+    step(12, (a) => { a.setConfig(null); a.editCar({ ...car }); });
+    step(12, () => rollSheet(420));
     warm();
   }, [loaded]);
   const { main, splits } = settings;
@@ -46,7 +62,7 @@ fs.writeFileSync('anzeige.js', fs.readFileSync('anzeige.js', 'utf8').replace('re
 // Das zweite Widget zum Ansehen auf der Seite „Messen“
 fs.writeFileSync('zeitenbild.js', fs.readFileSync('zeiten.js', 'utf8').replace("  'widget';\n", '').replace(/import \{ createWidget \}.*\n/, '').replace(/export default createWidget.*/, 'export default Zeiten;'));
 q = `import { Host as WidgetHost } from '@expo/ui/swift-ui';\nimport Zeiten from './zeitenbild';\nimport { lastTimes as widgetTimes } from './laeufe';\n` + q;
-const page = '      <Page tab bottom={90}>\n        <StateCard {...mainCard';
+const page = '      <Page tab bottom={90}>\n        <SourceBar';
 if (!q.includes(page)) throw new Error(page);
 q = q.replace(page, `      <Page tab bottom={90}>
         {globalThis.showWidget && [['systemSmall', 158], ['systemMedium', 338]].map(([family, width]) => (
@@ -54,7 +70,7 @@ q = q.replace(page, `      <Page tab bottom={90}>
             <WidgetHost style={{ flex: 1 }}>{Zeiten(widgetTimes(all, cfg), { widgetFamily: family })}</WidgetHost>
           </View>
         ))}
-        <StateCard {...mainCard`);
+        <SourceBar`);
 fs.writeFileSync('seiten.js', q.replace(old, '<ScrollView ref={(r) => { if (r && tab) { globalThis.roller = r; (globalThis.rollers ??= new Set()).add(r); } if (r && !tab) globalThis.sheet = r; }} scrollEnabled={!held}'));
 // Uhr-App mit ins Projekt, dort spielt sie Beispielwerte ab
 const app = JSON.parse(fs.readFileSync('app.json', 'utf8'));
