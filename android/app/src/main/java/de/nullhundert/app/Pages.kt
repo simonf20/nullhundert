@@ -663,7 +663,7 @@ private fun CarSettings(state: UiState, actions: SettingsActions) {
     }
     if (state.carStart) Soft(stringResource(R.string.car_start_on), Modifier.padding(horizontal = 4.dp))
     Heading(stringResource(R.string.stay_heading))
-    Choice(listOf(0, 30, 120, 480), state.stay, actions.stay) { if (it == 0) stringResource(R.string.car_off) else if (it < 60) "$it min" else "${it / 60} h" }
+    Choice(listOf(0, 30, 120, 480), state.stay, actions.stay) { if (it == 0) stringResource(R.string.stay_off) else if (it < 60) "$it min" else "${it / 60} h" }
     Soft(stringResource(R.string.stay_hint), Modifier.padding(horizontal = 4.dp))
 }
 

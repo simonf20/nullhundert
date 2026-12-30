@@ -31,7 +31,6 @@
     <string name="delete_yes">Löschen</string>
     <string name="cancel">Abbrechen</string>
     <string name="runs">Fahrten</string>
-    <string name="ranges">Abschnitte</string>
     <string name="ranges_hint">Alle Abschnitte werden immer gemessen. Der angetippte steht beim Messen groß da.</string>
     <string name="range_add">Eigenen Abschnitt anlegen</string>
     <string name="say_way">%1$s in %2$s Sekunden mit %3$s</string>
@@ -480,7 +479,6 @@
     <string name="courses">Verläufe</string>
     <string name="stock_word">Serie</string>
     <string name="comparison">Vergleich</string>
-    <string name="quarter">¼ Meile</string>
     <string name="power_driven">Leistung aus der Fahrt</string>
     <string name="difference">Differenz</string>
     <string name="wallpaper">Farben vom Hintergrundbild</string>
@@ -641,6 +639,7 @@
     <string name="top_solid">Milchglas</string>
     <string name="top_clear">Durchsichtig</string>
     <string name="top_hint">Durchsichtig: Beim Rollen siehst du den Inhalt hinter Titel und Knöpfen.</string>
+    <string name="stay_off">Aus</string>
     <string name="stay_heading">Startklar nach dem Sperren</string>
     <string name="stay_hint">So lange bleiben verbundene Geräte nach dem Sperren oder Verlassen der App verbunden, und die Messung startet im Auto, auf der Uhr oder über die Benachrichtigung. Ist Android Auto verbunden, gilt das während der ganzen Fahrt. Das braucht etwas Akku.</string>
     <string name="ready_title">Startklar</string>

@@ -33,7 +33,6 @@
     <string name="delete_yes">Delete</string>
     <string name="cancel">Cancel</string>
     <string name="runs">Runs</string>
-    <string name="ranges">Ranges</string>
     <string name="ranges_hint">All ranges are always measured. The one you tap is shown large while measuring.</string>
     <string name="range_add">Add your own range</string>
     <string name="say_way">%1$s in %2$s seconds at %3$s</string>
@@ -482,7 +481,6 @@
     <string name="courses">Charts</string>
     <string name="stock_word">Stock</string>
     <string name="comparison">Comparison</string>
-    <string name="quarter">¼ mile</string>
     <string name="power_driven">Power from the drive</string>
     <string name="difference">Change</string>
     <string name="wallpaper">Colors from your wallpaper</string>
@@ -643,6 +641,7 @@
     <string name="top_solid">Frosted</string>
     <string name="top_clear">See-through</string>
     <string name="top_hint">See-through: while scrolling, you see the content behind the title and buttons.</string>
+    <string name="stay_off">Off</string>
     <string name="stay_heading">Ready after locking</string>
     <string name="stay_hint">For this long after locking or leaving the app, devices stay connected and you can start measuring in the car, on the watch or from the notification. With Android Auto connected, this lasts the whole drive. It uses some battery.</string>
     <string name="ready_title">Ready</string>
