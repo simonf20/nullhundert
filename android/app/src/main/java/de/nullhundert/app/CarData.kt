@@ -43,7 +43,39 @@ object CarData {
         val fit = speed.fit
         val entry = JSONObject().put("gears", JSONArray(table.map { JSONArray(listOf(it.ratio, it.seen)) }))
             .put("speed", JSONObject().put("factor", fit.factor).put("delay", fit.delay))
-        Runs.learned = stored().put(owner, entry).toString()
+        val all = stored()
+        entry.put("shift", all.optJSONObject(owner)?.optJSONObject("shift"))
+        Runs.learned = all.put(owner, entry).toString()
+    }
+
+    /** Schaltpunkte für die Empfehlung, mit der Fahrt, aus der sie stammen. */
+    class ShiftTable(val time: Long, val points: List<ShiftPoint>)
+
+    private var table: Pair<String?, ShiftTable?>? = null // zuletzt gelesen, die Anzeige fragt 20-mal pro Sekunde
+
+    private fun tableOf(owner: String) = stored().optJSONObject(owner)?.optJSONObject("shift")?.let { o ->
+        ShiftTable(o.optLong("time"), o.optJSONArray("points")?.rows().orEmpty().map { ShiftPoint(it.getInt(0), it.getInt(1), it.getDouble(2)) })
+    }
+
+    fun shiftTable(run: SavedRun) = tableOf(if (run.info.demo) DEMO else run.owner)
+
+    fun saveShifts(run: SavedRun, points: List<ShiftPoint>) {
+        val all = stored()
+        val key = if (run.info.demo) DEMO else run.owner
+        val entry = all.optJSONObject(key) ?: JSONObject()
+        entry.put("shift", JSONObject().put("time", run.time).put("points", jsonRows(points.map { listOf(it.gear, it.rpm, it.kmh) })))
+        Runs.learned = all.put(key, entry).toString()
+    }
+
+    /** Ob es Zeit zum Hochschalten ist. t ist die Zeit des Sensors. */
+    fun advice(live: LiveTracker?): ShiftAdvice? {
+        if (!Runs.shiftOn || live == null) return null
+        val t = live.time
+        if (Runs.log.fresh(ObdValue.RPM, t) == null) return null
+        val key = Runs.learned + owner
+        if (table?.first != key) table = key to tableOf(owner)
+        val now = live.current()
+        return ShiftCoach.advice(table?.second?.points, now.kmh, now.forward, box.gear, Runs.log.fresh(ObdValue.PEDAL, t))
     }
 
     fun forget(which: (String) -> Boolean) {
@@ -56,11 +88,14 @@ object CarData {
     fun asked(measuring: Boolean): List<ObdValue> {
         val shown = Runs.shownValues(isDemo = false)
         return (shown + (if (measuring) ObdValue.ANALYSIS else emptyList()) + (if (ObdValue.GEAR in shown) listOf(ObdValue.RPM, ObdValue.CAR) else emptyList()) +
-            (if (Runs.obdSpeed) listOf(ObdValue.CAR) else emptyList())).distinct()
+            (if (Runs.obdSpeed) listOf(ObdValue.CAR) else emptyList()) + (if (Runs.shiftOn) listOf(ObdValue.RPM, ObdValue.CAR, ObdValue.PEDAL) else emptyList())).distinct()
     }
 
     /** Ergänzt den Gang und merkt sich die Werte. Liefert das Tempo als Messwert, wenn es vom Adapter kommen soll. */
-    fun take(t: Double, values: Map<ObdValue, Double>): Fix? {
+    fun take(t: Double, raw: Map<ObdValue, Double>): Fix? {
+        // Auf Wunsch ohne die eigene Reibung des Motors. Manche Autos nennen das Drehmoment schon so.
+        val gross = Runs.netTorque && (Runs.demo || Runs.obd?.net != true)
+        val values = if (gross) Obd.withoutFriction(raw, Runs.car?.ccm ?: 0, raw[ObdValue.RPM] ?: Runs.log.fresh(ObdValue.RPM, t)) else raw
         val rpm = values[ObdValue.RPM]
         val kmh = values[ObdValue.CAR]
         val gear = if (rpm != null && kmh != null) box.add(t, rpm, kmh) else null

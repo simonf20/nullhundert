@@ -1,5 +1,8 @@
 package de.nullhundert.app
 
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -10,13 +13,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -32,6 +38,7 @@ import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
+import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
 
 private const val STYLES = "https://tiles.openfreemap.org/styles/"
@@ -42,7 +49,20 @@ private fun empty(dark: Boolean) =
 private fun geometry(type: String, coordinates: JSONArray) =
     JSONObject().put("type", type).put("coordinates", coordinates).toString()
 
-private fun Style.draw(track: List<TrackPoint>) {
+private fun Place.json() = geometry("Point", JSONArray(listOf(lon, lat)))
+
+/** Das weiße Auto auf seinem blauen Punkt */
+private fun carImage(context: Context): Bitmap {
+    val size = (22 * context.resources.displayMetrics.density).toInt()
+    val image = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    ContextCompat.getDrawable(context, R.drawable.profile_car)?.apply {
+        setBounds(0, 0, size, size)
+        draw(Canvas(image))
+    }
+    return image
+}
+
+private fun Style.draw(track: List<TrackPoint>, car: Place?, context: Context) {
     fun at(p: TrackPoint) = JSONArray(listOf(p.lon, p.lat))
     addSource(GeoJsonSource("track", geometry("LineString", JSONArray(track.map(::at)))))
     for ((name, color, width) in listOf(Triple("edge", "#FFFFFF", 9f), Triple("way", "#0060DF", 5f))) {
@@ -62,11 +82,21 @@ private fun Style.draw(track: List<TrackPoint>) {
             )
         )
     }
+    if (car == null) return
+    addImage("car", carImage(context))
+    addSource(GeoJsonSource("car", car.json()))
+    addLayer(
+        CircleLayer("ring", "car").withProperties(
+            PropertyFactory.circleColor("#0060DF"), PropertyFactory.circleRadius(15f),
+            PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(2f)
+        )
+    )
+    addLayer(SymbolLayer("car", "car").withProperties(PropertyFactory.iconImage("car"), PropertyFactory.iconAllowOverlap(true), PropertyFactory.iconIgnorePlacement(true)))
 }
 
-/** Der gefahrene Weg auf der Karte, Start grün und Ziel rot. Ohne Netz steht der Weg allein da. large lässt sich bewegen. */
+/** Der gefahrene Weg auf der Karte, Start grün und Ziel rot. Ohne Netz steht der Weg allein da. large lässt sich bewegen. car liefert den Ort des Autos, das beim Abspielen darauf fährt. */
 @Composable
-fun TrackMap(track: List<TrackPoint>, modifier: Modifier, large: Boolean) = BoxWithConstraints(modifier) {
+fun TrackMap(track: List<TrackPoint>, modifier: Modifier, large: Boolean, car: (() -> Place)? = null) = BoxWithConstraints(modifier) {
     val dark = isSystemInDarkTheme()
     val context = LocalContext.current
     val width = maxWidth.value
@@ -86,9 +116,9 @@ fun TrackMap(track: List<TrackPoint>, modifier: Modifier, large: Boolean) = BoxW
             addOnDidFailLoadingMapListener {
                 if (failed) return@addOnDidFailLoadingMapListener
                 failed = true
-                getMapAsync { map -> map.setStyle(Style.Builder().fromJson(empty(dark))) { it.draw(track) } }
+                getMapAsync { map -> map.setStyle(Style.Builder().fromJson(empty(dark))) { it.draw(track, car?.invoke(), context) } }
             }
-            getMapAsync { map -> map.setStyle(Style.Builder().fromUri(STYLES + if (dark) "dark" else "liberty")) { it.draw(track) } }
+            getMapAsync { map -> map.setStyle(Style.Builder().fromUri(STYLES + if (dark) "dark" else "liberty")) { it.draw(track, car?.invoke(), context) } }
         }
     }
     val owner = LocalLifecycleOwner.current
@@ -112,6 +142,9 @@ fun TrackMap(track: List<TrackPoint>, modifier: Modifier, large: Boolean) = BoxW
             follow(Lifecycle.State.CREATED)
             view.onDestroy()
         }
+    }
+    if (car != null) LaunchedEffect(view) {
+        snapshotFlow(car).collect { place -> view.getMapAsync { map -> map.style?.getSourceAs<GeoJsonSource>("car")?.setGeoJson(place.json()) } }
     }
     AndroidView({ view }, Modifier.fillMaxSize())
     Text(

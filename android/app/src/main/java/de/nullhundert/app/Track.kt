@@ -92,6 +92,12 @@ object Track {
         return Channels(STEP, curve.map { it.toDouble() }, g, height, way.map { it - way[from] }, obd)
     }
 
+    /** Nur der Weg von 0 bis end Sekunden. Gespeichert ist davor und danach noch je ein Ort. */
+    fun between(track: List<TrackPoint>, end: Double): List<TrackPoint> {
+        fun edge(t: Double) = placeAt(track, t).let { TrackPoint(t, it.lat, it.lon) }
+        return listOf(edge(0.0)) + track.filter { it.t > 0.05 && it.t < end - 0.05 } + edge(end)
+    }
+
     /** Mitte und Maßstab, mit denen die ganze Strecke mit etwas Rand auf die Karte passt. */
     class Camera(val lat: Double, val lon: Double, val zoom: Double)
 

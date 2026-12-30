@@ -202,17 +202,18 @@ fun DrivePage(
 ) = Page(padding) {
     val points = rememberPoints(drive)?.takeIf { it.size > 1 }
     val data = remember(points) { points?.let { DriveRecorder.channels(it, drive.obd) } }
+    val player = remember(data) { data?.let { Player(it.speed.size, it.step, Player.DRIVE) } }
     val (meters, unit) = distanceText(drive.meters).split(' ')
     InfoCard {
         Text("${stringResource(R.string.drive_title)}, ${clockSpan(drive)}", style = MaterialTheme.typography.titleMedium)
         Hero(meters, unit)
         if (data != null) {
             HorizontalDivider(Modifier.padding(top = 6.dp, bottom = 4.dp))
-            Charts(data)
+            Charts(data, shared = player)
         }
     }
-    if (points != null) {
-        MapCard(remember(points) { points.track() }, onMap)
+    if (points != null && player != null) {
+        MapCard(remember(points) { points.track() }, player, onMap)
         Places(points.first().let { Place(it.lat, it.lon) }, points.last().let { Place(it.lat, it.lon) })
     }
     val inside = state.runs.filter { it.info.demo == drive.demo && it.time >= drive.time && it.time <= drive.end + 2000 }
@@ -247,14 +248,16 @@ private fun RunLinks(runs: List<SavedRun>, onOpen: (SavedRun) -> Unit) = Group {
     }
 }
 
-/** Karte mit dem Weg, antippen öffnet sie groß. */
+/** Karte mit Weg, Auto und Abspielknopf, antippen öffnet sie groß. */
 @Composable
-private fun MapCard(track: List<TrackPoint>, onOpen: () -> Unit) {
+private fun MapCard(whole: List<TrackPoint>, player: Player, onOpen: () -> Unit) {
+    val track = remember(whole, player) { Track.between(whole, player.last * player.step) }
     val hint = stringResource(R.string.map_open)
     Box(Modifier.fillMaxWidth().height(200.dp).clip(CardShape)) {
-        TrackMap(track, Modifier.fillMaxSize(), large = false)
+        TrackMap(track, Modifier.fillMaxSize(), large = false) { Track.placeAt(track, player.at * player.step) }
         // Fängt alle Berührungen ab, damit die Seite über der Karte rollt
         Box(Modifier.fillMaxSize().clickable(onClickLabel = hint, onClick = onOpen).semantics { contentDescription = hint })
+        Box(Modifier.align(Alignment.BottomStart).padding(8.dp)) { PlayButton(player) }
     }
 }
 
@@ -400,6 +403,7 @@ fun RunPage(
     val run = opened.about(picked?.let(Split::parse) ?: Runs.rangeFocus)
     val timings = run.timings().toList()
     var jump by remember(opened.time) { mutableStateOf<Jump?>(null) } // angetippter Höchstwert
+    val player = remember(opened.time) { Player(opened.result.curve.size, 0.1, Player.RUN, alone = opened.info.track.size < 2) }
     RunValues(
         run, state.splits, jump,
         onPick = {
@@ -430,13 +434,13 @@ fun RunPage(
         }
         run.info.weather?.let { Soft(weatherText(it), Modifier.padding(top = 10.dp)) }
         HorizontalDivider(Modifier.padding(top = 14.dp, bottom = 4.dp))
-        RunCharts(run, state.obdValues, picked != null, jump)
+        RunCharts(run, state.obdValues, picked != null, jump, player)
     }
+    if (run.info.track.size > 1) MapCard(run.info.track, player, onMap)
     if (run.rated) Quality(run)
     if (onEngine != null) LinkItem(stringResource(R.string.motor_open), onEngine)
     Steps(run)
     if (run.info.track.isNotEmpty()) {
-        MapCard(run.info.track, onMap)
         val (from, to) = run.span()
         Places(Track.placeAt(run.info.track, from * 0.1), Track.placeAt(run.info.track, to * 0.1))
     }

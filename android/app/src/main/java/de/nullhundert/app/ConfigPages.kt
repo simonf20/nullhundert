@@ -67,18 +67,19 @@ fun ValuesPage(state: UiState, padding: PaddingValues) = Page(padding) {
     Heading(stringResource(R.string.obd_data))
     val adapter = state.devices.find { it.first.kind == null }?.first
     val offers = adapter?.offers
-    val keys = ObdValue.entries.filter { offers == null || it in offers }
+    val keys = ObdValue.fitting(adapter, state.car)
     val chosen = state.obdValues.filter { it in keys }
     Group {
         keys.forEachIndexed { i, key ->
             val on = key in chosen
-            CheckItem(stringResource(key.title), key.unit, on, i, keys.size, on || chosen.size < ObdValue.MOST) {
+            CheckItem(stringResource(key.title), key.unit, on, i, keys.size) {
                 Runs.obdValues = if (it) chosen + key else chosen - key
             }
         }
     }
     val hints = listOfNotNull(
-        if (adapter == null) stringResource(R.string.obd_later) else null, stringResource(R.string.obd_most, ObdValue.MOST),
+        if (adapter == null) stringResource(R.string.obd_later) else null, 
+        stringResource(R.string.obd_most, keys.filter { it.pace == Pace.FAST && it != ObdValue.POWER && it != ObdValue.GEAR }.map { stringResource(it.title) }.joinToString()),
         stringResource(if (offers != null) R.string.obd_offers else R.string.obd_unknown)
     )
     Soft(hints.joinToString(" "), Modifier.padding(horizontal = 4.dp))

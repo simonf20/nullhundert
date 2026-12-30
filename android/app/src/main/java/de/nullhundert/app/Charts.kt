@@ -25,9 +25,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -72,8 +72,12 @@ private const val TOP = 10f
 private const val BOTTOM = 24f
 private const val LONG = 120 // s, ab hier stehen Minuten an der Achse
 
+/** Name, Wert und Einheit aller Größen an einer Stelle. */
+fun valuesAt(data: Channels, i: Int): List<Triple<Int, String, String>> =
+    Kind.all(data).map { Triple(it.brief, signed(it.values[i.coerceIn(it.values.indices)], it.digits), it.unit) }
+
 /** Eine Größe, die sich über die Zeit zeigen lässt. low bis high ist auf der Achse immer zu sehen. */
-private class Kind(
+internal class Kind(
     val key: String, @param:StringRes val title: Int, val unit: String, val digits: Int, val light: Color, val dark: Color,
     val low: Double, val high: Double, val values: List<Double>
 ) {
@@ -131,7 +135,7 @@ class Scale(values: List<Double>, low: Double, high: Double) {
     }
 }
 
-private fun signed(value: Double, digits: Int) =
+internal fun signed(value: Double, digits: Int) =
     Garage.decimal(if (abs(value) < 0.5 * 10.0.pow(-digits)) 0.0 else value, digits).replace('-', '−')
 
 /** Unterschied zur Differenzmarke, immer mit Vorzeichen. */
@@ -154,7 +158,7 @@ private class Series(val values: List<Double>, val color: Color, kind: Kind, val
 
 /** Diagramm zu einem Lauf, ab dem Beginn des Abschnitts gezählt, gestrichelt der bisher beste Lauf. Von den Fahrzeugdaten nur die ausgewählten. */
 @Composable
-fun RunCharts(run: SavedRun, wanted: List<ObdValue>, part: Boolean, jump: Jump?) {
+fun RunCharts(run: SavedRun, wanted: List<ObdValue>, part: Boolean, jump: Jump?, player: Player? = null) {
     val (zero, finish) = run.span()
     val data = remember(run, zero, wanted) { Track.channels(run, zero).only { it in wanted } }
     val best = run.best()
@@ -172,9 +176,11 @@ fun RunCharts(run: SavedRun, wanted: List<ObdValue>, part: Boolean, jump: Jump?)
     val to = if (part) minOf(data.speed.size, finish.toInt() + pad + 2) else data.speed.size
     val seen = remember(data, from, to) { data.cut(from, to) }
     key(from, to, jump?.id) {
+        // Ein angetippter Abschnitt oder Höchstwert setzt den Griff an seine Stelle
+        LaunchedEffect(Unit) { player?.seek(jump?.at ?: finish) }
         Charts(
             seen, zero - from, (jump?.at ?: finish) - from, ghost.map { GhostPoint(it.x - from, it.speed, it.way) }, listOfNotNull("speed", jump?.key).distinct(),
-            axis = true, byDistance = run.headline.isWay
+            axis = true, byDistance = run.headline.isWay, shared = player, offset = from
         )
     }
 }
@@ -183,7 +189,7 @@ private fun Channels.cut(from: Int, to: Int) = Channels(
     step, speed.subList(from, to), g.subList(from, to), height?.subList(from, to), way.subList(from, to), obd.mapValues { it.value.subList(from, to) }
 )
 
-private fun Channels.only(test: (ObdValue) -> Boolean) = Channels(step, speed, g, height, way, obd.filterKeys(test))
+fun Channels.only(test: (ObdValue) -> Boolean) = Channels(step, speed, g, height, way, obd.filterKeys(test))
 
 /** Fahrzeugdaten eines Laufs mit Tempo, für die Motoranalyse. Vorausgewählt ist die wichtigste Größe der Gruppe, das Tempo dazu. */
 @Composable
@@ -194,17 +200,20 @@ fun EngineCharts(run: SavedRun, keys: List<ObdValue>) {
 
 /**
  * Diagramm mit freier Auswahl der Größen, darunter der Griff auf der Zeitachse.
+ * shared ist die Stelle, die sich das Diagramm mit der Karte teilt. Es beginnt um offset Werte später.
  * axis erlaubt die Strecke als untere Achse, byDistance beginnt damit.
  * zero ist die Stelle mit Zeit 0, start die erste Stelle des Griffs, picked die Vorauswahl. basic sind die Größen außer den Fahrzeugdaten.
  */
 @Composable
 fun Charts(
     data: Channels, zero: Float = 0f, start: Float = 0f, ghost: List<GhostPoint> = emptyList(), picked: List<String> = listOf("speed"), basic: List<String> = listOf("speed", "g", "height", "way"),
-    axis: Boolean = false, byDistance: Boolean = false
+    axis: Boolean = false, byDistance: Boolean = false, shared: Player? = null, offset: Int = 0
 ) {
     val count = data.speed.size
     val dark = isSystemInDarkTheme()
-    var handle by remember(data) { mutableFloatStateOf(start.coerceIn(0f, count - 1f)) }
+    val own = remember(data) { Player(count, data.step, Player.RUN, start) }
+    val player = shared ?: own
+    val handle = (player.at - if (shared != null) offset else 0).coerceIn(0f, count - 1f)
     val marker = handle.roundToInt().coerceIn(0, count - 1)
     var marked by rememberSaveable(count) { mutableStateOf<Int?>(null) } // Differenzmarke
     val mark = marked
@@ -220,6 +229,7 @@ fun Charts(
 
     Column(Modifier.padding(top = 10.dp)) {
         Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+            if (shared != null) PlayButton(shared, small = true)
             Row {
                 Text(stringResource(R.string.at_time), Modifier.alignByBaseline().padding(end = 5.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(time, Modifier.alignByBaseline(), fontWeight = FontWeight.Bold, maxLines = 1, style = MaterialTheme.typography.titleLarge.digits())
@@ -255,7 +265,8 @@ fun Charts(
         val label = stringResource(R.string.moment)
         Slider(
             if (way == null) handle else shareOf(way, marker.toFloat()), {
-                handle = if (way == null) it else (way.indexOfFirst { m -> m >= way.first() + it * (way.last() - way.first()) }.takeIf { i -> i >= 0 } ?: (count - 1)).toFloat()
+                val next = if (way == null) it else (way.indexOfFirst { m -> m >= way.first() + it * (way.last() - way.first()) }.takeIf { i -> i >= 0 } ?: (count - 1)).toFloat()
+                player.seek(next + if (shared != null) offset else 0)
             },
             Modifier.fillMaxWidth().padding(start = LEFT.dp, end = RIGHT.dp).holdsPage().semantics {
                 contentDescription = label

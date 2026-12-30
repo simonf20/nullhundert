@@ -17,17 +17,20 @@ class GearPart(val ratio: Double, val from: Double, var to: Double, val first: D
 /** Die Drehzahl, ab der der nächste Gang mehr Zug bringt. late heißt: Das tritt im gemessenen Bereich nicht ein. */
 class BestShift(val rpm: Int, val kmh: Double, val late: Boolean)
 
-class Shift(val from: Int?, val to: Int?, val kmh: Double, val rpm: Double, val load: Double?, val seconds: Double, val best: BestShift?)
+class Shift(val from: Int?, val to: Int?, val ratios: Pair<Double, Double>, val kmh: Double, val rpm: Double, val load: Double?, val seconds: Double, val best: BestShift?)
 
 /** build = Sekunden vom Gasgeben bis 90 % des höchsten Drucks, null, wenn sich das nicht messen ließ. */
 class BoostInfo(val max: Double, val rpm: Double, val build: Double?, val buildRpm: Double?)
 
 enum class CheckState { GOOD, WATCH, BAD }
 
-enum class CheckKey { CODES, MIX, MIX_GOAL, TRIM, RETARD, RAIL, COOLANT, OIL, INTAKE, CAT, VOLT }
+enum class CheckKey { CODES, MIX, MIX_GOAL, TRIM, TRIM_FULL, RETARD, BOOST_GOAL, THROTTLE, TORQUE_GOAL, RAIL, COOLANT, OIL, INTAKE, CAT, EXHAUST, VOLT, TREND }
 
-/** Hinweis zum Zustand. extra ist der zweite Wert, etwa die Drehzahl oder der Anfangswert. */
-class Check(val key: CheckKey, val state: CheckState, val value: Double, val extra: Double = 0.0, val codes: List<String> = emptyList())
+/** Hinweis zum Zustand. extra ist der zweite Wert, etwa die Drehzahl oder der Anfangswert, count wie oft oder aus wie vielen Fahrten. */
+class Check(val key: CheckKey, val state: CheckState, val value: Double, val extra: Double = 0.0, val codes: List<String> = emptyList(), val count: Int = 0)
+
+/** Schaltpunkt für die Empfehlung: Drehzahl und Tempo, ab denen der nächste Gang mehr Zug bringt. */
+class ShiftPoint(val gear: Int, val rpm: Int, val kmh: Double)
 
 class EngineInfo(
     val lag: Double, val parts: List<GearPart>, val torque: List<RpmPoint>, val power: List<RpmPoint>,
@@ -54,6 +57,7 @@ object Motor {
     private const val BIN = 250 // U/min
     private const val G = 9.81
     private const val STEP = 0.1
+    private const val RETARD = 4.0 // °, so weit nimmt ein gesunder Motor bei Vollgas nichts zurück
     const val QUARTER_MILE = 402.336 // m
 
     /** So weit schwankt das Verhältnis innerhalb eines Gangs. Bei wenig Tempo wiegt der Messfehler mehr. */
@@ -71,6 +75,9 @@ object Motor {
         val b = this[i]
         return if (b.t > a.t) a.value + (b.value - a.value) * (t - a.t) / (b.t - a.t) else b.value
     }
+
+    /** Wert der Kurve an einer Drehzahl, null außerhalb. */
+    fun curveAt(curve: List<RpmPoint>, rpm: Double) = curve.torqueAt(rpm)
 
     private fun List<RpmPoint>.torqueAt(rpm: Double): Double? {
         if (isEmpty() || rpm < first().rpm || rpm > last().rpm) return null
@@ -214,7 +221,7 @@ object Motor {
             val load = data[ObdValue.LOAD]
             val pedal = data[ObdValue.PEDAL]
             Shift(
-                a.gear, b.gear, speedAt(data.curve, a.to - lag) ?: 0.0, a.last, if (load != null) load.before(a.to) else pedal.at(a.to),
+                a.gear, b.gear, a.ratio to b.ratio, speedAt(data.curve, a.to - lag) ?: 0.0, a.last, if (load != null) load.before(a.to) else pedal.at(a.to),
                 max(0.0, b.from - a.to - spacing), if (torque.isEmpty()) null else bestShift(torque, a.ratio, b.ratio)
             )
         }
@@ -232,20 +239,27 @@ object Motor {
         return BoostInfo(top.value, rpm, there.t - go, data.rpm.at(there.t))
     }
 
-    /** Stelle bei Vollgas, an der der Zündwinkel kurz einbricht, als Grad und Drehzahl. Beim Schalten ist das normal. */
-    private fun retardOf(data: Data, parts: List<GearPart>): Pair<Double, Double>? {
+    /** Stelle bei Vollgas, an der der Zündwinkel kurz einbricht, als Grad, Drehzahl und Anzahl. Beim Schalten ist das normal. */
+    private fun retardOf(data: Data, parts: List<GearPart>): Triple<Double, Double, Int>? {
         if (data[ObdValue.TIMING] == null) return null
         val all = data.dense(ObdValue.TIMING)
         var worst = 0.0 to 0.0
+        var count = 0
+        var last = -9.0
         for (part in parts) {
             val rows = all.filter { it.t > part.from + 0.4 && it.t < part.to - 0.15 && data.full(it.t) }
             fun high(from: Double, to: Double) = rows.filter { it.t in from..to }.maxOfOrNull { it.value } ?: -99.0
             for (p in rows) {
                 val drop = min(high(p.t - 1, p.t), high(p.t, p.t + 1)) - p.value
                 if (drop > worst.first) worst = drop to (data.rpm.at(p.t) ?: 0.0)
+                // Einbrüche kurz hintereinander zählen als einer
+                if (drop >= RETARD) {
+                    if (p.t - last > 0.5) count++
+                    last = p.t
+                }
             }
         }
-        return worst
+        return Triple(worst.first, worst.second, count)
     }
 
     private class Span(rows: List<Double>) {
@@ -258,8 +272,17 @@ object Motor {
     private fun span(rows: List<ObdPoint>?) = rows?.takeIf { it.isNotEmpty() }?.let { list -> Span(list.map { it.value }) }
 
     /** Nur bei Vollgas und nicht beim Schalten. */
-    private fun fullSpan(data: Data, key: ObdValue, parts: List<GearPart>) =
-        span(if (data[key] == null) null else data.dense(key).filter { p -> data.full(p.t) && parts.any { p.t > it.from + 0.5 && p.t < it.to } })
+    private fun fullRows(data: Data, key: ObdValue, parts: List<GearPart>) =
+        if (data[key] == null) emptyList() else data.dense(key).filter { p -> data.full(p.t) && parts.any { p.t > it.from + 0.5 && p.t < it.to } }
+
+    private fun fullSpan(data: Data, key: ObdValue, parts: List<GearPart>) = span(fullRows(data, key, parts))
+
+    /** Wie weit der Istwert bei Vollgas im Mittel unter der Vorgabe bleibt, als Abstand und Vorgabe. Der Aufbau am Anfang zählt nicht. */
+    private fun shortfall(data: Data, goal: ObdValue, real: ObdValue, parts: List<GearPart>): Pair<Double, Double>? {
+        val go = data[ObdValue.PEDAL]?.find { it.value >= FULL }?.t ?: 0.0
+        val pairs = fullRows(data, goal, parts).filter { it.t > go + 1.5 }.mapNotNull { p -> data[real].at(p.t)?.let { p.value to it } }
+        return if (pairs.size < 3) null else pairs.sumOf { it.first - it.second } / pairs.size to pairs.sumOf { it.first } / pairs.size
+    }
 
     private fun grade(v: Double, watch: Double, bad: Double) = if (v >= bad) CheckState.BAD else if (v >= watch) CheckState.WATCH else CheckState.GOOD
 
@@ -273,14 +296,23 @@ object Motor {
         if (mix != null && petrol) add(CheckKey.MIX, grade(mix.max, 1.03, 1.1), mix.max)
         val goal = fullSpan(data, ObdValue.LAMBDA, parts)
         if (mix != null && goal != null) add(CheckKey.MIX_GOAL, grade(abs(mix.mean - goal.mean), 0.05, 0.1), mix.mean, goal.mean)
-        span(data[ObdValue.TRIM_LONG])?.let { add(CheckKey.TRIM, grade(abs(it.mean), 10.0, 18.0), it.mean) }
-        if (petrol) retardOf(data, parts)?.let { (drop, rpm) -> add(CheckKey.RETARD, grade(drop, 4.0, 9.0), drop, rpm) }
+        val trim = span(data[ObdValue.TRIM_LONG])
+        if (trim != null) add(CheckKey.TRIM, grade(abs(trim.mean), 10.0, 18.0), trim.mean)
+        if (petrol) fullSpan(data, ObdValue.TRIM_SHORT, parts)?.let {
+            val both = it.mean + (trim?.mean ?: 0.0)
+            add(CheckKey.TRIM_FULL, grade(abs(both), 10.0, 18.0), both)
+        }
+        if (petrol) retardOf(data, parts)?.let { (drop, rpm, count) -> list += Check(CheckKey.RETARD, grade(drop, RETARD, 9.0), drop, rpm, count = count) }
+        shortfall(data, ObdValue.BOOST_GOAL, ObdValue.BOOST, parts)?.let { (gap, goal) -> if (goal > 0.2) add(CheckKey.BOOST_GOAL, grade(gap, 0.12, 0.3), goal - gap, goal) }
+        if (petrol) fullSpan(data, ObdValue.THROTTLE, parts)?.let { add(CheckKey.THROTTLE, grade(it.max - it.min, 20.0, 45.0), it.min, it.max) }
+        shortfall(data, ObdValue.TORQUE_GOAL, ObdValue.TORQUE, parts)?.let { (gap, goal) -> if (goal > 0) add(CheckKey.TORQUE_GOAL, grade(gap / goal, 0.12, 9.0), goal - gap, goal) }
         fullSpan(data, ObdValue.RAIL, parts)?.let { add(CheckKey.RAIL, grade(1 - it.min / max(1.0, it.max), 0.35, 0.6), it.min, it.max) }
         span(data[ObdValue.COOLANT])?.let { add(CheckKey.COOLANT, pick(it.max >= 118, it.max >= 108 || it.min < 70), it.max, it.min) }
         span(data[ObdValue.OIL])?.let { add(CheckKey.OIL, pick(it.max >= 145, it.max >= 130 || it.min < 70), it.max, it.min) }
         span(data[ObdValue.INTAKE])?.let { add(CheckKey.INTAKE, grade(it.max, 55.0, 75.0), it.max, it.first) }
         val cat = max(span(data[ObdValue.CAT_FRONT])?.max ?: 0.0, span(data[ObdValue.CAT_REAR])?.max ?: 0.0)
         if (cat > 0) add(CheckKey.CAT, grade(cat, 930.0, 1000.0), cat)
+        span(data[ObdValue.EXHAUST])?.let { add(CheckKey.EXHAUST, grade(it.max, 950.0, 1050.0), it.max) }
         span(data[ObdValue.VOLT])?.let { add(CheckKey.VOLT, pick(it.min < 11.5 || it.max > 15.5, it.min < 12.2 || it.max > 15.1), it.min, it.max) }
         return list
     }
@@ -288,12 +320,16 @@ object Motor {
     /** Ob sich der Lauf auswerten lässt. */
     fun hasEngine(run: SavedRun) = (run.info.obd[ObdValue.RPM]?.size ?: 0) > 5 && !run.brakes
 
-    /** kg = Gewicht mit Fahrer, codes = gespeicherte Fehler, null = unbekannt, gears = gelernte Verhältnisse des Autos. */
+    /** kg = Gewicht mit Fahrer, codes = gespeicherte Fehler, null = unbekannt, gears = gelernte Verhältnisse des Autos. Mit ccm zieht die App die eigene Reibung des Motors vom gemeldeten Drehmoment ab. */
     fun analyse(
         curve: List<Float>, obd: Map<ObdValue, List<ObdPoint>>, kg: Double? = null, fuel: String? = null, codes: List<String>? = null,
-        gears: List<GearRatio> = emptyList()
+        gears: List<GearRatio> = emptyList(), ccm: Int = 0
     ): EngineInfo {
-        val data = Data(curve, obd)
+        val rpms = obd[ObdValue.RPM]
+        val torques = obd[ObdValue.TORQUE]
+        val data = Data(curve, if (ccm <= 0 || torques == null) obd else obd + (ObdValue.TORQUE to torques.map { p ->
+            ObdPoint(p.t, Obd.withoutFriction(mapOf(ObdValue.TORQUE to p.value), ccm, rpms.at(p.t)).getValue(ObdValue.TORQUE))
+        }))
         val lag = lagOf(data)
         val parts = gearParts(data, lag, gears)
         val torque = torqueCurve(data, parts, lag, kg)
@@ -305,6 +341,27 @@ object Motor {
             data[ObdValue.TORQUE] != null, shifts, if (shifts.isEmpty()) null else shifts.map { it.seconds }.average(), boostOf(data),
             checksOf(data, parts, fuel, codes)
         )
+    }
+
+    /** Leistung gegenüber den Fahrten davor mit demselben Umbau. earlier = ihre PS. null bei weniger als drei. */
+    fun trendCheck(ps: Double?, earlier: List<Double>): Check? {
+        if (ps == null || earlier.size < 3) return null
+        val change = ps / median(earlier) - 1
+        return Check(CheckKey.TREND, grade(-change, 0.06, 0.12), change * 100, count = earlier.size)
+    }
+
+    /** Schaltpunkte für die Empfehlung während der Fahrt, aus den gelernten Gängen, ergänzt um die Schaltvorgänge der Fahrt. */
+    fun shiftPoints(info: EngineInfo, gears: List<GearRatio>): List<ShiftPoint> {
+        if (info.torque.isEmpty()) return emptyList()
+        val found = sortedMapOf<Int, Pair<Double, Double>>()
+        for (shift in info.shifts) if (shift.from != null && shift.to == shift.from + 1) found[shift.from] = shift.ratios
+        val sure = gears.filter { it.seen >= 3 }.map { it.ratio }
+        val names = GearBox.numbers(sure)
+        for (i in 1 until sure.size) {
+            val gear = names[i - 1]
+            if (gear != null && names[i] != null) found[gear] = sure[i - 1] to sure[i]
+        }
+        return found.map { (gear, ratios) -> bestShift(info.torque, ratios.first, ratios.second).let { ShiftPoint(gear, it.rpm, rounded(it.kmh, 1)) } }
     }
 
     /** Zeit und Tempo nach einer Strecke aus dem Stand, null, wenn der Lauf kürzer ist oder rollend begann. */

@@ -239,11 +239,14 @@ data class Device(
     val address: String, val name: String, val kind: GpsKind? = null, val offers: List<ObdValue>? = null, val codes: List<String>? = null,
     /** Noch nicht bestätigte und dauerhafte Fehler, codesAt = wann ausgelesen, cleared = zuletzt gelöscht */
     val pending: List<String> = emptyList(), val permanent: List<String> = emptyList(), val codesAt: Long? = null, val cleared: Cleared? = null,
+    /** Das Auto nennt seine Reibung, das Drehmoment ist schon ohne sie. */
+    val net: Boolean = false,
 ) {
 
     fun toJson(): JSONObject = JSONObject().put("address", address).put("name", name).put("kind", kind?.key)
         .put("offers", offers?.let { list -> JSONArray(list.map { it.key }) }).put("codes", codes?.let { JSONArray(it) })
         .put("pending", JSONArray(pending)).put("permanent", JSONArray(permanent)).put("codesAt", codesAt)
+        .put("net", net)
         .put("clearedAt", cleared?.time).put("cleared", cleared?.let { JSONArray(it.codes) })
 
     companion object {
@@ -251,7 +254,7 @@ data class Device(
             o.getString("address"), o.getString("name"), GpsKind.byKey(o.text("kind")),
             o.optJSONArray("offers")?.let { list -> List(list.length()) { list.getString(it) }.mapNotNull(ObdValue::of) },
             o.texts("codes"), o.texts("pending").orEmpty(), o.texts("permanent").orEmpty(), o.optLong("codesAt").takeIf { it > 0 },
-            o.texts("cleared")?.let { Cleared(o.optLong("clearedAt"), it) }
+            o.texts("cleared")?.let { Cleared(o.optLong("clearedAt"), it) }, o.optBoolean("net")
         )
 
         private fun JSONObject.texts(key: String) = optJSONArray(key)?.let { list -> List(list.length()) { list.getString(it) } }
