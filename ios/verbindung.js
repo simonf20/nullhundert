@@ -2,7 +2,7 @@
 // In Expo Go und im Browser gibt es das Modul nicht.
 import { requireOptionalNativeModule } from 'expo';
 import { GPS_KINDS, GpsStream, kindOf, shakeAnswer } from './geraete';
-import { Elm, LINES, VALUES, isObdName, isOffered } from './obd';
+import { Elm, LINES, VALUES, isObdName, isNet, isOffered } from './obd';
 
 const funk = requireOptionalNativeModule('Funk');
 export const hasRadio = !!funk;
@@ -54,7 +54,7 @@ class ObdLink {
     this.onStatus({ state: 'car' });
     this.elm = new Elm(
       (text) => funk.write(this.id, line[1], base64Of(Array.from(text, (c) => c.charCodeAt(0)))), this.wanted, this.onValues,
-      (pids, codes) => this.onStatus({ state: 'on', codes, offers: Object.keys(VALUES).filter((key) => isOffered(key, pids)) }),
+      (pids, codes) => this.onStatus({ state: 'on', codes, offers: Object.keys(VALUES).filter((key) => isOffered(key, pids)), net: isNet(pids) }),
     );
     return this.elm.run().catch(() => {});
   }

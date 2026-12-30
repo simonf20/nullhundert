@@ -217,7 +217,7 @@ class MainActivity : ComponentActivity() {
             Runs.demo, Runs.accuracy, Runs.gpsSource, listOfNotNull(Runs.gps, Runs.obd).map { it to Radio.status(it) }, Runs.obdValues, Runs.obdSpeed,
             Radio.found.orEmpty(),
             if (!Radio.exists) Bluetooth.MISSING else if (!Radio.allowed) Bluetooth.DENIED else if (!Radio.isOn) Bluetooth.OFF else Bluetooth.ON,
-            MeasureService.canStartInCar(this)
+            MeasureService.canStartInCar(this), Runs.netTorque, Runs.shiftOn, Runs.shiftKind
         )
         keepScreenOn()
     }
@@ -461,6 +461,12 @@ class MainActivity : ComponentActivity() {
         /** Seite „Analyse“ zeigt die Werkzeuge */
         var tools by rememberSaveable { mutableStateOf(false) }
         var preview by remember { mutableStateOf(0L) }
+        var shiftPreview by remember { mutableStateOf(0L) } // dasselbe für die Schaltempfehlung
+        LaunchedEffect(shiftPreview) {
+            if (shiftPreview == 0L) return@LaunchedEffect
+            delay(SHIFT_PREVIEW)
+            shiftPreview = 0L
+        }
         val opened = state.runs.find { it.time == openedTime }
         val drive = state.drives.find { it.time == openedDrive }
         val form = editing.car
@@ -642,7 +648,7 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
                             "speed" -> LivePage(state, padding, { dialog = "maxima" }) { (Runs.live ?: speed).current() }
-                            "motor" -> MotorPage(state, padding, engineRun, { openedTime = it.time }, ::shareText, { dialog = "demo" }, { sub = "obd" }, tools) { sub = it }
+                            "motor" -> MotorPage(state, padding, engineRun, { openedTime = it.time }, ::shareText, { dialog = "demo" }, { sub = "obd" }, tools, { shiftPreview = System.currentTimeMillis() }) { sub = it }
                             "runs" -> RunsPage(state, padding, { openedTime = it.time }, { openedDrive = it.time }, ::chooseFile)
                             "run" -> opened?.let { run ->
                                 RunPage(
@@ -665,8 +671,19 @@ class MainActivity : ComponentActivity() {
                                 DrivePage(state, it, padding, { run -> openedTime = run.time }, { mapOpen = true }, { dialog = "assign" })
                             }
                             "map" -> {
-                                val track = opened?.info?.track ?: drive?.let { rememberPoints(it) }?.track()
-                                if (track != null && track.size > 1) TrackMap(track, Modifier.fillMaxSize().padding(padding), large = true)
+                                val whole = Modifier.fillMaxSize().padding(padding)
+                                if (opened != null) {
+                                    val run = opened.about(Runs.rangeFocus)
+                                    val zero = run.span().first
+                                    val data = remember(run.time, zero, state.obdValues) { Track.channels(run, zero).only { it in state.obdValues } }
+                                    if (run.info.track.size > 1) ReplayPage(data, run.info.track, zero, Player.RUN, whole)
+                                } else if (drive != null) {
+                                    val points = rememberPoints(drive)
+                                    if (points != null && points.size > 1) {
+                                        val data = remember(points) { DriveRecorder.channels(points, drive.obd) }
+                                        ReplayPage(data, remember(points) { points.track() }, 0f, Player.DRIVE, whole)
+                                    }
+                                }
                             }
                             "car" -> form?.let { CarPage(it, padding, { next -> editing.car = next }, ::choosePhoto) }
                             "picker" -> picker?.let {
@@ -730,6 +747,9 @@ class MainActivity : ComponentActivity() {
                 }
             }
             if (signal != null && !signal.inBand) SignalFrame(signal, state.main, preview)
+            if (state.shiftOn && ((page == "measure" && state.phase != Phase.OFF) || page == "speed" || shiftPreview > 0)) {
+                ShiftHint(state.shiftKind.beside(state.signal), shiftPreview)
+            }
         }
 
         val close = { dialog = "" }

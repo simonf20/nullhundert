@@ -31,8 +31,14 @@ const CHECKS = {
   mix: ['Gemisch bei Vollgas', ({ state, value: x }) => t(state === 'good' ? 'Lambda bis {x}' : 'Lambda bis {x}, eher mager', { x: two(x) })],
   mixGoal: ['Gemisch gegen Vorgabe', ({ value: x, extra: y }) => t('Ist {x}, Soll {y}', { x: two(x), y: two(y) })],
   trim: ['Gemischkorrektur', ({ state, value: x }) => t(state === 'good' ? '{x} %' : '{x} %, mehr als üblich', { x: one(x) })],
-  retard: ['Zündung', ({ state, value: x, extra: y }) => (state === 'good' ? t('Kein Einbruch bei Vollgas')
-    : t('{x}° zurückgenommen bei {y} U/min, kann Klopfen sein', { x: whole(x), y: whole(Math.round(y / 50) * 50) }))],
+  retard: ['Zündung', ({ state, value: x, extra: [y, n] }) => (state === 'good' ? t('Kein Einbruch bei Vollgas')
+    : t(n > 1 ? '{n}-mal zurückgenommen, bis {x}° bei {y} U/min. Das kann Klopfen sein' : '{x}° zurückgenommen bei {y} U/min, kann Klopfen sein', { n, x: whole(x), y: whole(Math.round(y / 50) * 50) }))],
+  trimFull: ['Gemischkorrektur bei Vollgas', ({ state, value: x }) => t(state === 'good' ? '{x} %' : x > 0 ? '{x} %, der Motor braucht mehr Kraftstoff als berechnet' : '{x} %, der Motor braucht weniger Kraftstoff als berechnet', { x: one(x) })],
+  boostGoal: ['Ladedruck gegen Vorgabe', ({ state, value: x, extra: y }) => t(state === 'good' ? 'Ist {x} bar, Soll {y} bar' : 'Ist {x} bar, Soll {y} bar. Undichte Schläuche oder die Regelung können der Grund sein', { x: two(x), y: two(y) })],
+  throttle: ['Drosselklappe', ({ state, value: x, extra: y }) => (state === 'good' ? t('Bleibt bei Vollgas offen') : t('Schließt bei Vollgas von {y} auf {x} %, das Steuergerät begrenzt die Leistung', { x: whole(x), y: whole(y) }))],
+  torqueGoal: ['Drehmoment gegen Vorgabe', ({ state, value: x, extra: y }) => t(state === 'good' ? 'Ist {x} Nm, Soll {y} Nm' : 'Ist {x} Nm, Soll {y} Nm. Das Steuergerät gibt nicht alles frei', { x: whole(x), y: whole(y) })],
+  exhaust: ['Abgas', ({ value: x }) => t('Bis {x} °C', { x: whole(x) })],
+  trend: ['Leistung gegenüber früher', ({ state, value: x, extra: n }) => t(state === 'good' ? '{x} % zum Mittel aus {n} Fahrten' : '{x} % zum Mittel aus {n} Fahrten. Warme Ansaugluft kann der Grund sein', { x: `${x > 0 ? '+' : ''}${one(x)}`, n })],
   rail: ['Kraftstoffdruck', ({ state, value: x, extra: y }) => t(state === 'good' ? '{x}–{y} bar bei Vollgas' : 'Fällt bei Vollgas von {y} auf {x} bar', { x: whole(x), y: whole(y) })],
   coolant: ['Kühlwasser', warmth],
   oil: ['Öl', warmth],
