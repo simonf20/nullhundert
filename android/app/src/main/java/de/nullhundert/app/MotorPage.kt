@@ -447,7 +447,7 @@ private fun Shifts(info: EngineInfo) {
                 val color = if (best == null) MaterialTheme.colorScheme.primary else if (early || late) torqueColor else goodColor
                 Row {
                     Text(shiftName(shift), Modifier.weight(1f).alignByBaseline(), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium.digits())
-                    Text("${number(shift.rpm)} $rpmUnit", Modifier.alignByBaseline(), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleLarge.digits().copy(fontSize = 20.sp))
+                    Text("${number(shift.rpm.toDouble())} $rpmUnit", Modifier.alignByBaseline(), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleLarge.digits().copy(fontSize = 20.sp))
                 }
                 GaugeBar(place(shift.rpm.toDouble()), best?.let { place(it.rpm.toDouble()) }, color)
                 Row {
@@ -456,7 +456,7 @@ private fun Shifts(info: EngineInfo) {
                         Modifier.weight(1f).alignByBaseline(), color, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium
                     )
                     Soft(
-                        if (best == null) "${Units.shown(shift.kmh)} ${Units.name}" else stringResource(if (best.late) R.string.shift_from else R.string.shift_ideal, number(best.rpm)),
+                        if (best == null) "${Units.shown(shift.kmh)} ${Units.name}" else stringResource(if (best.late) R.string.shift_from else R.string.shift_ideal, number(best.rpm.toDouble())),
                         Modifier.alignByBaseline()
                     )
                 }
