@@ -174,7 +174,7 @@ export function CompareView({ pair: [a, b], about, onPick, onSwap, onSpot, onSha
 const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   row: { minHeight: 38, paddingVertical: 5 },
-  name: { flex: 2.4 },
+  name: { flex: 2.7 },
   cell: { flex: 1, textAlign: 'right' },
   hint: { paddingHorizontal: 4, fontSize: 13 },
 });

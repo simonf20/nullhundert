@@ -7,7 +7,7 @@
 - Fahrtdetails: „Nächste Messung hier starten“ sitzt direkt unter der kleinen Karte, die Koordinaten von Start und Ende stehen in der großen Karte
 - Große Karte: Diagramm, Werte und Koordinaten zum Blättern, nach unten wischen klappt sie ein
 - 10er-Schritte und Vergleich: Die Einheiten stehen über den Spalten oder in eckigen Klammern hinter dem Namen, Abschnitte heißen etwa „0-100 km/h“
-- Leistungskurve: Die App sucht zusammenhängende Anstiege der Drehzahl, ein Abfall heißt geschaltet. Den Gang braucht sie dafür nicht mehr. Meldet ein Auto bei Vollgas nur rund 80 % Gaspedal, zählt das als Vollgas. Fuhr niemand Vollgas, entsteht die Kurve trotzdem, mit Hinweis, und zählt nicht für Trend und Schaltempfehlung. Frühere Fahrten rechnet die App damit neu
+- Leistungskurve: Die App sucht zusammenhängende Anstiege der Drehzahl, ein Abfall heißt geschaltet. Den Gang braucht sie dafür nicht mehr. Meldet ein Auto bei Vollgas nur rund 80 % Gaspedal, zählt das als Vollgas. Die Kurve entsteht jetzt immer, darunter steht das maximale Gaspedal. Ohne Vollgas zählt sie nicht für Trend und Schaltempfehlung. Frühere Fahrten rechnet die App damit neu
 - Gang über OBD: Drehzahl und Tempo stecken in jeder Abfrage, die App lernt die Gänge schneller und zählt auch, solange nur der zweite Gang bekannt ist
 - Messwerte mit Minimum: Querbeschleunigung (Linkskurve negativ), Zündwinkel, Lambda, Gemischkorrektur, Kraftstoffdruck, Bordspannung und Akkustand
 - Beschleunigung und Verzögerung heißen „längs“
@@ -17,7 +17,7 @@
 - Fahrtdetails: „Nächste Messung hier starten“ sitzt direkt unter der kleinen Karte, die Koordinaten von Start und Ende stehen in der großen Karte
 - Große Karte: Diagramm, Werte und Koordinaten zum Blättern, nach unten wischen klappt sie ein
 - 10er-Schritte und Vergleich: Die Einheiten stehen über den Spalten oder in eckigen Klammern hinter dem Namen, Abschnitte heißen etwa „0-100 km/h“
-- Leistungskurve: Die App sucht zusammenhängende Anstiege der Drehzahl, ein Abfall heißt geschaltet. Den Gang braucht sie dafür nicht mehr. Meldet ein Auto bei Vollgas nur rund 80 % Gaspedal, zählt das als Vollgas. Fuhr niemand Vollgas, entsteht die Kurve trotzdem, mit Hinweis, und zählt nicht für Trend und Schaltempfehlung. Frühere Fahrten rechnet die App damit neu
+- Leistungskurve: Die App sucht zusammenhängende Anstiege der Drehzahl, ein Abfall heißt geschaltet. Den Gang braucht sie dafür nicht mehr. Meldet ein Auto bei Vollgas nur rund 80 % Gaspedal, zählt das als Vollgas. Die Kurve entsteht jetzt immer, darunter steht das maximale Gaspedal. Ohne Vollgas zählt sie nicht für Trend und Schaltempfehlung. Frühere Fahrten rechnet die App damit neu
 - Gang über OBD: Drehzahl und Tempo stecken in jeder Abfrage, die App lernt die Gänge schneller und zählt auch, solange nur der zweite Gang bekannt ist
 - Messwerte mit Minimum: Querbeschleunigung (Linkskurve negativ), Zündwinkel, Lambda, Gemischkorrektur, Kraftstoffdruck, Bordspannung und Akkustand
 - Beschleunigung und Verzögerung heißen „längs“

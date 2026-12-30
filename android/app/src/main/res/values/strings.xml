@@ -443,9 +443,13 @@
     <string name="power_guess">Power, estimated</string>
     <string name="power_plot">Power and torque over engine speed</string>
     <string name="power_curve">Power curve</string>
-    <string name="power_missing">For this the engine speed has to rise for a while in one gear, ideally at full throttle.</string>
+    <string name="power_missing">The car reported too few values.</string>
     <string name="power_missing_weight">The car reports no torque. With its weight in the garage the app can estimate it.</string>
-    <string name="power_partial">Measured without full throttle. At full throttle the curve may be higher.</string>
+    <string name="power_partial">At full throttle the curve may be higher.</string>
+    <string name="power_pedal">Maximum accelerator: %1$s %%.</string>
+    <string name="power_pedal_second">Run 2: %1$s %%.</string>
+    <string name="power_counts">The app counts this as full throttle.</string>
+    <string name="shift_needs_full">The shift advice while driving needs a run at full throttle.</string>
     <string name="at_rpm">at %1$s %2$s</string>
     <string name="power_reported">As reported by the engine computer, including engine friction, so it often looks too high.</string>
     <string name="power_from_weight">Estimated from acceleration and weight.</string>
@@ -748,7 +752,7 @@
     <string name="detail_cat">Catalyst, max.</string>
     <string-array name="news_1_25">
         <item>Run details: starting point right below the map. In the large map you page between chart, values and coordinates and swipe them down</item>
-        <item>Power curve: now also works for cars whose pedal never reports 100 %, on short runs and without a detected gear</item>
+        <item>Power curve: now appears for every run with engine speed and torque, even without full throttle. Below it you see the maximum accelerator</item>
         <item>The gear via OBD arrives faster and more often</item>
         <item>Values with a minimum where it is meaningful, such as lateral acceleration, ignition timing or battery voltage</item>
     </string-array>

@@ -148,7 +148,7 @@ export function PowerCurve({ info: raw, other: second, heat, net, onNet }) {
   const info = raw.torque.length ? inUnit(raw) : raw;
   const other = second && inUnit(second);
   if (!info.torque.length) {
-    return <View style={s.card}><Text style={s.strong}>{t('Leistungskurve')}</Text><Text style={s.soft}>{t(info.electric ? 'Dafür muss die Fahrt schneller und länger sein.' : info.weightless ? 'Das Auto meldet kein Drehmoment. Mit dem Gewicht in der Garage kann die App es schätzen.' : 'Dafür muss die Drehzahl in einem Gang länger steigen, am besten mit Vollgas.')}</Text></View>;
+    return <View style={s.card}><Text style={s.strong}>{t('Leistungskurve')}</Text><Text style={s.soft}>{t(info.electric ? 'Dafür muss die Fahrt schneller und länger sein.' : info.weightless ? 'Das Auto meldet kein Drehmoment. Mit dem Gewicht in der Garage kann die App es schätzen.' : 'Das Auto hat zu wenige Werte gemeldet.')}</Text></View>;
   }
   const { peakPower, peakTorque, plateau } = info;
   const at = (a, b) => (info.electric ? `${t('bei')} ${[...new Set([Math.round(a), Math.round(b)])].join('–')} ${unitName()}` : t(a === b ? 'bei {x} U/min' : 'bei {x}–{y} U/min', { x: a, y: b }));
@@ -161,7 +161,11 @@ export function PowerCurve({ info: raw, other: second, heat, net, onNet }) {
         <Legend right name={t('Leistung')} color={COLORS.power[dark ? 1 : 0]} value={[`${number(peakPower[1])} PS`, at(peakPower[0], peakPower[0])]} />
       </View>
       <PowerChart info={info} other={other} />
-      {info.full === false && <Text style={[s.soft, { fontSize: 15 }]}>{t('Ohne Vollgas gemessen. Mit Vollgas kann die Kurve höher liegen.')}</Text>}
+      {(info.pedal != null || info.full === false) && (
+        <Text style={[s.soft, { fontSize: 15 }]}>
+          {[info.pedal != null && t('Maximales Gaspedal: {x} %.', { x: number(info.pedal) }), info.full === false ? t('Mit Vollgas kann die Kurve höher liegen.') : info.pedal < 92 && t('Die App wertet das als Vollgas.'), other?.pedal != null && t('Fahrt 2: {x} %.', { x: number(other.pedal) })].filter(Boolean).join(' ')}
+        </Text>
+      )}
       <Text style={[s.soft, { fontSize: 15 }]}>
         {[t(info.measured ? (net === undefined ? 'So meldet es das Steuergerät, die Reibung des Motors ist schon abgezogen.' : net ? 'Vom Steuergerät, abzüglich der geschätzten Reibung im Motor.' : 'So meldet es das Steuergerät, samt der Reibung im Motor. Darum wirkt es oft zu hoch.') : info.electric ? 'Geschätzt aus Beschleunigung und Gewicht, über der Geschwindigkeit. Dein Auto hat nur einen Gang und meldet keine Drehzahl, darum hat das Drehmoment am Rad dieselbe Form wie am Motor.' : 'Geschätzt aus Beschleunigung und Gewicht.'), other && t('Gestrichelt Fahrt 2.'),
           heat && heat.per10 < -1 && t('Je 10 °C wärmerer Ansaugluft fehlen etwa {x} PS (aus {y} Fahrten).', { x: number(-heat.per10), y: heat.count })].filter(Boolean).join(' ')}
@@ -252,7 +256,7 @@ function ShiftCoach({ shift, cfg, info }) {
   if (!shift.table.length && !shift.on) {
     return (
       <Text style={[s.soft, styles.hint]}>
-        {t(info.torque.length ? 'Für die Schaltempfehlung beim Fahren fehlen noch Gänge. Die App lernt sie beim Fahren mit OBD-Adapter.' : 'Die Schaltempfehlung beim Fahren gibt es erst mit einer Leistungskurve. Dafür braucht die App das Drehmoment vom Auto oder sein Gewicht in der Garage.')}
+        {t(info.full === false && info.torque.length ? 'Die Schaltempfehlung beim Fahren braucht eine Fahrt mit Vollgas.' : info.torque.length ? 'Für die Schaltempfehlung beim Fahren fehlen noch Gänge. Die App lernt sie beim Fahren mit OBD-Adapter.' : 'Die Schaltempfehlung beim Fahren gibt es erst mit einer Leistungskurve. Dafür braucht die App das Drehmoment vom Auto oder sein Gewicht in der Garage.')}
       </Text>
     );
   }
