@@ -7,7 +7,7 @@ import { Slider, kindFor, sign } from './diagramm';
 import { toUnit } from './einheit';
 import { TrackMap } from './karte';
 import { decimal, t } from './sprache';
-import { placeAt } from './verlauf';
+import { placeAt, wayBetween } from './verlauf';
 
 const FRAME = 100; // ms
 
@@ -72,7 +72,7 @@ export const RUN_SPEEDS = [1, 0.5, 0.25];
 export const DRIVE_SPEEDS = [10, 30, 1];
 
 /** Knopf zum Abspielen und Anhalten, daneben das Tempo. */
-export function PlayButton({ player, size = 44 }) {
+export function PlayButton({ player, size = 44, speed = true }) {
   const { C } = useTheme();
   const { playing, rate } = usePlayer(player);
   return (
@@ -82,11 +82,11 @@ export function PlayButton({ player, size = 44 }) {
         style={({ pressed }) => [styles.round, { width: size, height: size, borderRadius: size / 2, backgroundColor: C.button, opacity: pressed ? 0.7 : 1 }]}>
         <Icon name={playing ? 'pause' : 'play'} color="#FFFFFF" size={size * 0.5} />
       </Pressable>
-      <Pressable
+      {speed && <Pressable
         accessibilityRole="button" accessibilityLabel={t('Tempo beim Abspielen: {x}-fach', { x: decimal(rate, rate < 1 ? 2 : 0) })} hitSlop={6} onPress={() => player.faster()}
         style={[styles.rate, { backgroundColor: C.inner }]}>
         <Text style={[tabular, { color: C.blue, fontSize: 15, fontWeight: '600' }]}>{rate < 1 ? { 0.5: '½', 0.25: '¼' }[rate] : rate}×</Text>
-      </Pressable>
+      </Pressable>}
     </View>
   );
 }
@@ -94,7 +94,8 @@ export function PlayButton({ player, size = 44 }) {
 const clock = (seconds, long) => (long ? `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}` : `${decimal(seconds, 1)} s`);
 
 /** Kleine Karte mit Auto und Abspielknopf. Antippen öffnet sie groß. */
-export function MiniMap({ track, player, height, onOpen }) {
+export function MiniMap({ track: whole, player, height, onOpen }) {
+  const track = useMemo(() => wayBetween(whole, player.last * player.step), [whole, player]);
   const { at } = usePlayer(player);
   return (
     <View style={styles.mini}>
@@ -105,10 +106,11 @@ export function MiniMap({ track, player, height, onOpen }) {
 }
 
 /** Große Karte mit Auto, Zeitleiste und Messwerten. data wie in Charts, track = [[t, Breite, Länge]], zero = Stelle, an der die Zeit 0 ist. */
-export function ReplayMap({ data, step, track, zero = 0, speeds }) {
+export function ReplayMap({ data, step, track: whole, zero = 0, speeds }) {
   const { C } = useTheme();
   const { bottom } = useSafeAreaInsets();
   const player = useMemo(() => new Player(data.speed.length, step, speeds), [data, step]);
+  const track = useMemo(() => wayBetween(whole, player.last * step), [whole, player]);
   const { at } = usePlayer(player);
   const [size, setSize] = useState(null);
   const [width, setWidth] = useState(0);

@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Path, Polyline, Rect, Text as SvgText } from 'react-native-svg';
-import { Player, usePlayer } from './abspielen';
+import { PlayButton, Player, usePlayer } from './abspielen';
 import { Rule, Shade, tabular, useTheme } from './anzeige';
 import { toUnit, unitName } from './einheit';
 import { Grip } from './griff';
@@ -244,6 +244,7 @@ export function Charts({ data: raw, step, zero = 0, start = 0, ghost, picked = [
   return (
     <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ marginTop: 14 }}>
       <View style={styles.moment}>
+        {shared && <PlayButton player={shared} size={36} speed={false} />}
         <Text accessibilityLabel={`${t('Zeitpunkt')} ${timeText(time, long, 1)} s`} style={{ color: C.ink, fontSize: 20, fontWeight: '700', ...tabular }}>
           <Text style={{ fontSize: 15, fontWeight: '400', color: C.soft }}>{t('bei')} </Text>{timeText(time, long, 1)}{!long && <Text style={{ fontSize: 15, fontWeight: '600' }}> s</Text>}
         </Text>

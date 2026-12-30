@@ -54,6 +54,12 @@ export function channels({ curve, heights, obd }, zero = 0) {
 /** Ort zur Zeit t in Sekunden als [Breite, Länge]. track = [[t, Breite, Länge], …] */
 export const placeAt = (track, t) => [1, 2].map((i) => interpolate(track.map((p) => [p[0], p[i]]), t));
 
+/** Nur der Weg von 0 bis end Sekunden. Gespeichert ist davor und danach noch je ein Ort. */
+export function wayBetween(track, end) {
+  const inside = track.filter(([t]) => t > 0.05 && t < end - 0.05);
+  return [[0, ...placeAt(track, 0)], ...inside, [end, ...placeAt(track, end)]];
+}
+
 /** Kartenausschnitt, in den die ganze Strecke mit etwas Rand passt. */
 export function cameraFor(track, width, height) {
   const lats = track.map((p) => p[1]);

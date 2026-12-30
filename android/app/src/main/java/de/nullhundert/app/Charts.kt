@@ -229,6 +229,7 @@ fun Charts(
 
     Column(Modifier.padding(top = 10.dp)) {
         Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+            if (shared != null) PlayButton(shared, small = true)
             Row {
                 Text(stringResource(R.string.at_time), Modifier.alignByBaseline().padding(end = 5.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(time, Modifier.alignByBaseline(), fontWeight = FontWeight.Bold, maxLines = 1, style = MaterialTheme.typography.titleLarge.digits())

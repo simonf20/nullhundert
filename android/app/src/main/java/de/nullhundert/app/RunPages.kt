@@ -250,7 +250,8 @@ private fun RunLinks(runs: List<SavedRun>, onOpen: (SavedRun) -> Unit) = Group {
 
 /** Karte mit Weg, Auto und Abspielknopf, antippen öffnet sie groß. */
 @Composable
-private fun MapCard(track: List<TrackPoint>, player: Player, onOpen: () -> Unit) {
+private fun MapCard(whole: List<TrackPoint>, player: Player, onOpen: () -> Unit) {
+    val track = remember(whole, player) { Track.between(whole, player.last * player.step) }
     val hint = stringResource(R.string.map_open)
     Box(Modifier.fillMaxWidth().height(200.dp).clip(CardShape)) {
         TrackMap(track, Modifier.fillMaxSize(), large = false) { Track.placeAt(track, player.at * player.step) }
@@ -402,7 +403,7 @@ fun RunPage(
     val run = opened.about(picked?.let(Split::parse) ?: Runs.rangeFocus)
     val timings = run.timings().toList()
     var jump by remember(opened.time) { mutableStateOf<Jump?>(null) } // angetippter Höchstwert
-    val player = remember(opened.time) { Player(opened.result.curve.size, 0.1, Player.RUN) }
+    val player = remember(opened.time) { Player(opened.result.curve.size, 0.1, Player.RUN, alone = opened.info.track.size < 2) }
     RunValues(
         run, state.splits, jump,
         onPick = {
@@ -435,11 +436,11 @@ fun RunPage(
         HorizontalDivider(Modifier.padding(top = 14.dp, bottom = 4.dp))
         RunCharts(run, state.obdValues, picked != null, jump, player)
     }
+    if (run.info.track.size > 1) MapCard(run.info.track, player, onMap)
     if (run.rated) Quality(run)
     if (onEngine != null) LinkItem(stringResource(R.string.motor_open), onEngine)
     Steps(run)
     if (run.info.track.isNotEmpty()) {
-        MapCard(run.info.track, player, onMap)
         val (from, to) = run.span()
         Places(Track.placeAt(run.info.track, from * 0.1), Track.placeAt(run.info.track, to * 0.1))
     }

@@ -654,9 +654,6 @@ export function RunDetails({ run, runs, cfg: settings, onDelete, onCar, onLoad, 
         <Rule style={{ marginTop: 14 }} />
         <RunCharts key={`${run.time} ${shownKey} ${!!picked} ${jump?.id}`} run={run} runs={runs} cfg={cfg} only={!!picked} jump={jump} player={player} />
       </View>
-      <Quality run={run} cfg={cfg} />
-      {onEngine && <View style={s.list}><LinkRow first label={text('Analyse öffnen')} onPress={onEngine} /></View>}
-      <Steps run={run} cfg={cfg} />
       {run.track && (
         <MiniMap track={run.track} player={player} height={190} onOpen={() => {
           const [zero] = headlineSpan(run, cfg);
@@ -664,6 +661,9 @@ export function RunDetails({ run, runs, cfg: settings, onDelete, onCar, onLoad, 
           onMap({ track: run.track, data: channels({ ...run, obd: Object.fromEntries(seen) }, zero), step: CURVE_STEP, zero, speeds: RUN_SPEEDS });
         }} />
       )}
+      <Quality run={run} cfg={cfg} />
+      {onEngine && <View style={s.list}><LinkRow first label={text('Analyse öffnen')} onPress={onEngine} /></View>}
+      <Steps run={run} cfg={cfg} />
       {run.track && <Places places={headlineSpan(run, cfg).map((i, n) => [n ? 'Ende' : 'Start', ...placeAt(run.track, i * CURVE_STEP)])} />}
       <PowerCard run={run} runs={runs} cfg={cfg} onLoad={onLoad} />
       {(car || cfg.cars.length > 0) && (
