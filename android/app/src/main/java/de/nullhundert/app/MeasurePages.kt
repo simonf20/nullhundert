@@ -132,14 +132,14 @@ private fun SourceBar(state: UiState, live: Live?, idle: Boolean, onLearn: () ->
     val obd = state.demo || state.devices.any { it.first.kind == null && it.second.state == LinkState.ON }
 
     @Composable
-    fun item(text: String, on: Boolean, off: Boolean, modifier: Modifier = Modifier) = Row(modifier, Arrangement.spacedBy(5.dp), Alignment.CenterVertically) {
+    fun item(text: String, on: Boolean, off: Boolean, modifier: Modifier = Modifier) = Row(modifier.padding(end = 10.dp), Arrangement.spacedBy(5.dp), Alignment.CenterVertically) {
         val color = if (off) MaterialTheme.colorScheme.outline else if (on) Color(0xFF1FA845) else MaterialTheme.colorScheme.error
         Box(Modifier.size(7.dp).background(color, CircleShape))
         Text(text, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium.digits())
     }
     val hint = stringResource(R.string.learn_yes)
     FlowRow(
-        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceBright, RoundedCornerShape(16.dp)).padding(horizontal = 13.dp, vertical = 7.dp),
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceBright, RoundedCornerShape(16.dp)).padding(start = 13.dp, top = 7.dp, end = 3.dp, bottom = 7.dp),
         Arrangement.SpaceBetween, Arrangement.spacedBy(3.dp)
     ) {
         item(facts.joinToString(" | "), there && (accuracy == null || accuracy <= SavedRun.MAX_ACCURACY), idle && !there)
