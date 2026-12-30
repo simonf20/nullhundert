@@ -45,9 +45,13 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import kotlin.math.roundToInt
 
@@ -173,16 +177,22 @@ private fun TileList(page: Int, state: UiState) {
         // Immer in derselben Folge gezeichnet, sonst bricht das Ziehen ab
         for (tile in Tile.entries.filter { it.page == page }) key(tile) {
             val index = order.indexOf(tile)
-            val rest by animateFloatAsState(index * row, label = "tile")
+            val place by animateFloatAsState(index * row, label = "tile")
             val held = dragged == tile
             val name = stringResource(tile.title)
             val on = tile !in state.hidden
             Row(
-                Modifier.fillMaxWidth().height(ROW).zIndex(if (held) 1f else 0f).offset { IntOffset(0, (if (held) top else rest).roundToInt()) }
+                Modifier.fillMaxWidth().height(ROW).zIndex(if (held) 1f else 0f).offset { IntOffset(0, (if (held) top else place).roundToInt()) }
                     .then(if (held) Modifier.shadow(6.dp) else Modifier).background(colors.surfaceBright).padding(start = 20.dp),
                 Arrangement.spacedBy(10.dp), Alignment.CenterVertically
             ) {
-                Text(name, Modifier.weight(1f), if (on) colors.onSurface else colors.onSurfaceVariant, maxLines = 2, style = MaterialTheme.typography.bodyLarge)
+                val (title, rest) = name.split(" (").let { it[0] to it.getOrNull(1) }
+                val whole = buildAnnotatedString {
+                    append(title)
+                    // Der Zusatz in Klammern steht kleiner dahinter
+                    if (rest != null) withStyle(SpanStyle(colors.onSurfaceVariant, 13.sp)) { append(" ($rest") }
+                }
+                Text(whole, Modifier.weight(1f), if (on) colors.onSurface else colors.onSurfaceVariant, maxLines = 2, style = MaterialTheme.typography.bodyLarge)
                 Switch(on, { Runs.hidden = if (it) state.hidden - tile else state.hidden + tile }, Modifier.semantics { contentDescription = name })
                 Column(
                     Modifier.width(52.dp).fillMaxHeight().semantics {
@@ -208,7 +218,7 @@ private fun TileList(page: Int, state: UiState) {
                     Arrangement.spacedBy(4.dp, Alignment.CenterVertically), Alignment.CenterHorizontally
                 ) { repeat(3) { Box(Modifier.size(20.dp, 2.dp).background(colors.onSurfaceVariant, CircleShape)) } }
             }
-            if (!held && index < saved.lastIndex) HorizontalDivider(Modifier.offset { IntOffset(0, (rest + row).roundToInt() - 1) }.padding(start = 20.dp))
+            if (!held && index < saved.lastIndex) HorizontalDivider(Modifier.offset { IntOffset(0, (place + row).roundToInt() - 1) }.padding(start = 20.dp))
         }
     }
 }

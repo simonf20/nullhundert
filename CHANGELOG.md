@@ -1,5 +1,15 @@
 # Änderungen
 
+## 1.23.1
+
+### Android 1.23.1
+
+- Einstellungen, Kacheln: „Status“ steht so groß da wie die übrigen Namen, „(GPS, Kalibrierung, OBD)“ kleiner dahinter
+
+### iPhone 1.23.1
+
+- Einstellungen, Kacheln: „Status“ steht so groß da wie die übrigen Namen, „(GPS, Kalibrierung, OBD)“ kleiner dahinter
+
 ## 1.23
 
 ### Android 1.23.0
