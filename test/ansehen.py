@@ -113,7 +113,7 @@ try:
     def skip(n): print('skip',n,S(f'run-as {A} am start-foreground-service --user 0 -n {A}/.MeasureService -a TEST --ei skip {n}').strip()[-200:]); time.sleep(1.2)
     G.start(); time.sleep(8); zahnrad(); tap('Externes GPS',scroll=8); time.sleep(8); pic('20'); tap('RaceBox Mini',scroll=1); time.sleep(8); pic('21'); back(); time.sleep(1); pic('21b')
     if not [x for x in nodes() if x[0].startswith('Messung starten')]: back()
-    pic('22'); th=threading.Thread(target=drive,kwargs=dict(telefon=False)); th.start(); t0=time.time(); tap('Messung starten',scroll=0)
+    tap('Live',last=True); time.sleep(4); pic('22l'); tap('Messen',last=True); time.sleep(1); hoch(); pic('22'); th=threading.Thread(target=drive,kwargs=dict(telefon=False)); th.start(); t0=time.time(); tap('Messung starten',scroll=0)
     for at,q in ((14,'23'),(27,'24'),(30,'25'),(41,'26')): time.sleep(max(0,at-(time.time()-t0))); pic(q)
     th.join(); tap('Messung beenden',scroll=1); time.sleep(1); tap('Fahrten',last=True); time.sleep(1); pic('27')
     n=[x for x in nodes() if x[2][1]>900 and x[0]=='0\u00a0-\u00a0112 km/h' and x[2][3]<2150]
@@ -158,9 +158,6 @@ try:
     def seiten(q):
         back(); back(); time.sleep(1); tap('Messen',last=True); time.sleep(1); hoch(); pic(q+'a'); tap('Analyse',last=True); time.sleep(1); S('input swipe 200 1900 200 1200 500'); time.sleep(1); pic(q+'b')
         tap('Messen',last=True); time.sleep(1); hoch(); zahnrad(); tap('Optik',scroll=8); time.sleep(1)
-    tap('Messen',last=True); time.sleep(1); hoch(); zahnrad(); tap('Optik',scroll=8); time.sleep(1); seiten('90')
-    tap('Blau',desc=True,scroll=0); time.sleep(1); pic('91'); seiten('91'); tap('Ganze Seite',scroll=0); time.sleep(1); pic('92'); seiten('92')
-    tap('Nur Kopf',scroll=0); tap('Grau',desc=True,scroll=0); time.sleep(1); seiten('93'); tap('Blau',desc=True,scroll=0); tap('Hell',scroll=0); time.sleep(3); pic('94'); seiten('94')
     names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
     for x in names:
         t=S(f'run-as {A} cat files/{x}.txt')
