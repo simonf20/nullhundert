@@ -37,7 +37,11 @@ function Table({ title, rows, note, unit: common }) {
       <Rule style={{ marginTop: 10 }} />
       <View style={[styles.line, { paddingTop: 8, paddingBottom: 2 }]}>
         <View style={styles.name} />
-        {['1', '2', t('Differenz')].map((name, i) => <Text key={name} numberOfLines={common ? 2 : 1} adjustsFontSizeToFit minimumFontScale={0.7} style={[s.soft, styles.cell, { fontSize: 13 }]}>{i < 2 ? t('Fahrt {x}', { x: name }) : name}{common ? `\n[${common}]` : ''}</Text>)}
+        {['1', '2', t('Differenz')].map((name, i) => (
+          <View key={name} style={{ flex: 1 }}>
+            {[i < 2 ? t('Fahrt {x}', { x: name }) : name, common && `[${common}]`].filter(Boolean).map((x) => <Text key={x} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={[s.soft, { fontSize: 12, textAlign: 'right' }]}>{x}</Text>)}
+          </View>
+        ))}
       </View>
       {seen.map(([label, x, y, unit, digits, more, least = 0], i) => {
         const difference = +x.toFixed(digits) - +y.toFixed(digits); // aus den gezeigten Werten, sonst passt sie manchmal nicht dazu
@@ -174,7 +178,7 @@ export function CompareView({ pair: [a, b], about, onPick, onSwap, onSpot, onSha
 const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   row: { minHeight: 38, paddingVertical: 5 },
-  name: { flex: 2.7 },
+  name: { flex: 2.5 },
   cell: { flex: 1, textAlign: 'right' },
   hint: { paddingHorizontal: 4, fontSize: 13 },
 });
