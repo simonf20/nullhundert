@@ -676,7 +676,7 @@ class MainActivity : ComponentActivity() {
                                     val run = opened.about(Runs.rangeFocus)
                                     val zero = run.span().first
                                     val data = remember(run.time, zero, state.obdValues) { Track.channels(run, zero).only { it in state.obdValues } }
-                                    if (run.info.track.size > 1) ReplayPage(data, run.info.track, zero, Player.RUN, whole)
+                                    if (run.info.track.size > 1) ReplayPage(data, remember(run.time) { Track.course(run.info.track, data.way) }, zero, Player.RUN, whole)
                                 } else if (drive != null) {
                                     val points = rememberPoints(drive)
                                     if (points != null && points.size > 1) {
