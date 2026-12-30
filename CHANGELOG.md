@@ -1,5 +1,23 @@
 # Änderungen
 
+## 1.20
+
+### Android 1.20.0
+
+- Zeile mit GPS, Kalibrierung und OBD: immer einzeilig, ohne Rate, mit kräftigerem Grün und Rot. „OBD“ ist grau ohne Verbindung, grün mit Verbindung und zehn Minuten lang rot, wenn sie gerade abgerissen ist
+- Die Zeile aktualisiert sich auf „Messen“ auch ohne laufende Messung und lässt sich unter „Kacheln“ ausblenden
+- Die gelernte Fahrtrichtung bleibt beim Starten der Messung erhalten
+- Schaltpunkte übersichtlicher
+- 1-ft-Rollout steht in den Tabellen und im Bericht nur noch einmal, für das Ende des gewählten Abschnitts
+
+### iPhone 1.20.0
+
+- Zeile mit GPS, Kalibrierung und OBD: immer einzeilig, ohne Rate, mit kräftigerem Grün und Rot. „OBD“ ist grau ohne Verbindung, grün mit Verbindung und zehn Minuten lang rot, wenn sie gerade abgerissen ist
+- Die Zeile aktualisiert sich auf „Messen“ auch ohne laufende Messung und lässt sich unter „Kacheln“ ausblenden
+- Die gelernte Fahrtrichtung bleibt beim Starten der Messung erhalten
+- Schaltpunkte übersichtlicher
+- 1-ft-Rollout steht in den Tabellen und im Bericht nur noch einmal, für das Ende des gewählten Abschnitts
+
 ## 1.19
 
 ### Android 1.19.0
