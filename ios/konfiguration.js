@@ -166,9 +166,13 @@ function DragRow({ id, label, index, count, on, onSwitch, onMove, onDrop }) {
     onMove(id, place);
     onDrop();
   };
+  const [name, rest] = label.split(' ('); // Der Zusatz in Klammern steht kleiner dahinter
   return (
     <Animated.View style={[styles.drag, { top, backgroundColor: C.card }, dragged && styles.lifted]}>
-      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={[s.text, { flex: 1 }, !on && { color: C.soft }]}>{label}</Text>
+      <View accessible accessibilityLabel={label} style={styles.name}>
+        <Text numberOfLines={1} style={[s.text, !on && { color: C.soft }]}>{name}</Text>
+        {rest && <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={[s.soft, { flex: 1, fontSize: 13 }]}>({rest}</Text>}
+      </View>
       <Switch accessibilityLabel={label} value={on} onValueChange={onSwitch} style={{ alignSelf: 'center' }} trackColor={{ true: C.button, false: C.off }} />
       <Grip>
         {(hold) => (
@@ -285,5 +289,6 @@ const styles = StyleSheet.create({
   drag: { position: 'absolute', left: 0, right: 0, height: ROW, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 20 },
   lifted: { zIndex: 1, elevation: 6, boxShadow: '0 3px 12px rgba(0, 0, 0, 0.28)' },
   handle: { width: 56, height: ROW, alignItems: 'center', justifyContent: 'center', gap: 4 },
+  name: { flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: 5 },
   under: { position: 'absolute', left: 20, right: 0, bottom: 0, height: StyleSheet.hairlineWidth },
 });
