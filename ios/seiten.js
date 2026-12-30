@@ -1,5 +1,4 @@
 // Inhalte der Seiten und der beiden Blätter. Titel und Leisten liefert rahmen.ios.js.
-import { setStringAsync } from 'expo-clipboard';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaProvider, initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -32,7 +31,6 @@ import { LockProvider } from './griff';
 import { estimate } from './leistung';
 import { SignalPicker, configRows, tilesOf, valueNames } from './konfiguration';
 import { CURVE_STEP, WAY_UNITS, makeDistance, makeSplit } from './messung';
-import { choose } from './rahmen';
 import { SIGNALS } from './signal';
 import { LANGUAGES, decimal, t as text } from './sprache';
 import { channels, courseOf, finer, placeAt, stepOf } from './verlauf';
@@ -125,31 +123,6 @@ function Quality({ run, cfg }) {
           <Text style={[s.text, tabular, rating && { color: C[rating], fontWeight: '600' }]}>{value}</Text>
         </View>
       ))}
-    </View>
-  );
-}
-
-/** Koordinaten von Start und Ende zum Kopieren oder Öffnen in einer Karten-App. places = [[Name, Breite, Länge], …] */
-function Places({ places }) {
-  const { C, s } = useTheme();
-  const [copied, setCopied] = useState(null);
-  const use = (name, at) => choose(`${text(name)}: ${at}`, [
-    { title: text('Koordinaten kopieren'), onPress: () => setStringAsync(at).then(() => setCopied(name)).catch(() => {}) },
-    { title: text('In Apple Karten öffnen'), onPress: () => Linking.openURL(`https://maps.apple.com/?ll=${at}&q=${at}`) },
-    { title: text('In Google Maps öffnen'), onPress: () => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${at}`) },
-  ]);
-  return (
-    <View style={s.list}>
-      {places.map(([name, lat, lon], i) => {
-        const at = `${lat.toFixed(6)},${lon.toFixed(6)}`;
-        return (
-          <Pressable key={name} accessibilityRole="button" onPress={() => use(name, at)} style={[s.row, i > 0 && s.divider]}>
-            <Text style={[s.text, { flex: 1 }]}>{text(name)}</Text>
-            <Text style={[s.soft, tabular]}>{copied === name ? text('Kopiert') : at.replace(',', ', ')}</Text>
-            <Icon name="next" color={C.soft} size={20} />
-          </Pressable>
-        );
-      })}
     </View>
   );
 }
@@ -510,9 +483,8 @@ export function DriveDetails({ drive, runs, cfg: settings, onMap, onOpen, onDele
         {data && <Charts data={data} step={data.step} player={player} />}
       </View>
       {data && (
-        <MiniMap track={points} player={player} height={220} onOpen={() => onMap({ track: points, data, step: data.step, speeds: DRIVE_SPEEDS })} />
+        <MiniMap track={points} player={player} height={220} onOpen={() => onMap({ track: points, data, step: data.step, speeds: DRIVE_SPEEDS, places: [['Start', ...points[0].slice(1, 3)], ['Ende', ...points[points.length - 1].slice(1, 3)]] })} />
       )}
-      {data && <Places places={[['Start', ...points[0].slice(1, 3)], ['Ende', ...points[points.length - 1].slice(1, 3)]]} />}
       <BestCard runs={inside} drives={[drive]} cfg={cfg} onOpen={onOpen} />
       {inside.length > 0 && (
         <View style={s.list}>
@@ -633,15 +605,20 @@ function Steps({ run, cfg }) {
   );
   const [name, whole, way] = topStep(run, cfg, list);
   const mark = marks.find((x) => cfg.main.meters && Math.abs(x.meters - cfg.main.meters) < 0.5) ?? marks.at(-1);
-  const page = (cells, last) => {
+  const units = (unit) => (
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingTop: 4 }}>
+      {[unitName(), unit].map((x) => <Text key={x} style={[s.soft, { fontSize: 13 }]}>[{x}]</Text>)}
+    </View>
+  );
+  const page = (cells, last, unit) => {
     const half = Math.ceil(cells.length / 2);
     return (
       <View style={{ paddingHorizontal: 6 }}>
         <Rule style={{ marginTop: 3, marginBottom: 6 }} />
         <View style={{ flexDirection: 'row', gap: 16 }}>
-          <View style={{ flex: 1 }}>{cells.slice(0, half)}</View>
+          <View style={{ flex: 1 }}>{units(unit)}{cells.slice(0, half)}</View>
           <View style={{ width: THIN, marginVertical: 8, backgroundColor: C.line }} />
-          <View style={{ flex: 1 }}>{[...cells.slice(half), last]}</View>
+          <View style={{ flex: 1 }}>{units(unit)}{[...cells.slice(half), last]}</View>
         </View>
       </View>
     );
@@ -657,12 +634,12 @@ function Steps({ run, cfg }) {
   );
   const ways = gains(2);
   // Klein daneben die Zeit für die letzten 10
-  const times = list.map(([label, seconds], i) => cell(label, i ? `+${sec(taken[i])}` : '', `${sec(seconds)} s`));
+  const times = list.map(([label, seconds], i) => cell(label, i ? `+${sec(taken[i])}` : '', sec(seconds)));
   return (
     <SwipeCard
       pages={[
-        [text('Zeiten in 10er-Schritten'), page(times, rolled(name, `${sec(whole - rollout)} s`))],
-        [text('Wege in 10er-Schritten'), page(list.map(([label, , meters], i) => cell(label, i ? `+${decimal(ways[i], 1)}` : '', `${decimal(meters, 1)} m`)), rolled(name, `${decimal(way - FOOT, 1)} m`))],
+        [text('Zeiten in 10er-Schritten'), page(times, rolled(name, sec(whole - rollout)), 's')],
+        [text('Wege in 10er-Schritten'), page(list.map(([label, , meters], i) => cell(label, i ? `+${decimal(ways[i], 1)}` : '', decimal(meters, 1))), rolled(name, decimal(way - FOOT, 1)), 'm')],
         ...(marks.length ? [[text('Nach Strecke'), (
           <View key="marks" style={{ paddingHorizontal: 6 }}>
             <Rule style={{ marginTop: 3, marginBottom: 6 }} />
@@ -719,18 +696,14 @@ export function RunDetails({ run, runs, cfg: settings, onDelete, onCar, onLoad, 
         <MiniMap track={course} player={player} height={190} onOpen={() => {
           const [zero] = headlineSpan(run, cfg);
           const seen = Object.entries(run.obd ?? {}).filter(([key]) => cfg.obdValues.includes(key));
-          onMap({ track: course, data: channels({ ...run, obd: Object.fromEntries(seen) }, zero, true), step: stepOf(run), zero: finer(run, zero), speeds: RUN_SPEEDS });
-        }} />
+          onMap({ track: course, data: channels({ ...run, obd: Object.fromEntries(seen) }, zero, true), step: stepOf(run), zero: finer(run, zero), speeds: RUN_SPEEDS, places: headlineSpan(run, cfg).map((i, n) => [n ? 'Ende' : 'Start', ...placeAt(run.track, i * CURVE_STEP)]) });
+        }}>
+          {onSpot && <LinkRow first label={text(cfg.spot?.time === run.time ? 'Startpunkt vergessen' : 'Nächste Messung hier starten')} onPress={() => onSpot(run)} />}
+        </MiniMap>
       )}
       <Quality run={run} cfg={cfg} />
-      {(onEngine || onSpot) && (
-        <View style={s.list}>
-          {onEngine && <LinkRow first label={text('Analyse öffnen')} onPress={onEngine} />}
-          {onSpot && <LinkRow first={!onEngine} label={text(cfg.spot?.time === run.time ? 'Startpunkt vergessen' : 'Nächste Messung hier starten')} onPress={() => onSpot(run)} />}
-        </View>
-      )}
+      {onEngine && <View style={s.list}><LinkRow first label={text('Analyse öffnen')} onPress={onEngine} /></View>}
       <Steps run={run} cfg={cfg} />
-      {run.track && <Places places={headlineSpan(run, cfg).map((i, n) => [n ? 'Ende' : 'Start', ...placeAt(run.track, i * CURVE_STEP)])} />}
       <PowerCard run={run} runs={runs} cfg={cfg} onLoad={onLoad} />
       {(car || cfg.cars.length > 0) && (
         <View style={s.list}>

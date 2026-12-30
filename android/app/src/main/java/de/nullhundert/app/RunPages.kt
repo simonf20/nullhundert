@@ -7,6 +7,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.widget.Toast
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -217,7 +219,6 @@ fun DrivePage(
     }
     if (points != null && player != null) {
         MapCard(remember(points) { points.track() }, player, onMap)
-        Places(points.first().let { Place(it.lat, it.lon) }, points.last().let { Place(it.lat, it.lon) })
     }
     val inside = state.runs.filter { it.info.demo == drive.demo && it.time >= drive.time && it.time <= drive.end + 2000 }
     BestCard(inside, listOf(drive), state, onOpen)
@@ -253,21 +254,27 @@ private fun RunLinks(runs: List<SavedRun>, onOpen: (SavedRun) -> Unit) = Group {
 
 /** Karte mit Weg, Auto und Abspielknopf, antippen öffnet sie groß. */
 @Composable
-private fun MapCard(whole: List<TrackPoint>, player: Player, onOpen: () -> Unit) {
+private fun MapCard(whole: List<TrackPoint>, player: Player, onOpen: () -> Unit, below: Pair<Int, () -> Unit>? = null) {
     val track = remember(whole, player) { Track.between(whole, player.last * player.step) }
     val hint = stringResource(R.string.map_open)
-    Box(Modifier.fillMaxWidth().height(200.dp).clip(CardShape)) {
+    Column(Modifier.clip(CardShape).background(MaterialTheme.colorScheme.surfaceBright)) {
+        Box(Modifier.fillMaxWidth().height(200.dp).clip(RectangleShape)) {
         TrackMap(track, Modifier.fillMaxSize(), large = false) { Track.placeAt(track, player.at * player.step) }
         // Fängt alle Berührungen ab, damit die Seite über der Karte rollt
         Box(Modifier.fillMaxSize().clickable(onClickLabel = hint, onClick = onOpen).semantics { contentDescription = hint })
         Box(Modifier.align(Alignment.BottomStart).padding(8.dp)) { PlayButton(player) }
+        }
+        if (below != null) Row(Modifier.fillMaxWidth().clickable(onClick = below.second).padding(horizontal = 20.dp, vertical = 16.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            Text(stringResource(below.first), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyLarge)
+            Icon(painterResource(R.drawable.chevron_next), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 
 /** Koordinaten von Start und Ende zum Kopieren oder Öffnen in einer Karten-App. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun Places(start: Place, end: Place) = Group {
+fun Places(start: Place, end: Place) = Group {
     val context = LocalContext.current
     listOf(R.string.place_start to start, R.string.place_end to end).forEachIndexed { i, (name, place) ->
         var open by remember { mutableStateOf(false) }
@@ -327,14 +334,14 @@ private fun Steps(run: SavedRun) {
     val (name, whole, way) = run.topStep(list)
     // Klein daneben die Zeit für die letzten 10
     val times = list.mapIndexed { i, (label, seconds) ->
-        Step(label, "${SavedRun.seconds(seconds)} s", if (i == 0) "" else "+${SavedRun.seconds(took[i])}")
+        Step(label, SavedRun.seconds(seconds), if (i == 0) "" else "+${SavedRun.seconds(took[i])}")
     }
     val pages = listOf<Pair<String, @Composable () -> Unit>>(
-        stringResource(R.string.steps) to { StepTable(times, name, "${SavedRun.seconds(whole - rollout)} s") },
+        stringResource(R.string.steps) to { StepTable(times, name, SavedRun.seconds(whole - rollout), "s") },
         stringResource(R.string.step_ways) to {
             StepTable(list.mapIndexed { i, (label, _, meters) ->
-                Step(label, "${Garage.decimal(meters, 1)} m", if (i == 0) "" else "+${Garage.decimal(meters - list[i - 1].third, 1)}")
-            }, name, "${Garage.decimal(way - RunAnalyzer.ONE_FOOT, 1)} m")
+                Step(label, Garage.decimal(meters, 1), if (i == 0) "" else "+${Garage.decimal(meters - list[i - 1].third, 1)}")
+            }, name, Garage.decimal(way - RunAnalyzer.ONE_FOOT, 1), "m")
         },
         stringResource(R.string.by_way) to {
             Column(Modifier.padding(horizontal = 6.dp)) {
@@ -356,14 +363,17 @@ private fun Steps(run: SavedRun) {
 /** more ist der Zuwachs zum Schritt davor. */
 private class Step(val label: String, val value: String, val more: String)
 
-/** Zwei gleich breite Spalten mit einem Strich dazwischen, rechts unten klein name mit 1-ft-Rollout. */
+/** Zwei gleich breite Spalten mit einem Strich dazwischen, oben die Einheiten, rechts unten klein name mit 1-ft-Rollout. */
 @Composable
-private fun StepTable(rows: List<Step>, name: String, rolled: String) = Column(Modifier.padding(horizontal = 6.dp)) {
+private fun StepTable(rows: List<Step>, name: String, rolled: String, unit: String) = Column(Modifier.padding(horizontal = 6.dp)) {
     HorizontalDivider(Modifier.padding(top = 4.dp, bottom = 5.dp))
     Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         rows.chunked((rows.size + 1) / 2).forEachIndexed { side, part ->
             if (side > 0) VerticalDivider(Modifier.padding(vertical = 8.dp))
             Column(Modifier.weight(1f)) {
+                Row(Modifier.fillMaxWidth().padding(top = 4.dp), Arrangement.SpaceBetween) {
+                    for (text in listOf("[${Units.name}]", "[$unit]")) Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+                }
                 for (step in part) {
                     Row(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
@@ -459,15 +469,11 @@ fun RunPage(
         HorizontalDivider(Modifier.padding(top = 14.dp, bottom = 4.dp))
         RunCharts(run, state.obdValues, picked != null, jump, player)
     }
-    if (run.info.track.size > 1) MapCard(remember(opened.time) { Track.course(opened.info.track, Track.channels(opened, 0f, detail = true).way, Track.stepOf(opened)) }, player, onMap)
+    val spot = if (run.info.demo || Spots.of(opened) == null) null else (if (state.spot?.time == run.time) R.string.spot_forget else R.string.spot_next) to onSpot
+    if (run.info.track.size > 1) MapCard(remember(opened.time) { Track.course(opened.info.track, Track.channels(opened, 0f, detail = true).way, Track.stepOf(opened)) }, player, onMap, spot)
     if (run.rated) Quality(run)
     if (onEngine != null) LinkItem(stringResource(R.string.motor_open), onEngine)
-    if (!run.info.demo && Spots.of(opened) != null) LinkItem(stringResource(if (state.spot?.time == run.time) R.string.spot_forget else R.string.spot_next), onSpot)
     Steps(run)
-    if (run.info.track.isNotEmpty()) {
-        val (from, to) = run.span()
-        Places(Track.placeAt(run.info.track, from * 0.1), Track.placeAt(run.info.track, to * 0.1))
-    }
     PowerEstimate.of(run, state.runs)?.let { PowerCard(it, onLoad) }
     CarCard(state, run.car, onCar)
 }

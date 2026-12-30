@@ -833,12 +833,12 @@ class MainActivity : ComponentActivity() {
                                     val run = opened.about(Runs.rangeFocus)
                                     val zero = run.span().first
                                     val data = remember(run.time, zero, state.obdValues) { Track.channels(run, zero, detail = true).only { it in state.obdValues } }
-                                    if (run.info.track.size > 1) ReplayPage(data, remember(run.time) { Track.course(run.info.track, data.way, data.step) }, Track.finer(run, zero), Player.RUN, whole)
+                                    if (run.info.track.size > 1) ReplayPage(data, remember(run.time) { Track.course(run.info.track, data.way, data.step) }, Track.finer(run, zero), Player.RUN, whole, run.span().let { (from, to) -> Track.placeAt(run.info.track, from * 0.1) to Track.placeAt(run.info.track, to * 0.1) })
                                 } else if (drive != null) {
                                     val points = rememberPoints(drive)
                                     if (points != null && points.size > 1) {
                                         val data = remember(points) { DriveRecorder.channels(points, drive.obd) }
-                                        ReplayPage(data, remember(points) { points.track() }, 0f, Player.DRIVE, whole)
+                                        ReplayPage(data, remember(points) { points.track() }, 0f, Player.DRIVE, whole, points.first().let { Place(it.lat, it.lon) } to points.last().let { Place(it.lat, it.lon) })
                                     }
                                 }
                             }

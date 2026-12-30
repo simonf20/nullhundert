@@ -32,9 +32,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.abs
@@ -69,8 +72,9 @@ private fun Mark(dashed: Boolean, color: Color) = Row(Modifier.width(24.dp), Arr
     for (width in if (dashed) listOf(6, 6, 6) else listOf(24)) Box(Modifier.size(width.dp, 3.dp).background(color, CircleShape))
 }
 
+/** unit = Einheit der Spalten, eine andere steht in Klammern hinter dem Namen */
 @Composable
-private fun Table(title: String, rows: List<Versus>, note: String? = null) {
+private fun Table(title: String, rows: List<Versus>, note: String? = null, unit: String = "") {
     val seen = rows.filter { it.a != null && it.b != null && it.a.isFinite() && it.b.isFinite() }
     if (seen.isEmpty()) return
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
@@ -80,7 +84,7 @@ private fun Table(title: String, rows: List<Versus>, note: String? = null) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Spacer(Modifier.weight(2.4f))
             for (name in listOf(stringResource(R.string.run_number, 1), stringResource(R.string.run_number, 2), stringResource(R.string.difference))) {
-                Text(name, Modifier.weight(1f), soft, textAlign = TextAlign.End, maxLines = 1, style = MaterialTheme.typography.labelMedium)
+                Text(if (unit.isEmpty()) name else "$name\n[$unit]", Modifier.weight(1f), soft, textAlign = TextAlign.End, maxLines = 2, style = MaterialTheme.typography.labelMedium)
             }
         }
         seen.forEachIndexed { i, row ->
@@ -91,7 +95,10 @@ private fun Table(title: String, rows: List<Versus>, note: String? = null) {
             val counts = row.more != null && !level && abs(difference) >= row.least
             val gap = if (level) "±0" else (if (difference > 0) "+" else "") + number(difference, row.digits)
             Row(Modifier.padding(vertical = 8.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                Text(if (row.unit.isEmpty()) row.name else "${row.name} ${row.unit.replace("/", "\u2060/\u2060")}", Modifier.weight(2.4f), soft, maxLines = 2, style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp))
+                Text(buildAnnotatedString {
+                    append(row.name)
+                    if (row.unit.isNotEmpty() && row.unit != unit) withStyle(SpanStyle(fontSize = 11.sp)) { append(" [${row.unit.replace("/", "\u2060/\u2060")}]") }
+                }, Modifier.weight(2.4f), soft, maxLines = 2, style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp))
                 listOf(number(row.a, row.digits), number(row.b, row.digits), gap).forEachIndexed { n, value ->
                     val ink = if (n < 2) MaterialTheme.colorScheme.onSurface else if (!counts) soft else if ((difference > 0) == row.more) goodColor else torqueColor
                     Text(
@@ -167,11 +174,11 @@ fun CompareView(state: UiState, a: SavedRun?, b: SavedRun?, onPick: (Int, SavedR
     fun seconds(run: SavedRun, split: Split) = run.about(split).takeIf { it.has(split) }?.measure(split)
     Table(
         stringResource(R.string.times),
-        ups.map { Versus(it.label, seconds(a, it), seconds(b, it), "s", 2, false, 0.05) } +
-            state.splits.filter { it.brakes }.map { Versus(it.label, seconds(a, it), seconds(b, it), "m", 1, false, 0.5) },
-        if (state.rollout) stringResource(R.string.rollout_used) else null
+        ups.map { Versus(it.title, seconds(a, it), seconds(b, it), "s", 2, false, 0.05) } +
+            state.splits.filter { it.brakes }.map { Versus(it.title, seconds(a, it), seconds(b, it), "m", 1, false, 0.5) },
+        if (state.rollout) stringResource(R.string.rollout_used) else null, "s"
     )
-    Table(stringResource(R.string.ways), ups.filter { !it.isWay }.map { Versus(it.label, a.way(it), b.way(it), "m", 1, false, 0.5) })
+    Table(stringResource(R.string.ways), ups.filter { !it.isWay }.map { Versus(it.title, a.way(it), b.way(it), "m", 1, false, 0.5) }, unit = "m")
     fun roll(run: SavedRun) = if (state.rollout) run.rollout else 0.0
     val marks = b.marks().toMap()
     val there = stringResource(R.string.speed_there)
@@ -181,9 +188,9 @@ fun CompareView(state: UiState, a: SavedRun?, b: SavedRun?, onPick: (Int, SavedR
             Versus(name, x.seconds - roll(a), y.seconds - roll(b), "s", 2, false, 0.05),
             Versus(there, Units.toUnit(x.kmh), Units.toUnit(y.kmh), Units.name, 1, true, 0.5)
         )
-    })
+    }, unit = "s")
     val tens = b.steps().associate { it.first to it.second }
-    Table(stringResource(R.string.steps), a.steps().map { (label, x) -> Versus(label, x - roll(a), tens[label]?.minus(roll(b)), "s", 2, false, 0.05) })
+    Table(stringResource(R.string.steps), a.steps().map { (label, x) -> Versus("$label ${Units.name}", x - roll(a), tens[label]?.minus(roll(b)), "s", 2, false, 0.05) }, unit = "s")
     val high = listOf(a, b).map { Maxima.of(listOf(it)) }
     fun general(run: SavedRun, key: ObdValue) = run.info.obd.getValue(key).map { it.value }.let { if (key in AVERAGED) it.average() else it.max() }
     Table(
@@ -218,7 +225,7 @@ fun CompareView(state: UiState, a: SavedRun?, b: SavedRun?, onPick: (Int, SavedR
     if (x != null && y != null) {
         Table(stringResource(R.string.shift_points), x.shifts.mapNotNull { one ->
             y.shifts.find { it.from == one.from && it.to == one.to }?.let { Versus("${one.from ?: "?"} → ${one.to ?: "?"}", one.rpm, it.rpm, ObdValue.RPM.unit, 0, null) }
-        })
+        }, unit = ObdValue.RPM.unit)
         if (x.torque.isNotEmpty() && y.torque.isNotEmpty() && x.electric == y.electric) PowerCurve(a, x, y)
     }
     Soft(stringResource(R.string.compare_colors), Modifier.padding(horizontal = 4.dp))

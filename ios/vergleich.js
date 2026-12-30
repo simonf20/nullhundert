@@ -26,8 +26,8 @@ const Mark = ({ dashed, color }) => (
   </View>
 );
 
-/** Karte mit den Werten beider Fahrten. rows = [[Name, erste, zweite, Einheit, Nachkommastellen, mehr ist besser oder null, ab diesem Unterschied zählt es]] */
-function Table({ title, rows, note }) {
+/** Karte mit den Werten beider Fahrten. rows = [[Name, erste, zweite, Einheit, Nachkommastellen, mehr ist besser oder null, ab diesem Unterschied zählt es]]. unit = Einheit der Spalten, eine andere steht in Klammern hinter dem Namen. */
+function Table({ title, rows, note, unit: common }) {
   const { C, s, dark } = useTheme();
   const seen = rows.filter(([, x, y]) => x !== null && x !== undefined && y !== null && y !== undefined && Number.isFinite(x) && Number.isFinite(y));
   if (!seen.length) return null;
@@ -37,7 +37,7 @@ function Table({ title, rows, note }) {
       <Rule style={{ marginTop: 10 }} />
       <View style={[styles.line, { paddingTop: 8, paddingBottom: 2 }]}>
         <View style={styles.name} />
-        {['1', '2', t('Differenz')].map((name, i) => <Text key={name} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={[s.soft, styles.cell, { fontSize: 13 }]}>{i < 2 ? t('Fahrt {x}', { x: name }) : name}</Text>)}
+        {['1', '2', t('Differenz')].map((name, i) => <Text key={name} numberOfLines={common ? 2 : 1} adjustsFontSizeToFit minimumFontScale={0.7} style={[s.soft, styles.cell, { fontSize: 13 }]}>{i < 2 ? t('Fahrt {x}', { x: name }) : name}{common ? `\n[${common}]` : ''}</Text>)}
       </View>
       {seen.map(([label, x, y, unit, digits, more, least = 0], i) => {
         const difference = +x.toFixed(digits) - +y.toFixed(digits); // aus den gezeigten Werten, sonst passt sie manchmal nicht dazu
@@ -46,7 +46,7 @@ function Table({ title, rows, note }) {
         const gap = level ? '±0' : `${difference > 0 ? '+' : ''}${number(difference, digits)}`;
         return (
           <View key={`${label}${i}`} accessible style={[styles.line, styles.row, i > 0 && s.divider]}>
-            <Text numberOfLines={2} style={[s.soft, styles.name, { fontSize: 14 }]}>{label}{unit ? <Text style={{ fontSize: 12 }}> {unit}</Text> : null}</Text>
+            <Text numberOfLines={2} style={[s.soft, styles.name, { fontSize: 13 }]}>{label}{unit && unit !== common ? <Text style={{ fontSize: 11 }}> [{unit.replace('/', '\u2060/\u2060')}]</Text> : null}</Text>
             {[number(x, digits), number(y, digits), gap].map((value, n) => (
               <Text
                 key={n} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}
@@ -88,7 +88,7 @@ export function CompareView({ pair: [a, b], about, onPick, onSwap, onSpot, onSha
       <Icon name="next" color={C.soft} size={20} />
     </Pressable>
   );
-  const split = (x) => [x.label, timingFor(a, x, cfg)?.seconds, timingFor(b, x, cfg)?.seconds, 's', 2, false, 0.05];
+  const split = (x) => [x.title, timingFor(a, x, cfg)?.seconds, timingFor(b, x, cfg)?.seconds, 's', 2, false, 0.05];
   const ups = cfg.splits.filter((x) => !x.brakes);
   const downs = cfg.splits.filter((x) => x.brakes);
   const roll = (r) => (cfg.rollout ? rolloutOf(r) : 0);
@@ -140,15 +140,15 @@ export function CompareView({ pair: [a, b], about, onPick, onSwap, onSpot, onSha
 
       <Table
         title={t('Zeiten')} note={cfg.rollout ? t('Zeiten ab 0 mit 1-ft-Rollout') : null}
-        rows={[...ups.map(split), ...downs.map((x) => [x.label, timingFor(a, x, cfg)?.meters, timingFor(b, x, cfg)?.meters, 'm', 1, false, 0.5])]} />
-      <Table title={t('Wege')} rows={ups.filter((x) => !x.meters).map((x) => [x.label, wayOf(a, x, cfg), wayOf(b, x, cfg), 'm', 1, false, 0.5])} />
+        unit="s" rows={[...ups.map(split), ...downs.map((x) => [x.title, timingFor(a, x, cfg)?.meters, timingFor(b, x, cfg)?.meters, 'm', 1, false, 0.5])]} />
+      <Table title={t('Wege')} unit="m" rows={ups.filter((x) => !x.meters).map((x) => [x.title, wayOf(a, x, cfg), wayOf(b, x, cfg), 'm', 1, false, 0.5])} />
       <Table
-        title={t('Nach Strecke')}
+        title={t('Nach Strecke')} unit="s"
         rows={[...marks[0]].flatMap(([name, x]) => {
           const y = marks[1].get(name);
           return y ? [[name, x.seconds, y.seconds, 's', 2, false, 0.05], [t('Geschw. dort'), toUnit(x.kmh), toUnit(y.kmh), unitName(), 1, true, 0.5]] : [];
         })} />
-      <Table title={t('Zeiten in 10er-Schritten')} rows={[...tens[0]].map(([label, x]) => [label, x, tens[1].get(label), 's', 2, false, 0.05])} />
+      <Table title={t('Zeiten in 10er-Schritten')} unit="s" rows={[...tens[0]].map(([label, x]) => [`${label} ${unitName()}`, x, tens[1].get(label), 's', 2, false, 0.05])} />
       <Table
         title={t('Höchstwerte')}
         rows={[
@@ -162,7 +162,7 @@ export function CompareView({ pair: [a, b], about, onPick, onSwap, onSpot, onSha
           [t(ia?.electric ? 'Drehmoment am Rad' : 'Drehmoment'), fa.nm, fb.nm, 'Nm', 0, true, 8], [t('Ladedruck'), fa.boost, fb.boost, 'bar', 2, null],
           [t('Druckaufbau'), fa.build, fb.build, 's', 1, false, 0.15], [t('Ansaugluft am Start'), fa.intake, fb.intake, '°C', 0, null], [t('Schaltdauer'), ia?.shiftTime, ib?.shiftTime, 's', 2, false, 0.05],
         ]} />
-      <Table title={t('Schaltpunkte')} rows={shifts.map(([x, y]) => [shiftName(x), x.rpm, y.rpm, unitText('U/min'), 0, null])} />
+      <Table title={t('Schaltpunkte')} unit={unitText('U/min')} rows={shifts.map(([x, y]) => [shiftName(x), x.rpm, y.rpm, unitText('U/min'), 0, null])} />
       {motor && ia.torque.length > 0 && ib.torque.length > 0 && !ia.electric === !ib.electric && <PowerCurve info={ia} other={ib} />}
       <Text style={[s.soft, styles.hint]}>{t('Grün ist besser, orange schlechter als Fahrt 2. Kleine Unterschiede bleiben grau.')}</Text>
       <View style={s.list}><LinkRow first label={t('Mit einer KI besprechen')} onPress={() => onShare([ia, ib])} /></View>

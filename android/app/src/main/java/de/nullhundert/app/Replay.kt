@@ -1,7 +1,16 @@
 package de.nullhundert.app
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,7 +19,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilledIconButton
@@ -24,6 +37,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
@@ -31,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -39,6 +55,7 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 /**
  * Stelle in einer Fahrt, die sich abspielen lässt. Karte, Diagramm und Messwerte teilen sie sich, gleich wie abspielen.js in der iPhone-App.
@@ -112,16 +129,30 @@ fun PlayButton(player: Player) {
 private fun clock(seconds: Double, long: Boolean) =
     if (long) String.format(Locale.ROOT, "%d:%02d", seconds.toInt() / 60, seconds.toInt() % 60) else "${Garage.decimal(seconds, 1)} s"
 
-/** Große Karte mit Auto, Zeitleiste und Messwerten. zero = Stelle, an der die Zeit 0 ist. */
+/**
+ * Große Karte mit Auto und Zeitleiste, darunter zum Blättern Diagramm, Messwerte und die Koordinaten aus places. Nach unten wischen klappt sie ein.
+ * zero = Stelle, an der die Zeit 0 ist.
+ */
 @Composable
-fun ReplayPage(data: Channels, whole: List<TrackPoint>, zero: Float, speeds: List<Float>, modifier: Modifier) {
+fun ReplayPage(data: Channels, whole: List<TrackPoint>, zero: Float, speeds: List<Float>, modifier: Modifier, places: Pair<Place, Place>) {
     val player = remember(data) { Player(data.speed.size, data.step, speeds) }
     val track = remember(player, whole) { Track.between(whole, player.last * data.step) }
     Column(modifier) {
         TrackMap(track, Modifier.fillMaxWidth().weight(1f), large = true) { Track.placeAt(track, player.at * data.step) }
+        var open by rememberSaveable { mutableStateOf(true) }
+        var pulled by remember { mutableFloatStateOf(0f) }
+        val fold = stringResource(if (open) R.string.fold else R.string.unfold)
         Column(
-            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceBright, RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)).padding(horizontal = 16.dp, vertical = 12.dp)
+            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceBright, RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
+                .draggable(rememberDraggableState { pulled += it }, Orientation.Vertical, onDragStarted = { pulled = 0f }, onDragStopped = { speed ->
+                    val way = pulled + speed * 0.1f
+                    if (abs(way) > 60) open = way < 0
+                })
+                .padding(horizontal = 16.dp).padding(bottom = 12.dp)
         ) {
+            Box(Modifier.align(Alignment.CenterHorizontally).clip(CircleShape).clickable(onClickLabel = fold, role = Role.Button) { open = !open }.semantics { contentDescription = fold }.padding(horizontal = 20.dp, vertical = 9.dp)) {
+                Box(Modifier.size(38.dp, 5.dp).background(MaterialTheme.colorScheme.outlineVariant, CircleShape))
+            }
             val seconds = (player.at - zero) * data.step
             Row(verticalAlignment = Alignment.CenterVertically) {
                 PlayButton(player)
@@ -138,23 +169,50 @@ fun ReplayPage(data: Channels, whole: List<TrackPoint>, zero: Float, speeds: Lis
             }
             val label = stringResource(R.string.moment)
             Slider(player.at, player::seek, Modifier.fillMaxWidth().semantics { contentDescription = label }, valueRange = 0f..max(1f, player.last))
-            // Alle Werte passen ohne Rollen hinein, bei vielen in vier Spalten und etwas kleiner
-            val values = valuesAt(data, player.at.roundToInt())
-            val columns = if (values.size > 9) 4 else 3
-            val big = if (columns == 4) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.titleMedium
-            val small = if (columns == 4) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium
-            Column(verticalArrangement = Arrangement.spacedBy(if (columns == 4) 4.dp else 8.dp)) {
-                for (row in values.chunked(columns)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for ((name, value, unit) in row) Column(Modifier.weight(1f)) {
-                        Text(stringResource(name), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false, style = small)
-                        Row {
-                            Text(value, Modifier.alignByBaseline(), maxLines = 1, softWrap = false, fontWeight = FontWeight.SemiBold, style = big.digits())
-                            Text(" $unit", Modifier.alignByBaseline(), MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false, style = small)
+            AnimatedVisibility(open, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                val pager = rememberPagerState(1) { 3 }
+                val scope = rememberCoroutineScope()
+                Column {
+                    Row(Modifier.fillMaxWidth(), Arrangement.Center) {
+                        listOf(R.string.chart, R.string.values_word, R.string.places).forEachIndexed { i, name ->
+                            val on = pager.currentPage == i
+                            Text(
+                                stringResource(name),
+                                Modifier.clip(CircleShape).selectable(on, role = Role.Tab) { scope.launch { pager.animateScrollToPage(i) } }.padding(horizontal = 12.dp, vertical = 8.dp),
+                                if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = if (on) FontWeight.Bold else null, style = MaterialTheme.typography.bodyMedium
+                            )
                         }
                     }
-                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                    HorizontalPager(pager, Modifier.animateContentSize(), pageSpacing = 16.dp, verticalAlignment = Alignment.Top) { page ->
+                        when (page) {
+                            0 -> PlainChart(data, zero, player)
+                            1 -> ValueGrid(data, player)
+                            else -> Places(places.first, places.second)
+                        }
+                    }
                 }
             }
+        }
+    }
+}
+
+/** Alle Werte passen ohne Rollen hinein, bei vielen in vier Spalten und etwas kleiner. */
+@Composable
+private fun ValueGrid(data: Channels, player: Player) {
+    val values = valuesAt(data, player.at.roundToInt())
+    val columns = if (values.size > 9) 4 else 3
+    val big = if (columns == 4) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.titleMedium
+    val small = if (columns == 4) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium
+    Column(verticalArrangement = Arrangement.spacedBy(if (columns == 4) 4.dp else 8.dp)) {
+        for (row in values.chunked(columns)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for ((name, value, unit) in row) Column(Modifier.weight(1f)) {
+                Text(stringResource(name), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false, style = small)
+                Row {
+                    Text(value, Modifier.alignByBaseline(), maxLines = 1, softWrap = false, fontWeight = FontWeight.SemiBold, style = big.digits())
+                    Text(" $unit", Modifier.alignByBaseline(), MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false, style = small)
+                }
+            }
+            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
         }
     }
 }

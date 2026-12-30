@@ -245,7 +245,7 @@ export function Tile({ label, value, unit, min, max, sub, selected, onPress, big
       <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: C.ink, fontSize: size, fontWeight: '600', ...tabular }}>
         {value}{unit ? <Text style={{ fontSize: big ? 14 : 13, fontWeight: '400', color: C.soft }}> {unit}</Text> : null}
       </Text>
-      {below !== undefined && <Text numberOfLines={1} style={[tabular, { color: C.soft, fontSize: inner ? small : 15 }]}>{below}</Text>}
+      {below !== undefined && <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[tabular, { color: C.soft, fontSize: inner ? small : 15 }]}>{below}</Text>}
     </Frame>
   );
 }

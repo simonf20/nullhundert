@@ -8,6 +8,7 @@ export const VERSION = app.expo.version;
 
 const NEWS = [
   ['1.25', [
+    'Fahrtdetails: Startpunkt direkt unter der Karte. In der großen Karte blätterst du zwischen Diagramm, Werten und Koordinaten und wischst sie nach unten weg',
     'Leistungskurve: klappt jetzt auch bei Autos, deren Gaspedal nie 100 % meldet, bei kurzen Fahrten und ohne erkannten Gang',
     'Der Gang über OBD kommt schneller und öfter',
     'Messwerte mit Minimum, wo es etwas aussagt, etwa Querbeschleunigung, Zündwinkel oder Bordspannung',
