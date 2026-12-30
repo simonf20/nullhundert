@@ -486,7 +486,7 @@ export function useLive(tracker) {
   useEffect(() => {
     const id = setInterval(() => {
       if (AppState.currentState === 'active') setLive(tracker.current());
-    }, 100);
+    }, 50);
     return () => clearInterval(id);
   }, [tracker]);
   return live;
