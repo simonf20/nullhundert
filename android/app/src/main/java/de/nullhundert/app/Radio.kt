@@ -61,6 +61,10 @@ object Radio {
     private var measuring = false
     private var waiting = false
 
+    /** Seit wann das Auto nicht mehr antwortet, in ms. 0 = Es antwortet oder war noch nie da. */
+    var obdLost = 0L
+        private set
+
     /** Funde der Suche, null ohne Suche. */
     var found: List<Found>? = null
         private set
@@ -200,6 +204,9 @@ object Radio {
 
         private fun tell(next: LinkStatus) {
             if (next == status) return
+            if (device.kind == null) {
+                if (next.state == LinkState.ON) obdLost = 0L else if (status.state == LinkState.ON) obdLost = SystemClock.elapsedRealtime()
+            }
             status = next
             Runs.devicesChanged()
         }

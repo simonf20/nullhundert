@@ -380,7 +380,7 @@
     <string name="tiles">Kacheln</string>
     <string name="tiles_all">Alle sichtbar</string>
     <string name="tiles_some">Ausgeblendet: %1$s</string>
-    <string name="tiles_hint">Die oberste Kachel jeder Seite bleibt immer.</string>
+    <string name="tiles_hint">Die Hauptkachel jeder Seite bleibt immer.</string>
     <string name="obd_later">Zu sehen, sobald ein OBD-Adapter verbunden ist.</string>
     <string name="design_light">Hell</string>
     <string name="design_dark">Dunkel</string>
@@ -652,13 +652,7 @@
     <string name="gyro_source">Gyro-Quelle</string>
     <string name="place_accuracy">Positionsgenauigkeit</string>
     <string name="rollout_small">1 ft: mit 1-ft-Rollout, gezählt erst nach den ersten 30 cm.</string>
-    <string name="source_off">aus</string>
     <string name="source_none">kein Signal</string>
-    <string name="gyro_box">Gyro RaceBox genutzt</string>
-    <string name="gyro_box_new">Gyro RaceBox unkalibriert</string>
-    <string name="gyro_off">Gyro aus</string>
-    <string name="gyro_ready">Gyro kalibriert</string>
-    <string name="gyro_new">Gyro unkalibriert</string>
     <string name="obd_connected">OBD verbunden</string>
     <string name="obd_missing">OBD nicht verbunden</string>
     <string name="learn_title">Gyro neu kalibrieren?</string>
@@ -735,6 +729,12 @@
     <string name="detail_oil">Öl, max.</string>
     <string name="detail_exhaust">Abgas, max.</string>
     <string name="detail_cat">Katalysator, max.</string>
+    <string-array name="news_1_20">
+        <item>Zeile mit GPS, Kalibrierung und OBD ist einzeilig, aktualisiert sich auch ohne Messung und lässt sich ausblenden</item>
+        <item>Die gelernte Fahrtrichtung bleibt beim Starten der Messung erhalten</item>
+        <item>Schaltpunkte übersichtlicher</item>
+        <item>1-ft-Rollout steht in den Tabellen nur noch einmal, für den gewählten Abschnitt</item>
+    </string-array>
     <string-array name="news_1_19">
         <item>Teilen: Fahrt als PDF, als interaktive Seite für den Browser oder mit Link und Anleitung für Nullhundert</item>
         <item>Nullhundert Pro: Android Auto, Uhr, externe Geräte, Analyse und Teilen. Messen bleibt kostenlos</item>
@@ -833,7 +833,6 @@
     <string name="report_way_hint">Je röter, desto schneller. Der grüne Punkt ist der Start, der rote das Ende.</string>
     <string name="report_made">Gemessen mit Nullhundert</string>
     <string name="report_made_text">Die App misst Beschleunigung und Bremsweg mit iPhone oder Android-Handy.</string>
-    <string name="report_rolled">Mit 1 ft</string>
     <string name="report_steps">Zeiten und Wege in 10er-Schritten</string>
     <string name="report_details">Einzelheiten</string>
     <string name="pro_name">Nullhundert Pro</string>
@@ -872,4 +871,9 @@
     <string name="pro_engine_title">Deine Fahrten auswerten</string>
     <string name="pro_engine_text">Analyse, Vergleich und Werkzeuge gehören zu Nullhundert Pro. Mit einer Demo kannst du dir alles ansehen.</string>
     <string name="pro_see">Nullhundert Pro ansehen</string>
+    <string name="sources_tile">GPS, Kalibrierung und OBD</string>
+    <string name="measure_and_live">Messen und Live</string>
+    <string name="calibrated">Kalibriert</string>
+    <string name="not_calibrated">Nicht kalibriert</string>
+    <string name="with_foot">%1$s mit 1 ft</string>
 </resources>

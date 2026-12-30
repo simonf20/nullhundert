@@ -8,6 +8,7 @@ import { t, unitText } from './sprache';
 
 /** Kacheln, die sich ausblenden lassen, je Seite. Die oberste bleibt immer. */
 export const TILES = [
+  ['Messen und Live', [['sources', 'GPS, Kalibrierung und OBD']]],
   ['Messen', [['live', 'Live-Werte'], ['circle', 'G-Kreis'], ['last', 'Letzte Fahrt'], ['best', 'Bestwerte']]],
   ['Live', [['values', 'Messwerte']]],
 ];
@@ -130,7 +131,7 @@ export function TilePicker({ cfg, onChange }) {
           </View>
         </View>
       ))}
-      <Text style={[s.soft, styles.hint]}>{t('Die oberste Kachel jeder Seite bleibt immer.')}</Text>
+      <Text style={[s.soft, styles.hint]}>{t('Die Hauptkachel jeder Seite bleibt immer.')}</Text>
     </Sheet>
   );
 }

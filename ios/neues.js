@@ -7,6 +7,12 @@ import app from './app.json';
 export const VERSION = app.expo.version;
 
 const NEWS = [
+  ['1.20', [
+    'Zeile mit GPS, Kalibrierung und OBD ist einzeilig, aktualisiert sich auch ohne Messung und lässt sich ausblenden',
+    'Die gelernte Fahrtrichtung bleibt beim Starten der Messung erhalten',
+    'Schaltpunkte übersichtlicher',
+    '1-ft-Rollout steht in den Tabellen nur noch einmal, für den gewählten Abschnitt',
+  ]],
   ['1.19', [
     'Teilen: Fahrt als PDF, als interaktive Seite für den Browser oder mit Link und Anleitung für Nullhundert',
     'Nullhundert Pro: CarPlay, Apple Watch, externe Geräte, Analyse und Teilen. Messen bleibt kostenlos',

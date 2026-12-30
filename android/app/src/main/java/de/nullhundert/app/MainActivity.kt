@@ -153,26 +153,32 @@ class MainActivity : ComponentActivity() {
 
     private fun connect(found: Found) = Runs.saveDevice(Device(found.address, found.name, found.kind))
 
-    // Die Seite „Tempo“ misst ohne Dienst selbst, aber nur, solange sie zu sehen ist.
+    // „Messen“ und „Live“ zeigen GPS und Sensor auch ohne den Dienst, aber nur, solange sie zu sehen sind.
     private val speed = LiveTracker()
     private val speedSensors by lazy {
         MotionSensors(this, {
             speed.onImu(it)
-            if (++samples % 5 == 0) ShiftTone.update(speed)
+            if (++samples % 5 == 0 && counting) ShiftTone.update(speed)
         }, {
             if (it.between) speed.quick(it) else {
-                val fix = CarData.fix(it)
+                val fix = if (counting) CarData.fix(it) else it
                 speed.onFix(fix)
-                Runs.trip.onFix(fix)
-                Runs.watchMaxima(fix)
+                if (counting) {
+                    Runs.trip.onFix(fix)
+                    Runs.watchMaxima(fix)
+                }
             }
-        }, onAir = { Runs.trip.onAir(it) }, onObd = { t, values -> CarData.take(t, values) }, onSensor = { speed.moved(it) })
+        }, onAir = { if (counting) Runs.trip.onAir(it) }, onObd = { t, values -> if (counting) CarData.take(t, values) }, onSensor = { speed.moved(it) })
     }
     private val version by lazy { packageManager.getPackageInfo(packageName, 0).versionName.orEmpty() }
     private var samples = 0
     private var showsSpeed = false
     private var visible = false
     private var speedRuns = false
+
+    /** Strecke, Höchstwerte und Gänge zählen nur auf „Live“. */
+    private var onLive = false
+    private var counting = false
 
     private val hasLocation
         get() = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -238,7 +244,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun keepScreenOn() {
-        if (Runs.phase == Phase.OFF && !speedRuns) {
+        if (Runs.phase == Phase.OFF && !counting) {
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         } else {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -247,29 +253,39 @@ class MainActivity : ComponentActivity() {
 
     private fun updateSpeed() {
         val wanted = showsSpeed && visible && hasLocation
-        if (wanted == speedRuns) return
-        if (wanted) {
-            speed.reset()
+        if (counting && !(wanted && onLive)) {
+            counting = false
+            CarData.remember()
+            Runs.saveTrip()
+            Runs.viewer = null
+        }
+        if (wanted != speedRuns) {
+            if (wanted) {
+                speed.restart(Runs.lastTracker ?: speed)
+                Runs.lastTracker = speed
+                speedRuns = speedSensors.start(speed.onBox)
+            }
+            if (!wanted || !speedRuns) {
+                speedSensors.stop()
+                speedRuns = false
+            }
+        }
+        if (speedRuns && onLive && !counting) {
+            counting = true
+            speed.resetPeaks()
             Runs.beginTrip()
             Runs.log.reset()
             CarData.recall()
-            speedRuns = speedSensors.start()
+            Runs.viewer = speed
         }
-        if (!wanted || !speedRuns) {
-            speedSensors.stop()
-            if (speedRuns) {
-                CarData.remember()
-                Runs.saveTrip()
-            }
-            speedRuns = false
-        }
-        Runs.viewer = if (speedRuns) speed else null
         keepScreenOn()
     }
 
-    private fun showSpeed(on: Boolean) {
+    /** „Messen“ fragt nicht nach dem Standort, das macht erst der Start. */
+    private fun showSpeed(on: Boolean, live: Boolean) {
         showsSpeed = on
-        if (on && !hasLocation) speedPermission.launch(LOCATION) else updateSpeed()
+        onLive = live
+        if (on && live && !hasLocation) speedPermission.launch(LOCATION) else updateSpeed()
     }
 
     private fun change(action: () -> Unit) {
@@ -609,11 +625,8 @@ class MainActivity : ComponentActivity() {
         }
         val signal = state.signal.takeIf { it != Signal.OFF && (state.phase != Phase.OFF || preview > 0) }
         BackHandler(!inTab || tab != "measure") { if (inTab) tab = "measure" else back() }
-        val watching = page == "speed" && state.phase == Phase.OFF
-        DisposableEffect(watching) {
-            if (watching) showSpeed(true)
-            onDispose { if (watching) showSpeed(false) }
-        }
+        val watching = (page == "speed" || page == "measure") && state.phase == Phase.OFF
+        LaunchedEffect(watching, page == "speed") { showSpeed(watching, page == "speed") }
         val searching = page == "gps" || page == "obd"
         DisposableEffect(searching) {
             if (searching) {
@@ -739,7 +752,7 @@ class MainActivity : ComponentActivity() {
                     Box(Modifier.fillMaxSize()) {
                         when (shown) {
                             "measure" -> {
-                                MeasurePage(state, padding, { dialog = "learn" }, { openedDrive = it.time }) { openedTime = it.time }
+                                MeasurePage(state, padding, { Runs.live?.current() ?: if (speedRuns) speed.current() else null }, { dialog = "learn" }, { openedDrive = it.time }) { openedTime = it.time }
                                 ToggleMeasuring(
                                     state.phase == Phase.OFF,
                                     Modifier.align(Alignment.BottomCenter).padding(bottom = padding.calculateBottomPadding())

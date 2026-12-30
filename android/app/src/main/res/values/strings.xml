@@ -382,7 +382,7 @@
     <string name="tiles">Tiles</string>
     <string name="tiles_all">All visible</string>
     <string name="tiles_some">Hidden: %1$s</string>
-    <string name="tiles_hint">The top tile of each page always stays.</string>
+    <string name="tiles_hint">The main tile on each page always stays.</string>
     <string name="obd_later">Shown once an OBD adapter is connected.</string>
     <string name="design_light">Light</string>
     <string name="design_dark">Dark</string>
@@ -654,13 +654,7 @@
     <string name="gyro_source">Gyro source</string>
     <string name="place_accuracy">Position accuracy</string>
     <string name="rollout_small">1 ft: with 1 ft rollout, counted after the first 30 cm.</string>
-    <string name="source_off">off</string>
     <string name="source_none">no signal</string>
-    <string name="gyro_box">Gyro RaceBox used</string>
-    <string name="gyro_box_new">Gyro RaceBox not calibrated</string>
-    <string name="gyro_off">Gyro off</string>
-    <string name="gyro_ready">Gyro calibrated</string>
-    <string name="gyro_new">Gyro not calibrated</string>
     <string name="obd_connected">OBD connected</string>
     <string name="obd_missing">OBD not connected</string>
     <string name="learn_title">Recalibrate gyro?</string>
@@ -737,6 +731,12 @@
     <string name="detail_oil">Oil, max.</string>
     <string name="detail_exhaust">Exhaust, max.</string>
     <string name="detail_cat">Catalyst, max.</string>
+    <string-array name="news_1_20">
+        <item>The line with GPS, calibration and OBD fits on one line, updates without measuring and can be hidden</item>
+        <item>The learned driving direction is kept when you start measuring</item>
+        <item>Clearer shift points</item>
+        <item>1 ft rollout appears only once in the tables, for the chosen range</item>
+    </string-array>
     <string-array name="news_1_19">
         <item>Sharing: send a run as a PDF, as an interactive browser page or with a link and instructions for Nullhundert</item>
         <item>Nullhundert Pro: Android Auto, watch, external devices, analysis and sharing. Measuring stays free</item>
@@ -835,7 +835,6 @@
     <string name="report_way_hint">The redder, the faster. The green dot is the start, the red one the end.</string>
     <string name="report_made">Measured with Nullhundert</string>
     <string name="report_made_text">The app measures acceleration and braking distance with an iPhone or Android phone.</string>
-    <string name="report_rolled">With 1 ft</string>
     <string name="report_steps">Times and distances in steps of 10</string>
     <string name="report_details">Details</string>
     <string name="pro_name">Nullhundert Pro</string>
@@ -874,4 +873,9 @@
     <string name="pro_engine_title">Analyze your runs</string>
     <string name="pro_engine_text">Analysis, comparison and tools are part of Nullhundert Pro. A demo lets you try everything.</string>
     <string name="pro_see">See Nullhundert Pro</string>
+    <string name="sources_tile">GPS, calibration and OBD</string>
+    <string name="measure_and_live">Measure and Live</string>
+    <string name="calibrated">Calibrated</string>
+    <string name="not_calibrated">Not calibrated</string>
+    <string name="with_foot">%1$s with 1 ft</string>
 </resources>

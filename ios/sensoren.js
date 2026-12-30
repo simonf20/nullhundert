@@ -66,14 +66,14 @@ const roughly = (lat, lon) => [lat, lon].map((x) => Math.round(x * 10) / 10);
 /**
  * target bekommt onImu(sample), onFix(fix), onAir(air) und mit OBD-Adapter onObd(t, Werte), isRunning() meldet, ob gerade ein Lauf gemessen wird.
  * onSensor(extern) meldet, dass ab jetzt ein anderer Sensor die Beschleunigung misst. Seine Achsen liegen anders, darum zählt nichts von vorher.
- * Mit background = false endet das GPS, sobald die App nicht mehr zu sehen ist.
+ * Mit background = false endet das GPS, sobald die App nicht mehr zu sehen ist. wasBoxed = Zuletzt maß die RaceBox, dann wartet die App kurz auf sie.
  */
-export function startSensors(target, onError, background = true) {
+export function startSensors(target, onError, background = true, wasBoxed = false) {
   let closed = false;
   // Der Sensor zählt ab dem Einschalten, das GPS nach Uhrzeit. Der kleinste Abstand passt am besten.
   let offset = null;
-  let boxed = false; // Die RaceBox misst die Beschleunigung
-  let boxAt = 0;
+  let boxed = wasBoxed; // Die RaceBox misst die Beschleunigung
+  let boxAt = Date.now();
   const receive = ({ coords, timestamp }) => {
     if (closed || offset === null || Date.now() - externalAt < EXTERNAL_HOLDS) return;
     const valid = coords.speed != null && coords.speed >= 0;

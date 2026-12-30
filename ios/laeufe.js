@@ -86,6 +86,13 @@ export function steps(run) {
   return list;
 }
 
+/** Der Schritt am Ende des gewählten Abschnitts, etwa 0-100, sonst der letzte. list wie aus steps. */
+export function topStep(run, cfg, list) {
+  const { to, brakes: down, meters } = headline(run, cfg);
+  const { label } = makeSplit(0, down || meters ? 0 : to);
+  return list.find(([name]) => name === label) ?? list[list.length - 1];
+}
+
 /** Zeiten der letzten Fahrt für das Widget, das Ziel zuerst: { title, date, rows: [[Name, Wert, Bestwert]] }. */
 export function lastTimes(runs, cfg) {
   const run = runs[0];
@@ -104,7 +111,7 @@ export function marksOf(run, cfg) {
   const own = cfg.splits.filter((s) => s.meters).map((s) => [`${s.label}${/ m$/.test(s.label) ? '' : ` (${Math.round(s.meters)} m)`}`, s.meters]);
   const usual = [[60, '60 ft'], [330, '330 ft'], [660, text('⅛ Meile')], [1000, '1000 ft'], [1320, text('¼ Meile')]].map(([feet, name]) => [`${name} (${Math.round(feet * FOOT)} m)`, feet * FOOT]);
   const all = [...own, ...usual].sort((a, b) => a[1] - b[1]).filter(([, m], i, list) => !i || m - list[i - 1][1] > 0.5);
-  return all.map(([name, meters]) => ({ name, ...distanceTime(run, meters) })).filter((x) => x.seconds);
+  return all.map(([name, meters]) => ({ name, meters, ...distanceTime(run, meters) })).filter((x) => x.seconds);
 }
 
 const measure = (split, t) => (split.brakes ? t.meters : t.seconds);
