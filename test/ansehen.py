@@ -109,14 +109,14 @@ try:
     def zu():
         S('input keyevent BACK'); time.sleep(1.5)
     wisch=lambda: (S('input swipe 850 900 200 900 200'),time.sleep(1))
-    tap('Live',last=True); time.sleep(3); wisch(); f=threading.Thread(target=drive); f.start(); time.sleep(30); pic('a0'); time.sleep(6); pic('a1'); f.join(); pic('a2')
-    S(f'am force-stop {A}'); S(f'monkey -p {A} -c android.intent.category.LAUNCHER 1'); time.sleep(8); tap('Live',last=True); time.sleep(3); wisch(); pic('a3')
-    demo('Kurvige Strecke',2); tap('Live',last=True,scroll=0); time.sleep(1); wisch(); 
-    for i in range(4): time.sleep(5); pic(f'b{i}')
-    time.sleep(14); tap('Live',last=True,scroll=0); time.sleep(1); pic('b4')
-    tap('Fahrten',last=True); time.sleep(1); hoch(); erste()
-    if tap('Zeiten in',scroll=14): S('input swipe 540 1700 540 1000 500'); time.sleep(1); pic('c0'); S('input swipe 900 1200 150 1200 200'); time.sleep(1); S('input swipe 900 1200 150 1200 200'); time.sleep(1); pic('c1')
-    hoch(); tap('Teilen',desc=True,scroll=0); time.sleep(1); pic('c2')
+    f=threading.Thread(target=drive); tap('Live',last=True); time.sleep(3); wisch(); f.start(); f.join(); pic('a0')
+    tap('GPS',scroll=0); pic('a1'); tap('OBD',scroll=0); time.sleep(1); pic('a2'); back()
+    demo('Kurvige Strecke',2); tap('Live',last=True,scroll=0); time.sleep(1); tap('OBD',scroll=0); tap('GPS',scroll=0); time.sleep(22); pic('b0'); wisch(); pic('b1')
+    time.sleep(14)
+    tap('Analyse',last=True,scroll=0); time.sleep(1); tap('Vergleich',scroll=0); pic('b2')
+    S('input swipe 540 1900 540 700 90'); time.sleep(1.2); pic('b3'); S('input swipe 540 1000 540 1300 300'); time.sleep(1); pic('b4')
+    S('cmd uimode night yes'); time.sleep(3); tap('Fahrten',last=True); time.sleep(1); hoch(); erste(); tap('Nächste Messung',scroll=14); time.sleep(1); pic('c0'); back()
+    zahnrad(); time.sleep(1); pic('c1'); S('input swipe 540 1900 540 700 90'); time.sleep(1); pic('c2')
     names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
     for x in names:
         t=S(f'run-as {A} cat files/{x}.txt')
