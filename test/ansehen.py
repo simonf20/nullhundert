@@ -108,19 +108,15 @@ try:
         for x in n: open(f'test/out/{ziel}','wb').write(sp.run(['adb','exec-out','run-as',A,'cat',f'cache/teilen/{x}'],capture_output=True).stdout)
     def zu():
         S('input keyevent BACK'); time.sleep(1.5)
-    tap('Messen',last=True); time.sleep(4); pic('a0')
-    zahnrad(); pic('a1'); S('input swipe 540 1900 540 900 300'); time.sleep(1); pic('a2')
-    hoch(); tap('Kacheln',scroll=4); time.sleep(1); pic('b0')
-    n=[x for x in nodes() if x[0]=='Bestwerte']
-    if n:
-        y=(n[0][2][1]+n[0][2][3])//2; S(f'input swipe 970 {y} 970 {y-720} 1500'); time.sleep(1); pic('b1')
-    tap('Drei Kacheln',scroll=4); time.sleep(1); pic('b2'); back(); back(); time.sleep(1); hoch(); pic('b3')
-    tap('Live',last=True,scroll=0); time.sleep(3); pic('b4')
-    tap('Analyse',last=True); time.sleep(1); tap('Vergleich',scroll=0); time.sleep(1); pic('c0'); tap('Mit einer KI',scroll=16); pic('c1'); back(); time.sleep(1)
-    zahnrad()
-    for _ in range(4): S('input swipe 540 1900 540 300 200')
-    pic('d0'); tap('Kurzanleitung',scroll=1); time.sleep(1)
-    for i in range(1,6): tap('Weiter',scroll=0); time.sleep(.6); pic(f'd{i}')
+    wisch=lambda: (S('input swipe 850 900 200 900 200'),time.sleep(1))
+    tap('Live',last=True); time.sleep(3); wisch(); f=threading.Thread(target=drive); f.start(); time.sleep(30); pic('a0'); time.sleep(6); pic('a1'); f.join(); pic('a2')
+    S(f'am force-stop {A}'); S(f'monkey -p {A} -c android.intent.category.LAUNCHER 1'); time.sleep(8); tap('Live',last=True); time.sleep(3); wisch(); pic('a3')
+    demo('Kurvige Strecke',2); tap('Live',last=True,scroll=0); time.sleep(1); wisch(); 
+    for i in range(4): time.sleep(5); pic(f'b{i}')
+    time.sleep(14); tap('Live',last=True,scroll=0); time.sleep(1); pic('b4')
+    tap('Fahrten',last=True); time.sleep(1); hoch(); erste()
+    if tap('Zeiten in',scroll=14): S('input swipe 540 1700 540 1000 500'); time.sleep(1); pic('c0'); S('input swipe 900 1200 150 1200 200'); time.sleep(1); S('input swipe 900 1200 150 1200 200'); time.sleep(1); pic('c1')
+    hoch(); tap('Teilen',desc=True,scroll=0); time.sleep(1); pic('c2')
     names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
     for x in names:
         t=S(f'run-as {A} cat files/{x}.txt')
