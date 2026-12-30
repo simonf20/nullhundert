@@ -31,7 +31,6 @@
     <string name="delete_yes">Löschen</string>
     <string name="cancel">Abbrechen</string>
     <string name="runs">Fahrten</string>
-    <string name="ranges">Abschnitte</string>
     <string name="ranges_hint">Alle Abschnitte werden immer gemessen. Der angetippte steht beim Messen groß da.</string>
     <string name="range_add">Eigenen Abschnitt anlegen</string>
     <string name="say_way">%1$s in %2$s Sekunden mit %3$s</string>
@@ -480,7 +479,6 @@
     <string name="courses">Verläufe</string>
     <string name="stock_word">Serie</string>
     <string name="comparison">Vergleich</string>
-    <string name="quarter">¼ Meile</string>
     <string name="power_driven">Leistung aus der Fahrt</string>
     <string name="difference">Differenz</string>
     <string name="wallpaper">Farben vom Hintergrundbild</string>

@@ -33,7 +33,6 @@
     <string name="delete_yes">Delete</string>
     <string name="cancel">Cancel</string>
     <string name="runs">Runs</string>
-    <string name="ranges">Ranges</string>
     <string name="ranges_hint">All ranges are always measured. The one you tap is shown large while measuring.</string>
     <string name="range_add">Add your own range</string>
     <string name="say_way">%1$s in %2$s seconds at %3$s</string>
@@ -482,7 +481,6 @@
     <string name="courses">Charts</string>
     <string name="stock_word">Stock</string>
     <string name="comparison">Comparison</string>
-    <string name="quarter">¼ mile</string>
     <string name="power_driven">Power from the drive</string>
     <string name="difference">Change</string>
     <string name="wallpaper">Colors from your wallpaper</string>
