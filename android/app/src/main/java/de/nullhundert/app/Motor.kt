@@ -77,7 +77,7 @@ object Motor {
     }
 
     /** Wert der Kurve an einer Drehzahl, null außerhalb. */
-    fun at(curve: List<RpmPoint>, rpm: Double) = curve.torqueAt(rpm)
+    fun curveAt(curve: List<RpmPoint>, rpm: Double) = curve.torqueAt(rpm)
 
     private fun List<RpmPoint>.torqueAt(rpm: Double): Double? {
         if (isEmpty() || rpm < first().rpm || rpm > last().rpm) return null

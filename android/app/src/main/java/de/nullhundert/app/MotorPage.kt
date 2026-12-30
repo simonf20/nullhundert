@@ -242,8 +242,8 @@ private fun PowerChart(info: EngineInfo, other: EngineInfo?, start: Int) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("$at $rpmUnit", Modifier.weight(1.1f).alignByBaseline(), soft, maxLines = 1, softWrap = false, style = MaterialTheme.typography.bodyMedium.digits())
             for ((rows, unit, color) in listOf(Triple(EngineInfo::torque, "Nm", TORQUE), Triple(EngineInfo::power, "PS", POWER))) {
-                val mine = Motor.at(rows(info), at.toDouble()) ?: 0.0
-                val gap = other?.let { Motor.at(rows(it), at.toDouble()) }?.let { mine.roundToInt() - it.roundToInt() }
+                val mine = Motor.curveAt(rows(info), at.toDouble()) ?: 0.0
+                val gap = other?.let { Motor.curveAt(rows(it), at.toDouble()) }?.let { mine.roundToInt() - it.roundToInt() }
                 Text(
                     buildAnnotatedString {
                         append("${number(mine)} $unit")
@@ -315,7 +315,7 @@ private fun DrawScope.plot(info: EngineInfo, other: EngineInfo?, at: Double, col
     val grip = x(at.roundToInt())
     drawLine(Color(palette.ink), Offset(grip, 14 * density), Offset(grip, bottom), 1.5f * density)
     listOf(info.torque, info.power).forEachIndexed { i, rows ->
-        val center = Offset(grip, y(Motor.at(rows, at) ?: return@forEachIndexed, scales[i]))
+        val center = Offset(grip, y(Motor.curveAt(rows, at) ?: return@forEachIndexed, scales[i]))
         drawCircle(Color(palette.ground), 5.5f * density, center)
         drawCircle(colors[i], 5.5f * density, center, style = Stroke(3 * density))
     }
