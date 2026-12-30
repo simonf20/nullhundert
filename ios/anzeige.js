@@ -2,7 +2,7 @@
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
-  Animated, AppState, Appearance, Image, PanResponder, Pressable, ScrollView, StyleSheet, Switch, Text, View, useColorScheme, useWindowDimensions,
+  Alert, Animated, AppState, Appearance, Image, PanResponder, Pressable, ScrollView, StyleSheet, Switch, Text, View, useColorScheme, useWindowDimensions,
 } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Polyline, Rect, Stop, Text as SvgText } from 'react-native-svg';
@@ -11,9 +11,11 @@ import { fromUnit, shown, toUnit, unitName } from './einheit';
 import { COLORS } from './garage';
 import { NO_MAX } from './hoechstwerte';
 import { VALUES } from './obd';
-import { curveMarks, sec } from './laeufe';
+import { MAX_ACCURACY, curveMarks, sec } from './laeufe';
+import { GPS_KINDS } from './geraete';
 import { SystemIcon } from './symbol';
 import { distanceText } from './strecke';
+import { Grip } from './griff';
 import { Switcher } from './umschalter';
 import { decimal, t, unitText } from './sprache';
 
@@ -86,11 +88,11 @@ const PICKED = [['#D3E4FD', '#004FC0'], ['#0B3F8F', '#FFFFFF']];
 export const DESIGNS = [['auto', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']];
 /** Gilt auch für Leisten, Menüs und Karten von iOS. auto folgt dem iPhone. */
 export const setDesign = (design) => Appearance.setColorScheme(design);
-let flat = '   '; // Variante, Hintergrund und Umschalter, dazu, ob der Hintergrund ganz gefärbt ist, etwa "2 gray blue whole"
+let flat = '    '; // Variante, Hintergrund und Umschalter, dazu, ob der Hintergrund ganz gefärbt ist, etwa "2 gray blue whole"
 const waiting = new Set();
-/** Variante 1 oder 2, siehe WHITE, Hintergrund aus GROUNDS und Umschalter in Blau statt Grau. whole färbt die ganze Seite, sonst nur den Kopf. */
-export function setFlat(second, ground, blue, whole) {
-  const next = `${second ? 2 : ''} ${ground} ${blue ? 'blue' : ''} ${whole ? 'whole' : ''}`;
+/** Variante 1 oder 2, siehe WHITE, Hintergrund aus GROUNDS und Umschalter in Blau statt Grau. whole färbt die ganze Seite, sonst nur den Kopf. Mit clear scheint der Inhalt oben durch. */
+export function setFlat(second, ground, blue, whole, clear) {
+  const next = `${second ? 2 : ''} ${ground} ${blue ? 'blue' : ''} ${whole ? 'whole' : ''} ${clear ? 'clear' : ''}`;
   if (next === flat) return;
   flat = next;
   waiting.forEach((f) => f());
@@ -102,10 +104,10 @@ const onSwap = (f) => {
 /** Farben und Stile passend zu Hell oder Dunkel und zur Ebene, siehe Layer. */
 export function useTheme() {
   const dark = useColorScheme() === 'dark';
-  const [second, ground, blue, whole] = useSyncExternalStore(onSwap, () => flat, () => flat).split(' ');
+  const [second, ground, blue, whole, clear] = useSyncExternalStore(onSwap, () => flat, () => flat).split(' ');
   const own = GROUNDS.find(([k]) => k === ground);
   // head = Farbe für den Kopf der Seiten, null ohne eigene
-  return { ...themeFor(dark, !!second, ground, useContext(Layer), !!whole), dark, picked: blue ? PICKED[dark ? 1 : 0] : null, head: (!whole && own?.[dark ? 3 : 2]) || null };
+  return { ...themeFor(dark, !!second, ground, useContext(Layer), !!whole), dark, picked: blue ? PICKED[dark ? 1 : 0] : null, head: (!whole && own?.[dark ? 3 : 2]) || null, clear: !!clear };
 }
 
 const ICONS = {
@@ -169,7 +171,8 @@ export function PageTitle({ title, profile, onPress }) {
 
 /** Hintergrund in der Farbe der Seite, der bei solid (0 bis 1) anfängt auszulaufen. Darunter rollt der Inhalt weg. */
 export function Veil({ height, solid }) {
-  const { C } = useTheme();
+  const { C, clear } = useTheme();
+  if (clear) return null;
   return (
     <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height }}>
       <Svg width="100%" height={height}>
@@ -190,10 +193,10 @@ export function Head() {
   return <SafeAreaProvider pointerEvents="none" style={styles.headRoom}><HeadFill /></SafeAreaProvider>;
 }
 function HeadFill() {
-  const { head } = useTheme();
+  const { head, clear } = useTheme();
   const { top } = useSafeAreaInsets(); // mit Titelleiste, dafür der eigene Provider
   const height = top + BAND;
-  return head ? <View style={{ height, backgroundColor: head }} /> : <Veil height={height} solid={(top - 6) / height} />;
+  return head ? <View style={{ height, backgroundColor: head, opacity: clear ? 0.45 : 1 }} /> : <Veil height={height} solid={(top - 6) / height} />;
 }
 
 /** Feine Trennlinie in einer Karte. */
@@ -324,7 +327,7 @@ export function SwipeRow({ label, onDelete, disabled, children }) {
   const open = useRef(false);
   const moved = useRef(0);
   const state = useRef({});
-  state.current = { disabled };
+  state.current.disabled = disabled;
   function settle(next) {
     open.current = next;
     moved.current = Date.now();
@@ -332,11 +335,18 @@ export function SwipeRow({ label, onDelete, disabled, children }) {
   }
   const pan = useRef(PanResponder.create({
     onMoveShouldSetPanResponder: (_, g) =>
-      !state.current.disabled && Math.abs(g.dx) > 10 && Math.abs(g.dx) > 2 * Math.abs(g.dy) && (g.dx < 0 || open.current),
+      !state.current.disabled && Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy) && (g.dx < 0 || open.current),
+    onPanResponderGrant: () => state.current.hold(true),
     onPanResponderTerminationRequest: () => false,
     onPanResponderMove: (_, g) => x.setValue(Math.min(0, Math.max(-REVEAL * 1.3, (open.current ? -REVEAL : 0) + g.dx))),
-    onPanResponderRelease: (_, g) => settle((open.current ? -REVEAL : 0) + g.dx + g.vx * 80 < -REVEAL / 2),
-    onPanResponderTerminate: () => settle(false),
+    onPanResponderRelease: (_, g) => {
+      state.current.hold(false);
+      settle((open.current ? -REVEAL : 0) + g.dx + g.vx * 80 < -REVEAL / 2);
+    },
+    onPanResponderTerminate: () => {
+      state.current.hold(false);
+      settle(false);
+    },
   })).current;
   const remove = () => {
     settle(false);
@@ -354,18 +364,25 @@ export function SwipeRow({ label, onDelete, disabled, children }) {
     onAccessibilityAction: (e) => e.nativeEvent.actionName === 'delete' && remove(),
   };
   return (
-    <View style={styles.swipe} {...pan.panHandlers}>
-      {!disabled && (
-        <Pressable
-          accessibilityElementsHidden importantForAccessibility="no-hide-descendants" onPress={remove}
-          style={[styles.swipeDelete, { backgroundColor: C.delete }]}>
-          <Text style={{ color: '#FFFFFF', fontSize: 17, fontWeight: '600' }}>{t('Löschen')}</Text>
-        </Pressable>
-      )}
-      <Animated.View style={[styles.swipeFront, { backgroundColor: C.card, transform: [{ translateX: x }] }]}>
-        {children(spoken, press)}
-      </Animated.View>
-    </View>
+    <Grip sideways>
+      {(hold) => {
+        state.current.hold = hold;
+        return (
+          <View style={styles.swipe} {...pan.panHandlers}>
+            {!disabled && (
+              <Pressable
+                accessibilityElementsHidden importantForAccessibility="no-hide-descendants" onPress={remove}
+                style={[styles.swipeDelete, { backgroundColor: C.delete }]}>
+                <Text style={{ color: '#FFFFFF', fontSize: 17, fontWeight: '600' }}>{t('Löschen')}</Text>
+              </Pressable>
+            )}
+            <Animated.View style={[styles.swipeFront, { backgroundColor: C.card, transform: [{ translateX: x }] }]}>
+              {children(spoken, press)}
+            </Animated.View>
+          </View>
+        );
+      }}
+    </Grip>
   );
 }
 
@@ -498,7 +515,7 @@ export function useLive(tracker) {
  * Hauptkarte: Zustand, große Zahl, darunter was sie bedeutet, und ein Hinweis. Dahinter die Kurve aus dem Logo.
  * state = Schlüssel aus STATES. Mit live steht rechts das Tempo statt der Kurve, während des Laufs Zeit und zweiter Wert. side ist der zweite Wert eines fertigen Laufs.
  */
-export function StateCard({ side, goal, state, title, label, detail, value, unit, accuracy, gps = 'GPS', live }) {
+export function StateCard({ side, goal, state, title, label, detail, value, unit, live }) {
   const { back, from = back, to = back, ink, curve, shine } = STATES[state];
   const [box, setBox] = useState(null); // Größe der Karte, denn ein Verlauf in Prozent wächst auf iOS nicht mit
   const text = { color: ink };
@@ -532,7 +549,6 @@ export function StateCard({ side, goal, state, title, label, detail, value, unit
           ? <Icon name="check" color={ink} size={20} />
           : <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: ink }} />}
         <Text accessibilityLiveRegion="polite" style={[text, { fontSize: 17, fontWeight: '600', flex: 1 }]}>{title}</Text>
-        {accuracy ? <Text style={[text, tabular, { fontSize: 15, fontWeight: '600' }]}>{`${gps} ±${accuracy} m`}</Text> : null}
       </View>
       {live && state === 'running' ? <LiveNumbers live={live} goal={goal} style={text} /> : (
         <View style={styles.numbers}>
@@ -589,6 +605,39 @@ function LiveNumbers({ live, goal, style }) {
   );
 }
 
+/**
+ * Schmale Zeile ganz oben auf „Messen“ und „Live“: woher Tempo und Beschleunigung kommen und ob alles passt.
+ * idle = Es wird gerade nicht gemessen, dann sind GPS und Gyro aus. obd = Der Adapter liefert Werte. onLearn lernt die Fahrtrichtung neu.
+ */
+export function SourceBar({ live: source, idle, obd, onLearn }) {
+  const { C } = useTheme();
+  const { gps, source: device, accuracy, rate, boxed, aligned } = useLive(source);
+  const known = GPS_KINDS[device]?.label;
+  const good = gps && (accuracy === undefined || accuracy <= MAX_ACCURACY);
+  const where = known ? `GPS ${known}` : 'GPS';
+  const facts = !gps ? [where, t(idle ? 'aus' : 'kein Signal')] : [where, rate && `${Math.max(1, Math.round(rate))} Hz`, accuracy !== undefined && `${decimal(accuracy, 1)} m`].filter(Boolean);
+  const gyro = boxed ? t(aligned ? 'Gyro RaceBox genutzt' : 'Gyro RaceBox unkalibriert') : t(idle ? 'Gyro aus' : aligned ? 'Gyro kalibriert' : 'Gyro unkalibriert');
+  const item = (text, on, off) => (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+      <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: off ? C.off : on ? C.reached : C.bad }} />
+      <Text style={[tabular, { color: C.ink, fontSize: 12, fontWeight: '500' }]}>{text}</Text>
+    </View>
+  );
+  return (
+    <View style={[styles.sources, { backgroundColor: C.card }]}>
+      <View accessible>{item(facts.join(' | '), good, idle && !gps)}</View>
+      <Pressable
+        accessibilityRole="button" accessibilityHint={t('Neu kalibrieren')} hitSlop={{ top: 12, bottom: 12, left: 6, right: 6 }} disabled={idle && !boxed}
+        onPress={() => Alert.alert(t('Gyro neu kalibrieren?'), t(boxed ? 'Die App lernt die Fahrtrichtung neu, wenn du das nächste Mal geradeaus beschleunigst. Die RaceBox muss dabei fest liegen.' : 'Die App lernt die Fahrtrichtung neu, wenn du das nächste Mal geradeaus beschleunigst. Das Handy muss dabei fest liegen.'), [
+          { text: t('Abbrechen'), style: 'cancel' }, { text: t('Neu kalibrieren'), onPress: onLearn },
+        ])}>
+        {item(gyro, aligned, idle && !boxed)}
+      </Pressable>
+      <View accessible>{item(t(obd ? 'OBD verbunden' : 'OBD nicht verbunden'), obd)}</View>
+    </View>
+  );
+}
+
 const AMBER = '#FF9F0A';
 const SWEEP = 270; // Grad, unten bleibt der Bogen offen wie beim Tacho im Logo
 
@@ -606,12 +655,19 @@ function arc(center, radius, share) {
  * Karte mit mehreren Seiten zum Wischen. Links steht der Name der Seite, rechts ein Punkt je Seite.
  * pages = [[Name, Inhalt], …], bei fill bekommt der Inhalt { width, height } und füllt die Karte.
  */
-export function SwipeCard({ pages, fill, style }) {
+export function SwipeCard({ pages, fill, style, footer }) {
   const { C, s } = useTheme();
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [page, setPage] = useState(0);
   const pager = useRef(null);
   const at = Math.min(page, pages.length - 1);
+  // Beim Wischen wächst oder schrumpft die Karte von einer Seite zur nächsten
+  const [tall, setTall] = useState({}); // Höhe je Seite
+  const scroll = useRef(new Animated.Value(0)).current;
+  const heights = pages.map((_, i) => tall[i]);
+  const known = !fill && size.width > 0 && heights.every((h) => h > 0);
+  const height = !known ? undefined : pages.length < 2 ? heights[0]
+    : scroll.interpolate({ inputRange: pages.map((_, i) => i * size.width), outputRange: heights, extrapolate: 'clamp' });
   return (
     <View style={[s.card, { gap: 10, paddingHorizontal: 0, paddingVertical: 14 }, style]}>
       <View style={styles.swipeHead}>
@@ -624,16 +680,27 @@ export function SwipeCard({ pages, fill, style }) {
           </Pressable>
         ))}
       </View>
+      <Animated.View style={fill ? { flex: 1 } : { height, overflow: 'hidden' }}>
       <ScrollView
-        ref={pager} horizontal pagingEnabled showsHorizontalScrollIndicator={false} scrollEventThrottle={32} style={fill && { flex: 1 }}
-        onLayout={(e) => setSize(e.nativeEvent.layout)}
-        onScroll={(e) => size.width > 0 && setPage(Math.round(e.nativeEvent.contentOffset.x / size.width))}>
-        {size.width > 0 && pages.map(([name, content]) => (
-          <View key={name} style={{ width: size.width, paddingHorizontal: 14 }}>
+        ref={pager} horizontal pagingEnabled showsHorizontalScrollIndicator={false} scrollEventThrottle={16} style={fill && { flex: 1 }}
+        contentContainerStyle={!fill && { alignItems: 'flex-start' }} onLayout={(e) => (fill || e.nativeEvent.layout.width !== size.width) && setSize(e.nativeEvent.layout)}
+        onScroll={(e) => {
+          scroll.setValue(e.nativeEvent.contentOffset.x);
+          if (size.width > 0) setPage(Math.round(e.nativeEvent.contentOffset.x / size.width));
+        }}>
+        {size.width > 0 && pages.map(([name, content], i) => (
+          <View
+            key={name} style={{ width: size.width, paddingHorizontal: 14 }}
+            onLayout={(e) => {
+              const next = e.nativeEvent.layout.height;
+              setTall((old) => (old[i] === next ? old : { ...old, [i]: next }));
+            }}>
             {fill ? content({ width: size.width - 28, height: size.height }) : content}
           </View>
         ))}
       </ScrollView>
+      </Animated.View>
+      {footer && <View style={{ paddingHorizontal: 20 }}>{footer}</View>}
     </View>
   );
 }
@@ -838,6 +905,7 @@ const styles = StyleSheet.create({
   stateNumber: { fontSize: 88, fontWeight: '700', letterSpacing: -3.5, flexShrink: 1, ...tabular },
   headRoom: { position: 'absolute', top: 0, left: 0, right: 0, height: 220 }, // reicht für die Titelleiste
   tile: { flex: 1, borderRadius: 16, borderCurve: 'continuous', paddingHorizontal: 10, paddingVertical: 9, gap: 1 },
+  sources: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 10, rowGap: 3, borderRadius: 16, borderCurve: 'continuous', paddingHorizontal: 13, paddingVertical: 7 },
   tileBig: { paddingHorizontal: 12, paddingVertical: 10, gap: 2 },
   swipeHead: { flexDirection: 'row', alignItems: 'center', paddingLeft: 20, paddingRight: 14 },
   speedNumber: { fontWeight: '700', textAlign: 'center', ...tabular },

@@ -1,5 +1,5 @@
 // Alles, was sich zu einem Lauf über die Zeit zeigen lässt: Tempo, G-Kraft, Höhe, Strecke und Ort.
-import { CURVE_STEP, wholeSeconds } from './messung';
+import { CURVE_STEP, FINE_STEP, wholeSeconds } from './messung';
 
 const G = 9.81;
 
@@ -28,26 +28,52 @@ function interpolate(points, t) {
   return a + ((b - a) * (t - t0)) / (t1 - t0);
 }
 
+/** Werte einer Reihe [[t, v], …] an count Stellen im Abstand step. */
+function resample(points, count, step) {
+  const list = [];
+  let i = 1;
+  for (let n = 0; n < count; n++) {
+    const t = n * step;
+    while (i < points.length - 1 && points[i][0] < t) i++;
+    if (points.length < 2 || t <= points[0][0]) list.push(points[0][1]);
+    else if (t >= points[i][0]) list.push(points[i][1]);
+    else {
+      const [[t0, a], [t1, b]] = [points[i - 1], points[i]];
+      list.push(a + ((b - a) * (t - t0)) / (t1 - t0));
+    }
+  }
+  return list;
+}
+
+/** Abstand der Werte in den Diagrammen. Fahrten seit 1.18 haben dafür eine feinere Kurve. */
+export const stepOf = (run) => (run.fine ? FINE_STEP : CURVE_STEP);
+/** Rechnet eine Stelle der Kurve in eine der Diagramme um. */
+export const finer = (run, at) => (at * CURVE_STEP) / stepOf(run);
+
 /**
- * Werte im Raster der Kurve: speed in km/h, g, height und way in m. zero ist die Stelle, an der der Abschnitt beginnt,
- * dort sind Höhe und Strecke 0. height ist null ohne Höhendaten.
+ * Werte im Raster der Kurve oder mit detail im feineren der Diagramme: speed in km/h, g, height und way in m. zero ist die Stelle der Kurve,
+ * an der der Abschnitt beginnt, dort sind Höhe und Strecke 0. height ist null ohne Höhendaten.
  */
-export function channels({ curve, heights, obd }, zero = 0) {
-  const last = curve.length - 1;
-  const g = curve.map((_, i) => {
-    const a = Math.max(0, i - 3);
-    const b = Math.min(last, i + 3);
-    return b > a ? (curve[b] - curve[a]) / 3.6 / ((b - a) * CURVE_STEP) / G : 0;
+export function channels(run, zero = 0, detail = false) {
+  const { heights, obd } = run;
+  const speed = (detail && run.fine) || run.curve;
+  const step = detail ? stepOf(run) : CURVE_STEP;
+  const last = speed.length - 1;
+  const half = Math.round((step < CURVE_STEP ? 0.12 : 0.3) / step); // Fenster für die Beschleunigung
+  const g = speed.map((_, i) => {
+    const a = Math.max(0, i - half);
+    const b = Math.min(last, i + half);
+    return b > a ? (speed[b] - speed[a]) / 3.6 / ((b - a) * step) / G : 0;
   });
   const way = [0];
-  for (let i = 1; i <= last; i++) way.push(way[i - 1] + ((curve[i] + curve[i - 1]) / 7.2) * CURVE_STEP);
-  const from = Math.min(last, Math.round(zero));
-  const level = heights && interpolate(heights, from * CURVE_STEP);
+  for (let i = 1; i <= last; i++) way.push(way[i - 1] + ((speed[i] + speed[i - 1]) / 7.2) * step);
+  const from = Math.min(last, Math.round((zero * CURVE_STEP) / step));
+  const level = heights && interpolate(heights, from * step);
   return {
-    speed: curve, g, way: way.map((w) => w - way[from]),
-    // Fahrzeugdaten kommen mehrmals pro Sekunde und werden aufs Raster der Kurve gebracht
-    obd: Object.fromEntries(Object.entries(obd ?? {}).map(([key, list]) => [key, curve.map((_, i) => interpolate(list, i * CURVE_STEP))])),
-    height: heights ? curve.map((_, i) => interpolate(heights, i * CURVE_STEP) - level) : null,
+    step, speed, g, way: way.map((w) => w - way[from]),
+    // Fahrzeugdaten kommen mehrmals pro Sekunde und werden aufs Raster gebracht
+    obd: Object.fromEntries(Object.entries(obd ?? {}).map(([key, list]) => [key, resample(list, speed.length, step)])),
+    height: heights ? resample(heights, speed.length, step).map((h) => h - level) : null,
   };
 }
 
@@ -62,9 +88,9 @@ export function wayBetween(track, end) {
 
 /**
  * Ort zu jedem Wert der Kurve, für das Abspielen eines Laufs. Das GPS meldet Orte nur einmal pro Sekunde und etwas verspätet,
- * darum fährt das Auto auf dem gemeldeten Weg so weit, wie die gemessene Strecke way in m sagt.
+ * darum fährt das Auto auf dem gemeldeten Weg so weit, wie die gemessene Strecke way in m sagt. step ist der Abstand der Werte von way.
  */
-export function courseOf(track, way) {
+export function courseOf(track, way, step = CURVE_STEP) {
   const points = wayBetween(track, track[track.length - 1][0]);
   const shrink = Math.cos((points[0][1] * Math.PI) / 180);
   const apart = (a, b) => Math.hypot((b[1] - a[1]) * 111320, (b[2] - a[2]) * 111320 * shrink);
@@ -77,7 +103,7 @@ export function courseOf(track, way) {
     const share = (goal - done) / Math.max(0.01, apart(a, b));
     // Reicht der gemeldete Weg nicht ganz, geht es geradeaus weiter, aber nicht weit
     const part = Math.min(share, i === points.length - 1 ? 1.5 : 1);
-    return [n * CURVE_STEP, a[1] + (b[1] - a[1]) * part, a[2] + (b[2] - a[2]) * part];
+    return [n * step, a[1] + (b[1] - a[1]) * part, a[2] + (b[2] - a[2]) * part];
   });
 }
 

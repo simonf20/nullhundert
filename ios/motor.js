@@ -1,6 +1,8 @@
 // Motoranalyse nach einem Lauf, gleich wie Motor.kt in der Android-App. Rechnet nur mit gespeicherten Werten, nie live.
 // run.obd = { rpm: [[Sekunden ab dem Anfang der Kurve, Wert], …], … }
 import { FIRST, JUMP, numbers } from './gaenge';
+import { current } from './garage';
+import { overSpeed } from './leistung';
 import { CURVE_STEP } from './messung';
 import { withoutFriction } from './obd';
 
@@ -215,6 +217,50 @@ function shortfall(goal, real, run, parts) {
 
 const grade = (v, watch, bad) => (v >= bad ? 'bad' : v >= watch ? 'watch' : 'good');
 
+const voltCheck = ({ min, max }) => ({ key: 'volt', state: min < 11.5 || max > 15.5 ? 'bad' : min < 12.2 || max > 15.1 ? 'watch' : 'good', value: min, extra: max });
+
+/**
+ * Einzelheiten neben Leistung und Ladedruck: [[Name, [[Name, Wert, Einheit, Nachkommastellen], …]], …]. Nur was das Auto gemeldet hat.
+ * Einen Klopfsensor gibt keine OBD-Norm aus. Kurze Einbrüche im Zündwinkel bei Vollgas sind das, was davon zu sehen ist.
+ */
+function detailsOf(run, parts, fuel) {
+  const { obd } = run;
+  const full = (key) => fullRange(obd[key], run, parts);
+  const turn = (rpm) => Math.round(rpm / 50) * 50;
+  const boost = boostOf(run);
+  const push = shortfall(obd.boostGoal, obd.boost, run, parts);
+  const [timing, retard] = [full('timing'), fuel !== 'D' ? retardOf(run, parts) : null];
+  const [mix, goal, rail, burn, short, long, inject] = [full('mix'), full('lambda'), full('rail'), full('fuel'), full('trimShort'), range(obd.trimLong), full('inject')];
+  const [air, fill, load, plate] = [full('maf'), full('fill'), full('load'), full('throttle')];
+  const [intake, coolant, oil, exhaust, front, rear] = ['intake', 'coolant', 'oil', 'exhaust', 'catFront', 'catRear'].map((key) => range(obd[key]));
+  const row = (on, item) => (on ? [item()] : []);
+  return [
+    ['Ladedruck', [
+      ...row(boost, () => ['Höchster Druck', boost.max, 'bar', 2]), ...row(boost, () => ['bei Drehzahl', turn(boost.rpm), 'U/min', 0]),
+      ...row(boost?.build != null, () => ['Aufbau bis 90 %', boost.build, 's', 1]), ...row(boost?.build != null, () => ['Voll da ab', turn(boost.buildRpm), 'U/min', 0]),
+      ...row(boost && push?.goal > 0.2, () => ['Vorgabe', push.goal, 'bar', 2]), ...row(boost && push?.goal > 0.2, () => ['Abweichung', -push.gap, 'bar', 2]),
+    ]],
+    ['Zündung und Klopfen', [
+      ...row(retard, () => ['Stärkste Rücknahme', retard.drop, '°', 1]), ...row(retard?.drop >= RETARD && retard.rpm, () => ['bei Drehzahl', turn(retard.rpm), 'U/min', 0]),
+      ...row(retard, () => ['Rücknahmen ab 4°', retard.count, '', 0]), ...row(timing, () => ['Zündwinkel, Mittel', timing.mean, '°', 1]), ...row(timing, () => ['Zündwinkel, min.', timing.min, '°', 1]),
+    ]],
+    ['Gemisch und Kraftstoff', [
+      ...row(mix, () => ['Lambda, Mittel', mix.mean, '', 2]), ...row(mix, () => ['Lambda, max.', mix.max, '', 2]), ...row(goal, () => ['Lambda (Soll)', goal.mean, '', 2]),
+      ...row(rail, () => ['Kraftstoffdruck, min.', rail.min, 'bar', 0]), ...row(rail, () => ['Kraftstoffdruck, max.', rail.max, 'bar', 0]), ...row(burn, () => ['Verbrauch, max.', burn.max, 'l/h', 0]),
+      ...row(short || long, () => ['Korrektur gesamt', (short?.mean ?? 0) + (long?.mean ?? 0), '%', 1]), ...row(inject, () => ['Einspritzbeginn', inject.mean, '°', 0]),
+    ]],
+    ['Luft und Last', [
+      ...row(air, () => ['Luftmasse, max.', air.max, 'g/s', 0]), ...row(fill, () => ['Füllung, max.', fill.max, '%', 0]), ...row(load, () => ['Motorlast, max.', load.max, '%', 0]),
+      ...row(plate, () => ['Drosselklappe, min.', plate.min, '%', 0]),
+    ]],
+    ['Temperaturen', [
+      ...row(intake, () => ['Ansaugluft am Start', intake.first, '°C', 0]), ...row(intake, () => ['Ansaugluft, Anstieg', intake.max - intake.first, '°C', 0]),
+      ...row(coolant, () => ['Kühlwasser, max.', coolant.max, '°C', 0]), ...row(oil, () => ['Öl, max.', oil.max, '°C', 0]), ...row(exhaust, () => ['Abgas, max.', exhaust.max, '°C', 0]),
+      ...row(front || rear, () => ['Katalysator, max.', Math.max(front?.max ?? 0, rear?.max ?? 0), '°C', 0]),
+    ]],
+  ].filter(([, items]) => items.length > 1);
+}
+
 /** Hinweise zum Zustand: [{ key, state: 'good' | 'watch' | 'bad', value, extra }]. Nur was sich messen ließ. */
 function checksOf(run, parts, fuel, codes) {
   const { obd } = run;
@@ -251,12 +297,15 @@ function checksOf(run, parts, fuel, codes) {
   const exhaust = range(obd.exhaust);
   if (exhaust) add('exhaust', grade(exhaust.max, 950, 1050), exhaust.max);
   const volt = range(obd.volt);
-  if (volt) add('volt', volt.min < 11.5 || volt.max > 15.5 ? 'bad' : volt.min < 12.2 || volt.max > 15.1 ? 'watch' : 'good', volt.min, volt.max);
+  if (volt) list.push(voltCheck(volt));
   return list;
 }
 
-/** Ob sich der Lauf auswerten lässt. */
-export const hasEngine = (run) => (run.obd?.rpm?.length ?? 0) > 5 && !Object.keys(run.timings).some((key) => key.split('-').map(Number).reduce((a, b) => b < a));
+/** Elektroauto, das keine Drehzahl meldet. Dort zeigt die Analyse Leistung und Drehmoment über dem Tempo. */
+export const isElectric = (run, car) => car?.fuel === 'E' && !!current(car).kg && !((run.obd?.rpm?.length ?? 0) > 5) && Math.max(...run.curve) > 40;
+
+/** Ob sich der Lauf auswerten lässt. car = Auto des Laufs. */
+export const hasEngine = (run, car) => ((run.obd?.rpm?.length ?? 0) > 5 || isElectric(run, car)) && !Object.keys(run.timings).some((key) => key.split('-').map(Number).reduce((a, b) => b < a));
 
 /** kg = Gewicht mit Fahrer, fuel = Kraftstoff des Autos, codes = gespeicherte Fehler oder undefined, gears = gelernte Verhältnisse des Autos (gaenge.js). ccm = Hubraum, dann zieht die App die eigene Reibung des Motors vom gemeldeten Drehmoment ab. */
 export function analyse(raw, { kg = null, fuel = null, codes, gears = [], ccm = null } = {}) {
@@ -272,7 +321,7 @@ export function analyse(raw, { kg = null, fuel = null, codes, gears = [], ccm = 
   const shifts = shiftsOf(run, parts, lag).map((shift) => ({ ...shift, best: torque.length ? bestShift(torque, ...shift.ratios) : null }));
   return {
     lag, parts, torque, power, peakTorque: top(torque), plateau: wide.length ? [Math.min(...wide), Math.max(...wide)] : null, peakPower: top(power), measured: !!run.obd.torque, shifts, shiftTime: shifts.length ? mean(shifts.map((s) => s.seconds)) : null, boost: boostOf(run),
-    checks: checksOf(run, parts, fuel, codes),
+    details: detailsOf(run, parts, fuel), checks: checksOf(run, parts, fuel, codes),
   };
 }
 
@@ -326,15 +375,30 @@ export function shiftTable(info, gears = []) {
   });
 }
 
+/** Wie analyse, für Elektroautos ohne Drehzahl. Die Kurven stehen über dem Tempo in km/h, das Drehmoment ist das am Rad. */
+export function analyseElectric(run, car, codes) {
+  const { torque, power } = overSpeed(run, car);
+  const top = (rows) => (rows.length ? rows.reduce((a, b) => (b[1] > a[1] ? b : a)) : null);
+  const most = top(torque)?.[1];
+  const wide = torque.filter(([, nm]) => nm >= 0.95 * most).map(([kmh]) => kmh);
+  const volt = range(run.obd?.volt);
+  const checks = codes ? [{ key: 'codes', state: codes.length ? 'bad' : 'good', value: codes.length, extra: codes }] : [];
+  if (volt) checks.push(voltCheck(volt));
+  return {
+    electric: true, lag: 0, parts: [], torque, power, peakTorque: top(torque), plateau: wide.length ? [Math.min(...wide), Math.max(...wide)] : null, peakPower: top(power),
+    measured: false, shifts: [], shiftTime: null, boost: null, details: [], checks,
+  };
+}
+
 /** Höchste Werte eines Laufs für Vergleiche: Leistung, Drehmoment, Ladedruck, Ansaugluft am Anfang. */
 export const headFigures = (run, info) => ({
   ps: info.peakPower?.[1] ?? null, nm: info.peakTorque?.[1] ?? null, boost: info.boost?.max ?? null, build: info.boost?.build ?? null,
-  intake: run.obd.intake ? run.obd.intake[0][1] : null,
+  intake: run.obd?.intake ? run.obd.intake[0][1] : null,
 });
 
-/** Vorschlag für den Vergleich: der beste Lauf mit anderem Umbau, sonst der beste andere. value(run) ist kleiner bei besseren Läufen. */
+/** Vorschlag für den Vergleich: der beste Lauf mit anderem Umbau, sonst der beste andere. runs sind auswertbare Läufe, value(run) ist kleiner bei besseren. */
 export function partnerFor(run, runs, value) {
-  const others = runs.filter((r) => r.time !== run.time && hasEngine(r) && !r.demo === !run.demo && value(r) !== null);
+  const others = runs.filter((r) => r.time !== run.time && !r.demo === !run.demo && value(r) !== null);
   if (!others.length) return null;
   const state = (r) => JSON.stringify(r.car?.mod ?? null);
   const changed = others.filter((r) => state(r) !== state(run));

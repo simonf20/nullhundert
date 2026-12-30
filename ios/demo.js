@@ -96,6 +96,7 @@ class Engine {
     const own = car ? current(car) : {};
     this.ps = (own.kw ?? 294) * 1.35962;
     this.nm = own.nm ?? this.ps * 1.25;
+    this.electric = car?.fuel === 'E';
     this.gear = null;
     this.shifted = { t: -9, rpm: 0 };
     this.pushed = null; // seit wann Vollgas
@@ -113,6 +114,8 @@ class Engine {
     const speed = v * 3.6;
     const full = a > 2 || (a > 0.5 && speed > 120);
     const pedal = full ? 100 : a > 0.3 ? 35 : 0;
+    // Elektroautos melden meist weder Drehzahl noch Drehmoment
+    if (this.electric) return { car: Math.round(speed), pedal, volt: 14.1, battery: 78 - t / 60, outside: 8, load: pedal };
     const sync = () => speed * RATIOS[this.gear];
     if (this.gear === null) this.gear = Math.max(0, RATIOS.findIndex((r) => speed * r < 4500));
     if (sync() > 6750 && a > 0 && this.gear < RATIOS.length - 1) {

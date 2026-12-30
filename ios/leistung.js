@@ -24,11 +24,10 @@ export const ELECTRIC_BONUS = 0.05; // ohne Schaltgetriebe
 
 export const NO_LOAD = { people: 1, extra: 0, tank: null, temperature: null };
 
-/** Leistung in W an jeder Stelle der Kurve, dazu Tempo und Beschleunigung an der stärksten Stelle. */
-function strongest(curve, force) {
+/** Geglättetes Tempo in m/s und Beschleunigung in m/s² entlang der Kurve. */
+function motion(curve) {
   const v = curve.map((x) => x / 3.6);
-  let best = null;
-  let span = 0;
+  const list = [];
   for (let i = HALF; i < v.length - HALF; i++) {
     let sum = 0;
     let slope = 0;
@@ -36,10 +35,18 @@ function strongest(curve, force) {
       sum += v[i + k];
       slope += k * v[i + k];
     }
-    const speed = sum / (2 * HALF + 1);
+    list.push({ speed: sum / (2 * HALF + 1), a: slope / (110 * CURVE_STEP) }); // 110 = Summe von k² für k = -5 bis 5
+  }
+  return list;
+}
+
+/** Leistung in W an der stärksten Stelle der Kurve, dazu Tempo und Beschleunigung dort. */
+function strongest(curve, force) {
+  let best = null;
+  let span = 0;
+  for (const { speed, a } of motion(curve)) {
     if (speed * 3.6 < MIN_KMH) continue;
     span += CURVE_STEP;
-    const a = slope / (110 * CURVE_STEP); // 110 = Summe von k² für k = -5 bis 5
     const power = speed * force(speed, a);
     if (!best || power > best.power) best = { power, speed, a };
   }
@@ -73,10 +80,10 @@ function headwind(weather, course) {
   return [wind * Math.cos(((weather.direction - course) * Math.PI) / 180), 1 + 0.4 * wind];
 }
 
-/** Rechnet mit allem, was bekannt ist. Liefert Leistung in W und relative Unsicherheiten je Ursache. */
-function solve(run, car) {
+/** Masse, Fahrwiderstand und Wirkungsgrad mit allem, was bekannt ist. */
+function forcesOf(run, car) {
   const { load, road, weather } = run;
-  const { kw: _, kg, rpm, tyre, area, cw } = current(car);
+  const { kg, area, cw } = current(car);
   const loaded = load ?? NO_LOAD;
   const mass = kg + DRIVER * (loaded.people - 1) + loaded.extra
     + (loaded.tank === null || car.fuel === 'E' ? 0 : TANK_KG * (loaded.tank - FULL_TANK));
@@ -88,14 +95,46 @@ function solve(run, car) {
   const grade = road?.grade ?? 0;
   const [head, windSigma] = headwind(weather, road?.course ?? null);
   const resist = (v) => drag * (v + head) * Math.abs(v + head) + mass * G * (0.009 + 0.0015 * (v / 27.8) + 0.0003 * (v / 27.8) ** 4 + grade);
+  const [eta, etaSigma] = EFFICIENCY[car.drive] ?? ANY_DRIVE;
+  return { mass, temperature, drag, head, windSigma, resist, eta: eta + (car.fuel === 'E' ? ELECTRIC_BONUS : 0), etaSigma };
+}
+
+const BIN = 5; // km/h
+
+/** Leistung und Drehmoment am Rad über dem Tempo, für Autos ohne Schaltgetriebe: { torque: [[km/h, Nm], …], power: [[km/h, PS], …] }. Zählt vom Losfahren bis zum höchsten Tempo. */
+export function overSpeed(run, car) {
+  const { mass, resist, eta } = forcesOf(run, car);
+  const { tyre } = current(car);
+  const radius = rollRadius(tyre) ?? 0.33;
+  const points = motion(run.curve);
+  const peak = points.reduce((best, p, i) => (p.speed > points[best].speed ? i : best), 0);
+  const bins = new Map();
+  for (const { speed, a } of points.slice(0, peak + 1)) {
+    if (speed * 3.6 < 10) continue;
+    const force = mass * rotating({ car, tyre }, mass, speed)[0] * a + resist(speed);
+    const key = Math.round((speed * 3.6) / BIN) * BIN;
+    if (force > 0) bins.set(key, [...(bins.get(key) ?? []), [force * radius, (force * speed) / eta / 735.5]]);
+  }
+  const rows = [...bins].sort((a, b) => a[0] - b[0]);
+  if (rows.length < 4) return { torque: [], power: [] };
+  const curveOf = (n) => {
+    const means = rows.map(([, list]) => list.reduce((sum, p) => sum + p[n], 0) / list.length);
+    return rows.map(([kmh], i) => [kmh, i > 0 && i < means.length - 1 ? (means[i - 1] + 2 * means[i] + means[i + 1]) / 4 : means[i]]);
+  };
+  return { torque: curveOf(0), power: curveOf(1) };
+}
+
+/** Liefert Leistung in W und relative Unsicherheiten je Ursache. */
+function solve(run, car) {
+  const { load, road } = run;
+  const { rpm, tyre, area, cw } = current(car);
+  const { mass, temperature, drag, head, windSigma, resist, eta, etaSigma } = forcesOf(run, car);
 
   const first = strongest(run.curve, (v, a) => mass * 1.1 * a + resist(v));
   if (!first) return null;
   const { speed, a } = first;
   const [factor, factorSigma] = rotating({ car, rpm, tyre }, mass, speed);
   const wheel = speed * (mass * factor * a + resist(speed));
-  let [eta, etaSigma] = EFFICIENCY[car.drive] ?? ANY_DRIVE;
-  if (car.fuel === 'E') eta += ELECTRIC_BONUS;
 
   const share = (force) => (force * speed) / wheel;
   const inertia = share(mass * factor * a);

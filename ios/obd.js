@@ -51,7 +51,7 @@ export const VALUES = {
   throttle: { name: 'Drosselklappe', unit: '%', digits: 0, from: [0x11], calc: same, pace: 'mid', least: [0, 100] },
   load: { name: 'Motorlast', unit: '%', digits: 0, from: [0x04], calc: same, pace: 'mid', least: [0, 100] },
   fill: { name: 'Füllung', unit: '%', digits: 0, from: [0x43], calc: same, pace: 'mid', least: [0, 100] },
-  car: { name: 'Geschwindigkeit laut Auto', unit: 'km/h', digits: 0, from: [0x0d], calc: same, least: [0, 50] },
+  car: { name: 'Geschwindigkeit von OBD', brief: 'Geschw. OBD', unit: 'km/h', digits: 0, from: [0x0d], calc: same, least: [0, 50] },
   timing: { name: 'Zündwinkel', unit: '°', digits: 1, from: [0x0e], calc: same, least: [0, 20] },
   inject: { name: 'Einspritzbeginn', unit: '°', digits: 1, from: [0x5d], calc: same, pace: 'mid', least: [0, 20] },
   rail: { name: 'Kraftstoffdruck', unit: 'bar', digits: 0, from: [0x23], calc: same, pace: 'mid', least: [0, 200], or: [{ from: [0x59], calc: same }] },
@@ -74,6 +74,8 @@ export const VALUES = {
   battery: { name: 'Akkustand', unit: '%', digits: 0, from: [0x5b], calc: same, pace: 'slow', least: [0, 100] },
 };
 export const DEFAULT_VALUES = ['rpm', 'torque', 'power', 'boost'];
+/** Was nach der Fahrt am Anfang zu sehen ist */
+export const SEEN_VALUES = ['rpm', 'gear', 'torque', 'power', 'boost', 'pedal', 'timing', 'mix', 'intake', 'coolant', 'oil'];
 /** Diese kommen so oft wie möglich. Alle anderen füllen nur freie Plätze und bremsen darum nicht. */
 export const FAST_VALUES = Object.keys(VALUES).filter((key) => !VALUES[key].pace);
 /** Was es nur mit Verbrennungsmotor gibt. Für Elektroautos blendet die App es aus. */
@@ -179,8 +181,10 @@ const SLOW = 3; // s zwischen langsamen Werten
  * onValues({ rpm: 3000, … }) bekommt jede neue Runde, onReady(pids, codes) einmal die Liste der Werte, die das Auto kennt, und die gespeicherten Fehler.
  */
 export class Elm {
-  constructor(write, wanted, onValues, onReady) {
-    Object.assign(this, { write, wanted, onValues, onReady });
+  /** onAlive(false) meldet, dass das Auto nicht mehr antwortet, etwa mit Zündung aus, onAlive(true), dass es wieder da ist. */
+  constructor(write, wanted, onValues, onReady, onAlive = () => {}) {
+    Object.assign(this, { write, wanted, onValues, onReady, onAlive });
+    this.alive = true;
     this.buffer = '';
     this.open = null;
     this.closed = false;
@@ -274,6 +278,17 @@ export class Elm {
     });
   }
 
+  /** Fragt nach, ob das Auto noch da ist, und meldet eine Änderung. */
+  async check() {
+    this.tell(supported(answerBytes(await this.ask('0100')), 0).length > 0);
+  }
+
+  tell(alive) {
+    if (alive === this.alive || this.closed) return;
+    this.alive = alive;
+    this.onAlive(alive);
+  }
+
   async poll(pids) {
     let slowAt = 0;
     let slowNext = 0;
@@ -305,6 +320,7 @@ export class Elm {
       count++;
       if (!round.length) {
         await wait(300);
+        if (count % 10 === 0) await this.check();
         continue;
       }
       const fresh = new Set();
@@ -319,7 +335,9 @@ export class Elm {
       misses = fresh.size ? 0 : misses + 1;
       // Manche Adapter können keine Sammelanfragen
       if (misses === 3 && this.batch > 1) this.batch = 1;
+      if (fresh.size) this.tell(true);
       if (misses > 3) await wait(500);
+      if (misses > 5) await this.check();
       const values = {};
       for (const way of ways) {
         const { key, from, calc } = way;
@@ -333,6 +351,7 @@ export class Elm {
   }
 }
 
+const QUIET = 5000; // ms ohne neue Werte, dann verschwinden die Kacheln
 const KEEP = 320; // s, länger als der längste Lauf
 
 /** Verlauf der letzten Minuten, dazu aktueller Wert und Maximum seit dem Beginn des Laufs. */
@@ -347,10 +366,17 @@ export class ObdLog {
     this.at = {};
     this.max = {};
     this.t = 0;
+    this.heard = 0; // Uhrzeit der letzten Werte, in ms
+  }
+
+  /** Ob der Adapter gerade Werte liefert. Nur ausgewählt oder verbunden zu sein reicht nicht. */
+  get active() {
+    return Date.now() - this.heard < QUIET;
   }
 
   add(t, values) {
     this.t = t;
+    this.heard = Date.now();
     this.rows.push([t, values]);
     if (this.rows[0][0] < t - KEEP - 10) this.rows = this.rows.filter(([x]) => x >= t - KEEP);
     for (const [key, v] of Object.entries(values)) {

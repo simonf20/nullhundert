@@ -1,6 +1,6 @@
 // Eine Fahrt abspielen: Karte, Diagramm und Messwerte teilen sich dieselbe Stelle.
 import { useMemo, useState, useSyncExternalStore } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, tabular, useTheme } from './anzeige';
 import { Slider, kindFor, sign } from './diagramm';
@@ -120,9 +120,12 @@ export function ReplayMap({ data, step, track: whole, zero = 0, speeds }) {
     const kind = kindFor(key, extras);
     return { label: t(kind.brief ?? kind.name), value: sign(key === 'speed' ? toUnit(list[i]) : list[i], kind.digits), unit: kind.unit() };
   };
-  const items = [value('speed', data.speed), value('g', data.g), value('way', data.way), ...(data.height ? [value('height', data.height)] : []), ...extras.map((key) => value(key, data.obd[key]))];
+  const items = [value('speed', data.speed), value('g', data.g), ...(data.height ? [value('height', data.height)] : []), ...extras.map((key) => value(key, data.obd[key]))];
   const long = player.last * step > 90;
   const seconds = (at - zero) * step;
+  const meters = Math.abs(data.way[i]) < 10000 ? `${sign(data.way[i], 0)} m` : `${sign(data.way[i] / 1000, 1)} km`;
+  // Alle Werte passen ohne Rollen hinein, bei vielen in vier Spalten und etwas kleiner
+  const many = items.length > 9;
   return (
     <View style={{ flex: 1 }}>
       <View style={{ flex: 1 }} onLayout={(e) => setSize(e.nativeEvent.layout.height)}>
@@ -131,17 +134,20 @@ export function ReplayMap({ data, step, track: whole, zero = 0, speeds }) {
       <View style={[styles.panel, { backgroundColor: C.card, paddingBottom: Math.max(16, bottom) }]} onLayout={(e) => setWidth(e.nativeEvent.layout.width - 32)}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <PlayButton player={player} />
-          <Text style={[tabular, { flex: 1, textAlign: 'right', color: C.ink, fontSize: 20, fontWeight: '700' }]}>{seconds < 0 ? '−' : ''}{clock(Math.abs(seconds), long)}</Text>
+          <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'baseline', gap: 14 }}>
+            <Text accessibilityLabel={`${t('Strecke')} ${meters}`} style={[tabular, { color: C.soft, fontSize: 20, fontWeight: '600' }]}>{meters}</Text>
+            <Text style={[tabular, { color: C.ink, fontSize: 20, fontWeight: '700' }]}>{seconds < 0 ? '−' : ''}{clock(Math.abs(seconds), long)}</Text>
+          </View>
         </View>
         {width > 0 && <Slider width={width} share={at / Math.max(1, player.last)} onShare={(share) => player.seek(share * player.last)} onStep={(by) => player.seek(at + by * 5)} text={clock(Math.abs(seconds), long)} />}
-        <ScrollView style={{ flexGrow: 0, maxHeight: 176 }} contentContainerStyle={styles.values} alwaysBounceVertical={false}>
+        <View style={[styles.values, many && { rowGap: 5 }]}>
           {items.map((item) => (
-            <View key={item.label} style={{ width: '33.3%', paddingRight: 8 }}>
-              <Text numberOfLines={1} style={{ color: C.soft, fontSize: 12 }}>{item.label}</Text>
-              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={[tabular, { color: C.ink, fontSize: 19, fontWeight: '600' }]}>{item.value}<Text style={{ color: C.soft, fontSize: 13, fontWeight: '400' }}> {item.unit}</Text></Text>
+            <View key={item.label} style={{ width: many ? '25%' : '33.3%', paddingRight: many ? 6 : 8 }}>
+              <Text numberOfLines={1} style={{ color: C.soft, fontSize: many ? 11 : 12 }}>{item.label}</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={[tabular, { color: C.ink, fontSize: many ? 16 : 19, fontWeight: '600' }]}>{item.value}<Text style={{ color: C.soft, fontSize: many ? 11 : 13, fontWeight: '400' }}> {item.unit}</Text></Text>
             </View>
           ))}
-        </ScrollView>
+        </View>
       </View>
     </View>
   );

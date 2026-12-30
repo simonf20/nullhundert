@@ -55,6 +55,7 @@ class ObdLink {
     this.elm = new Elm(
       (text) => funk.write(this.id, line[1], base64Of(Array.from(text, (c) => c.charCodeAt(0)))), this.wanted, this.onValues,
       (pids, codes) => this.onStatus({ state: 'on', codes, offers: Object.keys(VALUES).filter((key) => isOffered(key, pids)), net: isNet(pids) }),
+      (alive) => this.onStatus({ state: alive ? 'on' : 'car' }),
     );
     return this.elm.run().catch(() => {});
   }

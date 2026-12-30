@@ -1,6 +1,6 @@
 // Was auf „Messen“ und „Live“ zu sehen ist: Messwerte, Kacheln und die Anzeige beim Messen. Dazu die Blätter in den Einstellungen.
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { FORCES, Icon, SwitchRow, useTheme } from './anzeige';
+import { FORCES, Icon, LinkRow, SwitchRow, useTheme } from './anzeige';
 import { activeCar } from './garage';
 import { FAST_VALUES, VALUES, fitting } from './obd';
 import { SIGNALS } from './signal';
@@ -19,11 +19,13 @@ export const HIDDEN = ['circle'];
 /** Fahrzeugdaten, die zum Auto passen. */
 const offered = (cfg) => fitting(cfg.devices.obd, activeCar(cfg));
 
+/** Namen der gewählten Werte in einer Zeile */
+export const valueNames = (forces, keys) => [...forces.map((key) => FORCES[key]), ...keys.map((key) => VALUES[key].name)].map((name) => t(name)).join(', ') || t('Keine');
+
 /** Zeilen für die Einstellungen: [Blatt, Name, was gerade gilt] */
 export function configRows(cfg) {
-  const names = [...cfg.forces.map((key) => FORCES[key]), ...cfg.obdValues.map((key) => VALUES[key].name)].map((name) => t(name));
   return [
-    ['values', 'Messwerte', names.join(', ') || t('Keine')],
+    ['values', 'Messwerte', valueNames(cfg.seenForces, cfg.obdValues)],
     ['tiles', 'Kacheln', cfg.hidden.length ? t('Ausgeblendet: {x}', { x: cfg.hidden.map((key) => t(TILE_NAMES[key])).join(', ') }) : t('Alle sichtbar')],
   ];
 }
@@ -45,36 +47,68 @@ function CheckRow({ label, detail, on, locked, first, role = 'checkbox', onPress
   );
 }
 
-/** Blatt mit allen Messwerten. Kennt die App das Auto schon, stehen nur die Fahrzeugdaten da, die es liefert. */
-export function ValuePicker({ cfg, onChange }) {
+const toggle = (list, key) => (list.includes(key) ? list.filter((k) => k !== key) : [...list, key]);
+
+/** Zwei Listen zum Anhaken: Fahrdynamik und Fahrzeugdaten. onForces und onKeys bekommen die neue Auswahl. */
+function ValueLists({ forces, keys, chosen, onForces, onKeys, hint }) {
   const { s } = useTheme();
-  const { forces, obdValues, devices } = cfg;
-  const keys = offered(cfg);
-  const chosen = obdValues.filter((key) => keys.includes(key));
-  const toggle = (list, key) => (list.includes(key) ? list.filter((k) => k !== key) : [...list, key]);
+  const all = keys.every((key) => chosen.includes(key));
   return (
-    <Sheet>
-      <Text accessibilityRole="header" style={[s.heading, { marginTop: 0 }]}>{t('Fahrdynamik')}</Text>
+    <>
+      <Text accessibilityRole="header" style={s.heading}>{t('Fahrdynamik')}</Text>
       <View style={s.list}>
         {Object.entries(FORCES).map(([key, name], i) => (
-          <CheckRow key={key} first={!i} label={t(name)} on={forces.includes(key)} onPress={() => onChange({ forces: toggle(forces, key) })} />
+          <CheckRow key={key} first={!i} label={t(name)} on={forces.includes(key)} onPress={() => onForces(toggle(forces, key))} />
         ))}
       </View>
-      <Text style={[s.soft, styles.hint]}>{t('Kommen vom Handy oder vom externen GPS.')}</Text>
       <Text accessibilityRole="header" style={s.heading}>{t('Fahrzeugdaten')}</Text>
+      {hint}
       <View style={s.list}>
-        {keys.map((key, i) => (
-          <CheckRow
-            key={key} first={!i} label={t(VALUES[key].name)} detail={unitText(VALUES[key].unit)} on={chosen.includes(key)}
-            onPress={() => onChange({ obdValues: toggle(chosen, key) })} />
+        <LinkRow first label={t(all ? 'Keine auswählen' : 'Alle auswählen')} onPress={() => onKeys(all ? [] : keys)} />
+        {keys.map((key) => (
+          <CheckRow key={key} label={t(VALUES[key].name)} detail={unitText(VALUES[key].unit)} on={chosen.includes(key)} onPress={() => onKeys(toggle(chosen, key))} />
         ))}
       </View>
+    </>
+  );
+}
+
+/** Blatt „Messung – Messwerte“: was der Adapter abfragt und was auf „Messen“ und „Live“ steht. Kennt die App das Auto schon, stehen nur die Fahrzeugdaten da, die es liefert. */
+export function MeasuredPicker({ cfg, onChange }) {
+  const { s } = useTheme();
+  const { devices } = cfg;
+  const keys = offered(cfg);
+  const chosen = cfg.measured.filter((key) => keys.includes(key));
+  const fast = keys.filter((key) => FAST_VALUES.includes(key) && !['power', 'gear'].includes(key)).map((key) => t(VALUES[key].name)).join(', ');
+  return (
+    <Sheet>
+      <Text style={[s.soft, styles.hint]}>{t('Angehakte Werte misst die App, und sie stehen als Kacheln auf „Messen“ und „Live“. Was du nach der Fahrt siehst, wählst du unter „Anzeige“.')}</Text>
+      <ValueLists
+        forces={cfg.forces} keys={keys} chosen={chosen} onForces={(forces) => onChange({ forces })} onKeys={(measured) => onChange({ measured })}
+        hint={(
+          <>
+            <View style={s.list}><SwitchRow first label={t('Übrige für die Analyse mitschreiben')} value={cfg.recordAll} onChange={(recordAll) => onChange({ recordAll })} /></View>
+            <Text style={[s.soft, styles.hint]}>{t(cfg.recordAll ? 'Beim Messen fragt die App auch die nicht angehakten Werte ab, ohne Kachel. Die Analyse braucht sie.' : 'Die App fragt nur die angehakten Werte ab, dafür öfter. Der Analyse fehlen dann Angaben, etwa zu Zustand und Schaltpunkten.')}</Text>
+          </>
+        )} />
       <Text style={[s.soft, styles.hint]}>
         {[
-          !devices.obd && t('Zu sehen, sobald ein OBD-Adapter verbunden ist.'), t('Du kannst beliebig viele wählen. {x} fragt die App so oft wie möglich ab, die übrigen in den Lücken dazwischen.', { x: keys.filter((key) => FAST_VALUES.includes(key) && !['power', 'gear'].includes(key)).map((key) => t(VALUES[key].name)).join(', ') }),
+          !devices.obd && t('Zu sehen, sobald ein OBD-Adapter verbunden ist.'), t('{x} fragt die App so oft wie möglich ab, die übrigen in den Lücken dazwischen.', { x: fast }),
           t(devices.obd?.offers ? 'Hier stehen nur Werte, die dein Auto liefert.' : 'Nicht jedes Auto liefert alles. Nach dem ersten Verbinden stehen hier nur noch die Werte deines Autos.'),
         ].filter(Boolean).join(' ')}
       </Text>
+    </Sheet>
+  );
+}
+
+/** Blatt „Anzeige – Messwerte“: was nach der Fahrt zu sehen ist. */
+export function ValuePicker({ cfg, onChange }) {
+  const { s } = useTheme();
+  return (
+    <Sheet>
+      <Text style={[s.soft, styles.hint]}>{t('Gilt für alles nach der Fahrt: Bestwerte, Fahrtdetails, Diagramme, Karte, Verläufe und Vergleich. Zu sehen ist nur, was bei der Fahrt aufgezeichnet wurde. Was die App misst, wählst du unter „Messung“.')}</Text>
+      <ValueLists
+        forces={cfg.seenForces} keys={Object.keys(VALUES)} chosen={cfg.obdValues} onForces={(seenForces) => onChange({ seenForces })} onKeys={(obdValues) => onChange({ obdValues })} />
     </Sheet>
   );
 }

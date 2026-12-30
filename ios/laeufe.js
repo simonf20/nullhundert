@@ -46,7 +46,7 @@ function fromCurve(run, split) {
 }
 
 /** Sekunden für den ersten Fuß. Läufe vor Version 1.6 haben den Wert nicht, dort hilft die Kurve. */
-function rolloutOf(run) {
+export function rolloutOf(run) {
   if (run.rollout !== undefined) return run.rollout;
   const { curve } = run;
   for (let i = 1, way = 0; i < curve.length; i++) {
@@ -97,7 +97,7 @@ export function lastTimes(runs, cfg) {
   return { title: text(run.demo ? 'Demo' : 'Letzte Fahrt'), date: date(run), rows };
 }
 
-const FOOT = 0.3048; // m
+export const FOOT = 0.3048; // m
 /** Zeit und Tempo an den üblichen Marken eines Dragstrips und an eigenen Strecken, als { name, seconds, kmh }. Nur, was der Lauf erreicht. Ohne 1-ft-Rollout. */
 export function marksOf(run, cfg) {
   if (brakes(run) || run.curve[0] > 5) return [];
@@ -107,11 +107,6 @@ export function marksOf(run, cfg) {
   return all.map(([name, meters]) => ({ name, ...distanceTime(run, meters) })).filter((x) => x.seconds);
 }
 
-/** 0–100 mit Rollout, wenn der Lauf es enthält. */
-export function withRollout(run) {
-  const split = makeSplit(0, 100);
-  return timingOf(run, split, { rollout: true })?.seconds ?? null;
-}
 const measure = (split, t) => (split.brakes ? t.meters : t.seconds);
 const valueText = (split, t) => (split.brakes ? decimal(t.meters, 1) : sec(t.seconds));
 
@@ -330,7 +325,7 @@ export function curveMarks(run, runs, cfg) {
   const other = best(run, runs, cfg);
   return {
     dots: s.meters ? [headlineSpan(run, cfg)[1]] : [s.from, s.to].filter((v) => v > 0).map((v) => crossing(run, v)).filter((v) => v !== null),
-    ghost: other?.curve ?? [],
+    other, otherStart: other ? start(other) : 0, ghost: other?.curve ?? [],
     shift: other ? start(run) - start(other) : 0,
   };
 }

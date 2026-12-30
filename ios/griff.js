@@ -10,9 +10,9 @@ const Lock = createContext(() => {});
 /** Für die Seite: onHold(true) hält sie an. */
 export const LockProvider = Lock.Provider;
 
-/** Fläche um den Regler. children(hold) bekommt eine Funktion, die Anfang (true) und Ende (false) des Ziehens meldet. */
-export function Grip({ children }) {
+/** Fläche um den Regler. Mit sideways hält sie die Seite nur beim Ziehen nach links oder rechts fest, nach oben und unten rollt sie weiter. children(hold) bekommt eine Funktion, die Anfang (true) und Ende (false) des Ziehens meldet. */
+export function Grip({ children, sideways = false }) {
   const lock = useContext(Lock);
-  const Frame = Native ?? View;
-  return <Frame>{children(Native ? () => {} : lock)}</Frame>;
+  if (Native) return <Native sideways={sideways}>{children(() => {})}</Native>;
+  return <View>{children(lock)}</View>;
 }
