@@ -202,8 +202,10 @@ class LiveTracker {
         wam = wam * keep + mean * (rate * seconds)
 
         val spread = waa - wa * wa / w
+        android.util.Log.i("Nullhundert", "DBG rate=$rate s=$seconds mean=$mean n=$count spread=$spread")
         if (spread < 8) return
         val slope = (wam - wm * (wa / w)) * (1 / spread)
+        android.util.Log.i("Nullhundert", "DBG slope=${slope.length} $slope")
         if (slope.length < 0.4 || slope.length > 1.8) return
         val center = wm * (1 / w)
         val raw = slope * (1 / slope.length)
