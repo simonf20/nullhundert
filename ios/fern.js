@@ -97,13 +97,13 @@ export class Remote {
   lock(text, goals, goal) {
     this.goal = goal;
     if (watch) {
-      const next = { mode: 'off', title: 'Nullhundert Pro', value: '', unit: '', label: text, detail: '', on: false, button: t('Starten'), goals, goal };
+      const next = { mode: 'off', title: 'Nullhundert PRO', value: '', unit: '', label: text, detail: '', on: false, button: t('Starten'), goals, goal };
       const key = JSON.stringify(next);
       if (key !== this.told) watch.state({ ...next, stamp: Date.now() });
       this.told = key;
     }
     if (!widget) return;
-    const props = { mode: 'off', on: false, value: '–', unit: '', label: '', goal, idle: [], start: t('Starten'), stop: t('Beenden'), titleOn: '', titleOff: '', change: t('Ziel wechseln'), asleep: true, hint: text, title: 'Nullhundert Pro' };
+    const props = { mode: 'off', on: false, value: '–', unit: '', label: '', goal, idle: [], start: t('Starten'), stop: t('Beenden'), titleOn: '', titleOff: '', change: t('Ziel wechseln'), asleep: true, hint: text, title: 'Nullhundert PRO' };
     this.next = { key: `pro ${text}`, entries: [{ date: new Date(), props }] };
     this.write();
   }

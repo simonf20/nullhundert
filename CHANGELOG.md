@@ -1,5 +1,32 @@
 # Änderungen
 
+## 1.22
+
+### Android 1.22.0
+
+- Kacheln auf „Messen“ und „Live“ lassen sich in den Einstellungen unter „Kacheln“ am Griff verschieben. Auch die Hauptkachel lässt sich ausblenden
+- Status (GPS, Kalibrierung, OBD): Die Anzeige ist entprellt, jeder Wert hat seinen festen Platz, und sie steht auf Wunsch in einer oder in drei Kacheln
+- Im Stand gilt der letzte GPS-Wert länger, statt zwischen „Warte auf GPS“ und dem Tempo zu wechseln
+- „Mit einer KI besprechen“ auch im Vergleich, mit den Werten beider Fahrten
+- GPS- und Gyro-Quelle stehen nur noch in den Fahrtdetails, wenn nicht beide das Handy sind
+- Zeiten in 10er-Schritten: mehr Abstand, die Differenz zum vorigen Schritt ist kleiner
+- Einstellungen neu geordnet: Messung, Anzeige, Geräte, Garage. „Nullhundert PRO“ steht nur ganz oben, solange es nicht freigeschaltet ist
+- Kurzanleitung mit zwei neuen Karten: Kalibrieren und was nach der Fahrt kommt
+
+### iPhone 1.22.0
+
+- Kacheln auf „Messen“ und „Live“ lassen sich in den Einstellungen unter „Kacheln“ am Griff verschieben. Auch die Hauptkachel lässt sich ausblenden
+- Status (GPS, Kalibrierung, OBD): Die Anzeige ist entprellt, jeder Wert hat seinen festen Platz, und sie steht auf Wunsch in einer oder in drei Kacheln
+- Im Stand gilt der letzte GPS-Wert länger, statt zwischen „Warte auf GPS“ und dem Tempo zu wechseln
+- „Mit einer KI besprechen“ auch im Vergleich, mit den Werten beider Fahrten
+- GPS- und Gyro-Quelle stehen nur noch in den Fahrtdetails, wenn nicht beide das Handy sind
+- Zeiten in 10er-Schritten: mehr Abstand, die Differenz zum vorigen Schritt ist kleiner
+- Einstellungen neu geordnet: Messung, Anzeige, Geräte, Garage. „Nullhundert PRO“ steht nur ganz oben, solange es nicht freigeschaltet ist
+- Kurzanleitung mit zwei neuen Karten: Kalibrieren und was nach der Fahrt kommt
+- Variante 1 und 2 des Designs gelten auch in den Einstellungen und Fahrtdetails
+- Lange Auswahllisten, etwa die zweite Fahrt im Vergleich, öffnen sich als eigenes Blatt
+- Hält iOS die Ortung im Stand an, stößt die App sie neu an
+
 ## 1.21
 
 ### Android 1.21.0

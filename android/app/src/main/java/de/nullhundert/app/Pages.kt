@@ -1,15 +1,12 @@
 package de.nullhundert.app
 
-import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,6 +22,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -55,6 +53,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -160,7 +160,10 @@ class UiState(
     val clearTop: Boolean,
     /** Minuten startklar nach dem Verlassen */
     val stay: Int,
-    val spot: StartPoint?
+    val spot: StartPoint?,
+    /** Kacheln in der gewählten Reihenfolge und wie der Status aussieht */
+    val tiles: List<Tile>,
+    val statusLook: StatusLook
 )
 
 val IDLE_CHOICES = listOf(2, 5, 10, 20, 30, 0)
@@ -534,10 +537,8 @@ fun SettingsPage(state: UiState, padding: PaddingValues, actions: SettingsAction
 @Composable
 private fun AllSettings(state: UiState, actions: SettingsActions) {
     val pro = if (!Pro.on) R.string.pro_row else if (Pro.owned.isEmpty()) R.string.pro_row_test else R.string.pro_row_have
-    Group { OpenItem(stringResource(R.string.pro_name), stringResource(pro), 0, 1) { actions.configure("pro") } }
-
-    Heading(stringResource(R.string.garage))
-    GarageList(state.cars, actions.editCar, actions.addCar)
+    val proRow = @Composable { Group { OpenItem(stringResource(R.string.pro_name), stringResource(pro), 0, 1) { actions.configure("pro") } } }
+    if (!Pro.on) proRow() // Freigeschaltet steht es weiter unten
 
     Heading(stringResource(R.string.set_measure))
     Group {
@@ -551,8 +552,6 @@ private fun AllSettings(state: UiState, actions: SettingsActions) {
         SwitchItem(stringResource(R.string.voice), stringResource(R.string.voice_detail), state.voice, 3, 4, actions.voice)
     }
 
-    DeviceSettings(state, actions)
-
     Heading(stringResource(R.string.set_display))
     Group {
         val rows = configRows(state)
@@ -561,6 +560,16 @@ private fun AllSettings(state: UiState, actions: SettingsActions) {
             stringResource(R.string.set_look), "${stringResource(state.design.title)}, ${stringResource(state.signal.title)}", rows.size, rows.size + 2
         ) { actions.configure("look") }
         OpenItem(stringResource(R.string.set_language), "${languageName(state.language)}, ${Units.name}", rows.size + 1, rows.size + 2) { actions.configure("language") }
+    }
+
+    DeviceSettings(state, actions)
+
+    Heading(stringResource(R.string.garage))
+    GarageList(state.cars, actions.editCar, actions.addCar)
+
+    if (Pro.on) {
+        Spacer(Modifier.height(8.dp))
+        proRow()
     }
 
     Heading(stringResource(R.string.set_help))

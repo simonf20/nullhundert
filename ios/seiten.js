@@ -1,6 +1,6 @@
 // Inhalte der Seiten und der beiden Blätter. Titel und Leisten liefert rahmen.ios.js.
 import { setStringAsync } from 'expo-clipboard';
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaProvider, initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -29,7 +29,7 @@ import {
 import { driveChannels, loadPoints } from './fahrt';
 import { LockProvider } from './griff';
 import { estimate } from './leistung';
-import { SignalPicker, configRows, valueNames } from './konfiguration';
+import { SignalPicker, configRows, tilesOf, valueNames } from './konfiguration';
 import { CURVE_STEP, WAY_UNITS, makeDistance, makeSplit } from './messung';
 import { choose } from './rahmen';
 import { SIGNALS } from './signal';
@@ -287,28 +287,33 @@ export function MeasurePage({ texts, obd, onCalibrate, idle, off, running, live,
   const runs = runsOf(all, cfg);
   const run = runs[0];
   const seen = (tile) => !cfg.hidden.includes(tile);
+  // Der gemerkte Startpunkt gehört zur Hauptkachel
+  const spotCard = spot && !running && <SpotCard spot={spot} near={off ? null : near} run={spotRun} cfg={cfg} onRemove={onSpot} />;
+  const empty = <View style={s.card}><Text style={s.soft}>{text('Nach der ersten Fahrt stehen hier Kurve und Bestwerte.')}</Text></View>;
+  // Während des Laufs zählt nur, was gerade passiert
+  const tiles = {
+    main: <><StateCard {...mainCard({ texts, off, running, finished, runs, cfg })} goal={cfg.main} live={off ? null : live} />{spotCard}</>,
+    sources: <SourceBar live={live} look={cfg.statusLook} idle={idle} obd={obd} onCalibrate={onCalibrate} />,
+    live: !off && <LiveView live={live} forces={cfg.forces} circle={seen('circle')} />,
+    last: !running && (run ? (
+      <Pressable accessibilityRole="button" accessibilityLabel={text('Letzte Fahrt, Einzelheiten öffnen')} onPress={() => onOpen(run)} style={s.card}>
+        <View style={styles.between}>
+          <Text style={[s.strong, { flex: 1 }]}>{text(run.demo ? 'Demo' : 'Letzte Fahrt')}, {headline(run, cfg).label}</Text>
+          <Text style={s.number}>{headlineValue(run, cfg)} {headlineUnit(run, cfg)}</Text>
+          <Icon name="next" color={C.soft} size={20} />
+        </View>
+        {/* Steht sonst schon in der Hauptkarte */}
+        {(finished?.time !== run.time || !seen('main')) && <Comparison run={run} runs={runs} cfg={cfg} />}
+        <Curve run={run} runs={runs} cfg={cfg} />
+      </Pressable>
+    ) : empty),
+    best: !running && (run || !seen('last') ? (run ? <BestCard runs={runs} drives={runsOf(drives, cfg)} cfg={cfg} onOpen={onOpen} onOpenDrive={onOpenDrive} /> : empty) : null),
+  };
   return (
     <>
       <Page tab bottom={90}>
-        <StateCard {...mainCard({ texts, off, running, finished, runs, cfg })} goal={cfg.main} live={off ? null : live} />
-        {seen('sources') && <SourceBar live={live} idle={idle} obd={obd} onCalibrate={onCalibrate} />}
-        {spot && !running && <SpotCard spot={spot} near={off ? null : near} run={spotRun} cfg={cfg} onRemove={onSpot} />}
-        {!off && seen('live') && <LiveView live={live} forces={cfg.forces} circle={seen('circle')} />}
-        {/* Während des Laufs zählt nur, was gerade passiert */}
-        {!running && run && seen('last') && (
-          <Pressable accessibilityRole="button" accessibilityLabel={text('Letzte Fahrt, Einzelheiten öffnen')} onPress={() => onOpen(run)} style={s.card}>
-            <View style={styles.between}>
-              <Text style={[s.strong, { flex: 1 }]}>{text(run.demo ? 'Demo' : 'Letzte Fahrt')}, {headline(run, cfg).label}</Text>
-              <Text style={s.number}>{headlineValue(run, cfg)} {headlineUnit(run, cfg)}</Text>
-              <Icon name="next" color={C.soft} size={20} />
-            </View>
-            {/* Steht sonst schon in der Hauptkarte */}
-            {finished?.time !== run.time && <Comparison run={run} runs={runs} cfg={cfg} />}
-            <Curve run={run} runs={runs} cfg={cfg} />
-          </Pressable>
-        )}
-        {!running && !run && (seen('last') || seen('best')) && <View style={s.card}><Text style={s.soft}>{text('Nach der ersten Fahrt stehen hier Kurve und Bestwerte.')}</Text></View>}
-        {!running && seen('best') && <BestCard runs={runs} drives={runsOf(drives, cfg)} cfg={cfg} onOpen={onOpen} onOpenDrive={onOpenDrive} />}
+        {!seen('main') && spotCard}
+        {tilesOf(cfg, 'measure').filter(seen).map((key) => <Fragment key={key}>{tiles[key]}</Fragment>)}
       </Page>
       {/* Eigener Provider: Sein unterer Rand schließt die Reiterleiste ein */}
       <SafeAreaProvider style={styles.footer} pointerEvents="box-none">
@@ -357,22 +362,29 @@ function Speed({ live: source, max, demo, cfg, obd, onCalibrate, onReset }) {
   const live = useLive(source);
   const extra = obdTiles(live, max.obd ?? {});
   const forces = forceTiles(live, max, cfg.forces);
-  const values = !cfg.hidden.includes('values') && forces.length + extra.length > 0;
-  const bars = !cfg.hidden.includes('sources');
-  // Der Tacho nimmt, was die Messwerte übrig lassen
+  const shown = tilesOf(cfg, 'speed').filter((key) => !cfg.hidden.includes(key) && (key !== 'values' || forces.length + extra.length > 0));
+  // Der Tacho nimmt, was die übrigen Kacheln frei lassen
   const [room, setRoom] = useState(0);
-  const [rest, setRest] = useState(0);
-  const [bar, setBar] = useState(0);
-  const dial = room && rest ? Math.max(236, Math.min(room - top - Math.max(bottom, TABS) - FIRST - 12 - (bars ? bar : 0) - rest, 440)) : 236;
+  const [heights, setHeights] = useState({});
+  const measure = (key) => (e) => {
+    const { height } = e.nativeEvent.layout;
+    setHeights((old) => (Math.abs((old[key] ?? 0) - height) < 0.5 ? old : { ...old, [key]: height }));
+  };
+  const others = [...shown.filter((key) => key !== 'dial'), 'end'];
+  const rest = others.every((key) => heights[key]) && others.reduce((sum, key) => sum + heights[key] + 12, 0);
+  const dial = room && rest ? Math.max(236, Math.min(room - top - Math.max(bottom, TABS) - FIRST - rest, 440)) : 236;
+  const tiles = {
+    dial: <DialCard live={live} max={max} height={dial} />,
+    sourcesLive: <SourceBar live={source} look={cfg.statusLook} obd={obd} onCalibrate={onCalibrate} />,
+    values: <ValuesCard live={live} forces={forces} extra={extra} />,
+  };
   // Rollt nur, wenn auf kleinen iPhones viele Fahrzeugdaten gewählt sind
   return (
     <ScrollView
       contentContainerStyle={{ paddingTop: FIRST, paddingHorizontal: 16, gap: 12 }} contentInsetAdjustmentBehavior="automatic"
       alwaysBounceVertical={false} onLayout={(e) => setRoom(e.nativeEvent.layout.height)}>
-      <DialCard live={live} max={max} height={dial} />
-      {bars && <View onLayout={(e) => setBar(e.nativeEvent.layout.height + 12)}><SourceBar live={source} obd={obd} onCalibrate={onCalibrate} /></View>}
-      <View onLayout={(e) => setRest(e.nativeEvent.layout.height)} style={{ gap: 12 }}>
-        {values && <ValuesCard live={live} forces={forces} extra={extra} />}
+      {shown.map((key) => <View key={key} onLayout={measure(key)}>{tiles[key]}</View>)}
+      <View onLayout={measure('end')}>
         {demo
           ? <View style={styles.reset}><Text style={s.soft}>{text('Demo')}</Text></View>
           : <Pressable accessibilityRole="button" onPress={onReset} style={styles.reset}><Text style={s.link}>{text('Werte zurücksetzen')}</Text></Pressable>}
@@ -402,7 +414,7 @@ export function EnginePage({ view, onView, onTool, compare, locked, onPro, ...pr
   return (
     <>
       <Page key={view} tab extra={SWITCHER + BELOW}>
-        {locked && <ProCard title={text('Deine Fahrten auswerten')} text={text('Analyse, Vergleich und Werkzeuge gehören zu Nullhundert Pro. Mit einer Demo kannst du dir alles ansehen.')} onOpen={onPro} />}
+        {locked && <ProCard title={text('Deine Fahrten auswerten')} text={text('Analyse, Vergleich und Werkzeuge gehören zu Nullhundert PRO. Mit einer Demo kannst du dir alles ansehen.')} onOpen={onPro} />}
         {view === 'tools' ? <ToolList onOpen={onTool} /> : view === 'compare' ? <CompareView {...compare} runs={props.runs} cfg={props.cfg} onDemo={props.onDemo} /> : <EngineView {...props} />}
       </Page>
       <SafeAreaProvider style={styles.fixed} pointerEvents="box-none">
@@ -590,7 +602,7 @@ function Steps({ run, cfg }) {
     <View key={label} accessible>
       <View style={styles.step}>
         <Text style={[s.soft, tabular]}>{label}</Text>
-        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={[s.soft, tabular, { flex: 1, textAlign: 'right', fontSize: 11 }]}>{gain}</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={[s.soft, tabular, { flex: 1, textAlign: 'right', fontSize: 9.5 }]}>{gain}</Text>
         <Text style={[s.text, tabular, styles.stepValue]}>{value}</Text>
       </View>
       <Rule />
@@ -610,7 +622,7 @@ function Steps({ run, cfg }) {
     return (
       <View style={{ paddingHorizontal: 6 }}>
         <Rule style={{ marginTop: 3, marginBottom: 6 }} />
-        <View style={{ flexDirection: 'row', gap: 14 }}>
+        <View style={{ flexDirection: 'row', gap: 16 }}>
           <View style={{ flex: 1 }}>{cells.slice(0, half)}</View>
           <View style={{ width: THIN, marginVertical: 8, backgroundColor: C.line }} />
           <View style={{ flex: 1 }}>{[...cells.slice(half), last]}</View>
@@ -620,7 +632,7 @@ function Steps({ run, cfg }) {
   };
   const line = (label, value) => (
     <View key={label} accessible>
-      <View style={{ flexDirection: 'row', alignItems: 'baseline', paddingVertical: 9 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', paddingVertical: 11 }}>
         <Text style={[s.soft, { flex: 1 }]}>{label}</Text>
         <Text style={[s.text, tabular]}>{value}</Text>
       </View>
@@ -929,14 +941,15 @@ export function SettingsPage({ cfg, onChange, off, onDemo, onConfig, onPro, onGu
   const nameOf = (list, key) => text(list.find(([k]) => k === key)[1]);
   const sense = nameOf(SENSE, cfg.launch);
   const start = cfg.idleMinutes ? text('{x}, Ende nach {y} min im Stand', { x: sense, y: cfg.idleMinutes }) : text('{x}, endet nicht von selbst', { x: sense });
+  const proRow = (
+    <View style={s.list}>
+      <OpenRow first label="Nullhundert PRO" detail={text(!pro ? 'CarPlay, Uhr, Analyse und mehr' : owned.length ? 'Freigeschaltet' : 'Freigeschaltet, Testversion')} onPress={onPro} />
+    </View>
+  );
   return (
     <Page>
-      <View style={s.list}>
-        <OpenRow first label="Nullhundert Pro" detail={text(!pro ? 'CarPlay, Uhr, Analyse und mehr' : owned.length ? 'Freigeschaltet' : 'Freigeschaltet, Testversion')} onPress={onPro} />
-      </View>
-
-      <Text accessibilityRole="header" style={[s.heading, styles.group]}>{text('Garage')}</Text>
-      <Garage cfg={cfg} {...garage} />
+      {/* Freigeschaltet steht es weiter unten */}
+      {!pro && proRow}
 
       <Text accessibilityRole="header" style={[s.heading, styles.group]}>{text('Messung')}</Text>
       <View style={s.list}>
@@ -947,14 +960,19 @@ export function SettingsPage({ cfg, onChange, off, onDemo, onConfig, onPro, onGu
       </View>
       <Text style={[s.soft, styles.hint]}>{text('Sprachausgabe nach jeder Fahrt, über das Handy oder das Auto.')}</Text>
 
-      <DeviceSettings cfg={cfg} onChange={onChange} onCar={() => onConfig('carplay')} {...devices} />
-
       <Text accessibilityRole="header" style={[s.heading, styles.group]}>{text('Anzeige')}</Text>
       <View style={s.list}>
         {configRows(cfg).map(([key, name, detail], i) => <OpenRow key={key} first={!i} label={text(name)} detail={detail} onPress={() => onConfig(key)} />)}
         <OpenRow label={text('Optik')} detail={`${nameOf(DESIGNS, cfg.design)}, ${text(SIGNALS.find(([key]) => key === cfg.signal)[1])}`} onPress={() => onConfig('look')} />
         <OpenRow label={text('Sprache und Einheit')} detail={`${nameOf(LANGUAGES, cfg.language)}, ${unitName()}`} onPress={() => onConfig('language')} />
       </View>
+
+      <DeviceSettings cfg={cfg} onChange={onChange} onCar={() => onConfig('carplay')} {...devices} />
+
+      <Text accessibilityRole="header" style={[s.heading, styles.group]}>{text('Garage')}</Text>
+      <Garage cfg={cfg} {...garage} />
+
+      {pro && <View style={{ marginTop: 20 }}>{proRow}</View>}
 
       <Text accessibilityRole="header" style={[s.heading, styles.group]}>{text('Hilfe')}</Text>
       <View style={s.list}>
@@ -980,11 +998,11 @@ const styles = StyleSheet.create({
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   hint: { paddingHorizontal: 4, fontSize: 13 },
   group: { marginTop: 20 },
-  step: { flexDirection: 'row', alignItems: 'baseline', gap: 4, paddingVertical: 9 },
+  step: { flexDirection: 'row', alignItems: 'baseline', gap: 5, paddingVertical: 11 },
   stepValue: { minWidth: 46, textAlign: 'right' },
   bar: { height: 8, borderRadius: 4, overflow: 'hidden', marginVertical: 4 },
   origin: { flexDirection: 'row', alignItems: 'center', gap: 4, borderTopWidth: THIN, paddingTop: 10 },
-  rolled: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 6, paddingTop: 9, paddingBottom: 2 },
+  rolled: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 6, paddingTop: 11, paddingBottom: 4 },
   reset: { minHeight: 44, justifyContent: 'center', alignSelf: 'center' },
   input: { width: 90, minHeight: 48, fontSize: 20, textAlign: 'right', ...tabular },
   fixed: { position: 'absolute', top: 0, left: 0, right: 0, height: 220 }, // reicht für Titelleiste und Umschalter

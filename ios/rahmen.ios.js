@@ -20,8 +20,15 @@ const edge = (top) => (GLASS ? { scrollEdgeEffects: { top, bottom: 'automatic', 
 const SOFT = edge('soft');
 const HARD = edge('hard'); // in Blättern, sonst ist der Titel über der Karte kaum zu lesen
 
-/** Auswahl als Liste von iOS. options = [{ title, selected, onPress }] */
+let openList = null;
+/** Meldet an, wie eine lange Auswahl als Blatt aufgeht: open({ title, options }). */
+export const setLongList = (open) => {
+  openList = open;
+};
+
+/** Auswahl als Liste von iOS, bei vielen Einträgen als eigenes Blatt: Dort rutscht der Titel an den Rand. options = [{ title, detail, selected, onPress }] */
 export function choose(title, options) {
+  if (options.length > 7 || options.some((o) => o.detail)) return openList({ title, options });
   ActionSheetIOS.showActionSheetWithOptions({
     title, options: [...options.map((o) => (o.selected ? `✓ ${o.title}` : o.title)), t('Abbrechen')], cancelButtonIndex: options.length,
   }, (i) => options[i]?.onPress());

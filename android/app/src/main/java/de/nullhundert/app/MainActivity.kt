@@ -238,7 +238,7 @@ class MainActivity : ComponentActivity() {
             Radio.found.orEmpty(),
             if (!Radio.exists) Bluetooth.MISSING else if (!Radio.allowed) Bluetooth.DENIED else if (!Radio.isOn) Bluetooth.OFF else Bluetooth.ON,
             MeasureService.canStartInCar(this), Runs.netTorque, Runs.shiftOn, Runs.shiftTone, Runs.shiftKind,
-            Runs.clearTop, Runs.stay, Runs.spot
+            Runs.clearTop, Runs.stay, Runs.spot, Runs.tiles, Runs.statusLook
         )
         keepScreenOn()
     }
@@ -767,7 +767,7 @@ class MainActivity : ComponentActivity() {
                                 CompareView(state, a, b, { n, run ->
                                     // Wer die andere Fahrt wählt, tauscht beide
                                     if (n == 0) pick(run, if (run.time == b?.time) a else b) else pick(if (run.time == a?.time) b else a, run)
-                                }, { pick(b, a) }, ::keepSpot) { dialog = "demo" }
+                                }, { pick(b, a) }, ::keepSpot, ::shareText) { dialog = "demo" }
                             }
                             "runs" -> RunsPage(state, padding, { openedTime = it.time }, { openedDrive = it.time }, ::chooseFile)
                             "run" -> opened?.let { run ->

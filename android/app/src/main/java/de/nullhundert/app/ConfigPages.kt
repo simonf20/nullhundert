@@ -1,23 +1,55 @@
 package de.nullhundert.app
 
-import androidx.compose.material3.MaterialTheme
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import kotlin.math.roundToInt
 
 // Was auf „Messen“ und „Live“ zu sehen ist, gleich wie konfiguration.js in der iPhone-App
 
@@ -26,11 +58,19 @@ enum class Force(@param:StringRes val title: Int) {
     SPEED(R.string.speed), GAS(R.string.acceleration), BRAKE(R.string.deceleration), SIDE(R.string.lateral)
 }
 
-/** Kacheln, die sich ausblenden lassen. Die oberste jeder Seite bleibt immer. */
+/** Kacheln je Seite in der Reihenfolge ab Werk. Der G-Kreis steht in den Live-Werten und lässt sich nur ausblenden. */
 enum class Tile(@param:StringRes val title: Int, @param:StringRes val page: Int) {
-    SOURCES(R.string.sources_tile, R.string.measure_and_live), LIVE(R.string.live_values, R.string.car_tab_measure), CIRCLE(R.string.g_circle, R.string.car_tab_measure), LAST(R.string.last_run_tile, R.string.car_tab_measure), BEST(R.string.best_values, R.string.car_tab_measure),
-    VALUES(R.string.values, R.string.live)
+    MAIN(R.string.main_tile, R.string.car_tab_measure), SOURCES(R.string.sources_tile, R.string.car_tab_measure), LIVE(R.string.live_values, R.string.car_tab_measure),
+    LAST(R.string.last_run_tile, R.string.car_tab_measure), BEST(R.string.best_values, R.string.car_tab_measure),
+    DIAL(R.string.main_tile, R.string.live), SOURCES_LIVE(R.string.sources_tile, R.string.live), VALUES(R.string.values, R.string.live),
+    CIRCLE(R.string.g_circle, 0)
 }
+
+/** Wie der Status aussieht: als Zeile ohne Kachel, in einer oder in drei Kacheln */
+enum class StatusLook(@param:StringRes val title: Int) { NONE(R.string.look_none), ONE(R.string.look_one), THREE(R.string.look_three) }
+
+/** Kacheln einer Seite in der gewählten Reihenfolge */
+fun UiState.tilesOf(page: Int) = tiles.filter { it.page == page }
 
 /** Namen der gewählten Werte in einer Zeile */
 @Composable
@@ -42,7 +82,7 @@ fun valueNames(forces: Set<Force>, keys: List<ObdValue>): String {
 /** Zeilen für die Einstellungen: Seite, Name und was gerade gilt */
 @Composable
 fun configRows(state: UiState): List<Triple<String, Int, String>> {
-    val hidden = Tile.entries.filter { it in state.hidden }.map { stringResource(it.title) }
+    val hidden = Tile.entries.filter { it in state.hidden }.map { stringResource(it.title) }.distinct()
     return listOf(
         Triple("values", R.string.values, valueNames(state.seenForces, state.obdValues)),
         Triple("tiles", R.string.tiles, if (hidden.isEmpty()) stringResource(R.string.tiles_all) else stringResource(R.string.tiles_some, hidden.joinToString()))
@@ -106,22 +146,85 @@ fun ValuesPage(state: UiState, padding: PaddingValues) = Page(padding) {
     ValueLists(state.seenForces, ObdValue.entries, state.obdValues, { Runs.seenForces = it }, { Runs.obdValues = it })
 }
 
-/** Seite zum Ein- und Ausblenden der Kacheln. */
+private val ROW = 60.dp // Höhe einer Zeile zum Verschieben
+
+/** Die Kacheln einer Seite zum Ausblenden und Verschieben am Griff rechts. */
 @Composable
-fun TilesPage(state: UiState, padding: PaddingValues) = Page(padding) {
-    for ((page, tiles) in Tile.entries.groupBy { it.page }) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Heading(stringResource(page))
-            Group {
-                tiles.forEachIndexed { i, tile ->
-                    SwitchItem(stringResource(tile.title), null, tile !in state.hidden, i, tiles.size) {
-                        Runs.hidden = if (it) state.hidden - tile else state.hidden + tile
-                    }
-                }
-            }
+private fun TileList(page: Int, state: UiState) {
+    val saved = state.tilesOf(page)
+    var order by remember(saved) { mutableStateOf(saved) }
+    var dragged by remember { mutableStateOf<Tile?>(null) }
+    var top by remember { mutableFloatStateOf(0f) }
+    val row = with(LocalDensity.current) { ROW.toPx() }
+    val colors = MaterialTheme.colorScheme
+    val up = stringResource(R.string.move_up)
+    val down = stringResource(R.string.move_down)
+    fun move(tile: Tile, place: Int) {
+        order = order.toMutableList().apply {
+            remove(tile)
+            add(place, tile)
         }
     }
+    fun drop() {
+        dragged = null
+        Runs.tiles = order + Runs.tiles.filter { it.page != page }
+    }
+    Box(Modifier.fillMaxWidth().height(ROW * saved.size).clip(CardShape).background(colors.surfaceBright)) {
+        // Immer in derselben Folge gezeichnet, sonst bricht das Ziehen ab
+        for (tile in Tile.entries.filter { it.page == page }) key(tile) {
+            val index = order.indexOf(tile)
+            val rest by animateFloatAsState(index * row, label = "tile")
+            val held = dragged == tile
+            val name = stringResource(tile.title)
+            val on = tile !in state.hidden
+            Row(
+                Modifier.fillMaxWidth().height(ROW).zIndex(if (held) 1f else 0f).offset { IntOffset(0, (if (held) top else rest).roundToInt()) }
+                    .then(if (held) Modifier.shadow(6.dp) else Modifier).background(colors.surfaceBright).padding(start = 20.dp),
+                Arrangement.spacedBy(10.dp), Alignment.CenterVertically
+            ) {
+                Text(name, Modifier.weight(1f), if (on) colors.onSurface else colors.onSurfaceVariant, maxLines = 2, style = MaterialTheme.typography.bodyLarge)
+                Switch(on, { Runs.hidden = if (it) state.hidden - tile else state.hidden + tile }, Modifier.semantics { contentDescription = name })
+                Column(
+                    Modifier.width(52.dp).fillMaxHeight().semantics {
+                        contentDescription = name
+                        customActions = listOfNotNull(
+                            if (index > 0) CustomAccessibilityAction(up) { move(tile, index - 1); drop(); true } else null,
+                            if (index < saved.lastIndex) CustomAccessibilityAction(down) { move(tile, index + 1); drop(); true } else null
+                        )
+                    }.pointerInput(tile, saved) {
+                        detectVerticalDragGestures(
+                            onDragStart = {
+                                top = order.indexOf(tile) * row
+                                dragged = tile
+                            },
+                            onDragEnd = { drop() }, onDragCancel = { drop() }
+                        ) { change, by ->
+                            change.consume()
+                            top = (top + by).coerceIn(0f, (saved.size - 1) * row)
+                            val place = (top / row).roundToInt()
+                            if (place != order.indexOf(tile)) move(tile, place)
+                        }
+                    },
+                    Arrangement.spacedBy(4.dp, Alignment.CenterVertically), Alignment.CenterHorizontally
+                ) { repeat(3) { Box(Modifier.size(20.dp, 2.dp).background(colors.onSurfaceVariant, CircleShape)) } }
+            }
+            if (!held && index < saved.lastIndex) HorizontalDivider(Modifier.offset { IntOffset(0, (rest + row).roundToInt() - 1) }.padding(start = 20.dp))
+        }
+    }
+}
+
+/** Seite für die Kacheln auf „Messen“ und „Live“: ausblenden, verschieben und wie der Status aussieht. */
+@Composable
+fun TilesPage(state: UiState, padding: PaddingValues) = Page(padding) {
+    Heading(stringResource(R.string.car_tab_measure))
+    TileList(R.string.car_tab_measure, state)
+    SwitchItem(stringResource(R.string.circle_in_live), null, Tile.CIRCLE !in state.hidden, 0, 1) { Runs.hidden = if (it) state.hidden - Tile.CIRCLE else state.hidden + Tile.CIRCLE }
+    Heading(stringResource(R.string.live))
+    TileList(R.string.live, state)
     Soft(stringResource(R.string.tiles_hint), Modifier.padding(horizontal = 4.dp))
+    if (listOf(R.string.car_tab_measure, R.string.live).any { page -> state.tilesOf(page) != Tile.entries.filter { it.page == page } }) LinkItem(stringResource(R.string.tiles_reset)) { Runs.tiles = Tile.entries }
+    Heading(stringResource(R.string.status))
+    Choice(StatusLook.entries, state.statusLook, { Runs.statusLook = it }) { stringResource(it.title) }
 }
 
 /** Auswahl der Anzeige beim Messen. Oben auf der Seite läuft die Probe. */

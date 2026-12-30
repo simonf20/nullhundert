@@ -132,12 +132,27 @@ export function startSensors(target, onError, background = true, wasBoxed = fals
     air = Barometer.addListener((b) => target.onAir({ t: b.timestamp, pressure: b.pressure, altitude: b.relativeAltitude }));
   }).catch((e) => console.warn('Barometer nicht verfügbar', e));
   if (!background) {
-    const watch = Location.watchPositionAsync({ accuracy: Location.Accuracy.BestForNavigation }, receive);
+    let heard = Date.now();
+    const listen = () => Location.watchPositionAsync({ accuracy: Location.Accuracy.BestForNavigation }, (location) => {
+      heard = Date.now();
+      receive(location);
+    });
+    let watch = listen();
     watch.catch(failed);
+    // Im Stand hält iOS die Ortung manchmal von selbst an, dann neu anstoßen
+    const nudge = setInterval(() => {
+      if (Date.now() - heard < 10000 || Date.now() - externalAt < EXTERNAL_HOLDS) return;
+      heard = Date.now();
+      const old = watch;
+      watch = listen();
+      watch.catch(() => {});
+      old.then((w) => w.remove()).catch(() => {});
+    }, 2000);
     return () => {
       release();
       imu.remove();
       air?.remove();
+      clearInterval(nudge);
       watch.then((w) => w.remove()).catch(() => {});
     };
   }

@@ -1,7 +1,7 @@
 // Texte zur Motoranalyse und der Text, den man an Claude oder eine andere KI weitergeben kann.
 import { shown, unitName } from './einheit';
-import { carName, current } from './garage';
-import { headline, headlineUnit, headlineValue } from './laeufe';
+import { carName, carOf, current } from './garage';
+import { date, headline, headlineUnit, headlineValue, sec, steps } from './laeufe';
 import { CURVE_STEP } from './messung';
 import { VALUES } from './obd';
 import { decimal, t, unitText } from './sprache';
@@ -60,9 +60,18 @@ Bitte beurteile:
 
 Trenne klar zwischen dem, was die Werte belegen, und Vermutungen. Ist eine Angabe für dieses Auto unbekannt, sag das.`;
 
-/** Der Text zum Teilen: Frage, Auto, Kennwerte und Messwerte als Tabelle. */
-export function promptFor(run, info, car, cfg) {
-  const lines = [t(PROMPT), ''];
+const PROMPT_PAIR = `Du bist Kfz-Meister und Motorentechniker. Unten stehen zwei Beschleunigungsläufe zum Vergleich, aufgezeichnet mit der App Nullhundert.
+
+Bitte beurteile:
+1. Welche Fahrt war schneller, und in welchem Bereich entsteht der Unterschied?
+2. Woran liegt es am ehesten: Start und Traktion, Schalten, Leistung, Ladedruck, Zündung, Temperaturen, Steigung oder Wetter?
+3. Wirkt eine der Fahrten auffällig, und welche Messung würde mehr Klarheit bringen?
+
+Trenne klar zwischen dem, was die Werte belegen, und Vermutungen. Ist eine Angabe für dieses Auto unbekannt, sag das.`;
+
+/** Auto, Kennwerte und Messwerte einer Fahrt als Zeilen. info darf fehlen. most = höchstens so viele Zeilen in der Tabelle */
+function linesFor(run, info, car, cfg, most) {
+  const lines = [];
   const row = (name, value) => value && lines.push(`${t(name)}: ${value}`);
   if (car) {
     const { kw, nm, kg } = current(car);
@@ -70,18 +79,37 @@ export function promptFor(run, info, car, cfg) {
   }
   row('Fahrt', `${headline(run, cfg).title}, ${headlineValue(run, cfg)} ${headlineUnit(run, cfg)}`);
   if (run.weather) row('Außentemperatur', `${whole(run.weather.temperature)} °C`);
-  const axis = info.electric ? 'km/h' : unitText('U/min');
-  if (info.peakPower) row(info.measured ? 'Leistung laut Steuergerät' : 'Leistung, geschätzt', `${whole(info.peakPower[1])} PS, ${info.peakPower[0]} ${axis}`);
-  if (info.peakTorque) row(info.electric ? 'Drehmoment am Rad' : 'Drehmoment', `${whole(info.peakTorque[1])} Nm, ${info.plateau.join('–')} ${axis}`);
-  for (const s of info.shifts) row('Schaltvorgang', `${shiftName(s)}, ${shown(s.kmh)} ${unitName()}, ${whole(s.rpm)} ${unitText('U/min')}`);
-  for (const c of info.checks) lines.push(`${checkTitle(c)}: ${checkText(c)}`);
+  if (info) {
+    const axis = info.electric ? 'km/h' : unitText('U/min');
+    if (info.peakPower) row(info.measured ? 'Leistung laut Steuergerät' : 'Leistung, geschätzt', `${whole(info.peakPower[1])} PS, ${info.peakPower[0]} ${axis}`);
+    if (info.peakTorque) row(info.electric ? 'Drehmoment am Rad' : 'Drehmoment', `${whole(info.peakTorque[1])} Nm, ${info.plateau.join('–')} ${axis}`);
+    for (const s of info.shifts) row('Schaltvorgang', `${shiftName(s)}, ${shown(s.kmh)} ${unitName()}, ${whole(s.rpm)} ${unitText('U/min')}`);
+    for (const c of info.checks) lines.push(`${checkTitle(c)}: ${checkText(c)}`);
+  }
   const keys = Object.keys(run.obd ?? {});
   const { obd } = channels(run);
   // Fünf Zeilen pro Sekunde, bei langen Läufen weniger, damit der Text handlich bleibt
-  const every = Math.max(2, Math.ceil(run.curve.length / 160));
+  const every = Math.max(2, Math.ceil(run.curve.length / most));
   lines.push('', ['s', 'km/h', ...keys.map((key) => `${t(VALUES[key].name)}${VALUES[key].unit ? ` [${unitText(VALUES[key].unit)}]` : ''}`)].join(';'));
   for (let i = 0; i < run.curve.length; i += every) {
     lines.push([(i * CURVE_STEP).toFixed(1), run.curve[i].toFixed(1), ...keys.map((key) => obd[key][i].toFixed(VALUES[key].digits))].join(';'));
   }
+  return lines;
+}
+
+/** Der Text zum Teilen: Frage, Auto, Kennwerte und Messwerte als Tabelle. */
+export const promptFor = (run, info, car, cfg) => [t(PROMPT), '', ...linesFor(run, info, car, cfg, 160)].join('\n');
+
+/** Dasselbe für zwei Fahrten im Vergleich. infos = [erste, zweite], je null ohne Fahrzeugdaten */
+export function promptForPair(runs, infos, settings, cfg) {
+  const lines = [t(PROMPT_PAIR)];
+  runs.forEach((run, n) => {
+    lines.push('', `## ${t('Fahrt {x}', { x: n + 1 })}, ${date(run)}`);
+    const { grade } = run.road ?? {};
+    if (grade !== null && grade !== undefined) lines.push(`${t('Steigung')}: ${one(grade * 100)} %`);
+    const tens = steps(run);
+    if (tens.length) lines.push(`${t('Zeiten in 10er-Schritten')}: ${tens.map(([label, seconds]) => `${label} ${sec(seconds)} s`).join(', ')}`);
+    lines.push(...linesFor(run, infos[n], carOf(run, settings), cfg, 100));
+  });
   return lines.join('\n');
 }

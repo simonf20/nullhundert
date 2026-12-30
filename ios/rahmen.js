@@ -5,7 +5,11 @@ import { Icon, LinkRow, PageTitle, useTheme } from './anzeige';
 import { SignalFrame, SignalLine } from './signal';
 import { t } from './sprache';
 
-export const choose = (title, options) => Alert.alert(title, '', options.map(({ title: text, onPress }) => ({ text, onPress })));
+let openList = null;
+export const setLongList = (open) => {
+  openList = open;
+};
+export const choose = (title, options) => (options.length > 7 || options.some((o) => o.detail) ? openList({ title, options }) : Alert.alert(title, '', options.map(({ title: text, onPress }) => ({ text, onPress }))));
 
 function Button({ label, onPress }) {
   const { C } = useTheme();

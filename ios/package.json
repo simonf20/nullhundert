@@ -1,6 +1,6 @@
 {
   "name": "nullhundert",
-  "version": "1.21.0",
+  "version": "1.22.0",
   "main": "index.js",
   "dependencies": {
     "@bacons/apple-targets": "5.0.0",

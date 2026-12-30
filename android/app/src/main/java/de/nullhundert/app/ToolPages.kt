@@ -332,7 +332,7 @@ private fun CodeGroup(title: Int, codes: List<String>) {
 /** Neuerungen der letzten Versionen. */
 @Composable
 fun NewsPage(version: String, padding: PaddingValues) = Page(padding) {
-    listOf(version to R.array.news_1_21, "1.20" to R.array.news_1_20, "1.19" to R.array.news_1_19, "1.18" to R.array.news_1_18, "1.17" to R.array.news_1_17, "1.16" to R.array.news_1_16, "1.15" to R.array.news_1_15, "1.14" to R.array.news_1_14, "1.13" to R.array.news_1_13, "1.12" to R.array.news_1_12, "1.11" to R.array.news_1_11).forEach { (name, points) ->
+    listOf(version to R.array.news_1_22, "1.21" to R.array.news_1_21, "1.20" to R.array.news_1_20, "1.19" to R.array.news_1_19, "1.18" to R.array.news_1_18, "1.17" to R.array.news_1_17, "1.16" to R.array.news_1_16, "1.15" to R.array.news_1_15, "1.14" to R.array.news_1_14, "1.13" to R.array.news_1_13, "1.12" to R.array.news_1_12, "1.11" to R.array.news_1_11).forEach { (name, points) ->
         InfoCard {
             Text(stringResource(R.string.version, name), Modifier.padding(bottom = 6.dp), style = MaterialTheme.typography.titleMedium)
             for (point in stringArrayResource(points)) Row(Modifier.padding(vertical = 4.dp)) {
@@ -375,18 +375,33 @@ private fun DrawScope.picture(page: Int, ink: Ink, ready: String) {
             path("M106 118C116 90 132 72 154 60", Amber, 7f)
         }
         1 -> {
+            drawCircle(ink.ground, 66f, Offset(130f, 95f))
+            drawCircle(ink.line, 66f, Offset(130f, 95f), style = Stroke(4f))
+            drawCircle(ink.line, 32f, Offset(130f, 95f), style = Stroke(4f))
+            path("M130 78V22M112 40l18-20l18 20", ink.accent, 8f)
+            drawCircle(Amber, 11f, Offset(130f, 95f))
+            drawCircle(Color(0xFF1B7A35), 20f, Offset(190f, 146f))
+            path("M181 147l7 7l12-14", Color.White, 5f)
+        }
+        2 -> {
             drawRoundRect(Color(0xFF1B7A35), Offset(30f, 34f), Size(200f, 122f), CornerRadius(22f))
             drawCircle(Color.White, 6f, Offset(54f, 62f))
             words(ready, 70f, 69f, 20f, Color.White)
             words("0", 50f, 130f, 52f, Color.White)
             words("km/h", 90f, 130f, 20f, Color.White)
         }
-        2 -> {
+        3 -> {
             path("M36 58h188", ink.soft, 4f, dash = PathEffect.dashPathEffect(floatArrayOf(2f, 12f)))
             path("M36 160C84 112 132 76 224 44", Amber, 12f)
             drawCircle(ink.card, 11f, Offset(184f, 58f))
             drawCircle(ink.accent, 11f, Offset(184f, 58f), style = Stroke(6f))
             words("${Garage.decimal(4.03, 2)} s", 196f, 102f, 30f, ink.ink, center = true)
+        }
+        4 -> {
+            path("M36 24v132h192", ink.line, 6f)
+            path("M44 148C84 96 134 62 220 44", ink.accent, 9f)
+            path("M44 150C92 110 142 84 220 72", Amber, 7f, dash = PathEffect.dashPathEffect(floatArrayOf(4f, 14f)))
+            words("−${Garage.decimal(0.12, 2)} s", 176f, 134f, 26f, ink.ink, center = true)
         }
         else -> {
             drawRoundRect(ink.ground, Offset(24f, 76f), Size(92f, 74f), CornerRadius(16f))
@@ -400,11 +415,11 @@ private fun DrawScope.picture(page: Int, ink: Ink, ready: String) {
 }
 
 private val CARDS = listOf(
-    R.string.guide_mount to R.string.guide_mount_text, R.string.start to R.string.guide_start_text,
-    R.string.guide_drive to R.string.guide_drive_text, R.string.guide_more to R.string.guide_more_text
+    R.string.guide_mount to R.string.guide_mount_text, R.string.guide_level to R.string.guide_level_text, R.string.start to R.string.guide_start_text,
+    R.string.guide_drive to R.string.guide_drive_text, R.string.guide_after to R.string.guide_after_text, R.string.guide_more to R.string.guide_more_text
 )
 
-/** Vier Karten zum Durchwischen, beim ersten Öffnen und später unter „Kurzanleitung“. */
+/** Karten zum Durchwischen, beim ersten Öffnen und später unter „Kurzanleitung“. */
 @Composable
 fun GuidePage(padding: PaddingValues, onDone: () -> Unit) {
     val pager = rememberPagerState { CARDS.size }
