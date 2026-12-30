@@ -676,14 +676,17 @@
     <string name="spot_far">Starting point %1$s away</string>
     <string name="say_spot_in">%1$d meters to go</string>
     <string name="say_spot_go">Now</string>
-    <string name="sats_short">%1$d sats</string>
-    <string name="show_sats">Show satellites</string>
-    <string name="show_accuracy">Show accuracy</string>
-    <string name="show_adapter">Show the name of the adapter</string>
+    <string name="sats">%1$d satellites</string>
+    <string name="learn_source">Source: %1$s</string>
+    <string name="racebox">RaceBox</string>
+    <string name="phone">phone</string>
+    <string name="status_turns">Rotate the status</string>
+    <string name="status_turns_detail">Shows source, accuracy, satellites and the OBD adapter one after the other. When off, a tap switches</string>
+    <string name="say_spot_last">Last time here: %1$s</string>
     <string name="open_devices">Open devices</string>
     <string name="spot_next">Start the next run here</string>
     <string name="spot_forget">Forget starting point</string>
-    <string name="spot_kept_text">Starting point saved. Start measuring and drive there, the app shows and tells you how far it is.</string>
+    <string name="spot_kept_text">Goal: %1$s. Starting point saved. Start measuring and drive there, the app shows and tells you how far it is.</string>
     <string name="spot_same">same starting point</string>
     <string name="spot_first">Start the next run where run 1 started</string>
     <string name="spot_kept">Starting point saved</string>
@@ -736,6 +739,8 @@
     <string name="detail_exhaust">Exhaust, max.</string>
     <string name="detail_cat">Catalyst, max.</string>
     <string-array name="news_1_24">
+        <item>Status: GPS, calibration and OBD show source, accuracy, satellites and adapter one after the other. Turn it off under “Tiles”</item>
+        <item>Saving a starting point also sets the matching goal, and the announcement names the last run there</item>
         <item>Switches in gray, blue or matching the chosen background</item>
         <item>“Look” tidied up, the dash in 0-100 is now always without spaces</item>
     </string-array>
@@ -900,7 +905,6 @@
     <string name="pro_see">See Nullhundert PRO</string>
     <string name="sources_tile">Status (GPS, calibration, OBD)</string>
     <string name="calibration">Calibration</string>
-    <string name="calibration_box">Calibration RaceBox</string>
     <string name="open_drive">Open drive</string>
     <string name="yes">Yes</string>
     <string name="main_tile">Main tile</string>
@@ -912,9 +916,6 @@
     <string name="tiles_reset">Reset order</string>
     <string name="move_up">Move up</string>
     <string name="move_down">Move down</string>
-    <string name="status_on">On</string>
-    <string name="status_off">Off</string>
-    <string name="status_lost">Lost</string>
     <string name="ai_hint_pair">Shares the question and values of both runs as text, for example with the Claude app. Nothing goes online before that.</string>
     <string name="ai_prompt_pair">You are a master automotive technician and engine specialist. Below are two acceleration runs to compare, recorded with the Nullhundert app.\n\nPlease assess:\n1. Which run was faster, and in which range does the difference arise?\n2. What is the most likely cause: launch and traction, shifting, power, boost, ignition, temperatures, slope or weather?\n3. Does either run look unusual, and which measurement would make things clearer?\n\nClearly separate what the values prove from assumptions. If a detail is unknown for this car, say so.</string>
     <string name="guide_level">Calibrate once</string>

@@ -6,6 +6,7 @@ import android.graphics.Paint
 import android.net.Uri
 import android.os.SystemClock
 import android.widget.Toast
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -16,10 +17,12 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -28,8 +31,6 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -39,8 +40,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,6 +51,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -70,10 +74,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -86,6 +90,7 @@ import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 /** Oben Tacho oder G-Kreis, darunter eine Kachel mit den ausgewählten Messwerten und dem Maximum des Profils. */
 @Composable
@@ -132,79 +137,74 @@ private val LIVE_GREEN = Color(0xFF00B341)
 private val LOST_RED = Color(0xFFFF1A12)
 private const val RECENT = 10 * 60_000L // So lange bleibt ein verlorener OBD-Adapter rot
 
+private const val TURN = 2500L // ms, so lange steht jede Angabe im Statuslauf
+
 /**
- * Status auf „Messen“ und „Live“: GPS mit Genauigkeit, ob die Fahrtrichtung gelernt ist und OBD, je mit einem Punkt an fester Stelle.
- * Ohne live ist kein Sensor an, etwa ohne Erlaubnis für den Standort. onCalibrate richtet den Sensor neu aus.
- * Ein Tipp auf GPS wechselt zwischen Genauigkeit und Satelliten. Ein Tipp auf OBD zeigt den Namen des Adapters, ohne Verbindung öffnet onObd die Geräte.
+ * Status auf „Messen“ und „Live“: GPS, Kalibrierung und OBD, je mit einem Punkt an fester Stelle. Im Statuslauf folgen darauf Quelle, Abweichung,
+ * Satelliten und der Name des Adapters, sonst wechselt sie ein Tipp. Das Handy selbst nennt die Anzeige nicht als Quelle.
+ * Ohne live ist kein Sensor an, etwa ohne Erlaubnis für den Standort. onCalibrate richtet den Sensor neu aus, ohne Verbindung öffnet onObd die Geräte.
  */
 @Composable
 private fun SourceBar(state: UiState, live: Live?, onCalibrate: () -> Unit, onObd: () -> Unit) {
     val gps = live?.status ?: GpsStatus()
     val aligned = live?.aligned == true
-    val boxed = live?.boxed == true
     val three = state.statusLook == StatusLook.THREE
-    val kind = gps.source?.label ?: "GPS"
     val satellites = when {
-        !gps.on || !state.statusSats -> null
+        !gps.on -> null
         state.demo -> 17
         gps.source != null -> state.devices.find { it.first.kind != null }?.second?.satellites
         else -> MotionSensors.used?.takeIf { it > 0 }
     }
-    val exact = when {
-        !gps.on -> ""
-        satellites != null -> stringResource(R.string.sats_short, satellites)
-        else -> gps.accuracy?.let { "±${Garage.decimal(it, 1)} m" }.orEmpty()
-    }
     val obd = state.demo || state.devices.any { it.first.kind == null && it.second.state == LinkState.ON }
-    var named by rememberSaveable { mutableStateOf(false) } // Name des Adapters statt „OBD“
-    val demo = stringResource(R.string.demo)
-    val adapter = if (!named || !obd) null else if (state.demo) demo else state.devices.find { it.first.kind == null }?.first?.name
     val lost = Radio.obdLost > 0 && SystemClock.elapsedRealtime() - Radio.obdLost < RECENT
+    val gpsSteps = listOfNotNull(
+        "GPS", gps.source?.label, gps.accuracy?.takeIf { gps.on }?.let { "±${Garage.decimal(it, 1)} m" }, satellites?.let { stringResource(R.string.sats, it) }
+    )
+    val calibrationSteps = listOfNotNull(stringResource(R.string.calibration), "RaceBox".takeIf { live?.boxed == true })
+    val obdSteps = listOfNotNull("OBD", if (!obd) null else if (state.demo) stringResource(R.string.demo) else state.devices.find { it.first.kind == null }?.first?.name)
+
+    var turn by remember { mutableIntStateOf(0) }
+    LaunchedEffect(state.statusTurns) {
+        turn = 0
+        while (state.statusTurns) {
+            delay(TURN)
+            turn++
+        }
+    }
+    var gpsTaps by rememberSaveable { mutableIntStateOf(0) }
+    var obdTaps by rememberSaveable { mutableIntStateOf(0) }
     val colors = MaterialTheme.colorScheme
     fun color(on: Boolean, off: Boolean) = if (on) LIVE_GREEN else if (off) colors.outlineVariant else LOST_RED
 
-    // Als Zeile stehen Name und Wert nebeneinander, in drei Kacheln untereinander
     @Composable
-    fun item(name: String, value: String, color: Color, modifier: Modifier) {
-        val head = @Composable {
-            Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(6.dp).background(color, CircleShape))
-                Text(name, Modifier.weight(1f, false), colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall.digits().copy(fontSize = 13.sp))
+    fun RowScope.item(steps: List<String>, step: Int, color: Color, spoken: String, enabled: Boolean, hint: String?, onClick: () -> Unit) {
+        val at = step % steps.size
+        Row(
+            Modifier.weight(1f).then(if (three) Modifier.clip(RoundedCornerShape(18.dp)).background(colors.surfaceBright) else Modifier)
+                .clickable(enabled = enabled, onClickLabel = hint, role = Role.Button, onClick = onClick).semantics { contentDescription = spoken }
+                .then(if (three) Modifier.heightIn(min = 44.dp).padding(horizontal = 12.dp) else Modifier),
+            Arrangement.spacedBy(5.dp), Alignment.CenterVertically
+        ) {
+            Box(Modifier.size(6.dp).background(color, CircleShape))
+            Crossfade(at, label = "Status") { shown ->
+                Text(
+                    steps.getOrElse(shown) { steps[0] }, Modifier.clearAndSetSemantics { }, if (three) colors.onSurface else colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodySmall.digits().copy(fontSize = if (three) 14.sp else 13.sp)
+                )
             }
         }
-        if (!three) Box(modifier) { head() } else Column(modifier.background(colors.surfaceBright, RoundedCornerShape(18.dp)).padding(horizontal = 12.dp, vertical = 10.dp), Arrangement.spacedBy(2.dp)) {
-            head()
-            BasicText(
-                value, maxLines = 1, softWrap = false, style = MaterialTheme.typography.titleMedium.digits().copy(fontWeight = FontWeight.SemiBold, color = colors.onSurface),
-                autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 16.sp, stepSize = 0.5.sp)
-            )
-        }
     }
-    val hint = stringResource(R.string.learn_yes)
-    val other = stringResource(if (state.statusSats) R.string.show_accuracy else R.string.show_sats)
-    val more = stringResource(if (obd) R.string.show_adapter else R.string.open_devices)
-    val answer = stringResource(if (aligned) R.string.yes else R.string.no)
     val noSignal = stringResource(R.string.source_none)
+    val answer = stringResource(if (aligned) R.string.yes else R.string.no)
     val link = stringResource(if (obd) R.string.obd_connected else R.string.obd_missing)
     Row(
         if (state.statusLook == StatusLook.ONE) Modifier.fillMaxWidth().background(colors.surfaceBright, RoundedCornerShape(20.dp)).padding(horizontal = 16.dp, vertical = 12.dp)
         else Modifier.fillMaxWidth().padding(horizontal = if (three) 0.dp else 8.dp),
         if (three) Arrangement.spacedBy(8.dp) else Arrangement.Start
     ) {
-        item(
-            if (three) kind else "$kind $exact".trim(), exact.ifEmpty { if (gps.on) stringResource(R.string.status_on) else "–" }, color(gps.good, live == null),
-            Modifier.weight(if (three) 1f else 0.37f).clickable(enabled = gps.on, onClickLabel = other, role = Role.Button) { Runs.statusSats = !state.statusSats }
-                .semantics { if (!gps.on) contentDescription = "GPS, $noSignal" }
-        )
-        item(
-            stringResource(if (boxed && !three && adapter == null) R.string.calibration_box else R.string.calibration), if (boxed && aligned) "RaceBox" else answer, color(aligned, live == null),
-            Modifier.weight(if (three) 1f else if (adapter != null) 0.31f else 0.46f).clickable(enabled = live != null, onClickLabel = hint, role = Role.Button, onClick = onCalibrate).semantics { stateDescription = answer }
-        )
-        item(
-            adapter?.takeIf { !three } ?: "OBD", adapter ?: stringResource(if (obd) R.string.status_on else if (lost) R.string.status_lost else R.string.status_off), color(obd, !lost),
-            Modifier.weight(if (three) 1f else if (adapter != null) 0.32f else 0.17f).clickable(onClickLabel = more, role = Role.Button) { if (obd) named = !named else onObd() }
-                .semantics { contentDescription = listOfNotNull(link, adapter).joinToString() }
-        )
+        item(gpsSteps, turn + gpsTaps, color(gps.good, live == null), if (gps.on) gpsSteps.joinToString() else "GPS, $noSignal", gps.on, null) { gpsTaps++ }
+        item(calibrationSteps, turn, color(aligned, live == null), (calibrationSteps + answer).joinToString(), live != null, stringResource(R.string.learn_yes), onCalibrate)
+        item(obdSteps, turn + obdTaps, color(obd, !lost), (listOf(link) + obdSteps.drop(1)).joinToString(), true, if (obd) null else stringResource(R.string.open_devices)) { if (obd) obdTaps++ else onObd() }
     }
 }
 

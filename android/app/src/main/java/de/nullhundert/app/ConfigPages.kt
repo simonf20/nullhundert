@@ -235,6 +235,7 @@ fun TilesPage(state: UiState, padding: PaddingValues) = Page(padding) {
     if (listOf(R.string.car_tab_measure, R.string.live).any { page -> state.tilesOf(page) != Tile.entries.filter { it.page == page } }) LinkItem(stringResource(R.string.tiles_reset)) { Runs.tiles = Tile.entries }
     Heading(stringResource(R.string.status))
     Choice(StatusLook.entries, state.statusLook, { Runs.statusLook = it }) { stringResource(it.title) }
+    SwitchItem(stringResource(R.string.status_turns), stringResource(R.string.status_turns_detail), state.statusTurns, 0, 1) { Runs.statusTurns = it }
 }
 
 /** Auswahl der Anzeige beim Messen. Oben auf der Seite läuft die Probe. */

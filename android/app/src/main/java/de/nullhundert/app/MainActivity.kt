@@ -244,7 +244,7 @@ class MainActivity : ComponentActivity() {
             Radio.found.orEmpty(),
             if (!Radio.exists) Bluetooth.MISSING else if (!Radio.allowed) Bluetooth.DENIED else if (!Radio.isOn) Bluetooth.OFF else Bluetooth.ON,
             MeasureService.canStartInCar(this), Runs.netTorque, Runs.shiftOn, Runs.shiftTone, Runs.shiftKind,
-            Runs.clearTop, Runs.stay, Runs.spot, Runs.tiles, Runs.statusLook, Runs.statusSats
+            Runs.clearTop, Runs.stay, Runs.spot, Runs.tiles, Runs.statusLook, Runs.statusTurns
         )
         keepScreenOn()
     }
@@ -305,7 +305,9 @@ class MainActivity : ComponentActivity() {
     private fun keepSpot(run: SavedRun) {
         if (Runs.spot?.time == run.time) Runs.spot = null else {
             Runs.spot = Spots.of(run)
-            toast(R.string.spot_kept_text)
+            // Dasselbe Ziel wie damals, sonst ließen sich die Fahrten nicht vergleichen
+            if (run.headline in Runs.splits) Runs.chooseMain(run.headline)
+            Toast.makeText(this, getString(R.string.spot_kept_text, Runs.main.label), Toast.LENGTH_LONG).show()
         }
     }
 
@@ -946,7 +948,7 @@ class MainActivity : ComponentActivity() {
             "maxima" -> Question(
                 stringResource(R.string.reset_question), stringResource(R.string.reset_text), R.string.reset, close, Runs::resetHighest
             )
-            "learn" -> Question(stringResource(R.string.learn_title), stringResource(if ((Runs.live ?: speed).onBox) R.string.learn_box else R.string.learn_text), R.string.learn_yes, close, ::calibrate)
+            "learn" -> Question(stringResource(R.string.learn_title), (Runs.live ?: speed).onBox.let { stringResource(R.string.learn_source, stringResource(if (it) R.string.racebox else R.string.phone)) + "\n\n" + stringResource(if (it) R.string.learn_box else R.string.learn_text) }, R.string.learn_yes, close, ::calibrate)
             "assign" -> if (opened != null || drive != null) {
                 Options(
                     stringResource(if (opened != null) R.string.assign_title else R.string.assign_drive_title),

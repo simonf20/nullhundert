@@ -674,14 +674,17 @@
     <string name="spot_far">Startpunkt %1$s entfernt</string>
     <string name="say_spot_in">Noch %1$d Meter</string>
     <string name="say_spot_go">Jetzt</string>
-    <string name="sats_short">%1$d Sat.</string>
-    <string name="show_sats">Satelliten anzeigen</string>
-    <string name="show_accuracy">Genauigkeit anzeigen</string>
-    <string name="show_adapter">Namen des Adapters anzeigen</string>
+    <string name="sats">%1$d Satelliten</string>
+    <string name="learn_source">Quelle: %1$s</string>
+    <string name="racebox">RaceBox</string>
+    <string name="phone">Handy</string>
+    <string name="status_turns">Automatischer Statuslauf</string>
+    <string name="status_turns_detail">Zeigt nacheinander Quelle, Abweichung, Satelliten und den OBD-Adapter. Ausgeschaltet wechselst du mit einem Tipp</string>
+    <string name="say_spot_last">Zuletzt hier: %1$s</string>
     <string name="open_devices">Geräte öffnen</string>
     <string name="spot_next">Nächste Messung hier starten</string>
     <string name="spot_forget">Startpunkt vergessen</string>
-    <string name="spot_kept_text">Startpunkt gemerkt. Starte die Messung und fahr hin, die App zeigt und sagt dir, wie weit es noch ist.</string>
+    <string name="spot_kept_text">Ziel: %1$s. Startpunkt gemerkt. Starte die Messung und fahr hin, die App zeigt und sagt dir, wie weit es noch ist.</string>
     <string name="spot_same">gleicher Startpunkt</string>
     <string name="spot_first">Nächste Messung am Startpunkt von Fahrt 1</string>
     <string name="spot_kept">Startpunkt ist gemerkt</string>
@@ -734,6 +737,8 @@
     <string name="detail_exhaust">Abgas, max.</string>
     <string name="detail_cat">Katalysator, max.</string>
     <string-array name="news_1_24">
+        <item>Status: GPS, Kalibrierung und OBD zeigen nacheinander Quelle, Abweichung, Satelliten und Adapter. Abschalten unter „Kacheln“</item>
+        <item>Startpunkt merken stellt gleich das passende Ziel ein, und die Ansage nennt die letzte Messung dort</item>
         <item>Umschalter in Grau, Blau oder passend zum gewählten Hintergrund</item>
         <item>„Optik“ aufgeräumt, der Strich in 0-100 steht jetzt immer ohne Abstand</item>
     </string-array>
@@ -898,7 +903,6 @@
     <string name="pro_see">Nullhundert PRO ansehen</string>
     <string name="sources_tile">Status (GPS, Kalibrierung, OBD)</string>
     <string name="calibration">Kalibrierung</string>
-    <string name="calibration_box">Kalibrierung RaceBox</string>
     <string name="open_drive">Fahrt öffnen</string>
     <string name="yes">Ja</string>
     <string name="main_tile">Hauptkachel</string>
@@ -910,9 +914,6 @@
     <string name="tiles_reset">Reihenfolge zurücksetzen</string>
     <string name="move_up">Nach oben</string>
     <string name="move_down">Nach unten</string>
-    <string name="status_on">An</string>
-    <string name="status_off">Aus</string>
-    <string name="status_lost">Getrennt</string>
     <string name="ai_hint_pair">Teilt Frage und Messwerte beider Fahrten als Text, etwa an die Claude-App. Vorher geht nichts ins Netz.</string>
     <string name="ai_prompt_pair">Du bist Kfz-Meister und Motorentechniker. Unten stehen zwei Beschleunigungsläufe zum Vergleich, aufgezeichnet mit der App Nullhundert.\n\nBitte beurteile:\n1. Welche Fahrt war schneller, und in welchem Bereich entsteht der Unterschied?\n2. Woran liegt es am ehesten: Start und Traktion, Schalten, Leistung, Ladedruck, Zündung, Temperaturen, Steigung oder Wetter?\n3. Wirkt eine der Fahrten auffällig, und welche Messung würde mehr Klarheit bringen?\n\nTrenne klar zwischen dem, was die Werte belegen, und Vermutungen. Ist eine Angabe für dieses Auto unbekannt, sag das.</string>
     <string name="guide_level">Einmal kalibrieren</string>

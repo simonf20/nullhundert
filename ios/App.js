@@ -22,7 +22,7 @@ import { usePro, withoutPro } from './pro';
 import { SharePage } from './teilen';
 import { DriveRecorder, dropPoints, loadPoints, savePoints } from './fahrt';
 import {
-  MAX_ACCURACY, bestRun, clock, comparison, counted, date, headline, headlineText, headlineSide, headlineUnit, headlineValue, inRuns, parseSplit, peaks, sortSplits, spoken, summary, thin, timingFor, lastTimes,
+  MAX_ACCURACY, bestRun, clock, comparison, counted, date, headline, headlineText, headlineSide, headlineUnit, headlineValue, inRuns, parseSplit, peaks, sortSplits, spoken, spokenResult, summary, thin, timingFor, lastTimes,
 } from './laeufe';
 import { ReplayMap } from './abspielen';
 import { DEMOS, startDemo } from './demo';
@@ -181,7 +181,7 @@ function Main() {
     forces: Object.keys(FORCES), // Fahrwerte beim Messen
     hidden: HIDDEN, // ausgeblendete Kacheln
     order: {}, // Reihenfolge der Kacheln je Seite, siehe tilesOf
-    statusSats: false, // Status zeigt Satelliten statt der Genauigkeit
+    statusTurns: true, // Status zeigt nacheinander Quelle, Abweichung und Satelliten
     statusLook: 'none', // Aussehen des Status, siehe STATUS_LOOKS
     launch: 'normal', // Empfindlichkeit beim Anfahren, siehe LAUNCH
     design: 'auto', // hell, dunkel oder wie das iPhone
@@ -362,8 +362,13 @@ function Main() {
     const next = approach(spot, fix);
     if (!next) return;
     setNear((old) => (old && approachText(old, spot.rolling) === approachText(next, spot.rolling) ? old : next));
-    const words = caller.current.next(next, spot.rolling);
-    if (words && voice) announce(words);
+    let words = caller.current.next(next, spot.rolling);
+    if (!words) return;
+    // Beim ersten Mal auch, was dort zuletzt gemessen wurde
+    const before = next.state === 'here' || caller.current.told ? null : now.current.runs.find((r) => r.time === spot.time);
+    if (before) words += `. ${t('Zuletzt hier: {x}', { x: spokenResult(before, now.current.settings) })}`;
+    caller.current.told = true;
+    if (voice) announce(words);
   }
 
   const target = useMemo(() => {
@@ -476,7 +481,7 @@ function Main() {
           forces: Array.isArray(saved.forces) ? saved.forces.filter((key) => FORCES[key]) : s.forces,
           // Den G-Kreis kann man seit 1.12 ausblenden, und so fängt er auch an
           hidden: Array.isArray(saved.hidden) ? [...oldHidden(saved.hidden, saved.order).filter(isTile), ...(saved.launch ? [] : HIDDEN)] : s.hidden,
-          order: saved.order ?? s.order, statusSats: saved.statusSats === true, statusLook: STATUS_LOOKS.some(([key]) => key === saved.statusLook) ? saved.statusLook : s.statusLook,
+          order: saved.order ?? s.order, statusTurns: saved.statusTurns !== false, statusLook: STATUS_LOOKS.some(([key]) => key === saved.statusLook) ? saved.statusLook : s.statusLook,
           launch: LAUNCH[saved.launch] ? saved.launch : s.launch,
           design: DESIGNS.some(([key]) => key === saved.design) ? saved.design : s.design,
           switcher: SWITCHERS.some(([key]) => key === saved.switcher) ? saved.switcher : saved.blueSwitch === true ? 'blue' : s.switcher, // blueSwitch gab es bis 1.23
@@ -984,7 +989,6 @@ function Main() {
     name: !off && demo.current ? t('Demo') : devices.obd?.name,
     onOpen: () => (devices.obd ? setSetup('devices') : withPro(() => setSearch('obd'))()),
   };
-  const onSats = (statusSats) => change({ statusSats });
   const newGuest = () => setSettings((s) => ({ ...s, car: null, guest: Date.now(), maxima: withoutGuests(s.maxima), learned: withoutGuests(s.learned) }));
 
   const resetMax = () => Alert.alert(t('Werte zurücksetzen?'), t('Höchstwerte und Strecke beginnen von vorn. Deine Fahrten bleiben erhalten.'), [
@@ -1037,8 +1041,10 @@ function Main() {
   const keepSpot = (r) => {
     if (spot?.time === r.time) return change({ spot: null });
     setNear(null);
-    change({ spot: startOf(r) });
-    return Alert.alert(t('Startpunkt gemerkt'), t('Starte die Messung und fahr hin. Die App zeigt und sagt dir auf dem Handy, im Auto und auf der Uhr, wie weit es noch ist.'));
+    // Dasselbe Ziel wie damals, sonst ließen sich die Fahrten nicht vergleichen
+    const goal = splits.find((x) => x.key === headline(r, settings).key);
+    change({ spot: startOf(r), ...(goal ? { main: goal } : null) });
+    return Alert.alert(t('Startpunkt gemerkt'), t('Ziel: {x}. Starte die Messung und fahr hin. Die App zeigt und sagt dir auf dem Handy, im Auto und auf der Uhr, wie weit es noch ist.', { x: (goal ?? main).label }));
   };
   const first = allRuns.find((r) => r.time === pair[0]) ?? engineRun ?? allRuns[0] ?? null;
   const rating = (r) => {
@@ -1113,11 +1119,11 @@ function Main() {
       },
       content: (
         <MeasurePage
-          texts={texts} onSats={onSats} obd={onObd} onCalibrate={calibrate} idle={off && !located} off={off} running={running} live={live} finished={finished} runs={runs} drives={shownDrives} cfg={settings} onOpen={open} onOpenDrive={(d) => setOpenedDrive(d.time)}
+          texts={texts} obd={onObd} onCalibrate={calibrate} idle={off && !located} off={off} running={running} live={live} finished={finished} runs={runs} drives={shownDrives} cfg={settings} onOpen={open} onOpenDrive={(d) => setOpenedDrive(d.time)}
           onToggle={off ? start : stop} spot={spot} near={near} spotRun={runs.find((r) => r.time === spot?.time)} onSpot={() => change({ spot: null })} />
       ),
     },
-    { key: 'speed', title: t('Live'), profile, content: <SpeedPage cfg={settings} onSats={onSats} obd={onObd} onCalibrate={calibrate} live={live} demo={!off && demo.current} max={!off && demo.current ? demoMax : maxOf(settings, runs)} onReset={resetMax} /> },
+    { key: 'speed', title: t('Live'), profile, content: <SpeedPage cfg={settings} obd={onObd} onCalibrate={calibrate} live={live} demo={!off && demo.current} max={!off && demo.current ? demoMax : maxOf(settings, runs)} onReset={resetMax} /> },
     {
       key: 'engine',
       title: t('Analyse'),
