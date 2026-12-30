@@ -2,6 +2,8 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import { getDocumentAsync } from 'expo-document-picker';
 import * as Sharing from 'expo-sharing';
+import { Share } from 'react-native';
+import { pageOf } from './bericht';
 import { curveCsv, fileName, rawCsv } from './laeufe';
 import { driveCsv, driveGpx, runGpx, runLine } from './tausch';
 
@@ -24,25 +26,36 @@ export function removeRaw(run) {
 const KINDS = {
   csv: { mimeType: 'text/csv', UTI: 'public.comma-separated-values-text' },
   gpx: { mimeType: 'application/gpx+xml', UTI: 'com.topografix.gpx' },
+  html: { mimeType: 'text/html', UTI: 'public.html' },
+  pdf: { mimeType: 'application/pdf', UTI: 'com.adobe.pdf' },
 };
 
-/** content ist der Inhalt der Datei, kind = csv oder gpx. */
-async function share(name, kind, content) {
+/** content ist der Inhalt der Datei, message ein Text, der mitgeht. Beim PDF ist content die Seite, aus der es entsteht. */
+async function share(name, kind, content, message) {
   const target = new File(Paths.cache, name.replace(/\.csv$/, `.${kind}`));
-  await target.write(content);
-  await Sharing.shareAsync(target.uri, KINDS[kind]);
+  if (kind === 'pdf') {
+    const edge = 36;
+    const { uri } = await require('expo-print').printToFileAsync({ html: content, width: 595, height: 842, margins: { top: edge, bottom: edge, left: edge, right: edge } });
+    if (target.exists) target.delete();
+    await new File(uri).move(target);
+  } else await target.write(content);
+  if (message) await Share.share({ url: target.uri, message });
+  else await Sharing.shareAsync(target.uri, KINDS[kind]);
 }
 
-export function shareDrive(drive, points, kind, name) {
+/** kind = csv, gpx, html oder pdf. report() liefert den Inhalt für die beiden Dokumente, siehe bericht.js */
+export async function shareDrive(drive, points, kind, { name, message, report }) {
   const file = fileName(drive).replace('nullhundert_', 'nullhundert_fahrt_');
-  return share(file, kind, kind === 'gpx' ? driveGpx(drive, points, name) : driveCsv(drive, points));
+  if (kind === 'html' || kind === 'pdf') return share(file, kind, pageOf(report(), kind === 'pdf'));
+  return share(file, kind, kind === 'gpx' ? driveGpx(drive, points, name) : driveCsv(drive, points), message);
 }
 
-export async function shareRun(run, kind, name) {
+export async function shareRun(run, kind, { name, message, report }) {
+  if (kind === 'html' || kind === 'pdf') return share(fileName(run), kind, pageOf(report(), kind === 'pdf'));
   if (kind === 'gpx') return share(fileName(run), kind, runGpx(run, name));
   const raw = rawFile(run);
   const values = raw.exists ? await raw.text() : curveCsv(run);
-  return share(fileName(run), kind, `${runLine(run)}\n${values}`);
+  return share(fileName(run), kind, `${runLine(run)}\n${values}`, message);
 }
 
 /** Lässt eine Datei auswählen. Liefert ihren Inhalt, null bei Abbruch. */

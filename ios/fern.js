@@ -64,7 +64,8 @@ export class Remote {
    * card = { state, title, value, unit, label, detail } wie die Hauptkarte, on = Messung an, until = bis wann die App wach bleibt (ms).
    * goals sind die Namen aller Abschnitte, goal der gewählte, idle je Abschnitt { value, unit, label } ohne Messung. hint steht auf der Uhr statt eines Fehlers.
    */
-  publish(card, { on, until, goals, goal, idle, hint, boxed }) {
+  publish(card, { on, until, goals, goal, idle, hint, boxed, locked }) {
+    if (locked) return this.lock(locked, goals, goal);
     const still = t(boxed ? 'An, RaceBox nicht bewegen' : 'An, Handy nicht bewegen');
     const button = t(on ? 'Beenden' : 'Starten');
     const { state: mode, title, label } = card;
@@ -89,6 +90,21 @@ export class Remote {
     const entries = [{ date: new Date(), props }];
     if (!props.asleep) entries.push({ date: new Date(on ? Date.now() + MOST : until), props: { ...props, on: false, mode: 'off', asleep: true } });
     this.next = { key, entries };
+    this.write();
+  }
+
+  /** Ohne Pro: Widget und Uhr sagen nur, wo man es freischaltet. */
+  lock(text, goals, goal) {
+    this.goal = goal;
+    if (watch) {
+      const next = { mode: 'off', title: 'Nullhundert Pro', value: '', unit: '', label: text, detail: '', on: false, button: t('Starten'), goals, goal };
+      const key = JSON.stringify(next);
+      if (key !== this.told) watch.state({ ...next, stamp: Date.now() });
+      this.told = key;
+    }
+    if (!widget) return;
+    const props = { mode: 'off', on: false, value: '–', unit: '', label: '', goal, idle: [], start: t('Starten'), stop: t('Beenden'), titleOn: '', titleOff: '', change: t('Ziel wechseln'), asleep: true, hint: text, title: 'Nullhundert Pro' };
+    this.next = { key: `pro ${text}`, entries: [{ date: new Date(), props }] };
     this.write();
   }
 
