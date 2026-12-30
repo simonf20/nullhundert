@@ -109,7 +109,10 @@ try:
     def zu():
         S('input keyevent BACK'); time.sleep(1.5)
     wisch=lambda: (S('input swipe 850 900 200 900 200'),time.sleep(1))
-    zahnrad(); tap('Kacheln',scroll=4); tap('Drei Kacheln',scroll=3); back(); back(); demo('Aus dem Stand mit RaceBox',2); tap('Live',last=True,scroll=0); time.sleep(6); pic('a0'); time.sleep(8); pic('a1')
+    demo('Kurvige Strecke',2); tap('Live',last=True,scroll=0); time.sleep(3)
+    for i in range(5): pic(f'a{i}'); time.sleep(1.4)
+    time.sleep(12); S('input swipe 540 1900 540 900 300'); time.sleep(1); pic('b0')
+    demo('Aus dem Stand',26); tap('Analyse',last=True,scroll=0); time.sleep(2); S('input swipe 540 1900 540 900 300'); time.sleep(1); pic('b1')
     names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
     for x in names:
         t=S(f'run-as {A} cat files/{x}.txt')
