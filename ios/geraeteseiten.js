@@ -16,7 +16,7 @@ export function stateText(slot, status) {
     case 'on':
       if (slot === 'obd') return t('Verbunden');
       return status.fix ? t(status.force ? 'Verbunden, {x} Satelliten, misst auch die Beschleunigung' : 'Verbunden, {x} Satelliten', { x: status.satellites }) : t('Verbunden, sucht noch Satelliten');
-    default: return t('Wird gesucht. Ist es eingeschaltet?');
+    default: return t('Nicht verbunden, wird gesucht. Ist es eingeschaltet?');
   }
 }
 

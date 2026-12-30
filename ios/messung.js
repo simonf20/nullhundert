@@ -351,6 +351,7 @@ const sigmaOf = (fix) => (fix.external ? Math.max(fix.sigma, 0.03) * EXTERNAL_FA
 export const wholeSeconds = (fixes) => fixes.filter((f) => !f.between);
 const START_SIGMA = 0.03;
 export const CURVE_STEP = 0.1;
+export const FINE_STEP = 0.02; // s, für die Diagramme
 export const ONE_FOOT = 0.3048; // Meter
 const CURVE_LEAD = 3.5; // so viel vom Vorlauf bleibt aus der Kurve draußen
 
@@ -509,8 +510,13 @@ function solve(start, end, curveFrom, used, samples, splits, isRolling, accelera
   for (let i = 0; first + i * CURVE_STEP <= last; i++) {
     curve.push(Math.round(Math.max(0, valueAt(times, speed, first + i * CURVE_STEP)) * 36) / 10);
   }
+  // Dieselbe Kurve fünfmal so fein, nur für die Diagramme. Der Sensor liefert 100 Werte pro Sekunde.
+  const fine = [];
+  for (let i = 0; i <= (curve.length - 1) * Math.round(CURVE_STEP / FINE_STEP); i++) {
+    fine.push(Math.round(Math.max(0, valueAt(times, speed, first + i * FINE_STEP)) * 360) / 100);
+  }
   // begin gehört zur Uhr der Sensoren und verbindet die Kurve mit Höhe und Ort
-  return { begin: start + first, timings, rollout, curve, topSpeed: speed.reduce((a, b) => Math.max(a, b), 0) * 3.6 };
+  return { begin: start + first, timings, rollout, curve, fine, topSpeed: speed.reduce((a, b) => Math.max(a, b), 0) * 3.6 };
 }
 
 /** Beschleunigung in Fahrtrichtung. Die Richtung ergibt sich aus dem Lauf selbst, die Handylage ist egal. */

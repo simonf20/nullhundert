@@ -70,11 +70,12 @@ export function promptFor(run, info, car, cfg) {
   }
   row('Fahrt', `${headline(run, cfg).title}, ${headlineValue(run, cfg)} ${headlineUnit(run, cfg)}`);
   if (run.weather) row('Außentemperatur', `${whole(run.weather.temperature)} °C`);
-  if (info.peakPower) row(info.measured ? 'Leistung laut Steuergerät' : 'Leistung, geschätzt', `${whole(info.peakPower[1])} PS, ${info.peakPower[0]} ${unitText('U/min')}`);
-  if (info.peakTorque) row('Drehmoment', `${whole(info.peakTorque[1])} Nm, ${info.plateau.join('–')} ${unitText('U/min')}`);
+  const axis = info.electric ? 'km/h' : unitText('U/min');
+  if (info.peakPower) row(info.measured ? 'Leistung laut Steuergerät' : 'Leistung, geschätzt', `${whole(info.peakPower[1])} PS, ${info.peakPower[0]} ${axis}`);
+  if (info.peakTorque) row(info.electric ? 'Drehmoment am Rad' : 'Drehmoment', `${whole(info.peakTorque[1])} Nm, ${info.plateau.join('–')} ${axis}`);
   for (const s of info.shifts) row('Schaltvorgang', `${shiftName(s)}, ${shown(s.kmh)} ${unitName()}, ${whole(s.rpm)} ${unitText('U/min')}`);
   for (const c of info.checks) lines.push(`${checkTitle(c)}: ${checkText(c)}`);
-  const keys = Object.keys(run.obd);
+  const keys = Object.keys(run.obd ?? {});
   const { obd } = channels(run);
   // Fünf Zeilen pro Sekunde, bei langen Läufen weniger, damit der Text handlich bleibt
   const every = Math.max(2, Math.ceil(run.curve.length / 160));
