@@ -109,7 +109,7 @@ class MeasureService : MediaBrowserService() {
 
     private fun onSensor(boxed: Boolean) {
         Runs.boxed = boxed
-        live.moved()
+        live.moved(boxed)
         if (measurer.phase != Phase.OFF) measurer.begin()
     }
 

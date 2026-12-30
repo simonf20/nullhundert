@@ -162,7 +162,7 @@ class MainActivity : ComponentActivity() {
                 Runs.trip.onFix(fix)
                 Runs.watchMaxima(fix)
             }
-        }, onAir = { Runs.trip.onAir(it) }, onObd = { t, values -> CarData.take(t, values) }, onSensor = { speed.moved() })
+        }, onAir = { Runs.trip.onAir(it) }, onObd = { t, values -> CarData.take(t, values) }, onSensor = { speed.moved(it) })
     }
     private val version by lazy { packageManager.getPackageInfo(packageName, 0).versionName.orEmpty() }
     private var showsSpeed = false
