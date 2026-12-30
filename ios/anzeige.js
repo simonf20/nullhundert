@@ -183,14 +183,15 @@ export function Veil({ height, solid }) {
   );
 }
 
-/** Gefärbter Kopf einer Seite, hinter Titelleiste und Messanzeige. Der Inhalt rollt darunter weg. */
+/** Kopf einer Seite hinter Titelleiste und Messanzeige, darunter rollt der Inhalt weg: gefärbt oder in der Farbe der Seite mit weicher Kante. */
 export function Head() {
-  const { head } = useTheme();
-  return head && <SafeAreaProvider pointerEvents="none" style={styles.headRoom}><HeadFill color={head} /></SafeAreaProvider>;
+  return <SafeAreaProvider pointerEvents="none" style={styles.headRoom}><HeadFill /></SafeAreaProvider>;
 }
-function HeadFill({ color }) {
+function HeadFill() {
+  const { head } = useTheme();
   const { top } = useSafeAreaInsets(); // mit Titelleiste, dafür der eigene Provider
-  return <View style={{ height: top + BAND, backgroundColor: color }} />;
+  const height = top + BAND;
+  return head ? <View style={{ height, backgroundColor: head }} /> : <Veil height={height} solid={(top - 6) / height} />;
 }
 
 /** Feine Trennlinie in einer Karte. */
