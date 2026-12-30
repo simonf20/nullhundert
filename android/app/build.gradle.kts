@@ -18,12 +18,26 @@ android {
         applicationId = "de.nullhundert.app"
         minSdk = 28
         targetSdk = 36
-        versionCode = 25
-        versionName = "1.19.0"
+        versionCode = 26
+        versionName = "1.20.0"
         ndk {
             // Handys und Emulator, die Karte bringt je Prozessor eigenen Code mit
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
         }
+    }
+
+    // Für Google Play. Schlüssel und Passwort kommen nur beim Bauen auf GitHub aus den Secrets, siehe .github/workflows/play.yml
+    val keyFile = System.getenv("UPLOAD_KEYSTORE")
+    signingConfigs {
+        if (keyFile != null) create("play") {
+            storeFile = file(keyFile)
+            storePassword = System.getenv("UPLOAD_PASSWORD")
+            keyAlias = System.getenv("UPLOAD_ALIAS")
+            keyPassword = System.getenv("UPLOAD_PASSWORD")
+        }
+    }
+    buildTypes {
+        release { signingConfig = signingConfigs.findByName("play") }
     }
 
     // Gepackter Code macht die APK beim Laden halb so groß
@@ -45,6 +59,8 @@ dependencies {
     implementation("com.google.android.gms:play-services-wearable:19.0.0")
     // Pro kaufen über Google Play
     implementation("com.android.billingclient:billing-ktx:9.2.1")
+    // Google-Bibliotheken bringen sonst eine alte Fassung mit, die sich nicht mit den Abfragen von Rechten verträgt
+    implementation("androidx.fragment:fragment:1.8.9")
     // Karte ohne Konto und Schlüssel
     implementation("org.maplibre.gl:android-sdk-opengl:13.8.1")
 }

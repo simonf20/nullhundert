@@ -318,26 +318,30 @@ private fun Steps(run: SavedRun) {
     if (list.size < 3) return
     val marks = run.marks()
     val took = list.mapIndexed { i, (_, seconds) -> seconds - (list.getOrNull(i - 1)?.second ?: 0.0) }
-    // Klein unter jedem Wert derselbe mit 1-ft-Rollout: Zeit und Weg zählen erst nach dem ersten Fuß
+    // Mit 1-ft-Rollout nur einmal, für das Ende des gewählten Abschnitts: Zeit und Weg zählen erst nach dem ersten Fuß
     val rollout = run.rollout
+    val (name, whole, way) = run.topStep(list)
     // Klein daneben die Zeit für die letzten 10
     val times = list.mapIndexed { i, (label, seconds) ->
-        Step(label, "${SavedRun.seconds(seconds)} s", if (i == 0) "" else "+${SavedRun.seconds(took[i])}", "${SavedRun.seconds(seconds - rollout)} s")
+        Step(label, "${SavedRun.seconds(seconds)} s", if (i == 0) "" else "+${SavedRun.seconds(took[i])}")
     }
     val pages = listOf<Pair<String, @Composable () -> Unit>>(
-        stringResource(R.string.steps) to { StepTable(times) },
+        stringResource(R.string.steps) to { StepTable(times, name, "${SavedRun.seconds(whole - rollout)} s") },
         stringResource(R.string.step_ways) to {
             StepTable(list.mapIndexed { i, (label, _, meters) ->
-                Step(label, "${Garage.decimal(meters, 1)} m", if (i == 0) "" else "+${Garage.decimal(meters - list[i - 1].third, 1)}", "${Garage.decimal(meters - RunAnalyzer.ONE_FOOT, 1)} m")
-            })
+                Step(label, "${Garage.decimal(meters, 1)} m", if (i == 0) "" else "+${Garage.decimal(meters - list[i - 1].third, 1)}")
+            }, name, "${Garage.decimal(way - RunAnalyzer.ONE_FOOT, 1)} m")
         },
         stringResource(R.string.by_way) to {
             Column(Modifier.padding(horizontal = 6.dp)) {
                 HorizontalDivider(Modifier.padding(top = 4.dp, bottom = 6.dp))
                 marks.forEachIndexed { i, (name, end) ->
                     if (i > 0) HorizontalDivider()
-                    StepRow(name, "${SavedRun.seconds(end.seconds)} s, ${Units.shown(end.kmh)} ${Units.name}", "${SavedRun.seconds(end.seconds - rollout)} s")
+                    StepRow(name, "${SavedRun.seconds(end.seconds)} s, ${Units.shown(end.kmh)} ${Units.name}")
                 }
+                val (mark, end) = run.topMark(marks)
+                HorizontalDivider()
+                RolledRow(mark, "${SavedRun.seconds(end.seconds - rollout)} s")
             }
         }
     )
@@ -345,19 +349,19 @@ private fun Steps(run: SavedRun) {
     Soft(stringResource(R.string.rollout_small), Modifier.padding(horizontal = 4.dp))
 }
 
-/** more ist der Zuwachs zum Schritt davor, rolled derselbe Wert mit 1-ft-Rollout. */
-private class Step(val label: String, val value: String, val more: String, val rolled: String)
+/** more ist der Zuwachs zum Schritt davor. */
+private class Step(val label: String, val value: String, val more: String)
 
-/** Zwei gleich breite Spalten mit einem Strich dazwischen. */
+/** Zwei gleich breite Spalten mit einem Strich dazwischen, darunter name mit 1-ft-Rollout. */
 @Composable
-private fun StepTable(rows: List<Step>) = Column(Modifier.padding(horizontal = 6.dp)) {
+private fun StepTable(rows: List<Step>, name: String, rolled: String) = Column(Modifier.padding(horizontal = 6.dp)) {
     HorizontalDivider(Modifier.padding(top = 4.dp, bottom = 5.dp))
     Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         rows.chunked((rows.size + 1) / 2).forEachIndexed { side, part ->
             if (side > 0) VerticalDivider(Modifier.padding(vertical = 8.dp))
             Column(Modifier.weight(1f)) {
                 for (step in part) {
-                    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
                             step.label, Modifier.weight(1f).alignByBaseline(), MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false,
                             style = MaterialTheme.typography.bodyMedium.digits()
@@ -371,29 +375,24 @@ private fun StepTable(rows: List<Step>) = Column(Modifier.padding(horizontal = 6
                             style = MaterialTheme.typography.bodyLarge.digits()
                         )
                     }
-                    RolledRow(step.rolled, Modifier.padding(bottom = 6.dp))
                     HorizontalDivider()
                 }
             }
         }
     }
-}
-
-/** Klein: derselbe Wert mit 1-ft-Rollout */
-@Composable
-private fun RolledRow(value: String, modifier: Modifier = Modifier) = Row(modifier) {
-    val soft = MaterialTheme.colorScheme.onSurfaceVariant
-    Text("1 ft", Modifier.weight(1f), soft, style = MaterialTheme.typography.labelSmall)
-    Text(value, color = soft, maxLines = 1, style = MaterialTheme.typography.labelMedium.digits())
+    RolledRow(name, rolled)
 }
 
 @Composable
-private fun StepRow(label: String, value: String, rolled: String) = Column(Modifier.padding(vertical = 7.dp)) {
-    Row {
-        Soft(label, Modifier.weight(1f).alignByBaseline())
-        Text(value, Modifier.alignByBaseline(), style = MaterialTheme.typography.bodyLarge.digits())
-    }
-    RolledRow(rolled)
+private fun RolledRow(name: String, value: String) = Row(Modifier.padding(top = 10.dp, bottom = 4.dp)) {
+    Text(stringResource(R.string.with_foot, name), Modifier.weight(1f).alignByBaseline(), style = MaterialTheme.typography.bodyLarge)
+    Text(value, Modifier.alignByBaseline(), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyLarge.digits())
+}
+
+@Composable
+private fun StepRow(label: String, value: String) = Row(Modifier.padding(vertical = 8.dp)) {
+    Soft(label, Modifier.weight(1f).alignByBaseline())
+    Text(value, Modifier.alignByBaseline(), style = MaterialTheme.typography.bodyLarge.digits())
 }
 
 @Composable

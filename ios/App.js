@@ -519,7 +519,12 @@ function Main() {
     onValues: deviceValues,
     wanted: () => askedValues(now.current.settings, measurer.phase !== 'OFF'),
     onStatus(slot, next) {
-      setStatus((old) => ({ ...old, [slot]: next }));
+      setStatus((old) => {
+        if (slot !== 'obd') return { ...old, [slot]: next };
+        // lost = seit wann das Auto nicht mehr antwortet
+        const lost = !next || next.state === 'on' ? 0 : old.obd?.state === 'on' ? Date.now() : old.lost;
+        return { ...old, obd: next, lost };
+      });
       const { obd } = now.current.settings.devices;
       if (next?.offers && obd) setSettings((s) => ({ ...s, devices: { ...s.devices, obd: { ...obd, offers: next.offers, net: next.net || undefined, codes: next.codes ?? undefined, codesAt: next.codes ? Date.now() : undefined, pending: undefined, permanent: undefined } } }));
     },
@@ -678,6 +683,7 @@ function Main() {
   function stop() {
     release.current?.();
     release.current = null;
+    if (demo.current) tracker.reset(); // Was die Demo gelernt hat, gilt nicht für das Handy
     saveDrive();
     remember();
     recorder.current = null;
@@ -702,9 +708,9 @@ function Main() {
     startedAt.current = Date.now();
     setDemoMax(NO_MAX);
     lastUse.current = Date.now();
-    boxedNow.current = false;
-    setBoxed(false);
-    tracker.reset();
+    if (kind) tracker.reset(); else tracker.restart();
+    boxedNow.current = tracker.boxed;
+    setBoxed(tracker.boxed);
     trips.demo.reset();
     trips.own.begin();
     log.reset();
@@ -722,7 +728,7 @@ function Main() {
     release.current = kind ? startDemo(kind, { main: goal, car: activeCar(settings), load }, target, stop) : startSensors(target, () => {
       stop();
       Alert.alert(t('GPS nicht verfügbar'), t('Prüfe, ob die Ortungsdienste eingeschaltet sind, und starte neu.'));
-    });
+    }, true, tracker.boxed);
     activateKeepAwakeAsync('messung').catch(() => {});
   }
 
@@ -743,41 +749,56 @@ function Main() {
     if (await mayLocate()) begin();
   }
 
-  // Die Seite „Tempo“ zeigt das Tempo auch ohne Messung, dann aber nur, solange sie zu sehen ist.
-  const watching = tab === 'speed' && off && inFront;
+  // „Messen“ und „Live“ zeigen GPS und Sensor auch ohne Messung, aber nur, solange sie zu sehen sind.
+  // „Messen“ fragt dafür nicht nach dem Standort, das macht erst der Start.
+  const onLive = tab === 'speed';
+  const liveNow = useRef(false);
+  liveNow.current = onLive;
+  const watching = loaded && (onLive || tab === 'measure') && off && inFront;
+  const [located, setLocated] = useState(false);
   useEffect(() => {
     if (!watching) return undefined;
     let closed = false;
-    let end = null;
-    tracker.reset();
+    const ask = onLive ? mayLocate() : getForegroundPermissionsAsync().then((p) => p.granted && p.ios?.accuracy !== 'reduced');
+    ask.then((ok) => !closed && setLocated(ok)).catch(() => {});
+    return () => {
+      closed = true;
+    };
+  }, [watching, onLive]);
+  useEffect(() => {
+    if (!watching || !located) return undefined;
+    tracker.restart();
+    let samples = 0;
+    const viewer = { isRunning: () => false, onSensor: (on) => tracker.moved(on), onImu(s) {
+      tracker.onImu(s);
+      if (++samples % 5 === 0 && liveNow.current) checkShift();
+    }, onObd: (at, values) => liveNow.current && takeObd(at, values), onFix(raw) {
+      if (raw.between) return tracker.quick(raw);
+      const fix = liveNow.current ? takeFix(raw) : raw;
+      tracker.onFix(fix);
+      if (!liveNow.current) return undefined;
+      trips.own.onFix(fix);
+      return watchMax(fix);
+    }, onAir: (air) => liveNow.current && trips.own.onAir(air) };
+    return startSensors(viewer, () => liveNow.current
+      && Alert.alert(t('GPS nicht verfügbar'), t('Prüfe, ob die Ortungsdienste eingeschaltet sind, und starte neu.')), false, tracker.boxed);
+  }, [watching, located]);
+  // Strecke, Höchstwerte und Gänge zählen nur auf „Live“
+  const counting = watching && located && onLive;
+  useEffect(() => {
+    if (!counting) return undefined;
+    tracker.resetPeaks();
+    lastFix.current = null;
     trips.own.begin();
     log.reset();
     recall();
-    mayLocate().then((ok) => {
-      if (!ok || closed) return;
-      let samples = 0;
-      const viewer = { isRunning: () => false, onSensor: (on) => tracker.moved(on), onImu(s) {
-        tracker.onImu(s);
-        if (++samples % 5 === 0) checkShift();
-      }, onObd: takeObd, onFix(raw) {
-        if (raw.between) return tracker.quick(raw);
-        const fix = takeFix(raw);
-        tracker.onFix(fix);
-        trips.own.onFix(fix);
-        return watchMax(fix);
-      }, onAir: (air) => trips.own.onAir(air) };
-      end = startSensors(viewer, () =>
-        Alert.alert(t('GPS nicht verfügbar'), t('Prüfe, ob die Ortungsdienste eingeschaltet sind, und starte neu.')), false);
-      activateKeepAwakeAsync('tempo').catch(() => {});
-    });
+    activateKeepAwakeAsync('tempo').catch(() => {});
     return () => {
-      closed = true;
-      end?.();
       trips.own.save();
       remember();
       deactivateKeepAwake('tempo').catch(() => {});
     };
-  }, [watching]);
+  }, [counting]);
 
   const change = (patch) => setSettings((s) => ({ ...s, ...patch }));
 
@@ -926,7 +947,7 @@ function Main() {
     if (measurer.phase !== 'OFF') measurer.begin();
   };
   // Verbunden heißt: Das Auto antwortet. Die Demo bringt ihr eigenes mit.
-  const onObd = (!off && demo.current) || status.obd?.state === 'on';
+  const onObd = { on: (!off && demo.current) || status.obd?.state === 'on', lost: status.lost };
   const newGuest = () => setSettings((s) => ({ ...s, car: null, guest: Date.now(), maxima: withoutGuests(s.maxima), learned: withoutGuests(s.learned) }));
 
   const resetMax = () => Alert.alert(t('Werte zurücksetzen?'), t('Höchstwerte und Strecke beginnen von vorn. Deine Fahrten bleiben erhalten.'), [
@@ -1051,7 +1072,7 @@ function Main() {
       },
       content: (
         <MeasurePage
-          texts={texts} obd={onObd} onLearn={learnAgain} off={off} running={running} live={live} finished={finished} runs={runs} drives={shownDrives} cfg={settings} onOpen={open} onOpenDrive={(d) => setOpenedDrive(d.time)}
+          texts={texts} obd={onObd} onLearn={learnAgain} idle={off && !located} off={off} running={running} live={live} finished={finished} runs={runs} drives={shownDrives} cfg={settings} onOpen={open} onOpenDrive={(d) => setOpenedDrive(d.time)}
           onToggle={off ? start : stop} spot={spot} near={near} spotRun={runs.find((r) => r.time === spot?.time)} onSpot={() => change({ spot: null })} />
       ),
     },

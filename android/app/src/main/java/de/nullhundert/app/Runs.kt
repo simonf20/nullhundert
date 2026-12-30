@@ -307,6 +307,16 @@ class SavedRun(val time: Long, val result: RunResult, val info: RunInfo = RunInf
         ?.let { if (Runs.rollout) DistanceTime(it.seconds - rollout, it.kmh) else it }
 
     /** Zeit und Tempo an den üblichen Marken eines Dragstrips und an eigenen Strecken. Nur, was der Lauf erreicht. Ohne 1-ft-Rollout. */
+    /** Der Schritt am Ende des gewählten Abschnitts, etwa 0-100, sonst der letzte. */
+    fun topStep(list: List<Triple<String, Double, Double>>): Triple<String, Double, Double> {
+        val label = Split(0.0, headline.to).label
+        return list.find { it.first == label && !headline.isWay } ?: list.last()
+    }
+
+    /** Die gewählte Strecke aus marks, sonst die längste */
+    fun topMark(marks: List<Pair<String, DistanceTime>>) =
+        (if (headline.isWay) after(headline.meters)?.let { own -> marks.find { abs(it.second.seconds - own.seconds) < 0.005 } } else null) ?: marks.last()
+
     fun marks(): List<Pair<String, DistanceTime>> {
         val own = Runs.splits.filter { it.isWay }.map { it to it.label }
         val usual = listOf(60, 330, 660, 1000, 1320).map { feet -> Split.way(feet * RunAnalyzer.ONE_FOOT).let { it to if (feet == 660 || feet == 1320) it.label else "$feet ft" } }
@@ -533,6 +543,9 @@ object Runs {
 
     /** Misst nur für die Seite „Live“, ohne Messung. */
     var viewer: LiveTracker? = null
+
+    /** Wer zuletzt mit dem Sensor im Handy gelernt hat, wo vorn ist. */
+    var lastTracker: LiveTracker? = null
 
     /** Tempo vom OBD-Adapter statt vom Handy-GPS. */
     var obdSpeed: Boolean

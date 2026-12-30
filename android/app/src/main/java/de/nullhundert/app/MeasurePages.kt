@@ -2,9 +2,8 @@ package de.nullhundert.app
 
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.clickable
+import android.os.SystemClock
 import android.widget.Toast
 import android.net.Uri
 import android.content.Intent
@@ -95,7 +94,7 @@ fun LivePage(state: UiState, padding: PaddingValues, onReset: () -> Unit, onLear
             Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            SourceBar(state, live, idle = false, onLearn)
+            if (Tile.SOURCES !in state.hidden) SourceBar(state, live, onLearn)
             SwipeCard(
                 listOf(
                     stringResource(R.string.speed) to { Dial(state.highest.speed, live?.takeIf { it.gps }) },
@@ -111,40 +110,44 @@ fun LivePage(state: UiState, padding: PaddingValues, onReset: () -> Unit, onLear
         }
     }
 
+private val LIVE_GREEN = Color(0xFF00B341)
+private val LOST_RED = Color(0xFFFF1A12)
+private const val RECENT = 10 * 60_000L // So lange bleibt ein verlorener OBD-Adapter rot
+
 /**
- * Schmale Zeile ganz oben auf „Messen“ und „Live“: woher Tempo und Beschleunigung kommen und ob alles passt.
- * idle = Es wird gerade nicht gemessen, dann sind GPS und Gyro aus. onLearn lernt die Fahrtrichtung neu.
+ * Schmale Zeile ganz oben auf „Messen“ und „Live“: GPS mit Genauigkeit, ob die Fahrtrichtung gelernt ist und OBD, je mit einem Punkt.
+ * Ohne live ist kein Sensor an, etwa ohne Erlaubnis für den Standort. onLearn lernt die Fahrtrichtung neu.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SourceBar(state: UiState, live: Live?, idle: Boolean, onLearn: () -> Unit) {
+private fun SourceBar(state: UiState, live: Live?, onLearn: () -> Unit) {
     val there = live?.gps == true
-    val accuracy = live?.accuracy
-    val boxed = live?.boxed == true
+    val accuracy = live?.accuracy?.takeIf { there }
     val aligned = live?.aligned == true
-    val where = listOfNotNull("GPS", live?.source?.takeIf { there }?.label).joinToString(" ")
-    val facts = if (!there) listOf(where, stringResource(if (idle) R.string.source_off else R.string.source_none)) else listOfNotNull(
-        where, live.rate?.let { "${max(1, it.roundToInt())} Hz" }, accuracy?.let { "${Garage.decimal(it, 1)} m" }
-    )
-    val gyro = stringResource(
-        if (boxed) (if (aligned) R.string.gyro_box else R.string.gyro_box_new) else if (idle) R.string.gyro_off else if (aligned) R.string.gyro_ready else R.string.gyro_new
-    )
+    val good = there && (accuracy == null || accuracy <= SavedRun.MAX_ACCURACY)
+    val where = listOfNotNull(live?.source?.takeIf { there }?.label ?: "GPS", accuracy?.let { "${Garage.decimal(it, 1)} m" }).joinToString(" ")
     val obd = state.demo || state.devices.any { it.first.kind == null && it.second.state == LinkState.ON }
+    val lost = Radio.obdLost > 0 && SystemClock.elapsedRealtime() - Radio.obdLost < RECENT
+    val none = MaterialTheme.colorScheme.outlineVariant
+    fun color(on: Boolean, off: Boolean) = if (on) LIVE_GREEN else if (off) none else LOST_RED
 
     @Composable
-    fun item(text: String, on: Boolean, off: Boolean, modifier: Modifier = Modifier) = Row(modifier, Arrangement.spacedBy(5.dp), Alignment.CenterVertically) {
-        val color = if (off) MaterialTheme.colorScheme.outline else if (on) Color(0xFF1FA845) else MaterialTheme.colorScheme.error
-        Box(Modifier.size(7.dp).background(color, CircleShape))
-        Text(text, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium.digits())
+    fun item(text: String, color: Color, modifier: Modifier = Modifier) = Row(modifier, Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+        Box(Modifier.size(9.dp).background(color, CircleShape))
+        Text(text, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelLarge.digits().copy(fontSize = 13.sp))
     }
     val hint = stringResource(R.string.learn_yes)
-    FlowRow(
+    val noSignal = stringResource(R.string.source_none)
+    val link = stringResource(if (obd) R.string.obd_connected else R.string.obd_missing)
+    Row(
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceBright, RoundedCornerShape(16.dp)).padding(horizontal = 13.dp, vertical = 7.dp),
-        Arrangement.SpaceBetween, Arrangement.spacedBy(3.dp)
+        Arrangement.SpaceBetween
     ) {
-        item(facts.joinToString(" | "), there && (accuracy == null || accuracy <= SavedRun.MAX_ACCURACY), idle && !there)
-        item(gyro, aligned, idle && !boxed, Modifier.clickable(enabled = !idle, onClickLabel = hint, role = Role.Button, onClick = onLearn))
-        item(stringResource(if (obd) R.string.obd_connected else R.string.obd_missing), obd, false)
+        item(where, color(good, live == null), Modifier.semantics { if (!there) contentDescription = "GPS, $noSignal" })
+        item(
+            stringResource(if (aligned) R.string.calibrated else R.string.not_calibrated), color(aligned, live == null),
+            Modifier.clickable(enabled = live != null, onClickLabel = hint, role = Role.Button, onClick = onLearn)
+        )
+        item("OBD", color(obd, !lost), Modifier.semantics { contentDescription = link })
     }
 }
 
@@ -472,9 +475,9 @@ private fun MainCard(state: UiState) {
 }
 
 @Composable
-fun MeasurePage(state: UiState, padding: PaddingValues, onLearn: () -> Unit, onOpenDrive: (Drive) -> Unit, onOpen: (SavedRun) -> Unit) = Page(padding, bottom = 96) {
+fun MeasurePage(state: UiState, padding: PaddingValues, read: () -> Live?, onLearn: () -> Unit, onOpenDrive: (Drive) -> Unit, onOpen: (SavedRun) -> Unit) = Page(padding, bottom = 96) {
     val run = state.own.firstOrNull()
-    SourceBar(state, rememberLive { Runs.live?.current() }, state.phase == Phase.OFF, onLearn)
+    if (Tile.SOURCES !in state.hidden) SourceBar(state, rememberLive(read), onLearn)
     MainCard(state)
     if (state.phase != Phase.RUNNING) state.spot?.let { SpotCard(it, state) }
     if (state.phase != Phase.OFF && Tile.LIVE !in state.hidden) LiveCard(state.forces, Tile.CIRCLE !in state.hidden)

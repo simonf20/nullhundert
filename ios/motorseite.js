@@ -206,34 +206,33 @@ function Shifts({ info }) {
   const [low, high] = [Math.min(...all) * 0.6, Math.max(...all) * 1.04];
   const place = (rpm) => (rpm - low) / (high - low);
   return (
-    <View style={[s.card, styles.tiled]}>
-      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, paddingHorizontal: 6 }}>
+    <View style={[s.card, { paddingVertical: 16 }]}>
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
         <Text accessibilityRole="header" style={[s.strong, { flex: 1 }]}>{t('Schaltpunkte')}</Text>
         {shiftTime !== null && <Text style={[s.soft, tabular]}>{shiftTime < 0.05 ? t('unter 0,1 s je Gang') : t('etwa {x} s je Gang', { x: number(shiftTime, 1) })}</Text>}
       </View>
-      {shifts.map((x) => {
+      {shifts.map((x, i) => {
         const early = x.best && x.best.rpm - x.rpm > 250;
         const late = x.best && !x.best.late && x.rpm - x.best.rpm > 250;
         const color = !x.best ? C.blue : early || late ? COLORS.torque[dark ? 1 : 0] : C.good;
         return (
-          <View key={x.t} accessible style={[styles.tile, { backgroundColor: C.inner }]}>
+          <View key={x.t} accessible style={[{ paddingVertical: 15 }, i > 0 && s.divider]}>
             <View style={styles.line}>
-              <Text style={[s.text, tabular, { fontWeight: '600', width: 58 }]}>{shiftName(x)}</Text>
-              <Text style={[s.number, { flex: 1 }]}>{number(x.rpm)}<Text style={small(C)}> {rpmUnit()}</Text></Text>
-              {x.best && <Text style={{ color, fontSize: 15, fontWeight: '600' }}>{t(early ? 'später schalten' : late ? 'früher schalten' : 'passt')}</Text>}
+              <Text style={[s.strong, tabular, { flex: 1 }]}>{shiftName(x)}</Text>
+              <Text style={s.number}>{number(x.rpm)}<Text style={small(C)}> {rpmUnit()}</Text></Text>
             </View>
-            <View style={[styles.gauge, { backgroundColor: C.line }]}>
-              <View style={{ width: `${place(x.rpm) * 100}%`, height: 6, borderRadius: 3, backgroundColor: color }} />
+            <View style={[styles.gauge, { backgroundColor: C.inner }]}>
+              <View style={{ width: `${place(x.rpm) * 100}%`, height: 8, borderRadius: 4, backgroundColor: color }} />
               {x.best && <View style={[styles.mark, { left: `${place(x.best.rpm) * 100}%`, backgroundColor: C.ink }]} />}
             </View>
             <View style={styles.line}>
-              <Text style={[s.soft, tabular, { flex: 1, fontSize: 13 }]}>{shown(x.kmh)} {unitName()}{x.load !== null ? `, ${t('Last {x} %', { x: number(x.load) })}` : ''}</Text>
-              {x.best && <Text style={[s.soft, tabular, { fontSize: 13 }]}>{t(x.best.late ? 'ab {x}' : 'ideal {x}', { x: x.best.rpm })}</Text>}
+              {x.best && <Text style={{ color, fontSize: 15, fontWeight: '600' }}>{t(early ? 'später schalten' : late ? 'früher schalten' : 'passt')}</Text>}
+              <Text style={[s.soft, tabular, { flex: 1, fontSize: 15, textAlign: 'right' }]}>{x.best ? t(x.best.late ? 'ab {x}' : 'ideal {x}', { x: number(x.best.rpm) }) : `${shown(x.kmh)} ${unitName()}`}</Text>
             </View>
           </View>
         );
       })}
-      <Text style={[s.soft, { paddingHorizontal: 6 }]}>{t('Der Strich markiert die ideale Drehzahl. Ab dort bringt der nächste Gang mehr Zug.')}</Text>
+      <Text style={[s.soft, { fontSize: 13 }]}>{t('Der Strich markiert die ideale Drehzahl. Ab dort bringt der nächste Gang mehr Zug.')}</Text>
     </View>
   );
 }
@@ -361,6 +360,6 @@ const styles = StyleSheet.create({
   tile: { borderRadius: 16, borderCurve: 'continuous', paddingHorizontal: 12, paddingVertical: 10, gap: 2 },
   point: { borderRadius: 14, borderCurve: 'continuous', paddingHorizontal: 12, paddingVertical: 8 },
   line: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  gauge: { height: 6, borderRadius: 3, marginVertical: 7 },
-  mark: { position: 'absolute', top: -3, width: 2, height: 12, marginLeft: -1, borderRadius: 1 },
+  gauge: { height: 8, borderRadius: 4, marginTop: 10, marginBottom: 9 },
+  mark: { position: 'absolute', top: -4, width: 3, height: 16, marginLeft: -1.5, borderRadius: 1.5 },
 });

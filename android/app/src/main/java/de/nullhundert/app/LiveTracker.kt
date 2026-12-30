@@ -22,8 +22,6 @@ class Live(
     val source: GpsKind? = null,
     /** Genauigkeit des Orts in Metern */
     val accuracy: Double? = null,
-    /** Gemessene GPS-Werte pro Sekunde */
-    val rate: Double? = null,
     /** Die RaceBox misst die Beschleunigung */
     val boxed: Boolean = false,
 )
@@ -43,8 +41,7 @@ class LiveTracker {
     private var speed = 0.0
     private var offSince = Double.NaN
     private var boxed = false
-    private var latest: Fix? = null
-    private var gap: Double? = null // mittlerer Abstand der GPS-Werte in s
+    private var seen = 0L // Uhrzeit des letzten GPS-Werts
 
     // Mittel des Sensors seit dem letzten GPS-Wert
     private var sum = Vec(0.0, 0.0, 0.0)
@@ -73,11 +70,36 @@ class LiveTracker {
         sum = Vec(0.0, 0.0, 0.0)
         count = 0
         boxed = false
-        latest = null
-        gap = null
+        seen = 0L
         forget()
         resetPeaks()
     }
+
+    /**
+     * Von vorn, etwa beim Start der Messung. War in other gerade noch GPS da, liegt das Handy noch gleich und die gelernte Fahrtrichtung gilt weiter.
+     * other ist, wer zuletzt gemessen hat: der Messdienst oder die Seite in der App.
+     */
+    fun restart(other: LiveTracker) {
+        val same = System.currentTimeMillis() - other.seen < 60_000
+        val sums = listOf(other.w, other.wa, other.waa)
+        val means = listOf(other.wm, other.wam)
+        val axes = listOf(other.rest, other.forward, other.right)
+        val box = other.boxed
+        reset()
+        if (!same) return
+        w = sums[0]
+        wa = sums[1]
+        waa = sums[2]
+        wm = means[0]
+        wam = means[1]
+        rest = axes[0]
+        forward = axes[1]
+        right = axes[2]
+        boxed = box
+    }
+
+    /** Die RaceBox misst die Beschleunigung. */
+    val onBox get() = boxed
 
     /** Aktuelles Tempo in km/h. */
     val kmh get() = speed * 3.6
@@ -146,19 +168,10 @@ class LiveTracker {
         }
     }
 
-    /** Abstand der GPS-Werte, mit den Zwischenwerten externer Geräte */
-    private fun pace(fix: Fix) {
-        val before = latest
-        latest = fix
-        if (before?.source != fix.source) gap = null
-        val apart = if (before != null && before.source == fix.source) fix.t - before.t else 0.0
-        if (apart > 0 && apart < 3) gap = gap?.let { it + (apart - it) * 0.1 } ?: apart
-    }
-
     /** Zwischenwert eines externen GPS: Das Tempo ist damit immer frisch, gelernt wird weiter nur einmal pro Sekunde. */
     fun quick(fix: Fix) {
         if (fix.source == GpsKind.OBD) return
-        pace(fix)
+        seen = System.currentTimeMillis()
         speed = if (fix.speed < 0.4) 0.0 else fix.speed
         peakSpeed = max(peakSpeed, kmh)
     }
@@ -166,7 +179,7 @@ class LiveTracker {
     fun onFix(fix: Fix) {
         val before = lastFix
         lastFix = fix
-        pace(fix)
+        seen = System.currentTimeMillis()
         speed = when {
             fix.speed < 0.4 -> 0.0
             forward == null -> fix.speed
@@ -219,11 +232,11 @@ class LiveTracker {
         val ahead = forward
         val side = right
         if (base == null || ahead == null || side == null) {
-            return Live(speed * 3.6, false, 0.0, 0.0, 0.0, 0.0, 0.0, gps, peakSpeed, fix?.source, fix?.accuracy, gap?.let { 1 / it }, boxed)
+            return Live(speed * 3.6, false, 0.0, 0.0, 0.0, 0.0, 0.0, gps, peakSpeed, fix?.source, fix?.accuracy, boxed)
         }
         val d = smooth - base
         return Live(
-            speed * 3.6, true, (d dot ahead) / G, (d dot side) / G, peakForward, peakBrake, peakSide, gps, peakSpeed, fix?.source, fix?.accuracy, gap?.let { 1 / it }, boxed
+            speed * 3.6, true, (d dot ahead) / G, (d dot side) / G, peakForward, peakBrake, peakSide, gps, peakSpeed, fix?.source, fix?.accuracy, boxed
         )
     }
 

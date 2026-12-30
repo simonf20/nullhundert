@@ -471,10 +471,14 @@ class MeasureService : MediaBrowserService() {
         shownRun = null
         if (started && paused) {
             paused = false
+            if (demo != null) live.reset() else {
+                live.restart(Runs.lastTracker ?: live)
+                Runs.lastTracker = live
+            }
             if (demo != null) {
                 demoTime = SystemClock.elapsedRealtime()
                 handler.post(demoTick)
-            } else if (!sensors.start()) {
+            } else if (!sensors.start(live.onBox)) {
                 stopMeasuring()
                 stopSelf()
                 return
@@ -487,7 +491,6 @@ class MeasureService : MediaBrowserService() {
                     measurer.begin()
                 }
             }
-            live.reset()
             Runs.beginTrip()
             Runs.log.reset()
             CarData.recall()
@@ -496,7 +499,7 @@ class MeasureService : MediaBrowserService() {
                 recorder = DriveRecorder(System::currentTimeMillis)
                 driveSaved = SystemClock.elapsedRealtime()
             }
-            Runs.boxed = false
+            Runs.boxed = live.onBox
             measurer.begin()
         }
         showInCar()

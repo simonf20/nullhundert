@@ -1,5 +1,38 @@
 # Änderungen
 
+## 1.20
+
+### Android 1.20.0
+
+- Zeile mit GPS, Kalibrierung und OBD: immer einzeilig, ohne Rate, mit kräftigerem Grün und Rot. „OBD“ ist grau ohne Verbindung, grün mit Verbindung und zehn Minuten lang rot, wenn sie gerade abgerissen ist
+- Die Zeile aktualisiert sich auf „Messen“ auch ohne laufende Messung und lässt sich unter „Kacheln“ ausblenden
+- Die gelernte Fahrtrichtung bleibt beim Starten der Messung erhalten
+- Schaltpunkte übersichtlicher
+- 1-ft-Rollout steht in den Tabellen und im Bericht nur noch einmal, für das Ende des gewählten Abschnitts
+
+### iPhone 1.20.0
+
+- Zeile mit GPS, Kalibrierung und OBD: immer einzeilig, ohne Rate, mit kräftigerem Grün und Rot. „OBD“ ist grau ohne Verbindung, grün mit Verbindung und zehn Minuten lang rot, wenn sie gerade abgerissen ist
+- Die Zeile aktualisiert sich auf „Messen“ auch ohne laufende Messung und lässt sich unter „Kacheln“ ausblenden
+- Die gelernte Fahrtrichtung bleibt beim Starten der Messung erhalten
+- Schaltpunkte übersichtlicher
+- 1-ft-Rollout steht in den Tabellen und im Bericht nur noch einmal, für das Ende des gewählten Abschnitts
+
+## 1.19
+
+### Android 1.19.0
+
+- Teilen: Fahrt oder Aufzeichnung als PDF, als interaktive Seite für den Browser oder als CSV mit Link und Anleitung. CSV und GPX gibt es weiter einzeln
+- Nullhundert Pro als Einmalkauf oder Monatsabo. Dazu gehören Android Auto, Uhr, externe Geräte, Analyse, Schaltempfehlung, große Karte und Teilen. Messen, eigene Abschnitte, Fahrten und Live bleiben kostenlos, Demos zeigen alles
+- Testversionen haben Pro immer. Mit „App ohne Pro ansehen“ zeigt die App sich wie ohne Kauf
+- Baut für Android 16, wie es Google Play verlangt. Signierte Dateien für die Play Console entstehen über `.github/workflows/play.yml`
+
+### iPhone 1.19.0
+
+- Teilen: Fahrt oder Aufzeichnung als PDF, als interaktive Seite für den Browser oder als CSV mit Link und Anleitung. CSV und GPX gibt es weiter einzeln
+- Nullhundert Pro als Einmalkauf oder Monatsabo. Dazu gehören CarPlay, Apple Watch, externe Geräte, Analyse, Schaltempfehlung, große Karte und Teilen. Messen, eigene Abschnitte, Fahrten und Live bleiben kostenlos, Demos zeigen alles
+- Testversionen haben Pro immer. Mit „App ohne Pro ansehen“ zeigt die App sich wie ohne Kauf
+
 ## 1.18
 
 ### Android 1.18.0

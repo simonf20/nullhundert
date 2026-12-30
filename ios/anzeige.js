@@ -33,11 +33,11 @@ export const Layer = createContext(false);
 // Flächen in Stufen wie auf gruppierten Seiten von iOS: ground = Hintergrund, card = Kachel, inner = Kachel in der Kachel
 const LIGHT = {
   ground: '#EEEEF3', card: '#FFFFFF', inner: '#EEEEF3', bar: '#FBFBFD', line: '#DADAE0', ink: '#111113', soft: '#66666B',
-  blue: '#0060DF', button: '#0060DF', good: '#1B7A35', bad: '#C4281C', delete: '#D92D20', ghost: '#A9A9B0', track: '#DADAE0', thumb: '#FFFFFF', faint: '#5C5C62', record: '#E0281C', within: '#F28A00', reached: '#1B9E3F', off: '#C9C9D0',
+  blue: '#0060DF', button: '#0060DF', good: '#1B7A35', bad: '#C4281C', delete: '#D92D20', ghost: '#A9A9B0', track: '#DADAE0', thumb: '#FFFFFF', faint: '#5C5C62', record: '#E0281C', within: '#F28A00', reached: '#1B9E3F', off: '#C9C9D0', live: '#00B341', lost: '#FF1A12',
 };
 const DARK = {
   ground: '#000000', card: '#1C1C1E', inner: '#2C2C2E', bar: '#111113', line: '#38383A', ink: '#FFFFFF', soft: '#A5A5AD',
-  blue: '#4C9BFF', button: '#0060DF', good: '#32D76B', bad: '#FF6961', delete: '#D92D20', ghost: '#77777F', track: '#3A3A3C', thumb: '#17171A', faint: '#B9B9C0', record: '#FF453A', within: '#FF9F0A', reached: '#32D76B', off: '#48484C',
+  blue: '#4C9BFF', button: '#0060DF', good: '#32D76B', bad: '#FF6961', delete: '#D92D20', ghost: '#77777F', track: '#3A3A3C', thumb: '#17171A', faint: '#B9B9C0', record: '#FF453A', within: '#FF9F0A', reached: '#32D76B', off: '#48484C', live: '#1FE066', lost: '#FF3B30',
 };
 // Variante 1 wie in den Apps von Apple: weißer oder schwarzer Hintergrund mit grauen Kacheln. Variante 2 tauscht beides.
 const WHITE = { ...LIGHT, ground: LIGHT.card, card: LIGHT.ground, inner: LIGHT.card, line: '#CCCCD4', track: '#D0D0D7' };
@@ -605,35 +605,34 @@ function LiveNumbers({ live, goal, style }) {
   );
 }
 
+const RECENT = 10 * 60000; // So lange bleibt ein verlorener OBD-Adapter rot
+
 /**
- * Schmale Zeile ganz oben auf „Messen“ und „Live“: woher Tempo und Beschleunigung kommen und ob alles passt.
- * idle = Es wird gerade nicht gemessen, dann sind GPS und Gyro aus. obd = Der Adapter liefert Werte. onLearn lernt die Fahrtrichtung neu.
+ * Schmale Zeile ganz oben auf „Messen“ und „Live“: GPS mit Genauigkeit, ob die Fahrtrichtung gelernt ist und OBD, je mit einem Punkt.
+ * idle = Es ist kein Sensor an, etwa ohne Erlaubnis für den Standort. obd = { on, lost }, lost = wann die Verbindung abbrach. onLearn lernt die Fahrtrichtung neu.
  */
 export function SourceBar({ live: source, idle, obd, onLearn }) {
   const { C } = useTheme();
-  const { gps, source: device, accuracy, rate, boxed, aligned } = useLive(source);
-  const known = GPS_KINDS[device]?.label;
+  const { gps, source: device, accuracy, boxed, aligned } = useLive(source);
   const good = gps && (accuracy === undefined || accuracy <= MAX_ACCURACY);
-  const where = known ? `GPS ${known}` : 'GPS';
-  const facts = !gps ? [where, t(idle ? 'aus' : 'kein Signal')] : [where, rate && `${Math.max(1, Math.round(rate))} Hz`, accuracy !== undefined && `${decimal(accuracy, 1)} m`].filter(Boolean);
-  const gyro = boxed ? t(aligned ? 'Gyro RaceBox genutzt' : 'Gyro RaceBox unkalibriert') : t(idle ? 'Gyro aus' : aligned ? 'Gyro kalibriert' : 'Gyro unkalibriert');
-  const item = (text, on, off) => (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-      <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: off ? C.off : on ? C.reached : C.bad }} />
-      <Text style={[tabular, { color: C.ink, fontSize: 12, fontWeight: '500' }]}>{text}</Text>
+  const where = [(gps && GPS_KINDS[device]?.label) || 'GPS', gps && accuracy !== undefined && `${decimal(accuracy, 1)} m`].filter(Boolean).join(' ');
+  const item = (text, color) => (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: color }} />
+      <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={[tabular, { color: C.ink, fontSize: 13, fontWeight: '500' }]}>{text}</Text>
     </View>
   );
   return (
     <View style={[styles.sources, { backgroundColor: C.card }]}>
-      <View accessible>{item(facts.join(' | '), good, idle && !gps)}</View>
+      <View accessible accessibilityLabel={`${where}, ${t(good ? 'gut' : gps ? 'ungenau' : 'kein Signal')}`}>{item(where, good ? C.live : idle && !gps ? C.off : C.lost)}</View>
       <Pressable
-        accessibilityRole="button" accessibilityHint={t('Neu kalibrieren')} hitSlop={{ top: 12, bottom: 12, left: 6, right: 6 }} disabled={idle && !boxed}
+        accessibilityRole="button" accessibilityHint={t('Neu kalibrieren')} hitSlop={{ top: 12, bottom: 12, left: 6, right: 6 }} disabled={idle && !gps}
         onPress={() => Alert.alert(t('Gyro neu kalibrieren?'), t(boxed ? 'Die App lernt die Fahrtrichtung neu, wenn du das nächste Mal geradeaus beschleunigst. Die RaceBox muss dabei fest liegen.' : 'Die App lernt die Fahrtrichtung neu, wenn du das nächste Mal geradeaus beschleunigst. Das Handy muss dabei fest liegen.'), [
           { text: t('Abbrechen'), style: 'cancel' }, { text: t('Neu kalibrieren'), onPress: onLearn },
         ])}>
-        {item(gyro, aligned, idle && !boxed)}
+        {item(t(aligned ? 'Kalibriert' : 'Nicht kalibriert'), aligned ? C.live : idle && !gps ? C.off : C.lost)}
       </Pressable>
-      <View accessible>{item(t(obd ? 'OBD verbunden' : 'OBD nicht verbunden'), obd)}</View>
+      <View accessible accessibilityLabel={t(obd.on ? 'OBD verbunden' : 'OBD nicht verbunden')}>{item('OBD', obd.on ? C.live : obd.lost && Date.now() - obd.lost < RECENT ? C.lost : C.off)}</View>
     </View>
   );
 }
@@ -905,7 +904,7 @@ const styles = StyleSheet.create({
   stateNumber: { fontSize: 88, fontWeight: '700', letterSpacing: -3.5, flexShrink: 1, ...tabular },
   headRoom: { position: 'absolute', top: 0, left: 0, right: 0, height: 220 }, // reicht für die Titelleiste
   tile: { flex: 1, borderRadius: 16, borderCurve: 'continuous', paddingHorizontal: 10, paddingVertical: 9, gap: 1 },
-  sources: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 10, rowGap: 3, borderRadius: 16, borderCurve: 'continuous', paddingHorizontal: 13, paddingVertical: 7 },
+  sources: { flexDirection: 'row', justifyContent: 'space-between', gap: 10, borderRadius: 16, borderCurve: 'continuous', paddingHorizontal: 13, paddingVertical: 7 },
   tileBig: { paddingHorizontal: 12, paddingVertical: 10, gap: 2 },
   swipeHead: { flexDirection: 'row', alignItems: 'center', paddingLeft: 20, paddingRight: 14 },
   speedNumber: { fontWeight: '700', textAlign: 'center', ...tabular },

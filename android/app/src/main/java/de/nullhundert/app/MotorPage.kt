@@ -433,37 +433,36 @@ private fun Shifts(info: EngineInfo) {
     val low = all.min() * 0.6
     val high = all.max() * 1.04
     fun place(rpm: Double) = ((rpm - low) / (high - low)).toFloat()
-    InfoCard(inset = 14) {
-        Row(Modifier.padding(start = 6.dp, end = 6.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    InfoCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Title(stringResource(R.string.shift_points), Modifier.weight(1f))
             Soft(if (time < 0.05) stringResource(R.string.shift_quick) else stringResource(R.string.shift_time, number(time, 1)))
         }
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (shift in info.shifts) InnerTile {
+        info.shifts.forEachIndexed { i, shift ->
+            if (i > 0) HorizontalDivider()
+            Column(Modifier.padding(vertical = 15.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(4.dp)) {
                 val best = shift.best
                 val early = best != null && best.rpm - shift.rpm > 250
                 val late = best != null && !best.late && shift.rpm - best.rpm > 250
                 val color = if (best == null) MaterialTheme.colorScheme.primary else if (early || late) torqueColor else goodColor
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(shiftName(shift), Modifier.width(58.dp).alignByBaseline(), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium.digits())
-                    Text(
-                        "${number(shift.rpm)} $rpmUnit", Modifier.weight(1f).alignByBaseline(), fontWeight = FontWeight.SemiBold,
-                        style = MaterialTheme.typography.titleLarge.digits().copy(fontSize = 20.sp)
-                    )
-                    if (best != null) Text(
-                        stringResource(if (early) R.string.shift_later else if (late) R.string.shift_earlier else R.string.shift_fits),
-                        Modifier.alignByBaseline(), color, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium
-                    )
+                Row {
+                    Text(shiftName(shift), Modifier.weight(1f).alignByBaseline(), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium.digits())
+                    Text("${number(shift.rpm.toDouble())} $rpmUnit", Modifier.alignByBaseline(), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleLarge.digits().copy(fontSize = 20.sp))
                 }
                 GaugeBar(place(shift.rpm.toDouble()), best?.let { place(it.rpm.toDouble()) }, color)
                 Row {
-                    val load = shift.load?.let { ", ${stringResource(R.string.load_value, number(it))}" }.orEmpty()
-                    Soft("${Units.shown(shift.kmh)} ${Units.name}$load", Modifier.weight(1f))
-                    if (best != null) Soft(stringResource(if (best.late) R.string.shift_from else R.string.shift_ideal, "${best.rpm}"))
+                    if (best != null) Text(
+                        stringResource(if (early) R.string.shift_later else if (late) R.string.shift_earlier else R.string.shift_fits),
+                        Modifier.weight(1f).alignByBaseline(), color, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium
+                    )
+                    Soft(
+                        if (best == null) "${Units.shown(shift.kmh)} ${Units.name}" else stringResource(if (best.late) R.string.shift_from else R.string.shift_ideal, number(best.rpm.toDouble())),
+                        Modifier.alignByBaseline()
+                    )
                 }
             }
         }
-        Soft(stringResource(R.string.shift_hint), Modifier.padding(start = 6.dp, end = 6.dp, top = 10.dp))
+        Soft(stringResource(R.string.shift_hint))
     }
 }
 

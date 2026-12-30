@@ -101,14 +101,15 @@ class MotionSensors(
         override fun onProviderDisabled(provider: String) = Unit
     }
 
-    /** false heißt: Berechtigung fehlt oder das Gerät hat kein GPS. */
-    fun start(): Boolean {
+    /** false heißt: Berechtigung fehlt oder das Gerät hat kein GPS. wasBoxed = Zuletzt maß die RaceBox, dann wartet die App kurz auf sie. */
+    fun start(wasBoxed: Boolean = false): Boolean {
         val sensor = sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) ?: return false
         return try {
             locations.requestLocationUpdates(LocationManager.GPS_PROVIDER, 0L, 0f, locationListener, Looper.getMainLooper())
             // Luftdruck und Höhe sind eine Zugabe. Ohne Barometer misst die App normal weiter.
             airListener.first = null
-            boxed = false
+            boxed = wasBoxed
+            boxAt = SystemClock.elapsedRealtime()
             val barometer = if (onAir == null) null else sensors.getDefaultSensor(Sensor.TYPE_PRESSURE)
             if (barometer != null) sensors.registerListener(airListener, barometer, AIR_MICROS)
             Radio.listener = devices
