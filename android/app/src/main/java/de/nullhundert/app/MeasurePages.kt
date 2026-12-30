@@ -60,6 +60,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.max
@@ -79,7 +80,7 @@ fun LivePage(state: UiState, padding: PaddingValues, onReset: () -> Unit, read: 
         val values = Tile.VALUES !in state.hidden && forces.size + extra.size > 0
         val rows = listOf(forces.size, extra.size).sumOf { (it + columnsFor(it) - 1) / columnsFor(it) }
         // Der Tacho nimmt, was die Messwerte übrig lassen. Gerollt wird nur auf kleinen Handys mit vielen Fahrzeugdaten.
-        val free = maxHeight - 56.dp - 64.dp
+        val free = maxHeight - 56.dp - 64.dp - 30.dp
         val dial = if (values) (free - 32.dp - 102.dp * rows).coerceIn(180.dp, 380.dp) else free.coerceIn(180.dp, 440.dp)
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 8.dp),
@@ -93,12 +94,25 @@ fun LivePage(state: UiState, padding: PaddingValues, onReset: () -> Unit, read: 
                 ),
                 dial
             )
+            Sources(live)
             if (values) ValuesCard(forces, extra)
             Box(Modifier.height(48.dp), contentAlignment = Alignment.Center) {
                 if (state.demo) Soft(stringResource(R.string.demo)) else TextButton(onReset) { Text(stringResource(R.string.reset_max)) }
             }
         }
     }
+
+/** Woher Tempo und Beschleunigung gerade kommen. */
+@Composable
+private fun Sources(live: Live?) {
+    val phone = stringResource(R.string.phone)
+    val exact = live?.accuracy?.let { " ±${if (live.source != null) Garage.decimal(it, 1) else "${max(1, it.roundToInt())}"} m" }.orEmpty()
+    val gps = if (live?.gps == true) "${live.source?.label ?: phone}$exact" else stringResource(R.string.no_signal)
+    Text(
+        "GPS: $gps  ·  ${stringResource(R.string.source_force)}: ${if (live?.boxed == true) GpsKind.RACEBOX.label else phone}",
+        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall.digits()
+    )
+}
 
 /** Eine Karte mit den ausgewählten Messwerten. circle ist der kleine G-Kreis daneben. */
 @Composable

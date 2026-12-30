@@ -18,6 +18,12 @@ class Live(
     val gps: Boolean = true,
     /** km/h */
     val peakSpeed: Double = 0.0,
+    /** Externes GPS, null = Handy */
+    val source: GpsKind? = null,
+    /** Genauigkeit des Orts in Metern */
+    val accuracy: Double? = null,
+    /** Die RaceBox misst die Beschleunigung */
+    val boxed: Boolean = false,
 )
 
 /**
@@ -34,6 +40,7 @@ class LiveTracker {
     private var slow = Vec(0.0, 0.0, 0.0)
     private var speed = 0.0
     private var offSince = Double.NaN
+    private var boxed = false
 
     // Mittel des Sensors seit dem letzten GPS-Wert
     private var sum = Vec(0.0, 0.0, 0.0)
@@ -61,6 +68,7 @@ class LiveTracker {
         speed = 0.0
         sum = Vec(0.0, 0.0, 0.0)
         count = 0
+        boxed = false
         forget()
         resetPeaks()
     }
@@ -76,7 +84,8 @@ class LiveTracker {
     }
 
     /** Ab jetzt misst ein anderer Sensor. Die Fahrtrichtung wird neu gelernt, die Höchstwerte bleiben. */
-    fun moved() {
+    fun moved(toBox: Boolean) {
+        boxed = toBox
         last = null
         sum = Vec(0.0, 0.0, 0.0)
         count = 0
@@ -186,11 +195,11 @@ class LiveTracker {
         val ahead = forward
         val side = right
         if (base == null || ahead == null || side == null) {
-            return Live(speed * 3.6, false, 0.0, 0.0, 0.0, 0.0, 0.0, gps, peakSpeed)
+            return Live(speed * 3.6, false, 0.0, 0.0, 0.0, 0.0, 0.0, gps, peakSpeed, fix?.source, fix?.accuracy, boxed)
         }
         val d = smooth - base
         return Live(
-            speed * 3.6, true, (d dot ahead) / G, (d dot side) / G, peakForward, peakBrake, peakSide, gps, peakSpeed
+            speed * 3.6, true, (d dot ahead) / G, (d dot side) / G, peakForward, peakBrake, peakSide, gps, peakSpeed, fix?.source, fix?.accuracy, boxed
         )
     }
 

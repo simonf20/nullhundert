@@ -14,6 +14,7 @@
 - Einstellungen: neue Seite „Optik“ mit Design, Hintergrund und Anzeige beim Messen. Neu darin: Auswahl oben rechts mit Text oder nur als Symbol, Hintergrund Grau, Strich in Abschnitten mit oder ohne Abstand. Sprache und Einheit haben eine eigene Seite
 - Tabelle in 10er-Schritten: Klein neben jeder Zeit steht, wie lange die letzten 10 km/h gedauert haben. ⅛ und ¼ Meile stehen nur noch unter „Nach Strecke“
 - Kacheln der Livewerte etwas kleiner
+- Live: Unter dem Tacho steht, woher GPS und Beschleunigung kommen
 - Die Hintergrundfarbe färbt nur noch den Kopf der Seiten, unter „Optik“ auf Wunsch wieder die ganze Seite
 - Dunkles Design mit dunkleren Grautönen
 - Messen: Zu einer Zeit steht auch die Strecke, zu einer Strecke auch die erreichte Geschwindigkeit, live und im Ergebnis. Bei einer Strecke als Ziel steht sie im Lauf groß da
@@ -33,6 +34,7 @@
 - Einstellungen: neue Seite „Optik“ mit Design, Hintergrund und Anzeige beim Messen. Neu darin: Auswahl oben rechts mit Text oder nur als Symbol, Hintergrund Grau, Strich in Abschnitten mit oder ohne Abstand. Sprache und Einheit haben eine eigene Seite
 - Tabelle in 10er-Schritten: Klein neben jeder Zeit steht, wie lange die letzten 10 km/h gedauert haben. ⅛ und ¼ Meile stehen nur noch unter „Nach Strecke“
 - Kacheln der Livewerte etwas kleiner
+- Live: Unter dem Tacho steht, woher GPS und Beschleunigung kommen
 - Die Hintergrundfarbe färbt nur noch den Kopf der Seiten, unter „Optik“ auf Wunsch wieder die ganze Seite
 - Dunkles Design mit den Grautönen von Apple
 - Messen: Zu einer Zeit steht auch die Strecke, zu einer Strecke auch die erreichte Geschwindigkeit, live und im Ergebnis. Bei einer Strecke als Ziel steht sie im Lauf groß da

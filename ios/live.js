@@ -21,6 +21,7 @@ export class LiveTracker {
     this.speed = 0;
     this.sum = ZERO;
     this.count = 0;
+    this.boxed = false; // Die RaceBox misst die Beschleunigung
     this.forget();
     this.resetPeaks();
   }
@@ -33,7 +34,8 @@ export class LiveTracker {
   }
 
   /** Ab jetzt misst ein anderer Sensor. Die Fahrtrichtung wird neu gelernt, die Höchstwerte bleiben. */
-  moved() {
+  moved(boxed = false) {
+    this.boxed = boxed;
     this.last = null;
     this.sum = ZERO;
     this.count = 0;
@@ -131,7 +133,7 @@ export class LiveTracker {
   current() {
     // Ohne frisches GPS, etwa im Tunnel, ist das Tempo nicht verlässlich
     const gps = !!this.lastFix && (this.last?.t ?? this.lastFix.t) - this.lastFix.t < 4;
-    const base = { kmh: this.speed * 3.6, gps, aligned: !!this.axes, forward: 0, right: 0 };
+    const base = { source: this.lastFix?.source ?? null, accuracy: this.lastFix?.accuracy, boxed: this.boxed, kmh: this.speed * 3.6, gps, aligned: !!this.axes, forward: 0, right: 0 };
     if (this.axes) {
       const d = sub(this.smooth, this.axes.rest);
       base.forward = dot(d, this.axes.ahead) / G;
