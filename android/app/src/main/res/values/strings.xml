@@ -641,6 +641,7 @@
     <string name="top_solid">Frosted</string>
     <string name="top_clear">See-through</string>
     <string name="top_hint">See-through: while scrolling, you see the content behind the title and buttons.</string>
+    <string name="stay_off">Off</string>
     <string name="stay_heading">Ready after locking</string>
     <string name="stay_hint">For this long after locking or leaving the app, devices stay connected and you can start measuring in the car, on the watch or from the notification. With Android Auto connected, this lasts the whole drive. It uses some battery.</string>
     <string name="ready_title">Ready</string>
