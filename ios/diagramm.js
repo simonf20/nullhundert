@@ -1,7 +1,8 @@
 // Diagramm in den Laufdetails mit freier Auswahl der Größen, darunter der Griff auf der Zeitachse.
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Path, Polyline, Rect, Text as SvgText } from 'react-native-svg';
+import { Player, usePlayer } from './abspielen';
 import { Rule, Shade, tabular, useTheme } from './anzeige';
 import { toUnit, unitName } from './einheit';
 import { Grip } from './griff';
@@ -33,7 +34,7 @@ function obdColor(key, keys) {
   const free = [...Object.keys(OBD_COLORS).filter((k) => !keys.includes(k)).map((k) => OBD_COLORS[k]), ...MORE_COLORS];
   return free[Math.max(0, keys.filter((k) => !OBD_COLORS[k]).indexOf(key)) % free.length];
 }
-const kindFor = (key, keys) => KINDS[key] ?? { ...VALUES[key], unit: () => unitText(VALUES[key].unit), color: obdColor(key, keys) };
+export const kindFor = (key, keys) => KINDS[key] ?? { ...VALUES[key], unit: () => unitText(VALUES[key].unit), color: obdColor(key, keys) };
 
 /** Runde Teilung für eine Achse mit etwa vier Strichen. */
 export function scaleOf(values, [low, high]) {
@@ -127,7 +128,7 @@ function Plot({ series, width, zero, step, marker, mark, kind, way }) {
 }
 
 /** Diagramm eines Laufs, ab dem Beginn des Abschnitts gezählt, gestrichelt der bisher beste Lauf. Von den Fahrzeugdaten nur die ausgewählten. Mit only zeigt es nur den Abschnitt, mit etwas Rand. jump = { at, key } setzt den Griff an eine Stelle und zeigt diese Größe dazu. */
-export function RunCharts({ run, runs, cfg, only: part, jump }) {
+export function RunCharts({ run, runs, cfg, only: part, jump, player }) {
   const [zero, finish] = headlineSpan(run, cfg);
   const data = useMemo(() => channels({ ...run, obd: only(run.obd, cfg.obdValues) }, zero), [run, zero, cfg.obdValues]);
   const { ghost, shift } = curveMarks(run, runs, cfg);
@@ -140,7 +141,9 @@ export function RunCharts({ run, runs, cfg, only: part, jump }) {
     const cut = (list) => list && list.slice(from, to);
     return { speed: cut(data.speed), g: cut(data.g), way: cut(data.way), height: cut(data.height), obd: Object.fromEntries(Object.entries(data.obd).map(([key, list]) => [key, cut(list)])) };
   }, [data, from, to]);
-  return <Charts data={seen} step={CURVE_STEP} zero={zero - from} start={(jump?.at ?? finish) - from} picked={[...new Set(['speed', jump?.key ?? 'speed'])]} ghost={ghost.map((v, i) => [i + shift - from, toUnit(v), ways[i]])} axis byDistance={!!headline(run, cfg).meters} />;
+  // Ein angetippter Abschnitt oder Höchstwert setzt den Griff an seine Stelle
+  useEffect(() => player?.seek(jump?.at ?? finish), []);
+  return <Charts player={player} offset={from} data={seen} step={CURVE_STEP} zero={zero - from} start={(jump?.at ?? finish) - from} picked={[...new Set(['speed', jump?.key ?? 'speed'])]} ghost={ghost.map((v, i) => [i + shift - from, toUnit(v), ways[i]])} axis byDistance={!!headline(run, cfg).meters} />;
 }
 
 const only = (obd, keys) => obd && Object.fromEntries(Object.entries(obd).filter(([key]) => keys.includes(key)));
@@ -154,13 +157,55 @@ export function EngineCharts({ run, keys }) {
 
 const wide = 3; // Werte pro Zeile, alle Spalten gleich breit
 
-/** data = { speed in km/h, g, height, way } im Abstand step (Sekunden), height darf null sein. start ist die erste Stelle des Griffs, picked die Vorauswahl. axis erlaubt die Strecke als untere Achse, byDistance beginnt damit. */
-export function Charts({ data: raw, step, zero = 0, start = 0, ghost, picked = ['speed'], axis, byDistance }) {
+/** Griff auf einer Linie. share = Stelle von 0 bis 1, onShare meldet sie beim Ziehen, onStep(±1) einen Schritt für VoiceOver. */
+export function Slider({ width, left = 14, right = 14, share, onShare, onStep, text }) {
+  const { C } = useTheme();
+  const latest = useRef({});
+  latest.current = { width, onShare };
+  const edge = useRef(0);
+  const drag = useMemo(() => {
+    const move = (e) => latest.current.onShare(Math.max(0, Math.min(1, (e.nativeEvent.pageX - edge.current - left) / (latest.current.width - left - right))));
+    return PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: () => true,
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderGrant: (e) => {
+        edge.current = e.nativeEvent.pageX - e.nativeEvent.locationX;
+        move(e);
+      },
+      onPanResponderMove: move,
+    });
+  }, [left, right]);
+  return (
+    <Grip>
+      {(hold) => (
+        <View
+          {...drag.panHandlers} onTouchStart={() => hold(true)} onTouchEnd={() => hold(false)} onTouchCancel={() => hold(false)}
+          style={styles.strip} accessible accessibilityRole="adjustable" accessibilityLabel={t('Zeitpunkt')} accessibilityValue={{ text }}
+          accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]} onAccessibilityAction={(e) => onStep(e.nativeEvent.actionName === 'increment' ? 1 : -1)}>
+          <View pointerEvents="none" style={[styles.track, { left, right, backgroundColor: C.line }]} />
+          <View pointerEvents="none" style={[styles.knob, { left: left + (width - left - right) * share - 14, backgroundColor: C.button }]} />
+        </View>
+      )}
+    </Grip>
+  );
+}
+
+/** Ein eigener Player nur für dieses Diagramm, wenn keiner mitgegeben ist. */
+const still = (count, at) => new Player(count, CURVE_STEP, [1], at);
+
+/** player = Stelle, die sich das Diagramm mit der Karte teilt, offset = um so viele Werte beginnt das Diagramm später. data = { speed in km/h, g, height, way } im Abstand step (Sekunden), height darf null sein. start ist die erste Stelle des Griffs, picked die Vorauswahl. axis erlaubt die Strecke als untere Achse, byDistance beginnt damit. */
+export function Charts({ data: raw, step, zero = 0, start = 0, ghost, picked = ['speed'], axis, byDistance, player: shared, offset = 0 }) {
   const { C, dark } = useTheme();
   const [width, setWidth] = useState(0);
   const [mixed, setMixed] = useState(picked);
   const count = raw.speed.length;
-  const [marker, setMarker] = useState(() => Math.min(count - 1, Math.round(start)));
+  const [own] = useState(() => still(count, Math.round(start)));
+  const player = shared ?? own;
+  const { at } = usePlayer(player);
+  const inside = (i) => Math.max(0, Math.min(count - 1, Math.round(i)));
+  const marker = inside(at - offset);
+  const setMarker = (i) => player.seek(inside(i) + offset);
   const [marked, setMarked] = useState(null); // Differenzmarke
   const [byWay, setByWay] = useState(!!byDistance);
   const way = axis && byWay ? raw.way : null;
@@ -176,37 +221,13 @@ export function Charts({ data: raw, step, zero = 0, start = 0, ghost, picked = [
   };
   const long = (count - 1) * step > LONG;
 
-  // Der Griff sitzt genau unter dem Strich im Diagramm
-  const place = useRef({});
-  place.current = { ...place.current, width, count, way };
-  const drag = useMemo(() => {
-    const move = (e) => {
-      const { width: w, count: n, way: list } = place.current;
-      const share = (e.nativeEvent.pageX - place.current.left - LEFT) / (w - LEFT - RIGHT);
-      if (!list) return setMarker(Math.max(0, Math.min(n - 1, Math.round(share * (n - 1)))));
-      const meters = list[0] + share * (list[n - 1] - list[0]);
-      const found = list.findIndex((m) => m >= meters);
-      return setMarker(found < 0 ? n - 1 : found);
-    };
-    return PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: () => true,
-      onPanResponderTerminationRequest: () => false,
-      onPanResponderGrant: (e) => {
-        place.current.left = e.nativeEvent.pageX - e.nativeEvent.locationX;
-        left.current = place.current.left;
-        move(e);
-      },
-      onPanResponderMove: (e) => {
-        place.current.left = left.current;
-        move(e);
-      },
-    });
-  }, []);
-  const left = useRef(0);
-  const knob = LEFT + (width - LEFT - RIGHT) * (way ? (way[marker] - way[0]) / Math.max(1, way[count - 1] - way[0]) : marker / Math.max(1, count - 1));
+  const share = way ? (way[marker] - way[0]) / Math.max(1, way[count - 1] - way[0]) : marker / Math.max(1, count - 1);
+  const onShare = (next) => {
+    if (!way) return setMarker(Math.round(next * (count - 1)));
+    const found = way.findIndex((m) => m >= way[0] + next * (way[count - 1] - way[0]));
+    return setMarker(found < 0 ? count - 1 : found);
+  };
   const time = (marker - zero) * step;
-  const nudge = (by) => setMarker((m) => Math.max(0, Math.min(count - 1, m + by)));
 
   const cell = (label, value, unit, color, difference) => (
     <View key={label} style={{ flex: 1 }}>
@@ -249,18 +270,8 @@ export function Charts({ data: raw, step, zero = 0, start = 0, ghost, picked = [
           kind={kind} width={width} step={step} zero={zero} way={way} marker={marker} mark={mark}
           series={mixed.filter((key) => data[key]).map((key) => ({ key, values: data[key], ghost: key === 'speed' ? ghost : null }))} />
       )}
-      <Grip>
-        {(hold) => (
-          <View
-            {...drag.panHandlers} onTouchStart={() => hold(true)} onTouchEnd={() => hold(false)} onTouchCancel={() => hold(false)}
-            style={styles.strip} accessible accessibilityRole="adjustable" accessibilityLabel={t('Zeitpunkt')}
-            accessibilityValue={{ text: `${timeText(time, long, 1)} s` }} accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-            onAccessibilityAction={(e) => nudge(e.nativeEvent.actionName === 'increment' ? 5 : -5)}>
-            <View pointerEvents="none" style={[styles.track, { backgroundColor: C.line }]} />
-            <View pointerEvents="none" style={[styles.knob, { left: knob - 14, backgroundColor: C.button }]} />
-          </View>
-        )}
-      </Grip>
+      {/* Der Griff sitzt genau unter dem Strich im Diagramm */}
+      <Slider width={width} left={LEFT} right={RIGHT} share={share} onShare={onShare} onStep={(by) => setMarker(marker + 5 * by)} text={`${timeText(time, long, 1)} s`} />
       {axis && (
         <View style={styles.axis}>
           <Text style={{ color: C.soft, fontSize: 13 }}>{t('Achse')}</Text>
@@ -298,7 +309,7 @@ const styles = StyleSheet.create({
   cells: { flexDirection: 'row', gap: 8 },
   moment: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, marginBottom: 10 },
   strip: { height: 44, justifyContent: 'center' },
-  track: { position: 'absolute', left: LEFT, right: RIGHT, height: 4, borderRadius: 2 },
+  track: { position: 'absolute', height: 4, borderRadius: 2 },
   knob: { position: 'absolute', width: 28, height: 28, borderRadius: 14 },
   axis: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, marginBottom: 6 },
   choice: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 },

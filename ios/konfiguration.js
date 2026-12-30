@@ -1,7 +1,8 @@
 // Was auf „Messen“ und „Live“ zu sehen ist: Messwerte, Kacheln und die Anzeige beim Messen. Dazu die Blätter in den Einstellungen.
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { FORCES, Icon, SwitchRow, useTheme } from './anzeige';
-import { MOST_VALUES, VALUES } from './obd';
+import { activeCar } from './garage';
+import { FAST_VALUES, VALUES, fitting } from './obd';
 import { SIGNALS } from './signal';
 import { t, unitText } from './sprache';
 
@@ -15,8 +16,8 @@ export const isTile = (key) => key in TILE_NAMES;
 /** Beim Messen zählt der Platz für die Werte. */
 export const HIDDEN = ['circle'];
 
-/** Fahrzeugdaten, die das Auto liefert. Ohne Verbindung sind es alle. */
-const offered = ({ devices }) => Object.keys(VALUES).filter((key) => !devices.obd?.offers || devices.obd.offers.includes(key));
+/** Fahrzeugdaten, die zum Auto passen. */
+const offered = (cfg) => fitting(cfg.devices.obd, activeCar(cfg));
 
 /** Zeilen für die Einstellungen: [Blatt, Name, was gerade gilt] */
 export function configRows(cfg) {
@@ -50,7 +51,6 @@ export function ValuePicker({ cfg, onChange }) {
   const { forces, obdValues, devices } = cfg;
   const keys = offered(cfg);
   const chosen = obdValues.filter((key) => keys.includes(key));
-  const full = chosen.length >= MOST_VALUES;
   const toggle = (list, key) => (list.includes(key) ? list.filter((k) => k !== key) : [...list, key]);
   return (
     <Sheet>
@@ -65,13 +65,13 @@ export function ValuePicker({ cfg, onChange }) {
       <View style={s.list}>
         {keys.map((key, i) => (
           <CheckRow
-            key={key} first={!i} label={t(VALUES[key].name)} detail={unitText(VALUES[key].unit)} on={chosen.includes(key)} locked={full && !chosen.includes(key)}
+            key={key} first={!i} label={t(VALUES[key].name)} detail={unitText(VALUES[key].unit)} on={chosen.includes(key)}
             onPress={() => onChange({ obdValues: toggle(chosen, key) })} />
         ))}
       </View>
       <Text style={[s.soft, styles.hint]}>
         {[
-          !devices.obd && t('Zu sehen, sobald ein OBD-Adapter verbunden ist.'), t('Bis zu {x} Werte. Je weniger, desto schneller kommen sie.', { x: MOST_VALUES }),
+          !devices.obd && t('Zu sehen, sobald ein OBD-Adapter verbunden ist.'), t('Du kannst beliebig viele wählen. {x} fragt die App so oft wie möglich ab, die übrigen in den Lücken dazwischen.', { x: keys.filter((key) => FAST_VALUES.includes(key) && !['power', 'gear'].includes(key)).map((key) => t(VALUES[key].name)).join(', ') }),
           t(devices.obd?.offers ? 'Hier stehen nur Werte, die dein Auto liefert.' : 'Nicht jedes Auto liefert alles. Nach dem ersten Verbinden stehen hier nur noch die Werte deines Autos.'),
         ].filter(Boolean).join(' ')}
       </Text>
