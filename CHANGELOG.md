@@ -8,6 +8,7 @@
 - Die Zeile aktualisiert sich auf „Messen“ auch ohne laufende Messung und lässt sich unter „Kacheln“ ausblenden
 - Die gelernte Fahrtrichtung bleibt beim Starten der Messung erhalten
 - Schaltpunkte übersichtlicher
+- Leistungskurve: Leistung steht rechtsbündig über ihrer Achse, mehr Abstand über dem Diagramm
 - 1-ft-Rollout steht in den Tabellen und im Bericht nur noch einmal, für das Ende des gewählten Abschnitts
 
 ### iPhone 1.20.0
@@ -16,6 +17,7 @@
 - Die Zeile aktualisiert sich auf „Messen“ auch ohne laufende Messung und lässt sich unter „Kacheln“ ausblenden
 - Die gelernte Fahrtrichtung bleibt beim Starten der Messung erhalten
 - Schaltpunkte übersichtlicher
+- Leistungskurve: Leistung steht rechtsbündig über ihrer Achse, mehr Abstand über dem Diagramm
 - 1-ft-Rollout steht in den Tabellen und im Bericht nur noch einmal, für das Ende des gewählten Abschnitts
 
 ## 1.19

@@ -88,13 +88,13 @@ function PowerPlot({ info, other, width, at }) {
   );
 }
 
-function Legend({ name, value, color }) {
+function Legend({ name, value, color, right }) {
   const { C, s } = useTheme();
   return (
-    <View style={{ flex: 1, gap: 1 }}>
+    <View style={{ flex: 1, gap: 1, alignItems: right ? 'flex-end' : 'flex-start' }}>
       <Text style={{ color, fontSize: 15, fontWeight: '600' }}>{name}</Text>
       <Text numberOfLines={1} adjustsFontSizeToFit style={[tabular, { color: C.ink, fontSize: 20, fontWeight: '600' }]}>{value[0]}</Text>
-      <Text style={[s.soft, { fontSize: 15 }]}>{value[1]}</Text>
+      <Text style={[s.soft, { fontSize: 15, textAlign: right ? 'right' : 'left' }]}>{value[1]}</Text>
     </View>
   );
 }
@@ -114,7 +114,7 @@ function PowerChart({ info, other }) {
     const theirs = other ? valueAt(other[key], at) : null;
     const gap = theirs === null ? null : Math.round(mine) - Math.round(theirs);
     return (
-      <Text key={key} numberOfLines={1} adjustsFontSizeToFit style={[tabular, { flex: 1, color: COLORS[key][dark ? 1 : 0], fontSize: 17, fontWeight: '600' }]}>
+      <Text key={key} numberOfLines={1} adjustsFontSizeToFit style={[tabular, { flex: 1, color: COLORS[key][dark ? 1 : 0], fontSize: 17, fontWeight: '600', textAlign: key === 'power' ? 'right' : 'left' }]}>
         {number(mine)} {unit}{gap !== null && <Text style={{ color: C.soft, fontSize: 13, fontWeight: '400' }}> {gap > 0 ? '+' : gap ? '' : '±'}{number(gap)}</Text>}
       </Text>
     );
@@ -126,6 +126,7 @@ function PowerChart({ info, other }) {
         {value('torque', 'Nm')}
         {value('power', 'PS')}
       </View>
+      <View style={{ height: 14 }} />
       <PowerPlot info={info} other={other} width={width} at={at} />
       {width > 0 && (
         <Slider
@@ -151,7 +152,7 @@ export function PowerCurve({ info: raw, other: second, heat, net, onNet }) {
       <Rule />
       <View style={{ flexDirection: 'row', gap: 12 }}>
         <Legend name={t(info.electric ? 'Drehmoment am Rad' : 'Drehmoment')} color={COLORS.torque[dark ? 1 : 0]} value={[`${number(peakTorque[1])} Nm`, at(...plateau)]} />
-        <Legend name={t('Leistung')} color={COLORS.power[dark ? 1 : 0]} value={[`${number(peakPower[1])} PS`, at(peakPower[0], peakPower[0])]} />
+        <Legend right name={t('Leistung')} color={COLORS.power[dark ? 1 : 0]} value={[`${number(peakPower[1])} PS`, at(peakPower[0], peakPower[0])]} />
       </View>
       <PowerChart info={info} other={other} />
       <Text style={[s.soft, { fontSize: 15 }]}>

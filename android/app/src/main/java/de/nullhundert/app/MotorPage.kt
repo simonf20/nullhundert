@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -62,6 +63,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -266,11 +268,12 @@ private fun PowerChart(info: EngineInfo, other: EngineInfo?, start: Int) {
                         if (gap != null) withStyle(SpanStyle(soft, 12.sp, FontWeight.Normal)) { append(" " + (if (gap > 0) "+" else if (gap == 0) "±" else "") + number(gap.toDouble())) }
                     },
                     Modifier.weight(1f).alignByBaseline(), if (dark) color.second else color.first, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
-                    style = MaterialTheme.typography.bodyLarge.digits()
+                    textAlign = if (unit == "PS") TextAlign.End else null, style = MaterialTheme.typography.bodyLarge.digits()
                 )
             }
         }
     }
+    Spacer(Modifier.height(6.dp))
     PowerPlot(info, other, at.toDouble())
     val label = stringResource(if (info.electric) R.string.speed else R.string.obd_rpm)
     val step = info.axis.step
@@ -340,7 +343,7 @@ private fun DrawScope.plot(info: EngineInfo, other: EngineInfo?, at: Double, col
 }
 
 @Composable
-private fun RowScope.Legend(name: String, value: String, at: String, color: Pair<Color, Color>) = Column(Modifier.weight(1f)) {
+private fun RowScope.Legend(name: String, value: String, at: String, color: Pair<Color, Color>, right: Boolean = false) = Column(Modifier.weight(1f), horizontalAlignment = if (right) Alignment.End else Alignment.Start) {
     Text(name, color = if (isSystemInDarkTheme()) color.second else color.first, style = MaterialTheme.typography.labelLarge)
     Text(value, maxLines = 1, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleLarge.digits())
     Soft(at)
@@ -365,7 +368,7 @@ internal fun PowerCurve(run: SavedRun, raw: EngineInfo, second: EngineInfo? = nu
             val span = if (plateau.first == plateau.second) "${plateau.first}" else "${plateau.first}–${plateau.second}"
             val unit = info.axis.unit
             Legend(stringResource(if (info.electric) R.string.wheel_torque else R.string.torque), "${number(torque.value)} Nm", stringResource(R.string.at_rpm, span, unit), TORQUE)
-            Legend(stringResource(R.string.obd_power), "${number(power.value)} PS", stringResource(R.string.at_rpm, "${power.rpm}", unit), POWER)
+            Legend(stringResource(R.string.obd_power), "${number(power.value)} PS", stringResource(R.string.at_rpm, "${power.rpm}", unit), POWER, right = true)
         }
         PowerChart(info, other, power.rpm)
         val known = (run.car?.ccm ?: 0) > 0
@@ -447,9 +450,9 @@ private fun Shifts(info: EngineInfo) {
                 val color = if (best == null) MaterialTheme.colorScheme.primary else if (early || late) torqueColor else goodColor
                 Row {
                     Text(shiftName(shift), Modifier.weight(1f).alignByBaseline(), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium.digits())
-                    Text("${number(shift.rpm.toDouble())} $rpmUnit", Modifier.alignByBaseline(), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleLarge.digits().copy(fontSize = 20.sp))
+                    Text("${number(shift.rpm)} $rpmUnit", Modifier.alignByBaseline(), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleLarge.digits().copy(fontSize = 20.sp))
                 }
-                GaugeBar(place(shift.rpm.toDouble()), best?.let { place(it.rpm.toDouble()) }, color)
+                GaugeBar(place(shift.rpm), best?.let { place(it.rpm.toDouble()) }, color)
                 Row {
                     if (best != null) Text(
                         stringResource(if (early) R.string.shift_later else if (late) R.string.shift_earlier else R.string.shift_fits),
