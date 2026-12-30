@@ -22,6 +22,7 @@ export class LiveTracker {
     this.sum = ZERO;
     this.count = 0;
     this.boxed = false; // Die RaceBox misst die Beschleunigung
+    this.latest = null;
     this.gap = null; // mittlerer Abstand der GPS-Werte in s
     this.forget();
     this.resetPeaks();
@@ -88,12 +89,27 @@ export class LiveTracker {
     }
   }
 
+  /** Abstand der GPS-Werte, mit den Zwischenwerten externer Geräte */
+  pace(fix) {
+    const { latest } = this;
+    this.latest = fix;
+    if (latest?.source !== fix.source) this.gap = null;
+    const apart = latest && latest.source === fix.source ? fix.t - latest.t : 0;
+    if (apart > 0 && apart < 3) this.gap = this.gap === null ? apart : this.gap + (apart - this.gap) * 0.1;
+  }
+
+  /** Zwischenwert eines externen GPS: Das Tempo ist damit immer frisch, gelernt wird weiter nur einmal pro Sekunde. */
+  quick(fix) {
+    if (fix.source === 'obd') return;
+    this.pace(fix);
+    this.speed = fix.speed < 0.4 ? 0 : fix.speed;
+    this.peakSpeed = Math.max(this.peakSpeed, this.speed * 3.6);
+  }
+
   onFix(fix) {
     const before = this.lastFix;
     this.lastFix = fix;
-    const apart = before && before.source === fix.source ? fix.t - before.t : 0;
-    if (before?.source !== fix.source) this.gap = null;
-    if (apart > 0 && apart < 3) this.gap = this.gap === null ? apart : this.gap + (apart - this.gap) * 0.1;
+    this.pace(fix);
     if (fix.speed < 0.4) this.speed = 0;
     else if (!this.axes) this.speed = fix.speed;
     else this.speed += (fix.speed - this.speed) * 0.5;

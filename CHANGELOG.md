@@ -14,6 +14,7 @@
 - Einstellungen: neue Seite „Optik“ mit Design, Hintergrund und Anzeige beim Messen. Neu darin: Auswahl oben rechts mit Text oder nur als Symbol, Hintergrund Grau, Strich in Abschnitten mit oder ohne Abstand. Sprache und Einheit haben eine eigene Seite
 - Tabelle in 10er-Schritten: Klein neben jeder Zeit steht, wie lange die letzten 10 km/h gedauert haben. ⅛ und ¼ Meile stehen nur noch unter „Nach Strecke“
 - Kacheln der Livewerte etwas kleiner
+- Mit externem GPS erneuert sich die Geschwindigkeit in der Anzeige bis zu 20-mal pro Sekunde
 - Live: Unter dem Tacho steht, ob GPS und Beschleunigung vom Handy oder von einem externen Gerät kommen, beim GPS mit der gemessenen Rate
 - Die Hintergrundfarbe färbt nur noch den Kopf der Seiten, unter „Optik“ auf Wunsch wieder die ganze Seite
 - Dunkles Design mit dunkleren Grautönen
@@ -24,6 +25,7 @@
 
 ### iPhone 1.16.0
 
+- Startklar nach dem Sperren, einstellbar unter CarPlay: Externe Geräte bleiben verbunden, und das Widget startet die Messung auch bei gesperrtem iPhone. Mit CarPlay gilt das während der ganzen Fahrt
 - RaceBox: Die Beschleunigung kommt jetzt vom Gerät statt vom Handy, 25-mal pro Sekunde und unabhängig von der Einbaulage. Reißt die Verbindung ab, übernimmt nach 2 Sekunden wieder das Handy. In den Fahrtdetails steht, was gemessen hat
 - Strecken als Ziel: ⅛ und ¼ Meile sind voreingestellt, eigene von 15 bis 3000 m unter „Ziel und Abschnitte“, einzugeben in Metern, Meilen oder Fuß
 - Kürzerer Strich mit etwas Abstand in Abschnitten wie 0 - 100
@@ -34,6 +36,7 @@
 - Einstellungen: neue Seite „Optik“ mit Design, Hintergrund und Anzeige beim Messen. Neu darin: Auswahl oben rechts mit Text oder nur als Symbol, Hintergrund Grau, Strich in Abschnitten mit oder ohne Abstand. Sprache und Einheit haben eine eigene Seite
 - Tabelle in 10er-Schritten: Klein neben jeder Zeit steht, wie lange die letzten 10 km/h gedauert haben. ⅛ und ¼ Meile stehen nur noch unter „Nach Strecke“
 - Kacheln der Livewerte etwas kleiner
+- Mit externem GPS erneuert sich die Geschwindigkeit in der Anzeige bis zu 20-mal pro Sekunde
 - Live: Unter dem Tacho steht, ob GPS und Beschleunigung vom Handy oder von einem externen Gerät kommen, beim GPS mit der gemessenen Rate
 - Die Hintergrundfarbe färbt nur noch den Kopf der Seiten, unter „Optik“ auf Wunsch wieder die ganze Seite
 - Dunkles Design mit den Grautönen von Apple

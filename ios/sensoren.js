@@ -29,7 +29,7 @@ export const setStandby = (on) => {
 
 async function stopGps() {
   if (standby) {
-    await Location.startLocationUpdatesAsync(TASK, { accuracy: Location.Accuracy.Lowest, pausesUpdatesAutomatically: false, showsBackgroundLocationIndicator: true });
+    await Location.startLocationUpdatesAsync(TASK, { accuracy: Location.Accuracy.Balanced, pausesUpdatesAutomatically: false, showsBackgroundLocationIndicator: true }); // gröber als 100 m hält iOS die App seit 16.4 trotzdem an
   } else if (await Location.hasStartedLocationUpdatesAsync(TASK)) await Location.stopLocationUpdatesAsync(TASK);
 }
 

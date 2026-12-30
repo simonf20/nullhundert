@@ -156,7 +156,7 @@ class MainActivity : ComponentActivity() {
     private val speed = LiveTracker()
     private val speedSensors by lazy {
         MotionSensors(this, speed::onImu, {
-            if (!it.between) {
+            if (it.between) speed.quick(it) else {
                 val fix = CarData.fix(it)
                 speed.onFix(fix)
                 Runs.trip.onFix(fix)

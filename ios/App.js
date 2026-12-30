@@ -21,7 +21,7 @@ import {
   MAX_ACCURACY, bestRun, clock, comparison, counted, date, headline, headlineText, headlineSide, headlineUnit, headlineValue, inRuns, parseSplit, peaks, sortSplits, spoken, summary, thin, timingFor, lastTimes,
 } from './laeufe';
 import { DEMOS, startDemo } from './demo';
-import { Remote, STAY, hasPartner } from './fern';
+import { Remote, hasPartner } from './fern';
 import { NO_MAX, merge, raise, raiseObd } from './hoechstwerte';
 import { News } from './neues';
 import { Welcome } from './willkommen';
@@ -147,7 +147,7 @@ function Main() {
   const [preview, setPreview] = useState(0); // Zeitpunkt, seit dem eine Messanzeige zur Probe läuft
   const [snapshot, setSnapshot] = useState(null); // Live-Werte für das Auto
   const [settings, setSettings] = useState({
-    splits: DEFAULT_SPLITS, main: makeSplit(0, 100), range: null, voice: true, idleMinutes: 10, carLive: true, standby: true, language: 'auto', unit: 'kmh', rollout: false,
+    splits: DEFAULT_SPLITS, main: makeSplit(0, 100), range: null, voice: true, idleMinutes: 10, carLive: true, stay: 30 /* Minuten startklar nach dem Verlassen, 0 = nicht */, language: 'auto', unit: 'kmh', rollout: false,
     cars: [], car: null, // Garage und Nummer des ausgewählten Autos, null = Gast
     guest: null, // seit wann der aktuelle Gast fährt
     lastLoad: null, // { load, time }
@@ -337,7 +337,10 @@ function Main() {
         if (fix) measurer.onFix(fix);
       },
       onFix(raw) {
-        if (raw.between) return measurer.onFix(raw);
+        if (raw.between) {
+          tracker.quick(raw);
+          return measurer.onFix(raw);
+        }
         const fix = takeFix(raw);
         setSource(fix.source ?? null);
         tracker.onFix(fix);
@@ -386,7 +389,7 @@ function Main() {
           idleMinutes: saved.idleMinutes ?? s.idleMinutes,
           // Bis 1.11 war das Tempo in CarPlay aus und stand auch ohne eigene Wahl so im Speicher
           carLive: saved.launch ? saved.carLive ?? s.carLive : s.carLive,
-          standby: saved.standby ?? s.standby,
+          stay: saved.stay ?? (saved.standby === false ? 0 : s.stay),
           language: saved.language ?? s.language,
           unit: saved.unit ?? s.unit,
           rollout: saved.rollout ?? s.rollout,
@@ -452,7 +455,6 @@ function Main() {
     return () => sub.remove();
   }, []);
 
-  // Geräte verbinden, solange die App zu sehen ist oder misst. Sonst bleiben sie für andere Apps frei.
   const radio = useMemo(() => (hasRadio ? new Devices({
     onFix: deviceFix,
     onImu: deviceForce,
@@ -471,8 +473,6 @@ function Main() {
   }, [loaded, settings.design, settings.swapped, settings.ground, settings.blueSwitch, settings.groundWhole]);
 
   const { devices } = settings;
-  const needed = loaded && (inFront || phase !== 'OFF');
-  useEffect(() => radio?.use(needed ? devices : {}), [needed, devices.gps?.id, devices.obd?.id]);
 
   const { main, splits } = settings;
   const running = phase === 'RUNNING' || timing;
@@ -493,13 +493,14 @@ function Main() {
     return () => clearTimeout(id);
   }, [finished, running, off, texts.canGo]);
 
-  // Startklar bleiben: Mit CarPlay oder offener Uhr-App hält eine sparsame Ortung die App noch eine Weile wach.
+  // Startklar bleiben: Eine sparsame Ortung hält die App nach dem Verlassen oder Sperren noch eine Weile wach, mit CarPlay oder offener Uhr-App die ganze Zeit.
   const [ready, setReady] = useState(false);
   const leftAt = useRef(Date.now());
+  const stayTime = settings.stay * 60000;
   useEffect(() => {
     const check = () => {
-      if (inFront || !off) leftAt.current = Date.now();
-      const stay = settings.standby && loaded && hasPartner() && Date.now() - leftAt.current < STAY;
+      if (inFront || !off || hasPartner()) leftAt.current = Date.now();
+      const stay = loaded && Date.now() - leftAt.current < stayTime;
       // Einschalten geht nur, solange die App zu sehen ist, und ohne nach dem Standort zu fragen
       if (!stay || ready) return stay ? undefined : setReady(false);
       return inFront && getForegroundPermissionsAsync().then((p) => p.granted && setReady(true)).catch(() => {});
@@ -507,8 +508,12 @@ function Main() {
     check();
     const id = setInterval(check, 5000);
     return () => clearInterval(id);
-  }, [inFront, off, ready, loaded, settings.standby]);
+  }, [inFront, off, ready, loaded, stayTime]);
   useEffect(() => setStandby(ready), [ready]);
+
+  // Geräte verbinden, solange die App zu sehen ist, misst oder startklar ist. Sonst bleiben sie für andere Apps frei.
+  const needed = loaded && (inFront || !off || ready);
+  useEffect(() => radio?.use(needed ? devices : {}), [needed, devices.gps?.id, devices.obd?.id]);
 
   // Widget und Apple Watch
   const remote = useRef(null);
@@ -523,7 +528,7 @@ function Main() {
     return publish(t('Nullhundert auf dem iPhone öffnen'));
   };
   const publish = (hint) => remote.current?.publish(withSide(mainCard({ texts, off, running, finished, runs: runsOf(runs, settings), cfg: settings })), {
-    boxed: onDevice, on: !off, until: inFront ? Date.now() + STAY : ready ? leftAt.current + STAY : 0, hint,
+    boxed: onDevice, on: !off, until: inFront ? Date.now() + stayTime : ready ? leftAt.current + stayTime : 0, hint,
     goals: splits.map((x) => x.title), goal: splits.findIndex((x) => x.key === main.key),
     // Was das Widget zeigt, wenn die Messung aus ist, je Ziel
     idle: splits.map((x) => mainCard({ texts: { ...texts, title: t('Messung ist aus') }, off: true, runs: runsOf(runs, settings), cfg: { ...settings, main: x } })).map(({ value, unit, label }) => ({ value: value || '–', unit, label })),
@@ -684,11 +689,11 @@ function Main() {
     mayLocate().then((ok) => {
       if (!ok || closed) return;
       const viewer = { isRunning: () => false, onSensor: (on) => tracker.moved(on), onImu: (s) => tracker.onImu(s), onObd: takeObd, onFix(raw) {
-        if (raw.between) return;
+        if (raw.between) return tracker.quick(raw);
         const fix = takeFix(raw);
         tracker.onFix(fix);
         trips.own.onFix(fix);
-        watchMax(fix);
+        return watchMax(fix);
       }, onAir: (air) => trips.own.onAir(air) };
       end = startSensors(viewer, () =>
         Alert.alert(t('GPS nicht verfügbar'), t('Prüfe, ob die Ortungsdienste eingeschaltet sind, und starte neu.')), false);
