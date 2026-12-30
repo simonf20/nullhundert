@@ -19,6 +19,7 @@
     <string name="phase_settling_box">The sensor is calibrating, don’t move the RaceBox</string>
     <string name="phase_ready_box">Don’t move the RaceBox, drive off to start</string>
     <string name="device_satellites_force">Connected, %1$d satellites, also measures acceleration</string>
+    <string name="external">External</string>
     <string name="no_signal">no signal</string>
     <string name="source_force">Acceleration</string>
     <string name="force_source">Acceleration measured by</string>

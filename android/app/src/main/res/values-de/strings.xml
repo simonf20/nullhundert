@@ -17,6 +17,7 @@
     <string name="phase_settling_box">Der Sensor stellt sich ein, RaceBox nicht bewegen</string>
     <string name="phase_ready_box">RaceBox nicht bewegen, Losfahren startet die Zeit</string>
     <string name="device_satellites_force">Verbunden, %1$d Satelliten, misst auch die Beschleunigung</string>
+    <string name="external">Extern</string>
     <string name="no_signal">kein Signal</string>
     <string name="source_force">Beschleunigung</string>
     <string name="force_source">Beschleunigung gemessen von</string>
