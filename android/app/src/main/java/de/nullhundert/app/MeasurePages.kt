@@ -80,7 +80,7 @@ fun LivePage(state: UiState, padding: PaddingValues, onReset: () -> Unit, read: 
         val values = Tile.VALUES !in state.hidden && forces.size + extra.size > 0
         val rows = listOf(forces.size, extra.size).sumOf { (it + columnsFor(it) - 1) / columnsFor(it) }
         // Der Tacho nimmt, was die Messwerte übrig lassen. Gerollt wird nur auf kleinen Handys mit vielen Fahrzeugdaten.
-        val free = maxHeight - 56.dp - 64.dp - 30.dp
+        val free = maxHeight - 56.dp - 64.dp - 48.dp
         val dial = if (values) (free - 32.dp - 102.dp * rows).coerceIn(180.dp, 380.dp) else free.coerceIn(180.dp, 440.dp)
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 8.dp),
@@ -102,16 +102,24 @@ fun LivePage(state: UiState, padding: PaddingValues, onReset: () -> Unit, read: 
         }
     }
 
-/** Woher Tempo und Beschleunigung gerade kommen. */
+/** Woher Tempo und Beschleunigung gerade kommen, das GPS mit der gemessenen Rate. */
 @Composable
 private fun Sources(live: Live?) {
     val phone = stringResource(R.string.phone)
-    val exact = live?.accuracy?.let { " ±${if (live.source != null) Garage.decimal(it, 1) else "${max(1, it.roundToInt())}"} m" }.orEmpty()
-    val gps = if (live?.gps == true) "${live.source?.label ?: phone}$exact" else stringResource(R.string.no_signal)
-    Text(
-        "GPS: $gps  ·  ${stringResource(R.string.source_force)}: ${if (live?.boxed == true) GpsKind.RACEBOX.label else phone}",
-        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall.digits()
-    )
+    val external = stringResource(R.string.external)
+    fun from(device: GpsKind?, rate: String? = null): String {
+        val more = listOfNotNull(device?.label, rate).joinToString()
+        return (if (device != null) external else phone) + if (more.isEmpty()) "" else " ($more)"
+    }
+    val there = live?.gps == true
+    val exact = live?.accuracy?.takeIf { there }?.let { " ±${if (live.source != null) Garage.decimal(it, 1) else "${max(1, it.roundToInt())}"} m" }.orEmpty()
+    val gps = if (there) from(live.source, live.rate?.let { "${max(1, it.roundToInt())} Hz" }) else stringResource(R.string.no_signal)
+    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        for ((name, value) in listOf("GPS$exact" to gps, stringResource(R.string.source_force) to from(GpsKind.RACEBOX.takeIf { live?.boxed == true }))) Column(Modifier.weight(1f)) {
+            Text(name, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, style = MaterialTheme.typography.labelMedium.digits())
+            Text(value, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall.digits().copy(fontSize = 13.sp))
+        }
+    }
 }
 
 /** Eine Karte mit den ausgewählten Messwerten. circle ist der kleine G-Kreis daneben. */
