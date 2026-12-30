@@ -106,7 +106,7 @@
     <string name="look">Appearance</string>
     <string name="variant_1">Variant 1</string>
     <string name="variant_2">Variant 2</string>
-    <string name="variant_hint">To try out: variant 2 swaps the colors of background and tiles, in light and dark.</string>
+    <string name="variant_hint">Variant 2 swaps the colors of background and tiles, in light and dark.</string>
 
     <string name="language">Language</string>
     <string name="language_auto">Automatic</string>
@@ -228,10 +228,10 @@
     <string name="ground_violet">Violet</string>
     <string name="ground_red">Red</string>
     <string name="ground_gray">Gray</string>
-    <string name="top_menu">Selection at the top right</string>
+    <string name="top_menu">Button for goal and filter</string>
     <string name="menu_text">With text</string>
     <string name="menu_symbol">Symbol only</string>
-    <string name="menu_hint">Goal, filter and run in the title bar: either with the chosen value or just as a symbol, such as the racing flag.</string>
+    <string name="menu_hint">The button next to the gear: with the chosen value or just as a symbol, such as the racing flag.</string>
     <string name="ground_sand">Sand</string>
     <string name="ground_head">Header only</string>
     <string name="ground_whole">Whole page</string>
@@ -311,7 +311,7 @@
     <string name="set_goal">Goal and ranges</string>
     <string name="set_start">Start and stop</string>
     <string name="set_language">Language and unit</string>
-    <string name="dash">Dash in ranges</string>
+    <string name="switcher">Switches</string>
     <string name="set_look">Appearance</string>
     <string name="set_start_detail">%1$s, stops after %2$d min parked</string>
     <string name="set_start_never">%1$s, never stops by itself</string>
@@ -633,7 +633,7 @@
     <string name="motor_no_rpm">Your car doesn’t report engine speed, which is common for electric cars. If it is in the garage as “Electric” with its weight, the app plots power and torque over speed.</string>
     <string name="obd_car_brief">Speed OBD</string>
     <string name="chart_values">Values in the chart</string>
-    <string name="top_bar">Top bar</string>
+    <string name="top_bar">Header</string>
     <string name="top_solid">Frosted</string>
     <string name="top_clear">See-through</string>
     <string name="top_hint">See-through: while scrolling, you see the content behind the title and buttons.</string>
@@ -735,6 +735,10 @@
     <string name="detail_oil">Oil, max.</string>
     <string name="detail_exhaust">Exhaust, max.</string>
     <string name="detail_cat">Catalyst, max.</string>
+    <string-array name="news_1_24">
+        <item>Switches in gray, blue or matching the chosen background</item>
+        <item>“Look” tidied up, the dash in 0-100 is now always without spaces</item>
+    </string-array>
     <string-array name="news_1_23">
         <item>G-forces as a map: the area shows the strongest value in every direction, and only the dot moves in front of it</item>
         <item>Tap the status: GPS switches between accuracy and satellites, OBD shows the connected adapter or opens the devices</item>

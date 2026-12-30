@@ -200,7 +200,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         refresh()
         setContent {
-            state?.let { NullhundertTheme(it.wallpaper, it.swapped, if (it.groundWhole) it.ground else Ground.PLAIN) { App(it) } }
+            state?.let { NullhundertTheme(it.wallpaper, it.swapped, it.ground, it.groundWhole, it.switcher) { App(it) } }
         }
     }
 
@@ -239,7 +239,7 @@ class MainActivity : ComponentActivity() {
         state = UiState(
             Runs.shownPhase, Runs.all, Runs.own, Runs.cars, Runs.car, Runs.highest,
             Runs.splits, Runs.main, Runs.range, Runs.finished, Runs.shownDrives, Runs.signal, Runs.forces, Runs.hidden, Runs.design, Runs.voice, Runs.carLive, Runs.stopOnDisconnect, Runs.idleMinutes,
-            Runs.wallpaper, Runs.swapped, Runs.ground, Runs.groundWhole, Runs.symbols, Runs.tight, Runs.language, Runs.mph, Runs.rollout, Runs.launch,
+            Runs.wallpaper, Runs.swapped, Runs.ground, Runs.groundWhole, Runs.symbols, Runs.switcher, Runs.language, Runs.mph, Runs.rollout, Runs.launch,
             Runs.demo, Runs.accuracy, Runs.gpsSource, listOfNotNull(Runs.gps, Runs.obd).map { it to Radio.status(it) }, Runs.measured, Runs.recordAll, Runs.obdValues, Runs.seenForces, Runs.obdSpeed,
             Radio.found.orEmpty(),
             if (!Radio.exists) Bluetooth.MISSING else if (!Radio.allowed) Bluetooth.DENIED else if (!Radio.isOn) Bluetooth.OFF else Bluetooth.ON,
@@ -881,7 +881,7 @@ class MainActivity : ComponentActivity() {
                                     clearTop = { on -> change { Runs.clearTop = on } },
                                     stay = { minutes -> change { Runs.stay = minutes } },
                                     symbols = { on -> change { Runs.symbols = on } },
-                                    tight = { on -> change { Runs.tight = on } },
+                                    switcher = { change { Runs.switcher = it } },
                                     signal = { chosen ->
                                         change { Runs.signal = chosen }
                                         preview = System.currentTimeMillis()
@@ -1078,7 +1078,7 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun <T : Split?> SplitMenu(chosen: T, items: List<T>, hint: Int, symbol: Int?, onChoose: (T) -> Unit) {
         var open by remember { mutableStateOf(false) }
-        val whole = stringResource(R.string.min_max, Units.dash)
+        val whole = stringResource(R.string.min_max, "-")
         val label = chosen?.label ?: whole
         val description = stringResource(hint, label)
         Box(Modifier.padding(end = 8.dp)) {

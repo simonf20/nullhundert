@@ -13,6 +13,8 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
@@ -89,25 +91,34 @@ val dialBlue: Color
 val canUseWallpaperColors get() = Build.VERSION.SDK_INT >= 31
 
 /** Hintergrundfarben zur Auswahl. Kacheln und Schrift bleiben gleich, nur zu Grau gehören im dunklen Design hellere Kacheln. */
-enum class Ground(@param:StringRes val title: Int, private val light: Long?, private val dark: Long?) {
+enum class Ground(@param:StringRes val title: Int, private val light: Long?, private val dark: Long?, private val strong: Long? = null, private val deep: Long? = null) {
     PLAIN(R.string.ground_plain, null, null),
     GRAY(R.string.ground_gray, 0xFFDEDFE3, 0xFF121214),
-    BLUE(R.string.ground_blue, 0xFFDCE6F7, 0xFF0A1932),
-    GREEN(R.string.ground_green, 0xFFDCEBE0, 0xFF0B2316),
-    VIOLET(R.string.ground_violet, 0xFFE7E0F4, 0xFF1B1232),
-    RED(R.string.ground_red, 0xFFF6E0DD, 0xFF2C1013),
-    SAND(R.string.ground_sand, 0xFFF0E7D6, 0xFF261D0F);
+    BLUE(R.string.ground_blue, 0xFFDCE6F7, 0xFF0A1932, 0xFF0060DF, 0xFF0B3F8F),
+    GREEN(R.string.ground_green, 0xFFDCEBE0, 0xFF0B2316, 0xFF14602B, 0xFF1B5A33),
+    VIOLET(R.string.ground_violet, 0xFFE7E0F4, 0xFF1B1232, 0xFF5B34A8, 0xFF4A348F),
+    RED(R.string.ground_red, 0xFFF6E0DD, 0xFF2C1013, 0xFF9E281C, 0xFF7A2A30),
+    SAND(R.string.ground_sand, 0xFFF0E7D6, 0xFF261D0F, 0xFF6E4A00, 0xFF685020);
 
     fun color(night: Boolean) = (if (night) dark else light)?.let { Color(it) }
+
+    /** Kräftige Farbe für das Gewählte in Umschaltern, die Schrift darauf ist weiß */
+    fun picked(night: Boolean) = (if (night) deep else strong)?.let { Color(it) }
 
     /** Farbe nur für den Kopf. Grau ist dort heller, sonst wäre er im dunklen Design kaum zu sehen. */
     fun head(night: Boolean) = if (night && this == GRAY) Color(0xFF2C2C2E) else color(night)
 }
 
-/** Material 3 Expressive in unserem Blau, auf Wunsch in den Farben des Hintergrundbilds. swapped ist Variante 2: Hintergrund und Kacheln tauschen die Farbe. */
+/** Farbe der Umschalter: Grau, Blau (die Hauptfarbe) oder passend zum gewählten Hintergrund */
+enum class Switcher(@param:StringRes val title: Int) { GRAY(R.string.ground_gray), BLUE(R.string.ground_blue), GROUND(R.string.ground) }
+
+/** Fläche und Schrift des Gewählten in Umschaltern */
+val LocalPicked = staticCompositionLocalOf { Color.Blue to Color.White }
+
+/** Material 3 Expressive in unserem Blau, auf Wunsch in den Farben des Hintergrundbilds. swapped ist Variante 2: Hintergrund und Kacheln tauschen die Farbe. whole färbt die ganze Seite, sonst nur den Kopf. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun NullhundertTheme(wallpaper: Boolean, swapped: Boolean, ground: Ground, content: @Composable () -> Unit) {
+fun NullhundertTheme(wallpaper: Boolean, swapped: Boolean, ground: Ground, whole: Boolean, switcher: Switcher, content: @Composable () -> Unit) {
     val dark = isSystemInDarkTheme()
     val context = LocalContext.current
     val colors = when {
@@ -119,10 +130,18 @@ fun NullhundertTheme(wallpaper: Boolean, swapped: Boolean, ground: Ground, conte
         if (!swapped) return@let it
         it.copy(surfaceContainer = it.surfaceBright, surfaceBright = it.surfaceContainer, surfaceContainerHigh = it.surfaceBright)
     }.let {
-        val own = ground.color(dark) ?: return@let it
+        val own = ground.takeIf { whole }?.color(dark) ?: return@let it
         if (dark && ground == Ground.GRAY) it.copy(surfaceContainer = own, surfaceBright = Color(0xFF1F1F21), surfaceContainerHigh = Color(0xFF2D2D30)) else it.copy(surfaceContainer = own)
     }
-    MaterialExpressiveTheme(colorScheme = colors, motionScheme = MotionScheme.expressive(), typography = Type, content = content)
+    val gray = Color(if (dark) 0xFF55555B else 0xFF5C5D64) to Color.White
+    val picked = when (switcher) {
+        Switcher.GRAY -> gray
+        Switcher.BLUE -> colors.primary to colors.onPrimary
+        Switcher.GROUND -> ground.picked(dark)?.let { it to Color.White } ?: gray
+    }
+    CompositionLocalProvider(LocalPicked provides picked) {
+        MaterialExpressiveTheme(colorScheme = colors, motionScheme = MotionScheme.expressive(), typography = Type, content = content)
+    }
 }
 
 /** Hauptkarte in der Farbe des Zustands, in Hell und Dunkel gleich. curve ist die Linie aus dem Logo. */

@@ -10,10 +10,6 @@ object Units {
     /** Wird über Runs.mph geändert, das die Wahl auch speichert. */
     var mph = false
 
-    /** Strich in Abschnitten wie 0 - 100, wird über Runs.tight geändert. An den Abständen bricht keine Zeile um. */
-    var tight = false
-    val dash get() = if (tight) "-" else "\u00A0-\u00A0"
-
     val name get() = if (mph) "mph" else "km/h"
 
     fun toUnit(kmh: Double) = if (mph) kmh / KMH_PER_MPH else kmh

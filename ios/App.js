@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState, Share, StatusBar, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { DESIGNS, FORCES, GROUNDS, gText, setDesign, setFlat, useTheme, STATUS_LOOKS } from './anzeige';
+import { DESIGNS, FORCES, GROUNDS, gText, setDesign, setFlat, useTheme, STATUS_LOOKS, SWITCHERS } from './anzeige';
 import { CarSpeed } from './autotempo';
 import { dropPhoto, keepPhoto } from './bilder';
 import { setUnit, shown, unitName } from './einheit';
@@ -50,7 +50,7 @@ import { ShiftHint, shiftAdvice, shiftKind, ShiftTone, TONE_AT } from './schalte
 import { PREVIEW, SIGNALS } from './signal';
 import { Stopwatch } from './stoppuhr';
 import { announce, cleanUp, deviceFix, deviceForce, deviceValues, setStandby, startSensors, beep, readyBeep } from './sensoren';
-import { setDash, decimal, setLanguage, t } from './sprache';
+import { decimal, setLanguage, t } from './sprache';
 import { readFile } from './tausch';
 import { Devices, hasRadio } from './verbindung';
 import { pathOf } from './verlauf';
@@ -185,14 +185,13 @@ function Main() {
     statusLook: 'none', // Aussehen des Status, siehe STATUS_LOOKS
     launch: 'normal', // Empfindlichkeit beim Anfahren, siehe LAUNCH
     design: 'auto', // hell, dunkel oder wie das iPhone
-    tight: false, // Strich in Abschnitten ohne Abstand: 0-100
     symbols: false, // Auswahl oben nur als Symbol statt mit Text
-    blueSwitch: false, // Umschalter in Blau statt Grau
+    switcher: 'gray', // Farbe der Umschalter, siehe SWITCHERS
     swapped: false, // Variante 2: Hintergrund und Kacheln getauscht
     ground: '', // Hintergrund aus GROUNDS, leer = Standard
     clearTop: false, // Beim Rollen scheint der Inhalt hinter Titel und Knöpfen durch
     groundWhole: false, // färbt die ganze Seite statt nur den Kopf
-    signal: 'sweep', // Anzeige auf jeder Seite, solange gemessen wird
+    signal: 'glow', // Anzeige auf jeder Seite, solange gemessen wird
     maxima: {}, // Höchstwerte je Profil
     drives: [], // Eckdaten der Fahrten, neueste zuerst
   });
@@ -202,7 +201,6 @@ function Main() {
   // Vor allen Texten dieses Durchlaufs
   setLanguage(settings.language, locales[0]?.languageCode);
   setUnit(settings.unit);
-  setDash(settings.tight);
   const [tab, setTab] = useState('measure');
   const [inFront, setInFront] = useState(true);
   const [loaded, setLoaded] = useState(false);
@@ -481,10 +479,9 @@ function Main() {
           order: saved.order ?? s.order, statusSats: saved.statusSats === true, statusLook: STATUS_LOOKS.some(([key]) => key === saved.statusLook) ? saved.statusLook : s.statusLook,
           launch: LAUNCH[saved.launch] ? saved.launch : s.launch,
           design: DESIGNS.some(([key]) => key === saved.design) ? saved.design : s.design,
-          blueSwitch: saved.blueSwitch === true,
+          switcher: SWITCHERS.some(([key]) => key === saved.switcher) ? saved.switcher : saved.blueSwitch === true ? 'blue' : s.switcher, // blueSwitch gab es bis 1.23
           swapped: saved.swapped === true,
           symbols: saved.symbols === true,
-          tight: saved.tight === true,
           ground: GROUNDS.some(([key]) => key === saved.ground) ? saved.ground : s.ground,
           groundWhole: saved.groundWhole === true, clearTop: saved.clearTop === true,
           // Bis 1.11 war „Pulsierende Linie“ die Voreinstellung und stand auch ohne eigene Wahl im Speicher
@@ -549,8 +546,8 @@ function Main() {
   useEffect(() => {
     if (!loaded) return;
     setDesign(settings.design);
-    setFlat(settings.swapped, settings.ground, settings.blueSwitch, settings.groundWhole, settings.clearTop);
-  }, [loaded, settings.design, settings.swapped, settings.ground, settings.blueSwitch, settings.groundWhole, settings.clearTop]);
+    setFlat(settings.swapped, settings.ground, settings.switcher, settings.groundWhole, settings.clearTop);
+  }, [loaded, settings.design, settings.swapped, settings.ground, settings.switcher, settings.groundWhole, settings.clearTop]);
 
   const { devices } = settings;
 
