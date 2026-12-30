@@ -436,7 +436,7 @@ fun RunPage(
         HorizontalDivider(Modifier.padding(top = 14.dp, bottom = 4.dp))
         RunCharts(run, state.obdValues, picked != null, jump, player)
     }
-    if (run.info.track.size > 1) MapCard(run.info.track, player, onMap)
+    if (run.info.track.size > 1) MapCard(remember(opened.time) { Track.course(opened.info.track, Track.channels(opened, 0f).way) }, player, onMap)
     if (run.rated) Quality(run)
     if (onEngine != null) LinkItem(stringResource(R.string.motor_open), onEngine)
     Steps(run)

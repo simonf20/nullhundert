@@ -98,6 +98,25 @@ object Track {
         return listOf(edge(0.0)) + track.filter { it.t > 0.05 && it.t < end - 0.05 } + edge(end)
     }
 
+    /**
+     * Ort zu jedem Wert der Kurve, für das Abspielen eines Laufs. Das GPS meldet Orte nur einmal pro Sekunde und etwas verspätet,
+     * darum fährt das Auto auf dem gemeldeten Weg so weit, wie die gemessene Strecke way in m sagt.
+     */
+    fun course(track: List<TrackPoint>, way: List<Double>): List<TrackPoint> {
+        val points = between(track, track.last().t)
+        var i = 1
+        var done = 0.0 // m bis zum Punkt i - 1
+        return way.mapIndexed { n, m ->
+            val goal = m - way[0]
+            while (i < points.size - 1 && done + distance(points[i - 1], points[i]) < goal) done += distance(points[i - 1], points[i++])
+            val a = points[i - 1]
+            val b = points[i]
+            // Reicht der gemeldete Weg nicht ganz, geht es geradeaus weiter, aber nicht weit
+            val part = min((goal - done) / max(0.01, distance(a, b)), if (i == points.size - 1) 1.5 else 1.0)
+            TrackPoint(n * STEP, a.lat + (b.lat - a.lat) * part, a.lon + (b.lon - a.lon) * part)
+        }
+    }
+
     /** Mitte und Maßstab, mit denen die ganze Strecke mit etwas Rand auf die Karte passt. */
     class Camera(val lat: Double, val lon: Double, val zoom: Double)
 
