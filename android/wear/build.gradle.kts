@@ -16,9 +16,23 @@ android {
         // Gleicher Name und gleicher Schlüssel wie die Handy-App, sonst dürfen beide nicht miteinander reden
         applicationId = "de.nullhundert.app"
         minSdk = 30
-        targetSdk = 34
+        targetSdk = 35
         versionCode = 100_022 // Handy-Nummer mit 100 000 davor
         versionName = "1.16.0"
+    }
+
+    // Derselbe Schlüssel wie die Handy-App
+    val keyFile = System.getenv("UPLOAD_KEYSTORE")
+    signingConfigs {
+        if (keyFile != null) create("play") {
+            storeFile = file(keyFile)
+            storePassword = System.getenv("UPLOAD_PASSWORD")
+            keyAlias = System.getenv("UPLOAD_ALIAS")
+            keyPassword = System.getenv("UPLOAD_PASSWORD")
+        }
+    }
+    buildTypes {
+        release { signingConfig = signingConfigs.findByName("play") }
     }
 
     compileOptions {

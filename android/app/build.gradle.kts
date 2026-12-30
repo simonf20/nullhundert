@@ -26,6 +26,20 @@ android {
         }
     }
 
+    // Für Google Play. Schlüssel und Passwort kommen nur beim Bauen auf GitHub aus den Secrets, siehe .github/workflows/play.yml
+    val keyFile = System.getenv("UPLOAD_KEYSTORE")
+    signingConfigs {
+        if (keyFile != null) create("play") {
+            storeFile = file(keyFile)
+            storePassword = System.getenv("UPLOAD_PASSWORD")
+            keyAlias = System.getenv("UPLOAD_ALIAS")
+            keyPassword = System.getenv("UPLOAD_PASSWORD")
+        }
+    }
+    buildTypes {
+        release { signingConfig = signingConfigs.findByName("play") }
+    }
+
     // Gepackter Code macht die APK beim Laden halb so groß
     packaging {
         jniLibs.useLegacyPackaging = true
