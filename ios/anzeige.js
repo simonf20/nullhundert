@@ -314,7 +314,7 @@ export function LinkRow({ label, onPress, first, danger }) {
     <Pressable
       accessibilityRole="button" onPress={onPress}
       style={({ pressed }) => [s.row, !first && s.divider, pressed && { opacity: 0.5 }]}>
-      <Text style={[s.link, danger && { color: C.bad }]}>{label}</Text>
+      <Text style={[s.link, { flexShrink: 1 }, danger && { color: C.bad }]}>{label}</Text>
     </Pressable>
   );
 }
