@@ -59,6 +59,8 @@ dependencies {
     implementation("com.google.android.gms:play-services-wearable:19.0.0")
     // Pro kaufen über Google Play
     implementation("com.android.billingclient:billing-ktx:9.2.1")
+    // Google-Bibliotheken bringen sonst eine alte Fassung mit, die sich nicht mit den Abfragen von Rechten verträgt
+    implementation("androidx.fragment:fragment:1.8.9")
     // Karte ohne Konto und Schlüssel
     implementation("org.maplibre.gl:android-sdk-opengl:13.8.1")
 }
