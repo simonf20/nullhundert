@@ -16,23 +16,23 @@ put('  const { main, splits } = settings;\n', `  const auto = useRef({});
     const look = (a, x) => a.setSettings((s) => ({ ...s, ...x }));
     const goal = (a, key) => a.setSettings((s) => ({ ...s, main: s.splits.find((x) => x.key.startsWith(key)) }));
     const car = { id: 't1', make: 'Audi', model: 'RS 3', year: 2025, ccm: 2480, fuel: 'B', kw: 294, nm: 500, rpm: 5600, kg: 1650, width: 185, height: 144, area: null, cw: 0.35, zero: 3.8, drive: 'A', tyre: '265/30 R19', mod: null };
-    step(13, (a) => { a.setGuide(false); look(a, { design: 'light', language: 'de', tight: false, cars: [car], car: 't1' }); a.jump('measure'); });
+    step(16, (a) => { a.setGuide(false); look(a, { design: 'light', language: 'de', tight: false, cars: [car], car: 't1' }); a.jump('measure'); });
+    step(16, (a) => a.jump('speed'));
+    step(14, (a) => a.jump('measure'));
+    step(12, (a) => a.begin());
+    step(4, (a) => a.stop());
     step(30, (a) => a.begin('launch'));
-    step(12, (a) => { a.stop(); a.setOpened(globalThis.newest?.()); });
+    step(8, (a) => { a.stop(); a.jump('engine'); });
+    step(12, () => roll(500));
+    step(12, () => roll(900));
+    step(12, (a) => a.setOpened(globalThis.newest?.()));
+    step(10, () => rollSheet(700));
+    step(10, () => rollSheet(1100));
+    step(10, () => rollSheet(1500));
     step(14, (a) => a.setSharing({ time: globalThis.newest?.() }));
-    step(16, (a) => { globalThis.quiet = true; globalThis.shareNow('pdf'); });
-    step(8, () => globalThis.shareNow('html'));
-    step(12, (a) => { a.setSharing(null); a.setOpened(null); a.setPaywall(true); });
-    step(12, () => rollSheet(600));
-    step(8, () => setPlain(true));
-    step(12, (a) => { a.setPaywall(false); a.jump('engine'); });
-    step(12, (a) => a.setView('tools'));
-    step(12, (a) => a.setSetup(true));
-    step(12, (a) => { a.setSetup(false); a.editCar({ ...car }); });
-    step(12, () => rollSheet(800));
-    step(12, (a) => { setPlain(false); a.setForm(null); a.setOpened(globalThis.newest?.()); });
-    step(12, (a) => a.setSharing({ time: globalThis.newest?.() }));
-    step(20, () => { globalThis.quiet = false; globalThis.shareNow('send'); });
+    step(16, () => { globalThis.quiet = true; globalThis.shareNow('pdf'); });
+    step(12, (a) => { a.setSharing(null); a.setOpened(null); a.jump('measure'); a.setConfig('tiles'); });
+    step(14, (a) => { a.setConfig(null); look(a, { hidden: ['sources'], design: 'dark' }); });
     warm();
   }, [loaded]);
   const { main, splits } = settings;
@@ -53,7 +53,7 @@ fs.writeFileSync('anzeige.js', fs.readFileSync('anzeige.js', 'utf8').replace('re
 // Das zweite Widget zum Ansehen auf der Seite „Messen“
 fs.writeFileSync('zeitenbild.js', fs.readFileSync('zeiten.js', 'utf8').replace("  'widget';\n", '').replace(/import \{ createWidget \}.*\n/, '').replace(/export default createWidget.*/, 'export default Zeiten;'));
 q = `import { Host as WidgetHost } from '@expo/ui/swift-ui';\nimport Zeiten from './zeitenbild';\nimport { lastTimes as widgetTimes } from './laeufe';\n` + q;
-const page = '      <Page tab bottom={90}>\n        <SourceBar';
+const page = "      <Page tab bottom={90}>\n        {seen('sources') && <SourceBar";
 if (!q.includes(page)) throw new Error(page);
 q = q.replace(page, `      <Page tab bottom={90}>
         {globalThis.showWidget && [['systemSmall', 158], ['systemMedium', 338]].map(([family, width]) => (
@@ -61,7 +61,7 @@ q = q.replace(page, `      <Page tab bottom={90}>
             <WidgetHost style={{ flex: 1 }}>{Zeiten(widgetTimes(all, cfg), { widgetFamily: family })}</WidgetHost>
           </View>
         ))}
-        <SourceBar`);
+        {seen('sources') && <SourceBar`);
 fs.writeFileSync('seiten.js', q.replace(old, '<ScrollView ref={(r) => { if (r && tab) { globalThis.roller = r; (globalThis.rollers ??= new Set()).add(r); } if (r && !tab) globalThis.sheet = r; }} scrollEnabled={!held}'));
 // Uhr-App mit ins Projekt, dort spielt sie Beispielwerte ab
 const app = JSON.parse(fs.readFileSync('app.json', 'utf8'));

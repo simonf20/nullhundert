@@ -20,7 +20,7 @@ DEV=$(xcrun simctl list devices available | grep -E "iPhone 17 \(|iPhone 17 Pro 
 xcrun simctl boot $DEV; xcrun simctl bootstatus $DEV
 xcrun simctl install $DEV "$APP"
 xcrun simctl privacy $DEV grant location-always de.nullhundert.app; xcrun simctl privacy $DEV grant motion de.nullhundert.app || true
-xcrun simctl location $DEV set 48.76,11.42 || true
+xcrun simctl location $DEV start --speed=15 --interval=1 48.76,11.42 48.86,11.42 48.96,11.42 || true
 xcrun simctl launch $DEV de.nullhundert.app -AppleLanguages "(de)" -AppleLocale de_DE
 for i in $(seq 1 95); do sleep 4; xcrun simctl io $DEV screenshot "$HOME/bilder/$(printf %03d $i).png"; done
 ls "$(xcrun simctl get_app_container $DEV de.nullhundert.app data)/Library/Caches" || true; cp "$(xcrun simctl get_app_container $DEV de.nullhundert.app data)"/Library/Caches/nullhundert_* "$HOME/bilder/" || true
