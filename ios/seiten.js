@@ -909,7 +909,7 @@ export function SettingsPage({ cfg, onChange, off, onDemo, onConfig, onPro, onGu
   return (
     <Page>
       <View style={s.list}>
-        <OpenRow first label="Nullhundert Pro" detail={text(!pro ? 'CarPlay, Apple Watch, OBD, Analyse und mehr' : owned.length ? 'Freigeschaltet' : 'Freigeschaltet, Testversion')} onPress={onPro} />
+        <OpenRow first label="Nullhundert Pro" detail={text(!pro ? 'CarPlay, Uhr, Analyse und mehr' : owned.length ? 'Freigeschaltet' : 'Freigeschaltet, Testversion')} onPress={onPro} />
       </View>
 
       <Text accessibilityRole="header" style={[s.heading, styles.group]}>{text('Garage')}</Text>

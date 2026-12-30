@@ -840,7 +840,7 @@ const EN = {
   'Alle Dateien enthalten den Ort der Fahrt.': 'All files include the location of the run.',
   'Analyse, Vergleich und Werkzeuge gehören zu Nullhundert Pro. Mit einer Demo kannst du dir alles ansehen.': 'Analysis, comparison and tools are part of Nullhundert Pro. A demo lets you try everything.',
   'App ohne Pro ansehen': 'View the app without Pro',
-  'CarPlay, Apple Watch, OBD, Analyse und mehr': 'CarPlay, Apple Watch, OBD, analysis and more',
+  'CarPlay, Uhr, Analyse und mehr': 'CarPlay, watch, analysis and more',
   'Das hat nicht geklappt': 'That did not work',
   'Datei auf dem Handy sichern': 'Save the file on your phone',
   'Datenschutz': 'Privacy policy',
