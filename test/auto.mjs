@@ -4,7 +4,7 @@ let s = fs.readFileSync('App.js', 'utf8');
 const put = (a, b) => { if (!s.includes(a)) throw new Error(a); s = s.replace(a, b); };
 put('  const { main, splits } = settings;\n', `  const auto = useRef({});
 
-  auto.current = { begin, setDraft, setSettings, setSearch, setConfig, setSetup, setOpened, setView, setTool, stop, setMap, setRuns, editCar: (car) => setForm(toForm(car)), setGuide, setSharing, setPaywall, setForm, jump: (k) => jump.current?.(k) };
+  auto.current = { begin, setDraft, setSettings, setSearch, setConfig, setSetup, setOpened, setView, setTool, stop, setMap, setRuns, editCar: (car) => setForm(toForm(car)), setGuide, setSharing, setPaywall, setForm, setOptions, jump: (k) => jump.current?.(k) };
   useEffect(() => {
     if (!loaded) return;
     // Erst wenn der Simulator flüssig läuft, dann ein Schritt nach dem anderen
@@ -16,23 +16,24 @@ put('  const { main, splits } = settings;\n', `  const auto = useRef({});
     const look = (a, x) => a.setSettings((s) => ({ ...s, ...x }));
     const goal = (a, key) => a.setSettings((s) => ({ ...s, main: s.splits.find((x) => x.key.startsWith(key)) }));
     const car = { id: 't1', make: 'Audi', model: 'RS 3', year: 2025, ccm: 2480, fuel: 'B', kw: 294, nm: 500, rpm: 5600, kg: 1650, width: 185, height: 144, area: null, cw: 0.35, zero: 3.8, drive: 'A', tyre: '265/30 R19', mod: null };
-    step(16, (a) => { a.setGuide(false); look(a, { design: 'light', language: 'de', tight: false, cars: [car], car: 't1' }); a.jump('measure'); });
-    step(16, (a) => a.jump('speed'));
-    step(14, (a) => a.jump('measure'));
-    step(12, (a) => a.begin());
-    step(4, (a) => a.stop());
-    step(30, (a) => a.begin('launch'));
-    step(8, (a) => { a.stop(); a.jump('engine'); });
-    step(12, () => roll(500));
-    step(12, () => roll(900));
-    step(12, (a) => a.setOpened(globalThis.newest?.()));
-    step(10, () => rollSheet(700));
-    step(10, () => rollSheet(1100));
-    step(10, () => rollSheet(1500));
-    step(14, (a) => a.setSharing({ time: globalThis.newest?.() }));
-    step(16, () => { globalThis.quiet = true; globalThis.shareNow('pdf'); });
-    step(12, (a) => { a.setSharing(null); a.setOpened(null); a.jump('measure'); a.setConfig('tiles'); });
-    step(14, (a) => { a.setConfig(null); look(a, { hidden: ['sources'], design: 'dark' }); });
+    step(14, (a) => { a.setGuide(false); look(a, { design: 'light', language: 'de', tight: false, cars: [car], car: 't1', statusLook: 'three' }); a.jump('measure'); });
+    step(28, (a) => a.begin('launch'));
+    step(6, (a) => { a.stop(); a.setSetup(true); });
+    step(10, (a) => a.setConfig('tiles'));
+    step(10, (a) => { a.setConfig(null); a.setSetup(false); look(a, { order: { measure: ['best', 'main', 'sources'], speed: ['values', 'dial'] }, statusLook: 'one' }); });
+    step(10, (a) => a.jump('speed'));
+    step(10, (a) => a.setOpened(globalThis.newest?.()));
+    step(8, () => rollSheet(1500));
+    step(10, (a) => { look(a, { swapped: true, design: 'light' }); rollSheet(0); });
+    step(10, (a) => look(a, { design: 'dark' }));
+    step(10, (a) => look(a, { swapped: false }));
+    step(10, (a) => { a.setOpened(null); a.setSetup(true); });
+    step(10, (a) => look(a, { swapped: true }));
+    step(8, (a) => { a.setSetup(false); a.setView('compare'); a.jump('engine'); a.setOptions({ title: 'Zweite Fahrt', options: Array.from({ length: 14 }, (_, i) => ({ title: `0-100, 3,${80 + i} s`, detail: `Demo, 28.12.26, 15:${10 + i}${i % 3 ? '' : ', gleicher Startpunkt'}`, selected: i === 2, onPress: () => {} })) }); });
+    step(8, (a) => a.setOptions(null));
+    step(10, (a) => a.setGuide(true));
+    step(8, () => globalThis.guide?.scrollTo({ x: 393, animated: true }));
+    step(8, () => globalThis.guide?.scrollTo({ x: 393 * 4, animated: true }));
     warm();
   }, [loaded]);
   const { main, splits } = settings;
@@ -50,19 +51,8 @@ let q = fs.readFileSync('seiten.js', 'utf8');
 const old = '<ScrollView scrollEnabled={!held}';
 if (!q.includes(old)) throw new Error(old);
 fs.writeFileSync('anzeige.js', fs.readFileSync('anzeige.js', 'utf8').replace('ref={pager} horizontal pagingEnabled', 'ref={(r) => { pager.current = r; (globalThis.pagers ??= new Set()).add(r); if (r && fill) globalThis.pager = r; }} horizontal pagingEnabled'));
-// Das zweite Widget zum Ansehen auf der Seite „Messen“
-fs.writeFileSync('zeitenbild.js', fs.readFileSync('zeiten.js', 'utf8').replace("  'widget';\n", '').replace(/import \{ createWidget \}.*\n/, '').replace(/export default createWidget.*/, 'export default Zeiten;'));
-q = `import { Host as WidgetHost } from '@expo/ui/swift-ui';\nimport Zeiten from './zeitenbild';\nimport { lastTimes as widgetTimes } from './laeufe';\n` + q;
-const page = "      <Page tab bottom={90}>\n        {seen('sources') && <SourceBar";
-if (!q.includes(page)) throw new Error(page);
-q = q.replace(page, `      <Page tab bottom={90}>
-        {globalThis.showWidget && [['systemSmall', 158], ['systemMedium', 338]].map(([family, width]) => (
-          <View key={family} style={{ width, height: 158, borderRadius: 22, padding: 16, backgroundColor: '#1C1C1E' }}>
-            <WidgetHost style={{ flex: 1 }}>{Zeiten(widgetTimes(all, cfg), { widgetFamily: family })}</WidgetHost>
-          </View>
-        ))}
-        {seen('sources') && <SourceBar`);
 fs.writeFileSync('seiten.js', q.replace(old, '<ScrollView ref={(r) => { if (r && tab) { globalThis.roller = r; (globalThis.rollers ??= new Set()).add(r); } if (r && !tab) globalThis.sheet = r; }} scrollEnabled={!held}'));
+fs.writeFileSync('willkommen.js', fs.readFileSync('willkommen.js', 'utf8').replace('ref={pager}', 'ref={(r) => { pager.current = r; globalThis.guide = r; }}'));
 // Uhr-App mit ins Projekt, dort spielt sie Beispielwerte ab
 const app = JSON.parse(fs.readFileSync('app.json', 'utf8'));
 app.expo.plugins.push('@bacons/apple-targets');
