@@ -2,6 +2,8 @@ package de.nullhundert.app
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import java.io.File
 import java.io.IOException
@@ -483,11 +485,12 @@ object Runs {
 
     // --- Geräte und Fahrzeugdaten ---
 
-    /** Gemerktes GPS-Gerät und gemerkter OBD-Adapter. */
-    var gps: Device? = null
-        private set
-    var obd: Device? = null
-        private set
+    private var ownGps: Device? = null
+    private var ownObd: Device? = null
+
+    /** Gemerktes GPS-Gerät und gemerkter OBD-Adapter. Ohne Pro ruhen sie. */
+    val gps: Device? get() = ownGps.takeIf { Pro.on }
+    val obd: Device? get() = ownObd.takeIf { Pro.on }
 
     /** Laufende Fahrzeugdaten. */
     val log = ObdLog()
@@ -533,7 +536,7 @@ object Runs {
 
     /** Tempo vom OBD-Adapter statt vom Handy-GPS. */
     var obdSpeed: Boolean
-        get() = prefs.getBoolean("obdSpeed", false)
+        get() = Pro.on && prefs.getBoolean("obdSpeed", false)
         set(value) = prefs.edit().putBoolean("obdSpeed", value).apply()
 
     /** Die eigene Reibung des Motors vom gemeldeten Drehmoment abziehen. */
@@ -546,7 +549,7 @@ object Runs {
 
     /** Schaltempfehlung beim Fahren und ihre Anzeige. Die Schaltpunkte stehen in CarData. */
     var shiftOn: Boolean
-        get() = prefs.getBoolean("shiftOn", false)
+        get() = Pro.on && prefs.getBoolean("shiftOn", false)
         set(value) {
             prefs.edit().putBoolean("shiftOn", value).apply()
             notifyListeners()
@@ -571,20 +574,20 @@ object Runs {
 
     /** Merkt sich ein Gerät, je Platz eines. */
     fun saveDevice(device: Device) {
-        if (device.kind != null) gps = device else obd = device
+        if (device.kind != null) ownGps = device else ownObd = device
         storeDevices()
     }
 
     fun removeDevice(device: Device) {
-        if (device.address == gps?.address) gps = null
-        if (device.address == obd?.address) obd = null
+        if (device.address == ownGps?.address) ownGps = null
+        if (device.address == ownObd?.address) ownObd = null
         storeDevices()
     }
 
     /** Ab jetzt stehen nur noch Werte zur Wahl, die das Auto kennt. */
     fun saveOffers(offers: List<ObdValue>, codes: List<String>?, net: Boolean) {
-        val now = obd ?: return
-        obd = now.copy(
+        val now = ownObd ?: return
+        ownObd = now.copy(
             offers = offers, codes = codes, pending = emptyList(), permanent = emptyList(), codesAt = if (codes != null) System.currentTimeMillis() else null, net = net
         )
         storeDevices()
@@ -592,19 +595,31 @@ object Runs {
 
     /** Merkt sich die ausgelesenen Fehler, nach dem Löschen auch, welche es waren. */
     fun saveCodes(codes: Codes, cleared: Cleared? = null) {
-        val now = obd ?: return
-        obd = now.copy(
+        val now = ownObd ?: return
+        ownObd = now.copy(
             codes = codes.stored, pending = codes.pending, permanent = codes.permanent, codesAt = System.currentTimeMillis(), cleared = cleared ?: now.cleared
         )
         storeDevices()
     }
 
     private fun storeDevices() {
-        prefs.edit().putString("gpsDevice", gps?.toJson()?.toString()).putString("obdDevice", obd?.toJson()?.toString()).apply()
+        prefs.edit().putString("gpsDevice", ownGps?.toJson()?.toString()).putString("obdDevice", ownObd?.toJson()?.toString()).apply()
         Radio.update()
     }
 
     fun devicesChanged() = notifyListeners()
+
+    /** Pro wurde gekauft oder ist abgelaufen. */
+    fun proChanged() {
+        Radio.update()
+        notifyListeners()
+    }
+
+    private val handler = Handler(Looper.getMainLooper())
+    fun onMain(action: () -> Unit) = if (Looper.myLooper() == Looper.getMainLooper()) action() else {
+        handler.post(action)
+        Unit
+    }
 
     var stopOnDisconnect: Boolean
         get() = prefs.getBoolean("stopOnDisconnect", true)
@@ -802,7 +817,7 @@ object Runs {
 
     /** Minuten, die die App nach dem Verlassen startklar bleibt, 0 = nicht. */
     var stay: Int
-        get() = prefs.getInt("stay", 30)
+        get() = if (Pro.on) prefs.getInt("stay", 30) else 0
         set(value) = prefs.edit().putInt("stay", value).apply()
 
     /** Das Handy war schon einmal mit Android Auto verbunden. */
@@ -881,6 +896,7 @@ object Runs {
 
     fun init(context: Context) {
         if (::prefs.isInitialized) return
+        Pro.init(context)
         Faces.init(context)
         folder = File(context.filesDir, "raw")
         prefs = context.applicationContext.getSharedPreferences("runs", Context.MODE_PRIVATE)
@@ -908,8 +924,8 @@ object Runs {
             prefs.getString("trip", null)?.let(ownTrip::read)
             val highs = JSONObject(prefs.getString("maxima", null) ?: "{}")
             maxima = highs.keys().asSequence().associateWith { Maxima.parse(highs.getJSONObject(it)) }
-            gps = prefs.getString("gpsDevice", null)?.let { Device.parse(JSONObject(it)) }
-            obd = prefs.getString("obdDevice", null)?.let { Device.parse(JSONObject(it)) }
+            ownGps = prefs.getString("gpsDevice", null)?.let { Device.parse(JSONObject(it)) }
+            ownObd = prefs.getString("obdDevice", null)?.let { Device.parse(JSONObject(it)) }
         } catch (e: JSONException) {
             Log.w("Nullhundert", "Garage unlesbar", e)
         }

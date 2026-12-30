@@ -86,7 +86,6 @@
     <string name="new_best">New best – %1$s better</string>
     <string name="same_best">Level with your best</string>
     <string name="behind_best">%1$s behind your best</string>
-    <string name="export">Save</string>
     <string name="export_done">File saved</string>
     <string name="export_failed">The file could not be saved. Try another location.</string>
     <string name="live_learning">Accelerate once in a straight line to show g-forces</string>
@@ -281,9 +280,6 @@
     <string name="map">Map</string>
     <string name="map_open">Open large map</string>
     <string name="map_hint">Maps by OpenFreeMap, which sees the area you view.</string>
-    <string name="export_which">Save as which file?</string>
-    <string name="export_csv">CSV, can be imported into Nullhundert</string>
-    <string name="export_gpx">GPX for map apps</string>
     <string name="import_file">Import a file</string>
     <string name="import_hint">CSV from app export (Nullhundert)</string>
     <string name="import_failed">File not readable. You can import CSV files from Nullhundert and GPX files.</string>
@@ -741,6 +737,10 @@
     <string name="detail_oil">Oil, max.</string>
     <string name="detail_exhaust">Exhaust, max.</string>
     <string name="detail_cat">Catalyst, max.</string>
+    <string-array name="news_1_19">
+        <item>Sharing: send a run as a PDF, as an interactive browser page or with a link and instructions for Nullhundert</item>
+        <item>Nullhundert Pro: Android Auto, watch, external devices, analysis and sharing. Measuring stays free</item>
+    </string-array>
     <string-array name="news_1_18">
         <item>Comparison: new tab in the analysis. Any two runs side by side, with all times, peak values and curves</item>
         <item>Save a starting point: the app guides you to the same spot as an earlier run, on screen and by voice</item>
@@ -807,4 +807,71 @@
     </string-array>
     <string name="way_up">Uphill</string>
     <string name="way_down">Downhill</string>
+    <string name="share">Share</string>
+    <string name="share_view">To view, no app needed</string>
+    <string name="share_app">For Nullhundert</string>
+    <string name="share_data">Data only</string>
+    <string name="share_save">Save on this phone</string>
+    <string name="share_pdf">PDF</string>
+    <string name="share_pdf_detail">All times, values and charts to read and print</string>
+    <string name="share_page">Interactive page</string>
+    <string name="share_page_detail">Opens in the browser, with charts to tap and play</string>
+    <string name="share_send">Send run with instructions</string>
+    <string name="share_send_detail">The file, a link to the app and short import instructions</string>
+    <string name="share_csv">CSV</string>
+    <string name="share_csv_detail">All measured values, for Excel or to import into Nullhundert</string>
+    <string name="share_gpx">GPX</string>
+    <string name="share_gpx_detail">The route driven, for map apps</string>
+    <string name="share_place">All files include the location of the run.</string>
+    <string name="share_failed">The file could not be created.</string>
+    <string name="share_how">How to view the run with all its data:</string>
+    <string name="share_step_get">Get Nullhundert for iPhone or Android</string>
+    <string name="share_step_save">Save the file on your phone</string>
+    <string name="share_step_open">In the app, open “Runs”, scroll to the bottom, tap “Import a file” and choose the file</string>
+    <string name="report_peaks">Highest values</string>
+    <string name="report_obd">Vehicle data, highest values</string>
+    <string name="report_curves">Charts</string>
+    <string name="report_way">Route driven</string>
+    <string name="report_way_hint">The redder, the faster. The green dot is the start, the red one the end.</string>
+    <string name="report_made">Measured with Nullhundert</string>
+    <string name="report_made_text">The app measures acceleration and braking distance with an iPhone or Android phone.</string>
+    <string name="report_rolled">With 1 ft</string>
+    <string name="report_steps">Times and distances in steps of 10</string>
+    <string name="report_details">Details</string>
+    <string name="pro_name">Nullhundert Pro</string>
+    <string name="pro_unlock">Unlock it in the phone app</string>
+    <string name="pro_row">Android Auto, watch, OBD, analysis and more</string>
+    <string name="pro_row_have">Unlocked</string>
+    <string name="pro_row_test">Unlocked, test version</string>
+    <string name="pro_car">Android Auto and Wear OS</string>
+    <string name="pro_car_detail">Start, change goal and see results in the car and on your wrist</string>
+    <string name="pro_devices">RaceBox, dragy and OBD adapters</string>
+    <string name="pro_devices_detail">More accurate times at up to 25 Hz and data from your car</string>
+    <string name="pro_engine_detail">Power curve, condition, comparison of two runs and tools</string>
+    <string name="pro_shift">Shift advice</string>
+    <string name="pro_shift_detail">See and hear when the next gear pulls harder</string>
+    <string name="pro_map">Replay runs on the large map</string>
+    <string name="pro_map_detail">With all values at every point</string>
+    <string name="pro_share_detail">PDF, interactive page, CSV and GPX</string>
+    <string name="pro_free">Measuring, custom ranges, your runs and “Live” with the phone sensors stay free. Demos show you everything in Pro.</string>
+    <string name="pro_have">Pro is unlocked forever</string>
+    <string name="pro_have_month">Pro is unlocked with your subscription</string>
+    <string name="pro_pending">Your purchase is waiting for payment. Pro then unlocks by itself.</string>
+    <string name="pro_both">Your subscription is still running. You no longer need it and can cancel it.</string>
+    <string name="pro_once">Buy once</string>
+    <string name="pro_once_detail">Pay once, keep it forever</string>
+    <string name="pro_month">Monthly</string>
+    <string name="pro_month_detail">Cancel any time</string>
+    <string name="pro_per_month">%1$s / month</string>
+    <string name="pro_no_prices">The Play Store is not showing prices right now. Check your internet connection and open this page again.</string>
+    <string name="pro_plain">View the app without Pro</string>
+    <string name="pro_plain_detail">You have a test version with Pro included.</string>
+    <string name="pro_restore">Restore purchases</string>
+    <string name="pro_none">No purchase found. Check that you are signed in to the Play Store with the same account.</string>
+    <string name="pro_manage">Manage or cancel subscription</string>
+    <string name="privacy">Privacy policy</string>
+    <string name="pro_terms">Nullhundert Pro monthly costs %1$s per month and renews automatically until you cancel. Payment is charged to your Google account. You can cancel any time in the Play Store under “Payments &amp; subscriptions”.</string>
+    <string name="pro_engine_title">Analyze your runs</string>
+    <string name="pro_engine_text">Analysis, comparison and tools are part of Nullhundert Pro. A demo lets you try everything.</string>
+    <string name="pro_see">See Nullhundert Pro</string>
 </resources>

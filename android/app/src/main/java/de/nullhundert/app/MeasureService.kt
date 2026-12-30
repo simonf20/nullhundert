@@ -206,7 +206,13 @@ class MeasureService : MediaBrowserService() {
     private var knownRuns = ""
     private var knownSplits = ""
     private var knownLanguage: Locale? = null
+    private var knownLock = false
     private val onRunsChange: () -> Unit = {
+        if (locked != knownLock) {
+            knownLock = locked
+            for (list in listOf(ROOT, TAB_MEASURE, TAB_SPLITS, TAB_RUNS, TAB_BEST)) notifyChildrenChanged(list)
+            showInCar()
+        }
         val splitsKey = "${Runs.main.key} ${Runs.splits} ${Units.name} ${Units.tight} ${Runs.rollout}"
         val runsKey = Runs.own.let { "${it.size} ${it.firstOrNull()?.time} ${Runs.car?.id} $splitsKey" }
         if (runsKey != knownRuns) {
@@ -241,6 +247,7 @@ class MeasureService : MediaBrowserService() {
         ShiftTone.init(this)
         instance = this
         knownLanguage = Language.locale
+        knownLock = locked
         Runs.addListener(onRunsChange)
         createChannel()
 
@@ -373,7 +380,11 @@ class MeasureService : MediaBrowserService() {
         notifyChildrenChanged(TAB_MEASURE)
     }
 
+    /** Auto und Uhr gehören zu Pro. Die Demo zeigt sie trotzdem. */
+    private val locked get() = !Pro.on && demo == null
+
     private fun playFromCar() {
+        if (locked) return showInCar()
         autoStop.active(SystemClock.elapsedRealtime())
         if (!started) startFromCar()
         resume()
@@ -551,6 +562,7 @@ class MeasureService : MediaBrowserService() {
 
     /** Vor und Zurück wechseln das Ziel. Es steht kurz groß da, die Messung läuft weiter. */
     private fun shiftGoal(by: Int) {
+        if (locked) return
         val list = Runs.splits
         goalUntil = SystemClock.elapsedRealtime() + SHOW_GOAL
         Runs.chooseMain(list[(list.indexOf(Runs.main) + by).mod(list.size)])
@@ -561,8 +573,8 @@ class MeasureService : MediaBrowserService() {
 
     private fun showInCar() {
         val goal = Runs.main.takeIf { SystemClock.elapsedRealtime() < goalUntil }
-        val run = shownRun
-        val snapshot = if (run == null && Runs.carLive && started && !paused) live.current().takeIf { it.gps && Runs.phase != Phase.OFF } else null
+        val run = shownRun.takeIf { !locked }
+        val snapshot = if (run == null && !locked && Runs.carLive && started && !paused) live.current().takeIf { it.gps && Runs.phase != Phase.OFF } else null
         val phase = Runs.shownPhase
         val look = when {
             run != null -> if (run.isBest && run.gap() != null) CardState.BEST else CardState.DONE
@@ -610,6 +622,9 @@ class MeasureService : MediaBrowserService() {
             } else {
                 phase.detail(this)
             }
+        } else if (locked) {
+            title = getString(R.string.pro_name)
+            detail = getString(R.string.pro_unlock)
         } else if (!started && (waiting || (!carStartFailed && canStartInCar(this)))) {
             title = getString(R.string.phase_off)
             detail = getString(R.string.car_play_starts)
@@ -662,7 +677,16 @@ class MeasureService : MediaBrowserService() {
     }
 
     override fun onLoadChildren(parentId: String, result: Result<MutableList<MediaItem>>) {
-        val items = when (parentId) {
+        // Ohne Pro steht dort nur, wo man es freischaltet
+        val items = if (locked) mutableListOf<MediaItem>().apply {
+            if (parentId == ROOT) add(tab(TAB_MEASURE, R.string.car_tab_measure, "ic_measure")) else add(
+                MediaItem(
+                    MediaDescription.Builder().setMediaId(STATUS_ID).setTitle(getString(R.string.pro_name)).setSubtitle(getString(R.string.pro_unlock))
+                        .setIconBitmap(CurvePainter.status(false, 128)).build(),
+                    MediaItem.FLAG_PLAYABLE
+                )
+            )
+        } else when (parentId) {
             ROOT -> mutableListOf(
                 tab(TAB_MEASURE, R.string.car_tab_measure, "ic_measure"),
                 tab(TAB_SPLITS, R.string.car_tab_splits, "ic_splits"),

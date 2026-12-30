@@ -7,6 +7,10 @@ import app from './app.json';
 export const VERSION = app.expo.version;
 
 const NEWS = [
+  ['1.19', [
+    'Teilen: Fahrt als PDF, als interaktive Seite für den Browser oder mit Link und Anleitung für Nullhundert',
+    'Nullhundert Pro: CarPlay, Apple Watch, externe Geräte, Analyse und Teilen. Messen bleibt kostenlos',
+  ]],
   ['1.18', [
     'Vergleich: neuer Reiter in der Analyse. Zwei beliebige Fahrten nebeneinander, mit allen Zeiten, Höchstwerten und Kurven',
     'Startpunkt merken: Die App führt dich zur selben Stelle wie bei einer früheren Fahrt, mit Anzeige und Ansage',

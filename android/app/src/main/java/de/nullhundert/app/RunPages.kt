@@ -55,7 +55,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import java.util.Calendar
 import java.util.Locale
-import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -468,27 +467,8 @@ fun RunPage(
 
 /** Ob der Lauf zählt, dazu GPS, Steigung und Höhe. */
 @Composable
-private fun Quality(run: SavedRun) {
-    val road = run.info.road ?: return
-    val slope = road.grade?.let {
-        val sign = if (it < 0) "−" else "+"
-        "$sign${Garage.decimal(abs(it) * 100, 1)} % ±${Garage.decimal(road.gradeSigma * 100, 1)}"
-    }
-    fun height(meters: Int) = "${if (meters < 0) "−" else ""}${abs(meters)} m"
-    val rows = listOfNotNull(
-        stringResource(R.string.verdict) to stringResource(if (run.valid) R.string.valid_run else R.string.invalid_run),
-        run.headlineSide?.takeIf { !run.headline.brakes }?.let { (value, unit) ->
-            (if (run.headline.isWay) stringResource(R.string.speed_after, run.headline.label) else "${stringResource(R.string.way)} ${run.headline.label}") to "$value $unit"
-        },
-        stringResource(R.string.gps_source) to (if (run.info.gps == GpsKind.OBD) "Android + OBD" else run.info.gps?.label ?: "Android"),
-        stringResource(R.string.gyro_source) to (if (run.info.boxed) GpsKind.RACEBOX.label else "Android"),
-        stringResource(R.string.place_accuracy) to "±${road.accuracy?.let { if (run.info.gps != null) Garage.decimal(it, 1) else "${it.roundToInt()}" }} m",
-        stringResource(R.string.slope) to (slope ?: stringResource(R.string.slope_unknown)),
-        Tools.level(run)?.let { stringResource(R.string.level_time) to "${SavedRun.seconds(it.seconds)} s ±${SavedRun.seconds(it.sigma)}" },
-        road.altitude?.let { stringResource(R.string.altitude) to height(it.roundToInt()) }
-    )
-    Facts(rows, if (run.valid) goodColor else MaterialTheme.colorScheme.error)
-}
+private fun Quality(run: SavedRun) =
+    Facts(qualityRows(LocalContext.current, run), if (run.valid) goodColor else MaterialTheme.colorScheme.error)
 
 /** Etwa „5 °C, Wind 18 km/h (Station Ingolstadt, DWD)“. */
 @Composable

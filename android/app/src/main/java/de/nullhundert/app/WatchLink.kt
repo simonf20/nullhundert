@@ -33,7 +33,7 @@ object WatchLink {
     private val tick = object : Runnable {
         override fun run() {
             live()
-            if (Runs.phase != Phase.OFF) main.postDelayed(this, EVERY)
+            if (Runs.phase != Phase.OFF && (Pro.on || Runs.demo)) main.postDelayed(this, EVERY)
         }
     }
 
@@ -46,8 +46,11 @@ object WatchLink {
 
     /** hint steht auf der Uhr, wenn ein Befehl nicht geklappt hat. */
     fun state(hint: String?) {
-        val card = MainCard.of(Language.wrap(app))
-        val on = Runs.phase != Phase.OFF
+        val texts = Language.wrap(app)
+        // Ohne Pro sagt die Uhr nur, wo man es freischaltet. Die Demo zeigt sie trotzdem.
+        val locked = !Pro.on && !Runs.demo
+        val card = if (locked) MainCard(CardState.OFF, texts.getString(R.string.pro_name), texts.getString(R.string.pro_unlock), null) else MainCard.of(texts)
+        val on = Runs.phase != Phase.OFF && !locked
         val request = PutDataMapRequest.create(STATE)
         request.dataMap.apply {
             putString("mode", card.state.name.lowercase())
@@ -119,6 +122,7 @@ class WatchListener : WearableListenerService() {
 
     /** Ist die App zu, lässt Android den Start nur mit Standort im Hintergrund zu. */
     private fun start() {
+        if (!Pro.on) return WatchLink.state(Language.wrap(this).getString(R.string.pro_unlock))
         if (Runs.phase != Phase.OFF || MeasureService.startWaiting()) return
         try {
             MeasureService.start(this)

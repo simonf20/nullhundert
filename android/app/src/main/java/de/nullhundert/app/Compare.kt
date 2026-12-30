@@ -54,7 +54,7 @@ private fun number(value: Double, digits: Int) = Garage.decimal(value, digits).r
 
 /** Die beiden Fahrten: gewählt, sonst die der Analyse oder die neueste, dazu die passendste andere. */
 fun pairOf(state: UiState, engine: Long, first: Long, second: Long): Pair<SavedRun?, SavedRun?> {
-    val all = state.own.map { it.about(Runs.rangeFocus) }
+    val all = state.analysed.map { it.about(Runs.rangeFocus) }
     val a = all.find { it.time == first } ?: all.find { it.time == engine } ?: all.firstOrNull(Motor::hasEngine) ?: all.firstOrNull() ?: return null to null
     val rest = all.filter { it.time != a.time }
     val b = rest.find { it.time == second } ?: rest.find { it.info.demo == a.info.demo && Spots.alike(a, it) }
@@ -118,7 +118,7 @@ fun CompareView(state: UiState, a: SavedRun?, b: SavedRun?, onPick: (Int, SavedR
     }
     val changed = a.info.car?.mod != b.info.car?.mod
     val blue = MaterialTheme.colorScheme.primary
-    val choices = state.own.map { it.about(Runs.rangeFocus) }.take(30)
+    val choices = state.analysed.map { it.about(Runs.rangeFocus) }.take(30)
     val same = stringResource(R.string.spot_same)
     Group {
         listOf(a, b).forEachIndexed { n, run ->

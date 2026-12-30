@@ -16,6 +16,10 @@ import { COLORS, activeCar, carName, carOf, ownerOf, readForm, readLoad, runsOf,
 import { CarForm, CarPicker, LoadForm, pickerTitle, startPicker } from './garageseiten';
 import { DeviceSearch } from './geraeteseiten';
 import { pickFile, removeRaw, saveRaw, shareDrive, shareRun } from './export';
+import { driveReport, runReport, shareMessage } from './bericht';
+import { ProPage } from './kaufseite';
+import { usePro, withoutPro } from './pro';
+import { SharePage } from './teilen';
 import { DriveRecorder, dropPoints, loadPoints, savePoints } from './fahrt';
 import {
   MAX_ACCURACY, bestRun, clock, comparison, counted, date, headline, headlineText, headlineSide, headlineUnit, headlineValue, inRuns, parseSplit, peaks, sortSplits, spoken, summary, thin, timingFor, lastTimes,
@@ -154,7 +158,10 @@ function Main() {
   const [shiftPreview, setShiftPreview] = useState(0); // dasselbe für die Schaltempfehlung
   const [preview, setPreview] = useState(0); // Zeitpunkt, seit dem eine Messanzeige zur Probe läuft
   const [snapshot, setSnapshot] = useState(null); // Live-Werte für das Auto
-  const [settings, setSettings] = useState({
+  const { pro } = usePro();
+  const [paywall, setPaywall] = useState(false); // Blatt „Nullhundert Pro“ offen
+  const [sharing, setSharing] = useState(null); // { time, drive }, solange das Blatt „Teilen“ offen ist
+  const [stored, setSettings] = useState({
     splits: DEFAULT_SPLITS, main: makeSplit(0, 100), range: null, voice: true, idleMinutes: 10, carLive: true, stay: 30 /* Minuten startklar nach dem Verlassen, 0 = nicht */, language: 'auto', unit: 'kmh', rollout: false,
     cars: [], car: null, // Garage und Nummer des ausgewählten Autos, null = Gast
     guest: null, // seit wann der aktuelle Gast fährt
@@ -182,6 +189,8 @@ function Main() {
     maxima: {}, // Höchstwerte je Profil
     drives: [], // Eckdaten der Fahrten, neueste zuerst
   });
+  // Was ohne Pro gilt. Gespeichert wird immer die eigene Wahl.
+  const settings = useMemo(() => (pro ? stored : withoutPro(stored)), [pro, stored]);
   const locales = useLocales();
   // Vor allen Texten dieses Durchlaufs
   setLanguage(settings.language, locales[0]?.languageCode);
@@ -477,11 +486,11 @@ function Main() {
   useEffect(() => {
     if (!loaded) return;
     const data = {
-      ...settings, distances: true, splits: settings.splits.map((s) => s.key), main: settings.main.key, range: settings.range?.key ?? null, runs,
+      ...stored, distances: true, splits: stored.splits.map((s) => s.key), main: stored.main.key, range: stored.range?.key ?? null, runs,
     };
     AsyncStorage.setItem('nullhundert', JSON.stringify(data))
       .catch(() => Alert.alert(t('Speichern fehlgeschlagen'), t('Die letzte Fahrt ist nach dem Schließen vielleicht weg.')));
-  }, [runs, settings, loaded]);
+  }, [runs, stored, loaded]);
 
   // Wetter zu neuen Läufen nachladen. Ohne Netz klappt es beim nächsten Öffnen der App.
   const weatherTries = useRef(new Map());
@@ -570,7 +579,9 @@ function Main() {
   // Widget und Apple Watch
   const remote = useRef(null);
   const control = useRef(null);
+  const noPro = t('Nullhundert Pro in der iPhone-App freischalten');
   control.current = async (command, index) => {
+    if (!pro) return publish(noPro);
     if (command === 'goal' && splits[index]) return change({ main: splits[index] });
     if (command === 'stop' && !off) return stop();
     if (command !== 'start' || !off) return undefined;
@@ -580,7 +591,7 @@ function Main() {
     return publish(t('Nullhundert auf dem iPhone öffnen'));
   };
   const publish = (hint) => remote.current?.publish(withSide(mainCard({ texts, off, running, finished, runs: runsOf(runs, settings), cfg: settings })), {
-    boxed: onDevice, on: !off, until: inFront ? Date.now() + stayTime : ready ? leftAt.current + stayTime : 0, hint,
+    locked: pro ? null : noPro, boxed: onDevice, on: !off, until: inFront ? Date.now() + stayTime : ready ? leftAt.current + stayTime : 0, hint,
     goals: splits.map((x) => x.title), goal: splits.findIndex((x) => x.key === main.key),
     // Was das Widget zeigt, wenn die Messung aus ist, je Ziel
     idle: splits.map((x) => mainCard({ texts: { ...texts, title: t('Messung ist aus') }, off: true, runs: runsOf(runs, settings), cfg: { ...settings, main: x } })).map(({ value, unit, label }) => ({ value: value || '–', unit, label })),
@@ -591,14 +602,14 @@ function Main() {
   }, []);
   useEffect(() => {
     if (loaded) publish();
-  }, [loaded, phase, timing, finished, runs, settings, inFront, ready, accuracy > MAX_ACCURACY]);
+  }, [loaded, phase, timing, finished, runs, settings, inFront, ready, accuracy > MAX_ACCURACY, pro]);
   useEffect(() => {
-    if (loaded) remote.current?.publishTimes(lastTimes(runsOf(runs, settings), settings));
-  }, [loaded, runs, settings]);
+    if (loaded) remote.current?.publishTimes(pro ? lastTimes(runsOf(runs, settings), settings) : { title: 'Nullhundert Pro', date: noPro, rows: [] });
+  }, [loaded, runs, settings, pro]);
   const nearNow = useRef('');
   nearNow.current = nearText;
   useEffect(() => {
-    if (off) return undefined;
+    if (off || !pro) return undefined;
     const id = setInterval(() => {
       const now = tracker.current();
       const { kmh, gps } = now;
@@ -609,14 +620,14 @@ function Main() {
       });
     }, 250);
     return () => clearInterval(id);
-  }, [off, settings.main.key]);
+  }, [off, settings.main.key, pro]);
 
   // Anzeige in CarPlay
   useEffect(() => {
     if (!carplay) return;
     try {
       if (off && ready) return carplay.show({ curve: [], fresh: false, goal: 0, active: true, label: main.label, title: t('Startklar'), detail: t('Starten über das Widget'), short: t('Startklar') });
-      if (off) return carplay.hide();
+      if (off || (!pro && !demo.current)) return carplay.hide(); // Die Demo zeigt auch, was zu Pro gehört
       const split = result ? headline(result, settings) : main;
       const { label } = split;
       // Grau der bisher beste Lauf, orange der laufende oder gerade beendete
@@ -662,7 +673,7 @@ function Main() {
     } catch (e) {
       console.warn('CarPlay-Anzeige nicht verfügbar', e); // etwa in den Einstellungen abgeschaltet
     }
-  }, [phase, timing, speed, result, snapshot, settings, runs, accuracy, ready, nearText]);
+  }, [phase, timing, speed, result, snapshot, settings, runs, accuracy, ready, nearText, pro]);
 
   function stop() {
     release.current?.();
@@ -800,13 +811,21 @@ function Main() {
     ]);
   }
 
-  /** Fragt nach dem Format. Ohne Weg gibt es nur CSV. */
-  function shareAs(hasTrack, action) {
-    const go = (kind) => Promise.resolve(action(kind)).catch((e) => Alert.alert(t('Teilen nicht möglich'), String(e?.message ?? e)));
-    if (!hasTrack) return go('csv');
-    return choose(t('Als welche Datei teilen?'), [
-      { title: t('CSV, auch zum Einlesen in Nullhundert'), onPress: () => go('csv') }, { title: t('GPX für Karten-Apps'), onPress: () => go('gpx') },
-    ]);
+  /** Öffnet, was zu Pro gehört, sonst das Blatt dazu. Mit der Demo lässt sich alles ansehen. */
+  const withPro = (action, free = false) => (...args) => (pro || free ? action(...args) : setPaywall(true));
+
+  /** Fahrt oder Aufzeichnung teilen, kind wie im Blatt „Teilen“ */
+  async function shareAs(entry, isDrive, kind) {
+    try {
+      const name = isDrive ? `${t('Aufzeichnung')} ${date(entry)}` : `${headlineText(entry, inRuns(settings))}, ${date(entry)}`;
+      const send = kind === 'send' ? { message: shareMessage(name) } : {};
+      const file = kind === 'send' ? 'csv' : kind;
+      if (!isDrive) return await shareRun(entry, file, { name, ...send, report: () => runReport(entry, settings) });
+      const points = await loadPoints(entry.time);
+      return await shareDrive(entry, points, file, { name, ...send, report: () => driveReport(entry, points, settings) });
+    } catch (e) {
+      return Alert.alert(t('Teilen nicht möglich'), String(e?.message ?? e));
+    }
   }
 
   async function importFile() {
@@ -948,11 +967,13 @@ function Main() {
     })),
   };
   // Motoranalyse: der gewählte Lauf, sonst der neueste, und der Lauf zum Vergleichen
-  const engineRuns = runsOf(runs, settings).filter((r) => hasEngine(r, carOf(r, settings)));
+  // Ohne Pro nur mit Demos
+  const seenRuns = runsOf(runs, settings).filter((r) => pro || r.demo);
+  const engineRuns = seenRuns.filter((r) => hasEngine(r, carOf(r, settings)));
   const engineRun = engineRuns.find((r) => r.time === engineOfRun) ?? engineRuns[0] ?? null;
   const about = (r) => `${headline(r, inRuns(settings)).label}, ${headlineValue(r, inRuns(settings))} ${headlineUnit(r, inRuns(settings))}`;
   // Vergleich: zwei beliebige Fahrten des Profils. Ohne Wahl die der Analyse, sonst die neueste, und dazu die passendste andere.
-  const allRuns = runsOf(runs, settings);
+  const allRuns = seenRuns;
   const keepSpot = (r) => {
     if (spot?.time === r.time) return change({ spot: null });
     setNear(null);
@@ -1000,8 +1021,9 @@ function Main() {
     return {
       table, on: settings.shiftOn && !!saved, fresh: table.length > 0 && saved?.time !== r.time,
       onOn: (on) => {
+        if (!pro) return setPaywall(true);
         change({ shiftOn: on, ...(on ? take() : null) });
-        if (on) tryOut();
+        return on ? tryOut() : undefined;
       },
       tone: settings.shiftTone,
       onTone: (shiftTone) => {
@@ -1041,10 +1063,10 @@ function Main() {
       menu: view === 'run' ? engineMenu : undefined,
       content: (
         <EnginePage
-          view={view} onView={setView} onTool={setTool} compare={compare}
-          run={engineRun} runs={runsOf(runs, settings)} cfg={{ ...settings, main: inRuns(settings).main }} codes={settings.devices.obd?.codes} onOpen={open}
+          view={view} onView={setView} onTool={withPro(setTool)} compare={compare} locked={!pro} onPro={() => setPaywall(true)}
+          run={engineRun} runs={seenRuns} cfg={{ ...settings, main: inRuns(settings).main }} codes={settings.devices.obd?.codes} onOpen={open}
           onShare={(info) => Share.share({ message: promptFor(engineRun, info, carOf(engineRun, settings), inRuns(settings)) }).catch((e) => Alert.alert(t('Teilen nicht möglich'), String(e?.message ?? e)))}
-          onDemo={playDemo} onConnect={() => setSearch('obd')}
+          onDemo={playDemo} onConnect={withPro(() => setSearch('obd'))}
           onNet={(on) => change({ netTorque: on })} shift={shiftFor} />
       ),
     },
@@ -1081,7 +1103,7 @@ function Main() {
       content: (
         <SettingsPage
           cfg={settings} onChange={change} off={off}
-          onConfig={setConfig}
+          onConfig={(key) => (key === 'carplay' && !pro ? setPaywall(true) : setConfig(key))} onPro={() => setPaywall(true)}
           onGuide={() => setGuide(true)}
           garage={{
             onEdit: (car) => setForm(toForm(car)),
@@ -1090,7 +1112,7 @@ function Main() {
           }}
           devices={{
             status,
-            onAdd: setSearch,
+            onAdd: withPro(setSearch),
             onRemove: (slot) => setSettings((s) => ({ ...s, devices: { ...s.devices, [slot]: undefined } })),
           }}
           onDemo={playDemo} />
@@ -1106,9 +1128,9 @@ function Main() {
       action: {
         symbol: 'square.and.arrow.up',
         label: t('Teilen'),
-        onPress: () => shareAs(true, async (kind) => shareDrive(drive, await loadPoints(drive.time), kind, `${t('Aufzeichnung')} ${date(drive)}`)),
+        onPress: withPro(() => setSharing({ time: drive.time, drive: true }), drive.demo),
       },
-      content: <DriveDetails drive={drive} runs={runs} cfg={settings} onMap={setMap} onOpen={open} onDelete={confirmDeleteDrive} onCar={(d) => chooseCarFor(d, true)} />,
+      content: <DriveDetails drive={drive} runs={runs} cfg={settings} onMap={withPro(setMap, drive.demo)} onOpen={open} onDelete={confirmDeleteDrive} onCar={(d) => chooseCarFor(d, true)} />,
     });
   }
   if (run) {
@@ -1119,20 +1141,27 @@ function Main() {
       action: {
         symbol: 'square.and.arrow.up',
         label: t('Teilen'),
-        onPress: () => shareAs(!!run.track, (kind) => shareRun(run, kind, `${headlineText(run, inRuns(settings))}, ${date(run)}`)),
+        onPress: withPro(() => setSharing({ time: run.time }), run.demo),
       },
-      content: <RunDetails run={run} runs={runs} cfg={settings} onDelete={confirmDelete} onSpot={!run.demo && startOf(run) ? keepSpot : undefined} onCar={chooseCarFor} onMap={setMap}
-          onEngine={hasEngine(run, carOf(run, settings)) && !openedDrive ? () => {
+      content: <RunDetails run={run} runs={runs} cfg={settings} onDelete={confirmDelete} onSpot={!run.demo && startOf(run) ? keepSpot : undefined} onCar={chooseCarFor} onMap={withPro(setMap, run.demo)}
+          onEngine={hasEngine(run, carOf(run, settings)) && !openedDrive ? withPro(() => {
             setOpened(null);
             setEngine(run.time);
             setView('run');
             jump.current?.('engine');
-          } : undefined}
+          }, run.demo) : undefined}
           onLoad={openLoad} />,
     });
   }
   if (map && (run || drive)) {
     sheets.push({ key: 'map', title: t('Karte'), onClose: () => setMap(null), content: <ReplayMap {...map} /> });
+  }
+  const shared = sharing?.drive ? drive : run;
+  if (sharing && shared?.time === sharing.time) {
+    sheets.push({
+      key: 'share', title: t('Teilen'), onClose: () => setSharing(null),
+      content: <SharePage hasTrack={sharing.drive || !!shared.track} onShare={(kind) => shareAs(shared, !!sharing.drive, kind)} />,
+    });
   }
   if (loadForm) {
     sheets.push({
@@ -1187,6 +1216,9 @@ function Main() {
       news: ['Neu in dieser Version', <Page><News /></Page>],
     }[config];
     sheets.push({ key: config, title: t(title), onClose: () => setConfig(null), content, band: config === 'look' });
+  }
+  if (paywall) {
+    sheets.push({ key: 'pro', title: 'Nullhundert Pro', onClose: () => setPaywall(false), content: <ProPage onDone={() => setPaywall(false)} /> });
   }
   if (guide) {
     sheets.push({ key: 'guide', title: '', onClose: () => setGuide(false), content: <Welcome onDone={() => setGuide(false)} /> });

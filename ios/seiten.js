@@ -9,17 +9,18 @@ import {
 } from './anzeige';
 import { activeCar, carName, carOf, current, runsOf, specText, toPs } from './garage';
 import { Garage } from './garageseiten';
-import { GPS_KINDS } from './geraete';
 import { DeviceSettings } from './geraeteseiten';
 import { DRIVE_SPEEDS, MiniMap, Player, RUN_SPEEDS } from './abspielen';
 import { Charts, RunCharts } from './diagramm';
+import { ProCard } from './kaufseite';
 import { EngineView } from './motorseite';
 import { VERSION } from './neues';
-import { levelTime } from './werkzeuge';
+import { qualityRows } from './bericht';
 import { ToolList } from './werkzeugseite';
 import { CompareView } from './vergleich';
 import { approachText } from './startpunkt';
 import { distanceText } from './strecke';
+import { usePro } from './pro';
 import { SWITCHER, Switcher } from './umschalter';
 import { UNITS, fromUnit, shown, toUnit, unitName } from './einheit';
 import {
@@ -113,31 +114,16 @@ export function PowerCard({ run, runs, cfg, onLoad }) {
 /** Ob der Lauf zählt, dazu GPS und Steigung. Läufe von früher haben die Angaben nicht. */
 function Quality({ run, cfg }) {
   const { C, s } = useTheme();
-  const reason = problem(run);
-  if (reason === undefined) return null;
-  const { accuracy, grade, gradeSigma, altitude } = run.road;
-  const level = levelTime(run, cfg);
-  const row = (label, value, { color } = {}) => (
-    <View style={[s.row, color ? null : s.divider]}>
-      <View style={{ flex: 1 }}>
-        <Text style={s.text}>{label}</Text>
-      </View>
-      <Text style={[s.text, tabular, color && { color, fontWeight: '600' }]}>{value}</Text>
-    </View>
-  );
-  const height = (m) => `${m < -0.5 ? '−' : ''}${Math.abs(Math.round(m))} m`;
-  const split = headline(run, cfg);
-  const side = split.brakes ? null : headlineSide(run, cfg);
+  const rows = qualityRows(run, cfg);
+  if (!rows.length) return null;
   return (
     <View style={s.list}>
-      {row(text('Wertung'), reason ? text('Ungültig') : text('Gültig'), { color: reason ? C.bad : C.good })}
-      {side && row(text(split.meters ? 'Geschwindigkeit nach {x}' : 'Strecke {x}', { x: split.label }), side.join(' '))}
-      {row(text('GPS-Quelle'), run.gps === 'obd' ? 'iPhone + OBD' : GPS_KINDS[run.gps]?.label ?? 'iPhone')}
-      {row(text('Gyro-Quelle'), run.boxed ? 'RaceBox' : 'iPhone')}
-      {row(text('Positionsgenauigkeit'), `±${run.gps ? decimal(accuracy, 1) : Math.round(accuracy)} m`)}
-      {row(text('Steigung'), grade === null ? text('unbekannt') : `${grade < 0 ? '−' : '+'}${decimal(Math.abs(grade) * 100, 1)} % ±${decimal(gradeSigma * 100, 1)}`)}
-      {level && row(text('Korrigierte Zeit'), `${sec(level.seconds)} s ±${sec(level.sigma)}`)}
-      {altitude !== null && row(text('Höhe über dem Meer'), height(altitude))}
+      {rows.map(([label, value, rating], i) => (
+        <View key={label} style={[s.row, i > 0 && s.divider]}>
+          <Text style={[s.text, { flex: 1 }]}>{label}</Text>
+          <Text style={[s.text, tabular, rating && { color: C[rating], fontWeight: '600' }]}>{value}</Text>
+        </View>
+      ))}
     </View>
   );
 }
@@ -390,10 +376,12 @@ function Fixed({ children }) {
 
 /** Analyse mit drei Ansichten: eine Fahrt, zwei Fahrten im Vergleich oder die Werkzeuge. */
 export const ENGINE_VIEWS = ['run', 'compare', 'tools'];
-export function EnginePage({ view, onView, onTool, compare, ...props }) {
+/** Mit locked fehlen eigene Fahrten, weil Pro nicht freigeschaltet ist. */
+export function EnginePage({ view, onView, onTool, compare, locked, onPro, ...props }) {
   return (
     <>
       <Page key={view} tab extra={SWITCHER + BELOW}>
+        {locked && <ProCard title={text('Deine Fahrten auswerten')} text={text('Analyse, Vergleich und Werkzeuge gehören zu Nullhundert Pro. Mit einer Demo kannst du dir alles ansehen.')} onOpen={onPro} />}
         {view === 'tools' ? <ToolList onOpen={onTool} /> : view === 'compare' ? <CompareView {...compare} runs={props.runs} cfg={props.cfg} onDemo={props.onDemo} /> : <EngineView {...props} />}
       </Page>
       <SafeAreaProvider style={styles.fixed} pointerEvents="box-none">
@@ -912,14 +900,19 @@ export function OpenRow({ label, detail, onPress, first }) {
 }
 
 /** Einstellungen. onConfig öffnet ein Blatt: 'goal', 'start', 'carplay', 'look', 'language', 'measured', 'values', 'tiles' oder 'news'. */
-export function SettingsPage({ cfg, onChange, off, onDemo, onConfig, onGuide, garage, devices }) {
+export function SettingsPage({ cfg, onChange, off, onDemo, onConfig, onPro, onGuide, garage, devices }) {
   const { s } = useTheme();
+  const { pro, owned } = usePro();
   const nameOf = (list, key) => text(list.find(([k]) => k === key)[1]);
   const sense = nameOf(SENSE, cfg.launch);
   const start = cfg.idleMinutes ? text('{x}, Ende nach {y} min im Stand', { x: sense, y: cfg.idleMinutes }) : text('{x}, endet nicht von selbst', { x: sense });
   return (
     <Page>
-      <Text accessibilityRole="header" style={[s.heading, { marginTop: 0 }]}>{text('Garage')}</Text>
+      <View style={s.list}>
+        <OpenRow first label="Nullhundert Pro" detail={text(!pro ? 'CarPlay, Apple Watch, OBD, Analyse und mehr' : owned.length ? 'Freigeschaltet' : 'Freigeschaltet, Testversion')} onPress={onPro} />
+      </View>
+
+      <Text accessibilityRole="header" style={[s.heading, styles.group]}>{text('Garage')}</Text>
       <Garage cfg={cfg} {...garage} />
 
       <Text accessibilityRole="header" style={[s.heading, styles.group]}>{text('Messung')}</Text>

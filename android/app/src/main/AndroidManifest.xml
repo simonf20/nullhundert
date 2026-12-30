@@ -60,6 +60,17 @@
             </intent-filter>
         </service>
 
+        <!-- Reicht eine geteilte Datei an die gewählte App weiter -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.dateien"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/dateien" />
+        </provider>
+
         <!-- Befehle von der Uhr -->
         <service
             android:name=".WatchListener"
