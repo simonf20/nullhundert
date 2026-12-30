@@ -464,11 +464,11 @@ object Runs {
             notifyListeners()
         }
 
-    /** Status zeigt Satelliten statt der Genauigkeit */
-    var statusSats: Boolean
-        get() = prefs.getBoolean("statusSats", false)
+    /** Status zeigt nacheinander Quelle, Abweichung und Satelliten */
+    var statusTurns: Boolean
+        get() = prefs.getBoolean("statusTurns", true)
         set(value) {
-            prefs.edit().putBoolean("statusSats", value).apply()
+            prefs.edit().putBoolean("statusTurns", value).apply()
             notifyListeners()
         }
 

@@ -283,7 +283,7 @@ export function mainCard({ texts, off, running, finished, runs, cfg }) {
   };
 }
 
-export function MeasurePage({ texts, onSats, obd, onCalibrate, idle, off, running, live, finished, runs: all, drives, cfg, onOpen, onOpenDrive, onToggle, spot, near, spotRun, onSpot }) {
+export function MeasurePage({ texts, obd, onCalibrate, idle, off, running, live, finished, runs: all, drives, cfg, onOpen, onOpenDrive, onToggle, spot, near, spotRun, onSpot }) {
   const { C, s } = useTheme();
   const runs = runsOf(all, cfg);
   const run = runs[0];
@@ -294,7 +294,7 @@ export function MeasurePage({ texts, onSats, obd, onCalibrate, idle, off, runnin
   // Während des Laufs zählt nur, was gerade passiert
   const tiles = {
     main: <><StateCard {...mainCard({ texts, off, running, finished, runs, cfg })} goal={cfg.main} live={off ? null : live} />{spotCard}</>,
-    sources: <SourceBar live={live} look={cfg.statusLook} sats={cfg.statusSats} onSats={onSats} idle={idle} obd={obd} onCalibrate={onCalibrate} />,
+    sources: <SourceBar live={live} look={cfg.statusLook} turning={cfg.statusTurns} idle={idle} obd={obd} onCalibrate={onCalibrate} />,
     live: !off && <LiveView live={live} forces={cfg.forces} circle={seen('circle')} />,
     last: !running && (run ? (
       <Pressable accessibilityRole="button" accessibilityLabel={text('Letzte Fahrt, Einzelheiten öffnen')} onPress={() => onOpen(run)} style={s.card}>
@@ -356,7 +356,7 @@ export function SpeedPage(props) {
   return <SafeAreaProvider style={{ flex: 1 }}><Speed {...props} /></SafeAreaProvider>;
 }
 
-function Speed({ live: source, max, demo, cfg, onSats, obd, onCalibrate, onReset }) {
+function Speed({ live: source, max, demo, cfg, obd, onCalibrate, onReset }) {
   const { s } = useTheme();
   // Mit eigenem Provider sind das Titelleiste und Reiterleiste. iOS rückt den Inhalt selbst dazwischen.
   const { top, bottom } = useSafeAreaInsets();
@@ -376,7 +376,7 @@ function Speed({ live: source, max, demo, cfg, onSats, obd, onCalibrate, onReset
   const dial = room && rest ? Math.max(236, Math.min(room - top - Math.max(bottom, TABS) - FIRST - rest, 440)) : 236;
   const tiles = {
     dial: <DialCard live={live} max={max} height={dial} />,
-    sourcesLive: <SourceBar live={source} look={cfg.statusLook} sats={cfg.statusSats} onSats={onSats} obd={obd} onCalibrate={onCalibrate} />,
+    sourcesLive: <SourceBar live={source} look={cfg.statusLook} turning={cfg.statusTurns} obd={obd} onCalibrate={onCalibrate} />,
     values: <ValuesCard live={live} forces={forces} extra={extra} />,
   };
   // Rollt nur, wenn auf kleinen iPhones viele Fahrzeugdaten gewählt sind

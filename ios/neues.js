@@ -9,6 +9,8 @@ export const VERSION = app.expo.version;
 const NEWS = [
   ['1.24', [
     'CarPlay: Widget und Live-Aktivität bleiben aktuell, auch wenn die App lange offen ist',
+    'Status: GPS, Kalibrierung und OBD zeigen nacheinander Quelle, Abweichung, Satelliten und Adapter. Abschalten unter „Kacheln“',
+    'Startpunkt merken stellt gleich das passende Ziel ein, und die Ansage nennt die letzte Messung dort',
     'Umschalter in Grau, Blau oder passend zum gewählten Hintergrund',
     '„Optik“ aufgeräumt, der Strich in 0-100 steht jetzt immer ohne Abstand',
   ]],

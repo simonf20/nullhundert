@@ -238,6 +238,8 @@ export function TilePicker({ cfg, onChange }) {
         {changed && <View style={s.list}><LinkRow first label={t('Reihenfolge zurücksetzen')} onPress={() => onChange({ order: {} })} /></View>}
         <Text accessibilityRole="header" style={s.heading}>{t('Status')}</Text>
         <Chips value={cfg.statusLook} onChange={(statusLook) => onChange({ statusLook })} choices={STATUS_LOOKS.map(([key, name]) => [key, t(name)])} />
+        <View style={s.list}><SwitchRow first label={t('Automatischer Statuslauf')} value={cfg.statusTurns} onChange={(statusTurns) => onChange({ statusTurns })} /></View>
+        <Text style={[s.soft, styles.hint]}>{t('Zeigt nacheinander Quelle, Abweichung, Satelliten und den OBD-Adapter. Ausgeschaltet wechselst du mit einem Tipp.')}</Text>
       </LockProvider>
     </ScrollView>
   );

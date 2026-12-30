@@ -198,9 +198,12 @@ class MeasureService : MediaBrowserService() {
         val near = Spots.approach(spot, fix) ?: return
         Runs.near = near
         val meters = caller.next(near) ?: return
-        if (Runs.voice) announcer?.say(
-            if (meters > 0) getString(R.string.say_spot_in, meters) else getString(if (spot.rolling) R.string.say_spot_go else R.string.spot_title)
-        )
+        // Beim ersten Mal auch, was dort zuletzt gemessen wurde
+        val before = if (meters > 0 && !caller.told) Runs.all.find { it.time == spot.time } else null
+        caller.told = true
+        val voice = announcer?.takeIf { Runs.voice } ?: return
+        val words = if (meters > 0) getString(R.string.say_spot_in, meters) else getString(if (spot.rolling) R.string.say_spot_go else R.string.spot_title)
+        voice.say(listOfNotNull(words, before?.let { getString(R.string.say_spot_last, voice.result(it)) }).joinToString(". "))
     }
 
     private var knownRuns = ""

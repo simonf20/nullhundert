@@ -633,54 +633,62 @@ const RECENT = 10 * 60000; // So lange bleibt ein verlorener OBD-Adapter rot
 /** Wie der Status aussieht: als Zeile ohne Kachel, in einer oder in drei Kacheln */
 export const STATUS_LOOKS = [['none', 'Ohne Kachel'], ['one', 'Eine Kachel'], ['three', 'Drei Kacheln']];
 
+const TURN = 2500; // ms, so lange steht jede Angabe im Statuslauf
+
+/** Text, der beim Wechsel kurz einblendet. */
+function Turning({ text, style }) {
+  const show = useRef(new Animated.Value(1)).current;
+  const word = text.replace(/[\d,.]+/g, ''); // Eine neue Zahl allein blendet nicht
+  useEffect(() => {
+    show.setValue(0.15);
+    Animated.timing(show, { toValue: 1, duration: 260, useNativeDriver: true }).start();
+  }, [word]);
+  return <Animated.Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={[style, { opacity: show }]}>{text}</Animated.Text>;
+}
+
 /**
- * Status auf „Messen“ und „Live“: GPS mit Genauigkeit, ob die Fahrtrichtung gelernt ist und OBD, je mit einem Punkt an fester Stelle. look = Schlüssel aus STATUS_LOOKS.
+ * Status auf „Messen“ und „Live“: GPS, Kalibrierung und OBD, je mit einem Punkt an fester Stelle. look = Schlüssel aus STATUS_LOOKS.
+ * Mit turning laufen dahinter Quelle, Abweichung, Satelliten und der Name des Adapters durch, sonst wechselt sie ein Tipp. Das iPhone selbst nennt die Anzeige nicht als Quelle.
  * idle = Es ist kein Sensor an, etwa ohne Erlaubnis für den Standort. obd = { on, lost, name, onOpen }, lost = wann die Verbindung abbrach. onCalibrate richtet den Sensor neu aus.
- * Ein Tipp auf GPS wechselt zwischen Genauigkeit und Satelliten (sats, onSats). iOS nennt sie für das eigene GPS nicht, dann steht dort die Rate.
- * Ein Tipp auf OBD zeigt den Namen des Adapters, ohne Verbindung öffnet er die Geräte.
  */
-export function SourceBar({ live: source, look, idle, obd, onCalibrate, sats, onSats }) {
+export function SourceBar({ live: source, look, turning, idle, obd, onCalibrate }) {
   const { C, s } = useTheme();
   const { status, boxed, aligned } = useLive(source);
-  const { on, good, accuracy, satellites, rate } = status;
-  const [named, setNamed] = useState(false); // Name des Adapters statt „OBD“
-  const adapter = named && obd.on ? obd.name : null;
+  const { on, good, accuracy, satellites } = status;
+  const [taps, setTaps] = useState([0, 0]); // Tipps auf GPS und OBD
   const asleep = idle && !on;
   const three = look === 'three';
-  const kind = GPS_KINDS[status.source]?.label ?? 'GPS';
-  const count = satellites !== undefined ? [t('{x} Sat.', { x: satellites }), t('{x} Satelliten', { x: satellites })] : rate ? Array(2).fill(`${rate} Hz`) : null;
-  const [exact, spoken] = !on ? ['', ''] : sats && count ? count : accuracy !== undefined ? Array(2).fill(`±${decimal(accuracy, 1)} m`) : ['', ''];
-  const calibration = t(boxed && !three && !adapter ? 'Kalibrierung RaceBox' : 'Kalibrierung');
   const lost = obd.lost && Date.now() - obd.lost < RECENT;
-  const dot = (color) => <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: color }} />;
-  const small = [s.soft, tabular, { fontSize: 13, flexShrink: 1 }];
-  // Als Zeile stehen Name und Wert nebeneinander, in drei Kacheln untereinander
-  const item = (name, value, color) => (three ? (
-    <View style={[styles.source, { backgroundColor: C.card }]}>
-      <View style={styles.sourceName}>{dot(color)}<Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={small}>{name}</Text></View>
-      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} maxFontSizeMultiplier={1.2} style={[s.text, tabular, { fontSize: 16, fontWeight: '600' }]}>{value}</Text>
+  // iOS nennt die Satelliten nur für ein externes GPS
+  const gps = ['GPS', ...(on ? [GPS_KINDS[status.source]?.label, accuracy !== undefined && `±${decimal(accuracy, 1)} m`, satellites !== undefined && t('{x} Satelliten', { x: satellites })] : [])].filter(Boolean);
+  const calibration = [t('Kalibrierung'), ...(boxed ? ['RaceBox'] : [])];
+  const adapter = ['OBD', obd.on && obd.name].filter(Boolean);
+  const turn = turning ? Math.floor(Date.now() / TURN) : 0;
+  const item = (steps, step, color) => (
+    <View style={[styles.sourceName, three && [styles.source, { backgroundColor: C.card }]]}>
+      <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: color }} />
+      <Turning text={steps[step % steps.length]} style={[s.soft, tabular, { fontSize: three ? 14 : 13, flexShrink: 1 }, three && { color: C.ink }]} />
     </View>
-  ) : <View style={styles.sourceName}>{dot(color)}<Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={small}>{name}</Text></View>);
-  const yes = t(aligned ? 'Ja' : 'Nein');
-  const tap = three ? 0 : { top: 12, bottom: 12 };
+  );
+  const hitSlop = three ? 0 : { top: 12, bottom: 12 };
   return (
-    <View style={three ? { flexDirection: 'row', gap: 8 } : [styles.sources, look === 'one' && { backgroundColor: C.card, borderRadius: 20, borderCurve: 'continuous', paddingVertical: 13, paddingHorizontal: 16 }]}>
+    <View style={[styles.sources, three ? { gap: 8, paddingHorizontal: 0 } : look === 'one' && { backgroundColor: C.card, borderRadius: 20, borderCurve: 'continuous', paddingVertical: 13, paddingHorizontal: 16 }]}>
       <Pressable
-        accessibilityRole="button" accessibilityLabel={`${kind} ${spoken}, ${t(good ? 'gut' : on ? 'ungenau' : 'kein Signal')}`} accessibilityHint={t(sats ? 'Zeigt die Genauigkeit' : 'Zeigt die Satelliten')}
-        hitSlop={tap} disabled={!on} onPress={() => onSats(!sats)} style={{ flex: three ? 1 : 37 }}>
-        {item(three ? kind : `${kind} ${exact}`.trim(), exact || (on ? t('An') : '–'), good ? C.live : asleep ? C.off : C.lost)}
+        accessibilityRole="button" accessibilityLabel={`${gps.join(', ')}, ${t(good ? 'gut' : on ? 'ungenau' : 'kein Signal')}`} hitSlop={hitSlop} disabled={!on}
+        onPress={() => setTaps(([a, b]) => [a + 1, b])} style={styles.third}>
+        {item(gps, turn + taps[0], good ? C.live : asleep ? C.off : C.lost)}
       </Pressable>
       <Pressable
-        accessibilityRole="button" accessibilityLabel={`${calibration}, ${yes}`} hitSlop={tap} disabled={asleep} style={{ flex: three ? 1 : adapter ? 31 : 46 }}
-        onPress={() => Alert.alert(t('Kalibrieren?'), t(boxed ? 'Im Stand auf ebener Fläche. Die RaceBox liegt fest und zeigt nach vorn. Beim nächsten Beschleunigen wird die Richtung genauer.' : 'Im Stand auf ebener Fläche. Das Handy steckt fest in der Halterung mit dem Display zu dir oder liegt flach mit der Oberkante nach vorn. Beim nächsten Beschleunigen wird die Richtung genauer.'), [
+        accessibilityRole="button" accessibilityLabel={`${calibration.join(', ')}, ${t(aligned ? 'Ja' : 'Nein')}`} hitSlop={hitSlop} disabled={asleep} style={styles.third}
+        onPress={() => Alert.alert(t('Kalibrieren?'), `${t('Quelle: {x}', { x: boxed ? 'RaceBox' : 'iPhone' })}\n\n${t(boxed ? 'Im Stand auf ebener Fläche. Die RaceBox liegt fest und zeigt nach vorn. Beim nächsten Beschleunigen wird die Richtung genauer.' : 'Im Stand auf ebener Fläche. Das Handy steckt fest in der Halterung mit dem Display zu dir oder liegt flach mit der Oberkante nach vorn. Beim nächsten Beschleunigen wird die Richtung genauer.')}`, [
           { text: t('Abbrechen'), style: 'cancel' }, { text: t('Kalibrieren'), onPress: onCalibrate },
         ])}>
-        {item(calibration, boxed && aligned ? 'RaceBox' : yes, aligned ? C.live : asleep ? C.off : C.lost)}
+        {item(calibration, turn, aligned ? C.live : asleep ? C.off : C.lost)}
       </Pressable>
       <Pressable
-        accessibilityRole="button" accessibilityLabel={[t(obd.on ? 'OBD verbunden' : 'OBD nicht verbunden'), adapter].filter(Boolean).join(', ')} accessibilityHint={t(obd.on ? 'Zeigt den Namen des Adapters' : 'Öffnet die Geräte')}
-        hitSlop={tap} onPress={() => (obd.on ? setNamed(!named) : obd.onOpen())} style={{ flex: three ? 1 : adapter ? 32 : 17 }}>
-        {item(three ? 'OBD' : adapter ?? 'OBD', adapter ?? t(obd.on ? 'An' : lost ? 'Getrennt' : 'Aus'), obd.on ? C.live : lost ? C.lost : C.off)}
+        accessibilityRole="button" accessibilityLabel={[t(obd.on ? 'OBD verbunden' : 'OBD nicht verbunden'), ...adapter.slice(1)].join(', ')} accessibilityHint={obd.on ? undefined : t('Öffnet die Geräte')} hitSlop={hitSlop}
+        onPress={() => (obd.on ? setTaps(([a, b]) => [a, b + 1]) : obd.onOpen())} style={styles.third}>
+        {item(adapter, turn + taps[1], obd.on ? C.live : lost ? C.lost : C.off)}
       </Pressable>
     </View>
   );
@@ -965,7 +973,8 @@ const styles = StyleSheet.create({
   stateNumber: { fontSize: 88, fontWeight: '700', letterSpacing: -3.5, flexShrink: 1, ...tabular },
   headRoom: { position: 'absolute', top: 0, left: 0, right: 0, height: 220 }, // reicht für die Titelleiste
   tile: { flex: 1, borderRadius: 16, borderCurve: 'continuous', paddingHorizontal: 10, paddingVertical: 9, gap: 1 },
-  source: { flex: 1, borderRadius: 18, borderCurve: 'continuous', paddingHorizontal: 12, paddingVertical: 10, gap: 2 },
+  source: { borderRadius: 18, borderCurve: 'continuous', paddingHorizontal: 11, minHeight: 44 },
+  third: { flex: 1 },
   sourceName: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   sources: { flexDirection: 'row', paddingHorizontal: 8 },
   tileBig: { paddingHorizontal: 12, paddingVertical: 10, gap: 2 },

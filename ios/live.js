@@ -216,12 +216,10 @@ export class LiveTracker {
     const s = this.signal;
     const fine = fix.accuracy === undefined || fix.accuracy <= EXACT;
     const source = fix.source === 'obd' ? null : fix.source ?? null;
-    if (!this.status(now).on) this.signal = { at: now, still: fix.speed < 0.5, good: fine, source, accuracy: fix.accuracy, satellites: fix.satellites, t: fix.t };
+    if (!this.status(now).on) this.signal = { at: now, still: fix.speed < 0.5, good: fine, source, accuracy: fix.accuracy, satellites: fix.satellites };
     else {
       s.satellites = fix.satellites;
-      const gap = fix.t - s.t;
-      if (gap > 0) s.gap = s.gap ? s.gap * 0.8 + gap * 0.2 : gap; // s zwischen zwei Werten
-      s.t = fix.t;
+
       s.at = now;
       s.still = fix.speed < 0.5;
       s.accuracy = fix.accuracy === undefined || s.accuracy === undefined || source !== s.source ? fix.accuracy : s.accuracy * 0.7 + fix.accuracy * 0.3;
@@ -238,11 +236,11 @@ export class LiveTracker {
     }
   }
 
-  /** GPS für die Statusanzeige, entprellt: { on, good, source, accuracy, satellites, rate }. satellites kennt nur ein externes GPS, rate ist die Zahl der Werte pro Sekunde. Im Stand meldet sich das GPS seltener, dann gilt der letzte Wert länger. */
+  /** GPS für die Statusanzeige, entprellt: { on, good, source, accuracy, satellites }. satellites kennt nur ein externes GPS. Im Stand meldet sich das GPS seltener, dann gilt der letzte Wert länger. */
   status(now = Date.now()) {
-    const { at, still, good, source, accuracy, satellites, gap } = this.signal;
+    const { at, still, good, source, accuracy, satellites } = this.signal;
     const on = at > 0 && now - at < (still ? HOLD : 6000);
-    return on ? { on, good, source, accuracy, satellites, rate: gap && Math.max(1, Math.round(1 / gap)) } : { on: false, good: false, source: null };
+    return on ? { on, good, source, accuracy, satellites } : { on: false, good: false, source: null };
   }
 
   /** forward und right in g, right nach rechts positiv. aligned: Fahrtrichtung ist bekannt. */

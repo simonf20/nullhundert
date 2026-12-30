@@ -165,7 +165,7 @@ class UiState(
     /** Kacheln in der gewählten Reihenfolge und wie der Status aussieht */
     val tiles: List<Tile>,
     val statusLook: StatusLook,
-    val statusSats: Boolean
+    val statusTurns: Boolean
 )
 
 val IDLE_CHOICES = listOf(2, 5, 10, 20, 30, 0)

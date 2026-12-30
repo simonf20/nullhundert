@@ -231,12 +231,18 @@ export function summary(run, cfg) {
   return parts.join('  ');
 }
 
+/** Ergebnis zum Vorlesen, dazu, ob es ein neuer Bestwert ist. */
 export function spoken(run, runs, cfg) {
-  const s = headline(run, cfg);
   const news = problem(run) ? `. ${text('Zählt nicht als Bestwert.')}` : (gap(run, runs, cfg) ?? 0) < 0 ? `. ${text('Neuer Bestwert.')}` : '';
+  return spokenResult(run, cfg) + news;
+}
+
+/** Etwa „0 auf 100 in 3,31 Sekunden“ */
+export function spokenResult(run, cfg) {
+  const s = headline(run, cfg);
   const values = { x: shown(s.from), y: shown(s.to), z: headlineValue(run, cfg) };
-  if (s.meters) return text('{x} in {z} Sekunden mit {y}', { x: s.label.replace('¼ Meile', 'Viertelmeile').replace('⅛ Meile', 'Achtelmeile').replace(/ m$/, text(' Meter')).replace(/ ft$/, text(' Fuß')), y: headlineSide(run, cfg).join(' '), z: values.z }) + news;
-  return text(s.brakes ? '{x} auf {y} in {z} Metern' : '{x} auf {y} in {z} Sekunden', values) + news;
+  if (s.meters) return text('{x} in {z} Sekunden mit {y}', { x: s.label.replace('¼ Meile', 'Viertelmeile').replace('⅛ Meile', 'Achtelmeile').replace(/ m$/, text(' Meter')).replace(/ ft$/, text(' Fuß')), y: headlineSide(run, cfg).join(' '), z: values.z });
+  return text(s.brakes ? '{x} auf {y} in {z} Metern' : '{x} auf {y} in {z} Sekunden', values);
 }
 
 /** Höchste Werte über alle Läufe: Tempo in km/h, Beschleunigung und Verzögerung in g. */

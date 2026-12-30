@@ -46,14 +46,19 @@ class Announcer(private val context: Context) {
         else -> name.replace(Regex(" m$"), " " + context.getString(R.string.say_meter)).replace(Regex(" ft$"), " " + context.getString(R.string.feet))
     }
 
-    fun announce(run: SavedRun) {
+    /** Etwa „0 auf 100 in 3,31 Sekunden“ */
+    fun result(run: SavedRun): String {
         val split = run.headline
-        val result = if (split.isWay) context.getString(
+        return if (split.isWay) context.getString(
             R.string.say_way, sayable(split.label), run.headlineValue, run.headlineSide?.let { (value, unit) -> "$value $unit" }.orEmpty()
         ) else context.getString(
             if (split.brakes) R.string.say_meters else R.string.say_seconds,
             Units.shown(split.from), Units.shown(split.to), run.headlineValue
         )
+    }
+
+    fun announce(run: SavedRun) {
+        val result = result(run)
         say(
             when {
                 !run.valid -> "$result. ${context.getString(R.string.say_not_counted)}"
