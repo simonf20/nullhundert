@@ -7,6 +7,17 @@ import app from './app.json';
 export const VERSION = app.expo.version;
 
 const NEWS = [
+  ['1.22', [
+    'Kacheln auf „Messen“ und „Live“ lassen sich verschieben, auch die Hauptkachel lässt sich ausblenden',
+    'Status aus GPS, Kalibrierung und OBD: ruhigere Anzeige an festen Plätzen, auf Wunsch in einer oder drei Kacheln',
+    'Vergleich: mit einer KI besprechen und Fahrten in einer übersichtlichen Liste wählen',
+    'Variante 1 und 2 des Designs gelten jetzt auch in Einstellungen und Fahrtdetails',
+  ]],
+  ['1.21', [
+    'Bestwerte: Der gewählte Wert bleibt sichtbar, die Fahrt dazu öffnest du darunter. Noch ein Tipp wählt ihn ab',
+    'Kalibrieren geht jetzt im Stand und bleibt gespeichert',
+    'GPS, Kalibrierung und OBD stehen klein unter der Hauptkachel',
+  ]],
   ['1.20', [
     'Zeile mit GPS, Kalibrierung und OBD ist einzeilig, aktualisiert sich auch ohne Messung und lässt sich ausblenden',
     'Die gelernte Fahrtrichtung bleibt beim Starten der Messung erhalten',
@@ -15,7 +26,7 @@ const NEWS = [
   ]],
   ['1.19', [
     'Teilen: Fahrt als PDF, als interaktive Seite für den Browser oder mit Link und Anleitung für Nullhundert',
-    'Nullhundert Pro: CarPlay, Apple Watch, externe Geräte, Analyse und Teilen. Messen bleibt kostenlos',
+    'Nullhundert PRO: CarPlay, Apple Watch, externe Geräte, Analyse und Teilen. Messen bleibt kostenlos',
   ]],
   ['1.18', [
     'Vergleich: neuer Reiter in der Analyse. Zwei beliebige Fahrten nebeneinander, mit allen Zeiten, Höchstwerten und Kurven',

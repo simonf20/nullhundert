@@ -11,7 +11,7 @@ import { fromUnit, shown, toUnit, unitName } from './einheit';
 import { COLORS } from './garage';
 import { NO_MAX } from './hoechstwerte';
 import { VALUES } from './obd';
-import { MAX_ACCURACY, curveMarks, sec } from './laeufe';
+import { curveMarks, sec } from './laeufe';
 import { GPS_KINDS } from './geraete';
 import { SystemIcon } from './symbol';
 import { distanceText } from './strecke';
@@ -76,10 +76,13 @@ function themeFor(dark, second, chosen, up, whole) {
     const [, , light, night, tiles] = GROUNDS.find(([k]) => k === ground) ?? [];
     const own = dark ? night : light;
     // Auf farbigem Grund sind die Kacheln im hellen Design weiß
-    const base = dark ? (second && !up ? DARK2 : DARK) : up || (own ? !second : second) ? LIGHT : WHITE;
+    const base = dark ? (second && !up ? DARK2 : DARK) : (own ? !second : second) ? LIGHT : WHITE;
+    // Blätter liegen eine Stufe höher, Variante 1 und 2 unterscheiden sich dort genauso
+    const tint = (steps) => (own ? Object.fromEntries(Object.entries(steps).map(([name, share]) => [name, lighter(own, share)])) : null);
     if (!up) themes.set(key, theme(own ? { ...base, ground: own, ...(dark ? tiles : null) } : base));
-    else if (!dark) themes.set(key, theme({ ...base, ground: own ? lighter(own, 0.25) : SHEET_LIGHT }));
-    else themes.set(key, theme({ ...base, ...SHEET, ...(own ? { ground: lighter(own, 0.11), card: lighter(own, 0.18), inner: lighter(own, 0.25), line: lighter(own, 0.31), track: lighter(own, 0.31) } : null) }));
+    else if (!dark) themes.set(key, theme({ ...base, ground: own ? lighter(own, 0.25) : second ? SHEET_LIGHT : base.ground }));
+    else if (second) themes.set(key, theme({ ...base, ...SHEET, ground: SHEET.card, card: SHEET.ground, inner: SHEET.card, ...tint({ ground: 0.18, card: 0.07, inner: 0.18, line: 0.25, track: 0.31 }) }));
+    else themes.set(key, theme({ ...base, ...SHEET, ...tint({ ground: 0.11, card: 0.18, inner: 0.25, line: 0.31, track: 0.31 }) }));
   }
   return themes.get(key);
 }
@@ -607,32 +610,48 @@ function LiveNumbers({ live, goal, style }) {
 
 const RECENT = 10 * 60000; // So lange bleibt ein verlorener OBD-Adapter rot
 
+/** Wie der Status aussieht: als Zeile ohne Kachel, in einer oder in drei Kacheln */
+export const STATUS_LOOKS = [['none', 'Ohne Kachel'], ['one', 'Eine Kachel'], ['three', 'Drei Kacheln']];
+
 /**
- * Schmale Zeile ganz oben auf „Messen“ und „Live“: GPS mit Genauigkeit, ob die Fahrtrichtung gelernt ist und OBD, je mit einem Punkt.
- * idle = Es ist kein Sensor an, etwa ohne Erlaubnis für den Standort. obd = { on, lost }, lost = wann die Verbindung abbrach. onLearn lernt die Fahrtrichtung neu.
+ * Status auf „Messen“ und „Live“: GPS mit Genauigkeit, ob die Fahrtrichtung gelernt ist und OBD, je mit einem Punkt an fester Stelle. look = Schlüssel aus STATUS_LOOKS.
+ * idle = Es ist kein Sensor an, etwa ohne Erlaubnis für den Standort. obd = { on, lost }, lost = wann die Verbindung abbrach. onCalibrate richtet den Sensor neu aus.
  */
-export function SourceBar({ live: source, idle, obd, onLearn }) {
-  const { C } = useTheme();
-  const { gps, source: device, accuracy, boxed, aligned } = useLive(source);
-  const good = gps && (accuracy === undefined || accuracy <= MAX_ACCURACY);
-  const where = [(gps && GPS_KINDS[device]?.label) || 'GPS', gps && accuracy !== undefined && `${decimal(accuracy, 1)} m`].filter(Boolean).join(' ');
-  const item = (text, color) => (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-      <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: color }} />
-      <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={[tabular, { color: C.ink, fontSize: 13, fontWeight: '500' }]}>{text}</Text>
+export function SourceBar({ live: source, look, idle, obd, onCalibrate }) {
+  const { C, s } = useTheme();
+  const { status, boxed, aligned } = useLive(source);
+  const { on, good, accuracy } = status;
+  const asleep = idle && !on;
+  const three = look === 'three';
+  const kind = GPS_KINDS[status.source]?.label ?? 'GPS';
+  const exact = on && accuracy !== undefined ? `±${decimal(accuracy, 1)} m` : '';
+  const calibration = t(boxed && !three ? 'Kalibrierung RaceBox' : 'Kalibrierung');
+  const lost = obd.lost && Date.now() - obd.lost < RECENT;
+  const dot = (color) => <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: color }} />;
+  const small = [s.soft, tabular, { fontSize: 13, flexShrink: 1 }];
+  // Als Zeile stehen Name und Wert nebeneinander, in drei Kacheln untereinander
+  const item = (name, value, color) => (three ? (
+    <View style={[styles.source, { backgroundColor: C.card }]}>
+      <View style={styles.sourceName}>{dot(color)}<Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={small}>{name}</Text></View>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} maxFontSizeMultiplier={1.2} style={[s.text, tabular, { fontSize: 16, fontWeight: '600' }]}>{value}</Text>
     </View>
-  );
+  ) : <View style={styles.sourceName}>{dot(color)}<Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={small}>{name}</Text></View>);
+  const yes = t(aligned ? 'Ja' : 'Nein');
   return (
-    <View style={[styles.sources, { backgroundColor: C.card }]}>
-      <View accessible accessibilityLabel={`${where}, ${t(good ? 'gut' : gps ? 'ungenau' : 'kein Signal')}`}>{item(where, good ? C.live : idle && !gps ? C.off : C.lost)}</View>
+    <View style={three ? { flexDirection: 'row', gap: 8 } : [styles.sources, look === 'one' && { backgroundColor: C.card, borderRadius: 20, borderCurve: 'continuous', paddingVertical: 13, paddingHorizontal: 16 }]}>
+      <View accessible accessibilityLabel={`${kind} ${exact}, ${t(good ? 'gut' : on ? 'ungenau' : 'kein Signal')}`} style={{ flex: three ? 1 : 37 }}>
+        {item(three ? kind : `${kind} ${exact}`.trim(), exact || (on ? t('An') : '–'), good ? C.live : asleep ? C.off : C.lost)}
+      </View>
       <Pressable
-        accessibilityRole="button" accessibilityHint={t('Neu kalibrieren')} hitSlop={{ top: 12, bottom: 12, left: 6, right: 6 }} disabled={idle && !gps}
-        onPress={() => Alert.alert(t('Gyro neu kalibrieren?'), t(boxed ? 'Die App lernt die Fahrtrichtung neu, wenn du das nächste Mal geradeaus beschleunigst. Die RaceBox muss dabei fest liegen.' : 'Die App lernt die Fahrtrichtung neu, wenn du das nächste Mal geradeaus beschleunigst. Das Handy muss dabei fest liegen.'), [
-          { text: t('Abbrechen'), style: 'cancel' }, { text: t('Neu kalibrieren'), onPress: onLearn },
+        accessibilityRole="button" accessibilityLabel={`${calibration}, ${yes}`} hitSlop={three ? 0 : { top: 12, bottom: 12 }} disabled={asleep} style={{ flex: three ? 1 : 46 }}
+        onPress={() => Alert.alert(t('Kalibrieren?'), t(boxed ? 'Im Stand auf ebener Fläche. Die RaceBox liegt fest und zeigt nach vorn. Beim nächsten Beschleunigen wird die Richtung genauer.' : 'Im Stand auf ebener Fläche. Das Handy steckt fest in der Halterung mit dem Display zu dir oder liegt flach mit der Oberkante nach vorn. Beim nächsten Beschleunigen wird die Richtung genauer.'), [
+          { text: t('Abbrechen'), style: 'cancel' }, { text: t('Kalibrieren'), onPress: onCalibrate },
         ])}>
-        {item(t(aligned ? 'Kalibriert' : 'Nicht kalibriert'), aligned ? C.live : idle && !gps ? C.off : C.lost)}
+        {item(calibration, boxed ? `${yes}, RaceBox` : yes, aligned ? C.live : asleep ? C.off : C.lost)}
       </Pressable>
-      <View accessible accessibilityLabel={t(obd.on ? 'OBD verbunden' : 'OBD nicht verbunden')}>{item('OBD', obd.on ? C.live : obd.lost && Date.now() - obd.lost < RECENT ? C.lost : C.off)}</View>
+      <View accessible accessibilityLabel={t(obd.on ? 'OBD verbunden' : 'OBD nicht verbunden')} style={{ flex: three ? 1 : 17 }}>
+        {item('OBD', t(obd.on ? 'An' : lost ? 'Getrennt' : 'Aus'), obd.on ? C.live : lost ? C.lost : C.off)}
+      </View>
     </View>
   );
 }
@@ -904,7 +923,9 @@ const styles = StyleSheet.create({
   stateNumber: { fontSize: 88, fontWeight: '700', letterSpacing: -3.5, flexShrink: 1, ...tabular },
   headRoom: { position: 'absolute', top: 0, left: 0, right: 0, height: 220 }, // reicht für die Titelleiste
   tile: { flex: 1, borderRadius: 16, borderCurve: 'continuous', paddingHorizontal: 10, paddingVertical: 9, gap: 1 },
-  sources: { flexDirection: 'row', justifyContent: 'space-between', gap: 10, borderRadius: 16, borderCurve: 'continuous', paddingHorizontal: 13, paddingVertical: 7 },
+  source: { flex: 1, borderRadius: 18, borderCurve: 'continuous', paddingHorizontal: 12, paddingVertical: 10, gap: 2 },
+  sourceName: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  sources: { flexDirection: 'row', paddingHorizontal: 8 },
   tileBig: { paddingHorizontal: 12, paddingVertical: 10, gap: 2 },
   swipeHead: { flexDirection: 'row', alignItems: 'center', paddingLeft: 20, paddingRight: 14 },
   speedNumber: { fontWeight: '700', textAlign: 'center', ...tabular },

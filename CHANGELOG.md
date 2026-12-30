@@ -1,5 +1,50 @@
 # Änderungen
 
+## 1.22
+
+### Android 1.22.0
+
+- Kacheln auf „Messen“ und „Live“ lassen sich in den Einstellungen unter „Kacheln“ am Griff verschieben. Auch die Hauptkachel lässt sich ausblenden
+- Status (GPS, Kalibrierung, OBD): Die Anzeige ist entprellt, jeder Wert hat seinen festen Platz, und sie steht auf Wunsch in einer oder in drei Kacheln
+- Im Stand gilt der letzte GPS-Wert länger, statt zwischen „Warte auf GPS“ und dem Tempo zu wechseln
+- „Mit einer KI besprechen“ auch im Vergleich, mit den Werten beider Fahrten
+- GPS- und Gyro-Quelle stehen nur noch in den Fahrtdetails, wenn nicht beide das Handy sind
+- Zeiten in 10er-Schritten: mehr Abstand, die Differenz zum vorigen Schritt ist kleiner
+- Einstellungen neu geordnet: Messung, Anzeige, Geräte, Garage. „Nullhundert PRO“ steht nur ganz oben, solange es nicht freigeschaltet ist
+- Kurzanleitung mit zwei neuen Karten: Kalibrieren und was nach der Fahrt kommt
+
+### iPhone 1.22.0
+
+- Kacheln auf „Messen“ und „Live“ lassen sich in den Einstellungen unter „Kacheln“ am Griff verschieben. Auch die Hauptkachel lässt sich ausblenden
+- Status (GPS, Kalibrierung, OBD): Die Anzeige ist entprellt, jeder Wert hat seinen festen Platz, und sie steht auf Wunsch in einer oder in drei Kacheln
+- Im Stand gilt der letzte GPS-Wert länger, statt zwischen „Warte auf GPS“ und dem Tempo zu wechseln
+- „Mit einer KI besprechen“ auch im Vergleich, mit den Werten beider Fahrten
+- GPS- und Gyro-Quelle stehen nur noch in den Fahrtdetails, wenn nicht beide das Handy sind
+- Zeiten in 10er-Schritten: mehr Abstand, die Differenz zum vorigen Schritt ist kleiner
+- Einstellungen neu geordnet: Messung, Anzeige, Geräte, Garage. „Nullhundert PRO“ steht nur ganz oben, solange es nicht freigeschaltet ist
+- Kurzanleitung mit zwei neuen Karten: Kalibrieren und was nach der Fahrt kommt
+- Variante 1 und 2 des Designs gelten auch in den Einstellungen und Fahrtdetails
+- Lange Auswahllisten, etwa die zweite Fahrt im Vergleich, öffnen sich als eigenes Blatt
+- Hält iOS die Ortung im Stand an, stößt die App sie neu an
+
+## 1.21
+
+### Android 1.21.0
+
+- Kalibrieren geht im Stand und dauert zwei Sekunden, beim nächsten Beschleunigen wird die Richtung genauer. Die Kalibrierung bleibt gespeichert und gilt wieder, sobald Handy oder RaceBox gleich geneigt liegen. Ungültige GPS-Werte stören das Lernen nicht mehr
+- GPS, Kalibrierung und OBD stehen klein mit kleineren Punkten unter der Hauptkachel statt in einer eigenen Kachel ganz oben. Mit RaceBox heißt es „Kalibrierung RaceBox“
+- Bestwerte: Der gewählte Wert bleibt sichtbar, darunter stehen Zeitpunkt und „Fahrt öffnen“. Noch ein Tipp wählt ihn ab, auch in den Fahrtdetails
+- 1-ft-Rollout steht klein unten rechts in der Tabelle
+- Leistungskurve: „Leistung“ und die Werte darunter bilden einen Block am rechten Rand
+
+### iPhone 1.21.0
+
+- Kalibrieren geht im Stand und dauert zwei Sekunden, beim nächsten Beschleunigen wird die Richtung genauer. Die Kalibrierung bleibt gespeichert und gilt wieder, sobald Handy oder RaceBox gleich geneigt liegen. Ungültige GPS-Werte stören das Lernen nicht mehr
+- GPS, Kalibrierung und OBD stehen klein mit kleineren Punkten unter der Hauptkachel statt in einer eigenen Kachel ganz oben. Mit RaceBox heißt es „Kalibrierung RaceBox“
+- Bestwerte: Der gewählte Wert bleibt sichtbar, darunter stehen Zeitpunkt und „Fahrt öffnen“. Noch ein Tipp wählt ihn ab, auch in den Fahrtdetails
+- 1-ft-Rollout steht klein unten rechts in der Tabelle
+- Leistungskurve: „Leistung“ und die Werte darunter bilden einen Block am rechten Rand
+
 ## 1.20
 
 ### Android 1.20.0
@@ -8,6 +53,7 @@
 - Die Zeile aktualisiert sich auf „Messen“ auch ohne laufende Messung und lässt sich unter „Kacheln“ ausblenden
 - Die gelernte Fahrtrichtung bleibt beim Starten der Messung erhalten
 - Schaltpunkte übersichtlicher
+- Leistungskurve: Leistung steht rechtsbündig über ihrer Achse, mehr Abstand über dem Diagramm
 - 1-ft-Rollout steht in den Tabellen und im Bericht nur noch einmal, für das Ende des gewählten Abschnitts
 
 ### iPhone 1.20.0
@@ -16,6 +62,7 @@
 - Die Zeile aktualisiert sich auf „Messen“ auch ohne laufende Messung und lässt sich unter „Kacheln“ ausblenden
 - Die gelernte Fahrtrichtung bleibt beim Starten der Messung erhalten
 - Schaltpunkte übersichtlicher
+- Leistungskurve: Leistung steht rechtsbündig über ihrer Achse, mehr Abstand über dem Diagramm
 - 1-ft-Rollout steht in den Tabellen und im Bericht nur noch einmal, für das Ende des gewählten Abschnitts
 
 ## 1.19

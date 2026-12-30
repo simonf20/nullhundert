@@ -380,7 +380,7 @@
     <string name="tiles">Kacheln</string>
     <string name="tiles_all">Alle sichtbar</string>
     <string name="tiles_some">Ausgeblendet: %1$s</string>
-    <string name="tiles_hint">Die Hauptkachel jeder Seite bleibt immer.</string>
+    <string name="tiles_hint">Zum Verschieben rechts am Griff ziehen.</string>
     <string name="obd_later">Zu sehen, sobald ein OBD-Adapter verbunden ist.</string>
     <string name="design_light">Hell</string>
     <string name="design_dark">Dunkel</string>
@@ -655,10 +655,10 @@
     <string name="source_none">kein Signal</string>
     <string name="obd_connected">OBD verbunden</string>
     <string name="obd_missing">OBD nicht verbunden</string>
-    <string name="learn_title">Gyro neu kalibrieren?</string>
-    <string name="learn_yes">Neu kalibrieren</string>
-    <string name="learn_text">Die App lernt die Fahrtrichtung neu, wenn du das nächste Mal geradeaus beschleunigst. Das Handy muss dabei fest liegen.</string>
-    <string name="learn_box">Die App lernt die Fahrtrichtung neu, wenn du das nächste Mal geradeaus beschleunigst. Die RaceBox muss dabei fest liegen.</string>
+    <string name="learn_title">Kalibrieren?</string>
+    <string name="learn_yes">Kalibrieren</string>
+    <string name="learn_text">Im Stand auf ebener Fläche. Das Handy steckt fest in der Halterung mit dem Display zu dir oder liegt flach mit der Oberkante nach vorn. Beim nächsten Beschleunigen wird die Richtung genauer.</string>
+    <string name="learn_box">Im Stand auf ebener Fläche. Die RaceBox liegt fest und zeigt nach vorn. Beim nächsten Beschleunigen wird die Richtung genauer.</string>
     <string name="spot_title">Startpunkt</string>
     <string name="spot_as">wie bei %1$s</string>
     <string name="spot_now">Jetzt</string>
@@ -729,6 +729,17 @@
     <string name="detail_oil">Öl, max.</string>
     <string name="detail_exhaust">Abgas, max.</string>
     <string name="detail_cat">Katalysator, max.</string>
+    <string-array name="news_1_22">
+        <item>Kacheln auf „Messen“ und „Live“ lassen sich verschieben, auch die Hauptkachel lässt sich ausblenden</item>
+        <item>Status aus GPS, Kalibrierung und OBD: ruhigere Anzeige an festen Plätzen, auf Wunsch in einer oder drei Kacheln</item>
+        <item>Vergleich: mit einer KI besprechen und Fahrten in einer übersichtlichen Liste wählen</item>
+        <item>Variante 1 und 2 des Designs gelten jetzt auch in Einstellungen und Fahrtdetails</item>
+    </string-array>
+    <string-array name="news_1_21">
+        <item>Bestwerte: Der gewählte Wert bleibt sichtbar, die Fahrt dazu öffnest du darunter. Noch ein Tipp wählt ihn ab</item>
+        <item>Kalibrieren geht jetzt im Stand und bleibt gespeichert</item>
+        <item>GPS, Kalibrierung und OBD stehen klein unter der Hauptkachel</item>
+    </string-array>
     <string-array name="news_1_20">
         <item>Zeile mit GPS, Kalibrierung und OBD ist einzeilig, aktualisiert sich auch ohne Messung und lässt sich ausblenden</item>
         <item>Die gelernte Fahrtrichtung bleibt beim Starten der Messung erhalten</item>
@@ -737,7 +748,7 @@
     </string-array>
     <string-array name="news_1_19">
         <item>Teilen: Fahrt als PDF, als interaktive Seite für den Browser oder mit Link und Anleitung für Nullhundert</item>
-        <item>Nullhundert Pro: Android Auto, Uhr, externe Geräte, Analyse und Teilen. Messen bleibt kostenlos</item>
+        <item>Nullhundert PRO: Android Auto, Uhr, externe Geräte, Analyse und Teilen. Messen bleibt kostenlos</item>
     </string-array>
     <string-array name="news_1_18">
         <item>Vergleich: neuer Reiter in der Analyse. Zwei beliebige Fahrten nebeneinander, mit allen Zeiten, Höchstwerten und Kurven</item>
@@ -807,7 +818,7 @@
     <string name="way_down">Bergab</string>
     <string name="share">Teilen</string>
     <string name="share_view">Zum Ansehen, ohne App</string>
-    <string name="share_app">Für Nullhundert</string>
+    <string name="share_app">Für Nullhundert App</string>
     <string name="share_data">Nur die Daten</string>
     <string name="share_save">Auf dem Handy speichern</string>
     <string name="share_pdf">PDF</string>
@@ -835,7 +846,7 @@
     <string name="report_made_text">Die App misst Beschleunigung und Bremsweg mit iPhone oder Android-Handy.</string>
     <string name="report_steps">Zeiten und Wege in 10er-Schritten</string>
     <string name="report_details">Einzelheiten</string>
-    <string name="pro_name">Nullhundert Pro</string>
+    <string name="pro_name">Nullhundert PRO</string>
     <string name="pro_unlock">In der Handy-App freischalten</string>
     <string name="pro_row">Android Auto, Uhr, OBD, Analyse und mehr</string>
     <string name="pro_row_have">Freigeschaltet</string>
@@ -867,13 +878,32 @@
     <string name="pro_none">Kein Kauf gefunden. Prüfe, ob du im Play Store mit demselben Konto angemeldet bist.</string>
     <string name="pro_manage">Abo verwalten oder kündigen</string>
     <string name="privacy">Datenschutz</string>
-    <string name="pro_terms">Nullhundert Pro monatlich kostet %1$s im Monat und verlängert sich von selbst, bis du kündigst. Bezahlt wird über dein Google-Konto. Kündigen kannst du jederzeit im Play Store unter „Zahlungen und Abos“.</string>
+    <string name="pro_terms">Nullhundert PRO monatlich kostet %1$s im Monat und verlängert sich von selbst, bis du kündigst. Bezahlt wird über dein Google-Konto. Kündigen kannst du jederzeit im Play Store unter „Zahlungen und Abos“.</string>
     <string name="pro_engine_title">Deine Fahrten auswerten</string>
-    <string name="pro_engine_text">Analyse, Vergleich und Werkzeuge gehören zu Nullhundert Pro. Mit einer Demo kannst du dir alles ansehen.</string>
-    <string name="pro_see">Nullhundert Pro ansehen</string>
-    <string name="sources_tile">GPS, Kalibrierung und OBD</string>
-    <string name="measure_and_live">Messen und Live</string>
-    <string name="calibrated">Kalibriert</string>
-    <string name="not_calibrated">Nicht kalibriert</string>
+    <string name="pro_engine_text">Analyse, Vergleich und Werkzeuge gehören zu Nullhundert PRO. Mit einer Demo kannst du dir alles ansehen.</string>
+    <string name="pro_see">Nullhundert PRO ansehen</string>
+    <string name="sources_tile">Status (GPS, Kalibrierung, OBD)</string>
     <string name="with_foot">%1$s mit 1 ft</string>
+    <string name="calibration">Kalibrierung</string>
+    <string name="calibration_box">Kalibrierung RaceBox</string>
+    <string name="open_drive">Fahrt öffnen</string>
+    <string name="yes">Ja</string>
+    <string name="main_tile">Hauptkachel</string>
+    <string name="look_none">Ohne Kachel</string>
+    <string name="look_one">Eine Kachel</string>
+    <string name="look_three">Drei Kacheln</string>
+    <string name="status">Status</string>
+    <string name="circle_in_live">G-Kreis in den Live-Werten</string>
+    <string name="tiles_reset">Reihenfolge zurücksetzen</string>
+    <string name="move_up">Nach oben</string>
+    <string name="move_down">Nach unten</string>
+    <string name="status_on">An</string>
+    <string name="status_off">Aus</string>
+    <string name="status_lost">Getrennt</string>
+    <string name="ai_hint_pair">Teilt Frage und Messwerte beider Fahrten als Text, etwa an die Claude-App. Vorher geht nichts ins Netz.</string>
+    <string name="ai_prompt_pair">Du bist Kfz-Meister und Motorentechniker. Unten stehen zwei Beschleunigungsläufe zum Vergleich, aufgezeichnet mit der App Nullhundert.\n\nBitte beurteile:\n1. Welche Fahrt war schneller, und in welchem Bereich entsteht der Unterschied?\n2. Woran liegt es am ehesten: Start und Traktion, Schalten, Leistung, Ladedruck, Zündung, Temperaturen, Steigung oder Wetter?\n3. Wirkt eine der Fahrten auffällig, und welche Messung würde mehr Klarheit bringen?\n\nTrenne klar zwischen dem, was die Werte belegen, und Vermutungen. Ist eine Angabe für dieses Auto unbekannt, sag das.</string>
+    <string name="guide_level">Einmal kalibrieren</string>
+    <string name="guide_level_text">Steht das Auto, tippe unter der Hauptkachel auf „Kalibrierung“. Dann weiß die App, wo vorn ist, und zeigt die g-Kräfte richtig an. Das bleibt gespeichert.</string>
+    <string name="guide_after">Nach der Fahrt</string>
+    <string name="guide_after_text">„Fahrten“ zeigt Zeiten und Verläufe, „Analyse“ vergleicht zwei Fahrten und wertet Motorwerte aus. Welche Kacheln du siehst und in welcher Reihenfolge, stellst du in den Einstellungen unter „Kacheln“ ein.</string>
 </resources>

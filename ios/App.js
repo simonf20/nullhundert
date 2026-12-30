@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState, Share, StatusBar, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { DESIGNS, FORCES, GROUNDS, gText, setDesign, setFlat, useTheme } from './anzeige';
+import { DESIGNS, FORCES, GROUNDS, gText, setDesign, setFlat, useTheme, STATUS_LOOKS } from './anzeige';
 import { CarSpeed } from './autotempo';
 import { dropPhoto, keepPhoto } from './bilder';
 import { setUnit, shown, unitName } from './einheit';
@@ -31,15 +31,15 @@ import { NO_MAX, merge, raise, raiseObd } from './hoechstwerte';
 import { News } from './neues';
 import { Welcome } from './willkommen';
 import { CodesTool, LevelTool, PowerTool, TOOLS } from './werkzeugseite';
-import { HIDDEN, MeasuredPicker, TilePicker, ValuePicker, isTile } from './konfiguration';
+import { HIDDEN, MeasuredPicker, OptionList, TilePicker, ValuePicker, isTile, oldHidden } from './konfiguration';
 import { roadOf } from './leistung';
 import { Trip } from './strecke';
 import { LiveTracker } from './live';
 import { CURVE_STEP, DEFAULT_DISTANCES, DEFAULT_SPLITS, LAUNCH, Measurer, makeSplit, measured, wholeSeconds } from './messung';
 import { hasEngine, partnerFor, shiftTable } from './motor';
 import { SpotCaller, alike, approach, approachText, startOf } from './startpunkt';
-import { promptFor } from './motortext';
-import { Rahmen, choose } from './rahmen';
+import { promptFor, promptForPair } from './motortext';
+import { Rahmen, choose, setLongList } from './rahmen';
 import {
   CarSettings, DriveDetails, EnginePage, GoalSettings, LanguageSettings, LookSettings, MeasurePage, NewSplit, Page, PowerCard, RunDetails, RunsPage, SettingsPage, SpeedPage, StartSettings, driveTitle, mainCard,
   readSplit,
@@ -143,6 +143,8 @@ function Main() {
   const boxedNow = useRef(false);
   const [status, setStatus] = useState({}); // je Platz (gps, obd), was das Gerät gerade macht
   const [search, setSearch] = useState(null); // 'gps' oder 'obd', solange nach einem Gerät gesucht wird
+  const [options, setOptions] = useState(null); // lange Auswahl als Blatt: { title, options }
+  setLongList(setOptions);
   const [setup, setSetup] = useState(false); // Einstellungen offen
   const [view, setView] = useState('run'); // Ansicht der Seite „Analyse“: 'run', 'compare' oder 'tools'
   const [pair, setPair] = useState([null, null]); // gewählte Läufe im Vergleich
@@ -159,7 +161,7 @@ function Main() {
   const [preview, setPreview] = useState(0); // Zeitpunkt, seit dem eine Messanzeige zur Probe läuft
   const [snapshot, setSnapshot] = useState(null); // Live-Werte für das Auto
   const { pro } = usePro();
-  const [paywall, setPaywall] = useState(false); // Blatt „Nullhundert Pro“ offen
+  const [paywall, setPaywall] = useState(false); // Blatt „Nullhundert PRO“ offen
   const [sharing, setSharing] = useState(null); // { time, drive }, solange das Blatt „Teilen“ offen ist
   const [stored, setSettings] = useState({
     splits: DEFAULT_SPLITS, main: makeSplit(0, 100), range: null, voice: true, idleMinutes: 10, carLive: true, stay: 30 /* Minuten startklar nach dem Verlassen, 0 = nicht */, language: 'auto', unit: 'kmh', rollout: false,
@@ -173,9 +175,12 @@ function Main() {
     obdSpeed: false, // Tempo vom OBD-Adapter statt vom Handy-GPS
     netTorque: false, // die eigene Reibung des Motors vom gemeldeten Drehmoment abziehen
     shiftOn: false, shiftTone: true, shiftKind: 'arrow', shifts: {}, // Schaltempfehlung, je Profil: { time, rows: [{ gear, rpm, kmh }] }
+    axes: {}, // Kalibrierung je Sensor, siehe LiveTracker
     learned: {}, // je Profil gelernt: { gears: [[Verhältnis, Anzahl]], speed: { factor, delay } }
     forces: Object.keys(FORCES), // Fahrwerte beim Messen
     hidden: HIDDEN, // ausgeblendete Kacheln
+    order: {}, // Reihenfolge der Kacheln je Seite, siehe tilesOf
+    statusLook: 'none', // Aussehen des Status, siehe STATUS_LOOKS
     launch: 'normal', // Empfindlichkeit beim Anfahren, siehe LAUNCH
     design: 'auto', // hell, dunkel oder wie das iPhone
     tight: false, // Strich in Abschnitten ohne Abstand: 0-100
@@ -210,6 +215,7 @@ function Main() {
   const startedAt = useRef(0); // Beginn der Messung, für das letzte Ergebnis im Auto
   const course = useRef([]); // Tempo seit Beginn des Laufs, für die Kurve im Auto
   const tracker = useMemo(() => new LiveTracker(), []);
+  tracker.onSaved = (axes) => setSettings((s) => ({ ...s, axes }));
   // Strecke und Höhenprofil seit dem Zurücksetzen. Die Demo hat eine eigene.
   const trips = useMemo(() => ({ own: new Trip(), demo: new Trip() }), []);
   const trip = () => (demo.current ? trips.demo : trips.own);
@@ -433,6 +439,7 @@ function Main() {
         const stored = await AsyncStorage.getItem('nullhundert');
         if (!stored) setGuide(true); // allererster Start
         const saved = JSON.parse(stored ?? '{}');
+        tracker.saved = saved.axes ?? {};
         if (Array.isArray(saved.runs)) setRuns((list) => [...list, ...saved.runs]);
         setSettings((s) => ({
           // Seit 1.16 gibt es Strecken als Ziel. Wer vorher eigene Abschnitte hatte, bekommt sie einmal dazu.
@@ -454,14 +461,15 @@ function Main() {
           devices: saved.devices ?? s.devices,
           obdSpeed: saved.obdSpeed ?? s.obdSpeed,
           netTorque: saved.netTorque === true, shiftOn: saved.shiftOn === true, shiftTone: saved.shiftTone !== false, spot: saved.spot ?? null, shiftKind: saved.shiftKind ?? s.shiftKind,
-          learned: saved.learned ?? s.learned, shifts: saved.shifts ?? s.shifts,
+          axes: saved.axes ?? s.axes, learned: saved.learned ?? s.learned, shifts: saved.shifts ?? s.shifts,
           obdValues: Array.isArray(saved.obdValues) ? saved.obdValues.filter((key) => VALUES[key]) : s.obdValues,
           // Bis 1.17 gab es nur eine Auswahl für beides
           measured: Array.isArray(saved.measured ?? saved.obdValues) ? (saved.measured ?? saved.obdValues).filter((key) => VALUES[key]) : s.measured, recordAll: saved.recordAll !== false,
           seenForces: Array.isArray(saved.seenForces ?? saved.forces) ? (saved.seenForces ?? saved.forces).filter((key) => FORCES[key]) : s.seenForces,
           forces: Array.isArray(saved.forces) ? saved.forces.filter((key) => FORCES[key]) : s.forces,
           // Den G-Kreis kann man seit 1.12 ausblenden, und so fängt er auch an
-          hidden: Array.isArray(saved.hidden) ? [...saved.hidden.filter(isTile), ...(saved.launch ? [] : HIDDEN)] : s.hidden,
+          hidden: Array.isArray(saved.hidden) ? [...oldHidden(saved.hidden, saved.order).filter(isTile), ...(saved.launch ? [] : HIDDEN)] : s.hidden,
+          order: saved.order ?? s.order, statusLook: STATUS_LOOKS.some(([key]) => key === saved.statusLook) ? saved.statusLook : s.statusLook,
           launch: LAUNCH[saved.launch] ? saved.launch : s.launch,
           design: DESIGNS.some(([key]) => key === saved.design) ? saved.design : s.design,
           blueSwitch: saved.blueSwitch === true,
@@ -584,7 +592,7 @@ function Main() {
   // Widget und Apple Watch
   const remote = useRef(null);
   const control = useRef(null);
-  const noPro = t('Nullhundert Pro in der iPhone-App freischalten');
+  const noPro = t('Nullhundert PRO in der iPhone-App freischalten');
   control.current = async (command, index) => {
     if (!pro) return publish(noPro);
     if (command === 'goal' && splits[index]) return change({ main: splits[index] });
@@ -609,7 +617,7 @@ function Main() {
     if (loaded) publish();
   }, [loaded, phase, timing, finished, runs, settings, inFront, ready, accuracy > MAX_ACCURACY, pro]);
   useEffect(() => {
-    if (loaded) remote.current?.publishTimes(pro ? lastTimes(runsOf(runs, settings), settings) : { title: 'Nullhundert Pro', date: noPro, rows: [] });
+    if (loaded) remote.current?.publishTimes(pro ? lastTimes(runsOf(runs, settings), settings) : { title: 'Nullhundert PRO', date: noPro, rows: [] });
   }, [loaded, runs, settings, pro]);
   const nearNow = useRef('');
   nearNow.current = nearText;
@@ -683,6 +691,8 @@ function Main() {
   function stop() {
     release.current?.();
     release.current = null;
+    tracker.keeps = true;
+    if (demo.current) tracker.signal = { at: 0 };
     if (demo.current) tracker.reset(); // Was die Demo gelernt hat, gilt nicht für das Handy
     saveDrive();
     remember();
@@ -708,6 +718,8 @@ function Main() {
     startedAt.current = Date.now();
     setDemoMax(NO_MAX);
     lastUse.current = Date.now();
+    tracker.keeps = !kind;
+    if (kind) tracker.signal = { at: 0 };
     if (kind) tracker.reset(); else tracker.restart();
     boxedNow.current = tracker.boxed;
     setBoxed(tracker.boxed);
@@ -940,10 +952,9 @@ function Main() {
 
   /** Fängt ohne Bestwerte an. Höchstwerte früherer Gäste zeigt keine Seite mehr. */
   const withoutGuests = (o) => Object.fromEntries(Object.entries(o).filter(([key]) => !key.startsWith('guest')));
-  /** Fahrtrichtung vergessen. Die App lernt sie beim nächsten Beschleunigen neu. */
-  const learnAgain = () => {
+  const calibrate = () => {
     if (measurer.phase === 'RUNNING') return;
-    tracker.moved(tracker.boxed);
+    tracker.calibrate();
     if (measurer.phase !== 'OFF') measurer.begin();
   };
   // Verbunden heißt: Das Auto antwortet. Die Demo bringt ihr eigenes mit.
@@ -1007,13 +1018,15 @@ function Main() {
     return bestRun(split, [r], settings) ? timingFor(r, split, settings).seconds : null;
   };
   const second = first && (allRuns.find((r) => r.time === pair[1] && r !== first) ?? allRuns.find((r) => r !== first && !r.demo === !first.demo && alike(first, r)) ?? partnerFor(first, allRuns, rating) ?? allRuns.find((r) => r !== first) ?? null);
+  const shareText = (message) => Share.share({ message }).catch((e) => Alert.alert(t('Teilen nicht möglich'), String(e?.message ?? e)));
   const compare = {
     pair: [first, second], about,
     onPick: (n) => choose(t(n ? 'Zweite Fahrt' : 'Erste Fahrt'), allRuns.slice(0, 30).map((r) => ({
-      title: `${date(r)}: ${about(r)}${n && r !== first && alike(first, r) ? `, ${t('gleicher Startpunkt')}` : ''}`, selected: r.time === [first, second][n]?.time,
+      title: about(r), detail: `${date(r)}${n && r !== first && alike(first, r) ? `, ${t('gleicher Startpunkt')}` : ''}`, selected: r.time === [first, second][n]?.time,
       // Wer die andere Fahrt wählt, tauscht beide
       onPress: () => setPair(r === [second, first][n] ? [second.time, first.time] : n ? [first.time, r.time] : [r.time, second?.time ?? null]),
     }))),
+    onShare: (infos) => shareText(promptForPair([first, second], infos, settings, inRuns(settings))),
     onSwap: () => setPair([second.time, first.time]), spot, onSpot: first && startOf(first) && (!first.demo) ? keepSpot : undefined,
   };
   const engineMenu = engineRuns.length > 1 ? {
@@ -1072,11 +1085,11 @@ function Main() {
       },
       content: (
         <MeasurePage
-          texts={texts} obd={onObd} onLearn={learnAgain} idle={off && !located} off={off} running={running} live={live} finished={finished} runs={runs} drives={shownDrives} cfg={settings} onOpen={open} onOpenDrive={(d) => setOpenedDrive(d.time)}
+          texts={texts} obd={onObd} onCalibrate={calibrate} idle={off && !located} off={off} running={running} live={live} finished={finished} runs={runs} drives={shownDrives} cfg={settings} onOpen={open} onOpenDrive={(d) => setOpenedDrive(d.time)}
           onToggle={off ? start : stop} spot={spot} near={near} spotRun={runs.find((r) => r.time === spot?.time)} onSpot={() => change({ spot: null })} />
       ),
     },
-    { key: 'speed', title: t('Live'), profile, content: <SpeedPage cfg={settings} obd={onObd} onLearn={learnAgain} live={live} demo={!off && demo.current} max={!off && demo.current ? demoMax : maxOf(settings, runs)} onReset={resetMax} /> },
+    { key: 'speed', title: t('Live'), profile, content: <SpeedPage cfg={settings} obd={onObd} onCalibrate={calibrate} live={live} demo={!off && demo.current} max={!off && demo.current ? demoMax : maxOf(settings, runs)} onReset={resetMax} /> },
     {
       key: 'engine',
       title: t('Analyse'),
@@ -1086,7 +1099,7 @@ function Main() {
         <EnginePage
           view={view} onView={setView} onTool={withPro(setTool)} compare={compare} locked={!pro} onPro={() => setPaywall(true)}
           run={engineRun} runs={seenRuns} cfg={{ ...settings, main: inRuns(settings).main }} codes={settings.devices.obd?.codes} onOpen={open}
-          onShare={(info) => Share.share({ message: promptFor(engineRun, info, carOf(engineRun, settings), inRuns(settings)) }).catch((e) => Alert.alert(t('Teilen nicht möglich'), String(e?.message ?? e)))}
+          onShare={(info) => shareText(promptFor(engineRun, info, carOf(engineRun, settings), inRuns(settings)))}
           onDemo={playDemo} onConnect={withPro(() => setSearch('obd'))}
           onNet={(on) => change({ netTorque: on })} shift={shiftFor} />
       ),
@@ -1238,8 +1251,11 @@ function Main() {
     }[config];
     sheets.push({ key: config, title: t(title), onClose: () => setConfig(null), content, band: config === 'look' });
   }
+  if (options) {
+    sheets.push({ key: 'options', title: options.title, onClose: () => setOptions(null), content: <OptionList options={options.options} onDone={() => setOptions(null)} /> });
+  }
   if (paywall) {
-    sheets.push({ key: 'pro', title: 'Nullhundert Pro', onClose: () => setPaywall(false), content: <ProPage onDone={() => setPaywall(false)} /> });
+    sheets.push({ key: 'pro', title: 'Nullhundert PRO', onClose: () => setPaywall(false), content: <ProPage onDone={() => setPaywall(false)} /> });
   }
   if (guide) {
     sheets.push({ key: 'guide', title: '', onClose: () => setGuide(false), content: <Welcome onDone={() => setGuide(false)} /> });

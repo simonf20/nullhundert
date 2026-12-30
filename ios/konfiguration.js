@@ -1,19 +1,28 @@
 // Was auf „Messen“ und „Live“ zu sehen ist: Messwerte, Kacheln und die Anzeige beim Messen. Dazu die Blätter in den Einstellungen.
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { FORCES, Icon, LinkRow, SwitchRow, useTheme } from './anzeige';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, PanResponder, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Chips, FORCES, Icon, LinkRow, STATUS_LOOKS, SwitchRow, tabular, useTheme } from './anzeige';
 import { activeCar } from './garage';
+import { Grip, LockProvider } from './griff';
 import { FAST_VALUES, VALUES, fitting } from './obd';
 import { SIGNALS } from './signal';
 import { t, unitText } from './sprache';
 
-/** Kacheln, die sich ausblenden lassen, je Seite. Die oberste bleibt immer. */
-export const TILES = [
-  ['Messen und Live', [['sources', 'GPS, Kalibrierung und OBD']]],
-  ['Messen', [['live', 'Live-Werte'], ['circle', 'G-Kreis'], ['last', 'Letzte Fahrt'], ['best', 'Bestwerte']]],
-  ['Live', [['values', 'Messwerte']]],
-];
-const TILE_NAMES = Object.fromEntries(TILES.flatMap(([, tiles]) => tiles));
+/** Kacheln je Seite in der Reihenfolge ab Werk. */
+const TILES = {
+  measure: ['Messen', [['main', 'Hauptkachel'], ['sources', 'Status (GPS, Kalibrierung, OBD)'], ['live', 'Live-Werte'], ['last', 'Letzte Fahrt'], ['best', 'Bestwerte']]],
+  speed: ['Live', [['dial', 'Hauptkachel'], ['sourcesLive', 'Status (GPS, Kalibrierung, OBD)'], ['values', 'Messwerte']]],
+};
+const TILE_NAMES = { ...Object.fromEntries(Object.values(TILES).flatMap(([, tiles]) => tiles)), circle: 'G-Kreis' };
 export const isTile = (key) => key in TILE_NAMES;
+/** Schlüssel der Kacheln einer Seite in der gewählten Reihenfolge. page ist 'measure' oder 'speed'. */
+export function tilesOf(cfg, page) {
+  const all = TILES[page][1].map(([key]) => key);
+  const own = (cfg.order?.[page] ?? []).filter((key) => all.includes(key));
+  return [...new Set([...own, ...all])];
+}
+/** Bis 1.21 galt die Statuszeile für beide Seiten zusammen. */
+export const oldHidden = (hidden, order) => (!order && hidden.includes('sources') ? [...hidden, 'sourcesLive'] : hidden);
 /** Beim Messen zählt der Platz für die Werte. */
 export const HIDDEN = ['circle'];
 
@@ -27,7 +36,7 @@ export const valueNames = (forces, keys) => [...forces.map((key) => FORCES[key])
 export function configRows(cfg) {
   return [
     ['values', 'Messwerte', valueNames(cfg.seenForces, cfg.obdValues)],
-    ['tiles', 'Kacheln', cfg.hidden.length ? t('Ausgeblendet: {x}', { x: cfg.hidden.map((key) => t(TILE_NAMES[key])).join(', ') }) : t('Alle sichtbar')],
+    ['tiles', 'Kacheln', cfg.hidden.length ? t('Ausgeblendet: {x}', { x: [...new Set(cfg.hidden.map((key) => t(TILE_NAMES[key])))].join(', ') }) : t('Alle sichtbar')],
   ];
 }
 
@@ -114,24 +123,143 @@ export function ValuePicker({ cfg, onChange }) {
   );
 }
 
-/** Blatt zum Ein- und Ausblenden der Kacheln. */
+const ROW = 58; // Höhe einer Zeile zum Verschieben
+
+/** Eine Zeile, die sich am Griff verschieben lässt. onMove(key, Stelle) meldet jede neue Stelle, onDrop das Ende. */
+function DragRow({ id, label, index, count, on, onSwitch, onMove, onDrop }) {
+  const { C, s } = useTheme();
+  const top = useRef(new Animated.Value(index * ROW)).current;
+  const [dragged, setDragged] = useState(false);
+  const now = useRef({});
+  now.current = { index, count, onMove, onDrop };
+  useEffect(() => {
+    if (!dragged) Animated.spring(top, { toValue: index * ROW, useNativeDriver: false, speed: 24, bounciness: 3 }).start();
+  }, [index, dragged]);
+  const drag = useMemo(() => {
+    let start = 0;
+    const end = () => {
+      setDragged(false);
+      now.current.onDrop();
+    };
+    return PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: () => true,
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderGrant: () => {
+        start = now.current.index * ROW;
+        top.stopAnimation();
+        setDragged(true);
+      },
+      onPanResponderMove: (_, { dy }) => {
+        const y = Math.max(0, Math.min((now.current.count - 1) * ROW, start + dy));
+        top.setValue(y);
+        const place = Math.round(y / ROW);
+        if (place !== now.current.index) now.current.onMove(id, place);
+      },
+      onPanResponderRelease: end,
+      onPanResponderTerminate: end,
+    });
+  }, [id]);
+  const step = (by) => {
+    const place = Math.max(0, Math.min(count - 1, index + by));
+    if (place === index) return;
+    onMove(id, place);
+    onDrop();
+  };
+  return (
+    <Animated.View style={[styles.drag, { top, backgroundColor: C.card }, dragged && styles.lifted]}>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={[s.text, { flex: 1 }, !on && { color: C.soft }]}>{label}</Text>
+      <Switch accessibilityLabel={label} value={on} onValueChange={onSwitch} style={{ alignSelf: 'center' }} trackColor={{ true: C.button, false: C.off }} />
+      <Grip>
+        {(hold) => (
+          <View
+            {...drag.panHandlers} onTouchStart={() => hold(true)} onTouchEnd={() => hold(false)} onTouchCancel={() => hold(false)} style={styles.handle}
+            accessible accessibilityRole="adjustable" accessibilityLabel={t('{x} verschieben', { x: label })} accessibilityValue={{ text: t('Platz {x} von {y}', { x: index + 1, y: count }) }}
+            accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]} onAccessibilityAction={(e) => step(e.nativeEvent.actionName === 'increment' ? 1 : -1)}>
+            {[0, 1, 2].map((i) => <View key={i} pointerEvents="none" style={{ width: 20, height: 2, borderRadius: 1, backgroundColor: C.soft }} />)}
+          </View>
+        )}
+      </Grip>
+      {!dragged && index < count - 1 && <View pointerEvents="none" style={[styles.under, { backgroundColor: C.line }]} />}
+    </Animated.View>
+  );
+}
+
+/** Die Kacheln einer Seite zum Ausblenden und Verschieben. */
+function TileList({ page, cfg, onChange }) {
+  const { s } = useTheme();
+  const saved = tilesOf(cfg, page);
+  const [moving, setMoving] = useState(null); // Reihenfolge, solange gezogen wird
+  const latest = useRef(null);
+  const list = moving ?? saved;
+  latest.current = list;
+  const move = (key, place) => {
+    const next = latest.current.filter((k) => k !== key);
+    next.splice(place, 0, key);
+    latest.current = next;
+    setMoving(next);
+  };
+  const drop = () => {
+    onChange({ order: { ...cfg.order, [page]: latest.current } });
+    setMoving(null);
+  };
+  return (
+    <View style={[s.list, { paddingVertical: 0, paddingRight: 0, height: list.length * ROW }]}>
+      {/* Immer in derselben Folge gezeichnet, sonst bricht das Ziehen ab */}
+      {TILES[page][1].map(([key, name]) => (
+        <DragRow
+          key={key} id={key} label={t(name)} index={list.indexOf(key)} count={list.length} on={!cfg.hidden.includes(key)} onMove={move} onDrop={drop}
+          onSwitch={(on) => onChange({ hidden: on ? cfg.hidden.filter((k) => k !== key) : [...cfg.hidden, key] })} />
+      ))}
+    </View>
+  );
+}
+
+/** Blatt für die Kacheln auf „Messen“ und „Live“: ausblenden, verschieben und wie der Status aussieht. */
 export function TilePicker({ cfg, onChange }) {
   const { s } = useTheme();
+  const [held, setHeld] = useState(false);
+  const changed = Object.keys(TILES).some((page) => tilesOf(cfg, page).join() !== TILES[page][1].map(([key]) => key).join());
+  return (
+    <ScrollView scrollEnabled={!held} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.page}>
+      <LockProvider value={setHeld}>
+        <Text accessibilityRole="header" style={[s.heading, { marginTop: 0 }]}>{t('Messen')}</Text>
+        <TileList page="measure" cfg={cfg} onChange={onChange} />
+        <View style={s.list}>
+          <SwitchRow first label={t('G-Kreis in den Live-Werten')} value={!cfg.hidden.includes('circle')} onChange={(on) => onChange({ hidden: on ? cfg.hidden.filter((k) => k !== 'circle') : [...cfg.hidden, 'circle'] })} />
+        </View>
+        <Text accessibilityRole="header" style={s.heading}>{t('Live')}</Text>
+        <TileList page="speed" cfg={cfg} onChange={onChange} />
+        <Text style={[s.soft, styles.hint]}>{t('Zum Verschieben rechts am Griff ziehen.')}</Text>
+        {changed && <View style={s.list}><LinkRow first label={t('Reihenfolge zurücksetzen')} onPress={() => onChange({ order: {} })} /></View>}
+        <Text accessibilityRole="header" style={s.heading}>{t('Status')}</Text>
+        <Chips value={cfg.statusLook} onChange={(statusLook) => onChange({ statusLook })} choices={STATUS_LOOKS.map(([key, name]) => [key, t(name)])} />
+      </LockProvider>
+    </ScrollView>
+  );
+}
+
+/** Blatt mit einer langen Auswahl, wofür das Menü von iOS zu klein ist. options = [{ title, detail, selected, onPress }] */
+export function OptionList({ options, onDone }) {
+  const { C, s } = useTheme();
   return (
     <Sheet>
-      {TILES.map(([page, tiles], n) => (
-        <View key={page} style={{ gap: 12 }}>
-          <Text accessibilityRole="header" style={[s.heading, !n && { marginTop: 0 }]}>{t(page)}</Text>
-          <View style={s.list}>
-            {tiles.map(([key, name], i) => (
-              <SwitchRow
-                key={key} first={!i} label={t(name)} value={!cfg.hidden.includes(key)}
-                onChange={(on) => onChange({ hidden: on ? cfg.hidden.filter((k) => k !== key) : [...cfg.hidden, key] })} />
-            ))}
-          </View>
-        </View>
-      ))}
-      <Text style={[s.soft, styles.hint]}>{t('Die Hauptkachel jeder Seite bleibt immer.')}</Text>
+      <View style={s.list}>
+        {options.map((o, i) => (
+          <Pressable
+            key={i} accessibilityRole="radio" accessibilityState={{ selected: !!o.selected }} style={[s.row, { minHeight: 60 }, i > 0 && s.divider]}
+            onPress={() => {
+              onDone();
+              o.onPress();
+            }}>
+            <View style={{ flex: 1 }}>
+              <Text numberOfLines={1} style={[s.text, tabular, { fontWeight: o.selected || o.detail ? '600' : '400' }]}>{o.title}</Text>
+              {o.detail && <Text numberOfLines={2} style={[s.soft, tabular, { fontSize: 14 }]}>{o.detail}</Text>}
+            </View>
+            <View style={{ width: 24 }}>{o.selected && <Icon name="check" color={C.blue} size={22} />}</View>
+          </Pressable>
+        ))}
+      </View>
     </Sheet>
   );
 }
@@ -154,4 +282,8 @@ export function SignalPicker({ cfg, onPick }) {
 const styles = StyleSheet.create({
   page: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 20, gap: 12 },
   hint: { paddingHorizontal: 4, fontSize: 13 },
+  drag: { position: 'absolute', left: 0, right: 0, height: ROW, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 20 },
+  lifted: { zIndex: 1, elevation: 6, boxShadow: '0 3px 12px rgba(0, 0, 0, 0.28)' },
+  handle: { width: 56, height: ROW, alignItems: 'center', justifyContent: 'center', gap: 4 },
+  under: { position: 'absolute', left: 20, right: 0, bottom: 0, height: StyleSheet.hairlineWidth },
 });

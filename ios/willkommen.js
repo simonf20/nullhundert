@@ -22,6 +22,30 @@ function Phone({ C }) {
   );
 }
 
+function Level({ C }) {
+  return (
+    <>
+      <Circle cx={130} cy={95} r={66} fill={C.inner} stroke={C.line} strokeWidth={4} />
+      <Circle cx={130} cy={95} r={32} fill="none" stroke={C.line} strokeWidth={4} />
+      <Path d="M130 78V22M112 40l18-20l18 20" stroke={C.blue} strokeWidth={8} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      <Circle cx={130} cy={95} r={11} fill={ORANGE} />
+      <Circle cx={190} cy={146} r={20} fill={GREEN} />
+      <Path d="M181 147l7 7l12-14" stroke="#FFFFFF" strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+    </>
+  );
+}
+
+function After({ C }) {
+  return (
+    <>
+      <Path d="M36 24v132h192" stroke={C.line} strokeWidth={6} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      <Path d="M44 148C84 96 134 62 220 44" stroke={C.blue} strokeWidth={9} strokeLinecap="round" fill="none" />
+      <Path d="M44 150C92 110 142 84 220 72" stroke={ORANGE} strokeWidth={7} strokeLinecap="round" strokeDasharray="4 14" fill="none" />
+      <SvgText x={176} y={134} fill={C.ink} fontSize={26} fontWeight="700" textAnchor="middle">−0,12 s</SvgText>
+    </>
+  );
+}
+
 function Ready() {
   return (
     <>
@@ -59,8 +83,10 @@ function Gear({ C }) {
 
 const CARDS = [
   [Phone, 'Handy fest einlegen', 'In eine Halterung oder so, dass es nicht verrutscht. Der Sensor misst jede Bewegung mit.'],
+  [Level, 'Einmal kalibrieren', 'Steht das Auto, tippe unter der Hauptkachel auf „Kalibrierung“. Dann weiß die App, wo vorn ist, und zeigt die g-Kräfte richtig an. Das bleibt gespeichert.'],
   [Ready, 'Messung starten', 'Ab jetzt das Handy nicht mehr bewegen. Kurz stehen bleiben, bis „Bereit“ erscheint.'],
   [Drive, 'Losfahren', 'Die Zeit startet und stoppt von selbst. Nur dort, wo es erlaubt und die Strecke frei ist.'],
+  [After, 'Nach der Fahrt', '„Fahrten“ zeigt Zeiten und Verläufe, „Analyse“ vergleicht zwei Fahrten und wertet Motorwerte aus. Welche Kacheln du siehst und in welcher Reihenfolge, stellst du in den Einstellungen unter „Kacheln“ ein.'],
   [Gear, 'Mehr mit Zubehör', 'Externes GPS von RaceBox oder dragy macht die Zeiten genauer. Ein OBD-Adapter mit Bluetooth LE zeigt Drehmoment, Ladedruck und Fehlerspeicher. Beides ist freiwillig und lässt sich in den Einstellungen unter „Geräte“ verbinden.'],
 ];
 

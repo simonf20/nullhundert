@@ -24,13 +24,66 @@ class Live(
     val accuracy: Double? = null,
     /** Die RaceBox misst die Beschleunigung */
     val boxed: Boolean = false,
+    /** GPS für die Statusanzeige, entprellt */
+    val status: GpsStatus = GpsStatus(),
 )
+
+/** good heißt genau genug zum Messen, source ist ein externes GPS. */
+class GpsStatus(val on: Boolean = false, val good: Boolean = false, val source: GpsKind? = null, val accuracy: Double? = null)
+
+private const val HOLD = 15_000L // ms, so lange gilt im Stand der letzte GPS-Wert
+
+/** Beruhigt die Statusanzeige: Ein Wechsel von Genauigkeit oder Quelle zählt erst, wenn er ein paar Sekunden anhält. */
+class GpsSignal {
+    private var at = 0L
+    private var still = false
+    private var good = false
+    private var source: GpsKind? = null
+    private var accuracy: Double? = null
+    private var goodSince = 0L
+    private var sourceSince = 0L
+
+    fun note(fix: Fix, now: Long = System.currentTimeMillis()) {
+        val fine = fix.accuracy == null || fix.accuracy <= SavedRun.MAX_ACCURACY
+        val from = fix.source.takeIf { it != GpsKind.OBD }
+        val fresh = !status(now).on
+        val old = accuracy
+        accuracy = if (fresh || old == null || fix.accuracy == null || from != source) fix.accuracy else old * 0.7 + fix.accuracy * 0.3
+        at = now
+        still = fix.speed < 0.5
+        if (fresh || fine == good) {
+            good = fine
+            goodSince = 0L
+        } else {
+            if (goodSince == 0L) goodSince = now
+            if (now - goodSince >= if (good) 5000 else 2000) {
+                good = fine
+                goodSince = 0L
+            }
+        }
+        if (fresh || from == source) {
+            source = from
+            sourceSince = 0L
+        } else {
+            if (sourceSince == 0L) sourceSince = now
+            if (now - sourceSince >= 3000) {
+                source = from
+                sourceSince = 0L
+            }
+        }
+    }
+
+    /** Im Stand meldet sich das GPS seltener, dann gilt der letzte Wert länger. */
+    fun status(now: Long = System.currentTimeMillis()) =
+        if (at > 0 && now - at < if (still) HOLD else 6000) GpsStatus(true, good, source, accuracy) else GpsStatus()
+}
 
 /**
  * Berechnet laufend Tempo und G-Kräfte.
  *
  * Die Fahrtrichtung lernt die App beim Fahren: Sie vergleicht die GPS-Beschleunigung mit dem Sensor.
  * Neuere Werte zählen mehr, darum passt sie sich an, wenn das Handy umgelegt wird.
+ * Das Gelernte bleibt gespeichert und gilt wieder, sobald das Gerät gleich geneigt liegt. Von Hand geht es im Stand, siehe calibrate.
  */
 class LiveTracker {
 
@@ -41,7 +94,13 @@ class LiveTracker {
     private var speed = 0.0
     private var offSince = Double.NaN
     private var boxed = false
+    private var signal = GpsSignal()
     private var seen = 0L // Uhrzeit des letzten GPS-Werts
+    private var wanted = false // Im Stand kalibrieren, sobald das Gerät ruhig liegt
+    private var calmSince = Double.NaN
+
+    /** false in der Demo: Ihre Werte gelten nicht für das Handy. */
+    var keeps = true
 
     // Mittel des Sensors seit dem letzten GPS-Wert
     private var sum = Vec(0.0, 0.0, 0.0)
@@ -81,6 +140,7 @@ class LiveTracker {
      */
     fun restart(other: LiveTracker) {
         val same = System.currentTimeMillis() - other.seen < 60_000
+        signal = other.signal
         val sums = listOf(other.w, other.wa, other.waa)
         val means = listOf(other.wm, other.wam)
         val axes = listOf(other.rest, other.forward, other.right)
@@ -130,7 +190,58 @@ class LiveTracker {
         forward = null
         right = null
         offSince = Double.NaN
+        wanted = false
+        calmSince = Double.NaN
     }
+
+    /** Von Hand kalibrieren: vergisst das Gelernte und richtet sich im Stand neu aus. In Fahrt lernt die App beim nächsten Beschleunigen. */
+    fun calibrate() {
+        moved(boxed)
+        if (keeps) Runs.saveAxes(boxed, null)
+        wanted = true
+    }
+
+    /** Achsen des Autos aus der Lage im Stand und einer ungefähren Richtung nach vorn. false, wenn die nach oben zeigt. */
+    private fun align(base: Vec, front: Vec): Boolean {
+        val up = base * (1 / base.length)
+        val flat = front - up * (front dot up)
+        if (flat.length < 0.5) return false
+        val ahead = flat * (1 / flat.length)
+        rest = base
+        forward = ahead
+        right = Vec(
+            ahead.y * up.z - ahead.z * up.y,
+            ahead.z * up.x - ahead.x * up.z,
+            ahead.x * up.y - ahead.y * up.x
+        )
+        wanted = false
+        return true
+    }
+
+    /** Liegt das Gerät ruhig, gilt die gespeicherte Richtung wieder, wenn die Neigung passt, oder auf Wunsch die übliche Lage. */
+    private fun settle(s: Imu) {
+        val calm = (smooth - slow).length < 0.3 && kotlin.math.abs(slow.length - G) < 0.6
+        if (!calm) calmSince = Double.NaN else if (calmSince.isNaN()) calmSince = s.t
+        if (!calm || s.t - calmSince < 1.5) return
+        val known = if (keeps) Runs.savedAxes(boxed) else null
+        if (known != null && angle(known.first, slow) < 10) align(slow, known.second)
+        else if (wanted && speed == 0.0) {
+            // RaceBox: x zeigt nach vorn. Handy in der Halterung: Der Rücken zeigt nach vorn, flach liegend die Oberkante.
+            val front = if (boxed) Vec(1.0, 0.0, 0.0) else if (kotlin.math.abs(slow.z) < 0.8 * slow.length) Vec(0.0, 0.0, -1.0) else Vec(0.0, 1.0, 0.0)
+            if (align(slow, front)) keep()
+        }
+    }
+
+    /** Speichert die Achsen, wenn sie sich spürbar geändert haben. */
+    private fun keep() {
+        val base = rest ?: return
+        val ahead = forward ?: return
+        if (!keeps) return
+        val old = Runs.savedAxes(boxed)
+        if (old == null || angle(old.first, base) > 4 || angle(old.second, ahead) > 4) Runs.saveAxes(boxed, base to ahead)
+    }
+
+    private fun angle(a: Vec, b: Vec) = Math.toDegrees(kotlin.math.acos(((a dot b) / a.length / b.length).coerceIn(-1.0, 1.0)))
 
     fun onImu(s: Imu) {
         val v = Vec(s.x, s.y, s.z)
@@ -147,6 +258,7 @@ class LiveTracker {
         sum += v
         count++
 
+        if (rest == null) settle(s)
         val base = rest ?: return
         val ahead = forward ?: return
         val side = right ?: return
@@ -177,6 +289,7 @@ class LiveTracker {
     }
 
     fun onFix(fix: Fix) {
+        signal.note(fix)
         val before = lastFix
         lastFix = fix
         seen = System.currentTimeMillis()
@@ -186,8 +299,10 @@ class LiveTracker {
             else -> speed + (fix.speed - speed) * 0.5
         }
         if (kmh > peakSpeed) peakSpeed = min(speed, fix.speed + 1) * 3.6
-        if (before != null && fix.t - before.t < 2.5 && count >= 5) {
-            learn(sum * (1.0 / count), (fix.speed - before.speed) / (fix.t - before.t), fix.t - before.t)
+        // Ohne gültiges Tempo oder mit einem Sprung im GPS stimmt der Vergleich nicht
+        if (before != null && !before.guess && !fix.guess && fix.t > before.t && fix.t - before.t < 2.5 && count >= 5) {
+            val rate = (fix.speed - before.speed) / (fix.t - before.t)
+            if (kotlin.math.abs(rate) < 15) learn(sum * (1.0 / count), rate, fix.t - before.t)
         }
         sum = Vec(0.0, 0.0, 0.0)
         count = 0
@@ -207,19 +322,7 @@ class LiveTracker {
         if (slope.length < 0.4 || slope.length > 1.8) return
         val center = wm * (1 / w)
         val raw = slope * (1 / slope.length)
-        val base = center - raw * (wa / w)
-        // Fahrtrichtung waagerecht ausrichten
-        val up = base * (1 / base.length)
-        val flat = raw - up * (raw dot up)
-        if (flat.length < 0.5) return
-        val ahead = flat * (1 / flat.length)
-        rest = base
-        forward = ahead
-        right = Vec(
-            ahead.y * up.z - ahead.z * up.y,
-            ahead.z * up.x - ahead.x * up.z,
-            ahead.x * up.y - ahead.y * up.x
-        )
+        if (align(center - raw * (wa / w), raw)) keep()
     }
 
     /** Zeit des letzten Sensorwerts. */
@@ -227,16 +330,16 @@ class LiveTracker {
 
     fun current(): Live {
         val fix = lastFix
-        val gps = fix != null && (last?.t ?: fix.t) - fix.t < 4
+        val gps = fix != null && (last?.t ?: fix.t) - fix.t < if (speed < 0.5) HOLD / 1000 else 4
         val base = rest
         val ahead = forward
         val side = right
         if (base == null || ahead == null || side == null) {
-            return Live(speed * 3.6, false, 0.0, 0.0, 0.0, 0.0, 0.0, gps, peakSpeed, fix?.source, fix?.accuracy, boxed)
+            return Live(speed * 3.6, false, 0.0, 0.0, 0.0, 0.0, 0.0, gps, peakSpeed, fix?.source, fix?.accuracy, boxed, signal.status())
         }
         val d = smooth - base
         return Live(
-            speed * 3.6, true, (d dot ahead) / G, (d dot side) / G, peakForward, peakBrake, peakSide, gps, peakSpeed, fix?.source, fix?.accuracy, boxed
+            speed * 3.6, true, (d dot ahead) / G, (d dot side) / G, peakForward, peakBrake, peakSide, gps, peakSpeed, fix?.source, fix?.accuracy, boxed, signal.status()
         )
     }
 

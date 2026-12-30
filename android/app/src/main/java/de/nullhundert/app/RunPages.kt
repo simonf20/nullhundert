@@ -53,6 +53,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import java.util.Calendar
 import java.util.Locale
 import kotlin.math.max
@@ -341,7 +342,7 @@ private fun Steps(run: SavedRun) {
                 }
                 val (mark, end) = run.topMark(marks)
                 HorizontalDivider()
-                RolledRow(mark, "${SavedRun.seconds(end.seconds - rollout)} s")
+                RolledRow(mark, "${SavedRun.seconds(end.seconds - rollout)} s", Modifier.align(Alignment.End))
             }
         }
     )
@@ -352,23 +353,23 @@ private fun Steps(run: SavedRun) {
 /** more ist der Zuwachs zum Schritt davor. */
 private class Step(val label: String, val value: String, val more: String)
 
-/** Zwei gleich breite Spalten mit einem Strich dazwischen, darunter name mit 1-ft-Rollout. */
+/** Zwei gleich breite Spalten mit einem Strich dazwischen, rechts unten klein name mit 1-ft-Rollout. */
 @Composable
 private fun StepTable(rows: List<Step>, name: String, rolled: String) = Column(Modifier.padding(horizontal = 6.dp)) {
     HorizontalDivider(Modifier.padding(top = 4.dp, bottom = 5.dp))
-    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         rows.chunked((rows.size + 1) / 2).forEachIndexed { side, part ->
             if (side > 0) VerticalDivider(Modifier.padding(vertical = 8.dp))
             Column(Modifier.weight(1f)) {
                 for (step in part) {
-                    Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
                             step.label, Modifier.weight(1f).alignByBaseline(), MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false,
                             style = MaterialTheme.typography.bodyMedium.digits()
                         )
                         Text(
                             step.more, Modifier.alignByBaseline(), MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false,
-                            style = MaterialTheme.typography.labelSmall.digits()
+                            style = MaterialTheme.typography.labelSmall.digits().copy(fontSize = 9.5.sp)
                         )
                         Text(
                             step.value, Modifier.widthIn(min = 52.dp).alignByBaseline(), textAlign = TextAlign.End, maxLines = 1, softWrap = false,
@@ -377,20 +378,21 @@ private fun StepTable(rows: List<Step>, name: String, rolled: String) = Column(M
                     }
                     HorizontalDivider()
                 }
+                if (side > 0) RolledRow(name, rolled, Modifier.fillMaxWidth())
             }
         }
     }
-    RolledRow(name, rolled)
 }
 
 @Composable
-private fun RolledRow(name: String, value: String) = Row(Modifier.padding(top = 10.dp, bottom = 4.dp)) {
-    Text(stringResource(R.string.with_foot, name), Modifier.weight(1f).alignByBaseline(), style = MaterialTheme.typography.bodyLarge)
-    Text(value, Modifier.alignByBaseline(), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyLarge.digits())
+private fun RolledRow(name: String, value: String, modifier: Modifier = Modifier) = Row(modifier.padding(top = 10.dp, bottom = 4.dp), Arrangement.SpaceBetween) {
+    val style = MaterialTheme.typography.bodySmall.digits()
+    Text(stringResource(R.string.with_foot, name), Modifier.padding(end = 8.dp).alignByBaseline(), MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false, style = style)
+    Text(value, Modifier.alignByBaseline(), MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false, style = style.copy(fontSize = 13.sp))
 }
 
 @Composable
-private fun StepRow(label: String, value: String) = Row(Modifier.padding(vertical = 8.dp)) {
+private fun StepRow(label: String, value: String) = Row(Modifier.padding(vertical = 10.dp)) {
     Soft(label, Modifier.weight(1f).alignByBaseline())
     Text(value, Modifier.alignByBaseline(), style = MaterialTheme.typography.bodyLarge.digits())
 }
@@ -417,7 +419,7 @@ fun RunPage(
     var jump by remember(opened.time) { mutableStateOf<Jump?>(null) } // angetippter Höchstwert
     val player = remember(opened.time) { Player(Track.finer(opened, opened.result.curve.size - 1f).toInt() + 1, Track.stepOf(opened), Player.RUN) }
     RunValues(
-        run, state.splits, jump,
+        run, state.splits, picked, jump,
         onPick = {
             picked = if (picked == it.key) null else it.key
             jump = null

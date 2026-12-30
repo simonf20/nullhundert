@@ -238,7 +238,7 @@ class MainActivity : ComponentActivity() {
             Radio.found.orEmpty(),
             if (!Radio.exists) Bluetooth.MISSING else if (!Radio.allowed) Bluetooth.DENIED else if (!Radio.isOn) Bluetooth.OFF else Bluetooth.ON,
             MeasureService.canStartInCar(this), Runs.netTorque, Runs.shiftOn, Runs.shiftTone, Runs.shiftKind,
-            Runs.clearTop, Runs.stay, Runs.spot
+            Runs.clearTop, Runs.stay, Runs.spot, Runs.tiles, Runs.statusLook
         )
         keepScreenOn()
     }
@@ -301,9 +301,8 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Fahrtrichtung vergessen. Die App lernt sie beim nächsten Beschleunigen neu. */
-    private fun learnAgain() {
-        Runs.relearn?.invoke() ?: speed.moved(speed.current().boxed)
+    private fun calibrate() {
+        Runs.relearn?.invoke() ?: speed.calibrate()
     }
 
     private fun chooseLanguage(choice: String) {
@@ -768,7 +767,7 @@ class MainActivity : ComponentActivity() {
                                 CompareView(state, a, b, { n, run ->
                                     // Wer die andere Fahrt wählt, tauscht beide
                                     if (n == 0) pick(run, if (run.time == b?.time) a else b) else pick(if (run.time == a?.time) b else a, run)
-                                }, { pick(b, a) }, ::keepSpot) { dialog = "demo" }
+                                }, { pick(b, a) }, ::keepSpot, ::shareText) { dialog = "demo" }
                             }
                             "runs" -> RunsPage(state, padding, { openedTime = it.time }, { openedDrive = it.time }, ::chooseFile)
                             "run" -> opened?.let { run ->
@@ -914,7 +913,7 @@ class MainActivity : ComponentActivity() {
             "maxima" -> Question(
                 stringResource(R.string.reset_question), stringResource(R.string.reset_text), R.string.reset, close, Runs::resetHighest
             )
-            "learn" -> Question(stringResource(R.string.learn_title), stringResource(if (Runs.onBox(true)) R.string.learn_box else R.string.learn_text), R.string.learn_yes, close, ::learnAgain)
+            "learn" -> Question(stringResource(R.string.learn_title), stringResource(if ((Runs.live ?: speed).onBox) R.string.learn_box else R.string.learn_text), R.string.learn_yes, close, ::calibrate)
             "assign" -> if (opened != null || drive != null) {
                 Options(
                     stringResource(if (opened != null) R.string.assign_title else R.string.assign_drive_title),

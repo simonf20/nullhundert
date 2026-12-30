@@ -30,6 +30,7 @@ table { width: 100%; border-collapse: collapse; margin-top: 8px; }
 th { text-align: right; font-weight: 400; color: var(--soft); font-size: 13px; padding: 4px 0; }
 td { text-align: right; padding: 7px 0 7px 10px; border-top: 1px solid var(--line); white-space: nowrap; }
 th:first-child, td:first-child { text-align: left; color: var(--soft); padding-left: 0; white-space: normal; }
+.foot { text-align: right; font-size: 13px; padding-top: 7px; border-top: 1px solid var(--line); }
 .plot { margin-top: 14px; }
 .plot header { display: flex; align-items: baseline; gap: 8px; }
 .plot i { width: 10px; height: 10px; border-radius: 5px; align-self: center; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -222,7 +223,7 @@ var D = "__DATEN__";
     card(t.title, [el('table', {}, [
       t.head ? el('thead', {}, [el('tr', {}, t.head.map(function (h) { return el('th', { text: h }); }))]) : null,
       el('tbody', {}, t.rows.map(function (r) { return el('tr', {}, r.map(function (c) { return el('td', { text: c }); })); }))
-    ])], 'long');
+    ]), t.foot ? el('div', { 'class': 'soft foot', text: t.foot }) : null], 'long');
   });
 
   if (count > 1 && !D.print) {

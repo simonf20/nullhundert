@@ -16,14 +16,15 @@ fun qualityRows(context: Context, run: SavedRun): List<Pair<String, String>> {
         val sign = if (it < 0) "−" else "+"
         "$sign${Garage.decimal(abs(it) * 100, 1)} % ±${Garage.decimal(road.gradeSigma * 100, 1)}"
     }
+    val external = run.info.gps != null || run.info.boxed // Die Quellen stehen nur da, wenn nicht beide das Handy sind
     fun height(meters: Int) = "${if (meters < 0) "−" else ""}${abs(meters)} m"
     return listOfNotNull(
         context.getString(R.string.verdict) to context.getString(if (run.valid) R.string.valid_run else R.string.invalid_run),
         run.headlineSide?.takeIf { !run.headline.brakes }?.let { (value, unit) ->
             (if (run.headline.isWay) context.getString(R.string.speed_after, run.headline.label) else "${context.getString(R.string.way)} ${run.headline.label}") to "$value $unit"
         },
-        context.getString(R.string.gps_source) to (if (run.info.gps == GpsKind.OBD) "Android + OBD" else run.info.gps?.label ?: "Android"),
-        context.getString(R.string.gyro_source) to (if (run.info.boxed) GpsKind.RACEBOX.label else "Android"),
+        (context.getString(R.string.gps_source) to (if (run.info.gps == GpsKind.OBD) "Android + OBD" else run.info.gps?.label ?: "Android")).takeIf { external },
+        (context.getString(R.string.gyro_source) to (if (run.info.boxed) GpsKind.RACEBOX.label else "Android")).takeIf { external },
         context.getString(R.string.place_accuracy) to "±${road.accuracy?.let { if (run.info.gps != null) Garage.decimal(it, 1) else "${it.roundToInt()}" }} m",
         context.getString(R.string.slope) to (slope ?: context.getString(R.string.slope_unknown)),
         Tools.level(run)?.let { context.getString(R.string.level_time) to "${SavedRun.seconds(it.seconds)} s ±${SavedRun.seconds(it.sigma)}" },
@@ -54,8 +55,8 @@ class Report(private val context: Context) {
 
     private fun card(title: Int, items: List<List<String>>) = if (items.isEmpty()) null else JSONObject().put("title", text(title)).put("items", jsonRows(items))
 
-    private fun table(title: Int, head: List<String>?, rows: List<List<String>>) = if (rows.isEmpty()) null else {
-        JSONObject().put("title", text(title)).put("head", head?.let { JSONArray(it) }).put("rows", jsonRows(rows))
+    private fun table(title: Int, head: List<String>?, rows: List<List<String>>, foot: String = "") = if (rows.isEmpty()) null else {
+        JSONObject().put("title", text(title)).put("head", head?.let { JSONArray(it) }).put("rows", jsonRows(rows)).put("foot", foot)
     }
 
     /** Höchstwerte, nur was in den Einstellungen gewählt ist */
@@ -96,7 +97,7 @@ class Report(private val context: Context) {
         val timings = run.timings().toList()
         val rollout = run.rollout
         // Mit 1-ft-Rollout nur eine Zeile, für das Ende des gewählten Abschnitts
-        fun rolled(name: String, seconds: Double, last: String) = listOf(text(R.string.with_foot, name), "${SavedRun.seconds(seconds - rollout)} s", last)
+        fun rolled(name: String, seconds: Double, more: String = "") = "${text(R.string.with_foot, name)}: ${SavedRun.seconds(seconds - rollout)} s$more"
         val times = card(R.string.times, timings.map { (split, timing) ->
             if (split.brakes) listOf(split.label, Garage.decimal(timing.meters, 1), "m") else listOf(split.label, SavedRun.seconds(timing.seconds), "s")
         })
@@ -108,10 +109,10 @@ class Report(private val context: Context) {
         val tables = listOfNotNull(
             table(R.string.report_steps, head + text(R.string.way), if (steps.size < 3) emptyList() else steps.map { (label, seconds, meters) ->
                 listOf(label, "${SavedRun.seconds(seconds)} s", "${Garage.decimal(meters, 1)} m")
-            }.plusElement(run.topStep(steps).let { (label, seconds, meters) -> rolled(label, seconds, "${Garage.decimal(meters - RunAnalyzer.ONE_FOOT, 1)} m") })),
+            }, if (steps.isEmpty()) "" else run.topStep(steps).let { (label, seconds, meters) -> rolled(label, seconds, ", ${Garage.decimal(meters - RunAnalyzer.ONE_FOOT, 1)} m") }),
             table(R.string.by_way, head + text(R.string.speed_brief), if (marks.isEmpty()) emptyList() else marks.map { (name, end) ->
                 listOf(name, "${SavedRun.seconds(end.seconds)} s", "${Units.shown(end.kmh)} ${Units.name}")
-            }.plusElement(run.topMark(marks).let { (name, end) -> rolled(name, end.seconds, "${Units.shown(end.kmh)} ${Units.name}") })),
+            }, if (marks.isEmpty()) "" else run.topMark(marks).let { (name, end) -> rolled(name, end.seconds) }),
             table(R.string.report_details, null, if (run.rated) qualityRows(context, run).map { listOf(it.first, it.second) } else emptyList())
         )
         val weather = run.info.weather

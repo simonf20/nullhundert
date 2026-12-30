@@ -9,7 +9,7 @@ const GROUPS = [
     ['pdf', 'PDF', 'Alle Zeiten, Werte und Verläufe zum Lesen und Drucken'],
     ['html', 'Interaktive Seite', 'Öffnet sich im Browser, mit Verläufen zum Antippen und Abspielen'],
   ]],
-  ['Für Nullhundert', [['send', 'Fahrt mit Anleitung senden', 'Datei, dazu Link zur App und kurze Anleitung zum Einlesen']]],
+  ['Für Nullhundert App', [['send', 'Fahrt mit Anleitung senden', 'Datei, dazu Link zur App und kurze Anleitung zum Einlesen']]],
   ['Nur die Daten', [
     ['csv', 'CSV', 'Alle Messwerte, für Excel oder zum Einlesen in Nullhundert'],
     ['gpx', 'GPX', 'Der gefahrene Weg für Karten-Apps'],

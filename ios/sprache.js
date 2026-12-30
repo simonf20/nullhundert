@@ -214,8 +214,6 @@ const EN = {
   'Leiste oben': 'Top bar',
   'Dein Auto meldet keine Drehzahl, das ist bei Elektroautos üblich. Steht es mit Antrieb „Elektro“ und Gewicht in der Garage, zeichnet die App Leistung und Drehmoment über der Geschwindigkeit.': 'Your car doesn’t report engine speed, which is common for electric cars. If it is in the garage as “Electric” with its weight, the app plots power and torque over speed.',
   'Die App führt dich beim Messen genau an diesen Startpunkt. So lassen sich zwei Fahrten am besten vergleichen.': 'While measuring, the app guides you to exactly this starting point. That makes two runs easiest to compare.',
-  'Die App lernt die Fahrtrichtung neu, wenn du das nächste Mal geradeaus beschleunigst. Das Handy muss dabei fest liegen.': 'The app learns the driving direction again the next time you accelerate in a straight line. The phone must be secured.',
-  'Die App lernt die Fahrtrichtung neu, wenn du das nächste Mal geradeaus beschleunigst. Die RaceBox muss dabei fest liegen.': 'The app learns the driving direction again the next time you accelerate in a straight line. The RaceBox must be secured.',
   'Die Fahrten gingen in verschiedene Richtungen. Steigung und Wind wirken dann unterschiedlich.': 'The runs went in different directions, so slope and wind affect them differently.',
   'Die Startpunkte liegen {x} auseinander. An derselben Stelle ist der Vergleich genauer.': 'The starting points are {x} apart. Starting at the same spot makes the comparison more accurate.',
   'Drehmoment am Rad': 'Wheel torque',
@@ -228,8 +226,6 @@ const EN = {
   'Gestrichelt Fahrt 2.': 'Dashed: run 2.',
   'Grün ist besser, orange schlechter als Fahrt 2. Kleine Unterschiede bleiben grau.': 'Green is better, orange worse than run 2. Small differences stay grey.',
   'Gut vergleichbar: Beide begannen an derselben Stelle, {x} m auseinander.': 'Easy to compare: both started at the same spot, {x} m apart.',
-  'Gyro neu kalibrieren?': 'Recalibrate gyro?',
-  'Neu kalibrieren': 'Recalibrate',
   'OBD verbunden': 'OBD connected',
   'OBD nicht verbunden': 'OBD not connected',
   'aus': 'off',
@@ -832,7 +828,7 @@ const EN = {
   // Pro und Teilen
   'Abo verwalten oder kündigen': 'Manage or cancel subscription',
   'Alle Dateien enthalten den Ort der Fahrt.': 'All files include the location of the run.',
-  'Analyse, Vergleich und Werkzeuge gehören zu Nullhundert Pro. Mit einer Demo kannst du dir alles ansehen.': 'Analysis, comparison and tools are part of Nullhundert Pro. A demo lets you try everything.',
+  'Analyse, Vergleich und Werkzeuge gehören zu Nullhundert PRO. Mit einer Demo kannst du dir alles ansehen.': 'Analysis, comparison and tools are part of Nullhundert PRO. A demo lets you try everything.',
   'App ohne Pro ansehen': 'View the app without Pro',
   'CarPlay, Uhr, Analyse und mehr': 'CarPlay, watch, analysis and more',
   'Das hat nicht geklappt': 'That did not work',
@@ -855,9 +851,9 @@ const EN = {
   'Kein Kauf gefunden': 'No purchase found',
   'Käufe wiederherstellen': 'Restore purchases',
   'Messen, eigene Abschnitte, deine Fahrten und „Live“ mit den Sensoren des iPhones bleiben kostenlos. Demos zeigen dir alles aus Pro.': 'Measuring, custom ranges, your runs and “Live” with the iPhone sensors stay free. Demos show you everything in Pro.',
-  'Nullhundert Pro ansehen': 'See Nullhundert Pro',
-  'Nullhundert Pro in der iPhone-App freischalten': 'Unlock Nullhundert Pro in the iPhone app',
-  'Nullhundert Pro monatlich kostet {x} im Monat und verlängert sich von selbst, bis du kündigst, spätestens 24 Stunden vor Ablauf. Bezahlt wird über deinen Apple-Account. Kündigen kannst du jederzeit in den Einstellungen des iPhones unter deinem Namen, Abonnements.': 'Nullhundert Pro monthly costs {x} per month and renews automatically until you cancel, at least 24 hours before the end of the period. Payment is charged to your Apple Account. You can cancel any time in the iPhone settings under your name, Subscriptions.',
+  'Nullhundert PRO ansehen': 'See Nullhundert PRO',
+  'Nullhundert PRO in der iPhone-App freischalten': 'Unlock Nullhundert PRO in the iPhone app',
+  'Nullhundert PRO monatlich kostet {x} im Monat und verlängert sich von selbst, bis du kündigst, spätestens 24 Stunden vor Ablauf. Bezahlt wird über deinen Apple-Account. Kündigen kannst du jederzeit in den Einstellungen des iPhones unter deinem Namen, Abonnements.': 'Nullhundert PRO monthly costs {x} per month and renews automatically until you cancel, at least 24 hours before the end of the period. Payment is charged to your Apple Account. You can cancel any time in the iPhone settings under your name, Subscriptions.',
   'Nullhundert laden, für iPhone oder Android': 'Get Nullhundert for iPhone or Android',
   'Nutzungsbedingungen': 'Terms of use',
   'Prüfe, ob du im App Store mit demselben Account angemeldet bist.': 'Check that you are signed in to the App Store with the same account.',
@@ -886,26 +882,71 @@ const EN = {
   'Alle Zeiten, Werte und Verläufe zum Lesen und Drucken': 'All times, values and charts to read and print',
   'Interaktive Seite': 'Interactive page',
   'Öffnet sich im Browser, mit Verläufen zum Antippen und Abspielen': 'Opens in the browser, with charts to tap and play',
-  'Für Nullhundert': 'For Nullhundert',
+  'Für Nullhundert App': 'For the Nullhundert app',
   'Fahrt mit Anleitung senden': 'Send run with instructions',
   'Datei, dazu Link zur App und kurze Anleitung zum Einlesen': 'The file, a link to the app and short import instructions',
   'Nur die Daten': 'Data only',
   'Alle Messwerte, für Excel oder zum Einlesen in Nullhundert': 'All measured values, for Excel or to import into Nullhundert',
   'Der gefahrene Weg für Karten-Apps': 'The route driven, for map apps',
   'Teilen: Fahrt als PDF, als interaktive Seite für den Browser oder mit Link und Anleitung für Nullhundert': 'Sharing: send a run as a PDF, as an interactive browser page or with a link and instructions for Nullhundert',
-  'Nullhundert Pro: CarPlay, Apple Watch, externe Geräte, Analyse und Teilen. Messen bleibt kostenlos': 'Nullhundert Pro: CarPlay, Apple Watch, external devices, analysis and sharing. Measuring stays free',
-  'Nicht kalibriert': 'Not calibrated',
-  'Kalibriert': 'Calibrated',
+  'Nullhundert PRO: CarPlay, Apple Watch, externe Geräte, Analyse und Teilen. Messen bleibt kostenlos': 'Nullhundert PRO: CarPlay, Apple Watch, external devices, analysis and sharing. Measuring stays free',
   '{x} mit 1 ft': '{x} with 1 ft',
-  'GPS, Kalibrierung und OBD': 'GPS, calibration and OBD',
-  'Messen und Live': 'Measure and Live',
-  'Die Hauptkachel jeder Seite bleibt immer.': 'The main tile on each page always stays.',
   'gut': 'good',
   'ungenau': 'inaccurate',
   'Zeile mit GPS, Kalibrierung und OBD ist einzeilig, aktualisiert sich auch ohne Messung und lässt sich ausblenden': 'The line with GPS, calibration and OBD fits on one line, updates without measuring and can be hidden',
   'Die gelernte Fahrtrichtung bleibt beim Starten der Messung erhalten': 'The learned driving direction is kept when you start measuring',
   '1-ft-Rollout steht in den Tabellen nur noch einmal, für den gewählten Abschnitt': '1 ft rollout appears only once in the tables, for the chosen range',
   'Schaltpunkte übersichtlicher': 'Clearer shift points',
+  'Bestwerte: Der gewählte Wert bleibt sichtbar, die Fahrt dazu öffnest du darunter. Noch ein Tipp wählt ihn ab': 'Best values: the chosen value stays visible and its drive opens from the line below. Tap again to deselect',
+  'Kalibrieren geht jetzt im Stand und bleibt gespeichert': 'You can now calibrate while standing still, and the calibration is saved',
+  'GPS, Kalibrierung und OBD stehen klein unter der Hauptkachel': 'GPS, calibration and OBD appear in small print below the main tile',
+  'Kalibrierung': 'Calibration',
+  'Kalibrierung RaceBox': 'Calibration RaceBox',
+  'Kalibrieren?': 'Calibrate?',
+  'Kalibrieren': 'Calibrate',
+  'Fahrt öffnen': 'Open drive',
+  'Im Stand auf ebener Fläche. Die RaceBox liegt fest und zeigt nach vorn. Beim nächsten Beschleunigen wird die Richtung genauer.': 'Standing still on level ground. The RaceBox is secured and points forward. The direction gets more precise the next time you accelerate.',
+  'Im Stand auf ebener Fläche. Das Handy steckt fest in der Halterung mit dem Display zu dir oder liegt flach mit der Oberkante nach vorn. Beim nächsten Beschleunigen wird die Richtung genauer.': 'Standing still on level ground. The phone is in its mount with the display facing you, or lies flat with the top edge pointing forward. The direction gets more precise the next time you accelerate.',
+  'ja': 'yes',
+  'nein': 'no',
+  'Kacheln auf „Messen“ und „Live“ lassen sich verschieben, auch die Hauptkachel lässt sich ausblenden': 'Tiles on “Measure” and “Live” can be moved, and even the main tile can be hidden',
+  'Status aus GPS, Kalibrierung und OBD: ruhigere Anzeige an festen Plätzen, auf Wunsch in einer oder drei Kacheln': 'Status with GPS, calibration and OBD: steadier, in fixed places, and in one or three tiles if you like',
+  'Vergleich: mit einer KI besprechen und Fahrten in einer übersichtlichen Liste wählen': 'Comparison: discuss with an AI and pick runs from a clear list',
+  'Variante 1 und 2 des Designs gelten jetzt auch in Einstellungen und Fahrtdetails': 'Design variants 1 and 2 now also apply to settings and run details',
+  'Hauptkachel': 'Main tile',
+  'Status (GPS, Kalibrierung, OBD)': 'Status (GPS, calibration, OBD)',
+  'Status': 'Status',
+  'Ohne Kachel': 'No tile',
+  'Eine Kachel': 'One tile',
+  'Drei Kacheln': 'Three tiles',
+  'G-Kreis in den Live-Werten': 'G circle in the live values',
+  'Zum Verschieben rechts am Griff ziehen.': 'Drag the handle on the right to move a tile.',
+  'Reihenfolge zurücksetzen': 'Reset order',
+  '{x} verschieben': 'Move {x}',
+  'Platz {x} von {y}': 'Position {x} of {y}',
+  'Ja': 'Yes',
+  'An': 'On',
+  'Getrennt': 'Lost',
+  'Teilt Frage und Messwerte beider Fahrten als Text, etwa an die Claude-App. Vorher geht nichts ins Netz.': 'Shares the question and values of both runs as text, for example with the Claude app. Nothing goes online before that.',
+  [`Du bist Kfz-Meister und Motorentechniker. Unten stehen zwei Beschleunigungsläufe zum Vergleich, aufgezeichnet mit der App Nullhundert.
+
+Bitte beurteile:
+1. Welche Fahrt war schneller, und in welchem Bereich entsteht der Unterschied?
+2. Woran liegt es am ehesten: Start und Traktion, Schalten, Leistung, Ladedruck, Zündung, Temperaturen, Steigung oder Wetter?
+3. Wirkt eine der Fahrten auffällig, und welche Messung würde mehr Klarheit bringen?
+
+Trenne klar zwischen dem, was die Werte belegen, und Vermutungen. Ist eine Angabe für dieses Auto unbekannt, sag das.`]: `You are a master automotive technician and engine specialist. Below are two acceleration runs to compare, recorded with the Nullhundert app.
+
+Please assess:
+1. Which run was faster, and in which range does the difference arise?
+2. What is the most likely cause: launch and traction, shifting, power, boost, ignition, temperatures, slope or weather?
+3. Does either run look unusual, and which measurement would make things clearer?
+
+Clearly separate what the values prove from assumptions. If a detail is unknown for this car, say so.`,
+  'Einmal kalibrieren': 'Calibrate once',
+  'Steht das Auto, tippe unter der Hauptkachel auf „Kalibrierung“. Dann weiß die App, wo vorn ist, und zeigt die g-Kräfte richtig an. Das bleibt gespeichert.': 'When the car is standing still, tap “Calibration” below the main tile. The app then knows which way is forward and shows g-forces correctly. This is saved.',
+  'Nach der Fahrt': 'After the run',
+  '„Fahrten“ zeigt Zeiten und Verläufe, „Analyse“ vergleicht zwei Fahrten und wertet Motorwerte aus. Welche Kacheln du siehst und in welcher Reihenfolge, stellst du in den Einstellungen unter „Kacheln“ ein.': '“Runs” shows times and charts, “Analysis” compares two runs and evaluates engine values. Choose which tiles you see, and in which order, in the settings under “Tiles”.',
 };
 
 const DAYS = { de: ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
