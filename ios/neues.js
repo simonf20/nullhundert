@@ -7,6 +7,11 @@ import app from './app.json';
 export const VERSION = app.expo.version;
 
 const NEWS = [
+  ['1.26', [
+    'Status: mittig ausgerichtet. In drei Kacheln steht unter GPS, Kalibrierung und OBD die Abweichung, der Sensor und der Adapter',
+    'Automatischer Statuslauf: jede Angabe steht 3 Sekunden',
+    'Kacheln zum Wischen sind immer nur so hoch wie die gezeigte Seite',
+  ]],
   ['1.25', [
     'Fahrtdetails: Startpunkt direkt unter der Karte. In der großen Karte blätterst du zwischen Diagramm, Werten und Koordinaten und wischst sie nach unten weg',
     'Leistungskurve: entsteht jetzt bei jeder Fahrt mit Drehzahl und Drehmoment, auch ohne Vollgas. Darunter steht das maximale Gaspedal',

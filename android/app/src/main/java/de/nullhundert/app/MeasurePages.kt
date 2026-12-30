@@ -137,11 +137,12 @@ private val LIVE_GREEN = Color(0xFF00B341)
 private val LOST_RED = Color(0xFFFF1A12)
 private const val RECENT = 10 * 60_000L // So lange bleibt ein verlorener OBD-Adapter rot
 
-private const val TURN = 2500L // ms, so lange steht jede Angabe im Statuslauf
+private const val TURN = 3000L // ms, so lange steht jede Angabe im Statuslauf
 
 /**
- * Status auf „Messen“ und „Live“: GPS, Kalibrierung und OBD, je mit einem Punkt an fester Stelle. Im Statuslauf folgen darauf Quelle, Abweichung,
+ * Status auf „Messen“ und „Live“: GPS, Kalibrierung und OBD, je mit einem Punkt, mittig in ihrem Drittel. Im Statuslauf folgen darauf Quelle, Abweichung,
  * Satelliten und der Name des Adapters, sonst wechselt sie ein Tipp. Das Handy selbst nennt die Anzeige nicht als Quelle.
+ * In drei Kacheln bleiben die Namen stehen, und die Angaben wechseln in der Zeile darunter.
  * Ohne live ist kein Sensor an, etwa ohne Erlaubnis für den Standort. onCalibrate richtet den Sensor neu aus, ohne Verbindung öffnet onObd die Geräte.
  */
 @Composable
@@ -157,11 +158,16 @@ private fun SourceBar(state: UiState, live: Live?, onCalibrate: () -> Unit, onOb
     }
     val obd = state.demo || state.devices.any { it.first.kind == null && it.second.state == LinkState.ON }
     val lost = Radio.obdLost > 0 && SystemClock.elapsedRealtime() - Radio.obdLost < RECENT
-    val gpsSteps = listOfNotNull(
-        "GPS", gps.source?.label, gps.accuracy?.takeIf { gps.on }?.let { "±${Garage.decimal(it, 1)} m" }, satellites?.let { stringResource(R.string.sats, it) }
-    )
+    val spread = gps.accuracy?.takeIf { gps.on }?.let { "±${Garage.decimal(it, 1)} m" }
+    val count = satellites?.let { stringResource(R.string.sats, it) }
+    val gpsSteps = listOfNotNull("GPS", gps.source?.label, spread, count)
     val calibrationSteps = listOfNotNull(stringResource(R.string.calibration), "RaceBox".takeIf { live?.boxed == true })
     val obdSteps = listOfNotNull("OBD", if (!obd) null else if (state.demo) stringResource(R.string.demo) else state.devices.find { it.first.kind == null }?.first?.name)
+
+    // Zweite Zeile der drei Kacheln. Fehlt eine Angabe, steht dort, was los ist oder was ein Tipp macht.
+    val gpsBelow = listOfNotNull(spread, count, gps.source?.label).ifEmpty { listOf(stringResource(if (gps.on) R.string.status_searching else R.string.status_no_signal)) }
+    val calibrationBelow = listOf(if (live == null) "–" else stringResource(if (!aligned) R.string.status_open else if (live.boxed) R.string.racebox else R.string.phone))
+    val obdBelow = obdSteps.drop(1).ifEmpty { listOf(stringResource(if (obd) R.string.status_linked else if (lost) R.string.status_lost else R.string.device_connect)) }
 
     var turn by remember { mutableIntStateOf(0) }
     LaunchedEffect(state.statusTurns) {
@@ -177,21 +183,28 @@ private fun SourceBar(state: UiState, live: Live?, onCalibrate: () -> Unit, onOb
     fun color(on: Boolean, off: Boolean) = if (on) LIVE_GREEN else if (off) colors.outlineVariant else LOST_RED
 
     @Composable
-    fun RowScope.item(steps: List<String>, step: Int, color: Color, spoken: String, enabled: Boolean, hint: String?, onClick: () -> Unit) {
+    fun RowScope.item(names: List<String>, below: List<String>, step: Int, color: Color, spoken: String, enabled: Boolean, hint: String?, onClick: () -> Unit) {
+        val steps = if (three) below else names
         val at = step % steps.size
-        Row(
+        Column(
             Modifier.weight(1f).then(if (three) Modifier.clip(RoundedCornerShape(18.dp)).background(colors.surfaceBright) else Modifier)
                 .clickable(enabled = enabled, onClickLabel = hint, role = Role.Button, onClick = onClick).semantics { contentDescription = spoken }
-                .then(if (three) Modifier.heightIn(min = 44.dp).padding(horizontal = 12.dp) else Modifier),
-            Arrangement.spacedBy(5.dp), Alignment.CenterVertically
+                .then(if (three) Modifier.heightIn(min = 54.dp).padding(horizontal = 8.dp, vertical = 8.dp) else Modifier),
+            Arrangement.Center, Alignment.CenterHorizontally
         ) {
-            Box(Modifier.size(6.dp).background(color, CircleShape))
-            Crossfade(at, label = "Status") { shown ->
+            @Composable
+            fun Changing() = Crossfade(at, label = "Status") { shown ->
                 Text(
-                    steps.getOrElse(shown) { steps[0] }, Modifier.clearAndSetSemantics { }, if (three) colors.onSurface else colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodySmall.digits().copy(fontSize = if (three) 14.sp else 13.sp)
+                    steps.getOrElse(shown) { steps[0] }, Modifier.clearAndSetSemantics { }, colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodySmall.digits().copy(fontSize = if (three) 12.sp else 13.sp)
                 )
             }
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(6.dp).background(color, CircleShape))
+                if (three) Text(names[0], Modifier.clearAndSetSemantics { }, colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp))
+                else Changing()
+            }
+            if (three) Changing()
         }
     }
     val noSignal = stringResource(R.string.source_none)
@@ -202,9 +215,9 @@ private fun SourceBar(state: UiState, live: Live?, onCalibrate: () -> Unit, onOb
         else Modifier.fillMaxWidth().padding(horizontal = if (three) 0.dp else 8.dp),
         if (three) Arrangement.spacedBy(8.dp) else Arrangement.Start
     ) {
-        item(gpsSteps, turn + gpsTaps, color(gps.good, live == null), if (gps.on) gpsSteps.joinToString() else "GPS, $noSignal", gps.on, null) { gpsTaps++ }
-        item(calibrationSteps, turn, color(aligned, live == null), (calibrationSteps + answer).joinToString(), live != null, stringResource(R.string.learn_yes), onCalibrate)
-        item(obdSteps, turn + obdTaps, color(obd, !lost), (listOf(link) + obdSteps.drop(1)).joinToString(), true, if (obd) null else stringResource(R.string.open_devices)) { if (obd) obdTaps++ else onObd() }
+        item(gpsSteps, gpsBelow, turn + gpsTaps, color(gps.good, live == null), if (gps.on) gpsSteps.joinToString() else "GPS, $noSignal", gps.on, null) { gpsTaps++ }
+        item(calibrationSteps, calibrationBelow, turn, color(aligned, live == null), (calibrationSteps + answer).joinToString(), live != null, stringResource(R.string.learn_yes), onCalibrate)
+        item(obdSteps, obdBelow, turn + obdTaps, color(obd, !lost), (listOf(link) + obdSteps.drop(1)).joinToString(), true, if (obd) null else stringResource(R.string.open_devices)) { if (obd) obdTaps++ else onObd() }
     }
 }
 
