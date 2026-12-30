@@ -6,11 +6,12 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import kotlin.math.abs
 import kotlin.math.hypot
+import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
  * Zeichnet Tempo und G-Kreis. Der Punkt zeigt, wohin es einen drückt: beim Gasgeben nach hinten (unten), beim Bremsen nach vorn,
- * in der Rechtskurve nach links. Der äußere Ring steht für 1,2 g.
+ * in der Rechtskurve nach links. Der äußere Ring steht für 1,2 g. Die Fläche ist die Karte der Höchstwerte in jeder Richtung.
  */
 object LivePainter {
 
@@ -65,18 +66,26 @@ object LivePainter {
         canvas.drawCircle(cx, cy, radius * 1f / RANGE, ring)
         canvas.drawLine(cx - radius, cy, cx + radius, cy, ring)
         canvas.drawLine(cx, cy - radius, cx, cy + radius, ring)
-        if (!live.aligned) return
-        val total = hypot(live.forward, live.right).toFloat()
-        val scale = radius / RANGE * if (total > RANGE) RANGE / total else 1f
-        val x = cx - live.right.toFloat() * scale
-        val y = cy + live.forward.toFloat() * scale
-        val point = if (rim == null) colors.accent else 0xFFFF9F0A.toInt()
-        val trail = fill(point).apply {
-            style = Paint.Style.STROKE
-            strokeCap = Paint.Cap.ROUND
-            strokeWidth = 4 * unit
+        // Der Ring ist das Ende der Skala, stärkere Kräfte stehen am Rand
+        fun place(p: GPoint): Pair<Float, Float> {
+            val scale = radius / max(RANGE.toDouble(), p.force)
+            return (cx - p.right * scale).toFloat() to (cy + p.forward * scale).toFloat()
         }
-        canvas.drawLine(cx, cy, x, y, trail)
-        canvas.drawCircle(x, y, 9 * unit, fill(point))
+        if (live.map.isNotEmpty()) {
+            val tone = rim ?: colors.soft
+            val path = GMap.outline(live.map, ::place)
+            canvas.drawPath(path, fill(tone).apply { alpha = 56 })
+            canvas.drawPath(path, fill(tone).apply {
+                style = Paint.Style.STROKE
+                strokeJoin = Paint.Join.ROUND
+                strokeWidth = 2 * unit
+            })
+            // Im kleinen Kreis neben den Werten reicht die Linie
+            if (radius > 60 * unit) for (p in live.map) place(p).let { (x, y) -> canvas.drawCircle(x, y, 3 * unit, fill(tone)) }
+        }
+        if (!live.aligned) return
+        val (x, y) = place(GPoint(live.right, live.forward))
+        canvas.drawCircle(x, y, 10.5f * unit, fill(colors.ground))
+        canvas.drawCircle(x, y, 8.5f * unit, fill(if (rim == null) colors.accent else 0xFFFF9F0A.toInt()))
     }
 }

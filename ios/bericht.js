@@ -93,7 +93,7 @@ export function runReport(run, settings) {
   const marks = marksOf(run, cfg);
   // Mit 1-ft-Rollout nur eine Zeile, für das Ende des gewählten Abschnitts
   const [top, whole, way] = list.length ? topStep(run, cfg, list) : [];
-  const rolled = (label, ...values) => `${t('{x} mit 1 ft', { x: label })}: ${values.join(', ')}`;
+  const rolled = (label, ...values) => `${label} (1 ft): ${values.join(', ')}`;
   const mark = marks.find((x) => cfg.main.meters && Math.abs(x.meters - cfg.main.meters) < 0.5) ?? marks.at(-1);
   return {
     ...frame(), title: headline(run, cfg).title, value: headlineValue(run, cfg), unit: headlineUnit(run, cfg), side: headlineSide(run, cfg)?.join(' ') ?? '', time: date(run), car: carText(run, cfg),

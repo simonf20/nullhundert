@@ -26,6 +26,8 @@ class Live(
     val boxed: Boolean = false,
     /** GPS für die Statusanzeige, entprellt */
     val status: GpsStatus = GpsStatus(),
+    /** Karte der G-Kräfte, siehe GMap */
+    val map: List<GPoint> = emptyList(),
 )
 
 /** good heißt genau genug zum Messen, source ist ein externes GPS. */
@@ -101,6 +103,10 @@ class LiveTracker {
 
     /** false in der Demo: Ihre Werte gelten nicht für das Handy. */
     var keeps = true
+
+    /** Zeichnet gerade in die Karte der G-Kräfte, wie bei den Höchstwerten beim Messen und auf „Live“ */
+    var draws = false
+    private val map get() = if (draws) Runs.gMap else null
 
     // Mittel des Sensors seit dem letzten GPS-Wert
     private var sum = Vec(0.0, 0.0, 0.0)
@@ -207,6 +213,8 @@ class LiveTracker {
         val flat = front - up * (front dot up)
         if (flat.length < 0.5) return false
         val ahead = flat * (1 / flat.length)
+        val old = forward
+        if (old == null) map?.mark() else if (angle(old, ahead) > 25) map?.back() // Bis hierher war die Richtung nur angenommen
         rest = base
         forward = ahead
         right = Vec(
@@ -267,6 +275,8 @@ class LiveTracker {
         peakForward = max(peakForward, (d dot ahead) / G)
         peakBrake = max(peakBrake, -(d dot ahead) / G)
         peakSide = max(peakSide, kotlin.math.abs(d dot side) / G)
+        // Starke Kräfte nach oben oder unten kommen nicht vom Fahren, dann bewegt jemand das Handy
+        if (offSince.isNaN() && kotlin.math.abs(d dot base) / base.length < 0.4 * G) map?.add((d dot side) / G, (d dot ahead) / G, (lastFix?.speed ?: 0.0) > DRIVING)
 
         // Handy umgelegt: neu lernen. Beim Beschleunigen wirkt mehr als nur die Schwerkraft, dann liegt es noch richtig.
         if ((slow - base).length > 5 && kotlin.math.abs(slow.length - base.length) < 1) {
@@ -290,6 +300,7 @@ class LiveTracker {
 
     fun onFix(fix: Fix) {
         signal.note(fix)
+        map?.confirm(!fix.guess && fix.speed > DRIVING)
         val before = lastFix
         lastFix = fix
         seen = System.currentTimeMillis()
@@ -339,11 +350,12 @@ class LiveTracker {
         }
         val d = smooth - base
         return Live(
-            speed * 3.6, true, (d dot ahead) / G, (d dot side) / G, peakForward, peakBrake, peakSide, gps, peakSpeed, fix?.source, fix?.accuracy, boxed, signal.status()
+            speed * 3.6, true, (d dot ahead) / G, (d dot side) / G, peakForward, peakBrake, peakSide, gps, peakSpeed, fix?.source, fix?.accuracy, boxed, signal.status(), Runs.gMap.points
         )
     }
 
     private companion object {
         const val G = 9.81
+        const val DRIVING = 1.4 // m/s, ab dann zählen die G-Kräfte für die Karte
     }
 }

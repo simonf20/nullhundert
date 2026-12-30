@@ -50,8 +50,11 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Calendar
@@ -385,10 +388,16 @@ private fun StepTable(rows: List<Step>, name: String, rolled: String) = Column(M
 }
 
 @Composable
-private fun RolledRow(name: String, value: String, modifier: Modifier = Modifier) = Row(modifier.padding(top = 10.dp, bottom = 4.dp), Arrangement.SpaceBetween) {
-    val style = MaterialTheme.typography.bodySmall.digits()
-    Text(stringResource(R.string.with_foot, name), Modifier.padding(end = 8.dp).alignByBaseline(), MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false, style = style)
-    Text(value, Modifier.alignByBaseline(), MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false, style = style.copy(fontSize = 13.sp))
+private fun RolledRow(name: String, value: String, modifier: Modifier = Modifier) = Row(modifier.padding(vertical = 10.dp), Arrangement.SpaceBetween) {
+    Text(
+        buildAnnotatedString {
+            append(name)
+            withStyle(SpanStyle(fontSize = 11.sp)) { append(" (1 ft)") }
+        },
+        Modifier.padding(end = 8.dp).alignByBaseline(), MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false,
+        style = MaterialTheme.typography.bodyMedium.digits()
+    )
+    Text(value, Modifier.alignByBaseline(), maxLines = 1, softWrap = false, style = MaterialTheme.typography.bodyLarge.digits())
 }
 
 @Composable

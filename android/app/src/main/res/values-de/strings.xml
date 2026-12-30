@@ -729,6 +729,9 @@
     <string name="detail_oil">Öl, max.</string>
     <string name="detail_exhaust">Abgas, max.</string>
     <string name="detail_cat">Katalysator, max.</string>
+    <string-array name="news_1_23">
+        <item>G-Kräfte als Karte: Die Fläche zeigt den stärksten Wert in jeder Richtung, davor bewegt sich nur noch der Punkt</item>
+    </string-array>
     <string-array name="news_1_22">
         <item>Kacheln auf „Messen“ und „Live“ lassen sich verschieben, auch die Hauptkachel lässt sich ausblenden</item>
         <item>Status aus GPS, Kalibrierung und OBD: ruhigere Anzeige an festen Plätzen, auf Wunsch in einer oder drei Kacheln</item>
@@ -817,9 +820,9 @@
     <string name="way_up">Bergauf</string>
     <string name="way_down">Bergab</string>
     <string name="share">Teilen</string>
-    <string name="share_view">Zum Ansehen, ohne App</string>
-    <string name="share_app">Für Nullhundert App</string>
-    <string name="share_data">Nur die Daten</string>
+    <string name="share_view">Dokument</string>
+    <string name="share_app">Für App-Import</string>
+    <string name="share_data">Daten</string>
     <string name="share_save">Auf dem Handy speichern</string>
     <string name="share_pdf">PDF</string>
     <string name="share_pdf_detail">Alle Zeiten, Werte und Verläufe zum Lesen und Drucken</string>
@@ -883,7 +886,6 @@
     <string name="pro_engine_text">Analyse, Vergleich und Werkzeuge gehören zu Nullhundert PRO. Mit einer Demo kannst du dir alles ansehen.</string>
     <string name="pro_see">Nullhundert PRO ansehen</string>
     <string name="sources_tile">Status (GPS, Kalibrierung, OBD)</string>
-    <string name="with_foot">%1$s mit 1 ft</string>
     <string name="calibration">Kalibrierung</string>
     <string name="calibration_box">Kalibrierung RaceBox</string>
     <string name="open_drive">Fahrt öffnen</string>

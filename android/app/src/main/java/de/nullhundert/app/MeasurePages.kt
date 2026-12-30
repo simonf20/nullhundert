@@ -287,16 +287,16 @@ private fun GDial(live: Live?, highest: Maxima) = BoxWithConstraints(Modifier.fi
     val side = 56.dp
     val size = minOf(maxWidth - side * 2, maxHeight - 48.dp, 340.dp)
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        line(high(highest.brake, -live.forward))
+        line(high(max(highest.brake, live.map.reach { -it.forward }), -live.forward))
         Row(verticalAlignment = Alignment.CenterVertically) {
             // In der Rechtskurve drückt es nach links
-            MaxText(high(highest.right, live.right), Modifier.width(side).padding(end = 8.dp), Alignment.End)
+            MaxText(high(max(highest.right, live.map.reach { it.right }), live.right), Modifier.width(side).padding(end = 8.dp), Alignment.End)
             Canvas(Modifier.size(size).semantics { contentDescription = description }) {
                 drawIntoCanvas { LivePainter.circle(it.nativeCanvas, live, this.size.width / 2, this.size.height / 2, this.size.width / 2 - 2 * density, density, palette, rim) }
             }
-            MaxText(high(highest.left, -live.right), Modifier.width(side).padding(start = 8.dp))
+            MaxText(high(max(highest.left, live.map.reach { -it.right }), -live.right), Modifier.width(side).padding(start = 8.dp))
         }
-        line(high(highest.gas, live.forward))
+        line(high(max(highest.gas, live.map.reach { it.forward }), live.forward))
     }
 }
 

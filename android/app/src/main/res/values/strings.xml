@@ -731,6 +731,9 @@
     <string name="detail_oil">Oil, max.</string>
     <string name="detail_exhaust">Exhaust, max.</string>
     <string name="detail_cat">Catalyst, max.</string>
+    <string-array name="news_1_23">
+        <item>G-forces as a map: the area shows the strongest value in every direction, and only the dot moves in front of it</item>
+    </string-array>
     <string-array name="news_1_22">
         <item>Tiles on “Measure” and “Live” can be moved, and even the main tile can be hidden</item>
         <item>Status with GPS, calibration and OBD: steadier, in fixed places, and in one or three tiles if you like</item>
@@ -819,9 +822,9 @@
     <string name="way_up">Uphill</string>
     <string name="way_down">Downhill</string>
     <string name="share">Share</string>
-    <string name="share_view">To view, no app needed</string>
-    <string name="share_app">For the Nullhundert app</string>
-    <string name="share_data">Data only</string>
+    <string name="share_view">Document</string>
+    <string name="share_app">For app import</string>
+    <string name="share_data">Data</string>
     <string name="share_save">Save on this phone</string>
     <string name="share_pdf">PDF</string>
     <string name="share_pdf_detail">All times, values and charts to read and print</string>
@@ -885,7 +888,6 @@
     <string name="pro_engine_text">Analysis, comparison and tools are part of Nullhundert PRO. A demo lets you try everything.</string>
     <string name="pro_see">See Nullhundert PRO</string>
     <string name="sources_tile">Status (GPS, calibration, OBD)</string>
-    <string name="with_foot">%1$s with 1 ft</string>
     <string name="calibration">Calibration</string>
     <string name="calibration_box">Calibration RaceBox</string>
     <string name="open_drive">Open drive</string>

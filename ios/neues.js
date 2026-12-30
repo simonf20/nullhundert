@@ -7,6 +7,9 @@ import app from './app.json';
 export const VERSION = app.expo.version;
 
 const NEWS = [
+  ['1.23', [
+    'G-Kräfte als Karte: Die Fläche zeigt den stärksten Wert in jeder Richtung, davor bewegt sich nur noch der Punkt',
+  ]],
   ['1.22', [
     'Kacheln auf „Messen“ und „Live“ lassen sich verschieben, auch die Hauptkachel lässt sich ausblenden',
     'Status aus GPS, Kalibrierung und OBD: ruhigere Anzeige an festen Plätzen, auf Wunsch in einer oder drei Kacheln',

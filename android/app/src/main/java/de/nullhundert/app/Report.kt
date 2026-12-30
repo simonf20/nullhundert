@@ -97,7 +97,7 @@ class Report(private val context: Context) {
         val timings = run.timings().toList()
         val rollout = run.rollout
         // Mit 1-ft-Rollout nur eine Zeile, für das Ende des gewählten Abschnitts
-        fun rolled(name: String, seconds: Double, more: String = "") = "${text(R.string.with_foot, name)}: ${SavedRun.seconds(seconds - rollout)} s$more"
+        fun rolled(name: String, seconds: Double, more: String = "") = "$name (1 ft): ${SavedRun.seconds(seconds - rollout)} s$more"
         val times = card(R.string.times, timings.map { (split, timing) ->
             if (split.brakes) listOf(split.label, Garage.decimal(timing.meters, 1), "m") else listOf(split.label, SavedRun.seconds(timing.seconds), "s")
         })

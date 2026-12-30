@@ -1,5 +1,19 @@
 # Änderungen
 
+## 1.23
+
+### Android 1.23.0
+
+- G-Kräfte als Karte: Eine Fläche zeigt den stärksten Wert in jeder Richtung, alle 15 Grad mit einem Punkt. Davor bewegt sich nur noch der orange Punkt, der Strich dorthin ist weg. Jedes Profil hat seine Karte, sie bleibt gespeichert und beginnt mit „Werte zurücksetzen“ von vorn. Bewegungen des Handys im Stand zählen nicht
+- 1-ft-Zeile in den 10er-Schritten: „0-100 (1 ft)“ in der Größe der übrigen Zeiten
+- Teilen: Die Gruppen heißen „Dokument“, „Für App-Import“ und „Daten“
+
+### iPhone 1.23.0
+
+- G-Kräfte als Karte: Eine Fläche zeigt den stärksten Wert in jeder Richtung, alle 15 Grad mit einem Punkt. Davor bewegt sich nur noch der orange Punkt, der Strich dorthin ist weg. Jedes Profil hat seine Karte, sie bleibt gespeichert und beginnt mit „Werte zurücksetzen“ von vorn. Bewegungen des Handys im Stand zählen nicht
+- 1-ft-Zeile in den 10er-Schritten: „0-100 (1 ft)“ in der Größe der übrigen Zeiten
+- Teilen: Die Gruppen heißen „Dokument“, „Für App-Import“ und „Daten“
+
 ## 1.22
 
 ### Android 1.22.0
