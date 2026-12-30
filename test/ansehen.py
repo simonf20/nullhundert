@@ -25,7 +25,7 @@ def tap(t,last=False,desc=False,scroll=6,field=False):
 def pic(n):
     open(f'test/out/{n}.png','wb').write(sp.run(['adb','exec-out','screencap','-p'],capture_output=True).stdout)
     f=S('logcat -d -s AndroidRuntime:E')
-    if 'FATAL' in f: print('ABSTURZ bei',n,f[-3000:]); S('logcat -c')
+    if 'FATAL' in f: print('ABSTURZ bei',n,f[-9000:]); S('logcat -c')
 def type_(s): S(f'input text "{s}"'); time.sleep(.5)
 def back(): S('input keyevent BACK'); time.sleep(1)
 S('settings put global hide_error_dialogs 1'); time.sleep(25)
@@ -128,4 +128,4 @@ try:
         last=t
     print(len(names),'Bilder')
 except Exception: traceback.print_exc(); pic('99_fehler'); print([x[:2] for x in nodes()][:40])
-print(S('logcat -d -s Nullhundert:* AndroidRuntime:E')[-3000:])
+print(S('logcat -d -s Nullhundert:* AndroidRuntime:E')[-9000:])
