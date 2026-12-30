@@ -148,6 +148,14 @@ try:
     zahnrad(); tap('Optik',scroll=8); time.sleep(1); pic('60'); tap('Dunkel',scroll=0); time.sleep(3); pic('61'); tap('Nur Symbol',scroll=4); tap('0-100',scroll=1); time.sleep(1); pic('62'); back(); back(); time.sleep(1); hoch(); pic('63'); tap('Fahrten',last=True); time.sleep(1); hoch(); pic('64'); tap('Live',last=True); time.sleep(2); pic('65')
     tap('Analyse',last=True); time.sleep(1); pic('70'); [(S('input swipe 200 1900 200 900 500'),time.sleep(.8),pic(f'71_{k}')) for k in range(5)]
     time.sleep(1); pic('72'); hoch()
+    tap('Schaltempfehlung beim',scroll=6); pic('73'); time.sleep(3); pic('73b'); tap('Balken',scroll=0); pic('74'); tap('Schaltempfehlung beim',scroll=0) if False else None; tap('Pfeil',scroll=0); pic('75'); time.sleep(3); hoch()
+    tap('Messen',last=True); time.sleep(1); hoch(); demo('Aus dem Stand',14,shots=[(7,'76'),(8,'76b'),(9,'76c'),(10,'76d'),(11,'76e')]); time.sleep(5)
+    tap('Fahrten',last=True); time.sleep(1); hoch(); erste()
+    for k in range(9):
+        if [x for x in nodes() if x[1]=='Fahrt abspielen' and x[2][3]<2150]: break
+        S('input swipe 200 1950 200 1250 500'); time.sleep(.8)
+    pic('77'); tap('Fahrt abspielen',desc=True,scroll=0); time.sleep(1); pic('77b'); time.sleep(4); tap('Karte gro\u00df',desc=True,scroll=0); time.sleep(5); pic('78'); tap('Fahrt abspielen',desc=True,scroll=0); time.sleep(3); pic('78b'); time.sleep(6)
+    tap('Zur\u00fcck',desc=True,scroll=0); time.sleep(1); tap('Zur\u00fcck',desc=True,scroll=0); tap('Analyse',last=True); time.sleep(1); hoch()
     tap('Analyse',last=True); time.sleep(1); pic('44'); tap('Werkzeuge',scroll=0); tap('Korrigierte',scroll=2); time.sleep(1); pic('45')
     tap('Zur\u00fcck',desc=True,scroll=0); tap('Messen',last=True); time.sleep(1); hoch(); zahnrad(); time.sleep(1); pic('80')
     for k in range(3): S('input swipe 540 1900 540 900 500'); time.sleep(.8); pic(f'81_{k}')
