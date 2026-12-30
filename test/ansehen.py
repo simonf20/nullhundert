@@ -112,7 +112,7 @@ try:
     tap('Kalibrierung',scroll=0); time.sleep(1); pic('a1'); tap('Kalibrieren',scroll=0,last=True); time.sleep(5); pic('a2')
     tap('Live',last=True,scroll=0); time.sleep(3); pic('a3')
     S(f'am force-stop {A}'); S(f'monkey -p {A} -c android.intent.category.LAUNCHER 1'); time.sleep(8); pic('a4')
-    demo('Aus dem Stand mit Race',26,((9,'b0'),)); time.sleep(3); hoch()
+    demo('Aus dem Stand mit RaceBox',26,((9,'b0'),)); time.sleep(3); hoch()
     tap('Fahrten',last=True); time.sleep(1); hoch(); tap('0 - 100',scroll=0); time.sleep(1); pic('c0'); tap('Fahrt öffnen',scroll=0); time.sleep(2); pic('c1')
     tap('0 - 100',scroll=0); time.sleep(1); pic('c2'); tap('0 - 100',scroll=0); time.sleep(1); pic('c3')
     if tap('Zeiten in',scroll=14): S('input swipe 540 1700 540 1000 500'); time.sleep(1); pic('d2'); S('input swipe 900 1200 150 1200 200'); time.sleep(1); S('input swipe 900 1200 150 1200 200'); time.sleep(1); pic('d4')
