@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import Svg, { Circle, Polyline } from 'react-native-svg';
 import { cameraFor } from './verlauf';
 
-export function TrackMap({ track, height, interactive = false }) {
+export function TrackMap({ track, height, interactive = false, car }) {
   const [size, setSize] = useState(null);
   const { lat, lon, metersPerPoint } = size ? cameraFor(track, size.width, size.height) : {};
   const point = ([, a, b]) => [
@@ -18,6 +18,7 @@ export function TrackMap({ track, height, interactive = false }) {
           {[[track[0], '#1B7A35'], [track[track.length - 1], '#C4281C']].map(([p, color]) => (
             <Circle key={color} cx={point(p)[0]} cy={point(p)[1]} r={8} fill={color} stroke="#FFFFFF" strokeWidth={3} />
           ))}
+          {car && <Circle cx={point([0, ...car])[0]} cy={point([0, ...car])[1]} r={10} fill="#0060DF" stroke="#FFFFFF" strokeWidth={3} />}
         </Svg>
       )}
     </View>

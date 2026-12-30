@@ -2,12 +2,14 @@
 // run.obd = { rpm: [[Sekunden ab dem Anfang der Kurve, Wert], …], … }
 import { FIRST, JUMP, numbers } from './gaenge';
 import { CURVE_STEP } from './messung';
+import { withoutFriction } from './obd';
 
 const PS = 7023.5; // Nm · U/min je PS
 const FULL = 90; // % Gaspedal, ab hier gilt Vollgas
 // So weit schwankt das Verhältnis innerhalb eines Gangs. Bei wenig Tempo wiegt der Messfehler mehr.
 const within = (kmh) => 0.04 + 1.2 / kmh;
 const BIN = 250; // U/min
+const RETARD = 4; // °, so weit nimmt ein gesunder Motor bei Vollgas nichts zurück
 const G = 9.81;
 export const QUARTER_MILE = 402.336; // m
 
@@ -17,7 +19,7 @@ const median = (list) => [...list].sort((a, b) => a - b)[Math.floor(list.length 
 const least = (list, by) => list.reduce((a, b) => (by(b) < by(a) ? b : a));
 
 /** Wert einer Reihe [[x, y], …] an der Stelle x, null außerhalb. */
-function valueAt(rows, x) {
+export function valueAt(rows, x) {
   if (!rows?.length || x < rows[0][0] || x > rows[rows.length - 1][0]) return null;
   let i = 1;
   while (i < rows.length - 1 && rows[i][0] < x) i++;
@@ -130,7 +132,7 @@ function torqueCurve(run, parts, lag, kg) {
 }
 
 /** Die Drehzahl, ab der der nächste Gang mehr Zug bringt. late heißt: Das tritt im gemessenen Bereich nicht ein. */
-function bestShift(curve, from, to) {
+export function bestShift(curve, from, to) {
   const top = curve[curve.length - 1][0];
   const peak = curve.reduce((a, b) => (b[1] > a[1] ? b : a))[0];
   for (let rpm = Math.max(2000, peak); rpm <= top; rpm += 50) {
@@ -176,23 +178,39 @@ function retardOf({ obd }, parts) {
   if (!obd.timing) return null;
   const all = dense(obd.timing, obd);
   let worst = { drop: 0, rpm: null };
+  let count = 0;
+  let last = -9;
   for (const part of parts) {
     const rows = all.filter(([t]) => t > part.from + 0.4 && t < part.to - 0.15 && (!obd.pedal || (valueAt(obd.pedal, t) ?? 0) >= FULL));
     for (const [t, v] of rows) {
       const high = (from, to) => Math.max(-99, ...rows.filter(([x]) => x >= from && x <= to).map((r) => r[1]));
       const drop = Math.min(high(t - 1, t), high(t, t + 1)) - v;
       if (drop > worst.drop) worst = { drop, rpm: valueAt(obd.rpm, t) };
+      // Einbrüche kurz hintereinander zählen als einer
+      if (drop >= RETARD) {
+        if (t - last > 0.5) count++;
+        last = t;
+      }
     }
   }
-  return worst;
+  return { ...worst, count };
 }
 
 const range = (rows) => rows && { first: rows[0][1], last: rows[rows.length - 1][1], min: Math.min(...rows.map((r) => r[1])), max: Math.max(...rows.map((r) => r[1])), mean: mean(rows.map((r) => r[1])) };
 
-/** Lambda nur bei Vollgas und nicht beim Schalten. */
-function fullRange(rows, { obd }, parts) {
-  const inside = (rows ? dense(rows, obd) : []).filter(([t]) => (obd.pedal ? (valueAt(obd.pedal, t) ?? 0) >= FULL : true) && parts.some((p) => t > p.from + 0.5 && t < p.to));
+/** Werte bei Vollgas und nicht beim Schalten. */
+const fullRows = (rows, { obd }, parts) => (rows ? dense(rows, obd) : []).filter(([t]) => (obd.pedal ? (valueAt(obd.pedal, t) ?? 0) >= FULL : true) && parts.some((p) => t > p.from + 0.5 && t < p.to));
+function fullRange(rows, run, parts) {
+  const inside = fullRows(rows, run, parts);
   return inside.length ? range(inside) : null;
+}
+
+/** Wie weit der Istwert bei Vollgas im Mittel unter der Vorgabe bleibt: { gap, goal }. Der Aufbau am Anfang zählt nicht. */
+function shortfall(goal, real, run, parts) {
+  if (!goal || !real) return null;
+  const go = run.obd.pedal?.find(([, v]) => v >= FULL)?.[0] ?? 0;
+  const pairs = fullRows(goal, run, parts).filter(([t]) => t > go + 1.5).map(([t, g]) => [g, valueAt(real, t)]).filter(([, v]) => v !== null);
+  return pairs.length < 3 ? null : { gap: mean(pairs.map(([g, v]) => g - v)), goal: mean(pairs.map(([g]) => g)) };
 }
 
 const grade = (v, watch, bad) => (v >= bad ? 'bad' : v >= watch ? 'watch' : 'good');
@@ -210,8 +228,16 @@ function checksOf(run, parts, fuel, codes) {
   if (mix && goal) add('mixGoal', grade(Math.abs(mix.mean - goal.mean), 0.05, 0.1), mix.mean, goal.mean);
   const trim = range(obd.trimLong);
   if (trim) add('trim', grade(Math.abs(trim.mean), 10, 18), trim.mean);
+  const quick = fullRange(obd.trimShort, run, parts);
+  if (quick && petrol) add('trimFull', grade(Math.abs(quick.mean + (trim?.mean ?? 0)), 10, 18), quick.mean + (trim?.mean ?? 0));
   const retard = petrol ? retardOf(run, parts) : null;
-  if (retard) add('retard', grade(retard.drop, 4, 9), retard.drop, retard.rpm);
+  if (retard) add('retard', grade(retard.drop, RETARD, 9), retard.drop, [retard.rpm, retard.count]);
+  const push = shortfall(obd.boostGoal, obd.boost, run, parts);
+  if (push && push.goal > 0.2) add('boostGoal', grade(push.gap, 0.12, 0.3), push.goal - push.gap, push.goal);
+  const plate = petrol ? fullRange(obd.throttle, run, parts) : null;
+  if (plate) add('throttle', grade(plate.max - plate.min, 20, 45), plate.min, plate.max);
+  const wish = shortfall(obd.torqueGoal, obd.torque, run, parts);
+  if (wish && wish.goal > 0) add('torqueGoal', grade(wish.gap / wish.goal, 0.12, 9), wish.goal - wish.gap, wish.goal);
   const rail = fullRange(obd.rail, run, parts);
   if (rail) add('rail', grade(1 - rail.min / Math.max(1, rail.max), 0.35, 0.6), rail.min, rail.max);
   const coolant = range(obd.coolant);
@@ -222,6 +248,8 @@ function checksOf(run, parts, fuel, codes) {
   if (intake) add('intake', grade(intake.max, 55, 75), intake.max, intake.first);
   const cat = Math.max(range(obd.catFront)?.max ?? 0, range(obd.catRear)?.max ?? 0);
   if (cat) add('cat', grade(cat, 930, 1000), cat);
+  const exhaust = range(obd.exhaust);
+  if (exhaust) add('exhaust', grade(exhaust.max, 950, 1050), exhaust.max);
   const volt = range(obd.volt);
   if (volt) add('volt', volt.min < 11.5 || volt.max > 15.5 ? 'bad' : volt.min < 12.2 || volt.max > 15.1 ? 'watch' : 'good', volt.min, volt.max);
   return list;
@@ -230,8 +258,9 @@ function checksOf(run, parts, fuel, codes) {
 /** Ob sich der Lauf auswerten lässt. */
 export const hasEngine = (run) => (run.obd?.rpm?.length ?? 0) > 5 && !Object.keys(run.timings).some((key) => key.split('-').map(Number).reduce((a, b) => b < a));
 
-/** kg = Gewicht mit Fahrer, fuel = Kraftstoff des Autos, codes = gespeicherte Fehler oder undefined, gears = gelernte Verhältnisse des Autos (gaenge.js). */
-export function analyse(run, { kg = null, fuel = null, codes, gears = [] } = {}) {
+/** kg = Gewicht mit Fahrer, fuel = Kraftstoff des Autos, codes = gespeicherte Fehler oder undefined, gears = gelernte Verhältnisse des Autos (gaenge.js). ccm = Hubraum, dann zieht die App die eigene Reibung des Motors vom gemeldeten Drehmoment ab. */
+export function analyse(raw, { kg = null, fuel = null, codes, gears = [], ccm = null } = {}) {
+  const run = ccm && raw.obd.torque ? { ...raw, obd: { ...raw.obd, torque: raw.obd.torque.map(([t, nm]) => [t, withoutFriction({ torque: nm }, ccm, valueAt(raw.obd.rpm, t)).torque]) } } : raw;
   const lag = lagOf(run);
   const parts = gearParts(run, lag, gears);
   const torque = torqueCurve(run, parts, lag, kg);
@@ -271,6 +300,30 @@ export function heatEffect(entries) {
   if (spread < 6) return null;
   const slope = sum(entries.map((e) => (e.intake - mx) * (e.ps - my))) / sum(entries.map((e) => (e.intake - mx) ** 2));
   return { per10: slope * 10, spread, count: entries.length };
+}
+
+/** Leistung gegenüber den Fahrten davor mit demselben Umbau, als Hinweis zum Zustand. earlier = ihre PS. null bei weniger als drei. */
+export function trendCheck(ps, earlier) {
+  if (!ps || earlier.length < 3) return null;
+  const change = ps / median(earlier) - 1;
+  return { key: 'trend', state: grade(-change, 0.06, 0.12), value: change * 100, extra: earlier.length };
+}
+
+/**
+ * Schaltpunkte für die Empfehlung während der Fahrt: [{ gear, rpm, kmh }], kmh ist das Tempo, ab dem der nächste Gang mehr Zug bringt.
+ * Aus den gelernten Gängen, ergänzt um die Schaltvorgänge der Fahrt.
+ */
+export function shiftTable(info, gears = []) {
+  if (!info.torque.length) return [];
+  const sure = gears.filter(([, n]) => n >= 3).map(([r]) => r);
+  const names = numbers(sure);
+  const found = new Map();
+  for (const { from, to, ratios } of info.shifts) if (from !== null && to === from + 1) found.set(from, ratios);
+  for (let i = 1; i < sure.length; i++) if (names[i - 1] !== null && names[i] !== null) found.set(names[i - 1], [sure[i - 1], sure[i]]);
+  return [...found].sort((a, b) => a[0] - b[0]).map(([gear, ratios]) => {
+    const { rpm, kmh } = bestShift(info.torque, ...ratios);
+    return { gear, rpm, kmh: Math.round(kmh * 10) / 10 };
+  });
 }
 
 /** Höchste Werte eines Laufs für Vergleiche: Leistung, Drehmoment, Ladedruck, Ansaugluft am Anfang. */

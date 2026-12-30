@@ -1,15 +1,16 @@
 // Seite „Analyse“: wertet nach einem Lauf aus, was der OBD-Adapter mitgeschrieben hat.
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Svg, { Line, Polyline, Text as SvgText } from 'react-native-svg';
-import { Rule, Chips, Icon, LinkRow, Tiles, columnsFor, tabular, useTheme } from './anzeige';
-import { EngineCharts, scaleOf, sign } from './diagramm';
+import Svg, { Circle, Line, Polyline, Text as SvgText } from 'react-native-svg';
+import { Rule, Chips, Icon, LinkRow, SwitchRow, Tiles, columnsFor, tabular, useTheme } from './anzeige';
+import { EngineCharts, Slider, scaleOf, sign } from './diagramm';
 import { shown, unitName } from './einheit';
 import { carOf, current, ownerOf, toPs } from './garage';
 import { date, headline, headlineUnit, headlineValue, quarterOf, timingFor } from './laeufe';
 import { estimate } from './leistung';
-import { analyse, hasEngine, headFigures, heatEffect } from './motor';
+import { analyse, hasEngine, headFigures, heatEffect, trendCheck, valueAt } from './motor';
 import { checkText, checkTitle, shiftName } from './motortext';
+import { freeKinds, shiftKind } from './schalten';
 import { decimal, t, unitText } from './sprache';
 
 const number = (v, digits = 0) => decimal(v, digits).replace('-', '−');
@@ -20,21 +21,25 @@ const round50 = (rpm) => Math.round(rpm / 50) * 50;
 export function engineOf(run, cfg, codes) {
   const car = carOf(run, cfg);
   const kg = car && current(car).kg ? current(car).kg + 75 * ((run.load?.people ?? 1) - 1) + (run.load?.extra ?? 0) : null;
-  return analyse(run, { kg, fuel: car?.fuel ?? null, codes, gears: cfg.learned[run.demo ? 'demo' : ownerOf(run)]?.gears });
+  return analyse(run, { kg, fuel: car?.fuel ?? null, codes, ccm: cfg.netTorque && !run.net ? car?.ccm : null, gears: cfg.learned[run.demo ? 'demo' : ownerOf(run)]?.gears });
 }
 
 const COLORS = { torque: ['#B35A00', '#FF9F0A'], power: ['#0060DF', '#4C9BFF'] };
 const HEIGHT = 230;
 const SIDE = 40;
 
-/** Leistung und Drehmoment über der Drehzahl, gestrichelt der Vergleichslauf. */
-function PowerPlot({ info, other }) {
+/** Drehzahlbereich des Diagramms */
+function spanOf(info, other) {
+  const rpms = [...info.torque, ...(other?.torque ?? [])].map((p) => p[0]);
+  return [Math.floor(Math.min(...rpms) / 1000) * 1000, Math.ceil(Math.max(...rpms) / 1000) * 1000];
+}
+
+/** Leistung und Drehmoment über der Drehzahl, gestrichelt der Vergleichslauf. at = Drehzahl, an der der Griff steht. */
+function PowerPlot({ info, other, width, at }) {
   const { C, dark } = useTheme();
-  const [width, setWidth] = useState(0);
   const color = (key) => COLORS[key][dark ? 1 : 0];
   const all = (key) => [...info[key], ...(other?.[key] ?? [])];
-  const rpms = all('torque').map((p) => p[0]);
-  const [from, to] = [Math.floor(Math.min(...rpms) / 1000) * 1000, Math.ceil(Math.max(...rpms) / 1000) * 1000];
+  const [from, to] = spanOf(info, other);
   const left = scaleOf(all('torque').map((p) => p[1]), [0, 100]);
   const right = scaleOf(all('power').map((p) => p[1]), [0, 100]);
   const x = (rpm) => SIDE + ((width - 2 * SIDE) * (rpm - from)) / (to - from);
@@ -47,7 +52,7 @@ function PowerPlot({ info, other }) {
   const step = to - from > 6000 ? 2000 : 1000;
   const ticks = Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => from + i * step);
   return (
-    <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height: HEIGHT }} accessible accessibilityLabel={t('Leistung und Drehmoment über der Drehzahl')}>
+    <View style={{ height: HEIGHT }} accessible accessibilityLabel={t('Leistung und Drehmoment über der Drehzahl')}>
       {width > 0 && (
         <Svg width={width} height={HEIGHT}>
           {ticks.map((r) => <Line key={r} x1={x(r)} x2={x(r)} y1={14} y2={HEIGHT - 26} stroke={C.line} strokeWidth={1} />)}
@@ -58,6 +63,11 @@ function PowerPlot({ info, other }) {
           {other && [line(other.torque, left, 'torque', true), line(other.power, right, 'power', true)]}
           {line(info.torque, left, 'torque', false)}
           {line(info.power, right, 'power', false)}
+          <Line x1={x(at)} x2={x(at)} y1={14} y2={HEIGHT - 26} stroke={C.ink} strokeWidth={1.5} />
+          {[['torque', left], ['power', right]].map(([key, scale]) => {
+            const v = valueAt(info[key], at);
+            return v !== null && <Circle key={key} cx={x(at)} cy={y(v, scale)} r={5.5} fill={C.card} stroke={color(key)} strokeWidth={3} />;
+          })}
         </Svg>
       )}
     </View>
@@ -75,7 +85,43 @@ function Legend({ name, value, color }) {
   );
 }
 
-function PowerCurve({ info, other, heat }) {
+/** Diagramm mit Griff: Darüber stehen die Werte an seiner Drehzahl, mit Vergleichsfahrt auch deren Unterschied. */
+function PowerChart({ info, other }) {
+  const { C, s, dark } = useTheme();
+  const [width, setWidth] = useState(0);
+  const [picked, setPicked] = useState(info.peakPower[0]);
+  const [from, to] = spanOf(info, other);
+  // Nur dort, wo es Werte gibt
+  const inside = (rpm) => Math.max(info.torque[0][0], Math.min(info.torque[info.torque.length - 1][0], Math.round(rpm / 50) * 50));
+  const at = inside(picked);
+  const value = (key, unit) => {
+    const mine = valueAt(info[key], at);
+    const theirs = other ? valueAt(other[key], at) : null;
+    const gap = theirs === null ? null : Math.round(mine) - Math.round(theirs);
+    return (
+      <Text key={key} numberOfLines={1} adjustsFontSizeToFit style={[tabular, { flex: 1, color: COLORS[key][dark ? 1 : 0], fontSize: 17, fontWeight: '600' }]}>
+        {number(mine)} {unit}{gap !== null && <Text style={{ color: C.soft, fontSize: 13, fontWeight: '400' }}> {gap > 0 ? '+' : gap ? '' : '±'}{number(gap)}</Text>}
+      </Text>
+    );
+  };
+  return (
+    <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      <View style={[styles.line, styles.point, { backgroundColor: C.inner }]}>
+        <Text style={[s.soft, tabular, { flex: 1.1, fontSize: 15 }]}>{at} {rpmUnit()}</Text>
+        {value('torque', 'Nm')}
+        {value('power', 'PS')}
+      </View>
+      <PowerPlot info={info} other={other} width={width} at={at} />
+      {width > 0 && (
+        <Slider
+          width={width} left={SIDE} right={SIDE} share={(at - from) / (to - from)} onShare={(share) => setPicked(inside(from + share * (to - from)))}
+          onStep={(by) => setPicked(inside(at + by * 250))} text={`${at} ${rpmUnit()}`} />
+      )}
+    </View>
+  );
+}
+
+function PowerCurve({ info, other, heat, net, onNet }) {
   const { s, dark } = useTheme();
   if (!info.torque.length) {
     return <View style={s.card}><Text style={s.strong}>{t('Leistungskurve')}</Text><Text style={s.soft}>{t('Dafür fehlen Werte bei Vollgas. Ohne Drehmoment vom Auto braucht die App das Gewicht in der Garage.')}</Text></View>;
@@ -90,11 +136,13 @@ function PowerCurve({ info, other, heat }) {
         <Legend name={t('Drehmoment')} color={COLORS.torque[dark ? 1 : 0]} value={[`${number(peakTorque[1])} Nm`, at(...plateau)]} />
         <Legend name={t('Leistung')} color={COLORS.power[dark ? 1 : 0]} value={[`${number(peakPower[1])} PS`, at(peakPower[0], peakPower[0])]} />
       </View>
-      <PowerPlot info={info} other={other} />
+      <PowerChart info={info} other={other} />
       <Text style={[s.soft, { fontSize: 15 }]}>
-        {[t(info.measured ? 'So meldet es das Steuergerät.' : 'Geschätzt aus Beschleunigung und Gewicht.'), other && t('Gestrichelt die Vergleichsfahrt.'),
+        {[t(info.measured ? (net === undefined ? 'So meldet es das Steuergerät, die Reibung des Motors ist schon abgezogen.' : net ? 'Vom Steuergerät, abzüglich der geschätzten Reibung im Motor.' : 'So meldet es das Steuergerät, samt der Reibung im Motor. Darum wirkt es oft zu hoch.') : 'Geschätzt aus Beschleunigung und Gewicht.'), other && t('Gestrichelt die Vergleichsfahrt.'),
           heat && heat.per10 < -1 && t('Je 10 °C wärmerer Ansaugluft fehlen etwa {x} PS (aus {y} Fahrten).', { x: number(-heat.per10), y: heat.count })].filter(Boolean).join(' ')}
       </Text>
+      {info.measured && net === false && !onNet && <Text style={[s.soft, { fontSize: 15 }]}>{t('Mit dem Hubraum in der Garage kann die App sie abziehen.')}</Text>}
+      {info.measured && net !== undefined && onNet && <SwitchRow label={t('Reibung abziehen')} value={net} onChange={onNet} />}
     </View>
   );
 }
@@ -173,6 +221,25 @@ function Shifts({ info }) {
   );
 }
 
+/** Schalter für die Empfehlung beim Fahren, darunter ihre Anzeige und woher die Schaltpunkte stammen. shift = { on, table, time, fresh, onOn, onTake, onKind } */
+function ShiftCoach({ shift, cfg }) {
+  const { s } = useTheme();
+  if (!shift || (!shift.table.length && !shift.on)) return null;
+  const kinds = freeKinds(cfg.signal);
+  return (
+    <>
+      <View style={s.list}>
+        <SwitchRow first label={t('Schaltempfehlung beim Fahren')} value={shift.on} onChange={shift.onOn} />
+        {shift.on && shift.fresh && <LinkRow label={t('Schaltpunkte dieser Fahrt übernehmen')} onPress={shift.onTake} />}
+      </View>
+      {shift.on && kinds.length > 1 && <Chips value={shiftKind(cfg)} onChange={shift.onKind} choices={kinds.map(([key, name]) => [key, t(name)])} />}
+      <Text style={[s.soft, styles.hint]}>
+        {t(shift.on ? 'Blau auf „Messen“ und „Live“, sobald der nächste Gang mehr Zug bringt. Braucht den OBD-Adapter und die gelernten Gänge. Antippen zeigt eine Probe.' : 'Zeigt auf „Messen“ und „Live“, wann der nächste Gang mehr Zug bringt, berechnet aus dieser Fahrt.')}
+      </Text>
+    </>
+  );
+}
+
 function Boost({ boost }) {
   const { s } = useTheme();
   if (!boost) return null;
@@ -189,9 +256,9 @@ function Boost({ boost }) {
 }
 
 const GROUPS = [
-  ['drive', 'Antrieb', ['rpm', 'gear', 'torque', 'power', 'boost', 'pedal']],
+  ['drive', 'Antrieb', ['rpm', 'gear', 'torque', 'torqueGoal', 'power', 'boost', 'boostGoal', 'pedal', 'throttle']],
   ['burn', 'Verbrennung', ['timing', 'mix', 'lambda', 'rail', 'inject', 'trimShort', 'fuel', 'maf', 'load']],
-  ['heat', 'Wärme', ['intake', 'coolant', 'oil', 'catFront', 'catRear']],
+  ['heat', 'Wärme', ['intake', 'coolant', 'oil', 'exhaust', 'catFront', 'catRear']],
 ];
 
 function Values({ run }) {
@@ -272,18 +339,22 @@ function Compare({ run, info, partner, other, runs, cfg, onChoose }) {
 export { hasEngine };
 
 /** run und partner sind schon ausgesucht, null ohne passende Läufe. runs = alle Läufe des Profils. */
-export function EngineView({ run, partner, runs, cfg, codes, onOpen, onChoose, onShare, onDemo, onConnect }) {
+export function EngineView({ run, partner, runs, cfg, codes, onOpen, onChoose, onShare, onDemo, onConnect, onNet, shift }) {
   const { C, s } = useTheme();
-  const info = useMemo(() => run && engineOf(run, cfg, run.demo ? [] : codes), [run, codes, cfg.learned, cfg.cars]);
-  const other = useMemo(() => partner && engineOf(partner, cfg), [partner, cfg.learned, cfg.cars]);
-  const heat = useMemo(() => heatEffect(runs.filter((r) => run && hasEngine(r) && !r.demo === !run.demo && r.obd.intake && stateName(r) === stateName(run)).slice(0, 12)
-    .map((r) => ({ intake: r.obd.intake[0][1], ps: engineOf(r, cfg).peakPower?.[1] })).filter((e) => e.ps)), [runs, run]);
+  const info = useMemo(() => run && engineOf(run, cfg, run.demo ? [] : codes), [run, codes, cfg.learned, cfg.cars, cfg.netTorque]);
+  const other = useMemo(() => partner && engineOf(partner, cfg), [partner, cfg.learned, cfg.cars, cfg.netTorque]);
+  // Fahrten mit demselben Umbau, für den Einfluss der Wärme und den Vergleich mit früher
+  const alike = useMemo(() => runs.filter((r) => run && hasEngine(r) && !r.demo === !run.demo && stateName(r) === stateName(run)).slice(0, 12)
+    .map((r) => ({ time: r.time, intake: r.obd.intake?.[0][1], ps: engineOf(r, cfg).peakPower?.[1] })).filter((e) => e.ps), [runs, run, cfg.netTorque]);
+  const heat = useMemo(() => heatEffect(alike.filter((e) => e.intake !== undefined)), [alike]);
+  const trend = run && trendCheck(info.peakPower?.[1], alike.filter((e) => e.time < run.time).map((e) => e.ps));
   if (!run) {
     return (
       <>
         <View style={[s.card, { gap: 8 }]}>
           <Text style={s.strong}>{t('Was macht der Motor beim Beschleunigen?')}</Text>
           <Text style={s.soft}>{t('Mit einem OBD-Adapter wertet die App hier jede Fahrt aus: Leistungskurve, Schaltpunkte, Ladedruck, Zustand und den Vergleich vor und nach einem Umbau.')}</Text>
+          {cfg.devices.obd?.offers && !cfg.devices.obd.offers.includes('rpm') && <Text style={s.soft}>{t('Dein Auto meldet keine Drehzahl, das ist bei Elektroautos üblich. Dafür kann die App keine Leistungskurve zeichnen. „Leistung aus der Fahrt“ in den Fahrtdetails geht trotzdem.')}</Text>}
         </View>
         <View style={s.list}>
           {!cfg.devices.obd && <LinkRow first label={t('OBD-Adapter verbinden')} onPress={onConnect} />}
@@ -302,9 +373,10 @@ export function EngineView({ run, partner, runs, cfg, codes, onOpen, onChoose, o
         <Text style={s.number}>{headlineValue(run, cfg)} {headlineUnit(run, cfg)}</Text>
         <Icon name="next" color={C.soft} size={20} />
       </Pressable>
-      <Health checks={info.checks} />
-      <PowerCurve info={info} other={other?.torque.length ? other : null} heat={heat} />
+      <Health checks={trend ? [...info.checks, trend] : info.checks} />
+      <PowerCurve info={info} other={other?.torque.length ? other : null} heat={heat} net={run.net ? undefined : !!cfg.netTorque && !!carOf(run, cfg)?.ccm} onNet={carOf(run, cfg)?.ccm ? onNet : null} />
       <Shifts info={info} />
+      <ShiftCoach shift={shift && shift(run, info)} cfg={cfg} />
       <Boost boost={info.boost} />
       <Compare run={run} info={info} partner={partner} other={other} runs={runs} cfg={cfg} onChoose={onChoose} />
       <Values run={run} />
@@ -322,6 +394,7 @@ const styles = StyleSheet.create({
   dot: { width: 10, height: 10, borderRadius: 5, marginTop: 6 },
   tiled: { gap: 8, paddingHorizontal: 14, paddingVertical: 14 },
   tile: { borderRadius: 16, borderCurve: 'continuous', paddingHorizontal: 12, paddingVertical: 10, gap: 2 },
+  point: { borderRadius: 14, borderCurve: 'continuous', paddingHorizontal: 12, paddingVertical: 8 },
   line: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   gauge: { height: 6, borderRadius: 3, marginVertical: 7 },
   mark: { position: 'absolute', top: -3, width: 2, height: 12, marginLeft: -1, borderRadius: 1 },

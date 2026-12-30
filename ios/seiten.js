@@ -11,6 +11,7 @@ import { activeCar, carName, carOf, current, runsOf, specText, toPs } from './ga
 import { Garage } from './garageseiten';
 import { GPS_KINDS } from './geraete';
 import { DeviceSettings } from './geraeteseiten';
+import { DRIVE_SPEEDS, MiniMap, Player, RUN_SPEEDS } from './abspielen';
 import { Charts, RunCharts } from './diagramm';
 import { EngineView } from './motorseite';
 import { VERSION } from './neues';
@@ -24,7 +25,6 @@ import {
 } from './laeufe';
 import { driveChannels, loadPoints } from './fahrt';
 import { LockProvider } from './griff';
-import { TrackMap } from './karte';
 import { estimate } from './leistung';
 import { SignalPicker, configRows } from './konfiguration';
 import { CURVE_STEP, WAY_UNITS, makeDistance, makeSplit } from './messung';
@@ -440,6 +440,7 @@ export function DriveDetails({ drive, runs, cfg: settings, onMap, onOpen, onDele
     };
   }, [drive.time]);
   const data = useMemo(() => (points?.length > 1 ? driveChannels(points, drive.obd) : null), [points]);
+  const player = useMemo(() => data && new Player(data.speed.length, data.step, DRIVE_SPEEDS), [data]);
   const { seconds, meters, climb } = drive;
   const car = carOf(drive, cfg);
   const inside = runs.filter((r) => !r.demo === !drive.demo && r.time >= drive.time && r.time <= endOf(drive) + 2000);
@@ -456,12 +457,10 @@ export function DriveDetails({ drive, runs, cfg: settings, onMap, onOpen, onDele
         <Text style={s.strong}>{text('Aufzeichnung')}, {span(drive)}</Text>
         <Big value={big} unit={unit} />
         {data && <Rule style={{ marginTop: 8 }} />}
-        {data && <Charts data={data} step={data.step} />}
+        {data && <Charts data={data} step={data.step} player={player} />}
       </View>
       {data && (
-        <Pressable accessibilityRole="button" accessibilityLabel={text('Karte groß öffnen')} onPress={() => onMap(points)} style={styles.map}>
-          <TrackMap track={points} height={220} />
-        </Pressable>
+        <MiniMap track={points} player={player} height={220} onOpen={() => onMap({ track: points, data, step: data.step, speeds: DRIVE_SPEEDS })} />
       )}
       {data && <Places places={[['Start', ...points[0].slice(1, 3)], ['Ende', ...points[points.length - 1].slice(1, 3)]]} />}
       <BestCard runs={inside} drives={[drive]} cfg={cfg} onOpen={onOpen} />
@@ -621,6 +620,7 @@ export function RunDetails({ run, runs, cfg: settings, onDelete, onCar, onLoad, 
   const { C, s } = useTheme();
   const [picked, setPicked] = useState(null); // angetippter Abschnitt, er bestimmt die große Zahl und den Ausschnitt im Diagramm
   const [jump, setJump] = useState(null); // angetippter Höchstwert, siehe placeOf
+  const player = useMemo(() => new Player(run.curve.length, CURVE_STEP, RUN_SPEEDS), [run]);
   const cfg = picked ? { ...settings, main: picked } : inRuns(settings);
   const shownKey = headline(run, cfg).key;
   const car = carOf(run, cfg);
@@ -652,15 +652,17 @@ export function RunDetails({ run, runs, cfg: settings, onDelete, onCar, onLoad, 
         </View>
         <Weather run={run} />
         <Rule style={{ marginTop: 14 }} />
-        <RunCharts key={`${run.time} ${shownKey} ${!!picked} ${jump?.id}`} run={run} runs={runs} cfg={cfg} only={!!picked} jump={jump} />
+        <RunCharts key={`${run.time} ${shownKey} ${!!picked} ${jump?.id}`} run={run} runs={runs} cfg={cfg} only={!!picked} jump={jump} player={player} />
       </View>
       <Quality run={run} cfg={cfg} />
       {onEngine && <View style={s.list}><LinkRow first label={text('Analyse öffnen')} onPress={onEngine} /></View>}
       <Steps run={run} cfg={cfg} />
       {run.track && (
-        <Pressable accessibilityRole="button" accessibilityLabel={text('Karte groß öffnen')} onPress={() => onMap(run.track)} style={styles.map}>
-          <TrackMap track={run.track} height={190} />
-        </Pressable>
+        <MiniMap track={run.track} player={player} height={190} onOpen={() => {
+          const [zero] = headlineSpan(run, cfg);
+          const seen = Object.entries(run.obd ?? {}).filter(([key]) => cfg.obdValues.includes(key));
+          onMap({ track: run.track, data: channels({ ...run, obd: Object.fromEntries(seen) }, zero), step: CURVE_STEP, zero, speeds: RUN_SPEEDS });
+        }} />
       )}
       {run.track && <Places places={headlineSpan(run, cfg).map((i, n) => [n ? 'Ende' : 'Start', ...placeAt(run.track, i * CURVE_STEP)])} />}
       <PowerCard run={run} runs={runs} cfg={cfg} onLoad={onLoad} />
@@ -931,7 +933,6 @@ const styles = StyleSheet.create({
   group: { marginTop: 20 },
   step: { minHeight: 42, flexDirection: 'row', alignItems: 'baseline', gap: 6, paddingTop: 12 },
   stepValue: { minWidth: 52, textAlign: 'right' },
-  map: { borderRadius: 26, borderCurve: 'continuous', overflow: 'hidden' },
   reset: { minHeight: 44, justifyContent: 'center', alignSelf: 'center' },
   input: { width: 90, minHeight: 48, fontSize: 20, textAlign: 'right', ...tabular },
   fixed: { position: 'absolute', top: 0, left: 0, right: 0, height: 220 }, // reicht für Titelleiste und Umschalter
