@@ -1,31 +1,40 @@
 package de.nullhundert.app
 
-import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.Canvas
+import android.graphics.PointF
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import org.maplibre.android.MapLibre
@@ -38,7 +47,6 @@ import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
-import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
 
 private const val STYLES = "https://tiles.openfreemap.org/styles/"
@@ -49,20 +57,7 @@ private fun empty(dark: Boolean) =
 private fun geometry(type: String, coordinates: JSONArray) =
     JSONObject().put("type", type).put("coordinates", coordinates).toString()
 
-private fun Place.json() = geometry("Point", JSONArray(listOf(lon, lat)))
-
-/** Das weiße Auto auf seinem blauen Punkt */
-private fun carImage(context: Context): Bitmap {
-    val size = (22 * context.resources.displayMetrics.density).toInt()
-    val image = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-    ContextCompat.getDrawable(context, R.drawable.profile_car)?.apply {
-        setBounds(0, 0, size, size)
-        draw(Canvas(image))
-    }
-    return image
-}
-
-private fun Style.draw(track: List<TrackPoint>, car: Place?, context: Context) {
+private fun Style.draw(track: List<TrackPoint>) {
     fun at(p: TrackPoint) = JSONArray(listOf(p.lon, p.lat))
     addSource(GeoJsonSource("track", geometry("LineString", JSONArray(track.map(::at)))))
     for ((name, color, width) in listOf(Triple("edge", "#FFFFFF", 9f), Triple("way", "#0060DF", 5f))) {
@@ -82,16 +77,6 @@ private fun Style.draw(track: List<TrackPoint>, car: Place?, context: Context) {
             )
         )
     }
-    if (car == null) return
-    addImage("car", carImage(context))
-    addSource(GeoJsonSource("car", car.json()))
-    addLayer(
-        CircleLayer("ring", "car").withProperties(
-            PropertyFactory.circleColor("#0060DF"), PropertyFactory.circleRadius(15f),
-            PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(2f)
-        )
-    )
-    addLayer(SymbolLayer("car", "car").withProperties(PropertyFactory.iconImage("car"), PropertyFactory.iconAllowOverlap(true), PropertyFactory.iconIgnorePlacement(true)))
 }
 
 /** Der gefahrene Weg auf der Karte, Start grün und Ziel rot. Ohne Netz steht der Weg allein da. large lässt sich bewegen. car liefert den Ort des Autos, das beim Abspielen darauf fährt. */
@@ -116,9 +101,9 @@ fun TrackMap(track: List<TrackPoint>, modifier: Modifier, large: Boolean, car: (
             addOnDidFailLoadingMapListener {
                 if (failed) return@addOnDidFailLoadingMapListener
                 failed = true
-                getMapAsync { map -> map.setStyle(Style.Builder().fromJson(empty(dark))) { it.draw(track, car?.invoke(), context) } }
+                getMapAsync { map -> map.setStyle(Style.Builder().fromJson(empty(dark))) { it.draw(track) } }
             }
-            getMapAsync { map -> map.setStyle(Style.Builder().fromUri(STYLES + if (dark) "dark" else "liberty")) { it.draw(track, car?.invoke(), context) } }
+            getMapAsync { map -> map.setStyle(Style.Builder().fromUri(STYLES + if (dark) "dark" else "liberty")) { it.draw(track) } }
         }
     }
     val owner = LocalLifecycleOwner.current
@@ -143,10 +128,27 @@ fun TrackMap(track: List<TrackPoint>, modifier: Modifier, large: Boolean, car: (
             view.onDestroy()
         }
     }
+    // Das Auto liegt als eigenes Zeichen über der Karte, so fährt es ruckelfrei
+    var spot by remember(view) { mutableStateOf<PointF?>(null) }
     if (car != null) LaunchedEffect(view) {
-        snapshotFlow(car).collect { place -> view.getMapAsync { map -> map.style?.getSourceAs<GeoJsonSource>("car")?.setGeoJson(place.json()) } }
+        view.getMapAsync { map ->
+            fun follow() {
+                spot = car().let { map.projection.toScreenLocation(LatLng(it.lat, it.lon)) }
+            }
+            map.addOnCameraMoveListener(::follow)
+            map.addOnCameraIdleListener(::follow)
+            view.addOnDidFinishLoadingMapListener(::follow)
+            launch { snapshotFlow(car).collect { follow() } }
+        }
     }
     AndroidView({ view }, Modifier.fillMaxSize())
+    spot?.let { at ->
+        Box(
+            Modifier.offset { IntOffset(at.x.roundToInt() - 16.dp.roundToPx(), at.y.roundToInt() - 16.dp.roundToPx()) }.size(32.dp)
+                .background(Color.White, CircleShape).padding(2.dp).background(Color(0xFF0060DF), CircleShape),
+            contentAlignment = Alignment.Center
+        ) { Icon(painterResource(R.drawable.profile_car), null, Modifier.size(20.dp), Color.White) }
+    }
     Text(
         "© OpenStreetMap, OpenMapTiles, OpenFreeMap",
         Modifier.align(Alignment.BottomEnd).padding(6.dp).background(Color(0xB3FFFFFF), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 1.dp),

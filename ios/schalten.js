@@ -66,7 +66,7 @@ export function ShiftHint({ kind, live, preview }) {
   }
   return (
     <View pointerEvents="none" style={styles.middle}>
-      <View accessible accessibilityLabel={label} style={[styles.arrow, { backgroundColor: C.button, opacity: lit ? 1 : 0.55 }]}>
+      <View accessible accessibilityLabel={label} style={[styles.arrow, { backgroundColor: '#0060DF', opacity: lit ? 1 : 0.8 }]}>
         <Text style={styles.sign}>▲</Text>
         <Text style={styles.gear}>{state.next}</Text>
       </View>

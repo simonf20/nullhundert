@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -87,12 +88,11 @@ fun ShiftHint(kind: ShiftKind, since: Long) {
         }
         ShiftKind.ARROW -> Box(Modifier.fillMaxSize(), Alignment.Center) {
             Row(
-                named.alpha(if (lit) 1f else 0.55f).background(blue, RoundedCornerShape(32.dp)).padding(horizontal = 34.dp, vertical = 10.dp),
+                named.alpha(if (lit) 1f else 0.8f).background(Color(0xFF0060DF), RoundedCornerShape(32.dp)).padding(horizontal = 34.dp, vertical = 10.dp),
                 Arrangement.spacedBy(14.dp), Alignment.CenterVertically
             ) {
-                val ink = MaterialTheme.colorScheme.onPrimary
-                Text("▲", color = ink, fontSize = 40.sp)
-                Text("${advice.next}", color = ink, fontSize = 68.sp, fontWeight = FontWeight.Bold)
+                Text("▲", color = Color.White, fontSize = 40.sp)
+                Text("${advice.next}", color = Color.White, fontSize = 68.sp, fontWeight = FontWeight.Bold)
             }
         }
     }

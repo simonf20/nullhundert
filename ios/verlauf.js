@@ -60,6 +60,27 @@ export function wayBetween(track, end) {
   return [[0, ...placeAt(track, 0)], ...inside, [end, ...placeAt(track, end)]];
 }
 
+/**
+ * Ort zu jedem Wert der Kurve, für das Abspielen eines Laufs. Das GPS meldet Orte nur einmal pro Sekunde und etwas verspätet,
+ * darum fährt das Auto auf dem gemeldeten Weg so weit, wie die gemessene Strecke way in m sagt.
+ */
+export function courseOf(track, way) {
+  const points = wayBetween(track, track[track.length - 1][0]);
+  const shrink = Math.cos((points[0][1] * Math.PI) / 180);
+  const apart = (a, b) => Math.hypot((b[1] - a[1]) * 111320, (b[2] - a[2]) * 111320 * shrink);
+  let i = 1;
+  let done = 0; // m bis zum Punkt i - 1
+  return way.map((m, n) => {
+    const goal = m - way[0];
+    while (i < points.length - 1 && done + apart(points[i - 1], points[i]) < goal) done += apart(points[i - 1], points[i++]);
+    const [a, b] = [points[i - 1], points[i]];
+    const share = (goal - done) / Math.max(0.01, apart(a, b));
+    // Reicht der gemeldete Weg nicht ganz, geht es geradeaus weiter, aber nicht weit
+    const part = Math.min(share, i === points.length - 1 ? 1.5 : 1);
+    return [n * CURVE_STEP, a[1] + (b[1] - a[1]) * part, a[2] + (b[2] - a[2]) * part];
+  });
+}
+
 /** Kartenausschnitt, in den die ganze Strecke mit etwas Rand passt. */
 export function cameraFor(track, width, height) {
   const lats = track.map((p) => p[1]);

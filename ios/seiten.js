@@ -31,7 +31,7 @@ import { CURVE_STEP, WAY_UNITS, makeDistance, makeSplit } from './messung';
 import { choose } from './rahmen';
 import { SIGNALS } from './signal';
 import { LANGUAGES, decimal, t as text } from './sprache';
-import { channels, placeAt } from './verlauf';
+import { channels, placeAt, courseOf } from './verlauf';
 
 const FIRST = BAND + 8; // Dort beginnt auf jedem Reiter das erste Element unter der Titelleiste
 const MIN_SPAN = 10; // in der gewählten Einheit
@@ -621,6 +621,7 @@ export function RunDetails({ run, runs, cfg: settings, onDelete, onCar, onLoad, 
   const [picked, setPicked] = useState(null); // angetippter Abschnitt, er bestimmt die große Zahl und den Ausschnitt im Diagramm
   const [jump, setJump] = useState(null); // angetippter Höchstwert, siehe placeOf
   const player = useMemo(() => new Player(run.curve.length, CURVE_STEP, RUN_SPEEDS), [run]);
+  const course = useMemo(() => run.track && courseOf(run.track, channels(run).way), [run]);
   const cfg = picked ? { ...settings, main: picked } : inRuns(settings);
   const shownKey = headline(run, cfg).key;
   const car = carOf(run, cfg);
@@ -655,10 +656,10 @@ export function RunDetails({ run, runs, cfg: settings, onDelete, onCar, onLoad, 
         <RunCharts key={`${run.time} ${shownKey} ${!!picked} ${jump?.id}`} run={run} runs={runs} cfg={cfg} only={!!picked} jump={jump} player={player} />
       </View>
       {run.track && (
-        <MiniMap track={run.track} player={player} height={190} onOpen={() => {
+        <MiniMap track={course} player={player} height={190} onOpen={() => {
           const [zero] = headlineSpan(run, cfg);
           const seen = Object.entries(run.obd ?? {}).filter(([key]) => cfg.obdValues.includes(key));
-          onMap({ track: run.track, data: channels({ ...run, obd: Object.fromEntries(seen) }, zero), step: CURVE_STEP, zero, speeds: RUN_SPEEDS });
+          onMap({ track: course, data: channels({ ...run, obd: Object.fromEntries(seen) }, zero), step: CURVE_STEP, zero, speeds: RUN_SPEEDS });
         }} />
       )}
       <Quality run={run} cfg={cfg} />
