@@ -140,7 +140,10 @@ class MeasureService : MediaBrowserService() {
     }
 
     private fun onFix(raw: Fix) {
-        if (raw.between) return measurer.onFix(raw)
+        if (raw.between) {
+            live.quick(raw)
+            return measurer.onFix(raw)
+        }
         val fix = CarData.fix(raw)
         Runs.gpsSource = fix.source
         live.onFix(fix)

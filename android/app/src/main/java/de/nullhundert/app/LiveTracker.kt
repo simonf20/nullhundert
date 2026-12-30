@@ -43,6 +43,7 @@ class LiveTracker {
     private var speed = 0.0
     private var offSince = Double.NaN
     private var boxed = false
+    private var latest: Fix? = null
     private var gap: Double? = null // mittlerer Abstand der GPS-Werte in s
 
     // Mittel des Sensors seit dem letzten GPS-Wert
@@ -72,6 +73,7 @@ class LiveTracker {
         sum = Vec(0.0, 0.0, 0.0)
         count = 0
         boxed = false
+        latest = null
         gap = null
         forget()
         resetPeaks()
@@ -144,12 +146,27 @@ class LiveTracker {
         }
     }
 
+    /** Abstand der GPS-Werte, mit den Zwischenwerten externer Geräte */
+    private fun pace(fix: Fix) {
+        val before = latest
+        latest = fix
+        if (before?.source != fix.source) gap = null
+        val apart = if (before != null && before.source == fix.source) fix.t - before.t else 0.0
+        if (apart > 0 && apart < 3) gap = gap?.let { it + (apart - it) * 0.1 } ?: apart
+    }
+
+    /** Zwischenwert eines externen GPS: Das Tempo ist damit immer frisch, gelernt wird weiter nur einmal pro Sekunde. */
+    fun quick(fix: Fix) {
+        if (fix.source == GpsKind.OBD) return
+        pace(fix)
+        speed = if (fix.speed < 0.4) 0.0 else fix.speed
+        peakSpeed = max(peakSpeed, kmh)
+    }
+
     fun onFix(fix: Fix) {
         val before = lastFix
         lastFix = fix
-        val apart = if (before != null && before.source == fix.source) fix.t - before.t else 0.0
-        if (before?.source != fix.source) gap = null
-        if (apart > 0 && apart < 3) gap = gap?.let { it + (apart - it) * 0.1 } ?: apart
+        pace(fix)
         speed = when {
             fix.speed < 0.4 -> 0.0
             forward == null -> fix.speed

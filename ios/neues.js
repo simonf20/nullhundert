@@ -8,6 +8,7 @@ export const VERSION = app.expo.version;
 
 const NEWS = [
   ['1.16', [
+    'Startklar nach dem Sperren: Geräte bleiben verbunden und das Widget reagiert weiter, die Dauer wählst du unter „CarPlay“',
     'RaceBox misst jetzt auch die Beschleunigung. Dann muss sie fest liegen, das Handy nicht mehr',
     'Eigene Strecken auch in Meilen oder Fuß',
     'Auswahl oben rechts mit Text oder nur als Symbol, dazu ein grauer Hintergrund und der Strich in 0 - 100 mit oder ohne Abstand. Alles zum Aussehen steht in den Einstellungen unter „Optik“',

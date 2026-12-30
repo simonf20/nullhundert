@@ -8,9 +8,9 @@ const timesWidget = requireOptionalNativeModule('ExpoWidgets') ? require('./zeit
 const watch = requireOptionalNativeModule('Uhr');
 
 const POLL = 1000; // ms zwischen zwei Blicken in den Speicher des Widgets
-export const STAY = 30 * 60000; // ms, so lange bleibt die App nach dem Verlassen startklar
+const MOST = 4 * 3600000; // ms, so lange zeigt das Widget höchstens eine laufende Messung
 
-/** CarPlay ist verbunden oder die App auf der Uhr offen. Nur dann lohnt es sich, startklar zu bleiben. */
+/** CarPlay ist verbunden oder die App auf der Uhr offen. So lange bleibt die App auf jeden Fall startklar. */
 export const hasPartner = () => !!watch && (watch.inCar() || watch.isOpen());
 
 export class Remote {
@@ -87,7 +87,7 @@ export class Remote {
     // Bis wann die App wach bleibt, darf sich um ein paar Minuten verschieben, ohne das Widget neu zu zeichnen
     const key = JSON.stringify([props, on ? 0 : Math.round(until / 300000)]);
     const entries = [{ date: new Date(), props }];
-    if (!props.asleep) entries.push({ date: new Date(on ? Date.now() + STAY * 8 : until), props: { ...props, on: false, mode: 'off', asleep: true } });
+    if (!props.asleep) entries.push({ date: new Date(on ? Date.now() + MOST : until), props: { ...props, on: false, mode: 'off', asleep: true } });
     this.next = { key, entries };
     this.write();
   }
