@@ -690,6 +690,11 @@
     <string name="status_turns">Rotate the status</string>
     <string name="status_turns_detail">Shows source, accuracy, satellites and the OBD adapter one after the other. When off, a tap switches</string>
     <string name="say_spot_last">Last time here: %1$s</string>
+    <string name="status_open">Not yet</string>
+    <string name="status_searching">Searching</string>
+    <string name="status_no_signal">No signal</string>
+    <string name="status_lost">Lost</string>
+    <string name="status_linked">Connected</string>
     <string name="fold">Collapse values</string>
     <string name="unfold">Expand values</string>
     <string name="chart">Chart</string>
@@ -750,6 +755,10 @@
     <string name="detail_oil">Oil, max.</string>
     <string name="detail_exhaust">Exhaust, max.</string>
     <string name="detail_cat">Catalyst, max.</string>
+    <string-array name="news_1_26">
+        <item>Status: centred. With three tiles, the accuracy, the sensor and the adapter appear below GPS, calibration and OBD</item>
+        <item>Rotating status: each value stays for 3 seconds</item>
+    </string-array>
     <string-array name="news_1_25">
         <item>Run details: starting point right below the map. In the large map you page between chart, values and coordinates and swipe them down</item>
         <item>Power curve: now appears for every run with engine speed and torque, even without full throttle. Below it you see the maximum accelerator</item>

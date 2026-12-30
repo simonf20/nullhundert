@@ -640,7 +640,7 @@ const RECENT = 10 * 60000; // So lange bleibt ein verlorener OBD-Adapter rot
 /** Wie der Status aussieht: als Zeile ohne Kachel, in einer oder in drei Kacheln */
 export const STATUS_LOOKS = [['none', 'Ohne Kachel'], ['one', 'Eine Kachel'], ['three', 'Drei Kacheln']];
 
-const TURN = 2500; // ms, so lange steht jede Angabe im Statuslauf
+const TURN = 3000; // ms, so lange steht jede Angabe im Statuslauf
 
 /** Text, der beim Wechsel kurz einblendet. */
 function Turning({ text, style }) {
@@ -654,8 +654,9 @@ function Turning({ text, style }) {
 }
 
 /**
- * Status auf „Messen“ und „Live“: GPS, Kalibrierung und OBD, je mit einem Punkt an fester Stelle. look = Schlüssel aus STATUS_LOOKS.
+ * Status auf „Messen“ und „Live“: GPS, Kalibrierung und OBD, je mit einem Punkt, mittig in ihrem Drittel. look = Schlüssel aus STATUS_LOOKS.
  * Mit turning laufen dahinter Quelle, Abweichung, Satelliten und der Name des Adapters durch, sonst wechselt sie ein Tipp. Das iPhone selbst nennt die Anzeige nicht als Quelle.
+ * In drei Kacheln bleiben die Namen stehen, und die Angaben wechseln in der Zeile darunter.
  * idle = Es ist kein Sensor an, etwa ohne Erlaubnis für den Standort. obd = { on, lost, name, onOpen }, lost = wann die Verbindung abbrach. onCalibrate richtet den Sensor neu aus.
  */
 export function SourceBar({ live: source, look, turning, idle, obd, onCalibrate }) {
@@ -667,35 +668,46 @@ export function SourceBar({ live: source, look, turning, idle, obd, onCalibrate 
   const three = look === 'three';
   const lost = obd.lost && Date.now() - obd.lost < RECENT;
   // iOS nennt die Satelliten nur für ein externes GPS
-  const gps = ['GPS', ...(on ? [GPS_KINDS[status.source]?.label, accuracy !== undefined && `±${decimal(accuracy, 1)} m`, satellites !== undefined && t('{x} Satelliten', { x: satellites })] : [])].filter(Boolean);
+  const [kind, spread, count] = on ? [GPS_KINDS[status.source]?.label, accuracy !== undefined && `±${decimal(accuracy, 1)} m`, satellites !== undefined && t('{x} Satelliten', { x: satellites })] : [];
+  const gps = ['GPS', kind, spread, count].filter(Boolean);
   const calibration = [t('Kalibrierung'), ...(boxed ? ['RaceBox'] : [])];
   const adapter = ['OBD', obd.on && obd.name].filter(Boolean);
+  // Zweite Zeile der drei Kacheln. Fehlt eine Angabe, steht dort, was los ist oder was ein Tipp macht.
+  const below = {
+    gps: [spread, count, kind].filter(Boolean), calibration: asleep ? [] : [aligned ? (boxed ? 'RaceBox' : 'iPhone') : t('Noch offen')],
+    adapter: [obd.on ? obd.name || t('Verbunden') : lost ? t('Getrennt') : t('Verbinden')],
+  };
+  if (!below.gps.length) below.gps = [on ? t('Sucht') : t('Kein Signal')];
   const turn = turning ? Math.floor(Date.now() / TURN) : 0;
-  const item = (steps, step, color) => (
-    <View style={[styles.sourceName, three && [styles.source, { backgroundColor: C.card }]]}>
-      <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: color }} />
-      <Turning text={steps[step % steps.length]} style={[s.soft, tabular, { fontSize: three ? 14 : 13, flexShrink: 1 }, three && { color: C.ink }]} />
-    </View>
-  );
+  const item = (steps, step, color, more) => {
+    const dot = <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: color }} />;
+    if (!three) return <View style={styles.sourceName}>{dot}<Turning text={steps[step % steps.length]} style={[s.soft, tabular, { fontSize: 13, flexShrink: 1 }]} /></View>;
+    return (
+      <View style={[styles.source, { backgroundColor: C.card }]}>
+        <View style={styles.sourceName}>{dot}<Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.2} style={[s.soft, { color: C.ink, fontSize: 14, flexShrink: 1 }]}>{steps[0]}</Text></View>
+        <Turning text={more.length ? more[step % more.length] : '–'} style={[s.soft, tabular, { fontSize: 12, textAlign: 'center' }]} />
+      </View>
+    );
+  };
   const hitSlop = three ? 0 : { top: 12, bottom: 12 };
   return (
     <View style={[styles.sources, three ? { gap: 8, paddingHorizontal: 0 } : look === 'one' && { backgroundColor: C.card, borderRadius: 20, borderCurve: 'continuous', paddingVertical: 13, paddingHorizontal: 16 }]}>
       <Pressable
         accessibilityRole="button" accessibilityLabel={`${gps.join(', ')}, ${t(good ? 'gut' : on ? 'ungenau' : 'kein Signal')}`} hitSlop={hitSlop} disabled={!on}
         onPress={() => setTaps(([a, b]) => [a + 1, b])} style={styles.third}>
-        {item(gps, turn + taps[0], good ? C.live : asleep ? C.off : C.lost)}
+        {item(gps, turn + taps[0], good ? C.live : asleep ? C.off : C.lost, below.gps)}
       </Pressable>
       <Pressable
         accessibilityRole="button" accessibilityLabel={`${calibration.join(', ')}, ${t(aligned ? 'Ja' : 'Nein')}`} hitSlop={hitSlop} disabled={asleep} style={styles.third}
         onPress={() => Alert.alert(t('Kalibrieren?'), `${t('Quelle: {x}', { x: boxed ? 'RaceBox' : 'iPhone' })}\n\n${t(boxed ? 'Im Stand auf ebener Fläche. Die RaceBox liegt fest und zeigt nach vorn. Beim nächsten Beschleunigen wird die Richtung genauer.' : 'Im Stand auf ebener Fläche. Das Handy steckt fest in der Halterung mit dem Display zu dir oder liegt flach mit der Oberkante nach vorn. Beim nächsten Beschleunigen wird die Richtung genauer.')}`, [
           { text: t('Abbrechen'), style: 'cancel' }, { text: t('Kalibrieren'), onPress: onCalibrate },
         ])}>
-        {item(calibration, turn, aligned ? C.live : asleep ? C.off : C.lost)}
+        {item(calibration, turn, aligned ? C.live : asleep ? C.off : C.lost, below.calibration)}
       </Pressable>
       <Pressable
         accessibilityRole="button" accessibilityLabel={[t(obd.on ? 'OBD verbunden' : 'OBD nicht verbunden'), ...adapter.slice(1)].join(', ')} accessibilityHint={obd.on ? undefined : t('Öffnet die Geräte')} hitSlop={hitSlop}
         onPress={() => (obd.on ? setTaps(([a, b]) => [a, b + 1]) : obd.onOpen())} style={styles.third}>
-        {item(adapter, turn + taps[1], obd.on ? C.live : lost ? C.lost : C.off)}
+        {item(adapter, turn + taps[1], obd.on ? C.live : lost ? C.lost : C.off, below.adapter)}
       </Pressable>
     </View>
   );
@@ -727,8 +739,9 @@ export function SwipeCard({ pages, fill, style, footer }) {
   // Beim Wischen wächst oder schrumpft die Karte von einer Seite zur nächsten
   const [tall, setTall] = useState({}); // Höhe je Seite
   const scroll = useRef(new Animated.Value(0)).current;
-  const heights = pages.map((_, i) => tall[i]);
-  const known = !fill && size.width > 0 && heights.every((h) => h > 0);
+  // Eine noch nicht gemessene Seite zählt so hoch wie die sichtbare. Nie bestimmt die höchste Seite die Karte.
+  const heights = pages.map((_, i) => tall[i] ?? tall[at]);
+  const known = !fill && size.width > 0 && tall[at] > 0;
   const height = !known ? undefined : pages.length < 2 ? heights[0]
     : scroll.interpolate({ inputRange: pages.map((_, i) => i * size.width), outputRange: heights, extrapolate: 'clamp' });
   return (
@@ -746,17 +759,21 @@ export function SwipeCard({ pages, fill, style, footer }) {
       <Animated.View style={fill ? { flex: 1 } : { height, overflow: 'hidden' }}>
       <ScrollView
         ref={pager} horizontal pagingEnabled showsHorizontalScrollIndicator={false} scrollEventThrottle={16} style={fill && { flex: 1 }}
-        contentContainerStyle={!fill && { alignItems: 'flex-start' }} onLayout={(e) => (fill || e.nativeEvent.layout.width !== size.width) && setSize(e.nativeEvent.layout)}
+        contentContainerStyle={!fill && { alignItems: 'flex-start' }} onLayout={(e) => {
+          const next = e.nativeEvent.layout;
+          if (next.width > 0 && (fill || next.width !== size.width)) setSize(next); // verdeckt meldet iOS manchmal 0
+        }}
+        onMomentumScrollEnd={(e) => scroll.setValue(e.nativeEvent.contentOffset.x)}
         onScroll={(e) => {
           scroll.setValue(e.nativeEvent.contentOffset.x);
           if (size.width > 0) setPage(Math.round(e.nativeEvent.contentOffset.x / size.width));
         }}>
         {size.width > 0 && pages.map(([name, content], i) => (
           <View
-            key={name} style={{ width: size.width, paddingHorizontal: 14 }}
+            key={name} style={[{ width: size.width, paddingHorizontal: 14 }, !fill && !known && i !== at && { height: 0, overflow: 'hidden' }]}
             onLayout={(e) => {
               const next = e.nativeEvent.layout.height;
-              setTall((old) => (old[i] === next ? old : { ...old, [i]: next }));
+              if (next > 0) setTall((old) => (old[i] === next ? old : { ...old, [i]: next }));
             }}>
             {fill ? content({ width: size.width - 28, height: size.height }) : content}
           </View>
@@ -980,9 +997,9 @@ const styles = StyleSheet.create({
   stateNumber: { fontSize: 88, fontWeight: '700', letterSpacing: -3.5, flexShrink: 1, ...tabular },
   headRoom: { position: 'absolute', top: 0, left: 0, right: 0, height: 220 }, // reicht für die Titelleiste
   tile: { flex: 1, borderRadius: 16, borderCurve: 'continuous', paddingHorizontal: 10, paddingVertical: 9, gap: 1 },
-  source: { borderRadius: 18, borderCurve: 'continuous', paddingHorizontal: 11, minHeight: 44 },
+  source: { borderRadius: 18, borderCurve: 'continuous', paddingHorizontal: 8, paddingVertical: 8, gap: 1, minHeight: 52, justifyContent: 'center' },
   third: { flex: 1 },
-  sourceName: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  sourceName: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
   sources: { flexDirection: 'row', paddingHorizontal: 8 },
   tileBig: { paddingHorizontal: 12, paddingVertical: 10, gap: 2 },
   swipeHead: { flexDirection: 'row', alignItems: 'center', paddingLeft: 20, paddingRight: 14 },

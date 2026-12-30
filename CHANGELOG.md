@@ -1,5 +1,20 @@
 # Änderungen
 
+## 1.26
+
+### Android 1.26.0
+
+- Status: Punkt und Name stehen mittig, bei jeder Kachelart
+- Status in drei Kacheln: Der Name bleibt stehen, darunter Abweichung und Satelliten, der Sensor der Kalibrierung und der Name des OBD-Adapters. Fehlt etwas, steht dort „Kein Signal“, „Noch offen“, „Getrennt“ oder „Verbinden“
+- Automatischer Statuslauf: Jede Angabe steht 3 statt 2,5 Sekunden
+
+### iPhone 1.26.0
+
+- Status: Punkt und Name stehen mittig, bei jeder Kachelart
+- Status in drei Kacheln: Der Name bleibt stehen, darunter Abweichung und Satelliten, der Sensor der Kalibrierung und der Name des OBD-Adapters. Fehlt etwas, steht dort „Kein Signal“, „Noch offen“, „Getrennt“ oder „Verbinden“
+- Automatischer Statuslauf: Jede Angabe steht 3 statt 2,5 Sekunden
+- Kacheln zum Wischen (Zeiten, Wege, Fahrdynamik, Fahrzeugdaten): Die Karte richtet sich nur noch nach der gezeigten Seite, auch solange die anderen noch nicht gemessen sind
+
 ## 1.25
 
 ### Android 1.25.0
