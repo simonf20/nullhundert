@@ -923,6 +923,26 @@ function Main() {
     },
   })));
   const shownDrives = settings.drives.filter((d) => d.time !== recorder.current?.time);
+  /** Schaltempfehlung zur Fahrt auf der Seite „Analyse“ */
+  const shiftFor = (r, info) => {
+    const key = r.demo ? 'demo' : ownerOf(r);
+    const table = shiftTable(info, settings.learned[key]?.gears);
+    const saved = settings.shifts[key];
+    const take = () => ({ shifts: { ...settings.shifts, [key]: { time: r.time, rows: table } } });
+    const tryOut = () => setShiftPreview(Date.now());
+    return {
+      table, on: settings.shiftOn && !!saved, fresh: table.length > 0 && saved?.time !== r.time,
+      onOn: (on) => {
+        change({ shiftOn: on, ...(on ? take() : null) });
+        if (on) tryOut();
+      },
+      onTake: () => change(take()),
+      onKind: (kind) => {
+        change({ shiftKind: kind });
+        tryOut();
+      },
+    };
+  };
   const pages = [
     {
       key: 'measure',
@@ -961,26 +981,6 @@ function Main() {
         drives={shownDrives} onOpenDrive={(d) => setOpenedDrive(d.time)} onDeleteDrive={confirmDeleteDrive} onImport={importFile} /> },
   ];
 
-  /** Schaltempfehlung zur Fahrt auf der Seite „Analyse“ */
-  const shiftFor = (r, info) => {
-    const key = r.demo ? 'demo' : ownerOf(r);
-    const table = shiftTable(info, settings.learned[key]?.gears);
-    const saved = settings.shifts[key];
-    const take = () => ({ shifts: { ...settings.shifts, [key]: { time: r.time, rows: table } } });
-    const tryOut = () => setShiftPreview(Date.now());
-    return {
-      table, on: settings.shiftOn && !!saved, fresh: table.length > 0 && saved?.time !== r.time,
-      onOn: (on) => {
-        change({ shiftOn: on, ...(on ? take() : null) });
-        if (on) tryOut();
-      },
-      onTake: () => change(take()),
-      onKind: (kind) => {
-        change({ shiftKind: kind });
-        tryOut();
-      },
-    };
-  };
   const openLoad = (r) => setLoadForm({ ...toLoadForm(r.load ?? settings.lastLoad?.load), time: r.time, measured: r.weather ? r.weather.temperature : null });
   const signal = (off && !preview) || settings.signal === 'off' ? null : {
     kind: settings.signal, live, goal: main, preview: off,
