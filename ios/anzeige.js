@@ -23,10 +23,10 @@ import { decimal, t, unitText } from './sprache';
 /** Höhe des Streifens unter der Titelleiste, in dem die Messanzeige läuft. Die Kacheln beginnen erst darunter. */
 export const BAND = 14;
 
-// Blätter liegen eine Ebene höher und sind darum im dunklen Design heller, im hellen leicht grau mit weißen Kacheln.
-const SHEET = { ground: '#131315', card: '#2A2A2D', inner: '#3A3A3C', line: '#404043', track: '#48484A' };
+// Blätter liegen eine Ebene höher. Im dunklen Design sind ihre Kacheln darum heller, der Hintergrund bleibt schwarz, im hellen leicht grau mit weißen Kacheln.
+const SHEET = { ground: '#000000', card: '#2C2C2E', inner: '#3A3A3C', line: '#404043', track: '#48484A' };
 // In Variante 2 ist der Hintergrund das Grau und die Kachel dunkler
-const SHEET2 = { ...SHEET, ground: '#232326', card: '#121214', inner: '#232326' };
+const SHEET2 = { ...SHEET, ground: '#1C1C1E', card: '#000000', inner: '#1C1C1E' };
 const SHEET_LIGHT = '#F4F4F8';
 export const THIN = StyleSheet.hairlineWidth * 2; // alle Trennlinien
 /** Mischt zu einer Farbe wie #1E1F21 einen Anteil Weiß. */
@@ -39,12 +39,12 @@ const LIGHT = {
   blue: '#0060DF', button: '#0060DF', good: '#1B7A35', bad: '#C4281C', delete: '#D92D20', ghost: '#A9A9B0', track: '#DADAE0', thumb: '#FFFFFF', faint: '#5C5C62', record: '#E0281C', within: '#F28A00', reached: '#1B9E3F', off: '#C9C9D0', live: '#00B341', lost: '#FF1A12',
 };
 const DARK = {
-  ground: '#000000', card: '#1F1F22', inner: '#2E2E31', bar: '#111113', line: '#38383A', ink: '#FFFFFF', soft: '#A5A5AD',
+  ground: '#000000', card: '#1C1C1E', inner: '#2C2C2E', bar: '#111113', line: '#38383A', ink: '#FFFFFF', soft: '#A5A5AD',
   blue: '#4C9BFF', button: '#0060DF', good: '#32D76B', bad: '#FF6961', delete: '#D92D20', ghost: '#77777F', track: '#3A3A3C', thumb: '#17171A', faint: '#B9B9C0', record: '#FF453A', within: '#FF9F0A', reached: '#32D76B', off: '#48484C', live: '#1FE066', lost: '#FF3B30',
 };
 // Variante 1 wie in den Apps von Apple: weißer oder schwarzer Hintergrund mit grauen Kacheln. Variante 2 tauscht beides.
 const WHITE = { ...LIGHT, ground: LIGHT.card, card: LIGHT.ground, inner: LIGHT.card, line: '#CCCCD4', track: '#D0D0D7' };
-const DARK2 = { ...DARK, ground: '#1C1C1E', card: DARK.ground, inner: '#1C1C1E', line: '#2C2C2E' };
+const DARK2 = { ...DARK, ground: DARK.card, card: DARK.ground, inner: DARK.card, line: '#2C2C2E' };
 export const tabular = { fontVariant: ['tabular-nums'] };
 export const gText = (v) => sec(Math.abs(v));
 
@@ -85,7 +85,7 @@ function themeFor(dark, second, chosen, up, whole) {
     if (!up) themes.set(key, theme(own ? { ...base, ground: own, ...(dark ? tiles : null) } : base));
     else if (!dark) themes.set(key, theme({ ...base, ground: own ? lighter(own, 0.25) : second ? SHEET_LIGHT : base.ground }));
     else if (second) themes.set(key, theme({ ...base, ...SHEET2, ...tint({ ground: 0.14, card: 0.05, inner: 0.14, line: 0.25, track: 0.31 }) }));
-    else themes.set(key, theme({ ...base, ...SHEET, ...tint({ ground: 0.07, card: 0.18, inner: 0.25, line: 0.31, track: 0.31 }) }));
+    else themes.set(key, theme({ ...base, ...SHEET, ...tint({ ground: 0, card: 0.18, inner: 0.25, line: 0.31, track: 0.31 }) }));
   }
   return themes.get(key);
 }
@@ -175,8 +175,8 @@ export function PageTitle({ title, profile, onPress }) {
   );
 }
 
-/** Hintergrund in der Farbe der Seite, der bei solid (0 bis 1) anfängt auszulaufen. Darunter rollt der Inhalt weg. top = Abstand von oben */
-export function Veil({ height, solid, top = 0 }) {
+/** Hintergrund in der Farbe der Seite, der bei solid (0 bis 1) anfängt auszulaufen. Darunter rollt der Inhalt weg. top = Abstand von oben, soft = Stelle, ab der fast nichts mehr deckt */
+export function Veil({ height, solid, top = 0, soft }) {
   const { C, clear } = useTheme();
   if (clear) return null;
   return (
@@ -185,6 +185,7 @@ export function Veil({ height, solid, top = 0 }) {
         <Defs>
           <LinearGradient id="veil" x1="0" y1="0" x2="0" y2="1">
             <Stop offset={solid} stopColor={C.ground} stopOpacity={1} />
+            {soft && <Stop offset={soft} stopColor={C.ground} stopOpacity={0.15} />}
             <Stop offset={1} stopColor={C.ground} stopOpacity={0} />
           </LinearGradient>
         </Defs>
@@ -209,7 +210,7 @@ function HeadFill() {
   return (
     <>
       <View style={{ height, backgroundColor: head, opacity: clear ? 0.45 : 0.97 }} />
-      <Veil top={height} height={SOFT} solid={0} />
+      <Veil top={height} height={SOFT} solid={0.1} soft={0.6} />
     </>
   );
 }

@@ -21,7 +21,7 @@
 - Analyse: Fahrt, Vergleich und Werkzeuge verschwinden beim schnellen Rollen nach unten und kommen beim Rollen nach oben wieder
 - „Nächste Messung hier starten“ steht in der Fahrt weiter oben, unter „Analyse öffnen“
 - Hintergrund „Nur Kopf“ mit gedeckter Leiste: Der Inhalt läuft unter der Leiste weich aus
-- Dunkles Design: Hintergrund in Einstellungen und Fahrtdetails dunkler, Kacheln minimal heller
+- Dunkles Design: Hintergrund in Einstellungen und Fahrtdetails schwarz wie auf den übrigen Seiten, die Kacheln bleiben heller
 
 ## 1.22
 

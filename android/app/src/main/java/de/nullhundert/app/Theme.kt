@@ -53,9 +53,9 @@ private val Dark = darkColorScheme(
     surface = Color(0xFF121318), onSurface = Color(0xFFE3E2E6),
     surfaceVariant = Color(0xFF44474F), onSurfaceVariant = Color(0xFFC5C6D0),
     outline = Color(0xFF8F909A), outlineVariant = Color(0xFF3A3C43),
-    surfaceBright = Color(0xFF1E1E21), surfaceDim = Color(0xFF121318),
+    surfaceBright = Color(0xFF1C1C1E), surfaceDim = Color(0xFF121318),
     surfaceContainerLowest = Color(0xFF0D0E13), surfaceContainerLow = Color(0xFF1A1B20),
-    surfaceContainer = Color.Black, surfaceContainerHigh = Color(0xFF2B2B2F),
+    surfaceContainer = Color.Black, surfaceContainerHigh = Color(0xFF2C2C2E),
     surfaceContainerHighest = Color(0xFF313134)
 )
 
@@ -117,8 +117,7 @@ fun NullhundertTheme(wallpaper: Boolean, swapped: Boolean, ground: Ground, conte
         else -> Light
     }.let {
         if (!swapped) return@let it
-        val back = if (it.surfaceBright == Dark.surfaceBright) Color(0xFF1A1A1C) else it.surfaceBright // als Hintergrund etwas dunkler denn als Kachel
-        it.copy(surfaceContainer = back, surfaceBright = it.surfaceContainer, surfaceContainerHigh = back)
+        it.copy(surfaceContainer = it.surfaceBright, surfaceBright = it.surfaceContainer, surfaceContainerHigh = it.surfaceBright)
     }.let {
         val own = ground.color(dark) ?: return@let it
         if (dark && ground == Ground.GRAY) it.copy(surfaceContainer = own, surfaceBright = Color(0xFF1F1F21), surfaceContainerHigh = Color(0xFF2D2D30)) else it.copy(surfaceContainer = own)

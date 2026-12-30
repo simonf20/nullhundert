@@ -148,7 +148,7 @@ private fun SourceBar(state: UiState, live: Live?, onCalibrate: () -> Unit, onOb
         !gps.on || !state.statusSats -> null
         state.demo -> 17
         gps.source != null -> state.devices.find { it.first.kind != null }?.second?.satellites
-        else -> MotionSensors.used
+        else -> MotionSensors.used?.takeIf { it > 0 }
     }
     val exact = when {
         !gps.on -> ""
