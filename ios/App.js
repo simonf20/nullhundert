@@ -173,6 +173,7 @@ function Main() {
     obdSpeed: false, // Tempo vom OBD-Adapter statt vom Handy-GPS
     netTorque: false, // die eigene Reibung des Motors vom gemeldeten Drehmoment abziehen
     shiftOn: false, shiftTone: true, shiftKind: 'arrow', shifts: {}, // Schaltempfehlung, je Profil: { time, rows: [{ gear, rpm, kmh }] }
+    axes: {}, // Kalibrierung je Sensor, siehe LiveTracker
     learned: {}, // je Profil gelernt: { gears: [[Verhältnis, Anzahl]], speed: { factor, delay } }
     forces: Object.keys(FORCES), // Fahrwerte beim Messen
     hidden: HIDDEN, // ausgeblendete Kacheln
@@ -210,6 +211,7 @@ function Main() {
   const startedAt = useRef(0); // Beginn der Messung, für das letzte Ergebnis im Auto
   const course = useRef([]); // Tempo seit Beginn des Laufs, für die Kurve im Auto
   const tracker = useMemo(() => new LiveTracker(), []);
+  tracker.onSaved = (axes) => setSettings((s) => ({ ...s, axes }));
   // Strecke und Höhenprofil seit dem Zurücksetzen. Die Demo hat eine eigene.
   const trips = useMemo(() => ({ own: new Trip(), demo: new Trip() }), []);
   const trip = () => (demo.current ? trips.demo : trips.own);
@@ -433,6 +435,7 @@ function Main() {
         const stored = await AsyncStorage.getItem('nullhundert');
         if (!stored) setGuide(true); // allererster Start
         const saved = JSON.parse(stored ?? '{}');
+        tracker.saved = saved.axes ?? {};
         if (Array.isArray(saved.runs)) setRuns((list) => [...list, ...saved.runs]);
         setSettings((s) => ({
           // Seit 1.16 gibt es Strecken als Ziel. Wer vorher eigene Abschnitte hatte, bekommt sie einmal dazu.
@@ -454,7 +457,7 @@ function Main() {
           devices: saved.devices ?? s.devices,
           obdSpeed: saved.obdSpeed ?? s.obdSpeed,
           netTorque: saved.netTorque === true, shiftOn: saved.shiftOn === true, shiftTone: saved.shiftTone !== false, spot: saved.spot ?? null, shiftKind: saved.shiftKind ?? s.shiftKind,
-          learned: saved.learned ?? s.learned, shifts: saved.shifts ?? s.shifts,
+          axes: saved.axes ?? s.axes, learned: saved.learned ?? s.learned, shifts: saved.shifts ?? s.shifts,
           obdValues: Array.isArray(saved.obdValues) ? saved.obdValues.filter((key) => VALUES[key]) : s.obdValues,
           // Bis 1.17 gab es nur eine Auswahl für beides
           measured: Array.isArray(saved.measured ?? saved.obdValues) ? (saved.measured ?? saved.obdValues).filter((key) => VALUES[key]) : s.measured, recordAll: saved.recordAll !== false,
@@ -683,6 +686,7 @@ function Main() {
   function stop() {
     release.current?.();
     release.current = null;
+    tracker.keeps = true;
     if (demo.current) tracker.reset(); // Was die Demo gelernt hat, gilt nicht für das Handy
     saveDrive();
     remember();
@@ -708,6 +712,7 @@ function Main() {
     startedAt.current = Date.now();
     setDemoMax(NO_MAX);
     lastUse.current = Date.now();
+    tracker.keeps = !kind;
     if (kind) tracker.reset(); else tracker.restart();
     boxedNow.current = tracker.boxed;
     setBoxed(tracker.boxed);
@@ -940,10 +945,9 @@ function Main() {
 
   /** Fängt ohne Bestwerte an. Höchstwerte früherer Gäste zeigt keine Seite mehr. */
   const withoutGuests = (o) => Object.fromEntries(Object.entries(o).filter(([key]) => !key.startsWith('guest')));
-  /** Fahrtrichtung vergessen. Die App lernt sie beim nächsten Beschleunigen neu. */
-  const learnAgain = () => {
+  const calibrate = () => {
     if (measurer.phase === 'RUNNING') return;
-    tracker.moved(tracker.boxed);
+    tracker.calibrate();
     if (measurer.phase !== 'OFF') measurer.begin();
   };
   // Verbunden heißt: Das Auto antwortet. Die Demo bringt ihr eigenes mit.
@@ -1072,11 +1076,11 @@ function Main() {
       },
       content: (
         <MeasurePage
-          texts={texts} obd={onObd} onLearn={learnAgain} idle={off && !located} off={off} running={running} live={live} finished={finished} runs={runs} drives={shownDrives} cfg={settings} onOpen={open} onOpenDrive={(d) => setOpenedDrive(d.time)}
+          texts={texts} obd={onObd} onCalibrate={calibrate} idle={off && !located} off={off} running={running} live={live} finished={finished} runs={runs} drives={shownDrives} cfg={settings} onOpen={open} onOpenDrive={(d) => setOpenedDrive(d.time)}
           onToggle={off ? start : stop} spot={spot} near={near} spotRun={runs.find((r) => r.time === spot?.time)} onSpot={() => change({ spot: null })} />
       ),
     },
-    { key: 'speed', title: t('Live'), profile, content: <SpeedPage cfg={settings} obd={onObd} onLearn={learnAgain} live={live} demo={!off && demo.current} max={!off && demo.current ? demoMax : maxOf(settings, runs)} onReset={resetMax} /> },
+    { key: 'speed', title: t('Live'), profile, content: <SpeedPage cfg={settings} obd={onObd} onCalibrate={calibrate} live={live} demo={!off && demo.current} max={!off && demo.current ? demoMax : maxOf(settings, runs)} onReset={resetMax} /> },
     {
       key: 'engine',
       title: t('Analyse'),

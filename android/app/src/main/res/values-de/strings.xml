@@ -655,10 +655,10 @@
     <string name="source_none">kein Signal</string>
     <string name="obd_connected">OBD verbunden</string>
     <string name="obd_missing">OBD nicht verbunden</string>
-    <string name="learn_title">Gyro neu kalibrieren?</string>
-    <string name="learn_yes">Neu kalibrieren</string>
-    <string name="learn_text">Die App lernt die Fahrtrichtung neu, wenn du das nächste Mal geradeaus beschleunigst. Das Handy muss dabei fest liegen.</string>
-    <string name="learn_box">Die App lernt die Fahrtrichtung neu, wenn du das nächste Mal geradeaus beschleunigst. Die RaceBox muss dabei fest liegen.</string>
+    <string name="learn_title">Kalibrieren?</string>
+    <string name="learn_yes">Kalibrieren</string>
+    <string name="learn_text">Im Stand auf ebener Fläche. Das Handy steckt fest in der Halterung mit dem Display zu dir oder liegt flach mit der Oberkante nach vorn. Beim nächsten Beschleunigen wird die Richtung genauer.</string>
+    <string name="learn_box">Im Stand auf ebener Fläche. Die RaceBox liegt fest und zeigt nach vorn. Beim nächsten Beschleunigen wird die Richtung genauer.</string>
     <string name="spot_title">Startpunkt</string>
     <string name="spot_as">wie bei %1$s</string>
     <string name="spot_now">Jetzt</string>
@@ -729,6 +729,11 @@
     <string name="detail_oil">Öl, max.</string>
     <string name="detail_exhaust">Abgas, max.</string>
     <string name="detail_cat">Katalysator, max.</string>
+    <string-array name="news_1_21">
+        <item>Bestwerte: Der gewählte Wert bleibt sichtbar, die Fahrt dazu öffnest du darunter. Noch ein Tipp wählt ihn ab</item>
+        <item>Kalibrieren geht jetzt im Stand und bleibt gespeichert</item>
+        <item>GPS, Kalibrierung und OBD stehen klein unter der Hauptkachel</item>
+    </string-array>
     <string-array name="news_1_20">
         <item>Zeile mit GPS, Kalibrierung und OBD ist einzeilig, aktualisiert sich auch ohne Messung und lässt sich ausblenden</item>
         <item>Die gelernte Fahrtrichtung bleibt beim Starten der Messung erhalten</item>
@@ -873,7 +878,9 @@
     <string name="pro_see">Nullhundert Pro ansehen</string>
     <string name="sources_tile">GPS, Kalibrierung und OBD</string>
     <string name="measure_and_live">Messen und Live</string>
-    <string name="calibrated">Kalibriert</string>
-    <string name="not_calibrated">Nicht kalibriert</string>
     <string name="with_foot">%1$s mit 1 ft</string>
+    <string name="calibration">Kalibrierung</string>
+    <string name="calibration_box">Kalibrierung RaceBox</string>
+    <string name="open_drive">Fahrt öffnen</string>
+    <string name="yes">Ja</string>
 </resources>

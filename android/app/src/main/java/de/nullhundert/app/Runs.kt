@@ -585,6 +585,20 @@ object Runs {
         get() = prefs.getString("learned", null)
         set(value) = prefs.edit().putString("learned", value).apply()
 
+    /** Kalibrierung je Sensor: Lage im Stand und Richtung nach vorn, siehe LiveTracker. */
+    private val axes = HashMap<Boolean, Pair<Vec, Vec>?>()
+
+    fun savedAxes(box: Boolean): Pair<Vec, Vec>? = axes.getOrPut(box) {
+        val v = prefs.getString(if (box) "axesBox" else "axesPhone", null)?.split(';')?.mapNotNull { it.toDoubleOrNull() }
+        if (v?.size == 6) Vec(v[0], v[1], v[2]) to Vec(v[3], v[4], v[5]) else null
+    }
+
+    fun saveAxes(box: Boolean, value: Pair<Vec, Vec>?) {
+        axes[box] = value
+        val text = value?.let { (a, b) -> listOf(a.x, a.y, a.z, b.x, b.y, b.z).joinToString(";") }
+        prefs.edit().putString(if (box) "axesBox" else "axesPhone", text).apply()
+    }
+
     /** Merkt sich ein Gerät, je Platz eines. */
     fun saveDevice(device: Device) {
         if (device.kind != null) ownGps = device else ownObd = device

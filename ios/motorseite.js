@@ -91,10 +91,13 @@ function PowerPlot({ info, other, width, at }) {
 function Legend({ name, value, color, right }) {
   const { C, s } = useTheme();
   return (
-    <View style={{ flex: 1, gap: 1, alignItems: right ? 'flex-end' : 'flex-start' }}>
+    // right: Der Block steht rechts, seine Zeilen beginnen trotzdem alle an derselben Stelle
+    <View style={{ flex: 1, alignItems: right ? 'flex-end' : 'flex-start' }}>
+      <View style={{ gap: 1, maxWidth: '100%' }}>
       <Text style={{ color, fontSize: 15, fontWeight: '600' }}>{name}</Text>
       <Text numberOfLines={1} adjustsFontSizeToFit style={[tabular, { color: C.ink, fontSize: 20, fontWeight: '600' }]}>{value[0]}</Text>
-      <Text style={[s.soft, { fontSize: 15, textAlign: right ? 'right' : 'left' }]}>{value[1]}</Text>
+      <Text style={[s.soft, { fontSize: 15 }]}>{value[1]}</Text>
+      </View>
     </View>
   );
 }

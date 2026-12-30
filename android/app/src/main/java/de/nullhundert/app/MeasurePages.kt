@@ -66,6 +66,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -80,7 +81,7 @@ import kotlin.math.roundToInt
 
 /** Oben Tacho oder G-Kreis, darunter eine Kachel mit den ausgewählten Messwerten und dem Maximum des Profils. */
 @Composable
-fun LivePage(state: UiState, padding: PaddingValues, onReset: () -> Unit, onLearn: () -> Unit, read: () -> Live?) =
+fun LivePage(state: UiState, padding: PaddingValues, onReset: () -> Unit, onCalibrate: () -> Unit, read: () -> Live?) =
     BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
         val live = rememberLive(read)
         val extra = obdFacts(rememberLive(Runs::obdView), state.highest.obd)
@@ -94,7 +95,6 @@ fun LivePage(state: UiState, padding: PaddingValues, onReset: () -> Unit, onLear
             Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            if (Tile.SOURCES !in state.hidden) SourceBar(state, live, onLearn)
             SwipeCard(
                 listOf(
                     stringResource(R.string.speed) to { Dial(state.highest.speed, live?.takeIf { it.gps }) },
@@ -103,6 +103,7 @@ fun LivePage(state: UiState, padding: PaddingValues, onReset: () -> Unit, onLear
                 ),
                 dial
             )
+            if (Tile.SOURCES !in state.hidden) SourceBar(state, live, onCalibrate)
             if (values) ValuesCard(forces, extra)
             Box(Modifier.height(48.dp), contentAlignment = Alignment.Center) {
                 if (state.demo) Soft(stringResource(R.string.demo)) else TextButton(onReset) { Text(stringResource(R.string.reset_max)) }
@@ -115,37 +116,39 @@ private val LOST_RED = Color(0xFFFF1A12)
 private const val RECENT = 10 * 60_000L // So lange bleibt ein verlorener OBD-Adapter rot
 
 /**
- * Schmale Zeile ganz oben auf „Messen“ und „Live“: GPS mit Genauigkeit, ob die Fahrtrichtung gelernt ist und OBD, je mit einem Punkt.
- * Ohne live ist kein Sensor an, etwa ohne Erlaubnis für den Standort. onLearn lernt die Fahrtrichtung neu.
+ * Kleine Zeile unter der Hauptkachel auf „Messen“ und „Live“: GPS mit Genauigkeit, ob die Fahrtrichtung gelernt ist und OBD, je mit einem Punkt.
+ * Ohne live ist kein Sensor an, etwa ohne Erlaubnis für den Standort. onCalibrate richtet den Sensor neu aus.
  */
 @Composable
-private fun SourceBar(state: UiState, live: Live?, onLearn: () -> Unit) {
+private fun SourceBar(state: UiState, live: Live?, onCalibrate: () -> Unit) {
     val there = live?.gps == true
     val accuracy = live?.accuracy?.takeIf { there }
     val aligned = live?.aligned == true
     val good = there && (accuracy == null || accuracy <= SavedRun.MAX_ACCURACY)
-    val where = listOfNotNull(live?.source?.takeIf { there }?.label ?: "GPS", accuracy?.let { "${Garage.decimal(it, 1)} m" }).joinToString(" ")
+    val where = listOfNotNull(live?.source?.takeIf { there }?.label ?: "GPS", accuracy?.let { "±${Garage.decimal(it, 1)} m" }).joinToString(" ")
     val obd = state.demo || state.devices.any { it.first.kind == null && it.second.state == LinkState.ON }
     val lost = Radio.obdLost > 0 && SystemClock.elapsedRealtime() - Radio.obdLost < RECENT
     val none = MaterialTheme.colorScheme.outlineVariant
     fun color(on: Boolean, off: Boolean) = if (on) LIVE_GREEN else if (off) none else LOST_RED
 
     @Composable
-    fun item(text: String, color: Color, modifier: Modifier = Modifier) = Row(modifier, Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-        Box(Modifier.size(9.dp).background(color, CircleShape))
-        Text(text, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelLarge.digits().copy(fontSize = 13.sp))
+    fun item(text: String, color: Color, modifier: Modifier = Modifier) = Row(modifier, Arrangement.spacedBy(5.dp), Alignment.CenterVertically) {
+        Box(Modifier.size(6.dp).background(color, CircleShape))
+        Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false, style = MaterialTheme.typography.bodySmall.digits().copy(fontSize = 13.sp))
     }
     val hint = stringResource(R.string.learn_yes)
+    val calibration = stringResource(if (live?.boxed == true) R.string.calibration_box else R.string.calibration)
+    val answer = stringResource(if (aligned) R.string.yes else R.string.no)
     val noSignal = stringResource(R.string.source_none)
     val link = stringResource(if (obd) R.string.obd_connected else R.string.obd_missing)
     Row(
-        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceBright, RoundedCornerShape(16.dp)).padding(horizontal = 13.dp, vertical = 7.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp),
         Arrangement.SpaceBetween
     ) {
         item(where, color(good, live == null), Modifier.semantics { if (!there) contentDescription = "GPS, $noSignal" })
         item(
-            stringResource(if (aligned) R.string.calibrated else R.string.not_calibrated), color(aligned, live == null),
-            Modifier.clickable(enabled = live != null, onClickLabel = hint, role = Role.Button, onClick = onLearn)
+            calibration, color(aligned, live == null),
+            Modifier.clickable(enabled = live != null, onClickLabel = hint, role = Role.Button, onClick = onCalibrate).semantics { stateDescription = answer }
         )
         item("OBD", color(obd, !lost), Modifier.semantics { contentDescription = link })
     }
@@ -475,10 +478,10 @@ private fun MainCard(state: UiState) {
 }
 
 @Composable
-fun MeasurePage(state: UiState, padding: PaddingValues, read: () -> Live?, onLearn: () -> Unit, onOpenDrive: (Drive) -> Unit, onOpen: (SavedRun) -> Unit) = Page(padding, bottom = 96) {
+fun MeasurePage(state: UiState, padding: PaddingValues, read: () -> Live?, onCalibrate: () -> Unit, onOpenDrive: (Drive) -> Unit, onOpen: (SavedRun) -> Unit) = Page(padding, bottom = 96) {
     val run = state.own.firstOrNull()
-    if (Tile.SOURCES !in state.hidden) SourceBar(state, rememberLive(read), onLearn)
     MainCard(state)
+    if (Tile.SOURCES !in state.hidden) SourceBar(state, rememberLive(read), onCalibrate)
     if (state.phase != Phase.RUNNING) state.spot?.let { SpotCard(it, state) }
     if (state.phase != Phase.OFF && Tile.LIVE !in state.hidden) LiveCard(state.forces, Tile.CIRCLE !in state.hidden)
     // Während des Laufs zählt nur, was gerade passiert
@@ -536,13 +539,35 @@ private fun ValueCard(
         R.string.obd_data to top.obd.filterKeys { it in obdValues }.map { (key, value) -> Fact(stringResource(key.title), "${key.text(value)} ${key.unit}").with(act(key.key)) }
     ).filter { it.second.isNotEmpty() }
     if (pages.isEmpty()) return
-    SwipeCard(pages.map { (title, facts) -> stringResource(title) + mark to { Tiles(facts, columnsFor(facts.size)) } })
+    val picked = pages.flatMap { it.second }.find { it.origin != null }
+    SwipeCard(pages.map { (title, facts) -> stringResource(title) + mark to { Tiles(facts, columnsFor(facts.size)) } }) {
+        picked?.origin?.let { OriginRow(picked, it) }
+    }
 }
 
-/** Was beim Antippen einer Kachel passiert. label ersetzt ihre Beschriftung. */
-private class Choice(val picked: Boolean, val label: String? = null, val onPick: () -> Unit)
+/** Zeile unter den Bestwerten: aus welcher Fahrt der gewählte Wert stammt. */
+@Composable
+private fun OriginRow(fact: Fact, origin: Origin) = Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp)) {
+    HorizontalDivider()
+    Row(
+        (if (origin.onShow == null) Modifier else Modifier.clickable(onClick = origin.onShow)).padding(vertical = 8.dp),
+        Arrangement.spacedBy(4.dp), Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("${fact.label}: ${fact.value}", maxLines = 1, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium.digits())
+            Text(shortMoment(origin.time), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, style = MaterialTheme.typography.bodySmall.digits())
+        }
+        if (origin.onShow != null) {
+            Text(stringResource(R.string.open_drive), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+            Icon(painterResource(R.drawable.chevron_next), null, Modifier.size(20.dp), MaterialTheme.colorScheme.primary)
+        }
+    }
+}
 
-private fun Fact.with(choice: Choice?) = if (choice == null) this else Fact(choice.label ?: label, value, sub, choice.picked, onPick = choice.onPick)
+/** Was beim Antippen einer Kachel passiert. */
+private class Choice(val picked: Boolean, val origin: Origin? = null, val onPick: () -> Unit)
+
+private fun Fact.with(choice: Choice?) = if (choice == null) this else Fact(label, value, sub, choice.picked, choice.origin, choice.onPick)
 
 /** Wert zu einem Namen aus Force oder dem Schlüssel eines Fahrzeugwerts. */
 private fun Maxima.of(id: String): Double? = when (id) {
@@ -553,7 +578,7 @@ private fun Maxima.of(id: String): Double? = when (id) {
     else -> obd.entries.find { it.key.key == id }?.value
 }
 
-/** Bestwerte aus mehreren Läufen und Fahrten. Der erste Tipp auf einen Wert zeigt, wann er gefallen ist, der zweite öffnet die Fahrt oder Aufzeichnung. */
+/** Bestwerte aus mehreren Läufen und Fahrten. Ein Tipp auf einen Wert zeigt unten, wann er gefallen ist, und führt von dort zur Fahrt oder Aufzeichnung. Ein zweiter wählt ihn wieder ab. */
 @Composable
 fun BestCard(allRuns: List<SavedRun>, allDrives: List<Drive>, state: UiState, onOpen: (SavedRun) -> Unit, onOpenDrive: ((Drive) -> Unit)? = null) {
     if (allRuns.isEmpty() && allDrives.isEmpty()) return
@@ -578,7 +603,7 @@ fun BestCard(allRuns: List<SavedRun>, allDrives: List<Drive>, state: UiState, on
             else -> null
         }
         val time = (source as? SavedRun)?.time ?: (source as? Drive)?.time
-        return Choice(chosen == id, time?.let { shortMoment(it) + if (open != null) " ›" else "" }) { if (open != null) open() else chosen = if (chosen == id) "" else id }
+        return Choice(chosen == id, time?.let { Origin(it, open) }) { chosen = if (chosen == id) "" else id }
     }
     val times = state.splits.filter { !it.brakes }.mapNotNull { split -> Runs.bestRun(split, runs)?.let { Fact(split.label, it.text(split), it.about(split).endSpeed).with(act("t${split.key}")) } }
     val mark = if (demo) " (${stringResource(R.string.demo)})" else ""
@@ -604,16 +629,16 @@ private fun placeOf(id: String, run: SavedRun): Jump? {
 
 /** Werte eines Laufs. Zeit und Weg bestimmen den Abschnitt im Diagramm darunter, Höchstwerte die Stelle. Die Querbeschleunigung hat dort keine Kurve. */
 @Composable
-fun RunValues(run: SavedRun, splits: List<Split>, jump: Jump?, onPick: (Split) -> Unit, onJump: (Jump?) -> Unit) {
+fun RunValues(run: SavedRun, splits: List<Split>, picked: String?, jump: Jump?, onPick: (Split) -> Unit, onJump: (Jump?) -> Unit) {
     fun act(id: String): Choice? {
-        splits.find { id == "w${it.key}" }?.let { split -> return Choice(jump == null && split == run.headline) { onPick(split) } }
+        splits.find { id == "w${it.key}" }?.let { split -> return Choice(split.key == picked) { onPick(split) } }
         if (id == Force.SIDE.name) return null
         return Choice(jump?.id == id) { onJump(if (jump?.id == id) null else placeOf(id, run)) }
     }
     val times = run.timings().map { (split, timing) ->
         // Zwei Standardabweichungen: Der wahre Wert liegt meist in diesem Bereich.
         val range = if (split.isWay) run.about(split).endSpeed else if (timing.sigma.isNaN()) null else "±${SavedRun.seconds(timing.sigma * 2)} s"
-        Fact(split.label, "${SavedRun.seconds(timing.seconds)} s", range, jump == null && split == run.headline) { onPick(split) }
+        Fact(split.label, "${SavedRun.seconds(timing.seconds)} s", range, split.key == picked) { onPick(split) }
     }
     ValueCard(listOf(run), emptyList(), splits, times, R.string.times, R.string.ways, act = ::act, forces = Runs.seenForces, obdValues = Runs.obdValues)
 }

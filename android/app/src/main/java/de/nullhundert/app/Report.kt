@@ -54,8 +54,8 @@ class Report(private val context: Context) {
 
     private fun card(title: Int, items: List<List<String>>) = if (items.isEmpty()) null else JSONObject().put("title", text(title)).put("items", jsonRows(items))
 
-    private fun table(title: Int, head: List<String>?, rows: List<List<String>>) = if (rows.isEmpty()) null else {
-        JSONObject().put("title", text(title)).put("head", head?.let { JSONArray(it) }).put("rows", jsonRows(rows))
+    private fun table(title: Int, head: List<String>?, rows: List<List<String>>, foot: String = "") = if (rows.isEmpty()) null else {
+        JSONObject().put("title", text(title)).put("head", head?.let { JSONArray(it) }).put("rows", jsonRows(rows)).put("foot", foot)
     }
 
     /** Höchstwerte, nur was in den Einstellungen gewählt ist */
@@ -96,7 +96,7 @@ class Report(private val context: Context) {
         val timings = run.timings().toList()
         val rollout = run.rollout
         // Mit 1-ft-Rollout nur eine Zeile, für das Ende des gewählten Abschnitts
-        fun rolled(name: String, seconds: Double, last: String) = listOf(text(R.string.with_foot, name), "${SavedRun.seconds(seconds - rollout)} s", last)
+        fun rolled(name: String, seconds: Double, more: String = "") = "${text(R.string.with_foot, name)}: ${SavedRun.seconds(seconds - rollout)} s$more"
         val times = card(R.string.times, timings.map { (split, timing) ->
             if (split.brakes) listOf(split.label, Garage.decimal(timing.meters, 1), "m") else listOf(split.label, SavedRun.seconds(timing.seconds), "s")
         })
@@ -108,10 +108,10 @@ class Report(private val context: Context) {
         val tables = listOfNotNull(
             table(R.string.report_steps, head + text(R.string.way), if (steps.size < 3) emptyList() else steps.map { (label, seconds, meters) ->
                 listOf(label, "${SavedRun.seconds(seconds)} s", "${Garage.decimal(meters, 1)} m")
-            }.plusElement(run.topStep(steps).let { (label, seconds, meters) -> rolled(label, seconds, "${Garage.decimal(meters - RunAnalyzer.ONE_FOOT, 1)} m") })),
+            }, if (steps.isEmpty()) "" else run.topStep(steps).let { (label, seconds, meters) -> rolled(label, seconds, ", ${Garage.decimal(meters - RunAnalyzer.ONE_FOOT, 1)} m") }),
             table(R.string.by_way, head + text(R.string.speed_brief), if (marks.isEmpty()) emptyList() else marks.map { (name, end) ->
                 listOf(name, "${SavedRun.seconds(end.seconds)} s", "${Units.shown(end.kmh)} ${Units.name}")
-            }.plusElement(run.topMark(marks).let { (name, end) -> rolled(name, end.seconds, "${Units.shown(end.kmh)} ${Units.name}") })),
+            }, if (marks.isEmpty()) "" else run.topMark(marks).let { (name, end) -> rolled(name, end.seconds) }),
             table(R.string.report_details, null, if (run.rated) qualityRows(context, run).map { listOf(it.first, it.second) } else emptyList())
         )
         val weather = run.info.weather

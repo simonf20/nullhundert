@@ -177,7 +177,27 @@ function ValueCard({ runs, drives, cfg, times, names, act = () => null, mark = '
     ['Fahrzeugdaten', obdPeakTiles(Object.fromEntries(Object.entries(max.obd).filter(([key]) => !obdValues || obdValues.includes(key)))).map((item) => ({ ...item, ...act(item.id) }))],
   ].filter(([, items]) => items.length);
   if (!pages.length) return null;
-  return <SwipeCard pages={pages.map(([name, items]) => [`${text(name)}${mark}`, <Tiles key={name} inner columns={columnsFor(items.length)} items={items} />])} />;
+  const picked = pages.flatMap(([, items]) => items).find((x) => x.from);
+  return (
+    <SwipeCard
+      pages={pages.map(([name, items]) => [`${text(name)}${mark}`, <Tiles key={name} inner columns={columnsFor(items.length)} items={items} />])}
+      footer={picked && <Origin {...picked} />} />
+  );
+}
+
+/** Zeile unter den Bestwerten: aus welcher Fahrt der gewählte Wert stammt. */
+function Origin({ label, value, unit, from, onShow }) {
+  const { C, s } = useTheme();
+  return (
+    <Pressable accessibilityRole={onShow ? 'button' : 'text'} disabled={!onShow} onPress={onShow} style={({ pressed }) => [styles.origin, { borderColor: C.line }, pressed && { opacity: 0.5 }]}>
+      <View style={{ flex: 1 }}>
+        <Text numberOfLines={1} style={[s.text, tabular, { fontSize: 15, fontWeight: '600' }]}>{label}: {value} {unit}</Text>
+        <Text numberOfLines={1} style={[s.soft, tabular, { fontSize: 13 }]}>{moment(from)}</Text>
+      </View>
+      {onShow && <Text style={{ color: C.blue, fontSize: 15 }}>{text('Fahrt öffnen')}</Text>}
+      {onShow && <Icon name="next" color={C.blue} size={18} />}
+    </Pressable>
+  );
 }
 
 /** Tempo am Ende einer Strecke, für die Zeile unter der Zeit. */
@@ -186,7 +206,7 @@ const speedAt = (x, t) => (x.meters ? { sub: `${shown(t.kmh)} ${unitName()}` } :
 /** Der Eintrag mit dem höchsten Wert */
 const highest = (list, value) => list.reduce((best, x) => (best === null || value(x) > value(best) ? x : best), null);
 
-/** Bestwerte aus mehreren Läufen und Fahrten. Der erste Tipp auf einen Wert zeigt, wann er gefallen ist, der zweite öffnet die Fahrt oder Aufzeichnung. */
+/** Bestwerte aus mehreren Läufen und Fahrten. Ein Tipp auf einen Wert zeigt unten, wann er gefallen ist, und führt von dort zur Fahrt oder Aufzeichnung. Ein zweiter wählt ihn wieder ab. */
 function BestCard({ runs: allRuns, drives: allDrives, cfg, onOpen, onOpenDrive }) {
   const [chosen, setChosen] = useState(null);
   const all = [...allRuns, ...allDrives];
@@ -206,7 +226,7 @@ function BestCard({ runs: allRuns, drives: allDrives, cfg, onOpen, onOpenDrive }
   const act = (id) => {
     const source = chosen === id ? sourceOf(id) : null;
     const show = source && (source.meters === undefined ? onOpen : onOpenDrive);
-    return { selected: chosen === id, onPress: () => (show ? show(source) : setChosen(chosen === id ? null : id)), ...(source && { label: `${moment(source)}${show ? ' ›' : ''}` }) };
+    return { selected: chosen === id, onPress: () => setChosen(chosen === id ? null : id), ...(source && { from: source, onShow: show && (() => show(source)) }) };
   };
   const times = [...bestValues(runs, cfg).filter(([x]) => !x.brakes).map(([x, t]) => ({ id: `t${x.key}`, label: x.label, value: sec(t.seconds), unit: 's', ...speedAt(x, t), ...act(`t${x.key}`) }))];
   return <ValueCard runs={runs} drives={drives} cfg={cfg} times={times} act={act} names={['Bestzeiten', 'Kürzeste Wege']} forces={cfg.seenForces} obdValues={cfg.obdValues} mark={demo ? ` (${text('Demo')})` : ''} />;
@@ -220,8 +240,8 @@ function placeOf(id, run) {
 }
 
 /** Werte eines Laufs. Zeit und Weg bestimmen den Abschnitt im Diagramm darunter, Höchstwerte die Stelle. Die Querbeschleunigung hat dort keine Kurve. */
-function RunValues({ run, cfg, shownKey, onPick, jump, onJump }) {
-  const pick = (x) => ({ selected: !jump && x.key === shownKey, onPress: () => onPick(x) });
+function RunValues({ run, cfg, picked, onPick, jump, onJump }) {
+  const pick = (x) => ({ selected: x.key === picked?.key, onPress: () => onPick(x) });
   const act = (id) => {
     const split = cfg.splits.find((x) => id === `w${x.key}`);
     if (split) return pick(split);
@@ -262,7 +282,7 @@ export function mainCard({ texts, off, running, finished, runs, cfg }) {
   };
 }
 
-export function MeasurePage({ texts, obd, onLearn, idle, off, running, live, finished, runs: all, drives, cfg, onOpen, onOpenDrive, onToggle, spot, near, spotRun, onSpot }) {
+export function MeasurePage({ texts, obd, onCalibrate, idle, off, running, live, finished, runs: all, drives, cfg, onOpen, onOpenDrive, onToggle, spot, near, spotRun, onSpot }) {
   const { C, s } = useTheme();
   const runs = runsOf(all, cfg);
   const run = runs[0];
@@ -270,8 +290,8 @@ export function MeasurePage({ texts, obd, onLearn, idle, off, running, live, fin
   return (
     <>
       <Page tab bottom={90}>
-        {seen('sources') && <SourceBar live={live} idle={idle} obd={obd} onLearn={onLearn} />}
         <StateCard {...mainCard({ texts, off, running, finished, runs, cfg })} goal={cfg.main} live={off ? null : live} />
+        {seen('sources') && <SourceBar live={live} idle={idle} obd={obd} onCalibrate={onCalibrate} />}
         {spot && !running && <SpotCard spot={spot} near={off ? null : near} run={spotRun} cfg={cfg} onRemove={onSpot} />}
         {!off && seen('live') && <LiveView live={live} forces={cfg.forces} circle={seen('circle')} />}
         {/* Während des Laufs zählt nur, was gerade passiert */}
@@ -330,7 +350,7 @@ export function SpeedPage(props) {
   return <SafeAreaProvider style={{ flex: 1 }}><Speed {...props} /></SafeAreaProvider>;
 }
 
-function Speed({ live: source, max, demo, cfg, obd, onLearn, onReset }) {
+function Speed({ live: source, max, demo, cfg, obd, onCalibrate, onReset }) {
   const { s } = useTheme();
   // Mit eigenem Provider sind das Titelleiste und Reiterleiste. iOS rückt den Inhalt selbst dazwischen.
   const { top, bottom } = useSafeAreaInsets();
@@ -349,8 +369,8 @@ function Speed({ live: source, max, demo, cfg, obd, onLearn, onReset }) {
     <ScrollView
       contentContainerStyle={{ paddingTop: FIRST, paddingHorizontal: 16, gap: 12 }} contentInsetAdjustmentBehavior="automatic"
       alwaysBounceVertical={false} onLayout={(e) => setRoom(e.nativeEvent.layout.height)}>
-      {bars && <View onLayout={(e) => setBar(e.nativeEvent.layout.height + 12)}><SourceBar live={source} obd={obd} onLearn={onLearn} /></View>}
       <DialCard live={live} max={max} height={dial} />
+      {bars && <View onLayout={(e) => setBar(e.nativeEvent.layout.height + 12)}><SourceBar live={source} obd={obd} onCalibrate={onCalibrate} /></View>}
       <View onLayout={(e) => setRest(e.nativeEvent.layout.height)} style={{ gap: 12 }}>
         {values && <ValuesCard live={live} forces={forces} extra={extra} />}
         {demo
@@ -570,7 +590,7 @@ function Steps({ run, cfg }) {
     <View key={label} accessible>
       <View style={styles.step}>
         <Text style={[s.soft, tabular]}>{label}</Text>
-        <Text numberOfLines={1} style={[s.soft, tabular, { flex: 1, textAlign: 'right', fontSize: 11 }]}>{gain}</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={[s.soft, tabular, { flex: 1, textAlign: 'right', fontSize: 11 }]}>{gain}</Text>
         <Text style={[s.text, tabular, styles.stepValue]}>{value}</Text>
       </View>
       <Rule />
@@ -578,9 +598,9 @@ function Steps({ run, cfg }) {
   );
   // Mit 1-ft-Rollout nur einmal, für das Ende des gewählten Abschnitts: Zeit und Weg zählen erst nach dem ersten Fuß
   const rolled = (label, value) => (
-    <View accessible style={styles.rolled}>
-      <Text style={[s.text, { flex: 1 }]}>{text('{x} mit 1 ft', { x: label })}</Text>
-      <Text style={[s.text, tabular, { fontWeight: '600' }]}>{value}</Text>
+    <View key="1ft" accessible style={styles.rolled}>
+      <Text numberOfLines={1} style={[s.soft, tabular, { fontSize: 12 }]}>{text('{x} mit 1 ft', { x: label })}</Text>
+      <Text style={[s.soft, tabular, { fontSize: 13 }]}>{value}</Text>
     </View>
   );
   const [name, whole, way] = topStep(run, cfg, list);
@@ -593,9 +613,8 @@ function Steps({ run, cfg }) {
         <View style={{ flexDirection: 'row', gap: 14 }}>
           <View style={{ flex: 1 }}>{cells.slice(0, half)}</View>
           <View style={{ width: THIN, marginVertical: 8, backgroundColor: C.line }} />
-          <View style={{ flex: 1 }}>{cells.slice(half)}</View>
+          <View style={{ flex: 1 }}>{[...cells.slice(half), last]}</View>
         </View>
-        {last}
       </View>
     );
   };
@@ -620,7 +639,7 @@ function Steps({ run, cfg }) {
           <View key="marks" style={{ paddingHorizontal: 6 }}>
             <Rule style={{ marginTop: 3, marginBottom: 6 }} />
             {marks.map((x) => line(x.name, `${sec(x.seconds)} s, ${shown(x.kmh)} ${unitName()}`))}
-            {rolled(mark.name, `${sec(mark.seconds - rollout)} s`)}
+            <View style={{ alignSelf: 'flex-end' }}>{rolled(mark.name, `${sec(mark.seconds - rollout)} s`)}</View>
           </View>
         )]] : []),
       ]}
@@ -640,7 +659,7 @@ export function RunDetails({ run, runs, cfg: settings, onDelete, onCar, onLoad, 
   const car = carOf(run, cfg);
   return (
     <Page>
-      <RunValues run={run} cfg={cfg} shownKey={shownKey} jump={jump}
+      <RunValues run={run} cfg={cfg} picked={picked} jump={jump}
         onPick={(x) => {
           setPicked((old) => (old?.key === x.key ? null : x));
           setJump(null);
@@ -964,7 +983,8 @@ const styles = StyleSheet.create({
   step: { flexDirection: 'row', alignItems: 'baseline', gap: 4, paddingVertical: 9 },
   stepValue: { minWidth: 46, textAlign: 'right' },
   bar: { height: 8, borderRadius: 4, overflow: 'hidden', marginVertical: 4 },
-  rolled: { flexDirection: 'row', alignItems: 'baseline', paddingTop: 11, paddingBottom: 3 },
+  origin: { flexDirection: 'row', alignItems: 'center', gap: 4, borderTopWidth: THIN, paddingTop: 10 },
+  rolled: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 6, paddingTop: 9, paddingBottom: 2 },
   reset: { minHeight: 44, justifyContent: 'center', alignSelf: 'center' },
   input: { width: 90, minHeight: 48, fontSize: 20, textAlign: 'right', ...tabular },
   fixed: { position: 'absolute', top: 0, left: 0, right: 0, height: 220 }, // reicht für Titelleiste und Umschalter

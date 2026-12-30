@@ -301,9 +301,8 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Fahrtrichtung vergessen. Die App lernt sie beim nächsten Beschleunigen neu. */
-    private fun learnAgain() {
-        Runs.relearn?.invoke() ?: speed.moved(speed.current().boxed)
+    private fun calibrate() {
+        Runs.relearn?.invoke() ?: speed.calibrate()
     }
 
     private fun chooseLanguage(choice: String) {
@@ -914,7 +913,7 @@ class MainActivity : ComponentActivity() {
             "maxima" -> Question(
                 stringResource(R.string.reset_question), stringResource(R.string.reset_text), R.string.reset, close, Runs::resetHighest
             )
-            "learn" -> Question(stringResource(R.string.learn_title), stringResource(if (Runs.onBox(true)) R.string.learn_box else R.string.learn_text), R.string.learn_yes, close, ::learnAgain)
+            "learn" -> Question(stringResource(R.string.learn_title), stringResource(if ((Runs.live ?: speed).onBox) R.string.learn_box else R.string.learn_text), R.string.learn_yes, close, ::calibrate)
             "assign" -> if (opened != null || drive != null) {
                 Options(
                     stringResource(if (opened != null) R.string.assign_title else R.string.assign_drive_title),

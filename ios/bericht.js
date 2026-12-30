@@ -92,7 +92,7 @@ export function runReport(run, settings) {
   const marks = marksOf(run, cfg);
   // Mit 1-ft-Rollout nur eine Zeile, für das Ende des gewählten Abschnitts
   const [top, whole, way] = list.length ? topStep(run, cfg, list) : [];
-  const rolled = (label, ...values) => [t('{x} mit 1 ft', { x: label }), ...values];
+  const rolled = (label, ...values) => `${t('{x} mit 1 ft', { x: label })}: ${values.join(', ')}`;
   const mark = marks.find((x) => cfg.main.meters && Math.abs(x.meters - cfg.main.meters) < 0.5) ?? marks.at(-1);
   return {
     ...frame(), title: headline(run, cfg).title, value: headlineValue(run, cfg), unit: headlineUnit(run, cfg), side: headlineSide(run, cfg)?.join(' ') ?? '', time: date(run), car: carText(run, cfg),
@@ -104,8 +104,8 @@ export function runReport(run, settings) {
       ...peakCards(maximaOf([run], []), cfg),
     ].filter((c) => c.items.length),
     tables: [
-      { title: t('Zeiten und Wege in 10er-Schritten'), head: ['', t('Zeit'), t('Weg')], rows: list.length < 3 ? [] : [...list.map(([label, seconds, meters]) => [label, `${sec(seconds)} s`, `${decimal(meters, 1)} m`]), rolled(top, `${sec(whole - rollout)} s`, `${decimal(way - FOOT, 1)} m`)] },
-      { title: t('Nach Strecke'), head: ['', t('Zeit'), t('Geschw.')], rows: marks.length ? [...marks.map((x) => [x.name, `${sec(x.seconds)} s`, `${shown(x.kmh)} ${unitName()}`]), rolled(mark.name, `${sec(mark.seconds - rollout)} s`, `${shown(mark.kmh)} ${unitName()}`)] : [] },
+      { title: t('Zeiten und Wege in 10er-Schritten'), head: ['', t('Zeit'), t('Weg')], rows: list.length < 3 ? [] : list.map(([label, seconds, meters]) => [label, `${sec(seconds)} s`, `${decimal(meters, 1)} m`]), foot: list.length ? rolled(top, `${sec(whole - rollout)} s`, `${decimal(way - FOOT, 1)} m`) : '' },
+      { title: t('Nach Strecke'), head: ['', t('Zeit'), t('Geschw.')], rows: marks.map((x) => [x.name, `${sec(x.seconds)} s`, `${shown(x.kmh)} ${unitName()}`]), foot: mark ? rolled(mark.name, `${sec(mark.seconds - rollout)} s`) : '' },
       { title: t('Einzelheiten'), rows: qualityRows(run, cfg).map(([label, value]) => [label, value]) },
     ].filter((x) => x.rows.length),
     step: data.step, zero: Math.round(finer(run, zero)), marker: Math.round(finer(run, headlineSpan(run, cfg)[1])), way: data.way.map((m) => +m.toFixed(1)), series: seriesOf(data, cfg),

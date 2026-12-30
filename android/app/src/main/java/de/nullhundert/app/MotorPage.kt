@@ -342,11 +342,16 @@ private fun DrawScope.plot(info: EngineInfo, other: EngineInfo?, at: Double, col
     }
 }
 
+/** right: Der Block steht rechts, seine Zeilen beginnen trotzdem alle an derselben Stelle. */
 @Composable
-private fun RowScope.Legend(name: String, value: String, at: String, color: Pair<Color, Color>, right: Boolean = false) = Column(Modifier.weight(1f), horizontalAlignment = if (right) Alignment.End else Alignment.Start) {
-    Text(name, color = if (isSystemInDarkTheme()) color.second else color.first, style = MaterialTheme.typography.labelLarge)
-    Text(value, maxLines = 1, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleLarge.digits())
-    Soft(at)
+private fun RowScope.Legend(name: String, value: String, at: String, color: Pair<Color, Color>, right: Boolean = false) = Box(
+    Modifier.weight(1f), if (right) Alignment.TopEnd else Alignment.TopStart
+) {
+    Column {
+        Text(name, color = if (isSystemInDarkTheme()) color.second else color.first, style = MaterialTheme.typography.labelLarge)
+        Text(value, maxLines = 1, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleLarge.digits())
+        Soft(at)
+    }
 }
 
 /** heat und onNet gibt es nur bei einer einzelnen Fahrt, other ist die zweite im Vergleich. */

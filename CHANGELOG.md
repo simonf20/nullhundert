@@ -1,5 +1,23 @@
 # Änderungen
 
+## 1.21
+
+### Android 1.21.0
+
+- Kalibrieren geht im Stand und dauert zwei Sekunden, beim nächsten Beschleunigen wird die Richtung genauer. Die Kalibrierung bleibt gespeichert und gilt wieder, sobald Handy oder RaceBox gleich geneigt liegen. Ungültige GPS-Werte stören das Lernen nicht mehr
+- GPS, Kalibrierung und OBD stehen klein mit kleineren Punkten unter der Hauptkachel statt in einer eigenen Kachel ganz oben. Mit RaceBox heißt es „Kalibrierung RaceBox“
+- Bestwerte: Der gewählte Wert bleibt sichtbar, darunter stehen Zeitpunkt und „Fahrt öffnen“. Noch ein Tipp wählt ihn ab, auch in den Fahrtdetails
+- 1-ft-Rollout steht klein unten rechts in der Tabelle
+- Leistungskurve: „Leistung“ und die Werte darunter bilden einen Block am rechten Rand
+
+### iPhone 1.21.0
+
+- Kalibrieren geht im Stand und dauert zwei Sekunden, beim nächsten Beschleunigen wird die Richtung genauer. Die Kalibrierung bleibt gespeichert und gilt wieder, sobald Handy oder RaceBox gleich geneigt liegen. Ungültige GPS-Werte stören das Lernen nicht mehr
+- GPS, Kalibrierung und OBD stehen klein mit kleineren Punkten unter der Hauptkachel statt in einer eigenen Kachel ganz oben. Mit RaceBox heißt es „Kalibrierung RaceBox“
+- Bestwerte: Der gewählte Wert bleibt sichtbar, darunter stehen Zeitpunkt und „Fahrt öffnen“. Noch ein Tipp wählt ihn ab, auch in den Fahrtdetails
+- 1-ft-Rollout steht klein unten rechts in der Tabelle
+- Leistungskurve: „Leistung“ und die Werte darunter bilden einen Block am rechten Rand
+
 ## 1.20
 
 ### Android 1.20.0
