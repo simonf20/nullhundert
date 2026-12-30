@@ -29,7 +29,7 @@ put('  const { main, splits } = settings;\n', `  const auto = useRef({});
     step(10, (a) => look(a, { swapped: false }));
     step(10, (a) => { a.setOpened(null); a.setSetup(true); });
     step(10, (a) => look(a, { swapped: true }));
-    step(8, (a) => { a.setSetup(false); a.setView('compare'); a.jump('engine'); a.setOptions({ title: 'Zweite Fahrt', options: Array.from({ length: 14 }, (_, i) => ({ title: `0-100, 3,${80 + i} s`, detail: `Demo, 28.12.26, 15:${10 + i}${i % 3 ? '' : ', gleicher Startpunkt'}`, selected: i === 2, onPress: () => {} })) }); });
+    step(8, (a) => { a.setSetup(false); a.setView('compare'); a.jump('engine'); a.setOptions({ title: 'Zweite Fahrt', options: Array.from({ length: 14 }, (_, i) => ({ title: '0-100, 3,' + (80 + i) + ' s', detail: 'Demo, 28.12.26, 15:' + (10 + i) + (i % 3 ? '' : ', gleicher Startpunkt'), selected: i === 2, onPress: () => {} })) }); });
     step(8, (a) => a.setOptions(null));
     step(10, (a) => a.setGuide(true));
     step(8, () => globalThis.guide?.scrollTo({ x: 393, animated: true }));
