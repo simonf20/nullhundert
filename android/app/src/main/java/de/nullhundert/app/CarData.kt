@@ -84,10 +84,10 @@ object CarData {
         Runs.learned = all.toString()
     }
 
-    /** Was der Adapter abfragt: das Angezeigte, beim Messen alles für die Motoranalyse. Der Gang braucht Drehzahl und Tempo. */
+    /** Was der Adapter abfragt: das Angehakte, beim Messen auf Wunsch alles für die Motoranalyse. Der Gang braucht Drehzahl und Tempo. */
     fun asked(measuring: Boolean): List<ObdValue> {
         val shown = Runs.shownValues(isDemo = false)
-        return (shown + (if (measuring) ObdValue.ANALYSIS else emptyList()) + (if (ObdValue.GEAR in shown) listOf(ObdValue.RPM, ObdValue.CAR) else emptyList()) +
+        return (shown + (if (measuring && Runs.recordAll) ObdValue.ANALYSIS else emptyList()) + (if (ObdValue.GEAR in shown) listOf(ObdValue.RPM, ObdValue.CAR) else emptyList()) +
             (if (Runs.obdSpeed) listOf(ObdValue.CAR) else emptyList()) + (if (Runs.shiftOn) listOf(ObdValue.RPM, ObdValue.CAR, ObdValue.PEDAL) else emptyList())).distinct()
     }
 

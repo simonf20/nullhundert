@@ -70,26 +70,50 @@ object Track {
         return value(a) + (value(b) - value(a)) * (t - time(a)) / (time(b) - time(a))
     }
 
-    /** zero ist die Stelle, an der der Abschnitt beginnt. Dort sind Höhe und Strecke 0. */
-    fun channels(run: SavedRun, zero: Float): Channels {
-        val curve = run.result.curve
+    /** Werte einer Reihe an count Stellen im Abstand step. */
+    private inline fun <T> resample(points: List<T>, count: Int, step: Double, time: (T) -> Double, value: (T) -> Double): List<Double> {
+        val list = ArrayList<Double>(count)
+        var i = min(1, points.lastIndex)
+        for (n in 0 until count) {
+            val t = n * step
+            while (i < points.lastIndex && time(points[i]) < t) i++
+            val b = points[i]
+            val a = points[max(0, i - 1)]
+            list += if (t <= time(points[0])) value(points[0]) else if (t >= time(b)) value(b) else {
+                value(a) + (value(b) - value(a)) * (t - time(a)) / (time(b) - time(a))
+            }
+        }
+        return list
+    }
+
+    /** Abstand der Werte in den Diagrammen. Fahrten seit 1.18 haben dafür eine feinere Kurve. */
+    fun stepOf(run: SavedRun) = if (run.result.fine.isEmpty()) STEP else RunAnalyzer.FINE
+
+    /** Rechnet eine Stelle der Kurve in eine der Diagramme um. */
+    fun finer(run: SavedRun, at: Float) = if (run.result.fine.isEmpty()) at else at * RunAnalyzer.FINER
+
+    /** zero ist die Stelle der Kurve, an der der Abschnitt beginnt. Dort sind Höhe und Strecke 0. Mit detail kommen die Werte im feineren Raster der Diagramme. */
+    fun channels(run: SavedRun, zero: Float, detail: Boolean = false): Channels {
+        val step = if (detail) stepOf(run) else STEP
+        val curve = if (step < STEP) run.result.fine else run.result.curve
         val last = curve.size - 1
+        val half = ((if (step < STEP) 0.12 else 0.3) / step).roundToInt() // Fenster für die Beschleunigung
         val g = curve.indices.map { i ->
-            val a = max(0, i - 3)
-            val b = min(last, i + 3)
-            if (b > a) (curve[b] - curve[a]) / 3.6 / ((b - a) * STEP) / G else 0.0
+            val a = max(0, i - half)
+            val b = min(last, i + half)
+            if (b > a) (curve[b] - curve[a]) / 3.6 / ((b - a) * step) / G else 0.0
         }
         val way = DoubleArray(curve.size)
-        for (i in 1..last) way[i] = way[i - 1] + (curve[i] + curve[i - 1]) / 7.2 * STEP
-        val from = min(last, zero.roundToInt())
+        for (i in 1..last) way[i] = way[i - 1] + (curve[i] + curve[i - 1]) / 7.2 * step
+        val from = min(last, (zero * STEP / step).roundToInt())
         val heights = run.info.heights
         val height = if (heights.isEmpty()) null else {
-            val level = heightAt(heights, from * STEP)
-            curve.indices.map { heightAt(heights, it * STEP) - level }
+            val level = heightAt(heights, from * step)
+            resample(heights, curve.size, step, { it.t }, { it.height }).map { it - level }
         }
-        // Fahrzeugdaten kommen mehrmals pro Sekunde und werden aufs Raster der Kurve gebracht
-        val obd = run.info.obd.mapValues { (_, points) -> curve.indices.map { i -> valueAt(points, i * STEP, { it.t }, { it.value }) } }
-        return Channels(STEP, curve.map { it.toDouble() }, g, height, way.map { it - way[from] }, obd)
+        // Fahrzeugdaten kommen mehrmals pro Sekunde und werden aufs Raster gebracht
+        val obd = run.info.obd.filterValues { it.isNotEmpty() }.mapValues { (_, points) -> resample(points, curve.size, step, { it.t }, { it.value }) }
+        return Channels(step, curve.map { it.toDouble() }, g, height, way.map { it - way[from] }, obd)
     }
 
     /** Nur der Weg von 0 bis end Sekunden. Gespeichert ist davor und danach noch je ein Ort. */
@@ -100,9 +124,9 @@ object Track {
 
     /**
      * Ort zu jedem Wert der Kurve, für das Abspielen eines Laufs. Das GPS meldet Orte nur einmal pro Sekunde und etwas verspätet,
-     * darum fährt das Auto auf dem gemeldeten Weg so weit, wie die gemessene Strecke way in m sagt.
+     * darum fährt das Auto auf dem gemeldeten Weg so weit, wie die gemessene Strecke way in m sagt. step ist der Abstand der Werte.
      */
-    fun course(track: List<TrackPoint>, way: List<Double>): List<TrackPoint> {
+    fun course(track: List<TrackPoint>, way: List<Double>, step: Double = STEP): List<TrackPoint> {
         val points = between(track, track.last().t)
         var i = 1
         var done = 0.0 // m bis zum Punkt i - 1
@@ -113,7 +137,7 @@ object Track {
             val b = points[i]
             // Reicht der gemeldete Weg nicht ganz, geht es geradeaus weiter, aber nicht weit
             val part = min((goal - done) / max(0.01, distance(a, b)), if (i == points.size - 1) 1.5 else 1.0)
-            TrackPoint(n * STEP, a.lat + (b.lat - a.lat) * part, a.lon + (b.lon - a.lon) * part)
+            TrackPoint(n * step, a.lat + (b.lat - a.lat) * part, a.lon + (b.lon - a.lon) * part)
         }
     }
 

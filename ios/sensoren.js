@@ -1,6 +1,6 @@
 // Beschleunigungssensor, GPS und Ansage. Läuft auch weiter, wenn eine andere App offen
 // oder das iPhone gesperrt ist: Die Hintergrund-Ortung hält Nullhundert wach.
-import { setAudioModeAsync, setIsAudioActiveAsync } from 'expo-audio';
+import { createAudioPlayer, setAudioModeAsync, setIsAudioActiveAsync } from 'expo-audio';
 import * as Location from 'expo-location';
 import { Accelerometer, Barometer } from 'expo-sensors';
 import * as Speech from 'expo-speech';
@@ -157,6 +157,30 @@ export function startSensors(target, onError, background = true) {
 
 let speaking = 0;
 
+const MODE = { playsInSilentMode: true, shouldPlayInBackground: true, allowsRecording: false };
+let beeper = null;
+/** Lädt den Ton zur Schaltempfehlung, damit er später ohne Verzögerung kommt. */
+export function readyBeep() {
+  if (beeper) return;
+  try {
+    beeper = createAudioPlayer(require('./schaltton.wav'));
+  } catch (e) {
+    console.warn('Ton nicht verfügbar', e);
+  }
+}
+/** Kurzer Ton, auch im Hintergrund und bei Stummschaltung. Musik läuft normal weiter. */
+export async function beep() {
+  readyBeep();
+  try {
+    if (!speaking) await setAudioModeAsync({ ...MODE, interruptionMode: 'mixWithOthers' });
+    await setIsAudioActiveAsync(true);
+    await beeper?.seekTo(0);
+    beeper?.play();
+  } catch (e) {
+    console.warn('Ton nicht abgespielt', e);
+  }
+}
+
 /** Spricht auch im Hintergrund und bei Stummschaltung. Musik wird dabei nur leiser. */
 export async function announce(text) {
   let open = true;
@@ -168,9 +192,7 @@ export async function announce(text) {
   };
   speaking++;
   try {
-    await setAudioModeAsync({
-      playsInSilentMode: true, shouldPlayInBackground: true, interruptionMode: 'duckOthers', allowsRecording: false,
-    });
+    await setAudioModeAsync({ ...MODE, interruptionMode: 'duckOthers' });
     await setIsAudioActiveAsync(true);
   } catch (e) {
     console.warn('Tonausgabe nicht umgestellt', e); // trotzdem versuchen

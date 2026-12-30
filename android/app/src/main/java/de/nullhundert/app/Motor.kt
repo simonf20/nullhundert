@@ -1,12 +1,14 @@
 package de.nullhundert.app
 
+import androidx.annotation.StringRes
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
-/** Punkt einer Kurve über der Drehzahl. */
+/** Punkt einer Kurve über der Drehzahl, bei Elektroautos über dem Tempo in km/h. */
 class RpmPoint(val rpm: Int, val value: Double)
 
 /** Abschnitt mit festem Verhältnis von Drehzahl zu Tempo, Zeiten in s, Drehzahlen am Anfang und Ende. */
@@ -39,10 +41,18 @@ class EngineInfo(
     /** false = Drehmoment aus Beschleunigung und Gewicht geschätzt */
     val measured: Boolean,
     val shifts: List<Shift>, val shiftTime: Double?, val boost: BoostInfo?, val checks: List<Check>,
+    val details: List<DetailGroup> = emptyList(),
+    /** Elektroauto ohne Drehzahl: Die Kurven stehen über dem Tempo, das Drehmoment ist das am Rad. */
+    val electric: Boolean = false,
 ) {
     val peakTorque get() = torque.maxByOrNull { it.value }
     val peakPower get() = power.maxByOrNull { it.value }
 }
+
+/** Ein Wert der Einzelheiten, etwa der höchste Ladedruck. */
+class Detail(@param:StringRes val name: Int, val value: Double, val unit: String, val digits: Int)
+
+class DetailGroup(@param:StringRes val title: Int, val items: List<Detail>)
 
 class HeatEffect(val per10: Double, val count: Int)
 
@@ -313,12 +323,82 @@ object Motor {
         val cat = max(span(data[ObdValue.CAT_FRONT])?.max ?: 0.0, span(data[ObdValue.CAT_REAR])?.max ?: 0.0)
         if (cat > 0) add(CheckKey.CAT, grade(cat, 930.0, 1000.0), cat)
         span(data[ObdValue.EXHAUST])?.let { add(CheckKey.EXHAUST, grade(it.max, 950.0, 1050.0), it.max) }
-        span(data[ObdValue.VOLT])?.let { add(CheckKey.VOLT, pick(it.min < 11.5 || it.max > 15.5, it.min < 12.2 || it.max > 15.1), it.min, it.max) }
+        span(data[ObdValue.VOLT])?.let { list += voltCheck(it) }
         return list
     }
 
+    private fun voltCheck(v: Span) = Check(
+        CheckKey.VOLT, if (v.min < 11.5 || v.max > 15.5) CheckState.BAD else if (v.min < 12.2 || v.max > 15.1) CheckState.WATCH else CheckState.GOOD, v.min, v.max
+    )
+
+    /**
+     * Einzelheiten neben Leistung und Ladedruck. Nur was das Auto gemeldet hat.
+     * Einen Klopfsensor gibt keine OBD-Norm aus. Kurze Einbrüche im Zündwinkel bei Vollgas sind das, was davon zu sehen ist.
+     */
+    private fun detailsOf(data: Data, parts: List<GearPart>, fuel: String?): List<DetailGroup> {
+        fun full(key: ObdValue) = fullSpan(data, key, parts)
+        fun turn(rpm: Double) = (rpm / 50).roundToInt() * 50.0
+        val rpm = ObdValue.RPM.unit
+        val boost = boostOf(data)
+        val push = shortfall(data, ObdValue.BOOST_GOAL, ObdValue.BOOST, parts)?.takeIf { boost != null && it.second > 0.2 }
+        val retard = if (fuel != "D") retardOf(data, parts) else null
+        val timing = full(ObdValue.TIMING)
+        val mix = full(ObdValue.MIX)
+        val rail = full(ObdValue.RAIL)
+        val short = full(ObdValue.TRIM_SHORT)
+        val long = span(data[ObdValue.TRIM_LONG])
+        val intake = span(data[ObdValue.INTAKE])
+        val cat = max(span(data[ObdValue.CAT_FRONT])?.max ?: 0.0, span(data[ObdValue.CAT_REAR])?.max ?: 0.0)
+        return listOf(
+            DetailGroup(R.string.obd_boost, listOfNotNull(
+                boost?.let { Detail(R.string.boost_max, it.max, "bar", 2) }, boost?.let { Detail(R.string.boost_at, turn(it.rpm), rpm, 0) },
+                boost?.build?.let { Detail(R.string.boost_build, it, "s", 1) }, boost?.buildRpm?.let { Detail(R.string.boost_there, turn(it), rpm, 0) },
+                push?.let { Detail(R.string.detail_goal, it.second, "bar", 2) }, push?.let { Detail(R.string.detail_gap, -it.first, "bar", 2) }
+            )),
+            DetailGroup(R.string.detail_knock, listOfNotNull(
+                retard?.let { Detail(R.string.detail_retard, it.first, "°", 1) }, retard?.takeIf { it.first >= RETARD }?.let { Detail(R.string.boost_at, turn(it.second), rpm, 0) },
+                retard?.let { Detail(R.string.detail_retards, it.third.toDouble(), "", 0) },
+                timing?.let { Detail(R.string.detail_timing, it.mean, "°", 1) }, timing?.let { Detail(R.string.detail_timing_min, it.min, "°", 1) }
+            )),
+            DetailGroup(R.string.detail_mix, listOfNotNull(
+                mix?.let { Detail(R.string.detail_lambda, it.mean, "", 2) }, mix?.let { Detail(R.string.detail_lambda_max, it.max, "", 2) },
+                full(ObdValue.LAMBDA)?.let { Detail(R.string.obd_lambda, it.mean, "", 2) },
+                rail?.let { Detail(R.string.detail_rail_min, it.min, "bar", 0) }, rail?.let { Detail(R.string.detail_rail_max, it.max, "bar", 0) },
+                full(ObdValue.FUEL)?.let { Detail(R.string.detail_fuel, it.max, "l/h", 0) },
+                if (short == null && long == null) null else Detail(R.string.detail_trim, (short?.mean ?: 0.0) + (long?.mean ?: 0.0), "%", 1),
+                full(ObdValue.INJECT)?.let { Detail(R.string.obd_inject, it.mean, "°", 0) }
+            )),
+            DetailGroup(R.string.detail_air, listOfNotNull(
+                full(ObdValue.MAF)?.let { Detail(R.string.detail_maf, it.max, "g/s", 0) }, full(ObdValue.FILL)?.let { Detail(R.string.detail_fill, it.max, "%", 0) },
+                full(ObdValue.LOAD)?.let { Detail(R.string.detail_load, it.max, "%", 0) }, full(ObdValue.THROTTLE)?.let { Detail(R.string.detail_throttle, it.min, "%", 0) }
+            )),
+            DetailGroup(R.string.detail_heat, listOfNotNull(
+                intake?.let { Detail(R.string.detail_intake, it.first, "°C", 0) }, intake?.let { Detail(R.string.detail_intake_rise, it.max - it.first, "°C", 0) },
+                span(data[ObdValue.COOLANT])?.let { Detail(R.string.detail_coolant, it.max, "°C", 0) }, span(data[ObdValue.OIL])?.let { Detail(R.string.detail_oil, it.max, "°C", 0) },
+                span(data[ObdValue.EXHAUST])?.let { Detail(R.string.detail_exhaust, it.max, "°C", 0) }, if (cat > 0) Detail(R.string.detail_cat, cat, "°C", 0) else null
+            ))
+        ).filter { it.items.size > 1 }
+    }
+
+    private fun hasRpm(run: SavedRun) = (run.info.obd[ObdValue.RPM]?.size ?: 0) > 5
+
+    /** Elektroauto, das keine Drehzahl meldet. Dort zeigt die Analyse Leistung und Drehmoment über dem Tempo. */
+    fun isElectric(run: SavedRun) = run.car?.let { it.fuel == "E" && it.current.kg != null } == true && !hasRpm(run) && run.result.topSpeed > 40
+
     /** Ob sich der Lauf auswerten lässt. */
-    fun hasEngine(run: SavedRun) = (run.info.obd[ObdValue.RPM]?.size ?: 0) > 5 && !run.brakes
+    fun hasEngine(run: SavedRun) = (hasRpm(run) || isElectric(run)) && !run.brakes
+
+    /** Wie analyse, für Elektroautos ohne Drehzahl. */
+    fun analyseElectric(run: SavedRun, car: Car, codes: List<String>?): EngineInfo {
+        val (torque, power) = PowerEstimate.overSpeed(run, car)
+        val most = torque.maxOfOrNull { it.value } ?: 0.0
+        val wide = torque.filter { it.value >= 0.95 * most }.map { it.rpm }
+        val checks = listOfNotNull(
+            codes?.let { Check(CheckKey.CODES, if (it.isEmpty()) CheckState.GOOD else CheckState.BAD, it.size.toDouble(), codes = it) },
+            span(run.info.obd[ObdValue.VOLT])?.let(::voltCheck)
+        )
+        return EngineInfo(0.0, emptyList(), torque, power, if (wide.isEmpty()) null else wide.min() to wide.max(), false, emptyList(), null, null, checks, electric = true)
+    }
 
     /** kg = Gewicht mit Fahrer, codes = gespeicherte Fehler, null = unbekannt, gears = gelernte Verhältnisse des Autos. Mit ccm zieht die App die eigene Reibung des Motors vom gemeldeten Drehmoment ab. */
     fun analyse(
@@ -339,7 +419,7 @@ object Motor {
         return EngineInfo(
             lag, parts, torque, torque.map { RpmPoint(it.rpm, it.value * it.rpm / PS) }, if (wide.isEmpty()) null else wide.min() to wide.max(),
             data[ObdValue.TORQUE] != null, shifts, if (shifts.isEmpty()) null else shifts.map { it.seconds }.average(), boostOf(data),
-            checksOf(data, parts, fuel, codes)
+            checksOf(data, parts, fuel, codes), detailsOf(data, parts, fuel)
         )
     }
 
@@ -390,7 +470,7 @@ object Motor {
 
     /** Vorschlag für den Vergleich: der beste Lauf mit anderem Umbau, sonst der beste andere. value ist kleiner bei besseren Läufen. */
     fun partnerFor(run: SavedRun, runs: List<SavedRun>, value: (SavedRun) -> Double?): SavedRun? {
-        val others = runs.filter { it.time != run.time && hasEngine(it) && it.info.demo == run.info.demo && value(it) != null }
+        val others = runs.filter { it.time != run.time && it.info.demo == run.info.demo && value(it) != null }
         return others.filter { it.info.car?.mod != run.info.car?.mod }.ifEmpty { others }.minByOrNull { value(it)!! }
     }
 }

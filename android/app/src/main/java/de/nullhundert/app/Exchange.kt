@@ -52,6 +52,7 @@ object Exchange {
         }
         val json = JSONObject().put("version", 1).put("time", run.time).put("demo", info.demo).put("timings", timings)
             .put("curve", JSONArray(run.result.curve.map { rounded(it.toDouble(), 1) })).put("topSpeed", run.result.topSpeed)
+            .put("fine", run.result.fine.takeIf { it.isNotEmpty() }?.let { list -> JSONArray(list.map { rounded(it.toDouble(), 2) }) })
             .put("rollout", run.result.rollout.known()).put("car", info.car?.let(::carJson)).put("guest", info.guest)
             .put("load", info.load?.toJson()).put("weather", info.weather?.toJson())
             .put("road", info.road?.run {
@@ -149,6 +150,8 @@ object Exchange {
         val values = o.getJSONArray("curve")
         if (timings.isEmpty() || timings.size > 60 || values.length() < 2 || values.length() > MAX_CURVE) fail()
         val curve = List(values.length()) { valid(values.getDouble(it), 0.0, 1000.0).toFloat() }
+        val finer = o.optJSONArray("fine")?.takeIf { it.length() == (curve.size - 1) * RunAnalyzer.FINER + 1 }
+        val fine = List(finer?.length() ?: 0) { valid(finer!!.getDouble(it), 0.0, 1000.0).toFloat() }
         val road = o.optJSONObject("road")?.let {
             Road(
                 it.opt("grade", -1.0, 1.0), it.need("gradeSigma", 0.0, 1.0), it.opt("pressure", 300.0, 1200.0), it.opt("altitude", -1000.0, 10_000.0),
@@ -165,7 +168,7 @@ object Exchange {
             )
         }
         return SavedRun(
-            time(o), RunResult(timings, curve, o.need("topSpeed", 0.0, 1000.0), o.opt("rollout", 0.0, 60.0) ?: Double.NaN),
+            time(o), RunResult(timings, curve, o.need("topSpeed", 0.0, 1000.0), o.opt("rollout", 0.0, 60.0) ?: Double.NaN, fine = fine),
             RunInfo(
                 o.optJSONObject("car")?.let(::car), guest(o), road, load, weather, o.optBoolean("demo"),
                 rows(o, "heights").map { HeightPoint(it.getDouble(0), valid(it.getDouble(1), -10_000.0, 10_000.0)) },
@@ -185,7 +188,7 @@ object Exchange {
     fun drive(o: JSONObject): Drive {
         val max = o.getJSONObject("max")
         val keys = o.optJSONArray("obd")
-        if (keys != null && keys.length() > 20) fail()
+        if (keys != null && keys.length() > 40) fail()
         return Drive(
             time(o), o.need("seconds", 0.0, 1e7), o.need("meters", 0.0, 1e8),
             Maxima(

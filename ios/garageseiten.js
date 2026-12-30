@@ -259,7 +259,7 @@ export function CarForm({ form, onChange }) {
                   return (
                     <Pressable
                       key={key} accessibilityRole="radio" accessibilityState={{ selected: on }} onPress={() => set('drive')(on ? null : key)}
-                      style={[styles.drive, { backinnerColor: on ? C.button : C.inner }]}>
+                      style={[styles.drive, { backgroundColor: on ? C.button : C.inner }]}>
                       <Text style={{ color: on ? '#FFFFFF' : C.ink, fontSize: 15, fontWeight: '600' }}>{t(label)}</Text>
                     </Pressable>
                   );

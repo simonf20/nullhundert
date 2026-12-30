@@ -19,6 +19,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.service.media.MediaBrowserService
 import android.util.Log
@@ -35,6 +36,28 @@ class MeasureService : MediaBrowserService() {
 
     /** Vordergrunddienst läuft. Nur dann darf die App den Standort im Hintergrund nutzen. */
     private var started = false
+
+    /** Startklar nach dem Verlassen der App: Der Dienst läuft im Vordergrund weiter, darf also den Standort nutzen, misst aber nicht. */
+    private var waiting = false
+    private var linked = false
+    private var usedAt = 0L
+    private val waitTick = object : Runnable {
+        override fun run() {
+            if (!waiting) return
+            val now = SystemClock.elapsedRealtime()
+            // Mit Android Auto gilt es die ganze Fahrt, sonst die gewählte Zeit
+            if (linked) usedAt = now
+            if (now - usedAt > Runs.stay * 60_000L) {
+                endWaiting()
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
+            } else handler.postDelayed(this, 30_000)
+        }
+    }
+    private val awake by lazy {
+        getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "nullhundert:messung").apply { setReferenceCounted(false) }
+    }
+    private var caller = SpotCaller()
     private var paused = false
 
     /** Simulierte Fahrt statt der Sensoren */
@@ -69,8 +92,10 @@ class MeasureService : MediaBrowserService() {
     private val handler = Handler(Looper.getMainLooper())
     private val autoStop = AutoStop()
     private val carLink by lazy {
-        CarLink(this) { linked ->
-            autoStop.linkChanged(linked, SystemClock.elapsedRealtime())
+        CarLink(this) { on ->
+            linked = on
+            if (on) Runs.carSeen = true
+            autoStop.linkChanged(on, SystemClock.elapsedRealtime())
             checkAutoStop()
         }
     }
@@ -105,6 +130,7 @@ class MeasureService : MediaBrowserService() {
         }
         // Ohne frisches GPS, etwa im Tunnel, gilt die letzte Genauigkeit nicht mehr
         if (++samples % 100 == 0 && !live.current().gps) Runs.accuracy = null
+        if (samples % 5 == 0) ShiftTone.update(live)
     }
 
     private fun onSensor(boxed: Boolean) {
@@ -142,11 +168,13 @@ class MeasureService : MediaBrowserService() {
     private fun onFix(raw: Fix) {
         if (raw.between) {
             live.quick(raw)
+            watchSpot(raw)
             return measurer.onFix(raw)
         }
         val fix = CarData.fix(raw)
         Runs.gpsSource = fix.source
         live.onFix(fix)
+        watchSpot(fix)
         Runs.trip.onFix(fix)
         Runs.watchMaxima(fix)
         recorder?.onFix(fix)
@@ -161,6 +189,18 @@ class MeasureService : MediaBrowserService() {
         Runs.publish(measurer.phase, (fix.speed * 3.6).roundToInt())
         refreshCarLive()
         checkAutoStop()
+    }
+
+    /** Wie weit es noch bis zum gemerkten Startpunkt ist, mit Ansage beim Näherkommen. */
+    private fun watchSpot(fix: Fix) {
+        val spot = Runs.spot ?: return
+        if (measurer.phase == Phase.RUNNING || Runs.watch.active) return
+        val near = Spots.approach(spot, fix) ?: return
+        Runs.near = near
+        val meters = caller.next(near) ?: return
+        if (Runs.voice) announcer?.say(
+            if (meters > 0) getString(R.string.say_spot_in, meters) else getString(if (spot.rolling) R.string.say_spot_go else R.string.spot_title)
+        )
     }
 
     private var knownRuns = ""
@@ -198,6 +238,8 @@ class MeasureService : MediaBrowserService() {
         Runs.init(this)
         Radio.init(this)
         WatchLink.init(this)
+        ShiftTone.init(this)
+        instance = this
         knownLanguage = Language.locale
         Runs.addListener(onRunsChange)
         createChannel()
@@ -244,6 +286,8 @@ class MeasureService : MediaBrowserService() {
     )
 
     override fun onDestroy() {
+        instance = null
+        endWaiting()
         stopMeasuring()
         Runs.removeListener(onRunsChange)
         session.release()
@@ -254,15 +298,31 @@ class MeasureService : MediaBrowserService() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
-            stopMeasuring()
-            stopSelf()
+            endFromCar()
             return START_NOT_STICKY
         }
+        if (intent?.action == ACTION_REST) {
+            endWaiting()
+            if (!started) {
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
+            }
+            return START_NOT_STICKY
+        }
+        val ready = intent?.action == ACTION_READY && !started
         try {
-            startForeground(NOTIFICATION_ID, buildNotification())
+            startForeground(NOTIFICATION_ID, buildNotification(ready))
         } catch (e: RuntimeException) {
             Log.w(TAG, "Vordergrunddienst abgelehnt", e)
             stopSelf()
+            return START_NOT_STICKY
+        }
+        if (intent?.action == ACTION_READY) {
+            if (ready && hidden) beginWaiting() else if (ready) {
+                // Schon wieder zurück in der App
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
+            }
             return START_NOT_STICKY
         }
         carStartFailed = false
@@ -278,6 +338,26 @@ class MeasureService : MediaBrowserService() {
         return START_NOT_STICKY
     }
 
+    /** Startklar bleiben: Geräte bleiben verbunden, und die Messung lässt sich im Auto und auf der Uhr starten. */
+    private fun beginWaiting() {
+        waiting = true
+        usedAt = SystemClock.elapsedRealtime()
+        Radio.ready(true)
+        carLink.start()
+        handler.removeCallbacks(waitTick)
+        handler.postDelayed(waitTick, 30_000)
+        showInCar()
+    }
+
+    private fun endWaiting() {
+        if (!waiting) return
+        waiting = false
+        handler.removeCallbacks(waitTick)
+        Radio.ready(false)
+        if (!started) carLink.stop()
+        showInCar()
+    }
+
     private fun prepare() {
         if (started) return
         started = true
@@ -285,7 +365,9 @@ class MeasureService : MediaBrowserService() {
         startedAt = System.currentTimeMillis()
         if (demo == null) Radio.measure(true)
         announcer = Announcer(this)
+        caller = SpotCaller()
         autoStop.begin(SystemClock.elapsedRealtime())
+        endWaiting()
         carLink.start()
         handler.postDelayed(autoStopTick, 10_000)
         notifyChildrenChanged(TAB_MEASURE)
@@ -302,10 +384,10 @@ class MeasureService : MediaBrowserService() {
      * startForeground kommt zuerst: Lehnt Android ab, gibt es nur eine Ausnahme und keinen Absturz.
      */
     private fun startFromCar() {
-        if (!canStartInCar(this)) return
+        if (!waiting && !canStartInCar(this)) return
         try {
             startForeground(NOTIFICATION_ID, buildNotification())
-            startService(Intent(this, MeasureService::class.java).setAction(ACTION_START))
+            if (!waiting) startService(Intent(this, MeasureService::class.java).setAction(ACTION_START))
             prepare()
         } catch (e: RuntimeException) {
             Log.w(TAG, "Start im Auto abgelehnt", e)
@@ -315,8 +397,16 @@ class MeasureService : MediaBrowserService() {
     }
 
     private fun endFromCar() {
-        stopMeasuring()
-        stopSelf()
+        // Ist die App nicht zu sehen, wartet sie danach auf den nächsten Start
+        val waits = started && hidden && wantsReady(this)
+        stopMeasuring(waits)
+        if (waits) {
+            beginWaiting()
+            getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(true))
+        } else {
+            endWaiting()
+            stopSelf()
+        }
     }
 
     private fun checkAutoStop(): Boolean {
@@ -326,7 +416,8 @@ class MeasureService : MediaBrowserService() {
         return due
     }
 
-    private fun stopMeasuring() {
+    /** keep = Der Dienst bleibt im Vordergrund. */
+    private fun stopMeasuring(keep: Boolean = false) {
         handler.removeCallbacks(demoTick)
         demo = null
         sensors.stop()
@@ -338,10 +429,13 @@ class MeasureService : MediaBrowserService() {
         announcer?.close()
         announcer = null
         val wasStarted = started
-        if (started) stopForeground(STOP_FOREGROUND_REMOVE)
+        if (started && !keep) stopForeground(STOP_FOREGROUND_REMOVE)
         started = false
         Radio.measure(false)
-        carLink.stop()
+        if (awake.isHeld) awake.release()
+        Runs.near = null
+        Runs.relearn = null
+        if (!waiting) carLink.stop()
         handler.removeCallbacks(autoStopTick)
         if (wasStarted) notifyChildrenChanged(TAB_MEASURE)
         paused = false
@@ -374,6 +468,14 @@ class MeasureService : MediaBrowserService() {
                 stopSelf()
                 return
             }
+            // Sonst schläft der Sensor bei gesperrtem Handy ein
+            awake.acquire(LONGEST)
+            Runs.relearn = {
+                if (measurer.phase != Phase.RUNNING) {
+                    live.moved(Runs.boxed)
+                    measurer.begin()
+                }
+            }
             live.reset()
             Runs.beginTrip()
             Runs.log.reset()
@@ -393,6 +495,7 @@ class MeasureService : MediaBrowserService() {
         if (started && !paused) {
             paused = true
             handler.removeCallbacks(demoTick)
+            if (awake.isHeld) awake.release()
             sensors.stop()
             measurer.stop()
             saveDrive()
@@ -497,7 +600,8 @@ class MeasureService : MediaBrowserService() {
                 else -> phase.title(this)
             }
             val last = Runs.own.firstOrNull()?.takeIf { it.time >= startedAt && phase != Phase.RUNNING }
-            detail = (if (phase.canGo || !driving) "$doing · " else "") + if (Runs.watch.active) {
+            val spot = Spots.hint(this, phase)
+            detail = if (spot != null) spot else (if (phase.canGo || !driving) "$doing · " else "") + if (Runs.watch.active) {
                 "${Garage.decimal(floor((Runs.watch.seconds ?: 0.0) * 10) / 10, 1)} s, ${if (Runs.main.isWay) pace else way}"
             } else if (last != null && !Runs.poorGps && (phase.canGo || !driving)) {
                 getString(R.string.car_last, last.headlineText)
@@ -506,7 +610,7 @@ class MeasureService : MediaBrowserService() {
             } else {
                 phase.detail(this)
             }
-        } else if (!started && !carStartFailed && canStartInCar(this)) {
+        } else if (!started && (waiting || (!carStartFailed && canStartInCar(this)))) {
             title = getString(R.string.phase_off)
             detail = getString(R.string.car_play_starts)
         } else if (!started) {
@@ -552,8 +656,10 @@ class MeasureService : MediaBrowserService() {
         )
     }
 
-    override fun onGetRoot(clientPackageName: String, clientUid: Int, rootHints: Bundle?): BrowserRoot =
-        BrowserRoot(ROOT, null)
+    override fun onGetRoot(clientPackageName: String, clientUid: Int, rootHints: Bundle?): BrowserRoot {
+        if (clientPackageName == "com.google.android.projection.gearhead") Runs.carSeen = true
+        return BrowserRoot(ROOT, null)
+    }
 
     override fun onLoadChildren(parentId: String, result: Result<MutableList<MediaItem>>) {
         val items = when (parentId) {
@@ -654,15 +760,27 @@ class MeasureService : MediaBrowserService() {
         MediaItem.FLAG_BROWSABLE
     )
 
-    private fun buildNotification(): Notification {
+    private fun buildNotification(ready: Boolean = false): Notification {
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
         )
+        fun action(name: Int, what: String, code: Int): Notification.Action {
+            val intent = Intent(this, MeasureService::class.java).setAction(what)
+            val flags = PendingIntent.FLAG_IMMUTABLE
+            val target = if (what == ACTION_START) PendingIntent.getForegroundService(this, code, intent, flags) else PendingIntent.getService(this, code, intent, flags)
+            return Notification.Action.Builder(null, getString(name), target).build()
+        }
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_measure)
-            .setContentTitle(getString(R.string.phase_running))
-            .setContentText(getString(R.string.app_name))
+            .setContentTitle(getString(if (ready) R.string.ready_title else R.string.phase_running))
+            .setContentText(getString(if (ready) R.string.ready_text else R.string.app_name))
             .setContentIntent(open)
+            .apply {
+                if (ready) {
+                    addAction(action(R.string.start, ACTION_START, 1))
+                    addAction(action(R.string.ready_end, ACTION_REST, 2))
+                } else addAction(action(R.string.stop, ACTION_STOP, 3))
+            }
             .build()
     }
 
@@ -671,7 +789,14 @@ class MeasureService : MediaBrowserService() {
         private const val SAVE_DRIVE = 60_000L // ms, damit nach einem Absturz fast alles da ist
         private const val ACTION_START = "de.nullhundert.app.START"
         private const val ACTION_STOP = "de.nullhundert.app.STOP"
+        private const val ACTION_READY = "de.nullhundert.app.READY"
+        private const val ACTION_REST = "de.nullhundert.app.REST"
         private const val EXTRA_DEMO = "demo"
+        private const val LONGEST = 12 * 3_600_000L // ms, danach darf das Handy auf jeden Fall wieder schlafen
+        private var instance: MeasureService? = null
+
+        /** Die App ist gerade nicht zu sehen. */
+        private var hidden = false
         private const val ROOT = "root"
         private const val TAB_MEASURE = "measure"
         private const val TAB_SPLITS = "splits"
@@ -690,6 +815,33 @@ class MeasureService : MediaBrowserService() {
             fun granted(name: String) = context.checkSelfPermission(name) == PackageManager.PERMISSION_GRANTED
             return granted(Manifest.permission.ACCESS_FINE_LOCATION) &&
                 (Build.VERSION.SDK_INT < 29 || granted(BACKGROUND_LOCATION))
+        }
+
+        /** Startklar bleibt nur, wer Geräte oder Android Auto nutzt. */
+        private fun wantsReady(context: Context) = Runs.stay > 0 && (Runs.gps != null || Runs.obd != null || Runs.carSeen) &&
+            context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+        /** Beim Verlassen der App. Android zählt sie da noch als sichtbar, darum darf der Dienst starten und den Standort nutzen. */
+        fun leave(context: Context) {
+            hidden = true
+            if (instance?.started == true || !wantsReady(context)) return
+            try {
+                context.startForegroundService(Intent(context, MeasureService::class.java).setAction(ACTION_READY))
+            } catch (e: RuntimeException) {
+                Log.w(TAG, "Startklar abgelehnt", e)
+            }
+        }
+
+        fun comeBack(context: Context) {
+            hidden = false
+            if (instance?.waiting == true) context.startService(Intent(context, MeasureService::class.java).setAction(ACTION_REST))
+        }
+
+        /** Start aus dem Hintergrund, etwa von der Uhr. false, wenn die App nicht startklar ist. */
+        fun startWaiting(): Boolean {
+            val service = instance?.takeIf { it.waiting } ?: return false
+            service.playFromCar()
+            return service.started
         }
 
         const val BACKGROUND_LOCATION = "android.permission.ACCESS_BACKGROUND_LOCATION"

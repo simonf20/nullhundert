@@ -47,8 +47,6 @@ class Announcer(private val context: Context) {
     }
 
     fun announce(run: SavedRun) {
-        if (!ready) return
-        audio.requestAudioFocus(focus)
         val split = run.headline
         val result = if (split.isWay) context.getString(
             R.string.say_way, sayable(split.label), run.headlineValue, run.headlineSide?.let { (value, unit) -> "$value $unit" }.orEmpty()
@@ -56,15 +54,20 @@ class Announcer(private val context: Context) {
             if (split.brakes) R.string.say_meters else R.string.say_seconds,
             Units.shown(split.from), Units.shown(split.to), run.headlineValue
         )
-        speech.setLanguage(Language.locale)
-        speech.speak(
+        say(
             when {
                 !run.valid -> "$result. ${context.getString(R.string.say_not_counted)}"
                 (run.gap() ?: 0.0) < 0 -> "$result. ${context.getString(R.string.say_best)}"
                 else -> result
-            },
-            TextToSpeech.QUEUE_FLUSH, null, run.id
+            }
         )
+    }
+
+    fun say(text: String) {
+        if (!ready) return
+        audio.requestAudioFocus(focus)
+        speech.setLanguage(Language.locale)
+        speech.speak(text, TextToSpeech.QUEUE_FLUSH, null, text)
     }
 
     fun close() {

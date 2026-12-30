@@ -3,7 +3,7 @@
 // GPX: der Weg mit Höhe, Zeit und Tempo für Karten-Apps. Fremde GPX-Dateien lassen sich als Fahrt einlesen.
 import { DriveRecorder } from './fahrt';
 import { GPS_KINDS } from './geraete';
-import { CURVE_STEP } from './messung';
+import { CURVE_STEP, FINE_STEP } from './messung';
 import { VALUES } from './obd';
 
 const MARK_RUN = '# nullhundert-run: ';
@@ -11,6 +11,7 @@ const MARK_DRIVE = '# nullhundert-drive: ';
 const VERSION = 1;
 const MAX_POINTS = 100000;
 const MAX_CURVE = 3000;
+const FINER = Math.round(CURVE_STEP / FINE_STEP);
 
 const line = (mark, data) => `${mark}${JSON.stringify({ version: VERSION, ...data })}`;
 // Fotos liegen nur auf dem eigenen Gerät
@@ -104,6 +105,7 @@ function readRun(o) {
   const curve = list(o.curve, MAX_CURVE).map((v) => num(v, 0, 1000));
   if (!Object.keys(timings).length || curve.length < 2) fail();
   const run = { time: time(o.time), demo: !!o.demo, timings, curve, topSpeed: num(o.topSpeed, 0, 1000), car: readCar(o.car) };
+  if (Array.isArray(o.fine) && o.fine.length === (curve.length - 1) * FINER + 1) run.fine = list(o.fine, MAX_CURVE * FINER).map((v) => num(v, 0, 1000));
   if (o.rollout !== undefined && o.rollout !== null) run.rollout = num(o.rollout, 0, 60);
   if (typeof o.guest === 'number') run.guest = o.guest;
   if (o.road) {

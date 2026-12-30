@@ -1,16 +1,16 @@
 // Diagramm in den Laufdetails mit freier Auswahl der Größen, darunter der Griff auf der Zeitachse.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Path, Polyline, Rect, Text as SvgText } from 'react-native-svg';
-import { PlayButton, Player, usePlayer } from './abspielen';
-import { Rule, Shade, tabular, useTheme } from './anzeige';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Player, usePlayer } from './abspielen';
+import { Icon, Rule, Shade, tabular, useTheme } from './anzeige';
 import { toUnit, unitName } from './einheit';
 import { Grip } from './griff';
 import { curveMarks, headline, headlineSpan } from './laeufe';
-import { CURVE_STEP } from './messung';
 import { VALUES } from './obd';
 import { decimal, t, unitText } from './sprache';
-import { channels } from './verlauf';
+import { channels, finer, stepOf } from './verlauf';
 
 const LEFT = 36;
 const RIGHT = 36;
@@ -61,7 +61,7 @@ function timeText(seconds, long, digits) {
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
 }
 
-/** series = [{ key, values, ghost }]. Die erste Größe steht an der linken Achse, die zweite an der rechten. mark ist die Stelle der Differenzmarke oder null. */
+/** series = [{ key, values, ghost, own }]. ghost = [[Stelle, Wert, Meter], …] ist die gestrichelte Vergleichskurve, mit own in der Farbe der Größe. Die erste Größe steht an der linken Achse, die zweite an der rechten. mark ist die Stelle der Differenzmarke oder null. */
 function Plot({ series, width, zero, step, marker, mark, kind, way }) {
   const { C, dark } = useTheme();
   const count = series[0]?.values.length ?? 0;
@@ -69,7 +69,7 @@ function Plot({ series, width, zero, step, marker, mark, kind, way }) {
   const x = (i) => at(way ? (way[Math.round(i)] - way[0]) / Math.max(1, way[count - 1] - way[0]) : i / Math.max(1, count - 1));
   const bottom = HEIGHT - BOTTOM;
   const drawn = series.map((s) => {
-    const scale = scaleOf(s.values, kind(s.key).least);
+    const scale = scaleOf(s.own ? [...s.values, ...s.ghost.map((p) => p[1])] : s.values, kind(s.key).least);
     return { ...s, scale, color: kind(s.key).color[dark ? 1 : 0], y: (v) => bottom - ((bottom - TOP) * (v - scale.min)) / (scale.max - scale.min) };
   });
   const [first, second] = drawn;
@@ -102,10 +102,10 @@ function Plot({ series, width, zero, step, marker, mark, kind, way }) {
       {ticks.map(([px, name]) => (
         <SvgText key={name} x={px} y={HEIGHT - 4} fill={C.soft} fontSize={12} textAnchor="middle">{name}</SvgText>
       ))}
-      {drawn.map(({ key, ghost, y, scale }) => ghost?.length > 1 && (
+      {drawn.map(({ key, ghost, own, color, y, scale }) => ghost?.length > 1 && (
         <Polyline
           key={`g${key}`} points={ghost.map(([i, v, m]) => [way ? (m - way[0]) / Math.max(1, meters) : i / Math.max(1, count - 1), v]).filter(([share, v]) => share >= 0 && share <= 1 && v <= scale.max).map(([share, v]) => `${at(share)},${y(v)}`).join(' ')}
-          fill="none" stroke={C.ghost} strokeWidth={2} strokeDasharray="4 5" />
+          fill="none" stroke={own ? color : C.ghost} strokeOpacity={own ? 0.75 : 1} strokeWidth={2} strokeDasharray="4 5" />
       ))}
       {/* Fläche nur bei einer einzelnen Größe, sonst verdecken sie sich */}
       {drawn.length === 1 && first.scale.min === 0 && <Shade id={`plot-${first.key}`} color={first.color} />}
@@ -129,11 +129,13 @@ function Plot({ series, width, zero, step, marker, mark, kind, way }) {
 
 /** Diagramm eines Laufs, ab dem Beginn des Abschnitts gezählt, gestrichelt der bisher beste Lauf. Von den Fahrzeugdaten nur die ausgewählten. Mit only zeigt es nur den Abschnitt, mit etwas Rand. jump = { at, key } setzt den Griff an eine Stelle und zeigt diese Größe dazu. */
 export function RunCharts({ run, runs, cfg, only: part, jump, player }) {
-  const [zero, finish] = headlineSpan(run, cfg);
-  const data = useMemo(() => channels({ ...run, obd: only(run.obd, cfg.obdValues) }, zero), [run, zero, cfg.obdValues]);
-  const { ghost, shift } = curveMarks(run, runs, cfg);
-  // Weg der Vergleichsfahrt ab derselben Stelle
-  const ways = useMemo(() => (ghost.length ? channels({ curve: ghost }, Math.max(0, zero - shift)).way : []), [ghost, zero, shift]);
+  const [start, finish] = headlineSpan(run, cfg).map((at) => finer(run, at));
+  const zero = start;
+  const step = stepOf(run);
+  const data = useMemo(() => channels({ ...run, obd: only(run.obd, cfg.obdValues) }, headlineSpan(run, cfg)[0], true), [run, zero, cfg.obdValues]);
+  const { other, otherStart } = curveMarks(run, runs, cfg);
+  // Vergleichsfahrt mit Weg ab derselben Stelle
+  const ghost = useMemo(() => (other ? ghostOf(channels({ curve: other.curve, fine: other.fine }, otherStart, true), finer(other, otherStart), zero, step).speed : []), [other, otherStart, zero, step]);
   const pad = Math.max(2, Math.round((finish - zero) * 0.08));
   const from = part ? Math.max(0, Math.floor(zero) - pad) : 0;
   const to = part ? Math.ceil(finish) + pad + 1 : undefined;
@@ -143,16 +145,34 @@ export function RunCharts({ run, runs, cfg, only: part, jump, player }) {
   }, [data, from, to]);
   // Ein angetippter Abschnitt oder Höchstwert setzt den Griff an seine Stelle
   useEffect(() => player?.seek(jump?.at ?? finish), []);
-  return <Charts player={player} offset={from} data={seen} step={CURVE_STEP} zero={zero - from} start={(jump?.at ?? finish) - from} picked={[...new Set(['speed', jump?.key ?? 'speed'])]} ghost={ghost.map((v, i) => [i + shift - from, toUnit(v), ways[i]])} axis byDistance={!!headline(run, cfg).meters} />;
+  return <Charts player={player} offset={from} data={seen} step={step} zero={zero - from} start={(jump?.at ?? finish) - from} picked={[...new Set(['speed', jump?.key ?? 'speed'])]} ghosts={{ speed: ghost.map(([i, v, m]) => [i - from, v, m]) }} axis byDistance={!!headline(run, cfg).meters} />;
 }
 
 const only = (obd, keys) => obd && Object.fromEntries(Object.entries(obd).filter(([key]) => keys.includes(key)));
 
+/** Alle Größen einer zweiten Fahrt als [[Stelle, Wert, Meter], …] im Raster der ersten. start und zero sind die Stellen, an denen beide beginnen, step ist der Abstand der ersten. */
+export const ghostOf = ({ step: own, obd, height, way, speed, g }, start, zero, step) => Object.fromEntries(
+  Object.entries({ speed: speed.map(toUnit), g, way, ...(height && { height }), ...obd }).map(([key, list]) => [key, list.map((v, i) => [((i - start) * own) / step + zero, v, way[i]])]));
+
+/** Zwei Fahrten in einem Diagramm, die zweite gestrichelt. Beide beginnen am Anfang ihres Abschnitts bei 0. */
+export function PairCharts({ run, other, cfg, keys }) {
+  const [zero, finish] = headlineSpan(run, cfg);
+  const step = stepOf(run);
+  const [data, ghosts] = useMemo(() => {
+    const [mine, theirs] = [run, other].map((r) => channels({ ...r, obd: only(r.obd, keys) }, headlineSpan(r, cfg)[0], true));
+    return [mine, ghostOf(theirs, finer(other, headlineSpan(other, cfg)[0]), finer(run, zero), step)];
+  }, [run, other, zero, keys.join()]);
+  return <Charts data={data} step={step} zero={finer(run, zero)} start={finer(run, finish)} ghosts={ghosts} pair axis byDistance={!!headline(run, cfg).meters} />;
+}
+
 /** Fahrzeugdaten eines Laufs mit Tempo, für die Motoranalyse. */
 export function EngineCharts({ run, keys }) {
   // Vorausgewählt ist die wichtigste Größe der Gruppe, das Tempo dazu
-  const data = useMemo(() => ({ speed: run.curve, obd: channels({ ...run, obd: only(run.obd, keys) }).obd }), [run, keys]);
-  return <Charts data={data} step={CURVE_STEP} start={(run.curve.length - 1) / 2} picked={[keys[0], 'speed']} />;
+  const data = useMemo(() => {
+    const { speed, obd } = channels({ ...run, obd: only(run.obd, keys) }, 0, true);
+    return { speed, obd };
+  }, [run, keys]);
+  return <Charts data={data} step={stepOf(run)} start={(data.speed.length - 1) / 2} picked={[keys[0], 'speed']} />;
 }
 
 const wide = 3; // Werte pro Zeile, alle Spalten gleich breit
@@ -192,15 +212,28 @@ export function Slider({ width, left = 14, right = 14, share, onShare, onStep, t
 }
 
 /** Ein eigener Player nur für dieses Diagramm, wenn keiner mitgegeben ist. */
-const still = (count, at) => new Player(count, CURVE_STEP, [1], at);
+const still = (count, step, at) => new Player(count, step, [1], at);
 
-/** player = Stelle, die sich das Diagramm mit der Karte teilt, offset = um so viele Werte beginnt das Diagramm später. data = { speed in km/h, g, height, way } im Abstand step (Sekunden), height darf null sein. start ist die erste Stelle des Griffs, picked die Vorauswahl. axis erlaubt die Strecke als untere Achse, byDistance beginnt damit. */
-export function Charts({ data: raw, step, zero = 0, start = 0, ghost, picked = ['speed'], axis, byDistance, player: shared, offset = 0 }) {
+/** Ob die Auswahl unter den Diagrammen eingeklappt ist. Gilt für alle und bleibt gespeichert. */
+let folded = false;
+const folders = new Set();
+AsyncStorage.getItem('diagramm').then((saved) => saved === 'zu' && fold(true)).catch(() => {});
+function fold(on) {
+  folded = on;
+  folders.forEach((f) => f());
+}
+const onFold = (f) => {
+  folders.add(f);
+  return () => folders.delete(f);
+};
+
+/** player = Stelle, die sich das Diagramm mit der Karte teilt, offset = um so viele Werte beginnt das Diagramm später. data = { speed in km/h, g, height, way } im Abstand step (Sekunden), height darf null sein. start ist die erste Stelle des Griffs, picked die Vorauswahl. ghosts = Vergleichskurven je Größe, mit pair gehören sie zu einer zweiten Fahrt, deren Werte dann auch darüber stehen. axis erlaubt die Strecke als untere Achse, byDistance beginnt damit. */
+export function Charts({ data: raw, step, zero = 0, start = 0, ghosts, pair, picked = ['speed'], axis, byDistance, player: shared, offset = 0 }) {
   const { C, dark } = useTheme();
   const [width, setWidth] = useState(0);
   const [mixed, setMixed] = useState(picked);
   const count = raw.speed.length;
-  const [own] = useState(() => still(count, Math.round(start)));
+  const [own] = useState(() => still(count, step, Math.round(start)));
   const player = shared ?? own;
   const { at } = usePlayer(player);
   const inside = (i) => Math.max(0, Math.min(count - 1, Math.round(i)));
@@ -214,10 +247,19 @@ export function Charts({ data: raw, step, zero = 0, start = 0, ghost, picked = [
   const extras = Object.keys(raw.obd ?? {});
   const kinds = [...Object.keys(KINDS).filter((key) => data[key]), ...extras];
   const kind = (key) => kindFor(key, extras);
+  const closed = useSyncExternalStore(onFold, () => folded, () => folded);
+  /** Wert der zweiten Fahrt zur selben Zeit oder nach derselben Strecke. */
+  const twin = (key) => {
+    const list = pair && ghosts[key];
+    if (!list) return null;
+    const goal = way ? way[marker] : marker;
+    const n = list.findIndex((p) => p[way ? 2 : 0] >= goal);
+    return n < 0 || (n === 0 && list[0][way ? 2 : 0] > goal + 1) ? null : list[n][1];
+  };
   const valueCell = (key) => {
     const { name, brief, digits, unit, color } = kind(key);
     const now = data[key][marker];
-    return cell(t(brief ?? name), sign(now, digits), unit(), color[dark ? 1 : 0], mark === null ? null : change(now - data[key][mark], digits));
+    return cell(t(brief ?? name), sign(now, digits), unit(), color[dark ? 1 : 0], mark === null ? null : change(now - data[key][mark], digits), kinds.length > 1 && mixed.includes(key), pair && (twin(key) === null ? '–' : sign(twin(key), digits)));
   };
   const long = (count - 1) * step > LONG;
 
@@ -228,28 +270,34 @@ export function Charts({ data: raw, step, zero = 0, start = 0, ghost, picked = [
     return setMarker(found < 0 ? count - 1 : found);
   };
   const time = (marker - zero) * step;
+  // Die Zeile über den Werten zählt wie die untere Achse: in Sekunden oder in Metern
+  const place = way ? `${sign(way[marker], 0)} m` : `${timeText(time, long, 1)}${long ? '' : ' s'}`;
+  const [placeText, placeUnit] = way || !long ? place.split(' ') : [place];
+  const apart = mark === null ? '' : way ? `${change(way[marker] - way[mark], 0)} m`
+    : long ? `${marker < mark ? '−' : '+'}${timeText(Math.abs(marker - mark) * step, true, 1)}` : `${change((marker - mark) * step, 1)} s`;
 
-  const cell = (label, value, unit, color, difference) => (
-    <View key={label} style={{ flex: 1 }}>
+  /** on = Die Größe steht gerade im Diagramm, dann liegt sie auf einer Fläche in ihrer Farbe. */
+  const cell = (label, value, unit, color, difference, on, second) => (
+    <View key={label} accessible accessibilityLabel={`${label} ${value} ${unit}`} style={[styles.cell, on && { backgroundColor: `${color}${dark ? '33' : '1F'}` }]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
         {color && <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color }} />}
-        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ flex: 1, fontSize: 12, color: C.soft }}>{label}</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ flex: 1, fontSize: 12, color: on ? C.ink : C.soft }}>{label}</Text>
       </View>
       <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: C.ink, fontSize: 17, fontWeight: '600', ...tabular }}>
         {value}<Text style={{ fontSize: 12, fontWeight: '400', color: C.soft }}> {unit}</Text>
       </Text>
+      {second && <Text numberOfLines={1} style={{ color: C.soft, fontSize: 13, fontWeight: '500', ...tabular }}>┄ {second}</Text>}
       {difference && <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: C.blue, fontSize: 13, fontWeight: '600', ...tabular }}>{difference}</Text>}
     </View>
   );
   return (
     <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ marginTop: 14 }}>
       <View style={styles.moment}>
-        {shared && <PlayButton player={shared} size={36} speed={false} />}
-        <Text accessibilityLabel={`${t('Zeitpunkt')} ${timeText(time, long, 1)} s`} style={{ color: C.ink, fontSize: 20, fontWeight: '700', ...tabular }}>
-          <Text style={{ fontSize: 15, fontWeight: '400', color: C.soft }}>{t('bei')} </Text>{timeText(time, long, 1)}{!long && <Text style={{ fontSize: 15, fontWeight: '600' }}> s</Text>}
+        <Text accessibilityLabel={`${t(way ? 'Strecke' : 'Zeitpunkt')} ${place}`} style={{ color: C.ink, fontSize: 20, fontWeight: '700', ...tabular }}>
+          <Text style={{ fontSize: 15, fontWeight: '400', color: C.soft }}>{t('bei')} </Text>{placeText}{placeUnit && <Text style={{ fontSize: 15, fontWeight: '600' }}> {placeUnit}</Text>}
         </Text>
         <Text numberOfLines={1} style={{ flex: 1, color: C.blue, fontSize: 17, fontWeight: '600', ...tabular }}>
-          {mark !== null && (long ? `${marker < mark ? '−' : '+'}${timeText(Math.abs(marker - mark) * step, true, 1)}` : `${change((marker - mark) * step, 1)} s`)}
+          {apart}
         </Text>
         <Pressable
           accessibilityRole="button" hitSlop={5} onPress={() => setMarked(mark === null ? marker : null)}
@@ -262,20 +310,19 @@ export function Charts({ data: raw, step, zero = 0, start = 0, ghost, picked = [
         {Array.from({ length: Math.ceil(kinds.length / wide) }, (_, i) => kinds.slice(i * wide, (i + 1) * wide)).map((row) => (
           <View key={row[0]} style={styles.cells}>
             {row.map(valueCell)}
-            {row.length < wide && <View style={{ flex: wide - row.length, marginLeft: 8 * (wide - row.length - 1) }} />}
+            {row.length < wide && <View style={{ flex: wide - row.length, marginLeft: 4 * (wide - row.length - 1) }} />}
           </View>
         ))}
       </View>
       {width > 0 && (
         <Plot
           kind={kind} width={width} step={step} zero={zero} way={way} marker={marker} mark={mark}
-          series={mixed.filter((key) => data[key]).map((key) => ({ key, values: data[key], ghost: key === 'speed' ? ghost : null }))} />
+          series={mixed.filter((key) => data[key]).map((key) => ({ key, values: data[key], ghost: ghosts?.[key], own: pair && !!ghosts[key] }))} />
       )}
       {/* Der Griff sitzt genau unter dem Strich im Diagramm */}
-      <Slider width={width} left={LEFT} right={RIGHT} share={share} onShare={onShare} onStep={(by) => setMarker(marker + 5 * by)} text={`${timeText(time, long, 1)} s`} />
+      <Slider width={width} left={LEFT} right={RIGHT} share={share} onShare={onShare} onStep={(by) => setMarker(marker + Math.round((0.5 / step) * by) || marker + by)} text={place} />
       {axis && (
         <View style={styles.axis}>
-          <Text style={{ color: C.soft, fontSize: 13 }}>{t('Achse')}</Text>
           {[['Zeit', false], ['Strecke', true]].map(([name, on]) => (
             <Pressable
               key={name} hitSlop={{ top: 6, bottom: 6 }} accessibilityRole="radio" accessibilityState={{ selected: byWay === on }} onPress={() => setByWay(on)}
@@ -285,7 +332,19 @@ export function Charts({ data: raw, step, zero = 0, start = 0, ghost, picked = [
           ))}
         </View>
       )}
+      {kinds.length > 1 && <Rule style={{ marginTop: 4 }} />}
       {kinds.length > 1 && (
+        <Pressable
+          accessibilityRole="button" accessibilityState={{ expanded: !closed }} style={styles.fold}
+          onPress={() => {
+            fold(!closed);
+            AsyncStorage.setItem('diagramm', closed ? 'auf' : 'zu').catch(() => {});
+          }}>
+          <Text style={{ flex: 1, color: C.soft, fontSize: 13, fontWeight: '600' }}>{t('Werte im Diagramm')}</Text>
+          <View style={{ transform: [{ rotate: closed ? '90deg' : '-90deg' }] }}><Icon name="next" color={C.soft} size={16} /></View>
+        </Pressable>
+      )}
+      {kinds.length > 1 && !closed && (
         <View style={styles.choice}>
           {kinds.map((key) => {
             const on = mixed.includes(key);
@@ -306,13 +365,15 @@ export function Charts({ data: raw, step, zero = 0, start = 0, ghost, picked = [
 }
 
 const styles = StyleSheet.create({
-  values: { gap: 10, marginBottom: 14 },
-  cells: { flexDirection: 'row', gap: 8 },
+  values: { gap: 4, marginBottom: 12, marginHorizontal: -8 },
+  cells: { flexDirection: 'row', gap: 4 },
+  cell: { flex: 1, borderRadius: 12, borderCurve: 'continuous', paddingHorizontal: 8, paddingVertical: 5 },
   moment: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, marginBottom: 10 },
   strip: { height: 44, justifyContent: 'center' },
   track: { position: 'absolute', height: 4, borderRadius: 2 },
   knob: { position: 'absolute', width: 28, height: 28, borderRadius: 14 },
   axis: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, marginBottom: 6 },
-  choice: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 },
+  fold: { minHeight: 40, flexDirection: 'row', alignItems: 'center' },
+  choice: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   pick: { flexGrow: 1, flexBasis: '30%', paddingHorizontal: 6, minHeight: 34, borderRadius: 17, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
 });

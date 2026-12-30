@@ -26,7 +26,28 @@ export function shiftAdvice(rows, { kmh, forward, gear, pedal }) {
   return share > 0 ? { share, now: share >= 1, next: gear + 1 } : null;
 }
 
+const PAUSE = 1200; // ms, so lange kommt kein zweiter Ton
+
+/** Gibt den Ton einmal je Schaltvorgang, sobald es so weit ist. */
+export class ShiftTone {
+  constructor(beep) {
+    this.beep = beep;
+    this.last = null; // Gang, für den der Ton schon kam
+    this.at = 0;
+  }
+
+  update(advice, now = Date.now()) {
+    if (!advice) this.last = null;
+    else if (advice.now && advice.next !== this.last && now - this.at > PAUSE) {
+      this.last = advice.next;
+      this.at = now;
+      this.beep();
+    }
+  }
+}
+
 const SHOW = 2600; // ms für die Probe
+export const TONE_AT = SHOW * 0.55; // dann zeigt die Probe den Schaltpunkt
 
 function useAdvice(live, preview) {
   const read = () => {
