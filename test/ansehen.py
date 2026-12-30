@@ -99,90 +99,27 @@ def zeile(t,oben=900):
 def hoch(): [S('input swipe 540 700 540 2000 200') for _ in range(4)]; time.sleep(1)
 def runter(): S('input swipe 540 1900 540 600 500'); time.sleep(1.5)
 try:
-    def wahl(t):
-        S(f'am force-stop {A}'); x=S(f'run-as {A} cat shared_prefs/runs.xml'); x=re.sub(r'\s*<string name="signal">\w+</string>','',x).replace('</map>',f'<string name="signal">{t}</string></map>')
-        S(f'run-as {A} sh -c "cat > shared_prefs/runs.xml"',x.encode()); S(f'am start -W -n {A}/.MainActivity'); time.sleep(4)
-    def lang(t,minY=300):
-        n=[x for x in nodes() if x[0].startswith(t) and x[2][1]>minY]
-        if not n: print('FEHLT',t); return
-        b=n[0][2]; x,y=b[0]+10,b[1]+5; S(f'input swipe {x} {y} {x} {y} 900'); time.sleep(1)
-    def seite(x):
-        n=[y for y in nodes() if y[1].startswith(x)]
-        if n: b=n[0][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(1.5)
-        else: print('FEHLT',x)
-    def skip(n): print('skip',n,S(f'run-as {A} am start-foreground-service --user 0 -n {A}/.MeasureService -a TEST --ei skip {n}').strip()[-200:]); time.sleep(1.2)
-    G.start(); time.sleep(8); zahnrad(); tap('Externes GPS',scroll=8); time.sleep(8); pic('20'); tap('RaceBox Mini',scroll=1); time.sleep(8); pic('21'); back(); time.sleep(1); pic('21b')
-    if not [x for x in nodes() if x[0].startswith('Messung starten')]: back()
-    tap('Live',last=True); time.sleep(4); pic('22l'); tap('Messen',last=True); time.sleep(1); hoch(); pic('22'); th=threading.Thread(target=drive,kwargs=dict(telefon=False)); th.start(); t0=time.time(); tap('Messung starten',scroll=0)
-    for at,q in ((14,'23'),(27,'24'),(30,'25'),(41,'26')): time.sleep(max(0,at-(time.time()-t0))); pic(q)
-    th.join(); tap('Messung beenden',scroll=1); time.sleep(1); tap('Fahrten',last=True); time.sleep(1); pic('27')
-    n=[x for x in nodes() if x[2][1]>900 and x[0]=='0\u00a0-\u00a0112 km/h' and x[2][3]<2150]
-    if n: b=n[0][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(2); pic('28')
-    for k in range(6):
-        if [x for x in nodes() if x[0].startswith('Beschleunigung gemessen') and x[2][1]<1900]: break
-        S('input swipe 200 1950 200 1200 500'); time.sleep(.8)
-    pic('29')
-    for k in range(6):
-        n=[x for x in nodes() if x[0].startswith('N\u00e4chste Messung hier') and x[2][3]<2000]
-        if n: break
-        S('input swipe 200 1950 200 1200 500'); time.sleep(.8)
-    zeile('N\u00e4chste Messung hier',oben=100); pic('91'); tap('Zur\u00fcck',desc=True,scroll=0); tap('Messen',last=True); time.sleep(1); hoch(); pic('92')
-    S('input keyevent HOME'); time.sleep(3); S('cmd statusbar expand-notifications'); time.sleep(2); pic('94'); print('DIENST',S('dumpsys activity services de.nullhundert.app')[:1500]); S('cmd statusbar collapse'); S(f'am start -W -n {A}/.MainActivity'); time.sleep(3); pic('95')
-    th=threading.Thread(target=drive,kwargs=dict(telefon=False)); th.start(); tap('Messung starten',scroll=0); time.sleep(10); pic('93'); S('input keyevent POWER'); time.sleep(22); S('input keyevent POWER'); S('wm dismiss-keyguard'); time.sleep(2); pic('93b'); th.join(); tap('Messung beenden',scroll=1); time.sleep(2); pic('93c'); tap('Entfernen',scroll=2); hoch()
-    zahnrad(); tap('Ziel und',scroll=8); time.sleep(1); pic('30'); tap('Eigenen Abschnitt'); tap('Strecke',scroll=0); time.sleep(1); tap('Strecke ab',scroll=0); type_('5'); tap('Anlegen',scroll=0); pic('31'); S('input keyevent DEL'); type_('300'); pic('31b'); tap('Anlegen',scroll=0); time.sleep(1); tap('Eigenen Abschnitt'); tap('Strecke',scroll=0); tap('Fu\u00df',scroll=0); tap('Strecke ab',scroll=0); type_('1000'); pic('31c'); tap('Anlegen',scroll=0); time.sleep(1); pic('32')
-    tap('\u00bc Meile',scroll=2); back(); back()
-    demo('Aus dem Stand',24,shots=[(3,'33'),(10,'34'),(14,'34b')]); pic('35'); time.sleep(6); pic('35b')
-    S('input swipe 540 1700 540 1000 300'); time.sleep(1); pic('35c')
-    tap('Fahrten',last=True); time.sleep(1); hoch(); pic('36'); tap('0\u2013',scroll=1) if False else None
     def erste():
         n=[x for x in nodes() if x[2][1]>900 and re.match(r'^(0\u00a0?-\u00a0?\d+ km/h|\u00bc Meile)$',x[0]) and x[2][3]<2150]
         if not n: print('KEINE FAHRT',[x[0] for x in nodes()][:40]); return
         b=n[0][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(2)
     erste(); pic('37'); tap('\u00bc Meile',scroll=0); time.sleep(1); S('input swipe 200 1900 200 1150 500'); time.sleep(1); pic('38'); S('input swipe 200 1900 200 1300 500'); time.sleep(1); pic('38a'); n=[x for x in nodes() if x[0]=='Zeit']; print('ZEIT',n)
-    if n: b=n[-1][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(1)
-    pic('38b')
-    for k in range(12):
-        n=[x for x in nodes() if x[0].startswith('Zeiten in 10er')]
-        if n and n[0][2][1]<900: break
-        S('input swipe 200 1950 200 1400 500'); time.sleep(.8)
-        if k==3: pic('38c')
-    if n:
-        y=n[0][2][1]+350
-        for _ in range(2): S(f'input swipe 900 {y} 150 {y} 250'); time.sleep(1)
-    pic('39'); tap('Zur\u00fcck',desc=True,scroll=0)
-    tap('Messen',last=True); time.sleep(1); hoch(); pic('40'); n=[x for x in nodes() if x[0]=='\u00bc Meile' and x[2][1]<300][0][2]; S(f'input tap {(n[0]+n[2])//2} {(n[1]+n[3])//2}'); time.sleep(1); pic('41'); tap('0\u00a0-\u00a0100 km/h',scroll=0)
-    demo('Aus dem Stand',14,shots=[(8,'42')]); pic('43'); time.sleep(5); demo('Aus dem Stand mit RaceBox',18,shots=[(3,'50'),(8,'51')]); pic('52'); time.sleep(5)
-    zahnrad(); tap('Optik',scroll=8); time.sleep(1); pic('60'); tap('Dunkel',scroll=0); time.sleep(3); pic('61'); tap('Nur Symbol',scroll=4); tap('0-100',scroll=1); time.sleep(1); pic('62'); back(); back(); time.sleep(1); hoch(); pic('63'); tap('Fahrten',last=True); time.sleep(1); hoch(); pic('64'); tap('Live',last=True); time.sleep(2); pic('65')
-    tap('Analyse',last=True); time.sleep(1); pic('70'); [(S('input swipe 200 1900 200 900 500'),time.sleep(.8),pic(f'71_{k}')) for k in range(5)]
-    time.sleep(1); pic('72'); hoch()
-    for k in range(6):
-        n=[x for x in nodes() if x[0]=='Ladedruck' and x[2][3]<1600 and x[2][1]>400]
-        if n: break
-        S('input swipe 200 1900 200 1200 500'); time.sleep(.8)
-    if n:
-        y=n[0][2][1]+250
-        for k in range(4): S(f'input swipe 900 {y} 150 {y} 250'); time.sleep(1); pic(f'96_{k}')
-    hoch(); tap('Vergleich',scroll=0); time.sleep(1.5); pic('90'); [(S('input swipe 200 1900 200 700 600'),time.sleep(.8),pic(f'90_{k}')) for k in range(7)]
-    hoch(); tap('Fahrt',scroll=0); time.sleep(1)
-    tap('Schaltempfehlung beim',scroll=6); pic('73'); time.sleep(3); pic('73b'); tap('Balken',scroll=0); pic('74'); tap('Schaltempfehlung beim',scroll=0) if False else None; tap('Pfeil',scroll=0); pic('75'); time.sleep(3); hoch()
-    tap('Messen',last=True); time.sleep(1); hoch(); demo('Aus dem Stand',14,shots=[(7,'76'),(8,'76b'),(9,'76c'),(10,'76d'),(11,'76e')]); time.sleep(5)
-    tap('Fahrten',last=True); time.sleep(1); hoch(); erste()
-    for k in range(9):
-        if [x for x in nodes() if x[1]=='Fahrt abspielen' and x[2][3]<2150]: break
-        S('input swipe 200 1950 200 1250 500'); time.sleep(.8)
-    pic('77'); tap('Fahrt abspielen',desc=True,scroll=0); time.sleep(1); pic('77b'); time.sleep(4); tap('Karte gro\u00df',desc=True,scroll=0); time.sleep(5); pic('78'); tap('Fahrt abspielen',desc=True,scroll=0); time.sleep(3); pic('78b'); time.sleep(6)
-    tap('Zur\u00fcck',desc=True,scroll=0); time.sleep(1); tap('Zur\u00fcck',desc=True,scroll=0); tap('Analyse',last=True); time.sleep(1); hoch()
-    tap('Analyse',last=True); time.sleep(1); pic('44'); tap('Werkzeuge',scroll=0); tap('Korrigierte',scroll=2); time.sleep(1); pic('45')
-    tap('Zur\u00fcck',desc=True,scroll=0); tap('Messen',last=True); time.sleep(1); hoch(); zahnrad(); time.sleep(1); pic('80')
-    for k in range(3): S('input swipe 540 1900 540 900 500'); time.sleep(.8); pic(f'81_{k}')
-    hoch(); tap('Android Auto',scroll=6); time.sleep(.5); pic('82'); time.sleep(4); pic('82b'); print([x[:2] for x in nodes()][:20]); back(); back(); time.sleep(1)
-    tap('Fahrten',last=True); time.sleep(1); hoch(); erste(); time.sleep(1); pic('83')
-    for k in range(6): S('input swipe 540 1000 540 250 500'); time.sleep(.8); pic(f'84_{k}')
-    tap('Zur\u00fcck',desc=True,scroll=0)
-    def seiten(q):
-        back(); back(); time.sleep(1); tap('Messen',last=True); time.sleep(1); hoch(); pic(q+'a'); tap('Analyse',last=True); time.sleep(1); S('input swipe 200 1900 200 1200 500'); time.sleep(1); pic(q+'b')
-        tap('Messen',last=True); time.sleep(1); hoch(); zahnrad(); tap('Optik',scroll=8); time.sleep(1)
-    names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
+    def hol(p,ziel):
+        n=S(f'run-as {A} ls cache/teilen').split(); print('teilen',n)
+        for x in n: open(f'test/out/{ziel}','wb').write(sp.run(['adb','exec-out','run-as',A,'cat',f'cache/teilen/{x}'],capture_output=True).stdout)
+    def zu():
+        S('input keyevent BACK'); time.sleep(1.5)
+    demo('Aus dem Stand',24); time.sleep(4)
+    tap('Fahrten',last=True); time.sleep(1); hoch(); erste(); pic('a1'); tap('Teilen',desc=True,scroll=0); pic('a2')
+    tap('PDF',scroll=0); time.sleep(8); pic('a3'); hol('pdf','teilen.pdf'); zu(); pic('a4')
+    tap('Interaktive',scroll=0); time.sleep(5); pic('a5'); hol('html','teilen.html'); zu()
+    tap('Fahrt mit',scroll=0); time.sleep(4); pic('a6'); hol('csv','teilen.csv'); zu(); pic('a7'); back(); back()
+    tap('Messen',last=True); hoch(); zahnrad(); pic('b1'); tap('Nullhundert Pro',scroll=0); time.sleep(3); pic('b2'); runter(); pic('b3'); tap('App ohne',scroll=2); time.sleep(1); pic('b4'); tap('K\u00e4ufe',scroll=1); time.sleep(3); pic('b5'); back(); pic('b6')
+    tap('Android Auto',scroll=5); time.sleep(1); pic('b7'); back(); back(); time.sleep(1)
+    tap('Analyse',last=True); time.sleep(1); hoch(); pic('c1'); tap('Werkzeuge',scroll=0); time.sleep(1); pic('c2'); tap('Korrigierte',scroll=0); time.sleep(1); pic('c3'); back()
+    tap('Messen',last=True); time.sleep(1); hoch(); pic('c4'); tap('Fahrten',last=True); time.sleep(1); hoch(); pic('c5'); runter()
+    n=[x for x in nodes() if re.match(r'^\d+.*km/h$',x[0]) and 900<x[2][1]<2100]; print([x[0] for x in n])
+    if n: b=n[-1][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(2); pic('c6'); tap('Teilen',desc=True,scroll=0); time.sleep(1); pic('c7')
     for x in names:
         t=S(f'run-as {A} cat files/{x}.txt')
         if t!=last and k<40:
