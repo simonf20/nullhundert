@@ -121,7 +121,14 @@ try:
     for k in range(6):
         if [x for x in nodes() if x[0].startswith('Beschleunigung gemessen') and x[2][1]<1900]: break
         S('input swipe 200 1950 200 1200 500'); time.sleep(.8)
-    pic('29'); tap('Zur\u00fcck',desc=True,scroll=0); tap('Messen',last=True); time.sleep(1); hoch()
+    pic('29')
+    for k in range(6):
+        n=[x for x in nodes() if x[0].startswith('N\u00e4chste Messung hier') and x[2][3]<2000]
+        if n: break
+        S('input swipe 200 1950 200 1200 500'); time.sleep(.8)
+    zeile('N\u00e4chste Messung hier',oben=100); pic('91'); tap('Zur\u00fcck',desc=True,scroll=0); tap('Messen',last=True); time.sleep(1); hoch(); pic('92')
+    S('input keyevent HOME'); time.sleep(3); S('cmd statusbar expand-notifications'); time.sleep(2); pic('94'); print('DIENST',S('dumpsys activity services de.nullhundert.app')[:1500]); S('cmd statusbar collapse'); S(f'am start -W -n {A}/.MainActivity'); time.sleep(3); pic('95')
+    th=threading.Thread(target=drive,kwargs=dict(telefon=False)); th.start(); tap('Messung starten',scroll=0); time.sleep(10); pic('93'); S('input keyevent POWER'); time.sleep(22); S('input keyevent POWER'); S('wm dismiss-keyguard'); time.sleep(2); pic('93b'); th.join(); tap('Messung beenden',scroll=1); time.sleep(2); pic('93c'); tap('Entfernen',scroll=2); hoch()
     zahnrad(); tap('Ziel und',scroll=8); time.sleep(1); pic('30'); tap('Eigenen Abschnitt'); tap('Strecke',scroll=0); time.sleep(1); tap('Strecke ab',scroll=0); type_('5'); tap('Anlegen',scroll=0); pic('31'); S('input keyevent DEL'); type_('300'); pic('31b'); tap('Anlegen',scroll=0); time.sleep(1); tap('Eigenen Abschnitt'); tap('Strecke',scroll=0); tap('Fu\u00df',scroll=0); tap('Strecke ab',scroll=0); type_('1000'); pic('31c'); tap('Anlegen',scroll=0); time.sleep(1); pic('32')
     tap('\u00bc Meile',scroll=2); back(); back()
     demo('Aus dem Stand',24,shots=[(3,'33'),(10,'34'),(14,'34b')]); pic('35'); time.sleep(6); pic('35b')
@@ -148,6 +155,15 @@ try:
     zahnrad(); tap('Optik',scroll=8); time.sleep(1); pic('60'); tap('Dunkel',scroll=0); time.sleep(3); pic('61'); tap('Nur Symbol',scroll=4); tap('0-100',scroll=1); time.sleep(1); pic('62'); back(); back(); time.sleep(1); hoch(); pic('63'); tap('Fahrten',last=True); time.sleep(1); hoch(); pic('64'); tap('Live',last=True); time.sleep(2); pic('65')
     tap('Analyse',last=True); time.sleep(1); pic('70'); [(S('input swipe 200 1900 200 900 500'),time.sleep(.8),pic(f'71_{k}')) for k in range(5)]
     time.sleep(1); pic('72'); hoch()
+    for k in range(6):
+        n=[x for x in nodes() if x[0]=='Ladedruck' and x[2][3]<1600 and x[2][1]>400]
+        if n: break
+        S('input swipe 200 1900 200 1200 500'); time.sleep(.8)
+    if n:
+        y=n[0][2][1]+250
+        for k in range(4): S(f'input swipe 900 {y} 150 {y} 250'); time.sleep(1); pic(f'96_{k}')
+    hoch(); tap('Vergleich',scroll=0); time.sleep(1.5); pic('90'); [(S('input swipe 200 1900 200 700 600'),time.sleep(.8),pic(f'90_{k}')) for k in range(7)]
+    hoch(); tap('Fahrt',scroll=0); time.sleep(1)
     tap('Schaltempfehlung beim',scroll=6); pic('73'); time.sleep(3); pic('73b'); tap('Balken',scroll=0); pic('74'); tap('Schaltempfehlung beim',scroll=0) if False else None; tap('Pfeil',scroll=0); pic('75'); time.sleep(3); hoch()
     tap('Messen',last=True); time.sleep(1); hoch(); demo('Aus dem Stand',14,shots=[(7,'76'),(8,'76b'),(9,'76c'),(10,'76d'),(11,'76e')]); time.sleep(5)
     tap('Fahrten',last=True); time.sleep(1); hoch(); erste()
