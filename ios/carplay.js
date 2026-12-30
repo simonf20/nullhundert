@@ -61,27 +61,62 @@ const Anzeige = (props) => {
 };
 
 const factory = createLiveActivity('Nullhundert', Anzeige);
+const OLD = 3600000; // ms, ältere Kacheln macht die App bei Gelegenheit neu. iOS beendet jede nach 8 Stunden
+const AGAIN = 20000; // ms zwischen zwei Versuchen, wenn iOS keine neue Kachel zulässt
 let current = null;
+let since = 0; // seit wann es die Kachel gibt
+let failed = 0;
 let lastKey = '';
+
+/** Ob es die Kachel noch gibt. iOS beendet sie nach 8 Stunden, und man kann sie wegwischen. Eine Meldung bekommt die App davon nicht. */
+const alive = () => !!current && factory.getInstances().some((x) => x.getId() === current.getId());
+
+/** Eine neue Kachel erlaubt iOS nur, solange die App zu sehen ist. Vor einer Messung gibt es darum gleich eine frische, wenn die alte schon länger läuft. */
+export function renew() {
+  if (current && Date.now() - since < OLD && alive()) return;
+  current = null;
+  lastKey = '';
+  failed = 0;
+}
 
 export function show(props) {
   const key = JSON.stringify(props);
-  if (key === lastKey) return;
-  lastKey = key;
-  if (current) {
-    Promise.resolve(current.update(props)).catch(() => {});
-  } else {
-    endAll(); // Reste eines früheren Starts
-    current = factory.start(props);
+  if (current && !alive()) {
+    current = null;
+    lastKey = '';
   }
+  if (key === lastKey) return;
+  if (current) {
+    lastKey = key;
+    Promise.resolve(current.update(props)).catch(() => {
+      lastKey = '';
+    });
+    return;
+  }
+  if (Date.now() - failed < AGAIN) return;
+  const old = factory.getInstances(); // Reste eines früheren Starts
+  failed = Date.now(); // gilt, falls der Start gleich einen Fehler wirft
+  try {
+    current = factory.start(props);
+    since = Date.now();
+    end(old);
+  } catch (e) {
+    if (!old.length) throw e;
+    // Im Hintergrund lässt iOS keine neue zu, dann die alte weiter benutzen
+    [current] = old;
+    since = 0;
+    Promise.resolve(current.update(props)).catch(() => {});
+  }
+  failed = 0;
+  lastKey = key;
 }
 
 export function hide() {
   current = null;
   lastKey = '';
-  endAll();
+  end(factory.getInstances());
 }
 
-function endAll() {
-  for (const old of factory.getInstances()) Promise.resolve(old.end('immediate')).catch(() => {});
+function end(list) {
+  for (const x of list) Promise.resolve(x.end('immediate')).catch(() => {});
 }

@@ -6,6 +6,7 @@
 
 - Einstellungen, Kacheln: „Status“ steht so groß da wie die übrigen Namen, „(GPS, Kalibrierung, OBD)“ kleiner dahinter
 - „Umschalter“: in Grau, Blau oder passend zum gewählten Hintergrund, neu auch auf Android
+- Status in drei Kacheln: Misst die RaceBox, steht bei der Kalibrierung nur noch „RaceBox“
 - „Optik“: „Leiste oben“ heißt „Kopf“, „Auswahl oben rechts“ heißt „Knopf für Ziel und Filter“
 - Der Strich in Abschnitten steht immer ohne Abstand, 0-100. Die Einstellung dafür entfällt
 - Neu eingerichtet zeigt die App beim Messen den Leuchtrand
@@ -13,7 +14,10 @@
 ### iPhone 1.24.0
 
 - Einstellungen, Kacheln: „Status“ steht so groß da wie die übrigen Namen, „(GPS, Kalibrierung, OBD)“ kleiner dahinter
+- Behoben: Das Widget bat nach einer Weile darum, die App zu öffnen, obwohl sie offen oder mit CarPlay verbunden war. Es erfährt jetzt laufend, dass die App noch wach ist, und zeichnet sich beim Öffnen immer neu
+- Behoben: Hatte iOS die Live-Aktivität beendet (nach 8 Stunden) oder war sie weggewischt, kam sie beim Starten nicht wieder. Die App merkt das jetzt und legt beim Start in der geöffneten App eine neue an
 - „Umschalter“: neben Grau und Blau auch passend zum gewählten Hintergrund
+- Status in drei Kacheln: Misst die RaceBox, steht bei der Kalibrierung nur noch „RaceBox“
 - „Optik“: „Leiste oben“ heißt „Kopf“, „Auswahl oben rechts“ heißt „Knopf für Ziel und Filter“
 - Der Strich in Abschnitten steht immer ohne Abstand, 0-100. Die Einstellung dafür entfällt
 - Neu eingerichtet zeigt die App beim Messen den Leuchtrand
