@@ -152,6 +152,11 @@ object Pro {
         }
     }
 
+    /** Der Play Store antwortet nicht. Kommen die Preise doch noch, stehen sie dann da. */
+    fun stopWaiting() {
+        if (prices == null) prices = emptyMap()
+    }
+
     /** Öffnet das Kaufblatt von Google. Das Ergebnis kommt über den Listener. */
     fun buy(activity: Activity, id: String) {
         val item = details[id] ?: return

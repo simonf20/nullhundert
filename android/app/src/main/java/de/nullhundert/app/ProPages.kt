@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -31,6 +32,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 
 private const val PRIVACY = "https://simonf20.github.io/nullhundert/datenschutz.html"
 private const val SUBSCRIPTIONS = "https://play.google.com/store/account/subscriptions?sku=${Pro.MONTHLY}&package=de.nullhundert.app"
@@ -46,7 +48,11 @@ private val PARTS = listOf(
 @Composable
 fun ProPage(padding: PaddingValues) = Page(padding) {
     val activity = LocalActivity.current ?: return@Page
-    LaunchedEffect(Unit) { Pro.loadPrices() }
+    LaunchedEffect(Unit) {
+        Pro.loadPrices()
+        delay(8000)
+        Pro.stopWaiting()
+    }
     fun open(link: String) = try {
         activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
     } catch (e: ActivityNotFoundException) {
@@ -57,7 +63,7 @@ fun ProPage(padding: PaddingValues) = Page(padding) {
         PARTS.forEachIndexed { i, (icon, name, detail) ->
             SegmentedListItem(
                 shapes = ListItemDefaults.segmentedShapes(i, PARTS.size), colors = listColors(), supportingContent = { Text(stringResource(detail)) },
-                leadingContent = { Icon(painterResource(icon), null, tint = MaterialTheme.colorScheme.primary) }
+                leadingContent = { Icon(painterResource(icon), null, Modifier.size(24.dp), MaterialTheme.colorScheme.primary) }
             ) { Text(stringResource(name)) }
         }
     }
