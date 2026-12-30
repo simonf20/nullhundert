@@ -37,7 +37,7 @@ function Table({ title, rows, note }) {
       <Rule style={{ marginTop: 10 }} />
       <View style={[styles.line, { paddingTop: 8, paddingBottom: 2 }]}>
         <View style={styles.name} />
-        {['1', '2', t('Differenz')].map((name, i) => <Text key={name} numberOfLines={1} style={[s.soft, styles.cell, { fontSize: 13 }]}>{i < 2 ? t('Fahrt {x}', { x: name }) : name}</Text>)}
+        {['1', '2', t('Differenz')].map((name, i) => <Text key={name} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={[s.soft, styles.cell, { fontSize: 13 }]}>{i < 2 ? t('Fahrt {x}', { x: name }) : name}</Text>)}
       </View>
       {seen.map(([label, x, y, unit, digits, more, least = 0], i) => {
         const difference = +x.toFixed(digits) - +y.toFixed(digits); // aus den gezeigten Werten, sonst passt sie manchmal nicht dazu
@@ -172,7 +172,7 @@ export function CompareView({ pair: [a, b], about, onPick, onSwap, onSpot, spot,
 const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   row: { minHeight: 38, paddingVertical: 5 },
-  name: { flex: 1.5 },
+  name: { flex: 2.4 },
   cell: { flex: 1, textAlign: 'right' },
   hint: { paddingHorizontal: 4, fontSize: 13 },
 });

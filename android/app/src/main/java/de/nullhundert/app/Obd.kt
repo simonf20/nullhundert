@@ -113,6 +113,9 @@ enum class ObdValue(
     companion object {
         val DEFAULTS = listOf(RPM, TORQUE, POWER, BOOST)
 
+        /** Was nach der Fahrt am Anfang zu sehen ist */
+        val SEEN = listOf(RPM, GEAR, TORQUE, POWER, BOOST, PEDAL, TIMING, MIX, INTAKE, COOLANT, OIL)
+
         /** Was es nur mit Verbrennungsmotor gibt. Für Elektroautos blendet die App es aus. */
         private val ENGINE_ONLY = setOf(
             GEAR, BOOST, BOOST_GOAL, THROTTLE, FILL, TIMING, INJECT, RAIL, FUEL, MAF, MIX, LAMBDA, TRIM_SHORT, TRIM_LONG, INTAKE, OIL, CAT_FRONT, CAT_REAR, EXHAUST, TANK, ETHANOL
@@ -221,6 +224,8 @@ class ClearAnswer(val state: ClearState, val codes: Codes? = null)
 class Elm(
     private val write: (String) -> Unit, private val wanted: () -> List<ObdValue>,
     private val onValues: (Map<ObdValue, Double>) -> Unit, private val onReady: (List<ObdValue>, List<String>?, Boolean) -> Unit,
+    /** false: Das Auto antwortet nicht mehr, etwa mit Zündung aus. true: Es ist wieder da. */
+    private val onAlive: (Boolean) -> Unit = {},
     private val now: () -> Long = { System.nanoTime() / 1_000_000 },
 ) {
     private var buffer = ""
@@ -323,6 +328,17 @@ class Elm(
         poll(pids)
     }
 
+    private var alive = true
+
+    private fun tell(there: Boolean) {
+        if (there == alive) return
+        alive = there
+        onAlive(there)
+    }
+
+    /** Fragt nach, ob das Auto noch da ist. */
+    private suspend fun check() = tell(Obd.supported(Obd.answerBytes(ask("0100")), 0).isNotEmpty())
+
     private suspend fun poll(pids: Set<Int>) {
         var slowAt = 0L
         var slowNext = 0
@@ -356,6 +372,7 @@ class Elm(
             count++
             if (round.isEmpty()) {
                 delay(300)
+                if (count % 10 == 0) check()
                 continue
             }
             val fresh = HashSet<Int>()
@@ -367,7 +384,9 @@ class Elm(
             misses = if (fresh.isEmpty()) misses + 1 else 0
             // Manche Adapter können keine Sammelanfragen
             if (misses == 3 && batch > 1) batch = 1
+            if (fresh.isNotEmpty()) tell(true)
             if (misses > 3) delay(500)
+            if (misses > 5) check()
             val values = LinkedHashMap<ObdValue, Double>()
             for ((key, way) in ways) {
                 val all = way.parts
@@ -394,15 +413,21 @@ class ObdLog {
     private val now = HashMap<ObdValue, Double>()
     private val at = HashMap<ObdValue, Double>()
     val max = HashMap<ObdValue, Double>()
+    private var heard = 0L // Uhrzeit der letzten Werte in ms
+
+    /** Ob der Adapter gerade Werte liefert. Nur ausgewählt oder verbunden zu sein reicht nicht. */
+    val active get() = System.currentTimeMillis() - heard < QUIET
 
     fun reset() {
         rows.clear()
         now.clear()
         at.clear()
         max.clear()
+        heard = 0L
     }
 
     fun add(t: Double, values: Map<ObdValue, Double>) {
+        heard = System.currentTimeMillis()
         rows.addLast(t to values)
         while (rows.first().first < t - KEEP) rows.removeFirst()
         for ((key, value) in values) {
@@ -439,6 +464,7 @@ class ObdLog {
     }
 
     private companion object {
+        const val QUIET = 5000 // ms ohne neue Werte, dann verschwinden die Kacheln
         const val KEEP = 320 // s, länger als der längste Lauf
     }
 }

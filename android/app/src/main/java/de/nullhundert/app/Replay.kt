@@ -9,14 +9,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -47,9 +43,8 @@ import kotlin.math.roundToInt
 /**
  * Stelle in einer Fahrt, die sich abspielen lässt. Karte, Diagramm und Messwerte teilen sie sich, gleich wie abspielen.js in der iPhone-App.
  * at zählt in Werten ab dem Anfang, step ist ihr Abstand in Sekunden. Am Ende bleibt es stehen, dann beginnt es von vorn.
- * alone = keine Karte dazu, dann treibt der Knopf im Diagramm es an.
  */
-class Player(count: Int, val step: Double, private val speeds: List<Float>, start: Float = 0f, val alone: Boolean = false) {
+class Player(count: Int, val step: Double, private val speeds: List<Float>, start: Float = 0f) {
     val last = max(0, count - 1).toFloat()
     var at by mutableFloatStateOf(start.coerceIn(0f, last))
         private set
@@ -94,14 +89,12 @@ class Player(count: Int, val step: Double, private val speeds: List<Float>, star
 
 /** Knopf zum Abspielen und Anhalten, daneben das Tempo. */
 @Composable
-fun PlayButton(player: Player, small: Boolean = false) {
-    // Nur einer der Knöpfe treibt es an
-    if (!small || player.alone) LaunchedEffect(player, player.playing) { if (player.playing) player.run() }
+fun PlayButton(player: Player) {
+    LaunchedEffect(player, player.playing) { if (player.playing) player.run() }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilledIconButton(player::toggle, if (small) Modifier.size(36.dp) else Modifier) {
+        FilledIconButton(player::toggle) {
             Icon(painterResource(if (player.playing) R.drawable.pause else R.drawable.play), stringResource(if (player.playing) R.string.replay_pause else R.string.replay_play))
         }
-        if (small) return@Row
         val shown = when (player.rate) {
             0.5f -> "½"
             0.25f -> "¼"
@@ -133,6 +126,11 @@ fun ReplayPage(data: Channels, whole: List<TrackPoint>, zero: Float, speeds: Lis
             Row(verticalAlignment = Alignment.CenterVertically) {
                 PlayButton(player)
                 Spacer(Modifier.weight(1f))
+                val meters = data.way[player.at.roundToInt()]
+                Text(
+                    if (abs(meters) < 10_000) "${signed(meters, 0)} m" else "${signed(meters / 1000, 1)} km", Modifier.padding(end = 14.dp), MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleLarge.digits()
+                )
                 Text(
                     (if (seconds < -0.05) "−" else "") + clock(abs(seconds), player.last * data.step > 90), fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.titleLarge.digits()
@@ -140,16 +138,21 @@ fun ReplayPage(data: Channels, whole: List<TrackPoint>, zero: Float, speeds: Lis
             }
             val label = stringResource(R.string.moment)
             Slider(player.at, player::seek, Modifier.fillMaxWidth().semantics { contentDescription = label }, valueRange = 0f..max(1f, player.last))
-            Column(Modifier.heightIn(max = 170.dp).verticalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
-                for (row in valuesAt(data, player.at.roundToInt()).chunked(3)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Alle Werte passen ohne Rollen hinein, bei vielen in vier Spalten und etwas kleiner
+            val values = valuesAt(data, player.at.roundToInt())
+            val columns = if (values.size > 9) 4 else 3
+            val big = if (columns == 4) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.titleMedium
+            val small = if (columns == 4) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium
+            Column(verticalArrangement = Arrangement.spacedBy(if (columns == 4) 4.dp else 8.dp)) {
+                for (row in values.chunked(columns)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for ((name, value, unit) in row) Column(Modifier.weight(1f)) {
-                        Text(stringResource(name), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium)
+                        Text(stringResource(name), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false, style = small)
                         Row {
-                            Text(value, Modifier.alignByBaseline(), maxLines = 1, softWrap = false, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium.digits())
-                            Text(" $unit", Modifier.alignByBaseline(), MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium)
+                            Text(value, Modifier.alignByBaseline(), maxLines = 1, softWrap = false, fontWeight = FontWeight.SemiBold, style = big.digits())
+                            Text(" $unit", Modifier.alignByBaseline(), MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false, style = small)
                         }
                     }
-                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }

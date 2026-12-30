@@ -107,6 +107,8 @@ class RunResult(
     val rollout: Double = Double.NaN,
     /** Beginn der Kurve auf der Uhr der Sensoren, wird nicht gespeichert. */
     val begin: Double = 0.0,
+    /** Dieselbe Kurve alle 0,02 s, nur für die Diagramme. Leer bei Läufen von vor 1.18. */
+    val fine: List<Float> = emptyList(),
 )
 
 /**
@@ -134,6 +136,8 @@ object RunAnalyzer {
     private const val EXTERNAL_FACTOR = 10
     private const val START_SIGMA = 0.03
     private const val CURVE_STEP = 0.1
+    const val FINER = 5 // so viele Werte der feinen Kurve kommen auf einen der groben
+    const val FINE = 0.02 // s
     const val ONE_FOOT = 0.3048
 
     /** So viel vom Vorlauf bleibt aus der gezeichneten Kurve draußen. */
@@ -318,7 +322,10 @@ object RunAnalyzer {
             if (way + step >= ONE_FOOT) rollout = times[i - 1] + (ONE_FOOT - way) / step * (times[i] - times[i - 1])
             way += step
         }
-        return RunResult(timings, curve, (speed.maxOrNull() ?: 0.0) * 3.6, rollout, start + max(0.0, curveFrom - start))
+        // Der Sensor liefert 100 Werte pro Sekunde
+        val first = max(0.0, curveFrom - start)
+        val fine = List((curve.size - 1) * FINER + 1) { (max(0.0, valueAt(times, speed, first + it * FINE)) * 360).roundToInt() / 100f }
+        return RunResult(timings, curve, (speed.maxOrNull() ?: 0.0) * 3.6, rollout, start + first, fine)
     }
 
     /** Beschleunigung in Fahrtrichtung. Die Richtung ergibt sich aus dem Lauf selbst, die Handylage ist egal. */

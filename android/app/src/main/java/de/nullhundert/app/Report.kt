@@ -1,0 +1,146 @@
+package de.nullhundert.app
+
+import android.content.Context
+import androidx.compose.ui.graphics.toArgb
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.roundToInt
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Zeilen „Wertung“, GPS und Steigung zu einer Fahrt, für die Fahrtdetails und zum Teilen. */
+fun qualityRows(context: Context, run: SavedRun): List<Pair<String, String>> {
+    val road = run.info.road ?: return emptyList()
+    val slope = road.grade?.let {
+        val sign = if (it < 0) "−" else "+"
+        "$sign${Garage.decimal(abs(it) * 100, 1)} % ±${Garage.decimal(road.gradeSigma * 100, 1)}"
+    }
+    fun height(meters: Int) = "${if (meters < 0) "−" else ""}${abs(meters)} m"
+    return listOfNotNull(
+        context.getString(R.string.verdict) to context.getString(if (run.valid) R.string.valid_run else R.string.invalid_run),
+        run.headlineSide?.takeIf { !run.headline.brakes }?.let { (value, unit) ->
+            (if (run.headline.isWay) context.getString(R.string.speed_after, run.headline.label) else "${context.getString(R.string.way)} ${run.headline.label}") to "$value $unit"
+        },
+        context.getString(R.string.gps_source) to (if (run.info.gps == GpsKind.OBD) "Android + OBD" else run.info.gps?.label ?: "Android"),
+        context.getString(R.string.gyro_source) to (if (run.info.boxed) GpsKind.RACEBOX.label else "Android"),
+        context.getString(R.string.place_accuracy) to "±${road.accuracy?.let { if (run.info.gps != null) Garage.decimal(it, 1) else "${it.roundToInt()}" }} m",
+        context.getString(R.string.slope) to (slope ?: context.getString(R.string.slope_unknown)),
+        Tools.level(run)?.let { context.getString(R.string.level_time) to "${SavedRun.seconds(it.seconds)} s ±${SavedRun.seconds(it.sigma)}" },
+        road.altitude?.let { context.getString(R.string.altitude) to height(it.roundToInt()) }
+    )
+}
+
+/**
+ * Eine Fahrt zum Weitergeben an Leute ohne App, als PDF oder als Seite zum Ausprobieren, gleich wie bericht.js in der iPhone-App.
+ * Beides entsteht aus derselben Vorlage (assets/bericht.html).
+ */
+class Report(private val context: Context) {
+
+    companion object {
+        /** Hier steht, woher man die App bekommt. */
+        const val HOME = "https://github.com/simonf20/nullhundert"
+    }
+
+    private fun text(id: Int, vararg args: Any) = context.getString(id, *args)
+
+    /** Text zur Datei für andere, die Nullhundert haben oder ausprobieren wollen */
+    fun message(what: String): String {
+        val steps = listOf(R.string.share_step_get, R.string.share_step_save, R.string.share_step_open).mapIndexed { i, id -> "${i + 1}. ${text(id)}" }
+        return "$what\n\n${text(R.string.share_how)}\n${steps.joinToString("\n")}\n\n$HOME"
+    }
+
+    private fun rounded(value: Double, digits: Int): Double = String.format(Locale.ROOT, "%.${digits}f", value).toDouble()
+
+    private fun card(title: Int, items: List<List<String>>) = if (items.isEmpty()) null else JSONObject().put("title", text(title)).put("items", jsonRows(items))
+
+    private fun table(title: Int, head: List<String>?, rows: List<List<String>>) = if (rows.isEmpty()) null else {
+        JSONObject().put("title", text(title)).put("head", head?.let { JSONArray(it) }).put("rows", jsonRows(rows))
+    }
+
+    /** Höchstwerte, nur was in den Einstellungen gewählt ist */
+    private fun peaks(max: Maxima): List<JSONObject> {
+        val forces = listOf(Force.SPEED to max.speed, Force.GAS to max.gas, Force.BRAKE to max.brake, Force.SIDE to max.side).filter { (key, value) -> key in Runs.seenForces && value > 0 }
+            .map { (key, value) -> if (key == Force.SPEED) listOf(text(key.title), "${Units.toUnit(value).toInt()}", Units.name) else listOf(text(key.title), Garage.decimal(value, 2), "g") }
+        val obd = Runs.obdValues.mapNotNull { key -> max.obd[key]?.let { listOf(text(key.title), Garage.decimal(it, key.digits).replace('-', '−'), key.unit) } }
+        return listOfNotNull(card(R.string.report_peaks, forces), card(R.string.report_obd, obd))
+    }
+
+    private fun frame(title: String, value: String, unit: String, time: String, car: Car?) = JSONObject()
+        .put("comma", Language.locale.language == "de").put("title", title).put("value", value).put("unit", unit).put("side", "").put("time", time)
+        .put("car", car?.let { listOf(it.name, it.specText).filter(String::isNotEmpty).joinToString() }.orEmpty()).put("note", "")
+        .put(
+            "words", JSONObject().put("curves", text(R.string.report_curves)).put("way", text(R.string.report_way)).put("slow", text(R.string.report_way_hint))
+                .put("play", text(R.string.replay_play)).put("pause", text(R.string.replay_pause)).put("time", text(R.string.moment))
+        )
+        .put("open", JSONObject().put("title", text(R.string.report_made)).put("text", text(R.string.report_made_text)).put("link", HOME))
+
+    private fun JSONObject.curves(data: Channels, track: List<TrackPoint>) = apply {
+        val kinds = Kind.all(data.only { it in Runs.obdValues }).filter { it.key != "way" }
+        // Höhe zuletzt, wie auf dem iPhone
+        val series = kinds.sortedBy { it.key == "height" }.map { kind ->
+            JSONObject().put("name", text(kind.title)).put("unit", kind.unit).put("digits", kind.digits)
+                .put("light", hex(kind.light.toArgb())).put("dark", hex(kind.dark.toArgb())).put("data", JSONArray(kind.values.map { rounded(it, kind.digits + 1) }))
+        }
+        put("step", data.step).put("way", JSONArray(data.way.map { rounded(it, 1) })).put("series", JSONArray(series))
+        if (track.size > 1) put("track", jsonRows(track.map { listOf(rounded(it.lat, 6), rounded(it.lon, 6)) }))
+    }
+
+    private fun hex(color: Int) = String.format(Locale.ROOT, "#%06x", color and 0xFFFFFF)
+
+    /** Inhalt der Fahrtdetails */
+    fun of(opened: SavedRun): JSONObject {
+        val run = opened.about(Runs.rangeFocus)
+        val (from, to) = run.span()
+        val data = Track.channels(run, from, detail = true)
+        val timings = run.timings().toList()
+        val rollout = run.rollout
+        fun both(seconds: Double) = listOf("${SavedRun.seconds(seconds)} s", "${SavedRun.seconds(seconds - rollout)} s")
+        val times = card(R.string.times, timings.map { (split, timing) ->
+            if (split.brakes) listOf(split.label, Garage.decimal(timing.meters, 1), "m") else listOf(split.label, SavedRun.seconds(timing.seconds), "s")
+        })
+        val ways = card(R.string.ways, timings.map { it.first }.filter { !it.isWay && !it.brakes }.mapNotNull { split -> run.way(split)?.let { listOf(split.label, Garage.decimal(it, 1), "m") } })
+        val steps = run.steps()
+        val lead = listOfNotNull(times, ways)
+        val head = listOf("", text(R.string.time), text(R.string.report_rolled))
+        val tables = listOfNotNull(
+            table(R.string.report_steps, head + text(R.string.way), if (steps.size < 3) emptyList() else steps.map { (label, seconds, meters) -> listOf(label) + both(seconds) + "${Garage.decimal(meters, 1)} m" }),
+            table(R.string.by_way, head + text(R.string.speed_brief), run.marks().map { (name, end) -> listOf(name) + both(end.seconds) + "${Units.shown(end.kmh)} ${Units.name}" }),
+            table(R.string.report_details, null, if (run.rated) qualityRows(context, run).map { listOf(it.first, it.second) } else emptyList())
+        )
+        val weather = run.info.weather
+        val note = listOfNotNull(
+            weather?.let { "${it.temperature.roundToInt()} °C" }, weather?.wind?.let { text(R.string.wind, "${Units.shown(it)}", Units.name) },
+            if (timings.any { (split) -> Runs.usesRollout(split) }) text(R.string.rollout_used) else null
+        )
+        val time = (if (run.info.demo) "${text(R.string.demo)}, " else "") + run.date()
+        return frame(run.headline.title, run.headlineValue, run.headlineUnit, time, run.car)
+            .put("side", run.headlineSide?.let { "${it.first} ${it.second}" }.orEmpty()).put("note", note.joinToString())
+            .put("lead", lead.size).put("cards", JSONArray(lead + peaks(Maxima.of(listOf(run))))).put("tables", JSONArray(tables))
+            .put("zero", Track.finer(run, from).roundToInt()).put("marker", Track.finer(run, to).roundToInt())
+            .curves(data, if (run.info.track.size > 1) Track.course(run.info.track, data.way, data.step) else emptyList())
+    }
+
+    /** Dasselbe für eine ganze Aufzeichnung */
+    fun of(drive: Drive, points: List<DrivePoint>): JSONObject {
+        val data = DriveRecorder.channels(points, drive.obd, 1200)
+        val (value, unit) = distanceText(drive.meters).split(' ')
+        val whole = points.track()
+        val rows = listOf(
+            listOf(text(R.string.duration), "${Garage.decimal(drive.seconds / 60, 1)} min"),
+            listOf(text(R.string.average), "${Units.shown(drive.meters / max(1.0, drive.seconds) * 3.6)} ${Units.name}"),
+            listOf(text(R.string.climb), "${drive.climb.roundToInt()} m")
+        )
+        return frame(text(R.string.drive_title), value, unit, shortMoment(drive.time), drive.vehicle)
+            .put("lead", 0).put("cards", JSONArray(peaks(drive.max))).put("tables", JSONArray(listOfNotNull(table(R.string.report_details, null, rows))))
+            .put("zero", 0).put("marker", 0).put("speed", max(1, (data.speed.size * data.step / 60).roundToInt()))
+            .curves(data, data.speed.indices.map { i -> Track.placeAt(whole, i * data.step).let { TrackPoint(i * data.step, it.lat, it.lon) } })
+    }
+
+    /** Fertige Seite. print = schlicht und ohne Knöpfe, für das PDF */
+    fun page(report: JSONObject, print: Boolean): String {
+        val json = report.put("print", print).toString().replace("<", "\\u003c").replace("\u2028", " ").replace("\u2029", " ")
+        val frame = context.assets.open("bericht.html").use { it.readBytes().decodeToString() }
+        return frame.replace("__SPRACHE__", Language.locale.language).replace("\"__DATEN__\"", json)
+    }
+}

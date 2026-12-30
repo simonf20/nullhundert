@@ -55,7 +55,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import java.util.Calendar
 import java.util.Locale
-import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -319,33 +318,35 @@ private fun Steps(run: SavedRun) {
     if (list.size < 3) return
     val marks = run.marks()
     val took = list.mapIndexed { i, (_, seconds) -> seconds - (list.getOrNull(i - 1)?.second ?: 0.0) }
-    val hundred = Split(0, 100).label
-    // Klein daneben die Zeit für die letzten 10, unter 0 - 100 dieselbe Zeit mit Rollout
-    val times = list.flatMapIndexed { i, (label, seconds) ->
-        listOfNotNull(
-            Step(label, "${SavedRun.seconds(seconds)} s", if (i == 0) "" else "+${SavedRun.seconds(took[i])}"),
-            run.withRollout()?.takeIf { label == hundred }?.let { Step("$label (1 ft)", "${SavedRun.seconds(it)} s", "") }
-        )
+    // Klein unter jedem Wert derselbe mit 1-ft-Rollout: Zeit und Weg zählen erst nach dem ersten Fuß
+    val rollout = run.rollout
+    // Klein daneben die Zeit für die letzten 10
+    val times = list.mapIndexed { i, (label, seconds) ->
+        Step(label, "${SavedRun.seconds(seconds)} s", if (i == 0) "" else "+${SavedRun.seconds(took[i])}", "${SavedRun.seconds(seconds - rollout)} s")
     }
     val pages = listOf<Pair<String, @Composable () -> Unit>>(
         stringResource(R.string.steps) to { StepTable(times) },
         stringResource(R.string.step_ways) to {
             StepTable(list.mapIndexed { i, (label, _, meters) ->
-                Step(label, "${Garage.decimal(meters, 1)} m", if (i == 0) "" else "+${Garage.decimal(meters - list[i - 1].third, 1)}")
+                Step(label, "${Garage.decimal(meters, 1)} m", if (i == 0) "" else "+${Garage.decimal(meters - list[i - 1].third, 1)}", "${Garage.decimal(meters - RunAnalyzer.ONE_FOOT, 1)} m")
             })
         },
         stringResource(R.string.by_way) to {
             Column(Modifier.padding(horizontal = 6.dp)) {
                 HorizontalDivider(Modifier.padding(top = 4.dp, bottom = 6.dp))
-                for ((name, end) in marks) StepRow(name, "${SavedRun.seconds(end.seconds)} s, ${Units.shown(end.kmh)} ${Units.name}")
+                marks.forEachIndexed { i, (name, end) ->
+                    if (i > 0) HorizontalDivider()
+                    StepRow(name, "${SavedRun.seconds(end.seconds)} s, ${Units.shown(end.kmh)} ${Units.name}", "${SavedRun.seconds(end.seconds - rollout)} s")
+                }
             }
         }
     )
     SwipeCard(if (marks.isEmpty()) pages.dropLast(1) else pages)
+    Soft(stringResource(R.string.rollout_small), Modifier.padding(horizontal = 4.dp))
 }
 
-/** more ist der Zuwachs zum Schritt davor. */
-private class Step(val label: String, val value: String, val more: String)
+/** more ist der Zuwachs zum Schritt davor, rolled derselbe Wert mit 1-ft-Rollout. */
+private class Step(val label: String, val value: String, val more: String, val rolled: String)
 
 /** Zwei gleich breite Spalten mit einem Strich dazwischen. */
 @Composable
@@ -356,7 +357,7 @@ private fun StepTable(rows: List<Step>) = Column(Modifier.padding(horizontal = 6
             if (side > 0) VerticalDivider(Modifier.padding(vertical = 8.dp))
             Column(Modifier.weight(1f)) {
                 for (step in part) {
-                    Row(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
                             step.label, Modifier.weight(1f).alignByBaseline(), MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false,
                             style = MaterialTheme.typography.bodyMedium.digits()
@@ -370,6 +371,7 @@ private fun StepTable(rows: List<Step>) = Column(Modifier.padding(horizontal = 6
                             style = MaterialTheme.typography.bodyLarge.digits()
                         )
                     }
+                    RolledRow(step.rolled, Modifier.padding(bottom = 6.dp))
                     HorizontalDivider()
                 }
             }
@@ -377,10 +379,21 @@ private fun StepTable(rows: List<Step>) = Column(Modifier.padding(horizontal = 6
     }
 }
 
+/** Klein: derselbe Wert mit 1-ft-Rollout */
 @Composable
-private fun StepRow(label: String, value: String, modifier: Modifier = Modifier) = Row(modifier.padding(vertical = 8.dp)) {
-    Soft(label, Modifier.weight(1f).alignByBaseline())
-    Text(value, Modifier.alignByBaseline(), style = MaterialTheme.typography.bodyLarge.digits())
+private fun RolledRow(value: String, modifier: Modifier = Modifier) = Row(modifier) {
+    val soft = MaterialTheme.colorScheme.onSurfaceVariant
+    Text("1 ft", Modifier.weight(1f), soft, style = MaterialTheme.typography.labelSmall)
+    Text(value, color = soft, maxLines = 1, style = MaterialTheme.typography.labelMedium.digits())
+}
+
+@Composable
+private fun StepRow(label: String, value: String, rolled: String) = Column(Modifier.padding(vertical = 7.dp)) {
+    Row {
+        Soft(label, Modifier.weight(1f).alignByBaseline())
+        Text(value, Modifier.alignByBaseline(), style = MaterialTheme.typography.bodyLarge.digits())
+    }
+    RolledRow(rolled)
 }
 
 @Composable
@@ -396,14 +409,14 @@ private fun dayName(time: Long): String {
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun RunPage(
-    state: UiState, opened: SavedRun, padding: PaddingValues, onLoad: () -> Unit, onCar: () -> Unit, onMap: () -> Unit, onEngine: (() -> Unit)?
+    state: UiState, opened: SavedRun, padding: PaddingValues, onLoad: () -> Unit, onCar: () -> Unit, onMap: () -> Unit, onEngine: (() -> Unit)?, onSpot: () -> Unit
 ) = Page(padding) {
     // Angetippter Abschnitt, er bestimmt die große Zahl und die Diagramme
     var picked by rememberSaveable(opened.time) { mutableStateOf<String?>(null) }
     val run = opened.about(picked?.let(Split::parse) ?: Runs.rangeFocus)
     val timings = run.timings().toList()
     var jump by remember(opened.time) { mutableStateOf<Jump?>(null) } // angetippter Höchstwert
-    val player = remember(opened.time) { Player(opened.result.curve.size, 0.1, Player.RUN, alone = opened.info.track.size < 2) }
+    val player = remember(opened.time) { Player(Track.finer(opened, opened.result.curve.size - 1f).toInt() + 1, Track.stepOf(opened), Player.RUN) }
     RunValues(
         run, state.splits, jump,
         onPick = {
@@ -436,7 +449,7 @@ fun RunPage(
         HorizontalDivider(Modifier.padding(top = 14.dp, bottom = 4.dp))
         RunCharts(run, state.obdValues, picked != null, jump, player)
     }
-    if (run.info.track.size > 1) MapCard(remember(opened.time) { Track.course(opened.info.track, Track.channels(opened, 0f).way) }, player, onMap)
+    if (run.info.track.size > 1) MapCard(remember(opened.time) { Track.course(opened.info.track, Track.channels(opened, 0f, detail = true).way, Track.stepOf(opened)) }, player, onMap)
     if (run.rated) Quality(run)
     if (onEngine != null) LinkItem(stringResource(R.string.motor_open), onEngine)
     Steps(run)
@@ -444,32 +457,18 @@ fun RunPage(
         val (from, to) = run.span()
         Places(Track.placeAt(run.info.track, from * 0.1), Track.placeAt(run.info.track, to * 0.1))
     }
+    if (!run.info.demo && Spots.of(opened) != null) {
+        LinkItem(stringResource(if (state.spot?.time == run.time) R.string.spot_forget else R.string.spot_next), onSpot)
+        Soft(stringResource(R.string.spot_next_hint), Modifier.padding(horizontal = 4.dp))
+    }
     PowerEstimate.of(run, state.runs)?.let { PowerCard(it, onLoad) }
     CarCard(state, run.car, onCar)
 }
 
 /** Ob der Lauf zählt, dazu GPS, Steigung und Höhe. */
 @Composable
-private fun Quality(run: SavedRun) {
-    val road = run.info.road ?: return
-    val slope = road.grade?.let {
-        val sign = if (it < 0) "−" else "+"
-        "$sign${Garage.decimal(abs(it) * 100, 1)} % ±${Garage.decimal(road.gradeSigma * 100, 1)}"
-    }
-    fun height(meters: Int) = "${if (meters < 0) "−" else ""}${abs(meters)} m"
-    val rows = listOfNotNull(
-        stringResource(R.string.verdict) to stringResource(if (run.valid) R.string.valid_run else R.string.invalid_run),
-        run.headlineSide?.takeIf { !run.headline.brakes }?.let { (value, unit) ->
-            (if (run.headline.isWay) stringResource(R.string.speed_after, run.headline.label) else "${stringResource(R.string.way)} ${run.headline.label}") to "$value $unit"
-        },
-        (run.info.gps?.label ?: "GPS") to "±${road.accuracy?.let { if (run.info.gps != null) Garage.decimal(it, 1) else "${it.roundToInt()}" }} m",
-        if (run.info.gps == GpsKind.RACEBOX) stringResource(R.string.force_source) to (if (run.info.boxed) GpsKind.RACEBOX.label else stringResource(R.string.phone)) else null,
-        stringResource(R.string.slope) to (slope ?: stringResource(R.string.slope_unknown)),
-        Tools.level(run)?.let { stringResource(R.string.level_time) to "${SavedRun.seconds(it.seconds)} s ±${SavedRun.seconds(it.sigma)}" },
-        road.altitude?.let { stringResource(R.string.altitude) to height(it.roundToInt()) }
-    )
-    Facts(rows, if (run.valid) goodColor else MaterialTheme.colorScheme.error)
-}
+private fun Quality(run: SavedRun) =
+    Facts(qualityRows(LocalContext.current, run), if (run.valid) goodColor else MaterialTheme.colorScheme.error)
 
 /** Etwa „5 °C, Wind 18 km/h (Station Ingolstadt, DWD)“. */
 @Composable

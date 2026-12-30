@@ -1,5 +1,43 @@
 # Änderungen
 
+## 1.18
+
+### Android 1.18.0
+
+- Vergleich: neuer Reiter in der Analyse. Zwei beliebige Fahrten nebeneinander, mit allen Zeiten, Höchstwerten und Kurven
+- Startpunkt merken: Die App führt dich zur selben Stelle wie bei einer früheren Fahrt, mit Anzeige und Ansage
+- Schmale Zeile ganz oben: GPS mit Rate und Genauigkeit, Gyro und OBD. Antippen von „Gyro“ kalibriert neu
+- Schaltempfehlung mit Ton
+- Diagramme mit fünfmal so vielen Werten, die Auswahl darunter lässt sich einklappen
+- Analyse: Einzelheiten zu Klopfen, Gemisch, Luft und Temperaturen. Elektroautos bekommen Leistung und Drehmoment über der Geschwindigkeit
+- Messwerte getrennt wählbar: was gemessen wird unter „Messung“, was du nach der Fahrt siehst unter „Anzeige“
+- Umschalter lassen sich ziehen
+- Startklar nach dem Sperren: Geräte bleiben verbunden, und Android Auto und die Uhr können weiter starten
+- OBD zeigt nur noch „verbunden“ und Kacheln, wenn das Auto wirklich Werte liefert
+- Fahrtdetails: GPS-Quelle, Gyro-Quelle und Positionsgenauigkeit als eigene Zeilen, alle Tabellen auch mit 1-ft-Rollout
+- Große Karte: zurückgelegte Strecke neben der Zeit, alle Messwerte ohne Rollen
+- Karten zum Wischen passen ihre Höhe an
+- Hinweis, wenn für die Schaltempfehlung die Leistungskurve oder die Gänge fehlen
+- Gesperrtes Handy: Der Sensor misst jetzt durchgehend weiter
+
+### iPhone 1.18.0
+
+- Vergleich: neuer Reiter in der Analyse. Zwei beliebige Fahrten nebeneinander, mit allen Zeiten, Höchstwerten und Kurven
+- Startpunkt merken: Die App führt dich zur selben Stelle wie bei einer früheren Fahrt, mit Anzeige und Ansage
+- Schmale Zeile ganz oben: GPS mit Rate und Genauigkeit, Gyro und OBD. Antippen von „Gyro“ kalibriert neu
+- Schaltempfehlung mit Ton
+- Diagramme mit fünfmal so vielen Werten, die Auswahl darunter lässt sich einklappen
+- Analyse: Einzelheiten zu Klopfen, Gemisch, Luft und Temperaturen. Elektroautos bekommen Leistung und Drehmoment über der Geschwindigkeit
+- Messwerte getrennt wählbar: was gemessen wird unter „Messung“, was du nach der Fahrt siehst unter „Anzeige“
+- Umschalter lassen sich ziehen
+- Beim Rollen darf der Inhalt oben durchscheinen, wählbar unter „Optik“
+- OBD zeigt nur noch „verbunden“ und Kacheln, wenn das Auto wirklich Werte liefert
+- Fahrtdetails: GPS-Quelle, Gyro-Quelle und Positionsgenauigkeit als eigene Zeilen, alle Tabellen auch mit 1-ft-Rollout
+- Große Karte: zurückgelegte Strecke neben der Zeit, alle Messwerte ohne Rollen
+- Karten zum Wischen passen ihre Höhe an
+- Hinweis, wenn für die Schaltempfehlung die Leistungskurve oder die Gänge fehlen
+- Löschen durch Wischen in „Ziel und Abschnitte“ bricht nicht mehr ab, gewählter Antrieb im hellen Design wieder sichtbar
+
 ## 1.17
 
 ### Android 1.17.0

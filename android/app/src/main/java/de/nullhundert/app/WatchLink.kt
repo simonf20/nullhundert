@@ -33,7 +33,7 @@ object WatchLink {
     private val tick = object : Runnable {
         override fun run() {
             live()
-            if (Runs.phase != Phase.OFF) main.postDelayed(this, EVERY)
+            if (Runs.phase != Phase.OFF && (Pro.on || Runs.demo)) main.postDelayed(this, EVERY)
         }
     }
 
@@ -46,8 +46,11 @@ object WatchLink {
 
     /** hint steht auf der Uhr, wenn ein Befehl nicht geklappt hat. */
     fun state(hint: String?) {
-        val card = MainCard.of(Language.wrap(app))
-        val on = Runs.phase != Phase.OFF
+        val texts = Language.wrap(app)
+        // Ohne Pro sagt die Uhr nur, wo man es freischaltet. Die Demo zeigt sie trotzdem.
+        val locked = !Pro.on && !Runs.demo
+        val card = if (locked) MainCard(CardState.OFF, texts.getString(R.string.pro_name), texts.getString(R.string.pro_unlock), null) else MainCard.of(texts)
+        val on = Runs.phase != Phase.OFF && !locked
         val request = PutDataMapRequest.create(STATE)
         request.dataMap.apply {
             putString("mode", card.state.name.lowercase())
@@ -92,7 +95,7 @@ object WatchLink {
             putString("speed", way?.let { "${it.roundToInt()}" } ?: pace)
             putString("speedUnit", if (way != null) "m" else Units.name)
             val forces = live?.takeIf { it.gps && it.aligned && it.kmh > 3 }
-            putString("forces", if (way != null) "$pace ${Units.name}" else forces?.let { Language.wrap(app).getString(R.string.car_live_detail, LivePainter.g(it.forward), LivePainter.g(it.right)) }.orEmpty())
+            putString("forces", Spots.hint(Language.wrap(app), Runs.shownPhase) ?: if (way != null) "$pace ${Units.name}" else forces?.let { Language.wrap(app).getString(R.string.car_live_detail, LivePainter.g(it.forward), LivePainter.g(it.right)) }.orEmpty())
             putString("seconds", Runs.watch.seconds?.let { "${Garage.decimal(floor(it * 10) / 10, 1)} s" }.orEmpty())
             putFloat("share", min(1.0, if (goal.isWay) (Runs.watch.meters ?: 0.0) / goal.meters else (kmh ?: 0.0) / if (goal.brakes) goal.from else goal.to).toFloat())
         }.toByteArray()
@@ -119,7 +122,8 @@ class WatchListener : WearableListenerService() {
 
     /** Ist die App zu, lässt Android den Start nur mit Standort im Hintergrund zu. */
     private fun start() {
-        if (Runs.phase != Phase.OFF) return
+        if (!Pro.on) return WatchLink.state(Language.wrap(this).getString(R.string.pro_unlock))
+        if (Runs.phase != Phase.OFF || MeasureService.startWaiting()) return
         try {
             MeasureService.start(this)
         } catch (e: RuntimeException) {

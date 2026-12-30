@@ -17,11 +17,6 @@
     <string name="phase_settling_box">Der Sensor stellt sich ein, RaceBox nicht bewegen</string>
     <string name="phase_ready_box">RaceBox nicht bewegen, Losfahren startet die Zeit</string>
     <string name="device_satellites_force">Verbunden, %1$d Satelliten, misst auch die Beschleunigung</string>
-    <string name="external">Extern</string>
-    <string name="no_signal">kein Signal</string>
-    <string name="source_force">Beschleunigung</string>
-    <string name="force_source">Beschleunigung gemessen von</string>
-    <string name="phone">Handy</string>
     <string name="meters">Meter</string>
     <string name="miles">Meilen</string>
     <string name="feet">Fuß</string>
@@ -36,7 +31,6 @@
     <string name="delete_yes">Löschen</string>
     <string name="cancel">Abbrechen</string>
     <string name="runs">Fahrten</string>
-    <string name="ranges">Abschnitte</string>
     <string name="ranges_hint">Alle Abschnitte werden immer gemessen. Der angetippte steht beim Messen groß da.</string>
     <string name="range_add">Eigenen Abschnitt anlegen</string>
     <string name="say_way">%1$s in %2$s Sekunden mit %3$s</string>
@@ -49,7 +43,6 @@
     <string name="way_error">Die Strecke muss zwischen %1$s und %2$s liegen.</string>
     <string name="way_hint">Gemessen werden die Zeit bis dorthin und die erreichte Geschwindigkeit.</string>
     <string name="time">Zeit</string>
-    <string name="axis">Achse</string>
     <string name="range_none">Keine Fahrt enthält %1$s.</string>
     <string name="range_title">Eigener Abschnitt</string>
     <string name="range_from">Start (%1$s)</string>
@@ -91,7 +84,6 @@
     <string name="new_best">Neuer Bestwert – %1$s besser</string>
     <string name="same_best">Gleichauf mit deinem Bestwert</string>
     <string name="behind_best">%1$s hinter deinem Bestwert</string>
-    <string name="export">Speichern</string>
     <string name="export_done">Datei gespeichert</string>
     <string name="export_failed">Die Datei ließ sich nicht speichern. Versuche einen anderen Ort.</string>
     <string name="live_learning">Einmal geradeaus beschleunigen, dann erscheinen die G-Kräfte</string>
@@ -286,9 +278,6 @@
     <string name="map">Karte</string>
     <string name="map_open">Karte groß öffnen</string>
     <string name="map_hint">Karten von OpenFreeMap. Dort kommt an, welchen Ausschnitt du ansiehst.</string>
-    <string name="export_which">Als welche Datei speichern?</string>
-    <string name="export_csv">CSV, auch zum Einlesen in Nullhundert</string>
-    <string name="export_gpx">GPX für Karten-Apps</string>
     <string name="import_file">Datei einlesen</string>
     <string name="import_hint">CSV aus App Export (Nullhundert)</string>
     <string name="import_failed">Datei nicht lesbar. Einlesen lassen sich CSV-Dateien aus Nullhundert und GPX-Dateien.</string>
@@ -330,7 +319,7 @@
     <string name="device_connect">Verbinden</string>
     <string name="device_off">Bluetooth ist aus</string>
     <string name="device_denied">Bluetooth ist nicht erlaubt</string>
-    <string name="device_search">Wird gesucht. Ist es eingeschaltet?</string>
+    <string name="device_search">Nicht verbunden, wird gesucht. Ist es eingeschaltet?</string>
     <string name="device_car">Verbunden, wartet auf das Auto. Ist die Zündung an?</string>
     <string name="device_strange">Dieses Gerät wird nicht unterstützt</string>
     <string name="device_on">Verbunden</string>
@@ -344,7 +333,7 @@
     <string name="search_all">Alle Geräte in der Nähe. Tippe deinen OBD-Adapter an.</string>
     <string name="search_missing">Mein OBD-Adapter fehlt</string>
     <string name="obd_data">Fahrzeugdaten</string>
-    <string name="obd_most">Du kannst beliebig viele wählen. %1$s fragt die App so oft wie möglich ab, die übrigen in den Lücken dazwischen.</string>
+    <string name="obd_most">%1$s fragt die App so oft wie möglich ab, die übrigen in den Lücken dazwischen.</string>
     <string name="obd_offers">Hier stehen nur Werte, die dein Auto liefert.</string>
     <string name="obd_unknown">Nicht jedes Auto liefert alles. Nach dem ersten Verbinden stehen hier nur noch die Werte deines Autos.</string>
     <string name="obd_rpm">Drehzahl</string>
@@ -353,7 +342,7 @@
     <string name="obd_pedal">Gaspedal</string>
     <string name="obd_throttle">Drosselklappe</string>
     <string name="obd_load">Motorlast</string>
-    <string name="obd_car">Geschwindigkeit laut Auto</string>
+    <string name="obd_car">Geschwindigkeit von OBD</string>
     <string name="obd_maf">Luftmasse</string>
     <string name="obd_timing">Zündwinkel</string>
     <string name="obd_lambda">Lambda (Soll)</string>
@@ -392,7 +381,6 @@
     <string name="tiles_all">Alle sichtbar</string>
     <string name="tiles_some">Ausgeblendet: %1$s</string>
     <string name="tiles_hint">Die oberste Kachel jeder Seite bleibt immer.</string>
-    <string name="driving_hint">Kommen vom Handy oder vom externen GPS.</string>
     <string name="obd_later">Zu sehen, sobald ein OBD-Adapter verbunden ist.</string>
     <string name="design_light">Hell</string>
     <string name="design_dark">Dunkel</string>
@@ -411,7 +399,7 @@
     <string name="obd_trim_long">Gemischkorrektur lang</string>
     <string name="obd_cat_front">Kat vorn</string>
     <string name="obd_cat_rear">Kat hinten</string>
-    <string name="obd_speed">Geschwindigkeit vom OBD-Adapter</string>
+    <string name="obd_speed">Geschwindigkeit von OBD</string>
     <string name="obd_speed_detail">Ersetzt die Geschwindigkeit vom Handy-GPS, solange der Adapter verbunden ist. Sie kommt öfter und auch im Tunnel, das GPS gleicht sie ab. Externes GPS geht immer vor.</string>
     <string name="code_p0299">Ladedruck zu niedrig</string>
     <string name="code_p0234">Ladedruck zu hoch</string>
@@ -456,7 +444,7 @@
     <string name="at_rpm">bei %1$s %2$s</string>
     <string name="power_reported">So meldet es das Steuergerät, samt der Reibung im Motor. Darum wirkt es oft zu hoch.</string>
     <string name="power_from_weight">Geschätzt aus Beschleunigung und Gewicht.</string>
-    <string name="power_dashed">Gestrichelt die Vergleichsfahrt.</string>
+    <string name="power_dashed">Gestrichelt Fahrt 2.</string>
     <string name="power_heat">Je 10 °C wärmerer Ansaugluft fehlen etwa %1$s PS (aus %2$d Fahrten).</string>
     <string name="condition">Zustand</string>
     <string name="condition_none">Dein Auto hat dafür zu wenig Werte geliefert.</string>
@@ -487,13 +475,7 @@
     <string name="courses">Verläufe</string>
     <string name="stock_word">Serie</string>
     <string name="comparison">Vergleich</string>
-    <string name="comparison_none">Mit einer zweiten Fahrt mit OBD-Werten siehst du hier den Unterschied, etwa vor und nach einem Umbau.</string>
-    <string name="change">Ändern</string>
-    <string name="quarter">¼ Meile</string>
     <string name="power_driven">Leistung aus der Fahrt</string>
-    <string name="compared_with">Gegenüber %1$s</string>
-    <string name="this_run">Diese Fahrt</string>
-    <string name="other_run">Andere Fahrt</string>
     <string name="difference">Differenz</string>
     <string name="wallpaper">Farben vom Hintergrundbild</string>
     <string name="wallpaper_detail">Statt des Blaus von Nullhundert</string>
@@ -646,7 +628,128 @@
     <string name="replay_play">Fahrt abspielen</string>
     <string name="replay_pause">Anhalten</string>
     <string name="replay_speed">Tempo beim Abspielen: %1$s-fach</string>
-    <string name="motor_no_rpm">Dein Auto meldet keine Drehzahl, das ist bei Elektroautos üblich. Dafür kann die App keine Leistungskurve zeichnen. „Leistung aus der Fahrt“ in den Fahrtdetails geht trotzdem.</string>
+    <string name="motor_no_rpm">Dein Auto meldet keine Drehzahl, das ist bei Elektroautos üblich. Steht es mit Antrieb „Elektro“ und Gewicht in der Garage, zeichnet die App Leistung und Drehmoment über der Geschwindigkeit.</string>
+    <string name="obd_car_brief">Geschw. OBD</string>
+    <string name="chart_values">Werte im Diagramm</string>
+    <string name="top_bar">Leiste oben</string>
+    <string name="top_solid">Milchglas</string>
+    <string name="top_clear">Durchsichtig</string>
+    <string name="top_hint">Durchsichtig: Beim Rollen siehst du den Inhalt hinter Titel und Knöpfen.</string>
+    <string name="stay_off">Aus</string>
+    <string name="stay_heading">Startklar nach dem Sperren</string>
+    <string name="stay_hint">So lange bleiben verbundene Geräte nach dem Sperren oder Verlassen der App verbunden, und die Messung startet im Auto, auf der Uhr oder über die Benachrichtigung. Ist Android Auto verbunden, gilt das während der ganzen Fahrt. Das braucht etwas Akku.</string>
+    <string name="ready_title">Startklar</string>
+    <string name="ready_text">Starten im Auto, auf der Uhr oder hier</string>
+    <string name="ready_end">Beenden</string>
+    <string name="select_all">Alle auswählen</string>
+    <string name="select_none">Keine auswählen</string>
+    <string name="measured_hint">Angehakte Werte misst die App, und sie stehen als Kacheln auf „Messen“ und „Live“. Was du nach der Fahrt siehst, wählst du unter „Anzeige“.</string>
+    <string name="record_all">Übrige für die Analyse mitschreiben</string>
+    <string name="record_all_on">Beim Messen fragt die App auch die nicht angehakten Werte ab, ohne Kachel. Die Analyse braucht sie.</string>
+    <string name="record_all_off">Die App fragt nur die angehakten Werte ab, dafür öfter. Der Analyse fehlen dann Angaben, etwa zu Zustand und Schaltpunkten.</string>
+    <string name="seen_hint">Gilt für alles nach der Fahrt: Bestwerte, Fahrtdetails, Diagramme, Karte, Verläufe und Vergleich. Zu sehen ist nur, was bei der Fahrt aufgezeichnet wurde. Was die App misst, wählst du unter „Messung“.</string>
+    <string name="gps_source">GPS-Quelle</string>
+    <string name="gyro_source">Gyro-Quelle</string>
+    <string name="place_accuracy">Positionsgenauigkeit</string>
+    <string name="rollout_small">1 ft: mit 1-ft-Rollout, gezählt erst nach den ersten 30 cm.</string>
+    <string name="source_off">aus</string>
+    <string name="source_none">kein Signal</string>
+    <string name="gyro_box">Gyro RaceBox genutzt</string>
+    <string name="gyro_box_new">Gyro RaceBox unkalibriert</string>
+    <string name="gyro_off">Gyro aus</string>
+    <string name="gyro_ready">Gyro kalibriert</string>
+    <string name="gyro_new">Gyro unkalibriert</string>
+    <string name="obd_connected">OBD verbunden</string>
+    <string name="obd_missing">OBD nicht verbunden</string>
+    <string name="learn_title">Gyro neu kalibrieren?</string>
+    <string name="learn_yes">Neu kalibrieren</string>
+    <string name="learn_text">Die App lernt die Fahrtrichtung neu, wenn du das nächste Mal geradeaus beschleunigst. Das Handy muss dabei fest liegen.</string>
+    <string name="learn_box">Die App lernt die Fahrtrichtung neu, wenn du das nächste Mal geradeaus beschleunigst. Die RaceBox muss dabei fest liegen.</string>
+    <string name="spot_title">Startpunkt</string>
+    <string name="spot_as">wie bei %1$s</string>
+    <string name="spot_now">Jetzt</string>
+    <string name="spot_point">Hier</string>
+    <string name="spot_drive">Hinfahren</string>
+    <string name="spot_remove">Entfernen</string>
+    <string name="spot_go">Startpunkt, jetzt Gas geben</string>
+    <string name="spot_here">Startpunkt erreicht, hier anhalten</string>
+    <string name="spot_go_in">Beschleunigen in %1$s</string>
+    <string name="spot_in">Startpunkt in %1$s</string>
+    <string name="spot_past">Startpunkt liegt %1$s hinter dir</string>
+    <string name="spot_against">Startpunkt %1$s entfernt, andere Fahrtrichtung</string>
+    <string name="spot_far">Startpunkt %1$s entfernt</string>
+    <string name="say_spot_in">Noch %1$d Meter</string>
+    <string name="say_spot_go">Jetzt</string>
+    <string name="spot_next">Nächste Messung hier starten</string>
+    <string name="spot_forget">Startpunkt vergessen</string>
+    <string name="spot_next_hint">Die App führt dich beim Messen genau an diesen Startpunkt. So lassen sich zwei Fahrten am besten vergleichen.</string>
+    <string name="spot_kept_text">Startpunkt gemerkt. Starte die Messung und fahr hin, die App zeigt und sagt dir, wie weit es noch ist.</string>
+    <string name="spot_same">gleicher Startpunkt</string>
+    <string name="spot_first">Nächste Messung am Startpunkt von Fahrt 1</string>
+    <string name="spot_kept">Startpunkt ist gemerkt</string>
+    <string name="compare_title">Zwei Fahrten vergleichen</string>
+    <string name="compare_two">Dafür brauchst du mindestens zwei gemessene Fahrten.</string>
+    <string name="swap">Tauschen</string>
+    <string name="compare_turned">Die Fahrten gingen in verschiedene Richtungen. Steigung und Wind wirken dann unterschiedlich.</string>
+    <string name="compare_same">Gut vergleichbar: Beide begannen an derselben Stelle, %1$d m auseinander.</string>
+    <string name="compare_apart">Die Startpunkte liegen %1$s auseinander. An derselben Stelle ist der Vergleich genauer.</string>
+    <string name="compare_colors">Grün ist besser, orange schlechter als Fahrt 2. Kleine Unterschiede bleiben grau.</string>
+    <string name="run_number">Fahrt %1$d</string>
+    <string name="speed_there">Geschw. dort</string>
+    <string name="peaks">Höchstwerte</string>
+    <string name="value_mean">%1$s, Mittel</string>
+    <string name="value_max">%1$s, max.</string>
+    <string name="engine_word">Motor</string>
+    <string name="shift_duration">Schaltdauer</string>
+    <string name="wheel_torque">Drehmoment am Rad</string>
+    <string name="power_plot_speed">Leistung und Drehmoment über der Geschwindigkeit</string>
+    <string name="power_missing_electric">Dafür muss die Fahrt schneller und länger sein.</string>
+    <string name="power_electric">Geschätzt aus Beschleunigung und Gewicht, über der Geschwindigkeit. Dein Auto hat nur einen Gang und meldet keine Drehzahl, darum hat das Drehmoment am Rad dieselbe Form wie am Motor.</string>
+    <string name="shift_tone">Ton dazu</string>
+    <string name="shift_no_curve">Die Schaltempfehlung beim Fahren gibt es erst mit einer Leistungskurve. Dafür braucht die App das Drehmoment vom Auto oder sein Gewicht in der Garage.</string>
+    <string name="shift_no_gears">Für die Schaltempfehlung beim Fahren fehlen noch Gänge. Die App lernt sie beim Fahren mit OBD-Adapter.</string>
+    <string name="knock_hint">Einen Klopfsensor gibt kein Auto über OBD aus. Nimmt der Motor bei Vollgas kurz Zündung zurück, ist das meist Klopfen, etwa durch Hitze oder zu wenig Oktan.</string>
+    <string name="detail_goal">Vorgabe</string>
+    <string name="detail_gap">Abweichung</string>
+    <string name="detail_knock">Zündung und Klopfen</string>
+    <string name="detail_retard">Stärkste Rücknahme</string>
+    <string name="detail_retards">Rücknahmen ab 4°</string>
+    <string name="detail_timing">Zündwinkel, Mittel</string>
+    <string name="detail_timing_min">Zündwinkel, min.</string>
+    <string name="detail_mix">Gemisch und Kraftstoff</string>
+    <string name="detail_lambda">Lambda, Mittel</string>
+    <string name="detail_lambda_max">Lambda, max.</string>
+    <string name="detail_rail_min">Kraftstoffdruck, min.</string>
+    <string name="detail_rail_max">Kraftstoffdruck, max.</string>
+    <string name="detail_fuel">Verbrauch, max.</string>
+    <string name="detail_trim">Korrektur gesamt</string>
+    <string name="detail_air">Luft und Last</string>
+    <string name="detail_maf">Luftmasse, max.</string>
+    <string name="detail_fill">Füllung, max.</string>
+    <string name="detail_load">Motorlast, max.</string>
+    <string name="detail_throttle">Drosselklappe, min.</string>
+    <string name="detail_heat">Temperaturen</string>
+    <string name="detail_intake">Ansaugluft am Start</string>
+    <string name="detail_intake_rise">Ansaugluft, Anstieg</string>
+    <string name="detail_coolant">Kühlwasser, max.</string>
+    <string name="detail_oil">Öl, max.</string>
+    <string name="detail_exhaust">Abgas, max.</string>
+    <string name="detail_cat">Katalysator, max.</string>
+    <string-array name="news_1_19">
+        <item>Teilen: Fahrt als PDF, als interaktive Seite für den Browser oder mit Link und Anleitung für Nullhundert</item>
+        <item>Nullhundert Pro: Android Auto, Uhr, externe Geräte, Analyse und Teilen. Messen bleibt kostenlos</item>
+    </string-array>
+    <string-array name="news_1_18">
+        <item>Vergleich: neuer Reiter in der Analyse. Zwei beliebige Fahrten nebeneinander, mit allen Zeiten, Höchstwerten und Kurven</item>
+        <item>Startpunkt merken: Die App führt dich zur selben Stelle wie bei einer früheren Fahrt, mit Anzeige und Ansage</item>
+        <item>Schmale Zeile ganz oben: GPS mit Rate und Genauigkeit, Gyro und OBD. Antippen von „Gyro“ kalibriert neu</item>
+        <item>Schaltempfehlung mit Ton</item>
+        <item>Diagramme mit fünfmal so vielen Werten, die Auswahl darunter lässt sich einklappen</item>
+        <item>Analyse: Einzelheiten zu Klopfen, Gemisch, Luft und Temperaturen. Elektroautos bekommen Leistung und Drehmoment über der Geschwindigkeit</item>
+        <item>Messwerte getrennt wählbar: was gemessen wird unter „Messung“, was du nach der Fahrt siehst unter „Anzeige“</item>
+        <item>Umschalter lassen sich ziehen</item>
+        <item>Startklar nach dem Sperren: Geräte bleiben verbunden, und Android Auto und die Uhr können weiter starten</item>
+    </string-array>
     <string-array name="news_1_17">
         <item>Fahrten abspielen: Ein Auto fährt auf der Karte, Diagramm und Messwerte laufen mit</item>
         <item>Schaltempfehlung beim Fahren, einzuschalten in der Analyse unter „Schaltpunkte“</item>
@@ -702,4 +805,71 @@
     </string-array>
     <string name="way_up">Bergauf</string>
     <string name="way_down">Bergab</string>
+    <string name="share">Teilen</string>
+    <string name="share_view">Zum Ansehen, ohne App</string>
+    <string name="share_app">Für Nullhundert</string>
+    <string name="share_data">Nur die Daten</string>
+    <string name="share_save">Auf dem Handy speichern</string>
+    <string name="share_pdf">PDF</string>
+    <string name="share_pdf_detail">Alle Zeiten, Werte und Verläufe zum Lesen und Drucken</string>
+    <string name="share_page">Interaktive Seite</string>
+    <string name="share_page_detail">Öffnet sich im Browser, mit Verläufen zum Antippen und Abspielen</string>
+    <string name="share_send">Fahrt mit Anleitung senden</string>
+    <string name="share_send_detail">Datei, dazu Link zur App und kurze Anleitung zum Einlesen</string>
+    <string name="share_csv">CSV</string>
+    <string name="share_csv_detail">Alle Messwerte, für Excel oder zum Einlesen in Nullhundert</string>
+    <string name="share_gpx">GPX</string>
+    <string name="share_gpx_detail">Der gefahrene Weg für Karten-Apps</string>
+    <string name="share_place">Alle Dateien enthalten den Ort der Fahrt.</string>
+    <string name="share_failed">Die Datei ließ sich nicht erstellen.</string>
+    <string name="share_how">So siehst du die Fahrt mit allen Messwerten:</string>
+    <string name="share_step_get">Nullhundert laden, für iPhone oder Android</string>
+    <string name="share_step_save">Datei auf dem Handy sichern</string>
+    <string name="share_step_open">In der App unter „Fahrten“ ganz unten „Datei einlesen“ antippen und die Datei wählen</string>
+    <string name="report_peaks">Höchstwerte</string>
+    <string name="report_obd">Fahrzeugdaten, höchste Werte</string>
+    <string name="report_curves">Verläufe</string>
+    <string name="report_way">Gefahrener Weg</string>
+    <string name="report_way_hint">Je röter, desto schneller. Der grüne Punkt ist der Start, der rote das Ende.</string>
+    <string name="report_made">Gemessen mit Nullhundert</string>
+    <string name="report_made_text">Die App misst Beschleunigung und Bremsweg mit iPhone oder Android-Handy.</string>
+    <string name="report_rolled">Mit 1 ft</string>
+    <string name="report_steps">Zeiten und Wege in 10er-Schritten</string>
+    <string name="report_details">Einzelheiten</string>
+    <string name="pro_name">Nullhundert Pro</string>
+    <string name="pro_unlock">In der Handy-App freischalten</string>
+    <string name="pro_row">Android Auto, Uhr, OBD, Analyse und mehr</string>
+    <string name="pro_row_have">Freigeschaltet</string>
+    <string name="pro_row_test">Freigeschaltet, Testversion</string>
+    <string name="pro_car">Android Auto und Wear OS</string>
+    <string name="pro_car_detail">Starten, Ziel wechseln und Ergebnis im Auto und am Handgelenk</string>
+    <string name="pro_devices">RaceBox, dragy und OBD-Adapter</string>
+    <string name="pro_devices_detail">Genauere Zeiten mit bis zu 25 Hz und Werte aus dem Auto</string>
+    <string name="pro_engine_detail">Leistungskurve, Zustand, Vergleich zweier Fahrten und Werkzeuge</string>
+    <string name="pro_shift">Schaltempfehlung</string>
+    <string name="pro_shift_detail">Zeigt und hört man, wenn der nächste Gang mehr Zug bringt</string>
+    <string name="pro_map">Fahrt auf der großen Karte abspielen</string>
+    <string name="pro_map_detail">Mit allen Messwerten an jeder Stelle</string>
+    <string name="pro_share_detail">PDF, interaktive Seite, CSV und GPX</string>
+    <string name="pro_free">Messen, eigene Abschnitte, deine Fahrten und „Live“ mit den Sensoren des Handys bleiben kostenlos. Demos zeigen dir alles aus Pro.</string>
+    <string name="pro_have">Pro ist freigeschaltet, für immer</string>
+    <string name="pro_have_month">Pro ist mit deinem Abo freigeschaltet</string>
+    <string name="pro_pending">Dein Kauf wartet noch auf die Zahlung. Danach schaltet sich Pro von selbst frei.</string>
+    <string name="pro_both">Dein Abo läuft noch. Du brauchst es nicht mehr und kannst es kündigen.</string>
+    <string name="pro_once">Einmal kaufen</string>
+    <string name="pro_once_detail">Einmal zahlen, für immer behalten</string>
+    <string name="pro_month">Monatlich</string>
+    <string name="pro_month_detail">Jederzeit kündbar</string>
+    <string name="pro_per_month">%1$s / Monat</string>
+    <string name="pro_no_prices">Der Play Store zeigt gerade keine Preise. Prüfe die Internetverbindung und öffne die Seite neu.</string>
+    <string name="pro_plain">App ohne Pro ansehen</string>
+    <string name="pro_plain_detail">Du hast eine Testversion, darin ist Pro frei.</string>
+    <string name="pro_restore">Käufe wiederherstellen</string>
+    <string name="pro_none">Kein Kauf gefunden. Prüfe, ob du im Play Store mit demselben Konto angemeldet bist.</string>
+    <string name="pro_manage">Abo verwalten oder kündigen</string>
+    <string name="privacy">Datenschutz</string>
+    <string name="pro_terms">Nullhundert Pro monatlich kostet %1$s im Monat und verlängert sich von selbst, bis du kündigst. Bezahlt wird über dein Google-Konto. Kündigen kannst du jederzeit im Play Store unter „Zahlungen und Abos“.</string>
+    <string name="pro_engine_title">Deine Fahrten auswerten</string>
+    <string name="pro_engine_text">Analyse, Vergleich und Werkzeuge gehören zu Nullhundert Pro. Mit einer Demo kannst du dir alles ansehen.</string>
+    <string name="pro_see">Nullhundert Pro ansehen</string>
 </resources>

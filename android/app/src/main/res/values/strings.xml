@@ -19,11 +19,6 @@
     <string name="phase_settling_box">The sensor is calibrating, don’t move the RaceBox</string>
     <string name="phase_ready_box">Don’t move the RaceBox, drive off to start</string>
     <string name="device_satellites_force">Connected, %1$d satellites, also measures acceleration</string>
-    <string name="external">External</string>
-    <string name="no_signal">no signal</string>
-    <string name="source_force">Acceleration</string>
-    <string name="force_source">Acceleration measured by</string>
-    <string name="phone">Phone</string>
     <string name="meters">Meters</string>
     <string name="miles">Miles</string>
     <string name="feet">Feet</string>
@@ -38,7 +33,6 @@
     <string name="delete_yes">Delete</string>
     <string name="cancel">Cancel</string>
     <string name="runs">Runs</string>
-    <string name="ranges">Ranges</string>
     <string name="ranges_hint">All ranges are always measured. The one you tap is shown large while measuring.</string>
     <string name="range_add">Add your own range</string>
     <string name="say_way">%1$s in %2$s seconds at %3$s</string>
@@ -51,7 +45,6 @@
     <string name="way_error">The distance must be between %1$s and %2$s.</string>
     <string name="way_hint">You get the time to that point and the speed reached there.</string>
     <string name="time">Time</string>
-    <string name="axis">Axis</string>
     <string name="range_none">No run includes %1$s.</string>
     <string name="range_title">Custom range</string>
     <string name="range_from">Start (%1$s)</string>
@@ -93,7 +86,6 @@
     <string name="new_best">New best – %1$s better</string>
     <string name="same_best">Level with your best</string>
     <string name="behind_best">%1$s behind your best</string>
-    <string name="export">Save</string>
     <string name="export_done">File saved</string>
     <string name="export_failed">The file could not be saved. Try another location.</string>
     <string name="live_learning">Accelerate once in a straight line to show g-forces</string>
@@ -288,9 +280,6 @@
     <string name="map">Map</string>
     <string name="map_open">Open large map</string>
     <string name="map_hint">Maps by OpenFreeMap, which sees the area you view.</string>
-    <string name="export_which">Save as which file?</string>
-    <string name="export_csv">CSV, can be imported into Nullhundert</string>
-    <string name="export_gpx">GPX for map apps</string>
     <string name="import_file">Import a file</string>
     <string name="import_hint">CSV from app export (Nullhundert)</string>
     <string name="import_failed">File not readable. You can import CSV files from Nullhundert and GPX files.</string>
@@ -332,7 +321,7 @@
     <string name="device_connect">Connect</string>
     <string name="device_off">Bluetooth is off</string>
     <string name="device_denied">Bluetooth is not allowed</string>
-    <string name="device_search">Looking for it. Is it switched on?</string>
+    <string name="device_search">Not connected, looking for it. Is it switched on?</string>
     <string name="device_car">Connected, waiting for the car. Is the ignition on?</string>
     <string name="device_strange">This device is not supported</string>
     <string name="device_on">Connected</string>
@@ -346,7 +335,7 @@
     <string name="search_all">All nearby devices. Tap your OBD adapter.</string>
     <string name="search_missing">My OBD adapter is missing</string>
     <string name="obd_data">Vehicle data</string>
-    <string name="obd_most">Choose as many as you like. The app reads %1$s as often as possible and the others in the gaps between.</string>
+    <string name="obd_most">The app reads %1$s as often as possible and the others in between.</string>
     <string name="obd_offers">Only values your car provides are listed.</string>
     <string name="obd_unknown">Not every car provides everything. After the first connection, only the values of your car are listed.</string>
     <string name="obd_rpm">Engine speed</string>
@@ -355,7 +344,7 @@
     <string name="obd_pedal">Pedal</string>
     <string name="obd_throttle">Throttle</string>
     <string name="obd_load">Engine load</string>
-    <string name="obd_car">Speed from car</string>
+    <string name="obd_car">Speed from OBD</string>
     <string name="obd_maf">Air mass</string>
     <string name="obd_timing">Ignition timing</string>
     <string name="obd_lambda">Lambda (target)</string>
@@ -394,7 +383,6 @@
     <string name="tiles_all">All visible</string>
     <string name="tiles_some">Hidden: %1$s</string>
     <string name="tiles_hint">The top tile of each page always stays.</string>
-    <string name="driving_hint">From the phone or the external GPS.</string>
     <string name="obd_later">Shown once an OBD adapter is connected.</string>
     <string name="design_light">Light</string>
     <string name="design_dark">Dark</string>
@@ -413,7 +401,7 @@
     <string name="obd_trim_long">Long fuel trim</string>
     <string name="obd_cat_front">Cat front</string>
     <string name="obd_cat_rear">Cat rear</string>
-    <string name="obd_speed">Speed from OBD adapter</string>
+    <string name="obd_speed">Speed from OBD</string>
     <string name="obd_speed_detail">Replaces the speed from the phone GPS while the adapter is connected. It arrives more often and in tunnels too, and the GPS keeps it calibrated. External GPS always comes first.</string>
     <string name="code_p0299">boost too low</string>
     <string name="code_p0234">boost too high</string>
@@ -458,7 +446,7 @@
     <string name="at_rpm">at %1$s %2$s</string>
     <string name="power_reported">As reported by the engine computer, including engine friction, so it often looks too high.</string>
     <string name="power_from_weight">Estimated from acceleration and weight.</string>
-    <string name="power_dashed">Dashed: the run to compare with.</string>
+    <string name="power_dashed">Dashed: run 2.</string>
     <string name="power_heat">Per 10 °C of warmer intake air, about %1$s hp are missing (from %2$d runs).</string>
     <string name="condition">Condition</string>
     <string name="condition_none">Your car did not provide enough values for this.</string>
@@ -489,13 +477,7 @@
     <string name="courses">Charts</string>
     <string name="stock_word">Stock</string>
     <string name="comparison">Comparison</string>
-    <string name="comparison_none">With a second run with OBD values, you see the difference here, such as before and after a modification.</string>
-    <string name="change">Change</string>
-    <string name="quarter">¼ mile</string>
     <string name="power_driven">Power from the drive</string>
-    <string name="compared_with">Compared with %1$s</string>
-    <string name="this_run">This run</string>
-    <string name="other_run">Other run</string>
     <string name="difference">Change</string>
     <string name="wallpaper">Colors from your wallpaper</string>
     <string name="wallpaper_detail">Instead of the Nullhundert blue</string>
@@ -648,7 +630,128 @@
     <string name="replay_play">Play run</string>
     <string name="replay_pause">Pause</string>
     <string name="replay_speed">Playback speed: %1$s times</string>
-    <string name="motor_no_rpm">Your car does not report rpm, which is common for electric cars. The app cannot draw a power curve without it. “Power from the run” in the run details still works.</string>
+    <string name="motor_no_rpm">Your car doesn’t report engine speed, which is common for electric cars. If it is in the garage as “Electric” with its weight, the app plots power and torque over speed.</string>
+    <string name="obd_car_brief">Speed OBD</string>
+    <string name="chart_values">Values in the chart</string>
+    <string name="top_bar">Top bar</string>
+    <string name="top_solid">Frosted</string>
+    <string name="top_clear">See-through</string>
+    <string name="top_hint">See-through: while scrolling, you see the content behind the title and buttons.</string>
+    <string name="stay_off">Off</string>
+    <string name="stay_heading">Ready after locking</string>
+    <string name="stay_hint">For this long after locking or leaving the app, devices stay connected and you can start measuring in the car, on the watch or from the notification. With Android Auto connected, this lasts the whole drive. It uses some battery.</string>
+    <string name="ready_title">Ready</string>
+    <string name="ready_text">Start in the car, on the watch or here</string>
+    <string name="ready_end">End</string>
+    <string name="select_all">Select all</string>
+    <string name="select_none">Select none</string>
+    <string name="measured_hint">The app measures the ticked values and shows them as tiles on “Measure” and “Live”. Choose what you see after the run under “Display”.</string>
+    <string name="record_all">Record the rest for analysis</string>
+    <string name="record_all_on">While measuring, the app also reads the values that aren’t ticked, without a tile. The analysis needs them.</string>
+    <string name="record_all_off">The app only reads the ticked values, but more often. The analysis then lacks data, for example on condition and shift points.</string>
+    <string name="seen_hint">Applies to everything after the run: best values, run details, charts, map, curves and comparison. You only see what was recorded during the run. Choose what the app measures under “Measuring”.</string>
+    <string name="gps_source">GPS source</string>
+    <string name="gyro_source">Gyro source</string>
+    <string name="place_accuracy">Position accuracy</string>
+    <string name="rollout_small">1 ft: with 1 ft rollout, counted after the first 30 cm.</string>
+    <string name="source_off">off</string>
+    <string name="source_none">no signal</string>
+    <string name="gyro_box">Gyro RaceBox used</string>
+    <string name="gyro_box_new">Gyro RaceBox not calibrated</string>
+    <string name="gyro_off">Gyro off</string>
+    <string name="gyro_ready">Gyro calibrated</string>
+    <string name="gyro_new">Gyro not calibrated</string>
+    <string name="obd_connected">OBD connected</string>
+    <string name="obd_missing">OBD not connected</string>
+    <string name="learn_title">Recalibrate gyro?</string>
+    <string name="learn_yes">Recalibrate</string>
+    <string name="learn_text">The app learns the driving direction again the next time you accelerate in a straight line. The phone must be secured.</string>
+    <string name="learn_box">The app learns the driving direction again the next time you accelerate in a straight line. The RaceBox must be secured.</string>
+    <string name="spot_title">Starting point</string>
+    <string name="spot_as">as for %1$s</string>
+    <string name="spot_now">Now</string>
+    <string name="spot_point">Here</string>
+    <string name="spot_drive">Navigate there</string>
+    <string name="spot_remove">Remove</string>
+    <string name="spot_go">Starting point, accelerate now</string>
+    <string name="spot_here">Starting point reached, stop here</string>
+    <string name="spot_go_in">Accelerate in %1$s</string>
+    <string name="spot_in">Starting point in %1$s</string>
+    <string name="spot_past">Starting point is %1$s behind you</string>
+    <string name="spot_against">Starting point %1$s away, other direction</string>
+    <string name="spot_far">Starting point %1$s away</string>
+    <string name="say_spot_in">%1$d meters to go</string>
+    <string name="say_spot_go">Now</string>
+    <string name="spot_next">Start the next run here</string>
+    <string name="spot_forget">Forget starting point</string>
+    <string name="spot_next_hint">While measuring, the app guides you to exactly this starting point. That makes two runs easiest to compare.</string>
+    <string name="spot_kept_text">Starting point saved. Start measuring and drive there, the app shows and tells you how far it is.</string>
+    <string name="spot_same">same starting point</string>
+    <string name="spot_first">Start the next run where run 1 started</string>
+    <string name="spot_kept">Starting point saved</string>
+    <string name="compare_title">Compare two runs</string>
+    <string name="compare_two">You need at least two measured runs for this.</string>
+    <string name="swap">Swap</string>
+    <string name="compare_turned">The runs went in different directions, so slope and wind affect them differently.</string>
+    <string name="compare_same">Easy to compare: both started at the same spot, %1$d m apart.</string>
+    <string name="compare_apart">The starting points are %1$s apart. Starting at the same spot makes the comparison more accurate.</string>
+    <string name="compare_colors">Green is better, orange worse than run 2. Small differences stay grey.</string>
+    <string name="run_number">Run %1$d</string>
+    <string name="speed_there">Speed there</string>
+    <string name="peaks">Peak values</string>
+    <string name="value_mean">%1$s, average</string>
+    <string name="value_max">%1$s, max.</string>
+    <string name="engine_word">Engine</string>
+    <string name="shift_duration">Shift time</string>
+    <string name="wheel_torque">Wheel torque</string>
+    <string name="power_plot_speed">Power and torque over speed</string>
+    <string name="power_missing_electric">The run needs to be faster and longer for this.</string>
+    <string name="power_electric">Estimated from acceleration and weight, plotted over speed. Your car has a single gear and doesn’t report motor speed, so wheel torque has the same shape as motor torque.</string>
+    <string name="shift_tone">With sound</string>
+    <string name="shift_no_curve">Shift advice while driving needs a power curve first. For that the app needs the torque from the car or its weight in the garage.</string>
+    <string name="shift_no_gears">Shift advice while driving still needs the gears. The app learns them while you drive with an OBD adapter.</string>
+    <string name="knock_hint">Standard OBD has no knock sensor value. If the engine briefly pulls ignition timing at full throttle, it is usually knock, for example from heat or low octane.</string>
+    <string name="detail_goal">Target</string>
+    <string name="detail_gap">Deviation</string>
+    <string name="detail_knock">Ignition and knock</string>
+    <string name="detail_retard">Largest retard</string>
+    <string name="detail_retards">Retards from 4°</string>
+    <string name="detail_timing">Timing, average</string>
+    <string name="detail_timing_min">Timing, min.</string>
+    <string name="detail_mix">Mixture and fuel</string>
+    <string name="detail_lambda">Lambda, average</string>
+    <string name="detail_lambda_max">Lambda, max.</string>
+    <string name="detail_rail_min">Fuel pressure, min.</string>
+    <string name="detail_rail_max">Fuel pressure, max.</string>
+    <string name="detail_fuel">Fuel use, max.</string>
+    <string name="detail_trim">Total correction</string>
+    <string name="detail_air">Air and load</string>
+    <string name="detail_maf">Air mass, max.</string>
+    <string name="detail_fill">Charge, max.</string>
+    <string name="detail_load">Engine load, max.</string>
+    <string name="detail_throttle">Throttle, min.</string>
+    <string name="detail_heat">Temperatures</string>
+    <string name="detail_intake">Intake air at start</string>
+    <string name="detail_intake_rise">Intake air, rise</string>
+    <string name="detail_coolant">Coolant, max.</string>
+    <string name="detail_oil">Oil, max.</string>
+    <string name="detail_exhaust">Exhaust, max.</string>
+    <string name="detail_cat">Catalyst, max.</string>
+    <string-array name="news_1_19">
+        <item>Sharing: send a run as a PDF, as an interactive browser page or with a link and instructions for Nullhundert</item>
+        <item>Nullhundert Pro: Android Auto, watch, external devices, analysis and sharing. Measuring stays free</item>
+    </string-array>
+    <string-array name="news_1_18">
+        <item>Comparison: new tab in the analysis. Any two runs side by side, with all times, peak values and curves</item>
+        <item>Save a starting point: the app guides you to the same spot as an earlier run, on screen and by voice</item>
+        <item>Slim line at the top: GPS with rate and accuracy, gyro and OBD. Tap “Gyro” to recalibrate</item>
+        <item>Shift advice with sound</item>
+        <item>Charts with five times as many values, the selection below can be collapsed</item>
+        <item>Analysis: details on knock, mixture, air and temperatures. Electric cars get power and torque over speed</item>
+        <item>Values chosen separately: what is measured under “Measuring”, what you see after the run under “Display”</item>
+        <item>Switches can be dragged</item>
+        <item>Ready after locking: devices stay connected, and Android Auto and the watch can still start</item>
+    </string-array>
     <string-array name="news_1_17">
         <item>Play runs: a car drives on the map while chart and values follow</item>
         <item>Shift advice while driving, switch it on in the analysis below “Shift points”</item>
@@ -704,4 +807,71 @@
     </string-array>
     <string name="way_up">Uphill</string>
     <string name="way_down">Downhill</string>
+    <string name="share">Share</string>
+    <string name="share_view">To view, no app needed</string>
+    <string name="share_app">For Nullhundert</string>
+    <string name="share_data">Data only</string>
+    <string name="share_save">Save on this phone</string>
+    <string name="share_pdf">PDF</string>
+    <string name="share_pdf_detail">All times, values and charts to read and print</string>
+    <string name="share_page">Interactive page</string>
+    <string name="share_page_detail">Opens in the browser, with charts to tap and play</string>
+    <string name="share_send">Send run with instructions</string>
+    <string name="share_send_detail">The file, a link to the app and short import instructions</string>
+    <string name="share_csv">CSV</string>
+    <string name="share_csv_detail">All measured values, for Excel or to import into Nullhundert</string>
+    <string name="share_gpx">GPX</string>
+    <string name="share_gpx_detail">The route driven, for map apps</string>
+    <string name="share_place">All files include the location of the run.</string>
+    <string name="share_failed">The file could not be created.</string>
+    <string name="share_how">How to view the run with all its data:</string>
+    <string name="share_step_get">Get Nullhundert for iPhone or Android</string>
+    <string name="share_step_save">Save the file on your phone</string>
+    <string name="share_step_open">In the app, open “Runs”, scroll to the bottom, tap “Import a file” and choose the file</string>
+    <string name="report_peaks">Highest values</string>
+    <string name="report_obd">Vehicle data, highest values</string>
+    <string name="report_curves">Charts</string>
+    <string name="report_way">Route driven</string>
+    <string name="report_way_hint">The redder, the faster. The green dot is the start, the red one the end.</string>
+    <string name="report_made">Measured with Nullhundert</string>
+    <string name="report_made_text">The app measures acceleration and braking distance with an iPhone or Android phone.</string>
+    <string name="report_rolled">With 1 ft</string>
+    <string name="report_steps">Times and distances in steps of 10</string>
+    <string name="report_details">Details</string>
+    <string name="pro_name">Nullhundert Pro</string>
+    <string name="pro_unlock">Unlock it in the phone app</string>
+    <string name="pro_row">Android Auto, watch, OBD, analysis and more</string>
+    <string name="pro_row_have">Unlocked</string>
+    <string name="pro_row_test">Unlocked, test version</string>
+    <string name="pro_car">Android Auto and Wear OS</string>
+    <string name="pro_car_detail">Start, change goal and see results in the car and on your wrist</string>
+    <string name="pro_devices">RaceBox, dragy and OBD adapters</string>
+    <string name="pro_devices_detail">More accurate times at up to 25 Hz and data from your car</string>
+    <string name="pro_engine_detail">Power curve, condition, comparison of two runs and tools</string>
+    <string name="pro_shift">Shift advice</string>
+    <string name="pro_shift_detail">See and hear when the next gear pulls harder</string>
+    <string name="pro_map">Replay runs on the large map</string>
+    <string name="pro_map_detail">With all values at every point</string>
+    <string name="pro_share_detail">PDF, interactive page, CSV and GPX</string>
+    <string name="pro_free">Measuring, custom ranges, your runs and “Live” with the phone sensors stay free. Demos show you everything in Pro.</string>
+    <string name="pro_have">Pro is unlocked forever</string>
+    <string name="pro_have_month">Pro is unlocked with your subscription</string>
+    <string name="pro_pending">Your purchase is waiting for payment. Pro then unlocks by itself.</string>
+    <string name="pro_both">Your subscription is still running. You no longer need it and can cancel it.</string>
+    <string name="pro_once">Buy once</string>
+    <string name="pro_once_detail">Pay once, keep it forever</string>
+    <string name="pro_month">Monthly</string>
+    <string name="pro_month_detail">Cancel any time</string>
+    <string name="pro_per_month">%1$s / month</string>
+    <string name="pro_no_prices">The Play Store is not showing prices right now. Check your internet connection and open this page again.</string>
+    <string name="pro_plain">View the app without Pro</string>
+    <string name="pro_plain_detail">You have a test version with Pro included.</string>
+    <string name="pro_restore">Restore purchases</string>
+    <string name="pro_none">No purchase found. Check that you are signed in to the Play Store with the same account.</string>
+    <string name="pro_manage">Manage or cancel subscription</string>
+    <string name="privacy">Privacy policy</string>
+    <string name="pro_terms">Nullhundert Pro monthly costs %1$s per month and renews automatically until you cancel. Payment is charged to your Google account. You can cancel any time in the Play Store under “Payments &amp; subscriptions”.</string>
+    <string name="pro_engine_title">Analyze your runs</string>
+    <string name="pro_engine_text">Analysis, comparison and tools are part of Nullhundert Pro. A demo lets you try everything.</string>
+    <string name="pro_see">See Nullhundert Pro</string>
 </resources>

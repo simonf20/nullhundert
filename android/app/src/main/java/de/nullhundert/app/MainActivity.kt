@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.util.Log
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -155,7 +156,10 @@ class MainActivity : ComponentActivity() {
     // Die Seite „Tempo“ misst ohne Dienst selbst, aber nur, solange sie zu sehen ist.
     private val speed = LiveTracker()
     private val speedSensors by lazy {
-        MotionSensors(this, speed::onImu, {
+        MotionSensors(this, {
+            speed.onImu(it)
+            if (++samples % 5 == 0) ShiftTone.update(speed)
+        }, {
             if (it.between) speed.quick(it) else {
                 val fix = CarData.fix(it)
                 speed.onFix(fix)
@@ -165,6 +169,7 @@ class MainActivity : ComponentActivity() {
         }, onAir = { Runs.trip.onAir(it) }, onObd = { t, values -> CarData.take(t, values) }, onSensor = { speed.moved(it) })
     }
     private val version by lazy { packageManager.getPackageInfo(packageName, 0).versionName.orEmpty() }
+    private var samples = 0
     private var showsSpeed = false
     private var visible = false
     private var speedRuns = false
@@ -179,6 +184,7 @@ class MainActivity : ComponentActivity() {
         Runs.init(this)
         Radio.init(this)
         WatchLink.init(this)
+        ShiftTone.init(this)
         enableEdgeToEdge()
         refresh()
         setContent {
@@ -199,6 +205,14 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         // Rechte können sich gerade in den Einstellungen geändert haben
         refresh()
+        Pro.refresh()
+        MeasureService.comeBack(this)
+    }
+
+    override fun onPause() {
+        // Nur hier darf der Dienst noch starten. Ein Neuaufbau der Oberfläche zählt nicht als Verlassen.
+        if (!isChangingConfigurations) MeasureService.leave(this)
+        super.onPause()
     }
 
     override fun onStop() {
@@ -214,10 +228,11 @@ class MainActivity : ComponentActivity() {
             Runs.shownPhase, Runs.all, Runs.own, Runs.cars, Runs.car, Runs.highest,
             Runs.splits, Runs.main, Runs.range, Runs.finished, Runs.shownDrives, Runs.signal, Runs.forces, Runs.hidden, Runs.design, Runs.voice, Runs.carLive, Runs.stopOnDisconnect, Runs.idleMinutes,
             Runs.wallpaper, Runs.swapped, Runs.ground, Runs.groundWhole, Runs.symbols, Runs.tight, Runs.language, Runs.mph, Runs.rollout, Runs.launch,
-            Runs.demo, Runs.accuracy, Runs.gpsSource, listOfNotNull(Runs.gps, Runs.obd).map { it to Radio.status(it) }, Runs.obdValues, Runs.obdSpeed,
+            Runs.demo, Runs.accuracy, Runs.gpsSource, listOfNotNull(Runs.gps, Runs.obd).map { it to Radio.status(it) }, Runs.measured, Runs.recordAll, Runs.obdValues, Runs.seenForces, Runs.obdSpeed,
             Radio.found.orEmpty(),
             if (!Radio.exists) Bluetooth.MISSING else if (!Radio.allowed) Bluetooth.DENIED else if (!Radio.isOn) Bluetooth.OFF else Bluetooth.ON,
-            MeasureService.canStartInCar(this), Runs.netTorque, Runs.shiftOn, Runs.shiftKind
+            MeasureService.canStartInCar(this), Runs.netTorque, Runs.shiftOn, Runs.shiftTone, Runs.shiftKind,
+            Runs.clearTop, Runs.stay, Runs.spot
         )
         keepScreenOn()
     }
@@ -262,6 +277,19 @@ class MainActivity : ComponentActivity() {
         refresh()
     }
 
+    /** Merkt den Startpunkt dieser Fahrt oder vergisst ihn wieder. */
+    private fun keepSpot(run: SavedRun) {
+        if (Runs.spot?.time == run.time) Runs.spot = null else {
+            Runs.spot = Spots.of(run)
+            toast(R.string.spot_kept_text)
+        }
+    }
+
+    /** Fahrtrichtung vergessen. Die App lernt sie beim nächsten Beschleunigen neu. */
+    private fun learnAgain() {
+        Runs.relearn?.invoke() ?: speed.moved(speed.current().boxed)
+    }
+
     private fun chooseLanguage(choice: String) {
         if (choice == Runs.language) return
         Runs.language = choice
@@ -295,10 +323,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun stamp(time: Long) = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.ROOT).format(Date(time))
+
+    private fun csv(run: SavedRun) = Exchange.runLine(run) + "\n" + (Runs.rawFile(run)?.readText() ?: CsvExport.curve(run))
+
     /** Öffnet den Speichern-Dialog von Android, dafür braucht die App keine Dateirechte. */
     private fun askWhereToSave(name: String, time: Long, gpx: Boolean, content: () -> String) {
         exporting = content
-        val file = name + SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.ROOT).format(Date(time))
+        val file = name + stamp(time)
         try {
             if (gpx) saveGpx.launch("$file.gpx") else saveCsv.launch("$file.csv")
         } catch (e: ActivityNotFoundException) {
@@ -307,14 +339,60 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun save(run: SavedRun, gpx: Boolean) = askWhereToSave("nullhundert_", run.time, gpx) {
-        if (gpx) Exchange.runGpx(run, "${run.about(Runs.rangeFocus).headlineText}, ${run.date()}") else {
-            Exchange.runLine(run) + "\n" + (Runs.rawFile(run)?.readText() ?: CsvExport.curve(run))
-        }
+        if (gpx) Exchange.runGpx(run, "${run.about(Runs.rangeFocus).headlineText}, ${run.date()}") else csv(run)
     }
 
     private fun save(drive: Drive, gpx: Boolean) = askWhereToSave("nullhundert_fahrt_", drive.time, gpx) {
         val points = Runs.drivePoints(drive.time)
         if (gpx) Exchange.driveGpx(drive, points, "${getString(R.string.drive_title)} ${date(drive.time)}") else Exchange.driveCsv(drive, points)
+    }
+
+    /** Welche Datei gerade entsteht. Ein PDF braucht einen Moment. */
+    private var preparing by mutableStateOf<ShareKind?>(null)
+
+    private fun share(run: SavedRun, kind: ShareKind) {
+        if (kind == ShareKind.SAVE_CSV || kind == ShareKind.SAVE_GPX) return save(run, kind == ShareKind.SAVE_GPX)
+        val title = "${run.about(Runs.rangeFocus).headlineText}, ${run.date()}"
+        share("nullhundert_", run.time, kind, title) { report ->
+            when (kind) {
+                ShareKind.PDF, ShareKind.PAGE -> report.page(report.of(run), kind == ShareKind.PDF)
+                ShareKind.GPX -> Exchange.runGpx(run, title)
+                else -> csv(run)
+            }
+        }
+    }
+
+    private fun share(drive: Drive, kind: ShareKind) {
+        if (kind == ShareKind.SAVE_CSV || kind == ShareKind.SAVE_GPX) return save(drive, kind == ShareKind.SAVE_GPX)
+        val title = "${getString(R.string.drive_title)} ${date(drive.time)}"
+        share("nullhundert_fahrt_", drive.time, kind, title) { report ->
+            val points = Runs.drivePoints(drive.time)
+            when (kind) {
+                ShareKind.PDF, ShareKind.PAGE -> report.page(report.of(drive, points), kind == ShareKind.PDF)
+                ShareKind.GPX -> Exchange.driveGpx(drive, points, title)
+                else -> Exchange.driveCsv(drive, points)
+            }
+        }
+    }
+
+    /** Erzeugt die Datei und öffnet die Auswahl von Android. */
+    private fun share(name: String, time: Long, kind: ShareKind, title: String, content: (Report) -> String) {
+        if (preparing != null) return
+        preparing = kind
+        lifecycleScope.launch {
+            try {
+                val report = Report(Language.wrap(this@MainActivity))
+                val file = withContext(Dispatchers.IO) { Sharing.file(this@MainActivity, "$name${stamp(time)}.${kind.ending}") }
+                val text = withContext(Dispatchers.Default) { content(report) }
+                if (kind == ShareKind.PDF) Sharing.pdf(this@MainActivity, text, file) else withContext(Dispatchers.IO) { file.writeText(text) }
+                Sharing.send(this@MainActivity, file, kind, if (kind == ShareKind.SEND) report.message(title) else null)
+            } catch (e: IOException) {
+                Log.w("Nullhundert", "Teilen nicht möglich", e)
+                toast(R.string.share_failed)
+            } finally {
+                preparing = null
+            }
+        }
     }
 
     private fun export(target: Uri?) {
@@ -456,15 +534,29 @@ class MainActivity : ComponentActivity() {
         /** Gewählter Lauf der Seite „Analyse“, 0 = der neueste */
         var engineRun by rememberSaveable { mutableStateOf(0L) }
         var setup by rememberSaveable { mutableStateOf(false) }
+        /** Seite „Nullhundert Pro“ und Seite „Teilen“ */
+        var paywall by rememberSaveable { mutableStateOf(false) }
+        var sharing by rememberSaveable { mutableStateOf(false) }
+        /** Öffnet, was zu Pro gehört, sonst die Seite dazu. Mit der Demo lässt sich alles ansehen. */
+        fun withPro(free: Boolean = false, action: () -> Unit) {
+            if (Pro.on || free) action() else paywall = true
+        }
         /** Seite aus den Einstellungen: "goal", "start", "inCar", "look", "language", "gps", "obd", "values", "tiles" oder leer */
         var sub by rememberSaveable { mutableStateOf(if (Runs.firstStart) "guide" else "") }
-        /** Seite „Analyse“ zeigt die Werkzeuge */
-        var tools by rememberSaveable { mutableStateOf(false) }
+        /** Ansicht der Seite „Analyse“: 0 = Fahrt, 1 = Vergleich, 2 = Werkzeuge */
+        var view by rememberSaveable { mutableStateOf(0) }
+        /** Gewählte Fahrten im Vergleich, 0 = noch keine */
+        var firstRun by rememberSaveable { mutableStateOf(0L) }
+        var secondRun by rememberSaveable { mutableStateOf(0L) }
         var preview by remember { mutableStateOf(0L) }
         var shiftPreview by remember { mutableStateOf(0L) } // dasselbe für die Schaltempfehlung
         LaunchedEffect(shiftPreview) {
             if (shiftPreview == 0L) return@LaunchedEffect
-            delay(SHIFT_PREVIEW)
+            if (state.shiftTone) {
+                delay((SHIFT_PREVIEW * 0.55).toLong())
+                ShiftTone.play()
+                delay((SHIFT_PREVIEW * 0.45).toLong())
+            } else delay(SHIFT_PREVIEW)
             shiftPreview = 0L
         }
         val opened = state.runs.find { it.time == openedTime }
@@ -473,9 +565,11 @@ class MainActivity : ComponentActivity() {
         val picker = editing.picker
         val load = editing.load
         val page = when {
+            paywall -> "pro"
             form != null -> "car"
             picker != null -> "picker"
             load != null -> "load"
+            sharing && (opened != null || drive != null) -> "share"
             mapOpen && (opened != null || drive != null) -> "map"
             opened != null -> "run"
             drive != null -> "drive"
@@ -484,8 +578,9 @@ class MainActivity : ComponentActivity() {
             else -> tab
         }
         val inTab = page == tab
-        val back = {
-            if (!closeEditing()) when (page) {
+        fun goBack() {
+            if (paywall) paywall = false else if (!closeEditing()) when (page) {
+                "share" -> sharing = false
                 "map" -> mapOpen = false
                 "run" -> openedTime = 0L // Kam der Lauf aus einer Fahrt, steht die wieder da
                 "drive" -> openedDrive = 0L
@@ -493,6 +588,7 @@ class MainActivity : ComponentActivity() {
                 else -> sub = ""
             }
         }
+        val back = { goBack() }
         LaunchedEffect(editing.imported) {
             val found = editing.imported ?: return@LaunchedEffect
             if (found.drive) openedDrive = found.time else openedTime = found.time
@@ -536,10 +632,12 @@ class MainActivity : ComponentActivity() {
                 Modifier.nestedScroll(scroll.nestedScrollConnection),
                 containerColor = ground,
                 topBar = {
-                    Column(Modifier.glassOver(glass, head, ground)) {
+                    Column(if (state.clearTop) Modifier else Modifier.glassOver(glass, head, ground)) {
                         MediumFlexibleTopAppBar(
                             title = {
                                 val name = when {
+                                    page == "pro" -> stringResource(R.string.pro_name)
+                                    page == "share" -> stringResource(R.string.share)
                                     form != null -> stringResource(if (form.isNew) R.string.car_new else R.string.car_edit)
                                     picker != null -> stringResource(picker.title)
                                     load != null -> stringResource(R.string.load)
@@ -563,7 +661,7 @@ class MainActivity : ComponentActivity() {
                                 }
                             },
                             actions = {
-                                if (form != null) {
+                                if (page == "pro" || page == "share") Unit else if (form != null) {
                                     if (!form.isNew) {
                                         IconButton({ dialog = "deleteCar" }) {
                                             Icon(painterResource(R.drawable.delete), stringResource(R.string.delete_yes))
@@ -573,22 +671,22 @@ class MainActivity : ComponentActivity() {
                                 } else if (load != null) {
                                     SaveButton { saveLoad(load) }
                                 } else if (page == "run" && opened != null) {
-                                    IconButton({ if (opened.info.track.isEmpty()) save(opened, gpx = false) else dialog = "export" }) {
-                                        Icon(painterResource(R.drawable.download), stringResource(R.string.export))
+                                    IconButton({ withPro(opened.info.demo) { sharing = true } }) {
+                                        Icon(painterResource(R.drawable.share), stringResource(R.string.share))
                                     }
                                     IconButton({ dialog = "delete" }) {
                                         Icon(painterResource(R.drawable.delete), stringResource(R.string.delete))
                                     }
                                 } else if (page == "drive" && drive != null) {
-                                    IconButton({ dialog = "export" }) {
-                                        Icon(painterResource(R.drawable.download), stringResource(R.string.export))
+                                    IconButton({ withPro(drive.demo) { sharing = true } }) {
+                                        Icon(painterResource(R.drawable.share), stringResource(R.string.share))
                                     }
                                     IconButton({ dialog = "deleteDrive" }) {
                                         Icon(painterResource(R.drawable.delete), stringResource(R.string.drive_delete))
                                     }
                                 } else if (page == "measure") {
                                     SplitMenu(state.main, state.splits, R.string.change_goal, R.drawable.menu_goal.takeIf { state.symbols }, Runs::chooseMain)
-                                } else if (page == "motor" && !tools) {
+                                } else if (page == "motor" && view == 0) {
                                     EngineMenu(state, engineRun) { engineRun = it.time }
                                 } else if (page == "runs") {
                                     SplitMenu(state.range, listOf(null) + state.splits, R.string.change_range, R.drawable.menu_filter.takeIf { state.symbols }) { Runs.range = it }
@@ -607,12 +705,12 @@ class MainActivity : ComponentActivity() {
                             Box(Modifier.fillMaxWidth().height(BAND)) {
                                 if (signal != null) SignalBand(signal, state.main, preview)
                             }
-                            // Zwei Ansichten der Seite „Analyse“. Hier oben bleiben sie beim Rollen stehen.
+                            // Drei Ansichten der Seite „Analyse“. Hier oben bleiben sie beim Rollen stehen.
                             if (page == "motor") PrimaryTabRow(
-                                if (tools) 1 else 0, containerColor = Color.Transparent
+                                view, containerColor = Color.Transparent
                             ) {
-                                listOf(R.string.run_word, R.string.tools).forEachIndexed { i, name ->
-                                    Tab(selected = tools == (i == 1), onClick = { tools = i == 1 }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant, text = { Text(stringResource(name), style = MaterialTheme.typography.titleMedium) })
+                                listOf(R.string.run_word, R.string.comparison, R.string.tools).forEachIndexed { i, name ->
+                                    Tab(selected = view == i, onClick = { view = i }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant, text = { Text(stringResource(name), style = MaterialTheme.typography.titleMedium) })
                                 }
                             }
                         }
@@ -641,42 +739,55 @@ class MainActivity : ComponentActivity() {
                     Box(Modifier.fillMaxSize()) {
                         when (shown) {
                             "measure" -> {
-                                MeasurePage(state, padding, { openedDrive = it.time }) { openedTime = it.time }
+                                MeasurePage(state, padding, { dialog = "learn" }, { openedDrive = it.time }) { openedTime = it.time }
                                 ToggleMeasuring(
                                     state.phase == Phase.OFF,
                                     Modifier.align(Alignment.BottomCenter).padding(bottom = padding.calculateBottomPadding())
                                 )
                             }
-                            "speed" -> LivePage(state, padding, { dialog = "maxima" }) { (Runs.live ?: speed).current() }
-                            "motor" -> MotorPage(state, padding, engineRun, { openedTime = it.time }, ::shareText, { dialog = "demo" }, { sub = "obd" }, tools, { shiftPreview = System.currentTimeMillis() }) { sub = it }
+                            "speed" -> LivePage(state, padding, { dialog = "maxima" }, { dialog = "learn" }) { (Runs.live ?: speed).current() }
+                            "motor" -> MotorPage(state, padding, engineRun, { openedTime = it.time }, ::shareText, { dialog = "demo" }, { withPro { sub = "obd" } }, view, { shiftPreview = System.currentTimeMillis() }, { withPro { sub = it } }, { paywall = true }) {
+                                val (a, b) = pairOf(state, engineRun, firstRun, secondRun)
+                                fun pick(first: SavedRun?, second: SavedRun?) {
+                                    firstRun = first?.time ?: 0L
+                                    secondRun = second?.time ?: 0L
+                                }
+                                CompareView(state, a, b, { n, run ->
+                                    // Wer die andere Fahrt wählt, tauscht beide
+                                    if (n == 0) pick(run, if (run.time == b?.time) a else b) else pick(if (run.time == a?.time) b else a, run)
+                                }, { pick(b, a) }, ::keepSpot) { dialog = "demo" }
+                            }
                             "runs" -> RunsPage(state, padding, { openedTime = it.time }, { openedDrive = it.time }, ::chooseFile)
                             "run" -> opened?.let { run ->
                                 RunPage(
                                     state, run, padding,
                                     onLoad = { openLoad(run) },
                                     onCar = { dialog = "assign" },
-                                    onMap = { mapOpen = true },
+                                    onMap = { withPro(run.info.demo) { mapOpen = true } },
                                     onEngine = if (!Motor.hasEngine(run) || run.owner != SavedRun.ownerOf(state.car, Runs.guest)) null else {
                                         {
-                                            engineRun = run.time
-                                            tools = false
-                                            openedTime = 0L
-                                            openedDrive = 0L
-                                            tab = "motor"
+                                            withPro(run.info.demo) {
+                                                engineRun = run.time
+                                                view = 0
+                                                openedTime = 0L
+                                                openedDrive = 0L
+                                                tab = "motor"
+                                            }
                                         }
-                                    }
+                                    },
+                                    onSpot = { keepSpot(run) }
                                 )
                             }
                             "drive" -> drive?.let {
-                                DrivePage(state, it, padding, { run -> openedTime = run.time }, { mapOpen = true }, { dialog = "assign" })
+                                DrivePage(state, it, padding, { run -> openedTime = run.time }, { withPro(it.demo) { mapOpen = true } }, { dialog = "assign" })
                             }
                             "map" -> {
                                 val whole = Modifier.fillMaxSize().padding(padding)
                                 if (opened != null) {
                                     val run = opened.about(Runs.rangeFocus)
                                     val zero = run.span().first
-                                    val data = remember(run.time, zero, state.obdValues) { Track.channels(run, zero).only { it in state.obdValues } }
-                                    if (run.info.track.size > 1) ReplayPage(data, remember(run.time) { Track.course(run.info.track, data.way) }, zero, Player.RUN, whole)
+                                    val data = remember(run.time, zero, state.obdValues) { Track.channels(run, zero, detail = true).only { it in state.obdValues } }
+                                    if (run.info.track.size > 1) ReplayPage(data, remember(run.time) { Track.course(run.info.track, data.way, data.step) }, Track.finer(run, zero), Player.RUN, whole)
                                 } else if (drive != null) {
                                     val points = rememberPoints(drive)
                                     if (points != null && points.size > 1) {
@@ -684,6 +795,10 @@ class MainActivity : ComponentActivity() {
                                         ReplayPage(data, remember(points) { points.track() }, 0f, Player.DRIVE, whole)
                                     }
                                 }
+                            }
+                            "pro" -> ProPage(padding)
+                            "share" -> SharePage(padding, drive != null && opened == null || opened?.info?.track.orEmpty().size > 1, preparing) { kind ->
+                                if (opened != null) share(opened, kind) else if (drive != null) share(drive, kind)
                             }
                             "car" -> form?.let { CarPage(it, padding, { next -> editing.car = next }, ::choosePhoto) }
                             "picker" -> picker?.let {
@@ -696,6 +811,7 @@ class MainActivity : ComponentActivity() {
                                 connect(it)
                                 sub = ""
                             }
+                            "measured" -> MeasuredPage(state, padding)
                             "values" -> ValuesPage(state, padding)
                             "level" -> LevelPage(state, padding)
                             "power" -> PowerPage(state, padding, ::openLoad)
@@ -718,6 +834,8 @@ class MainActivity : ComponentActivity() {
                                     swapped = { on -> change { Runs.swapped = on } },
                                     ground = { change { Runs.ground = it } },
                                     groundWhole = { on -> change { Runs.groundWhole = on } },
+                                    clearTop = { on -> change { Runs.clearTop = on } },
+                                    stay = { minutes -> change { Runs.stay = minutes } },
                                     symbols = { on -> change { Runs.symbols = on } },
                                     tight = { on -> change { Runs.tight = on } },
                                     signal = { chosen ->
@@ -729,13 +847,19 @@ class MainActivity : ComponentActivity() {
                                     rollout = { on -> change { Runs.rollout = on } },
                                     launch = { change { Runs.launch = it } },
                                     design = ::chooseDesign,
-                                    configure = { sub = it },
+                                    configure = { key ->
+                                        when (key) {
+                                            "pro" -> paywall = true
+                                            "inCar" -> withPro { sub = key }
+                                            else -> sub = key
+                                        }
+                                    },
                                     demo = { dialog = "demo" },
                                     version = version,
                                     editCar = ::editCar,
                                     addCar = { editing.picker = Picker() },
                                     carStart = { dialog = "car" },
-                                    addDevice = { gps -> sub = if (gps) "gps" else "obd" },
+                                    addDevice = { gps -> withPro { sub = if (gps) "gps" else "obd" } },
                                     removeDevice = Runs::removeDevice,
                                     obdSpeed = { on -> change { Runs.obdSpeed = on } },
                                     newSplit = { dialog = "split" }
@@ -777,6 +901,7 @@ class MainActivity : ComponentActivity() {
             "maxima" -> Question(
                 stringResource(R.string.reset_question), stringResource(R.string.reset_text), R.string.reset, close, Runs::resetHighest
             )
+            "learn" -> Question(stringResource(R.string.learn_title), stringResource(if (Runs.onBox(true)) R.string.learn_box else R.string.learn_text), R.string.learn_yes, close, ::learnAgain)
             "assign" -> if (opened != null || drive != null) {
                 Options(
                     stringResource(if (opened != null) R.string.assign_title else R.string.assign_drive_title),
@@ -786,12 +911,6 @@ class MainActivity : ComponentActivity() {
                     }
                 )
             }
-            "export" -> Options(
-                stringResource(R.string.export_which), "", R.string.cancel, close,
-                listOf(false to R.string.export_csv, true to R.string.export_gpx).map { (gpx, name) ->
-                    stringResource(name) to { if (opened != null) save(opened, gpx) else if (drive != null) save(drive, gpx) }
-                }
-            )
             "deleteDrive" -> if (drive != null) {
                 Question(
                     stringResource(R.string.drive_delete_question), stringResource(R.string.reset_text), R.string.delete_yes, close
@@ -1046,7 +1165,7 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         val SUB_TITLES = mapOf(
-            "goal" to R.string.set_goal, "start" to R.string.set_start, "inCar" to R.string.in_car, "look" to R.string.set_look, "language" to R.string.set_language, "gps" to R.string.device_external, "obd" to R.string.device_obd, "values" to R.string.values, "tiles" to R.string.tiles,
+            "goal" to R.string.set_goal, "start" to R.string.set_start, "inCar" to R.string.in_car, "look" to R.string.set_look, "language" to R.string.set_language, "gps" to R.string.device_external, "obd" to R.string.device_obd, "measured" to R.string.values, "values" to R.string.values, "tiles" to R.string.tiles,
             "level" to R.string.level_time, "power" to R.string.tool_power, "codes" to R.string.check_codes,
             "news" to R.string.news, "guide" to R.string.guide
         )

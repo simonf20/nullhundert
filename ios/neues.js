@@ -7,6 +7,21 @@ import app from './app.json';
 export const VERSION = app.expo.version;
 
 const NEWS = [
+  ['1.19', [
+    'Teilen: Fahrt als PDF, als interaktive Seite für den Browser oder mit Link und Anleitung für Nullhundert',
+    'Nullhundert Pro: CarPlay, Apple Watch, externe Geräte, Analyse und Teilen. Messen bleibt kostenlos',
+  ]],
+  ['1.18', [
+    'Vergleich: neuer Reiter in der Analyse. Zwei beliebige Fahrten nebeneinander, mit allen Zeiten, Höchstwerten und Kurven',
+    'Startpunkt merken: Die App führt dich zur selben Stelle wie bei einer früheren Fahrt, mit Anzeige und Ansage',
+    'Schmale Zeile ganz oben: GPS mit Rate und Genauigkeit, Gyro und OBD. Antippen von „Gyro“ kalibriert neu',
+    'Schaltempfehlung mit Ton',
+    'Diagramme mit fünfmal so vielen Werten, die Auswahl darunter lässt sich einklappen',
+    'Analyse: Einzelheiten zu Klopfen, Gemisch, Luft und Temperaturen. Elektroautos bekommen Leistung und Drehmoment über der Geschwindigkeit',
+    'Messwerte getrennt wählbar: was gemessen wird unter „Messung“, was du nach der Fahrt siehst unter „Anzeige“',
+    'Umschalter lassen sich ziehen',
+    'Beim Rollen darf der Inhalt oben durchscheinen, wählbar unter „Optik“',
+  ]],
   ['1.17', [
     'Fahrten abspielen: Ein Auto fährt auf der Karte, Diagramm und Messwerte laufen mit',
     'Schaltempfehlung beim Fahren, einzuschalten in der Analyse unter „Schaltpunkte“',
