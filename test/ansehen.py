@@ -119,12 +119,6 @@ try:
     tap('Messen',last=True); time.sleep(1); hoch(); tap('Messung starten',scroll=0); time.sleep(4); pic('d1'); tap('Messung beenden',scroll=0); time.sleep(2); pic('c4'); tap('Fahrten',last=True); time.sleep(1); hoch(); pic('c5'); runter()
     n=[x for x in nodes() if re.match(r'^\d+.*km/h$',x[0]) and 900<x[2][1]<2100]; print([x[0] for x in n])
     if n: b=n[-1][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(2); pic('c6'); tap('Teilen',desc=True,scroll=0); time.sleep(1); pic('c7')
-    for x in names:
-        t=S(f'run-as {A} cat files/{x}.txt')
-        if t!=last and k<40:
-            open(f'test/out/{x}.png','wb').write(sp.run(['adb','exec-out','run-as',A,'cat',f'files/{x}.png'],capture_output=True).stdout); print(x,repr(t)); k+=1
-        last=t
-    print(len(names),'Bilder')
     names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
     for x in names:
         t=S(f'run-as {A} cat files/{x}.txt')
