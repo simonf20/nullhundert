@@ -197,7 +197,7 @@ private fun SourceBar(state: UiState, live: Live?, onCalibrate: () -> Unit, onOb
                 .semantics { if (!gps.on) contentDescription = "GPS, $noSignal" }
         )
         item(
-            stringResource(if (boxed && !three && adapter == null) R.string.calibration_box else R.string.calibration), if (boxed) "$answer, RaceBox" else answer, color(aligned, live == null),
+            stringResource(if (boxed && !three && adapter == null) R.string.calibration_box else R.string.calibration), if (boxed && aligned) "RaceBox" else answer, color(aligned, live == null),
             Modifier.weight(if (three) 1f else if (adapter != null) 0.31f else 0.46f).clickable(enabled = live != null, onClickLabel = hint, role = Role.Button, onClick = onCalibrate).semantics { stateDescription = answer }
         )
         item(

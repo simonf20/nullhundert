@@ -64,5 +64,5 @@ const Steuerung = (props) => {
 };
 
 export default createWidget('Steuerung', Steuerung, {
-  mode: 'off', title: 'Nullhundert', value: '–', unit: 's', label: '0 - 100 km/h', asleep: true, on: false, idle: [], goal: 0, start: 'Starten', stop: 'Beenden', titleOn: '', titleOff: '', change: 'Ziel wechseln', hint: 'Nullhundert auf dem iPhone öffnen',
+  mode: 'off', title: 'Nullhundert', value: '–', unit: 's', label: '0-100 km/h', asleep: true, on: false, idle: [], goal: 0, start: 'Starten', stop: 'Beenden', titleOn: '', titleOff: '', change: 'Ziel wechseln', hint: 'Nullhundert auf dem iPhone öffnen',
 });

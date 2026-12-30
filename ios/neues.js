@@ -8,6 +8,7 @@ export const VERSION = app.expo.version;
 
 const NEWS = [
   ['1.24', [
+    'CarPlay: Widget und Live-Aktivität bleiben aktuell, auch wenn die App lange offen ist',
     'Umschalter in Grau, Blau oder passend zum gewählten Hintergrund',
     '„Optik“ aufgeräumt, der Strich in 0-100 steht jetzt immer ohne Abstand',
   ]],

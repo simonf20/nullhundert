@@ -26,7 +26,7 @@ import {
 } from './laeufe';
 import { ReplayMap } from './abspielen';
 import { DEMOS, startDemo } from './demo';
-import { Remote, hasPartner } from './fern';
+import { AWAKE, Remote, hasPartner } from './fern';
 import { NO_MAX, merge, raise, raiseObd } from './hoechstwerte';
 import { News } from './neues';
 import { Welcome } from './willkommen';
@@ -596,6 +596,7 @@ function Main() {
   useEffect(() => radio?.use(needed ? devices : {}), [needed, devices.gps?.id, devices.obd?.id]);
 
   // Widget und Apple Watch
+  const [tick, setTick] = useState(0); // zählt jede Minute hoch, damit Widget und Live-Kachel frisch bleiben
   const remote = useRef(null);
   const control = useRef(null);
   const noPro = t('Nullhundert PRO in der iPhone-App freischalten');
@@ -610,7 +611,7 @@ function Main() {
     return publish(t('Nullhundert auf dem iPhone öffnen'));
   };
   const publish = (hint) => remote.current?.publish(withSide(mainCard({ texts, off, running, finished, runs: runsOf(runs, settings), cfg: settings })), {
-    locked: pro ? null : noPro, boxed: onDevice, on: !off, until: inFront ? Date.now() + stayTime : ready ? leftAt.current + stayTime : 0, hint,
+    locked: pro ? null : noPro, boxed: onDevice, on: !off, until: inFront || (ready && hasPartner()) ? Date.now() + AWAKE : ready ? leftAt.current + stayTime : 0, hint,
     goals: splits.map((x) => x.title), goal: splits.findIndex((x) => x.key === main.key),
     // Was das Widget zeigt, wenn die Messung aus ist, je Ziel
     idle: splits.map((x) => mainCard({ texts: { ...texts, title: t('Messung ist aus') }, off: true, runs: runsOf(runs, settings), cfg: { ...settings, main: x } })).map(({ value, unit, label }) => ({ value: value || '–', unit, label })),
@@ -621,7 +622,18 @@ function Main() {
   }, []);
   useEffect(() => {
     if (loaded) publish();
-  }, [loaded, phase, timing, finished, runs, settings, inFront, ready, accuracy > MAX_ACCURACY, pro]);
+  // Das Widget weiß sonst nach einer Weile nicht mehr, dass die App noch wach ist
+  }, [tick, loaded, phase, timing, finished, runs, settings, inFront, ready, accuracy > MAX_ACCURACY, pro]);
+  useEffect(() => {
+    if (!loaded || !inFront) return;
+    remote.current?.refresh();
+    if (off) carplay?.renew();
+    setTick((n) => n + 1);
+  }, [loaded, inFront]);
+  useEffect(() => {
+    const id = setInterval(() => setTick((n) => n + 1), 60000);
+    return () => clearInterval(id);
+  }, []);
   useEffect(() => {
     if (loaded) remote.current?.publishTimes(pro ? lastTimes(runsOf(runs, settings), settings) : { title: 'Nullhundert PRO', date: noPro, rows: [] });
   }, [loaded, runs, settings, pro]);
@@ -692,7 +704,7 @@ function Main() {
     } catch (e) {
       console.warn('CarPlay-Anzeige nicht verfügbar', e); // etwa in den Einstellungen abgeschaltet
     }
-  }, [phase, timing, speed, result, snapshot, settings, runs, accuracy, ready, nearText, pro]);
+  }, [tick, phase, timing, speed, result, snapshot, settings, runs, accuracy, ready, nearText, pro]);
 
   function stop() {
     release.current?.();
@@ -718,6 +730,7 @@ function Main() {
   /** kind ist eine Demo aus DEMOS, ohne kind wird echt gemessen. */
   function begin(kind) {
     if (release.current) return;
+    if (inFront) carplay?.renew();
     demo.current = !!kind;
     recall();
     lastFix.current = null;

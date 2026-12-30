@@ -675,7 +675,7 @@ export function SourceBar({ live: source, look, idle, obd, onCalibrate, sats, on
         onPress={() => Alert.alert(t('Kalibrieren?'), t(boxed ? 'Im Stand auf ebener Fläche. Die RaceBox liegt fest und zeigt nach vorn. Beim nächsten Beschleunigen wird die Richtung genauer.' : 'Im Stand auf ebener Fläche. Das Handy steckt fest in der Halterung mit dem Display zu dir oder liegt flach mit der Oberkante nach vorn. Beim nächsten Beschleunigen wird die Richtung genauer.'), [
           { text: t('Abbrechen'), style: 'cancel' }, { text: t('Kalibrieren'), onPress: onCalibrate },
         ])}>
-        {item(calibration, boxed ? `${yes}, RaceBox` : yes, aligned ? C.live : asleep ? C.off : C.lost)}
+        {item(calibration, boxed && aligned ? 'RaceBox' : yes, aligned ? C.live : asleep ? C.off : C.lost)}
       </Pressable>
       <Pressable
         accessibilityRole="button" accessibilityLabel={[t(obd.on ? 'OBD verbunden' : 'OBD nicht verbunden'), adapter].filter(Boolean).join(', ')} accessibilityHint={t(obd.on ? 'Zeigt den Namen des Adapters' : 'Öffnet die Geräte')}
