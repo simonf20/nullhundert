@@ -213,7 +213,7 @@ class MeasureService : MediaBrowserService() {
             for (list in listOf(ROOT, TAB_MEASURE, TAB_SPLITS, TAB_RUNS, TAB_BEST)) notifyChildrenChanged(list)
             showInCar()
         }
-        val splitsKey = "${Runs.main.key} ${Runs.splits} ${Units.name} ${Units.tight} ${Runs.rollout}"
+        val splitsKey = "${Runs.main.key} ${Runs.splits} ${Units.name} ${Runs.rollout}"
         val runsKey = Runs.own.let { "${it.size} ${it.firstOrNull()?.time} ${Runs.car?.id} $splitsKey" }
         if (runsKey != knownRuns) {
             knownRuns = runsKey

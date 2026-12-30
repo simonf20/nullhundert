@@ -332,7 +332,7 @@ private fun CodeGroup(title: Int, codes: List<String>) {
 /** Neuerungen der letzten Versionen. */
 @Composable
 fun NewsPage(version: String, padding: PaddingValues) = Page(padding) {
-    listOf(version to R.array.news_1_23, "1.22" to R.array.news_1_22, "1.21" to R.array.news_1_21, "1.20" to R.array.news_1_20, "1.19" to R.array.news_1_19, "1.18" to R.array.news_1_18, "1.17" to R.array.news_1_17, "1.16" to R.array.news_1_16, "1.15" to R.array.news_1_15, "1.14" to R.array.news_1_14, "1.13" to R.array.news_1_13, "1.12" to R.array.news_1_12, "1.11" to R.array.news_1_11).forEach { (name, points) ->
+    listOf(version to R.array.news_1_24, "1.23" to R.array.news_1_23, "1.22" to R.array.news_1_22, "1.21" to R.array.news_1_21, "1.20" to R.array.news_1_20, "1.19" to R.array.news_1_19, "1.18" to R.array.news_1_18, "1.17" to R.array.news_1_17, "1.16" to R.array.news_1_16, "1.15" to R.array.news_1_15, "1.14" to R.array.news_1_14, "1.13" to R.array.news_1_13, "1.12" to R.array.news_1_12, "1.11" to R.array.news_1_11).forEach { (name, points) ->
         InfoCard {
             Text(stringResource(R.string.version, name), Modifier.padding(bottom = 6.dp), style = MaterialTheme.typography.titleMedium)
             for (point in stringArrayResource(points)) Row(Modifier.padding(vertical = 4.dp)) {

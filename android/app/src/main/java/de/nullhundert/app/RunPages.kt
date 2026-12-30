@@ -310,7 +310,7 @@ private fun CarCard(state: UiState, car: Car?, onCar: () -> Unit) {
         Text(car.name, style = MaterialTheme.typography.titleMedium)
         val change = car.mod?.let { it.note.ifEmpty { stringResource(R.string.car_modified) } }
         Soft(listOfNotNull(car.specText.ifEmpty { null }, change).joinToString(" · "))
-        car.zero?.let { Soft(stringResource(R.string.maker_zero_value, Garage.decimal(it, 1), Units.dash)) }
+        car.zero?.let { Soft(stringResource(R.string.maker_zero_value, Garage.decimal(it, 1), "-")) }
     }
     if (state.cars.isNotEmpty()) LinkItem(stringResource(if (car == null) R.string.car_assign else R.string.car_reassign), onCar)
 }

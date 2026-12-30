@@ -136,7 +136,7 @@ class SavedRun(val time: Long, val result: RunResult, val info: RunInfo = RunInf
             val curve = result.curve
             val top = curve.max()
             val low = if (brakes) curve.min() else curve.subList(0, curve.indexOf(top) + 1).min()
-            return listOf(low, top).map { Units.shown(it.toDouble()) }.let { if (brakes) it.reversed() else it }.joinToString(Units.dash)
+            return listOf(low, top).map { Units.shown(it.toDouble()) }.let { if (brakes) it.reversed() else it }.joinToString("-")
         }
 
     /** Ob der Lauf in irgendeinem Abschnitt der beste ist. */
@@ -398,7 +398,7 @@ object Runs {
 
     /** Anzeige auf jeder Seite, solange gemessen wird. */
     var signal: Signal
-        get() = Signal.entries.find { it.name == prefs.getString("signal", null) } ?: Signal.SWEEP
+        get() = Signal.entries.find { it.name == prefs.getString("signal", null) } ?: Signal.GLOW
         set(value) = prefs.edit().putString("signal", value.name).apply()
 
     /** Die Auswahl unter den Diagrammen ist eingeklappt. */
@@ -684,14 +684,6 @@ object Runs {
     /** Nach Language.wrap aufrufen, damit auch das Auto die neue Sprache zeigt. */
     fun languageChanged() = notifyListeners()
 
-    /** Strich in Abschnitten ohne Abstand. */
-    var tight: Boolean
-        get() = Units.tight
-        set(value) {
-            Units.tight = value
-            prefs.edit().putBoolean("tight", value).apply()
-        }
-
     /** Tempo in mph statt km/h. */
     var mph: Boolean
         get() = Units.mph
@@ -921,6 +913,11 @@ object Runs {
         get() = prefs.getBoolean("symbols", false)
         set(value) = prefs.edit().putBoolean("symbols", value).apply()
 
+    /** Farbe der Umschalter */
+    var switcher: Switcher
+        get() = Switcher.entries.find { it.name == prefs.getString("switcher", null) } ?: Switcher.BLUE
+        set(value) = prefs.edit().putString("switcher", value.name).apply()
+
     /** Variante 2: Hintergrund und Kacheln getauscht */
     var swapped: Boolean
         get() = prefs.getBoolean("swapped", false)
@@ -989,7 +986,6 @@ object Runs {
         prefs = context.applicationContext.getSharedPreferences("runs", Context.MODE_PRIVATE)
         firstStart = prefs.all.isEmpty()
         Units.mph = prefs.getBoolean("mph", false)
-        Units.tight = prefs.getBoolean("tight", false)
         prefs.getString("splits", null)?.let { saved -> splits = saved.split(",").map { Split.parse(it) } }
         if (!prefs.getBoolean("hasBraking", false)) {
             // Einmalig beim Update auf 1.2 ergänzen

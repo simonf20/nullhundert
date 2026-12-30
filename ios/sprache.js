@@ -166,10 +166,8 @@ const EN = {
   'Rot': 'Red',
   'Sand': 'Sand',
   Grau: 'Gray',
-  'Auswahl oben rechts': 'Selection at the top right',
   'Mit Text': 'With text',
   'Nur Symbol': 'Symbol only',
-  'Ziel, Filter und Fahrt in der Titelleiste: entweder mit dem gewählten Wert oder nur als Symbol, etwa die Rennflagge.': 'Goal, filter and run in the title bar: either with the chosen value or just as a symbol, such as the racing flag.',
   'Blau': 'Blue',
   'Hintergrundfarbe wählbar, unter „Optik“': 'Choose a background color under “Appearance”',
   '⅛ und ¼ Meile stehen immer in der Tabelle in 10er-Schritten, dazu eine Demo „Viertelmeile“': '⅛ and ¼ mile always appear in the table in steps of 10, plus a “Quarter mile” demo',
@@ -211,7 +209,6 @@ const EN = {
   'Deckend': 'Solid',
   'Durchsichtig': 'See-through',
   'Durchsichtig: Beim Rollen siehst du den Inhalt hinter Titel und Knöpfen.': 'See-through: while scrolling, you see the content behind the title and buttons.',
-  'Leiste oben': 'Top bar',
   'Dein Auto meldet keine Drehzahl, das ist bei Elektroautos üblich. Steht es mit Antrieb „Elektro“ und Gewicht in der Garage, zeichnet die App Leistung und Drehmoment über der Geschwindigkeit.': 'Your car doesn’t report engine speed, which is common for electric cars. If it is in the garage as “Electric” with its weight, the app plots power and torque over speed.',
   'Die Fahrten gingen in verschiedene Richtungen. Steigung und Wind wirken dann unterschiedlich.': 'The runs went in different directions, so slope and wind affect them differently.',
   'Die Startpunkte liegen {x} auseinander. An derselben Stelle ist der Vergleich genauer.': 'The starting points are {x} apart. Starting at the same spot makes the comparison more accurate.',
@@ -310,7 +307,6 @@ const EN = {
   'Fahrtdetails: dritte Tabelle „Nach Strecke“ mit 60 ft, 330 ft, ⅛ Meile, 1000 ft, ¼ Meile und eigenen Strecken': 'Run details: third table “By distance” with 60 ft, 330 ft, ⅛ mile, 1000 ft, ¼ mile and your own distances',
   'Variante 1': 'Variant 1',
   'Variante 2': 'Variant 2',
-  'Zum Ausprobieren: Variante 2 tauscht die Farben von Hintergrund und Kacheln, in Hell und Dunkel.': 'To try out: variant 2 swaps the colors of background and tiles, in light and dark.',
   'Variante 2 des Designs zum Ausprobieren: Hintergrund und Kacheln tauschen die Farbe': 'Design variant 2 to try out: background and tiles swap colors',
   'Klarere Namen: Fahrt, Geschwindigkeit und Querbeschleunigung. Eine ganze mitgeschriebene Strecke heißt Aufzeichnung': 'Clearer names in German',
   'Diese Aufzeichnung löschen': 'Delete this drive',
@@ -508,7 +504,6 @@ const EN = {
   'Start und Ende': 'Start and stop',
   Optik: 'Appearance',
   'Sprache und Einheit': 'Language and unit',
-  'Strich in Abschnitten': 'Dash in ranges',
   '{x}, Ende nach {y} min im Stand': '{x}, stops after {y} min parked',
   '{x}, endet nicht von selbst': '{x}, never stops by itself',
   'Sprachausgabe nach jeder Fahrt, über das Handy oder das Auto.': 'Spoken after every run, through the phone or the car.',
@@ -631,6 +626,12 @@ const EN = {
   'Nur Kopf': 'Header only',
   'Ganze Seite': 'Whole page',
   'Umschalter': 'Switches',
+  'Kopf': 'Header',
+  'Knopf für Ziel und Filter': 'Button for goal and filter',
+  'Der Knopf neben dem Zahnrad: mit dem gewählten Wert oder nur als Symbol, etwa die Rennflagge.': 'The button next to the gear: with the chosen value or just as a symbol, such as the racing flag.',
+  'Variante 2 tauscht die Farben von Hintergrund und Kacheln, in Hell und Dunkel.': 'Variant 2 swaps the colors of background and tiles, in light and dark.',
+  'Umschalter in Grau, Blau oder passend zum gewählten Hintergrund': 'Switches in gray, blue or matching the chosen background',
+  '„Optik“ aufgeräumt, der Strich in 0-100 steht jetzt immer ohne Abstand': '“Look” tidied up, the dash in 0-100 is now always without spaces',
   'Andere Fahrt': 'Other run',
   'Differenz': 'Change',
   'Geschw.': 'Speed',
@@ -968,18 +969,10 @@ export function setLanguage(choice, device) {
   language = choice === 'de' || choice === 'en' ? choice : device === 'de' ? 'de' : 'en';
 }
 
-const SPACED = '\u202f-\u202f';
-let between = SPACED;
-/** Strich in Abschnitten wie 0 - 100: mit schmalen Abständen, an denen keine Zeile umbricht, oder mit tight ohne. */
-export const dash = () => between;
-export const setDash = (tight) => {
-  between = tight ? '-' : SPACED;
-};
-
 export function t(text, values = {}) {
   const found = language === 'de' ? text : EN[text];
   if (found === undefined) console.warn('Übersetzung fehlt:', text);
-  return (found ?? text).replaceAll(SPACED, between).replace(/\{(\w)\}/g, (_, key) => (key === 'u' ? unitName() : values[key]));
+  return (found ?? text).replace(/\{(\w)\}/g, (_, key) => (key === 'u' ? unitName() : values[key]));
 }
 
 /** Einheiten der Fahrzeugdaten. */

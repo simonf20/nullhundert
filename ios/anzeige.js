@@ -89,16 +89,24 @@ function themeFor(dark, second, chosen, up, whole) {
   }
   return themes.get(key);
 }
-/** Fläche und Schrift des Gewählten im blauen Umschalter, hell und dunkel */
-const PICKED = [['#D3E4FD', '#004FC0'], ['#0B3F8F', '#FFFFFF']];
+/** Farbe der Umschalter: Grau, Blau oder passend zum gewählten Hintergrund */
+export const SWITCHERS = [['gray', 'Grau'], ['blue', 'Blau'], ['ground', 'Hintergrund']];
+/** Fläche und Schrift des Gewählten im Umschalter, hell und dunkel. Ohne eigene Farbe bleibt er grau. */
+const PICKED = {
+  blue: [['#D3E4FD', '#004FC0'], ['#0B3F8F', '#FFFFFF']],
+  green: [['#CDEBD6', '#14602B'], ['#1B5A33', '#FFFFFF']],
+  violet: [['#E0D5F6', '#5B34A8'], ['#4A348F', '#FFFFFF']],
+  red: [['#F9D8D3', '#9E281C'], ['#7A2A30', '#FFFFFF']],
+  sand: [['#F1E0BC', '#6E4A00'], ['#685020', '#FFFFFF']],
+};
 export const DESIGNS = [['auto', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']];
 /** Gilt auch für Leisten, Menüs und Karten von iOS. auto folgt dem iPhone. */
 export const setDesign = (design) => Appearance.setColorScheme(design);
-let flat = '    '; // Variante, Hintergrund und Umschalter, dazu, ob der Hintergrund ganz gefärbt ist, etwa "2 gray blue whole"
+let flat = '    '; // Variante, Hintergrund und Farbe der Umschalter, dazu, ob der Hintergrund ganz gefärbt ist, etwa "2 sand blue whole"
 const waiting = new Set();
-/** Variante 1 oder 2, siehe WHITE, Hintergrund aus GROUNDS und Umschalter in Blau statt Grau. whole färbt die ganze Seite, sonst nur den Kopf. Mit clear scheint der Inhalt oben durch. */
-export function setFlat(second, ground, blue, whole, clear) {
-  const next = `${second ? 2 : ''} ${ground} ${blue ? 'blue' : ''} ${whole ? 'whole' : ''} ${clear ? 'clear' : ''}`;
+/** Variante 1 oder 2, siehe WHITE, Hintergrund aus GROUNDS, switcher aus SWITCHERS. whole färbt die ganze Seite, sonst nur den Kopf. Mit clear scheint der Inhalt oben durch. */
+export function setFlat(second, ground, switcher, whole, clear) {
+  const next = `${second ? 2 : ''} ${ground} ${switcher === 'ground' ? ground : switcher} ${whole ? 'whole' : ''} ${clear ? 'clear' : ''}`;
   if (next === flat) return;
   flat = next;
   waiting.forEach((f) => f());
@@ -110,10 +118,10 @@ const onSwap = (f) => {
 /** Farben und Stile passend zu Hell oder Dunkel und zur Ebene, siehe Layer. */
 export function useTheme() {
   const dark = useColorScheme() === 'dark';
-  const [second, ground, blue, whole, clear] = useSyncExternalStore(onSwap, () => flat, () => flat).split(' ');
+  const [second, ground, tone, whole, clear] = useSyncExternalStore(onSwap, () => flat, () => flat).split(' ');
   const own = GROUNDS.find(([k]) => k === ground);
   // head = Farbe für den Kopf der Seiten, null ohne eigene
-  return { ...themeFor(dark, !!second, ground, useContext(Layer), !!whole), dark, picked: blue ? PICKED[dark ? 1 : 0] : null, head: (!whole && own?.[dark ? 3 : 2]) || null, clear: !!clear };
+  return { ...themeFor(dark, !!second, ground, useContext(Layer), !!whole), dark, picked: PICKED[tone]?.[dark ? 1 : 0] ?? null, head: (!whole && own?.[dark ? 3 : 2]) || null, clear: !!clear };
 }
 
 const ICONS = {

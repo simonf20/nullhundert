@@ -1,14 +1,22 @@
 # Änderungen
 
-## 1.23.1
+## 1.24
 
-### Android 1.23.1
-
-- Einstellungen, Kacheln: „Status“ steht so groß da wie die übrigen Namen, „(GPS, Kalibrierung, OBD)“ kleiner dahinter
-
-### iPhone 1.23.1
+### Android 1.24.0
 
 - Einstellungen, Kacheln: „Status“ steht so groß da wie die übrigen Namen, „(GPS, Kalibrierung, OBD)“ kleiner dahinter
+- „Umschalter“: in Grau, Blau oder passend zum gewählten Hintergrund, neu auch auf Android
+- „Optik“: „Leiste oben“ heißt „Kopf“, „Auswahl oben rechts“ heißt „Knopf für Ziel und Filter“
+- Der Strich in Abschnitten steht immer ohne Abstand, 0-100. Die Einstellung dafür entfällt
+- Neu eingerichtet zeigt die App beim Messen den Leuchtrand
+
+### iPhone 1.24.0
+
+- Einstellungen, Kacheln: „Status“ steht so groß da wie die übrigen Namen, „(GPS, Kalibrierung, OBD)“ kleiner dahinter
+- „Umschalter“: neben Grau und Blau auch passend zum gewählten Hintergrund
+- „Optik“: „Leiste oben“ heißt „Kopf“, „Auswahl oben rechts“ heißt „Knopf für Ziel und Filter“
+- Der Strich in Abschnitten steht immer ohne Abstand, 0-100. Die Einstellung dafür entfällt
+- Neu eingerichtet zeigt die App beim Messen den Leuchtrand
 
 ## 1.23
 

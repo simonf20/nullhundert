@@ -44,7 +44,7 @@ data class Split(val from: Double, val to: Double, val meters: Double = 0.0) {
     /** Name in der gewählten Einheit. */
     val label: String
         get() = when {
-            !isWay -> "${Units.shown(from)}${Units.dash}${Units.shown(to)}"
+            !isWay -> "${Units.shown(from)}-${Units.shown(to)}"
             else -> wayName()
         }
 

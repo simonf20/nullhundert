@@ -7,6 +7,10 @@ import app from './app.json';
 export const VERSION = app.expo.version;
 
 const NEWS = [
+  ['1.24', [
+    'Umschalter in Grau, Blau oder passend zum gewählten Hintergrund',
+    '„Optik“ aufgeräumt, der Strich in 0-100 steht jetzt immer ohne Abstand',
+  ]],
   ['1.23', [
     'G-Kräfte als Karte: Die Fläche zeigt den stärksten Wert in jeder Richtung, davor bewegt sich nur noch der Punkt',
     'Status antippen: GPS wechselt zwischen Genauigkeit und Satelliten, OBD zeigt den verbundenen Adapter oder öffnet die Geräte',

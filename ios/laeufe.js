@@ -4,7 +4,7 @@ import { fromUnit, shown, unitName } from './einheit';
 import { carName, current, ownerOf } from './garage';
 import { CURVE_STEP, ONE_FOOT, makeDistance, makeSplit } from './messung';
 import { QUARTER_MILE, distanceTime } from './motor';
-import { dash, decimal, longDate, shortDate, t as text } from './sprache';
+import { decimal, longDate, shortDate, t as text } from './sprache';
 
 export const sec = (v) => decimal(v, 2);
 const pad = (n) => String(n).padStart(2, '0');
@@ -148,8 +148,8 @@ export const inRuns = (cfg) => ({ ...cfg, main: cfg.range ?? makeSplit(0, 100) }
 export function reach(run) {
   const { curve } = run;
   const top = Math.max(...curve);
-  if (brakes(run)) return `${shown(top)}${dash()}${shown(Math.min(...curve))}`;
-  return `${shown(Math.min(...curve.slice(0, curve.indexOf(top) + 1)))}${dash()}${shown(top)}`;
+  if (brakes(run)) return `${shown(top)}-${shown(Math.min(...curve))}`;
+  return `${shown(Math.min(...curve.slice(0, curve.indexOf(top) + 1)))}-${shown(top)}`;
 }
 
 /** Ob der Lauf in irgendeinem Abschnitt der beste ist. */

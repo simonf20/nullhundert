@@ -104,7 +104,7 @@
     <string name="look">Design</string>
     <string name="variant_1">Variante 1</string>
     <string name="variant_2">Variante 2</string>
-    <string name="variant_hint">Zum Ausprobieren: Variante 2 tauscht die Farben von Hintergrund und Kacheln, in Hell und Dunkel.</string>
+    <string name="variant_hint">Variante 2 tauscht die Farben von Hintergrund und Kacheln, in Hell und Dunkel.</string>
 
     <string name="language">Sprache</string>
     <string name="language_auto">Automatisch</string>
@@ -226,10 +226,10 @@
     <string name="ground_violet">Violett</string>
     <string name="ground_red">Rot</string>
     <string name="ground_gray">Grau</string>
-    <string name="top_menu">Auswahl oben rechts</string>
+    <string name="top_menu">Knopf für Ziel und Filter</string>
     <string name="menu_text">Mit Text</string>
     <string name="menu_symbol">Nur Symbol</string>
-    <string name="menu_hint">Ziel, Filter und Fahrt in der Titelleiste: entweder mit dem gewählten Wert oder nur als Symbol, etwa die Rennflagge.</string>
+    <string name="menu_hint">Der Knopf neben dem Zahnrad: mit dem gewählten Wert oder nur als Symbol, etwa die Rennflagge.</string>
     <string name="ground_sand">Sand</string>
     <string name="ground_head">Nur Kopf</string>
     <string name="ground_whole">Ganze Seite</string>
@@ -309,7 +309,7 @@
     <string name="set_goal">Ziel und Abschnitte</string>
     <string name="set_start">Start und Ende</string>
     <string name="set_language">Sprache und Einheit</string>
-    <string name="dash">Strich in Abschnitten</string>
+    <string name="switcher">Umschalter</string>
     <string name="set_look">Optik</string>
     <string name="set_start_detail">%1$s, Ende nach %2$d min im Stand</string>
     <string name="set_start_never">%1$s, endet nicht von selbst</string>
@@ -631,7 +631,7 @@
     <string name="motor_no_rpm">Dein Auto meldet keine Drehzahl, das ist bei Elektroautos üblich. Steht es mit Antrieb „Elektro“ und Gewicht in der Garage, zeichnet die App Leistung und Drehmoment über der Geschwindigkeit.</string>
     <string name="obd_car_brief">Geschw. OBD</string>
     <string name="chart_values">Werte im Diagramm</string>
-    <string name="top_bar">Leiste oben</string>
+    <string name="top_bar">Kopf</string>
     <string name="top_solid">Milchglas</string>
     <string name="top_clear">Durchsichtig</string>
     <string name="top_hint">Durchsichtig: Beim Rollen siehst du den Inhalt hinter Titel und Knöpfen.</string>
@@ -733,6 +733,10 @@
     <string name="detail_oil">Öl, max.</string>
     <string name="detail_exhaust">Abgas, max.</string>
     <string name="detail_cat">Katalysator, max.</string>
+    <string-array name="news_1_24">
+        <item>Umschalter in Grau, Blau oder passend zum gewählten Hintergrund</item>
+        <item>„Optik“ aufgeräumt, der Strich in 0-100 steht jetzt immer ohne Abstand</item>
+    </string-array>
     <string-array name="news_1_23">
         <item>G-Kräfte als Karte: Die Fläche zeigt den stärksten Wert in jeder Richtung, davor bewegt sich nur noch der Punkt</item>
         <item>Status antippen: GPS wechselt zwischen Genauigkeit und Satelliten, OBD zeigt den verbundenen Adapter oder öffnet die Geräte</item>

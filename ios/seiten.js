@@ -4,7 +4,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaProvider, initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  Avatar, BAND, Chips, Curve, DESIGNS, DialCard, FORCES, GLASS, GlassButton, GroundPicker, Icon, LinkRow, LiveView, Rule, SourceBar, StateCard, THIN, Veil, SwipeCard, SwipeRow, SwitchRow, Tiles, ValuesCard, columnsFor, forceTiles, obdPeakTiles, obdTiles,
+  Avatar, BAND, Chips, Curve, DESIGNS, DialCard, FORCES, GLASS, GlassButton, GroundPicker, Icon, LinkRow, LiveView, Rule, SourceBar, StateCard, SWITCHERS, THIN, Veil, SwipeCard, SwipeRow, SwitchRow, Tiles, ValuesCard, columnsFor, forceTiles, obdPeakTiles, obdTiles,
   tabular, useLive, useTheme,
 } from './anzeige';
 import { activeCar, carName, carOf, current, runsOf, specText, toPs } from './garage';
@@ -876,25 +876,22 @@ export function LookSettings({ cfg, onChange, onSignal }) {
       <Text accessibilityRole="header" style={[s.heading, { marginTop: 0 }]}>{text('Design')}</Text>
       <Chips value={cfg.design} onChange={(design) => onChange({ design })} choices={DESIGNS.map(([key, name]) => [key, text(name)])} />
       <Chips value={cfg.swapped} onChange={(swapped) => onChange({ swapped })} choices={[[false, text('Variante 1')], [true, text('Variante 2')]]} />
-      <Text style={[s.soft, styles.hint]}>{text('Zum Ausprobieren: Variante 2 tauscht die Farben von Hintergrund und Kacheln, in Hell und Dunkel.')}</Text>
+      <Text style={[s.soft, styles.hint]}>{text('Variante 2 tauscht die Farben von Hintergrund und Kacheln, in Hell und Dunkel.')}</Text>
 
       <Text accessibilityRole="header" style={s.heading}>{text('Hintergrund')}</Text>
       <GroundPicker value={cfg.ground} onChange={(ground) => onChange({ ground })} />
       <Chips value={cfg.groundWhole} onChange={(groundWhole) => onChange({ groundWhole })} choices={[[false, text('Nur Kopf')], [true, text('Ganze Seite')]]} />
 
-      <Text accessibilityRole="header" style={s.heading}>{text('Leiste oben')}</Text>
+      <Text accessibilityRole="header" style={s.heading}>{text('Umschalter')}</Text>
+      <Chips value={cfg.switcher} onChange={(switcher) => onChange({ switcher })} choices={SWITCHERS.map(([key, name]) => [key, text(name)])} />
+
+      <Text accessibilityRole="header" style={s.heading}>{text('Kopf')}</Text>
       <Chips value={cfg.clearTop} onChange={(clearTop) => onChange({ clearTop })} choices={[[false, text('Deckend')], [true, text('Durchsichtig')]]} />
       <Text style={[s.soft, styles.hint]}>{text('Durchsichtig: Beim Rollen siehst du den Inhalt hinter Titel und Knöpfen.')}</Text>
 
-      <Text accessibilityRole="header" style={s.heading}>{text('Umschalter')}</Text>
-      <Chips value={cfg.blueSwitch} onChange={(blueSwitch) => onChange({ blueSwitch })} choices={[[false, text('Grau')], [true, text('Blau')]]} />
-
-      <Text accessibilityRole="header" style={s.heading}>{text('Auswahl oben rechts')}</Text>
+      <Text accessibilityRole="header" style={s.heading}>{text('Knopf für Ziel und Filter')}</Text>
       <Chips value={cfg.symbols} onChange={(symbols) => onChange({ symbols })} choices={[[false, text('Mit Text')], [true, text('Nur Symbol')]]} />
-      <Text style={[s.soft, styles.hint]}>{text('Ziel, Filter und Fahrt in der Titelleiste: entweder mit dem gewählten Wert oder nur als Symbol, etwa die Rennflagge.')}</Text>
-
-      <Text accessibilityRole="header" style={s.heading}>{text('Strich in Abschnitten')}</Text>
-      <Chips value={cfg.tight} onChange={(tight) => onChange({ tight })} choices={[[false, '0\u202f-\u202f100'], [true, '0-100']]} />
+      <Text style={[s.soft, styles.hint]}>{text('Der Knopf neben dem Zahnrad: mit dem gewählten Wert oder nur als Symbol, etwa die Rennflagge.')}</Text>
 
       <Text accessibilityRole="header" style={s.heading}>{text('Anzeige beim Messen')}</Text>
       <SignalPicker cfg={cfg} onPick={onSignal} />

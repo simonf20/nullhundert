@@ -128,8 +128,7 @@ class UiState(
     val groundWhole: Boolean,
     /** Auswahl oben nur als Symbol statt mit Text */
     val symbols: Boolean,
-    /** Strich in Abschnitten ohne Abstand */
-    val tight: Boolean,
+    val switcher: Switcher,
     val language: String,
     val mph: Boolean,
     val rollout: Boolean,
@@ -483,7 +482,9 @@ fun <T> Choice(items: List<T>, chosen: T, onChoose: (T) -> Unit, label: @Composa
                     items.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                     else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                 },
-                colors = ToggleButtonDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceBright),
+                colors = LocalPicked.current.let { (back, ink) ->
+                    ToggleButtonDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceBright, checkedContainerColor = back, checkedContentColor = ink)
+                },
                 contentPadding = PaddingValues(0.dp)
             ) { Text(label(item), maxLines = 1) }
         }
@@ -502,7 +503,7 @@ class SettingsActions(
     val clearTop: (Boolean) -> Unit,
     val stay: (Int) -> Unit,
     val symbols: (Boolean) -> Unit,
-    val tight: (Boolean) -> Unit,
+    val switcher: (Switcher) -> Unit,
     val signal: (Signal) -> Unit,
     val language: (String) -> Unit,
     val mph: (Boolean) -> Unit,
@@ -656,14 +657,14 @@ private fun LookSettings(state: UiState, actions: SettingsActions) {
     if (canUseWallpaperColors) {
         SwitchItem(stringResource(R.string.wallpaper), stringResource(R.string.wallpaper_detail), state.wallpaper, 0, 1, actions.wallpaper)
     }
+    Heading(stringResource(R.string.switcher))
+    Choice(Switcher.entries, state.switcher, actions.switcher) { stringResource(it.title) }
     Heading(stringResource(R.string.top_bar))
     Choice(listOf(false, true), state.clearTop, actions.clearTop) { stringResource(if (it) R.string.top_clear else R.string.top_solid) }
     Soft(stringResource(R.string.top_hint), Modifier.padding(horizontal = 4.dp))
     Heading(stringResource(R.string.top_menu))
     Choice(listOf(false, true), state.symbols, actions.symbols) { stringResource(if (it) R.string.menu_symbol else R.string.menu_text) }
     Soft(stringResource(R.string.menu_hint), Modifier.padding(horizontal = 4.dp))
-    Heading(stringResource(R.string.dash))
-    Choice(listOf(false, true), state.tight, actions.tight) { if (it) "0-100" else "0\u00A0-\u00A0100" }
     Heading(stringResource(R.string.signal_heading))
     SignalPicker(state, actions.signal)
 }
