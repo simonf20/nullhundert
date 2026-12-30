@@ -471,6 +471,7 @@ class MeasureService : MediaBrowserService() {
         shownRun = null
         if (started && paused) {
             paused = false
+            live.keeps = demo == null
             if (demo != null) live.reset() else {
                 live.restart(Runs.lastTracker ?: live)
                 Runs.lastTracker = live
@@ -487,7 +488,7 @@ class MeasureService : MediaBrowserService() {
             awake.acquire(LONGEST)
             Runs.relearn = {
                 if (measurer.phase != Phase.RUNNING) {
-                    live.moved(Runs.boxed)
+                    live.calibrate()
                     measurer.begin()
                 }
             }

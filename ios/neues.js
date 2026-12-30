@@ -7,6 +7,11 @@ import app from './app.json';
 export const VERSION = app.expo.version;
 
 const NEWS = [
+  ['1.21', [
+    'Bestwerte: Der gewählte Wert bleibt sichtbar, die Fahrt dazu öffnest du darunter. Noch ein Tipp wählt ihn ab',
+    'Kalibrieren geht jetzt im Stand und bleibt gespeichert',
+    'GPS, Kalibrierung und OBD stehen klein unter der Hauptkachel',
+  ]],
   ['1.20', [
     'Zeile mit GPS, Kalibrierung und OBD ist einzeilig, aktualisiert sich auch ohne Messung und lässt sich ausblenden',
     'Die gelernte Fahrtrichtung bleibt beim Starten der Messung erhalten',

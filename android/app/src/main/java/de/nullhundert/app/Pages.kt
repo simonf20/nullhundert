@@ -268,9 +268,12 @@ fun Comparison(run: SavedRun) {
 
 /** Ein Wert in einer kleinen Kachel. sub steht klein darunter, etwa das Maximum. Mit onPick lässt sie sich auswählen. */
 class Fact(
-    val label: String, val value: String, val sub: String? = null, val picked: Boolean = false,
+    val label: String, val value: String, val sub: String? = null, val picked: Boolean = false, val origin: Origin? = null,
     val onPick: (() -> Unit)? = null
 )
+
+/** Fahrt, aus der ein Bestwert stammt. onShow öffnet sie. */
+class Origin(val time: Long, val onShow: (() -> Unit)?)
 
 /** Höchstens zwei Kacheln stehen nebeneinander. */
 fun columnsFor(count: Int) = if (count == 1) 1 else 2
@@ -352,7 +355,7 @@ fun Tiles(facts: List<Fact>, columns: Int = 2, inner: Boolean = true, big: Boole
  * height gilt für den Inhalt, ohne Angabe bestimmt ihn die höchste Seite.
  */
 @Composable
-fun SwipeCard(pages: List<Pair<String, @Composable () -> Unit>>, height: Dp? = null) {
+fun SwipeCard(pages: List<Pair<String, @Composable () -> Unit>>, height: Dp? = null, footer: @Composable () -> Unit = {}) {
     val pager = rememberPagerState { pages.size }
     val scope = rememberCoroutineScope()
     val colors = MaterialTheme.colorScheme
@@ -387,6 +390,7 @@ fun SwipeCard(pages: List<Pair<String, @Composable () -> Unit>>, height: Dp? = n
             val own = if (height != null) Modifier else Modifier.wrapContentHeight(Alignment.Top, unbounded = true).onSizeChanged { tall[i] = it.height }
             Box(own.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 14.dp)) { pages[i].second() }
         }
+        footer()
     }
 }
 

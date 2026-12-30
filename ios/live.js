@@ -3,13 +3,32 @@ import { add, dot, len, mul, sub } from './messung';
 
 const G = 9.81;
 const ZERO = { x: 0, y: 0, z: 0 };
+const angle = (a, b) => (Math.acos(Math.min(1, Math.max(-1, dot(a, b) / len(a) / len(b)))) * 180) / Math.PI;
+
+/** Achsen des Autos aus der Lage im Stand (rest) und einer ungefähren Richtung nach vorn. null, wenn die nach oben zeigt. */
+function axesOf(rest, front) {
+  const up = mul(rest, 1 / len(rest));
+  const flat = sub(front, mul(up, dot(front, up)));
+  if (len(flat) < 0.5) return null;
+  const ahead = mul(flat, 1 / len(flat));
+  const side = {
+    x: ahead.y * up.z - ahead.z * up.y,
+    y: ahead.z * up.x - ahead.x * up.z,
+    z: ahead.x * up.y - ahead.y * up.x,
+  };
+  return { rest, ahead, side };
+}
 
 /**
  * Die Fahrtrichtung lernt die App beim Fahren: Sie vergleicht die GPS-Beschleunigung mit dem Sensor.
  * Neuere Werte zählen mehr, darum passt sie sich an, wenn das Handy umgelegt wird.
+ * Das Gelernte bleibt gespeichert und gilt wieder, sobald das Gerät gleich geneigt liegt. Von Hand geht es im Stand, siehe calibrate.
  */
 export class LiveTracker {
   constructor() {
+    this.saved = {}; // Zuletzt gelernte Achsen, je Sensor: { phone, box }
+    this.onSaved = null;
+    this.keeps = true; // false in der Demo: Ihre Werte gelten nicht für das Handy
     this.reset();
   }
 
@@ -59,6 +78,42 @@ export class LiveTracker {
     this.wam = ZERO;
     this.axes = null; // rest, ahead, side
     this.offSince = null;
+    this.wanted = false; // Im Stand kalibrieren, sobald das Gerät ruhig liegt
+    this.calmSince = null;
+  }
+
+  /** Von Hand kalibrieren: vergisst das Gelernte und richtet sich im Stand neu aus. In Fahrt lernt die App beim nächsten Beschleunigen. */
+  calibrate() {
+    this.moved(this.boxed);
+    if (this.keeps) this.saved = { ...this.saved, [this.boxed ? 'box' : 'phone']: undefined };
+    this.wanted = true;
+  }
+
+  /** Liegt das Gerät ruhig, gilt die gespeicherte Richtung wieder, wenn die Neigung passt, oder auf Wunsch die übliche Lage. */
+  settle(s) {
+    const calm = len(sub(this.smooth, this.slow)) < 0.3 && Math.abs(len(this.slow) - G) < 0.6;
+    if (!calm) this.calmSince = null;
+    else if (this.calmSince === null) this.calmSince = s.t;
+    if (!calm || s.t - this.calmSince < 1.5) return;
+    const known = this.keeps && this.saved[this.boxed ? 'box' : 'phone'];
+    if (known && angle(known.rest, this.slow) < 10) this.axes = axesOf(this.slow, known.ahead);
+    else if (this.wanted && this.speed === 0) {
+      // RaceBox: x zeigt nach vorn. Handy in der Halterung: Der Rücken zeigt nach vorn, flach liegend die Oberkante.
+      const front = this.boxed ? { x: 1, y: 0, z: 0 } : Math.abs(this.slow.z) < 0.8 * len(this.slow) ? { x: 0, y: 0, z: -1 } : { x: 0, y: 1, z: 0 };
+      this.axes = axesOf(this.slow, front);
+      this.keep();
+    }
+    if (this.axes) this.wanted = false;
+  }
+
+  /** Speichert die Achsen, wenn sie sich spürbar geändert haben. */
+  keep() {
+    if (!this.keeps || !this.axes) return;
+    const key = this.boxed ? 'box' : 'phone';
+    const old = this.saved[key];
+    if (old && angle(old.rest, this.axes.rest) < 4 && angle(old.ahead, this.axes.ahead) < 4) return;
+    this.saved = { ...this.saved, [key]: { rest: this.axes.rest, ahead: this.axes.ahead } };
+    this.onSaved?.(this.saved);
   }
 
   onImu(s) {
@@ -74,6 +129,7 @@ export class LiveTracker {
     this.slow = add(this.slow, mul(sub(s, this.slow), 1 - Math.exp(-dt / 2)));
     this.sum = add(this.sum, s);
     this.count++;
+    if (!this.axes) this.settle(s);
     if (!this.axes) return;
 
     const { rest, ahead, side } = this.axes;
@@ -112,8 +168,10 @@ export class LiveTracker {
     else if (!this.axes) this.speed = fix.speed;
     else this.speed += (fix.speed - this.speed) * 0.5;
     const seconds = before ? fix.t - before.t : 0;
-    if (before && seconds > 0 && seconds < 2.5 && this.count >= 5) {
-      this.learn(mul(this.sum, 1 / this.count), (fix.speed - before.speed) / seconds, seconds);
+    const rate = (fix.speed - (before?.speed ?? 0)) / seconds;
+    // Ohne gültiges Tempo oder mit einem Sprung im GPS stimmt der Vergleich nicht
+    if (before && !before.guess && !fix.guess && seconds > 0 && seconds < 2.5 && this.count >= 5 && Math.abs(rate) < 15) {
+      this.learn(mul(this.sum, 1 / this.count), rate, seconds);
     }
     if (this.speed * 3.6 > this.peakSpeed) this.peakSpeed = Math.min(this.speed, fix.speed + 1) * 3.6;
     this.sum = ZERO;
@@ -134,17 +192,11 @@ export class LiveTracker {
     if (len(slope) < 0.4 || len(slope) > 1.8) return;
     const raw = mul(slope, 1 / len(slope));
     const rest = sub(mul(this.wm, 1 / this.w), mul(raw, this.wa / this.w));
-    // Fahrtrichtung waagerecht ausrichten
-    const up = mul(rest, 1 / len(rest));
-    const flat = sub(raw, mul(up, dot(raw, up)));
-    if (len(flat) < 0.5) return;
-    const ahead = mul(flat, 1 / len(flat));
-    const side = {
-      x: ahead.y * up.z - ahead.z * up.y,
-      y: ahead.z * up.x - ahead.x * up.z,
-      z: ahead.x * up.y - ahead.y * up.x,
-    };
-    this.axes = { rest, ahead, side };
+    const axes = axesOf(rest, raw);
+    if (!axes) return;
+    this.axes = axes;
+    this.wanted = false;
+    this.keep();
   }
 
   /** forward und right in g, right nach rechts positiv. aligned: Fahrtrichtung ist bekannt. */

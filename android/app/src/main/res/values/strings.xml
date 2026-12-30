@@ -657,10 +657,10 @@
     <string name="source_none">no signal</string>
     <string name="obd_connected">OBD connected</string>
     <string name="obd_missing">OBD not connected</string>
-    <string name="learn_title">Recalibrate gyro?</string>
-    <string name="learn_yes">Recalibrate</string>
-    <string name="learn_text">The app learns the driving direction again the next time you accelerate in a straight line. The phone must be secured.</string>
-    <string name="learn_box">The app learns the driving direction again the next time you accelerate in a straight line. The RaceBox must be secured.</string>
+    <string name="learn_title">Calibrate?</string>
+    <string name="learn_yes">Calibrate</string>
+    <string name="learn_text">Standing still on level ground. The phone is in its mount with the display facing you, or lies flat with the top edge pointing forward. The direction gets more precise the next time you accelerate.</string>
+    <string name="learn_box">Standing still on level ground. The RaceBox is secured and points forward. The direction gets more precise the next time you accelerate.</string>
     <string name="spot_title">Starting point</string>
     <string name="spot_as">as for %1$s</string>
     <string name="spot_now">Now</string>
@@ -731,6 +731,11 @@
     <string name="detail_oil">Oil, max.</string>
     <string name="detail_exhaust">Exhaust, max.</string>
     <string name="detail_cat">Catalyst, max.</string>
+    <string-array name="news_1_21">
+        <item>Best values: the chosen value stays visible and its drive opens from the line below. Tap again to deselect</item>
+        <item>You can now calibrate while standing still, and the calibration is saved</item>
+        <item>GPS, calibration and OBD appear in small print below the main tile</item>
+    </string-array>
     <string-array name="news_1_20">
         <item>The line with GPS, calibration and OBD fits on one line, updates without measuring and can be hidden</item>
         <item>The learned driving direction is kept when you start measuring</item>
@@ -875,7 +880,9 @@
     <string name="pro_see">See Nullhundert Pro</string>
     <string name="sources_tile">GPS, calibration and OBD</string>
     <string name="measure_and_live">Measure and Live</string>
-    <string name="calibrated">Calibrated</string>
-    <string name="not_calibrated">Not calibrated</string>
     <string name="with_foot">%1$s with 1 ft</string>
+    <string name="calibration">Calibration</string>
+    <string name="calibration_box">Calibration RaceBox</string>
+    <string name="open_drive">Open drive</string>
+    <string name="yes">Yes</string>
 </resources>

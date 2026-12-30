@@ -21,6 +21,8 @@ class Fix(
     val source: GpsKind? = null,
     /** Zwischenwert eines externen Geräts, siehe DeviceClock */
     val between: Boolean = false,
+    /** Tempo unbekannt, speed ist dann 0 */
+    val guess: Boolean = false,
 )
 
 /** Luftdruck in hPa und Höhe in Metern gegenüber dem Start der Messung. */

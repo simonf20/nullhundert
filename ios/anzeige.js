@@ -609,28 +609,30 @@ const RECENT = 10 * 60000; // So lange bleibt ein verlorener OBD-Adapter rot
 
 /**
  * Schmale Zeile ganz oben auf „Messen“ und „Live“: GPS mit Genauigkeit, ob die Fahrtrichtung gelernt ist und OBD, je mit einem Punkt.
- * idle = Es ist kein Sensor an, etwa ohne Erlaubnis für den Standort. obd = { on, lost }, lost = wann die Verbindung abbrach. onLearn lernt die Fahrtrichtung neu.
+ * idle = Es ist kein Sensor an, etwa ohne Erlaubnis für den Standort. obd = { on, lost }, lost = wann die Verbindung abbrach. onCalibrate richtet den Sensor neu aus.
  */
-export function SourceBar({ live: source, idle, obd, onLearn }) {
-  const { C } = useTheme();
+export function SourceBar({ live: source, idle, obd, onCalibrate }) {
+  const { C, s } = useTheme();
   const { gps, source: device, accuracy, boxed, aligned } = useLive(source);
   const good = gps && (accuracy === undefined || accuracy <= MAX_ACCURACY);
-  const where = [(gps && GPS_KINDS[device]?.label) || 'GPS', gps && accuracy !== undefined && `${decimal(accuracy, 1)} m`].filter(Boolean).join(' ');
+  const asleep = idle && !gps;
+  const where = [(gps && GPS_KINDS[device]?.label) || 'GPS', gps && accuracy !== undefined && `±${decimal(accuracy, 1)} m`].filter(Boolean).join(' ');
+  const calibration = t(boxed ? 'Kalibrierung RaceBox' : 'Kalibrierung');
   const item = (text, color) => (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-      <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: color }} />
-      <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={[tabular, { color: C.ink, fontSize: 13, fontWeight: '500' }]}>{text}</Text>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+      <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: color }} />
+      <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={[s.soft, tabular, { fontSize: 13 }]}>{text}</Text>
     </View>
   );
   return (
-    <View style={[styles.sources, { backgroundColor: C.card }]}>
-      <View accessible accessibilityLabel={`${where}, ${t(good ? 'gut' : gps ? 'ungenau' : 'kein Signal')}`}>{item(where, good ? C.live : idle && !gps ? C.off : C.lost)}</View>
+    <View style={styles.sources}>
+      <View accessible accessibilityLabel={`${where}, ${t(good ? 'gut' : gps ? 'ungenau' : 'kein Signal')}`}>{item(where, good ? C.live : asleep ? C.off : C.lost)}</View>
       <Pressable
-        accessibilityRole="button" accessibilityHint={t('Neu kalibrieren')} hitSlop={{ top: 12, bottom: 12, left: 6, right: 6 }} disabled={idle && !gps}
-        onPress={() => Alert.alert(t('Gyro neu kalibrieren?'), t(boxed ? 'Die App lernt die Fahrtrichtung neu, wenn du das nächste Mal geradeaus beschleunigst. Die RaceBox muss dabei fest liegen.' : 'Die App lernt die Fahrtrichtung neu, wenn du das nächste Mal geradeaus beschleunigst. Das Handy muss dabei fest liegen.'), [
-          { text: t('Abbrechen'), style: 'cancel' }, { text: t('Neu kalibrieren'), onPress: onLearn },
+        accessibilityRole="button" accessibilityLabel={`${calibration}, ${t(aligned ? 'ja' : 'nein')}`} hitSlop={{ top: 12, bottom: 12, left: 6, right: 6 }} disabled={asleep}
+        onPress={() => Alert.alert(t('Kalibrieren?'), t(boxed ? 'Im Stand auf ebener Fläche. Die RaceBox liegt fest und zeigt nach vorn. Beim nächsten Beschleunigen wird die Richtung genauer.' : 'Im Stand auf ebener Fläche. Das Handy steckt fest in der Halterung mit dem Display zu dir oder liegt flach mit der Oberkante nach vorn. Beim nächsten Beschleunigen wird die Richtung genauer.'), [
+          { text: t('Abbrechen'), style: 'cancel' }, { text: t('Kalibrieren'), onPress: onCalibrate },
         ])}>
-        {item(t(aligned ? 'Kalibriert' : 'Nicht kalibriert'), aligned ? C.live : idle && !gps ? C.off : C.lost)}
+        {item(calibration, aligned ? C.live : asleep ? C.off : C.lost)}
       </Pressable>
       <View accessible accessibilityLabel={t(obd.on ? 'OBD verbunden' : 'OBD nicht verbunden')}>{item('OBD', obd.on ? C.live : obd.lost && Date.now() - obd.lost < RECENT ? C.lost : C.off)}</View>
     </View>
@@ -904,7 +906,7 @@ const styles = StyleSheet.create({
   stateNumber: { fontSize: 88, fontWeight: '700', letterSpacing: -3.5, flexShrink: 1, ...tabular },
   headRoom: { position: 'absolute', top: 0, left: 0, right: 0, height: 220 }, // reicht für die Titelleiste
   tile: { flex: 1, borderRadius: 16, borderCurve: 'continuous', paddingHorizontal: 10, paddingVertical: 9, gap: 1 },
-  sources: { flexDirection: 'row', justifyContent: 'space-between', gap: 10, borderRadius: 16, borderCurve: 'continuous', paddingHorizontal: 13, paddingVertical: 7 },
+  sources: { flexDirection: 'row', justifyContent: 'space-between', gap: 8, paddingHorizontal: 8 },
   tileBig: { paddingHorizontal: 12, paddingVertical: 10, gap: 2 },
   swipeHead: { flexDirection: 'row', alignItems: 'center', paddingLeft: 20, paddingRight: 14 },
   speedNumber: { fontWeight: '700', textAlign: 'center', ...tabular },
