@@ -18,6 +18,8 @@ put('  const { main, splits } = settings;\n', `  const auto = useRef({});
     step(13, (a) => a.jump('speed'));
     step(4, (a) => a.begin('racebox'));
     step(16, (a) => a.jump('speed'));
+    step(13, (a) => { a.setSetup(true); a.setConfig('carplay'); });
+    step(3, (a) => { a.setConfig(null); a.setSetup(false); });
     step(13, (a) => a.jump('measure'));
     step(20, (a) => look(a, { design: 'light' }));
     step(13, (a) => a.jump('speed'));
