@@ -10,6 +10,8 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -354,6 +356,29 @@ fun Charts(
                     }
                 }
             }
+        }
+    }
+}
+
+/** Nur die Kurven mit dem Strich an der Stelle des Players, für die große Karte. Antippen wählt die Größen. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun PlainChart(data: Channels, zero: Float, player: Player) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val dark = isSystemInDarkTheme()
+    val colors = MaterialTheme.colorScheme
+    val palette = cardPalette()
+    var mixed by rememberSaveable { mutableStateOf(listOf(Kind.SPEED)) }
+    val series = remember(data, dark, Units.mph) { Kind.all(data).map { it to Series(it.values, if (dark) it.dark else it.light, it) } }
+    val shown = series.filter { it.first.key in mixed }.map { it.second }
+    Canvas(Modifier.fillMaxWidth().height(150.dp)) { plot(shown, zero, data.step, player.at.roundToInt().coerceIn(0, data.speed.size - 1), null, palette, colors.primary) }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        for ((kind, one) in series) {
+            val on = kind.key in mixed
+            Box(
+                Modifier.height(32.dp).clip(CircleShape).background(colors.surfaceContainerHigh).border(1.5.dp, if (on) one.color else Color.Transparent, CircleShape)
+                    .toggleable(on, role = Role.Checkbox) { mixed = if (it) mixed + kind.key else (mixed - kind.key).ifEmpty { mixed } }.padding(horizontal = 12.dp),
+                contentAlignment = Alignment.Center
+            ) { Text(stringResource(kind.brief), color = if (on) one.color else colors.onSurfaceVariant, maxLines = 1, style = MaterialTheme.typography.labelMedium) }
         }
     }
 }

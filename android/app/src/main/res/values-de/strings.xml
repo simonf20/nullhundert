@@ -684,6 +684,11 @@
     <string name="status_turns">Automatischer Statuslauf</string>
     <string name="status_turns_detail">Zeigt nacheinander Quelle, Abweichung, Satelliten und den OBD-Adapter. Ausgeschaltet wechselst du mit einem Tipp</string>
     <string name="say_spot_last">Zuletzt hier: %1$s</string>
+    <string name="fold">Werte einklappen</string>
+    <string name="unfold">Werte ausklappen</string>
+    <string name="chart">Diagramm</string>
+    <string name="values_word">Werte</string>
+    <string name="places">Start und Ende</string>
     <string name="open_devices">Geräte öffnen</string>
     <string name="spot_next">Nächste Messung hier starten</string>
     <string name="spot_forget">Startpunkt vergessen</string>
@@ -740,6 +745,7 @@
     <string name="detail_exhaust">Abgas, max.</string>
     <string name="detail_cat">Katalysator, max.</string>
     <string-array name="news_1_25">
+        <item>Fahrtdetails: Startpunkt direkt unter der Karte. In der großen Karte blätterst du zwischen Diagramm, Werten und Koordinaten und wischst sie nach unten weg</item>
         <item>Leistungskurve: klappt jetzt auch bei Autos, deren Gaspedal nie 100 % meldet, bei kurzen Fahrten und ohne erkannten Gang</item>
         <item>Der Gang über OBD kommt schneller und öfter</item>
         <item>Messwerte mit Minimum, wo es etwas aussagt, etwa Querbeschleunigung, Zündwinkel oder Bordspannung</item>

@@ -355,7 +355,10 @@ fun Tiles(facts: List<Fact>, columns: Int = 2, inner: Boolean = true, big: Boole
                             style = MaterialTheme.typography.titleLarge.digits().copy(fontWeight = FontWeight.SemiBold, color = colors.onSurface),
                             autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = if (big) 24.sp else if (inner) 20.sp else 24.sp, stepSize = 1.sp)
                         )
-                        if (fact.sub != null) Text(fact.sub, color = colors.onSurfaceVariant, maxLines = 1, style = small.digits())
+                        if (fact.sub != null) BasicText(
+                            fact.sub, maxLines = 1, softWrap = false, style = small.digits().copy(color = colors.onSurfaceVariant),
+                            autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = small.fontSize, stepSize = 0.5.sp)
+                        )
                     }
                 }
                 repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }

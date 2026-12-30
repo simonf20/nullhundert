@@ -1,11 +1,13 @@
 // Eine Fahrt abspielen: Karte, Diagramm und Messwerte teilen sich dieselbe Stelle.
-import { useMemo, useState, useSyncExternalStore } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Animated, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, tabular, useTheme } from './anzeige';
-import { Slider, kindFor, sign } from './diagramm';
+import { PlainChart, Slider, kindFor, sign } from './diagramm';
 import { toUnit } from './einheit';
+import { Grip } from './griff';
 import { TrackMap } from './karte';
+import { Places } from './orte';
 import { decimal, t } from './sprache';
 import { placeAt, wayBetween } from './verlauf';
 
@@ -93,26 +95,109 @@ export function PlayButton({ player, size = 44, speed = true }) {
 
 const clock = (seconds, long) => (long ? `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}` : `${decimal(seconds, 1)} s`);
 
-/** Kleine Karte mit Auto und Abspielknopf. Antippen öffnet sie groß. */
-export function MiniMap({ track: whole, player, height, onOpen }) {
+/** Kleine Karte mit Auto und Abspielknopf. Antippen öffnet sie groß. children steht als Zeile darunter in derselben Kachel. */
+export function MiniMap({ track: whole, player, height, onOpen, children }) {
+  const { C } = useTheme();
   const track = useMemo(() => wayBetween(whole, player.last * player.step), [whole, player]);
   const { at } = usePlayer(player);
   return (
     <View style={styles.mini}>
-      <Pressable accessibilityRole="button" accessibilityLabel={t('Karte groß öffnen')} onPress={onOpen}><TrackMap track={track} height={height} car={placeAt(track, at * player.step)} /></Pressable>
-      <View style={styles.corner}><PlayButton player={player} /></View>
+      <View>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('Karte groß öffnen')} onPress={onOpen}><TrackMap track={track} height={height} car={placeAt(track, at * player.step)} /></Pressable>
+        <View style={styles.corner}><PlayButton player={player} /></View>
+      </View>
+      {children && <View style={{ backgroundColor: C.card, paddingHorizontal: 20 }}>{children}</View>}
     </View>
   );
 }
 
-/** Große Karte mit Auto, Zeitleiste und Messwerten. data wie in Charts, track = [[t, Breite, Länge]], zero = Stelle, an der die Zeit 0 ist. */
-export function ReplayMap({ data, step, track: whole, zero = 0, speeds }) {
+/**
+ * Schublade am unteren Rand: head bleibt immer stehen, darunter liegen Seiten nebeneinander, pages = [[Name, Inhalt], …], first = Seite am Anfang.
+ * Nach unten wischen klappt die Seiten ein, nach oben wieder aus, zur Seite blättert. Alles läuft über eine eigene Geste, sonst zöge iOS das ganze Blatt weg.
+ */
+function Drawer({ head, pages, first }) {
+  const { C } = useTheme();
+  const [width, setWidth] = useState(0);
+  const [page, setPage] = useState(first);
+  const [out, setOut] = useState(true);
+  const [tall, setTall] = useState({}); // Höhe je Seite
+  const at = useRef(new Animated.Value(first)).current;
+  const open = useRef(new Animated.Value(1)).current;
+  const now = useRef({});
+  now.current = { width, page, out, high: tall[page] ?? 150, last: pages.length - 1 };
+  const go = (n) => {
+    setPage(n);
+    Animated.spring(at, { toValue: n, speed: 18, bounciness: 3, useNativeDriver: false }).start();
+  };
+  const fold = (on) => {
+    setOut(on);
+    Animated.spring(open, { toValue: on ? 1 : 0, speed: 18, bounciness: 0, useNativeDriver: false }).start();
+  };
+  const latest = useRef({});
+  latest.current = { go, fold };
+  const pan = useMemo(() => {
+    let across = false;
+    const place = (g) => Math.max(-0.12, Math.min(now.current.last + 0.12, now.current.page - g.dx / Math.max(1, now.current.width)));
+    const depth = (g, more = 0) => Math.max(0, Math.min(1, (now.current.out ? 1 : 0) - (g.dy + more) / now.current.high));
+    const end = (_, g) => {
+      if (across) latest.current.go(Math.max(0, Math.min(now.current.last, now.current.page + Math.max(-1, Math.min(1, Math.round(-(g.dx + g.vx * 160) / Math.max(1, now.current.width)))))));
+      else latest.current.fold(depth(g, g.vy * 160) > 0.5);
+    };
+    return PanResponder.create({
+      onMoveShouldSetPanResponder: (_, g) => {
+        across = now.current.out && Math.abs(g.dx) > Math.abs(g.dy);
+        return Math.hypot(g.dx, g.dy) > 8;
+      },
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderMove: (_, g) => (across ? at.setValue(place(g)) : open.setValue(depth(g))),
+      onPanResponderRelease: end,
+      onPanResponderTerminate: end,
+    });
+  }, []);
+  const spots = pages.map((_, i) => i);
+  const known = width > 0 && spots.every((i) => tall[i] > 0);
+  const height = known ? Animated.multiply(open, at.interpolate({ inputRange: spots, outputRange: spots.map((i) => tall[i]), extrapolate: 'clamp' })) : undefined;
+  return (
+    <Grip>
+      {(hold) => (
+        <View {...pan.panHandlers} onTouchStart={() => hold(true)} onTouchEnd={() => hold(false)} onTouchCancel={() => hold(false)} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t(out ? 'Werte einklappen' : 'Werte ausklappen')} hitSlop={8} onPress={() => fold(!out)} style={styles.grab}><View style={{ width: 38, height: 5, borderRadius: 3, backgroundColor: C.ghost }} /></Pressable>
+          {head}
+          <Animated.View style={{ height, overflow: 'hidden', opacity: open }} accessibilityElementsHidden={!out}>
+            {width > 0 && (
+              <Animated.View style={{ flexDirection: 'row', alignItems: 'flex-start', transform: [{ translateX: Animated.multiply(at, -width) }] }}>
+                {pages.map(([name, content], i) => (
+                  <View key={name} accessibilityElementsHidden={i !== page} style={{ width }} onLayout={(e) => {
+                    const { height: h } = e.nativeEvent.layout;
+                    setTall((old) => (Math.abs((old[i] ?? 0) - h) < 1 ? old : { ...old, [i]: h }));
+                  }}>
+                    <View style={styles.tabs}>
+                      {pages.map(([other], n) => (
+                        <Pressable key={other} accessibilityRole="tab" accessibilityState={{ selected: n === page }} hitSlop={8} onPress={() => go(n)}>
+                          <Text style={{ color: n === i ? C.ink : C.soft, fontSize: 14, fontWeight: n === i ? '700' : '500' }}>{t(other)}</Text>
+                        </Pressable>
+                      ))}
+                    </View>
+                    {content}
+                  </View>
+                ))}
+              </Animated.View>
+            )}
+          </Animated.View>
+        </View>
+      )}
+    </Grip>
+  );
+}
+
+/** Große Karte mit Auto und Zeitleiste, darunter Messwerte, Diagramm und Koordinaten. data wie in Charts, track = [[t, Breite, Länge]], zero = Stelle, an der die Zeit 0 ist, places wie in orte.js. */
+export function ReplayMap({ data, step, track: whole, zero = 0, speeds, places }) {
   const { C } = useTheme();
   const { bottom } = useSafeAreaInsets();
   const player = useMemo(() => new Player(data.speed.length, step, speeds), [data, step]);
   const track = useMemo(() => wayBetween(whole, player.last * step), [whole, player]);
   const { at } = usePlayer(player);
-  const [size, setSize] = useState(null);
+  const [size, setSize] = useState(null); // Höhe am Anfang, danach bleibt der Ausschnitt der Karte, wie er ist
   const [width, setWidth] = useState(0);
   const i = Math.round(at);
   const extras = Object.keys(data.obd ?? {});
@@ -128,26 +213,38 @@ export function ReplayMap({ data, step, track: whole, zero = 0, speeds }) {
   const many = items.length > 9;
   return (
     <View style={{ flex: 1 }}>
-      <View style={{ flex: 1 }} onLayout={(e) => setSize(e.nativeEvent.layout.height)}>
+      <View style={{ flex: 1 }} onLayout={(e) => setSize(size ?? e.nativeEvent.layout.height)}>
         {size && <TrackMap track={track} interactive room={size} car={placeAt(track, at * step)} />}
       </View>
       <View style={[styles.panel, { backgroundColor: C.card, paddingBottom: Math.max(16, bottom) }]} onLayout={(e) => setWidth(e.nativeEvent.layout.width - 32)}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <PlayButton player={player} />
-          <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'baseline', gap: 14 }}>
-            <Text accessibilityLabel={`${t('Strecke')} ${meters}`} style={[tabular, { color: C.soft, fontSize: 20, fontWeight: '600' }]}>{meters}</Text>
-            <Text style={[tabular, { color: C.ink, fontSize: 20, fontWeight: '700' }]}>{seconds < 0 ? '−' : ''}{clock(Math.abs(seconds), long)}</Text>
-          </View>
-        </View>
-        {width > 0 && <Slider width={width} share={at / Math.max(1, player.last)} onShare={(share) => player.seek(share * player.last)} onStep={(by) => player.seek(at + by * 5)} text={clock(Math.abs(seconds), long)} />}
-        <View style={[styles.values, many && { rowGap: 5 }]}>
-          {items.map((item) => (
-            <View key={item.label} style={{ width: many ? '25%' : '33.3%', paddingRight: many ? 6 : 8 }}>
-              <Text numberOfLines={1} style={{ color: C.soft, fontSize: many ? 11 : 12 }}>{item.label}</Text>
-              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={[tabular, { color: C.ink, fontSize: many ? 16 : 19, fontWeight: '600' }]}>{item.value}<Text style={{ color: C.soft, fontSize: many ? 11 : 13, fontWeight: '400' }}> {item.unit}</Text></Text>
+        <Drawer
+          first={1}
+          head={(
+            <View style={{ gap: 4 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                <PlayButton player={player} />
+                <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'baseline', gap: 14 }}>
+                  <Text accessibilityLabel={`${t('Strecke')} ${meters}`} style={[tabular, { color: C.soft, fontSize: 20, fontWeight: '600' }]}>{meters}</Text>
+                  <Text style={[tabular, { color: C.ink, fontSize: 20, fontWeight: '700' }]}>{seconds < 0 ? '−' : ''}{clock(Math.abs(seconds), long)}</Text>
+                </View>
+              </View>
+              {width > 0 && <Slider width={width} share={at / Math.max(1, player.last)} onShare={(share) => player.seek(share * player.last)} onStep={(by) => player.seek(at + by * 5)} text={clock(Math.abs(seconds), long)} />}
             </View>
-          ))}
-        </View>
+          )}
+          pages={[
+            ['Diagramm', <PlainChart key="chart" data={data} step={step} zero={zero} player={player} width={width} />],
+            ['Werte', (
+              <View key="values" style={[styles.values, many && { rowGap: 5 }]}>
+                {items.map((item) => (
+                  <View key={item.label} style={{ width: many ? '25%' : '33.3%', paddingRight: many ? 6 : 8 }}>
+                    <Text numberOfLines={1} style={{ color: C.soft, fontSize: many ? 11 : 12 }}>{item.label}</Text>
+                    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={[tabular, { color: C.ink, fontSize: many ? 16 : 19, fontWeight: '600' }]}>{item.value}<Text style={{ color: C.soft, fontSize: many ? 11 : 13, fontWeight: '400' }}> {item.unit}</Text></Text>
+                  </View>
+                ))}
+              </View>
+            )],
+            ...(places ? [['Start und Ende', <Places key="places" places={places} />]] : []),
+          ]} />
       </View>
     </View>
   );
@@ -158,6 +255,8 @@ const styles = StyleSheet.create({
   corner: { position: 'absolute', left: 12, bottom: 12 },
   round: { alignItems: 'center', justifyContent: 'center' },
   rate: { minWidth: 44, height: 32, borderRadius: 16, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center' },
-  panel: { marginTop: -26, paddingHorizontal: 16, paddingTop: 14, gap: 4, borderTopLeftRadius: 26, borderTopRightRadius: 26, borderCurve: 'continuous' },
+  grab: { alignSelf: 'center', paddingTop: 8, paddingBottom: 8, paddingHorizontal: 20 },
+  tabs: { flexDirection: 'row', justifyContent: 'center', gap: 22, paddingTop: 4, paddingBottom: 12 },
+  panel: { marginTop: -26, paddingHorizontal: 16, borderTopLeftRadius: 26, borderTopRightRadius: 26, borderCurve: 'continuous' },
   values: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 10 },
 });

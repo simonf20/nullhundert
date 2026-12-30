@@ -16,7 +16,7 @@ const LEFT = 36;
 const RIGHT = 36;
 const TOP = 10;
 const BOTTOM = 24;
-const HEIGHT = 210;
+const TALL = 210;
 const LONG = 120; // s, ab hier stehen Minuten an der Achse
 
 const KINDS = {
@@ -62,7 +62,7 @@ function timeText(seconds, long, digits) {
 }
 
 /** series = [{ key, values, ghost, own }]. ghost = [[Stelle, Wert, Meter], …] ist die gestrichelte Vergleichskurve, mit own in der Farbe der Größe. Die erste Größe steht an der linken Achse, die zweite an der rechten. mark ist die Stelle der Differenzmarke oder null. */
-function Plot({ series, width, zero, step, marker, mark, kind, way }) {
+function Plot({ series, width, zero, step, marker, mark, kind, way, high: HEIGHT = TALL }) {
   const { C, dark } = useTheme();
   const count = series[0]?.values.length ?? 0;
   const at = (share) => LEFT + (width - LEFT - RIGHT) * share;
@@ -208,6 +208,36 @@ export function Slider({ width, left = 14, right = 14, share, onShare, onStep, t
         </View>
       )}
     </Grip>
+  );
+}
+
+/** Nur die Kurven mit dem Strich an der Stelle des Players, für die große Karte. Antippen wählt die Größen. */
+export function PlainChart({ data: raw, step, zero, player, width }) {
+  const { C, dark } = useTheme();
+  const { at } = usePlayer(player);
+  const [mixed, setMixed] = useState(['speed']);
+  const data = useMemo(() => ({ ...raw, ...raw.obd, speed: raw.speed.map(toUnit) }), [raw]);
+  const extras = Object.keys(raw.obd ?? {});
+  const kind = (key) => kindFor(key, extras);
+  const kinds = [...Object.keys(KINDS).filter((key) => data[key]), ...extras];
+  if (!width) return null;
+  return (
+    <View style={{ gap: 10 }}>
+      <Plot high={150} kind={kind} width={width} step={step} zero={zero} way={null} marker={Math.max(0, Math.min(raw.speed.length - 1, Math.round(at)))} mark={null} series={mixed.map((key) => ({ key, values: data[key] }))} />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+        {kinds.map((key) => {
+          const on = mixed.includes(key);
+          const color = kind(key).color[dark ? 1 : 0];
+          return (
+            <Pressable
+              key={key} accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={() => setMixed(on ? (mixed.length > 1 ? mixed.filter((k) => k !== key) : mixed) : [...mixed, key])}
+              style={{ minHeight: 30, borderRadius: 15, paddingHorizontal: 11, justifyContent: 'center', borderWidth: 1.5, borderColor: on ? color : 'transparent', backgroundColor: C.inner }}>
+              <Text style={{ color: on ? color : C.soft, fontSize: 13, fontWeight: '600' }}>{t(kind(key).brief ?? kind(key).name)}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
   );
 }
 
