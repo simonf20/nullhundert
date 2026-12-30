@@ -184,9 +184,8 @@ export function Veil({ height, solid, top = 0, soft }) {
       <Svg width="100%" height={height}>
         <Defs>
           <LinearGradient id="veil" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset={solid} stopColor={C.ground} stopOpacity={1} />
-            {soft && <Stop offset={soft} stopColor={C.ground} stopOpacity={0.15} />}
-            <Stop offset={1} stopColor={C.ground} stopOpacity={0} />
+            {/* react-native-svg verträgt hier keinen leeren Eintrag */}
+            {[[solid, 1], [soft ?? solid, soft ? 0.15 : 1], [1, 0]].map(([at, cover], i) => <Stop key={i} offset={at} stopColor={C.ground} stopOpacity={cover} />)}
           </LinearGradient>
         </Defs>
         <Rect width="100%" height={height} fill="url(#veil)" />
