@@ -34,6 +34,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -199,7 +201,10 @@ private fun SourceBar(state: UiState, live: Live?, onCalibrate: () -> Unit, onOb
             Box(Modifier.size(6.dp).background(color, CircleShape))
             // Eine neue Zahl allein blendet nicht
             Crossfade(turn % steps.size, label = "Status") { at ->
-                Text(steps.getOrElse(at) { steps[0] }, Modifier.clearAndSetSemantics { }, colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall.digits().copy(fontSize = 14.sp))
+                BasicText(
+                    steps.getOrElse(at) { steps[0] }, Modifier.clearAndSetSemantics { }, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodySmall.digits().copy(color = colors.onSurface, fontSize = 14.sp), autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 14.sp, stepSize = 0.5.sp)
+                )
             }
         }
     }
