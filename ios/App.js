@@ -12,7 +12,7 @@ import { CarSpeed } from './autotempo';
 import { dropPhoto, keepPhoto } from './bilder';
 import { setPower, setUnit, shown, unitName, usePower } from './einheit';
 import { GearBox } from './gaenge';
-import { COLORS, activeCar, carName, carOf, ownerOf, readForm, readLoad, runsOf, stamp, toForm, toLoadForm } from './garage';
+import { COLORS, activeCar, carName, carOf, ownerOf, readForm, readLoad, runsOf, stamp, toForm, toLoadForm, pedalRange } from './garage';
 import { CarForm, CarPicker, LoadForm, pickerTitle, startPicker } from './garageseiten';
 import { DeviceSearch } from './geraeteseiten';
 import { pickFile, removeRaw, saveRaw, shareDrive, shareRun } from './export';
@@ -36,7 +36,7 @@ import { roadOf } from './leistung';
 import { Trip } from './strecke';
 import { LiveTracker } from './live';
 import { CURVE_STEP, DEFAULT_DISTANCES, DEFAULT_SPLITS, LAUNCH, Measurer, NEW_SPLITS, makeSplit, measured } from './messung';
-import { hasEngine, partnerFor, shiftTable } from './motor';
+import { hasEngine, partnerFor, pedalKnown, shiftTable } from './motor';
 import { SpotCaller, alike, approach, approachText, startOf } from './startpunkt';
 import { promptFor, promptForPair } from './motortext';
 import { GMap, GMaps, forcesOf } from './gkarte';
@@ -123,7 +123,8 @@ function shownValues(cfg, isDemo) {
 /** Was der Adapter abfragt: das Angehakte, beim Messen auf Wunsch alles für die Motoranalyse. Der Gang entsteht aus Drehzahl und Tempo. */
 const askedValues = (cfg, measuring) => {
   const shownOnes = shownValues(cfg, false);
-  const extra = [...(measuring && cfg.recordAll ? ANALYSIS : []), ...(shownOnes.includes('gear') ? ['rpm', 'car'] : []), ...(cfg.obdSpeed ? ['car'] : []), ...(cfg.shiftOn ? ['rpm', 'car', 'pedal'] : [])];
+  const extra = [...(measuring && cfg.recordAll ? ANALYSIS : []), ...(shownOnes.includes('gear') ? ['rpm', 'car'] : []), ...(cfg.obdSpeed ? ['car'] : []), ...(cfg.shiftOn ? ['rpm', 'car', 'pedal'] : []),
+    ...(pedalKnown(pedalRange(cfg, { car: activeCar(cfg), guest: cfg.guest })) ? [] : ['pedal'])];
   return [...new Set([...shownOnes, ...extra])];
 };
 
@@ -184,7 +185,7 @@ function Main() {
     learned: {}, // je Profil gelernt: { gears: [[Verhältnis, Anzahl]], speed: { factor, delay } }
     forces: Object.keys(FORCES), // Fahrwerte beim Messen
     demo: { kind: 'launch', gps: null, obd: true }, // zuletzt gewählte Demo, siehe startDemo
-    looks: 2, // Stand der Voreinstellungen für die Optik, siehe Laden
+    looks: 3, // Stand der Voreinstellungen für die Optik, siehe Laden
     hidden: [], // ausgeblendete Kacheln
     order: {}, // Reihenfolge der Kacheln je Seite, siehe tilesOf
     statusTurns: true, // Status zeigt nacheinander Quelle, Abweichung und Satelliten
@@ -348,18 +349,21 @@ function Main() {
     const known = now.current.settings.learned[learnedKey()];
     box.current = new GearBox(known?.gears);
     carSpeed.current = new CarSpeed(known?.speed);
+    log.pedal = known?.pedal ?? null;
   }
   function remember() {
     const key = learnedKey();
     const gears = box.current.table;
-    if (gears.length) setSettings((s) => ({ ...s, learned: { ...s.learned, [key]: { gears, speed: carSpeed.current.known } } }));
+    const { pedal } = log;
+    if (gears.length || pedal) setSettings((s) => ({ ...s, learned: { ...s.learned, [key]: { gears, speed: carSpeed.current.known, ...(pedal && { pedal }) } } }));
   }
   /** Ergänzt den Gang und merkt sich die Werte. Liefert das Tempo als Messwert, wenn es vom Adapter kommen soll. */
   function takeObd(t, raw) {
     // Ohne die eigene Reibung des Motors. Manche Autos nennen das Drehmoment schon so.
     const { net: values, gross } = bothWays(raw, activeCar(now.current.settings)?.ccm, raw.rpm ?? log.now.rpm, !demo.current && !!now.current.settings.devices.obd?.net);
     const gear = values.rpm !== undefined && values.car !== undefined ? box.current.add(t, values.rpm, values.car) : undefined;
-    const all = gear === undefined ? values : { ...values, gear };
+    // Nennt das Auto den Gang selbst, gilt seine Angabe
+    const all = gear === undefined || values.gear !== undefined ? values : { ...values, gear };
     log.add(t, all, gross);
     const fix = values.car === undefined ? null : carSpeed.current.onObd(t, values.car);
     return { all, gross, fix: now.current.settings.obdSpeed ? fix : null };
@@ -496,9 +500,9 @@ function Main() {
           range: saved.range ? parseSplit(saved.range) : s.range,
           voice: saved.voice ?? s.voice,
           idleMinutes: saved.idleMinutes ?? s.idleMinutes,
-          // Bis 1.11 war das Tempo in CarPlay aus und stand auch ohne eigene Wahl so im Speicher
-          carLive: saved.launch ? saved.carLive ?? s.carLive : s.carLive,
-          stay: !!(saved.stay ?? saved.standby ?? s.stay), // früher Minuten
+          // Bis 1.28.2 konnte beides ohne eigene Wahl aus sein, darum einmal alles an
+          carLive: saved.looks >= 3 ? saved.carLive ?? s.carLive : s.carLive,
+          stay: saved.looks >= 3 ? saved.stay ?? s.stay : s.stay,
           language: saved.language ?? s.language,
           unit: saved.unit ?? s.unit, power: saved.power === 'kW' ? 'kW' : 'PS',
           rollout: saved.rollout ?? s.rollout,
@@ -509,7 +513,10 @@ function Main() {
           devices: saved.devices ?? s.devices,
           obdSpeed: saved.obdSpeed ?? s.obdSpeed,
           netTorque: saved.netTorque === true, droveAt: saved.droveAt ?? 0, grossCurve: saved.grossCurve === true, shiftOn: saved.shiftOn === true, shiftTone: saved.shiftTone !== false, spot: saved.spot ?? null, shiftKind: saved.shiftKind ?? s.shiftKind,
-          axes: saved.axes ?? s.axes, learned: saved.learned ?? s.learned, shifts: saved.shifts ?? s.shifts,
+          axes: saved.axes ?? s.axes, 
+          // Bis 1.28.2 zählte die App mit schnellen Adaptern Gänge doppelt, darum lernt sie sie einmal neu
+          learned: saved.looks >= 3 ? saved.learned ?? s.learned : Object.fromEntries(Object.entries(saved.learned ?? {}).map(([key, x]) => [key, { ...x, gears: [] }])),
+          shifts: saved.looks >= 3 ? saved.shifts ?? s.shifts : s.shifts,
           obdValues: Array.isArray(saved.obdValues) ? saved.obdValues.filter((key) => VALUES[key]) : s.obdValues,
           // Bis 1.17 gab es nur eine Auswahl für beides
           measured: Array.isArray(saved.measured ?? saved.obdValues) ? (saved.measured ?? saved.obdValues).filter((key) => VALUES[key]) : s.measured, recordAll: saved.recordAll !== false,
@@ -1086,7 +1093,7 @@ function Main() {
     // Dasselbe Ziel wie damals, sonst ließen sich die Fahrten nicht vergleichen
     const goal = splits.find((x) => x.key === headline(r, settings).key);
     change({ spot: startOf(r), ...(goal ? { main: goal } : null) });
-    return Alert.alert(t('Startpunkt gespeichert'), t('Ziel: {x}. Nach dem Start der Messung wird die Restentfernung auf iPhone, in CarPlay und auf Apple Watch angezeigt und angesagt.', { x: (goal ?? main).label }));
+    return Alert.alert(t('Startpunkt gespeichert'), t('Ziel: {x}\nNach dem Start der Messung wird die Restentfernung auf iPhone, in CarPlay und auf Apple Watch angezeigt und angesagt.', { x: (goal ?? main).title }));
   };
   const first = allRuns.find((r) => r.time === pair[0]) ?? engineRun ?? allRuns[0] ?? null;
   const rating = (r) => {

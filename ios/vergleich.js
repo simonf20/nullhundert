@@ -8,7 +8,7 @@ import { carOf, toPs } from './garage';
 import { date, marksOf, maximaOf, rolloutOf, steps, timingFor, wayOf } from './laeufe';
 import { estimate } from './leistung';
 import { hasEngine, headFigures } from './motor';
-import { PowerCurve, engineOf, stateName } from './motorseite';
+import { PowerCurve, engineOf, gearedRun, stateName } from './motorseite';
 import { shiftName } from './motortext';
 import { VALUES } from './obd';
 import { decimal, t, unitText } from './sprache';
@@ -65,6 +65,7 @@ export function CompareView({ pair: [a, b], about, onPick, onSwap, onShare, onNe
   const both = a && b;
   const motor = both && [a, b].every((r) => hasEngine(r, carOf(r, cfg)));
   const [ia, ib] = useMemo(() => (motor ? [engineOf(a, cfg), engineOf(b, cfg)] : [null, null]), [a, b, cfg.learned, cfg.cars, cfg.grossCurve]);
+  const [ga, gb] = useMemo(() => (both ? [gearedRun(a, cfg), gearedRun(b, cfg)] : [a, b]), [a, b, cfg.learned]);
   const place = useMemo(() => both && apart(a, b), [a, b]);
   const [front, setFront] = useState(0); // hervorgehobene Fahrt im Diagramm
   if (!both) {
@@ -107,9 +108,10 @@ export function CompareView({ pair: [a, b], about, onPick, onSwap, onShare, onNe
       const list = r.obd[key].map((p) => p[1]);
       return mean ? list.reduce((sum, v) => sum + v, 0) / list.length : Math.max(...list);
     };
-    const top = (r, n) => (['torque', 'power'].includes(key) ? high[n].obd[key] : of(r)); // ohne die Reibung im Motor
-    // Bei Drehmoment und Leistung steht dabei, ob die Reibung im Motor abgezogen ist
-    const net = [a, b].map((r) => !!(r.net || carOf(r, cfg)?.ccm));
+    // Drehmoment und Leistung folgen dem Schalter in der Leistungskurve, dabei steht, ob die Reibung im Motor abgezogen ist
+    const whole = (n) => (cfg.grossCurve ? high[n].gross[key] : undefined);
+    const top = (r, n) => (['torque', 'power'].includes(key) ? whole(n) ?? high[n].obd[key] : of(r));
+    const net = [a, b].map((r, n) => whole(n) === undefined && !!(r.net || carOf(r, cfg)?.ccm));
     const kind = ['torque', 'power'].includes(key) && net[0] === net[1] ? `, ${t(net[0] ? 'abzgl. Reibung' : 'inkl. Reibung')}` : '';
     return [t(mean ? '{x}, Mittel' : '{x}, max.', { x: t(name) }) + kind, obdShown(key, top(a, 0)), obdShown(key, top(b, 1)), obdUnit(key, unitText(unit)), digits, null];
   };
@@ -136,7 +138,7 @@ export function CompareView({ pair: [a, b], about, onPick, onSwap, onShare, onNe
       <View style={s.card}>
         <Text accessibilityRole="header" style={[s.strong, { marginBottom: 10 }]}>{t('Verlauf')}</Text>
         <RunChips front={front} onFront={setFront} />
-        <PairCharts key={`${a.time} ${b.time}`} run={a} other={b} front={front} cfg={cfg} keys={wanted} />
+        <PairCharts key={`${a.time} ${b.time}`} run={ga} other={gb} front={front} cfg={cfg} keys={wanted} />
       </View>
 
       <Table
@@ -158,9 +160,9 @@ export function CompareView({ pair: [a, b], about, onPick, onSwap, onShare, onNe
           ...wanted.filter((key) => !['gear', 'car'].includes(key)).map(general),
         ]} />
       <Table
-        title={t('Motor')} note={changed ? t('Nach Änderung der Motorsoftware kann das übertragene Drehmoment abweichen. „Leistung aus der Fahrt“ ist davon unabhängig.') : null}
+        title={t('Motor')} note={changed ? t('Nach Änderung der Motorsoftware kann das übertragene Drehmoment abweichen. „Geschätzte Leistung aus Beschleunigung“ ist davon unabhängig.') : null}
         rows={[
-          [`${t('Leistung aus der Fahrt')}, ${t('abzgl. Reibung')}`, power(driven(a)), power(driven(b)), powerName(), 0, true, 10], [reported('Leistung'), power(fa.ps), power(fb.ps), powerName(), 0, true, 5],
+          [`${t('Geschätzte Leistung aus Beschleunigung')}, ${t('abzgl. Reibung')}`, power(driven(a)), power(driven(b)), powerName(), 0, true, 10], [reported('Leistung'), power(fa.ps), power(fb.ps), powerName(), 0, true, 5],
           [ia?.electric ? t('Drehmoment am Rad') : reported('Drehmoment'), fa.nm, fb.nm, 'Nm', 0, true, 8], [t('Ladedruck'), fa.boost, fb.boost, 'bar', 2, null],
           [t('Druckaufbau'), fa.build, fb.build, 's', 1, false, 0.15], [t('Ansaugluft am Start'), fa.intake, fb.intake, '°C', 0, null], [t('Schaltdauer'), ia?.shiftTime, ib?.shiftTime, 's', 2, false, 0.05],
         ]} />

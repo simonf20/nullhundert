@@ -1,5 +1,5 @@
 // Texte auf Deutsch und Englisch. Im Code steht der deutsche Text, t() liefert ihn in der gewählten Sprache.
-// {u} wird immer durch die Einheit ersetzt.
+// {u} wird durch die gewählte Einheit ersetzt, wenn nichts anderes angegeben ist.
 import { unitName } from './einheit';
 
 export const LANGUAGES = [['auto', 'Automatisch'], ['de', 'Deutsch'], ['en', 'English']];
@@ -209,7 +209,7 @@ const EN = {
   'Drehmoment am Rad': 'Wheel torque',
   'Leistung und Drehmoment über der Geschwindigkeit': 'Power and torque over speed',
   'Berechnet aus Beschleunigung und Gewicht, aufgetragen über der Geschwindigkeit. Bei fester Übersetzung entspricht der Verlauf des Raddrehmoments dem des Motordrehmoments.': 'Calculated from acceleration and weight, plotted over speed. With a fixed ratio, wheel torque follows the same curve as motor torque.',
-  'Das Signal des Klopfsensors ist über OBD nicht verfügbar. Eine kurzzeitige Zündwinkelrücknahme bei Volllast weist meist auf klopfende Verbrennung hin, z. B. durch hohe Temperatur oder geringe Oktanzahl.': 'The knock sensor signal is not available via OBD. Brief ignition retard at full load usually indicates knock, for example due to high temperature or low octane.',
+  'Über OBD kommt nur der Zündwinkel von Zylinder 1. Klopfen an anderen Zylindern und das Signal des Klopfsensors sind nicht sichtbar. Eine kurzzeitige Zündwinkelrücknahme bei Volllast weist meist auf klopfende Verbrennung hin, z. B. durch hohe Temperatur oder geringe Oktanzahl.': 'OBD only provides the ignition timing of cylinder 1. Knock in other cylinders and the knock sensor signal are not visible. Brief ignition retard at full load usually indicates knock, for example due to high temperature or low octane.',
   'Erste Fahrt': 'First run',
   'Zweite Fahrt': 'Second run',
   'Geschw. dort': 'Speed there',
@@ -249,6 +249,20 @@ const EN = {
   'Verbrauch der Fahrt': 'Fuel used in run',
   'Kat vorn, max.': 'Cat front, max.',
   'Kat hinten, max.': 'Cat rear, max.',
+  'Kennwerte': 'Key figures',
+  'Mitteldruck': 'Mean pressure',
+  'Liefergrad': 'Volumetric efficiency',
+  'Spez. Verbrauch': 'Specific consumption',
+  'Kraftstoffdruck (Soll)': 'Fuel pressure (target)',
+  'Übliche Werte bei Turbobenzinern unter Volllast, ca.: Mitteldruck 18 bis 28 bar, Liefergrad 80 bis 110 %, spez. Verbrauch 260 bis 350 g/kWh.': 'Typical values for turbocharged petrol engines at full load, approx.: mean pressure 18 to 28 bar, volumetric efficiency 80 to 110 %, specific consumption 260 to 350 g/kWh.',
+  'OBD-Abtastrate': 'OBD sampling rate',
+  'Turbodrehzahl, max.': 'Turbo speed, max.',
+  'Wastegate, Mittel': 'Wastegate, mean',
+  'Druck bei max. U/min': 'Boost at max. rpm',
+  'Ladeluftkühler, max.': 'Charge air cooler, max.',
+  'Abgas vor Turbo, max.': 'Exhaust before turbo, max.',
+  'Über Außenluft': 'Above outside air',
+  'Werte bei Teillast, Volllast nicht erreicht.': 'Values at part load, full load not reached.',
   'Spannung, min.': 'Voltage, min.',
   'Spannung, max.': 'Voltage, max.',
   '{x} über OBD': '{x} via OBD',
@@ -553,13 +567,12 @@ const EN = {
   'App ohne PRO anzeigen': 'Show app without PRO',
   'GPS Quelle': 'GPS source',
   'Gyro Quelle': 'Gyro source',
-  'Höhe (ü.d.M.)': 'Altitude (AMSL)',
-  'Gestrichelt: bisherige Bestfahrt, {x}': 'Dashed: previous best run, {x}',
+  'Höhe (m ü. NHN)': 'Altitude (m AMSL)',
+  'Bisherige Bestfahrt, {x}': 'Previous best run, {x}',
   'Zwischenzeiten': 'Split times',
   'Teildistanzen': 'Split distances',
   'Zwischenzeiten und Teildistanzen': 'Split times and distances',
   'li. {x} · re. {y}': 'L {x} · R {y}',
-  'inkl. Reibung {x}': 'incl. friction {x}',
   'Beschleunigung quer': 'Lateral acceleration',
   'Im Fahrzeug und auf Apple Watch: Messung starten & stoppen, Messziel wechseln, Ergebnisse': 'In the vehicle and on Apple Watch: start & stop measuring, change the goal, results',
   'Externe GPS- und OBD-Geräte': 'External GPS and OBD devices',
@@ -606,7 +619,7 @@ const EN = {
   'Verbunden, keine Fahrzeugdaten. Zündung prüfen': 'Connected, no vehicle data. Check ignition',
   'Verbunden, {x} Satelliten': 'Connected, {x} satellites',
   '{x} Satelliten': '{x} satellites',
-  'Quelle Gyrosensor: {x}': 'Gyro sensor source: {x}',
+  'Gyrosensor: {x}': 'Gyro sensor: {x}',
   'intern iPhone': 'internal iPhone',
   'intern': 'internal',
   'Fahrtdetails: Startpunkt direkt unter der Karte. In der großen Karte blätterst du zwischen Diagramm, Werten und Koordinaten und wischst sie nach unten weg': 'Run details: starting point right below the map. In the large map you page between chart, values and coordinates and swipe them down',
@@ -620,7 +633,7 @@ const EN = {
   'Automatischer Statuslauf': 'Rotate the status',
   'GPS, Genauigkeit und Satelliten werden abwechselnd angezeigt. Ohne Automatik erfolgt der Wechsel durch Antippen.': 'GPS, accuracy and satellites alternate. Without automatic rotation tap to switch.',
   'Zuletzt hier: {x}': 'Last time here: {x}',
-  'Ziel: {x}. Nach dem Start der Messung wird die Restentfernung auf iPhone, in CarPlay und auf Apple Watch angezeigt und angesagt.': 'Goal: {x}. After starting the measurement the remaining distance is shown and announced on iPhone, in CarPlay and on Apple Watch.',
+  'Ziel: {x}\nNach dem Start der Messung wird die Restentfernung auf iPhone, in CarPlay und auf Apple Watch angezeigt und angesagt.': 'Goal: {x}\nAfter starting the measurement the remaining distance is shown and announced on iPhone, in CarPlay and on Apple Watch.',
   'Status: GPS, Kalibrierung und OBD zeigen nacheinander Quelle, Abweichung, Satelliten und Adapter. Abschalten unter „Kacheln“': 'Status: GPS, calibration and OBD show source, accuracy, satellites and adapter one after the other. Turn it off under “Tiles”',
   'Startpunkt merken stellt gleich das passende Ziel ein, und die Ansage nennt die letzte Messung dort': 'Saving a starting point also sets the matching goal, and the announcement names the last run there',
   'Öffnet die Geräte': 'Opens the devices',
@@ -675,6 +688,7 @@ const EN = {
   'Bis {x} °C': 'Up to {x} °C',
   'Bis {x} °C, überhöht': 'Up to {x} °C, excessive',
   'Das Fahrzeug überträgt kein Drehmoment. Mit hinterlegtem Gewicht (Garage) wird es geschätzt.': 'The vehicle does not report torque. With the weight stored in the garage it is estimated.',
+  'Gaspedal anlernen: Zündung ein, Motor aus, „Live“ öffnen und das Pedal einmal ganz durchtreten. So erkennt die App Volllast zuverlässig.': 'Teach the accelerator: ignition on, engine off, open “Live” and press the pedal all the way down once. This lets the app detect full load reliably.',
   'Bei Volllast sind höhere Werte möglich.': 'Higher values are possible at full load.',
   'Maximale Gaspedalstellung: {x} %.': 'Maximum pedal position: {x} %.',
   'Dies wird als Volllast gewertet.': 'This is treated as full load.',
@@ -714,6 +728,10 @@ const EN = {
   'Anzeige und Widget im Fahrzeug': 'Display and widget in the car',
   'Ist {x}, Soll {y}': 'Actual {x}, target {y}',
   'Kat hinten': 'Cat rear',
+  'Turbodrehzahl': 'Turbo speed',
+  'Wastegate': 'Wastegate',
+  'Ladeluftkühler': 'Charge air cooler',
+  'Abgas vor Turbo': 'Exhaust before turbo',
   'Kat vorn': 'Cat front',
   'Kein Abfall bei Volllast': 'No drop at full load',
   'Keine Fehler gespeichert': 'No codes stored',
@@ -724,7 +742,7 @@ const EN = {
   'Last {x} %': 'load {x} %',
   'Fahrt auswerten': 'Analyze run',
   'Fahrt {x}, ändern': 'Run {x}, change',
-  'Leistung aus der Fahrt': 'Power from the drive',
+  'Geschätzte Leistung aus Beschleunigung': 'Estimated power from acceleration',
   'Leistung und Drehmoment über der Drehzahl': 'Power and torque over engine speed',
   'Leistungskurve': 'Power curve',
   'Auswertung jeder Fahrt mit OBD-Adapter: Leistungskurve, Schaltpunkte, Ladedruck, Zustand sowie Vergleich vor und nach Umbauten.': 'Evaluation of every run with an OBD adapter: power curve, shift points, boost pressure, condition and comparison before and after modifications.',
@@ -833,7 +851,7 @@ const EN = {
   'Differenz ab hier': 'Difference from here',
   'Marke entfernen': 'Remove mark',
   'Analyse öffnen': 'Open analysis',
-  'Nach Änderung der Motorsoftware kann das übertragene Drehmoment abweichen. „Leistung aus der Fahrt“ ist davon unabhängig.': 'After a change of the engine software the reported torque may be incorrect. “Power from a run” is independent of this.',
+  'Nach Änderung der Motorsoftware kann das übertragene Drehmoment abweichen. „Geschätzte Leistung aus Beschleunigung“ ist davon unabhängig.': 'After a change of the engine software the reported torque may be incorrect. “Estimated power from acceleration” is independent of this.',
   'OBD-Adapter verbinden': 'Connect OBD adapter',
   'Schaltpunkte': 'Shift points',
   'Angabe des Steuergeräts.': 'As reported by the engine control unit.',
@@ -1021,7 +1039,8 @@ export function setLanguage(choice, device) {
 export function t(text, values = {}) {
   const found = language === 'de' ? text : EN[text];
   if (found === undefined) console.warn('Übersetzung fehlt:', text);
-  return (found ?? text).replace(/\{(\w)\}/g, (_, key) => (key === 'u' ? unitName() : values[key]));
+  // Abkürzungen wie „z. B.“ bleiben in einer Zeile zusammen
+  return (found ?? text).replace(/\b(z|d|u)\. ([Bha])\./g, '$1.\u00a0$2.').replace(/(\d) %/g, '$1\u00a0%').replace(/\{(\w)\}/g, (_, key) => (key === 'u' ? values.u ?? unitName() : values[key]));
 }
 
 /** Einheiten der Fahrzeugdaten. */

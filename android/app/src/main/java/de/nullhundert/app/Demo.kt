@@ -223,10 +223,11 @@ private class Engine(specs: Specs, private val electric: Boolean) {
             ObdValue.BOOST to if (full) -0.5 + 1.95 * spool else if (pedal > 0) 0.2 else -0.5,
             ObdValue.PEDAL to pedal, ObdValue.THROTTLE to if (full) 98.0 else pedal, ObdValue.LOAD to if (pedal > 0) pedal else 18.0, ObdValue.CAR to Math.round(kmh).toDouble(),
             ObdValue.TIMING to if (full) 5 + rpm / 1400 - (if (knock) 5.5 else 0.0) else 25.0, ObdValue.INJECT to pick(292.0, 280.0),
-            ObdValue.RAIL to pick(245.0, 90.0), ObdValue.FUEL to power * 0.24 + 1, ObdValue.MAF to power * 0.75, ObdValue.MIX to pick(0.86, 1.0),
+            ObdValue.RAIL to pick(245.0, 90.0), ObdValue.RAIL_GOAL to pick(250.0, 90.0), ObdValue.FUEL to power * 0.24 + 1, ObdValue.MAF to power * 0.75, ObdValue.MIX to pick(0.86, 1.0),
             ObdValue.LAMBDA to pick(0.85, 1.0), ObdValue.TRIM_SHORT to 1.6, ObdValue.TRIM_LONG to 2.3, ObdValue.INTAKE to 24 + heat, ObdValue.COOLANT to 88.0,
             ObdValue.OIL to 94 + heat / 2, ObdValue.CAT_FRONT to 640 + heat * 12, ObdValue.CAT_REAR to 590 + heat * 8, ObdValue.OUTSIDE to 8.0, ObdValue.VOLT to 14.2,
             ObdValue.TORQUE_GOAL to if (full) most(rpm) * 1.02 else torque, ObdValue.BOOST_GOAL to pick(1.5, 0.0), ObdValue.FILL to if (pedal > 0) 40 + 130 * spool else 20.0,
+            ObdValue.TURBO to if (full) 45_000 + 105_000 * spool else 30_000.0, ObdValue.WASTEGATE to pick(35.0, 90.0), ObdValue.TURBINE to 760 + heat * 15, ObdValue.COOLER to 28 + heat,
             ObdValue.EXHAUST to 700 + heat * 14, ObdValue.TANK to 62.0, ObdValue.ETHANOL to 5.0, ObdValue.BATTERY to 80.0
         )
     }

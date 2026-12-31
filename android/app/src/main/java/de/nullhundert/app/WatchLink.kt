@@ -97,7 +97,7 @@ object WatchLink {
             val forces = live?.takeIf { it.gps && it.aligned && it.kmh > 3 }
             putString("forces", Spots.hint(Language.wrap(app), Runs.shownPhase) ?: if (way != null) "$pace ${Units.name}" else forces?.let { Language.wrap(app).getString(R.string.car_live_detail, LivePainter.g(it.forward), LivePainter.g(it.right)) }.orEmpty())
             putString("seconds", Runs.watch.seconds?.let { "${Garage.decimal(floor(it * 10) / 10, 1)} s" }.orEmpty())
-            Light.all(Language.wrap(app), live).let { lights ->
+            Lamp.all(Language.wrap(app), live).let { lights ->
                 putStringArray("lightNames", lights.map { it.name }.toTypedArray())
                 putIntegerArrayList("lights", ArrayList(lights.map { it.state }))
             }

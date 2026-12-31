@@ -219,11 +219,17 @@ fun CompareView(state: UiState, a: SavedRun?, b: SavedRun?, onPick: (Int, SavedR
     Table(stringResource(R.string.steps), a.steps().map { (label, x) -> Versus("$label ${Units.name}", x - roll(a), tens[label]?.second?.minus(roll(b)), "s", 2, false, 0.05) }, unit = "s")
     Table(stringResource(R.string.step_ways), a.steps().map { (label, _, way) -> Versus("$label ${Units.name}", way, tens[label]?.third, "m", 1, false, 0.5) }, unit = "m")
     val high = listOf(a, b).map { Maxima.of(listOf(it)) }
-    fun Maxima.top(key: ObdValue) = if (key == ObdValue.TORQUE || key == ObdValue.POWER) obd[key] else null // ohne die Reibung im Motor
+    // Drehmoment und Leistung folgen dem Schalter in der Leistungskurve
+    fun Maxima.whole(key: ObdValue) = if (state.grossCurve) gross[key] else null
+    fun Maxima.top(key: ObdValue) = if (key == ObdValue.TORQUE || key == ObdValue.POWER) whole(key) ?: obd[key] else null
     fun general(run: SavedRun, key: ObdValue) = run.info.obd.getValue(key).map { it.value }.let { if (key in AVERAGED) it.average() else it.max() }
     // Bei Drehmoment und Leistung steht dabei, ob die Reibung im Motor abgezogen ist
-    val net = listOf(a, b).map { it.info.net || (it.car?.ccm ?: 0) > 0 }
-    val kind = if (net[0] == net[1]) ", " + stringResource(if (net[0]) R.string.less_friction else R.string.with_friction) else ""
+    val texts = stringResource(R.string.less_friction) to stringResource(R.string.with_friction)
+    fun kind(key: ObdValue): String {
+        if (key != ObdValue.TORQUE && key != ObdValue.POWER) return ""
+        val net = listOf(a, b).mapIndexed { i, run -> high[i].whole(key) == null && (run.info.net || (run.car?.ccm ?: 0) > 0) }
+        return if (net[0] == net[1]) ", " + (if (net[0]) texts.first else texts.second) else ""
+    }
     Table(
         stringResource(R.string.peaks),
         Force.entries.filter { it in state.seenForces }.map { force ->
@@ -235,7 +241,7 @@ fun CompareView(state: UiState, a: SavedRun?, b: SavedRun?, onPick: (Int, SavedR
             }
             Versus(stringResource(force.title), of(high[0]), of(high[1]), if (force == Force.SPEED) Units.name else "g", if (force == Force.SPEED) 0 else 2, null)
         } + wanted.filter { it != ObdValue.GEAR && it != ObdValue.CAR }.map {
-            Versus(stringResource(if (it in AVERAGED) R.string.value_mean else R.string.value_max, stringResource(it.title)) + if (it == ObdValue.TORQUE || it == ObdValue.POWER) kind else "", it.shown(high[0].top(it) ?: general(a, it)), it.shown(high[1].top(it) ?: general(b, it)), it.unit, it.digits, null)
+            Versus(stringResource(if (it in AVERAGED) R.string.value_mean else R.string.value_max, stringResource(it.title)) + kind(it), it.shown(high[0].top(it) ?: general(a, it)), it.shown(high[1].top(it) ?: general(b, it)), it.unit, it.digits, null)
         }
     )
 

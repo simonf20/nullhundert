@@ -181,7 +181,7 @@ object Exchange {
     private fun obd(o: JSONObject?): Map<ObdValue, List<ObdPoint>> = ObdValue.entries.filter { o?.has(it.key) == true }.associateWith { key ->
         val list = o!!.getJSONArray(key.key)
         if (list.length() > MAX_OBD) fail()
-        list.rows().map { ObdPoint(it.getDouble(0), valid(it.getDouble(1), -1e5, 1e5)) }
+        list.rows().map { ObdPoint(it.getDouble(0), valid(it.getDouble(1), -1e6, 1e6)) }
     }
 
     /** Eckdaten einer Fahrt, auch aus dem eigenen Speicher. */
@@ -193,8 +193,8 @@ object Exchange {
             time(o), o.need("seconds", 0.0, 1e7), o.need("meters", 0.0, 1e8),
             Maxima(
                 max.need("speed", 0.0, 1000.0), max.need("gas", 0.0, 10.0), max.need("brake", 0.0, 10.0), max.need("side", 0.0, 10.0),
-                Maxima.obdOf(max).onEach { valid(it.value, -1e5, 1e5) }, max.optDouble("left", 0.0), max.optDouble("right", 0.0),
-                Maxima.obdOf(max, "low").onEach { valid(it.value, -1e5, 1e5) }, Maxima.obdOf(max, "gross").onEach { valid(it.value, 0.0, 1e5) }
+                Maxima.obdOf(max).onEach { valid(it.value, -1e6, 1e6) }, max.optDouble("left", 0.0), max.optDouble("right", 0.0),
+                Maxima.obdOf(max, "low").onEach { valid(it.value, -1e6, 1e6) }, Maxima.obdOf(max, "gross").onEach { valid(it.value, 0.0, 1e5) }
             ),
             o.need("climb", 0.0, 1e5), o.opt("altitude", -1000.0, 10_000.0), o.optJSONObject("car")?.let(::car), guest(o), o.optBoolean("demo"),
             List(keys?.length() ?: 0) { ObdValue.of(keys!!.getString(it)) ?: fail() },
@@ -207,7 +207,7 @@ object Exchange {
         DrivePoint(
             valid(p[0] ?: fail(), 0.0, 1e7), valid(p[1] ?: fail(), -90.0, 90.0), valid(p[2] ?: fail(), -180.0, 180.0),
             valid(p[3] ?: fail(), 0.0, 1000.0), p.getOrNull(4), p.getOrNull(5) ?: 0.0,
-            p.drop(6).take(20).map { valid(it ?: 0.0, -1e5, 1e5) }
+            p.drop(6).take(20).map { valid(it ?: 0.0, -1e6, 1e6) }
         )
     }
 

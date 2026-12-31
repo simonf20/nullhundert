@@ -269,7 +269,7 @@
     <string name="steps">Split times</string>
     <string name="step_ways">Split distances</string>
     <string name="slope">Slope</string>
-    <string name="altitude">Altitude (AMSL)</string>
+    <string name="altitude">Altitude (m AMSL)</string>
     <string name="drive_title">Drive</string>
     <string name="drive_delete">Delete this drive</string>
     <string name="drive_delete_question">Delete this drive?</string>
@@ -442,6 +442,7 @@
     <string name="power_curve">Power curve</string>
     <string name="power_missing">Not enough vehicle data for the evaluation.</string>
     <string name="power_missing_weight">The vehicle does not report torque. With the weight stored in the garage it is estimated.</string>
+    <string name="pedal_teach">Teach the accelerator: ignition on, engine off, open “Live” and press the pedal all the way down once. This lets the app detect full load reliably.</string>
     <string name="power_partial">Higher values are possible at full load.</string>
     <string name="power_pedal">Maximum pedal position: %1$s %%.</string>
     <string name="power_counts">This is treated as full load.</string>
@@ -478,7 +479,7 @@
     <string name="courses">Charts</string>
     <string name="stock_word">Stock</string>
     <string name="comparison">Comparison</string>
-    <string name="power_driven">Power from the drive</string>
+    <string name="power_driven">Estimated power from acceleration</string>
     <string name="difference">Change</string>
     <string name="apple_colors">iPhone color scheme</string>
     <string name="apple_colors_detail">Surfaces and accents as in the iPhone app</string>
@@ -487,7 +488,7 @@
     <string name="wallpaper_detail">Replaces the default blue</string>
     <string name="speed_brief">Speed</string>
     <string name="in_car_detail">Display and start in the vehicle</string>
-    <string name="comparison_tuned">After a change of the engine software the reported torque may be incorrect. “Power from a run” is independent of this.</string>
+    <string name="comparison_tuned">After a change of the engine software the reported torque may be incorrect. “Estimated power from acceleration” is independent of this.</string>
     <string name="motor_question">Engine data under acceleration</string>
     <string name="motor_empty">Evaluation of every run with an OBD adapter: power curve, shift points, boost pressure, condition and comparison before and after modifications.</string>
     <string name="motor_connect">Connect OBD adapter</string>
@@ -598,6 +599,24 @@
     <string name="obd_torque_goal">Torque (target)</string>
     <string name="obd_boost_goal">Boost (target)</string>
     <string name="obd_fill">Cylinder charge</string>
+    <string name="obd_turbo">Turbo speed</string>
+    <string name="obd_wastegate">Wastegate</string>
+    <string name="obd_cooler">Charge air cooler</string>
+    <string name="obd_turbine">Exhaust before turbo</string>
+    <string name="detail_turbo">Turbo speed, max.</string>
+    <string name="detail_wastegate">Wastegate, mean</string>
+    <string name="detail_end">Boost at max. rpm</string>
+    <string name="detail_cooler">Charge air cooler, max.</string>
+    <string name="detail_turbine">Exhaust before turbo, max.</string>
+    <string name="detail_above">Above outside air</string>
+    <string name="detail_partial">Values at part load, full load not reached.</string>
+    <string name="detail_figures">Key figures</string>
+    <string name="detail_pressure">Mean pressure</string>
+    <string name="detail_breath">Volumetric efficiency</string>
+    <string name="detail_thirst">Specific consumption</string>
+    <string name="obd_rail_goal">Fuel pressure (target)</string>
+    <string name="figures_hint" formatted="false">Typical values for turbocharged petrol engines at full load, approx.: mean pressure 18 to 28 bar, volumetric efficiency 80 to 110\u00A0%, specific consumption 260 to 350 g/kWh.</string>
+    <string name="obd_rate">OBD sampling rate</string>
     <string name="obd_exhaust">Exhaust temperature</string>
     <string name="obd_tank">Fuel level</string>
     <string name="obd_ethanol">Ethanol content</string>
@@ -678,7 +697,7 @@
     <string name="say_spot_in">%1$d meters to go</string>
     <string name="say_spot_go">Now</string>
     <string name="sats">%1$d satellites</string>
-    <string name="learn_source">Gyro sensor source: %1$s</string>
+    <string name="learn_source">Gyro sensor: %1$s</string>
     <string name="inner_sensor">internal Android</string>
     <string name="racebox">RaceBox</string>
     <string name="status_turns">Rotate the status</string>
@@ -700,12 +719,11 @@
     <string name="distance">Distance</string>
     <string name="distance_of">Distance %1$s</string>
     <string name="obd_peaks">Vehicle data (max.)</string>
-    <string name="gross_value">incl. friction %1$s</string>
     <string name="side_most">highest value</string>
     <string name="side_left">left</string>
     <string name="side_right">right</string>
     <string name="both_sides">L %1$s · R %2$s</string>
-    <string name="dashed_best">Dashed: previous best run, %1$s</string>
+    <string name="dashed_best">Previous best run, %1$s</string>
     <string name="fold">Collapse values</string>
     <string name="unfold">Expand values</string>
     <string name="chart">Chart</string>
@@ -714,7 +732,7 @@
     <string name="open_devices">Open devices</string>
     <string name="spot_next">Start the next run here</string>
     <string name="spot_forget">Delete starting point</string>
-    <string name="spot_kept_text">Goal: %1$s. Starting point saved. After starting the measurement the remaining distance is shown and announced.</string>
+    <string name="spot_kept_text">Goal: %1$s\nStarting point saved. After starting the measurement the remaining distance is shown and announced.</string>
     <string name="spot_same">same starting point</string>
     <string name="compare_title">Compare two runs</string>
     <string name="compare_two">Requires at least two measured runs.</string>
@@ -737,7 +755,7 @@
     <string name="shift_tone">Acoustic signal</string>
     <string name="shift_no_curve">The shift recommendation requires a power curve, based on the reported torque or the weight stored in the garage.</string>
     <string name="shift_no_gears">Not all gear ratios are known yet for the shift recommendation. They are detected while driving with an OBD adapter.</string>
-    <string name="knock_hint">The knock sensor signal is not available via OBD. Brief ignition retard at full load usually indicates knock, for example due to high temperature or low octane.</string>
+    <string name="knock_hint">OBD only provides the ignition timing of cylinder 1. Knock in other cylinders and the knock sensor signal are not visible. Brief ignition retard at full load usually indicates knock, for example due to high temperature or low octane.</string>
     <string name="detail_goal">Target</string>
     <string name="detail_gap">Deviation</string>
     <string name="detail_knock">Ignition and knock</string>

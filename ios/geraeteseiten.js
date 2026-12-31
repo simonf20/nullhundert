@@ -2,7 +2,9 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Icon, LinkRow, SwipeRow, SwitchRow, useTheme } from './anzeige';
+import { activeCar, pedalRange } from './garage';
 import { GPS_KINDS } from './geraete';
+import { pedalKnown } from './motor';
 import { t } from './sprache';
 import { sortOut } from './verbindung';
 
@@ -58,6 +60,7 @@ export function DeviceSettings({ cfg, status, onAdd, onRemove, onChange, onCar }
         </Pressable>
       </View>
       {cfg.devices.obd && <Text style={[s.soft, styles.hint]}>{t('Ersetzt bei verbundenem Adapter die Geschwindigkeit des Smartphone-GPS. Höhere Abtastrate, auch ohne GPS-Empfang verfügbar, Abgleich über GPS. Externes GPS hat Vorrang.')}</Text>}
+      {cfg.devices.obd?.offers?.includes('pedal') && !pedalKnown(pedalRange(cfg, { car: activeCar(cfg), guest: cfg.guest })) && <Text style={[s.soft, styles.hint]}>{t('Gaspedal anlernen: Zündung ein, Motor aus, „Live“ öffnen und das Pedal einmal ganz durchtreten. So erkennt die App Volllast zuverlässig.')}</Text>}
       <Text style={[s.soft, styles.hint]}>
         {t('Externes GPS erhöht die Messgenauigkeit. Ein OBD-Adapter liefert Fahrzeugdaten wie Drehmoment und Ladedruck. Beide sind parallel nutzbar.')}
       </Text>

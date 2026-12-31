@@ -28,7 +28,7 @@ object LivePainter {
     fun g(value: Double): String = String.format(Language.locale, "%.2f", abs(value))
 
     /** Auto: quadratisches Bild, Tempo oben, Kreis unten. way ist der Weg im Lauf in m, wenn das Ziel eine Strecke ist. Er steht dann statt des Tempos da. */
-    fun car(live: Live, size: Int, colors: Palette = Palette.CAR, way: Double? = null, lights: List<Light> = emptyList()): Bitmap {
+    fun car(live: Live, size: Int, colors: Palette = Palette.CAR, way: Double? = null, lights: List<Lamp> = emptyList()): Bitmap {
         val s = size.toFloat()
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)

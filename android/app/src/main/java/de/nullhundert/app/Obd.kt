@@ -31,7 +31,9 @@ private val PIDS = mapOf(
     0x10 to Pid(2) { word(it) / 100 }, 0x11 to Pid(1, ::percent), 0x23 to Pid(2) { word(it) / 10 }, 0x24 to Pid(4, ::ratio), 0x2F to Pid(1, ::percent),
     0x33 to Pid(1) { it[0].toDouble() }, 0x34 to Pid(4, ::ratio), 0x3C to Pid(2, ::hot), 0x3E to Pid(2, ::hot), 0x42 to Pid(2) { word(it) / 1000 },
     0x43 to Pid(2) { word(it) * 100 / 255 }, 0x52 to Pid(1, ::percent), 0x5B to Pid(1, ::percent), 0x61 to Pid(1) { it[0] - 125.0 },
-    0x70 to Pid(10) { first(it) / 32 }, 0x78 to Pid(9) { first(it) / 10 - 40 }, 0x8E to Pid(1) { it[0] - 125.0 },
+    0x6D to Pid(11) { first(it) / 10 }, 0x72 to Pid(5) { if (it[0] and 2 != 0) it[2] * 100 / 255.0 else if (it[0] and 1 != 0) it[1] * 100 / 255.0 else Double.NaN }, 0x74 to Pid(5) { first(it) * 10 },
+    0x75 to Pid(7) { if (it[0] and 4 != 0) (it[3] * 256 + it[4]) / 10.0 - 40 else Double.NaN }, 0x77 to Pid(5) { if (it[0] and 1 != 0) it[1] - 40.0 else Double.NaN },
+    0x70 to Pid(10) { first(it) / 32 }, 0x78 to Pid(9) { first(it) / 10 - 40 }, 0x8E to Pid(1) { it[0] - 125.0 }, 0xA4 to Pid(4) { if (it[0] and 1 != 0 && it[1] shr 4 > 0) (it[1] shr 4).toDouble() else Double.NaN },
     0x44 to Pid(2, ::ratio), 0x46 to Pid(1, ::celsius), 0x49 to Pid(1, ::percent), 0x4F to Pid(4) { it[3] * 10.0 }, 0x59 to Pid(2) { word(it) / 10 },
     0x5C to Pid(1, ::celsius), 0x5D to Pid(2) { word(it) / 128 - 210 }, 0x5E to Pid(2) { word(it) / 20 }, 0x62 to Pid(1) { it[0] - 125.0 },
     0x63 to Pid(2, ::word), 0x87 to Pid(5) { (it[1] * 256.0 + it[2]) / 32 }
@@ -67,8 +69,8 @@ enum class ObdValue(
     ),
     TORQUE_GOAL("torqueGoal", R.string.obd_torque_goal, "Nm", 0, 0.0, 200.0, Pace.MID, Way(listOf(0x61), listOf(0x63)) { it[0] / 100 * it[1] }),
 
-    /** Der Gang steht in keiner Norm, die App rechnet ihn aus Drehzahl und Tempo aus, siehe GearBox. */
-    GEAR("gear", R.string.obd_gear, "", 0, 0.0, 7.0, Pace.FAST, Way(listOf(0x0C, 0x0D)) { null }),
+    /** Erst seit 2019 in der Norm, kaum ein Auto nennt ihn. Sonst rechnet die App ihn aus Drehzahl und Tempo aus, siehe GearBox. */
+    GEAR("gear", R.string.obd_gear, "", 0, 0.0, 7.0, Pace.FAST, Way(listOf(0xA4)), Way(listOf(0x0C, 0x0D)) { null }),
 
     /** 0x0B endet bei 2,55 bar absolut. Autos mit mehr Druck nennen in 0x4F, wofür der höchste Wert steht. */
     BOOST(
@@ -77,6 +79,8 @@ enum class ObdValue(
         Way(listOf(0x0B), listOf(0x33)) { (it[0] - it[1]) / 100 }
     ),
     BOOST_GOAL("boostGoal", R.string.obd_boost_goal, "bar", 2, 0.0, 1.0, Pace.MID, Way(listOf(0x70), listOf(0x33)) { (it[0] - it[1]) / 100 }),
+    TURBO("turbo", R.string.obd_turbo, "U/min", 0, 0.0, 100_000.0, Pace.MID, Way(listOf(0x74))),
+    WASTEGATE("wastegate", R.string.obd_wastegate, "%", 0, 0.0, 100.0, Pace.MID, Way(listOf(0x72))),
     PEDAL("pedal", R.string.obd_pedal, "%", 0, 0.0, 100.0, Pace.FAST, Way(listOf(0x49))),
     THROTTLE("throttle", R.string.obd_throttle, "%", 0, 0.0, 100.0, Pace.MID, Way(listOf(0x11))),
     LOAD("load", R.string.obd_load, "%", 0, 0.0, 100.0, Pace.MID, Way(listOf(0x04))),
@@ -85,6 +89,7 @@ enum class ObdValue(
     TIMING("timing", R.string.obd_timing, "°", 1, 0.0, 20.0, Pace.FAST, Way(listOf(0x0E))),
     INJECT("inject", R.string.obd_inject, "°", 1, 0.0, 20.0, Pace.MID, Way(listOf(0x5D))),
     RAIL("rail", R.string.obd_rail, "bar", 0, 0.0, 200.0, Pace.MID, Way(listOf(0x23)), Way(listOf(0x59))),
+    RAIL_GOAL("railGoal", R.string.obd_rail_goal, "bar", 0, 0.0, 200.0, Pace.MID, Way(listOf(0x6D))),
     FUEL("fuel", R.string.obd_fuel, "l/h", 1, 0.0, 20.0, Pace.MID, Way(listOf(0x5E))),
     MAF("maf", R.string.obd_maf, "g/s", 0, 0.0, 100.0, Pace.MID, Way(listOf(0x10))),
     MIX("mix", R.string.obd_mix, "λ", 2, 0.8, 1.2, Pace.MID, Way(listOf(0x34)), Way(listOf(0x24))),
@@ -97,6 +102,8 @@ enum class ObdValue(
     CAT_FRONT("catFront", R.string.obd_cat_front, "°C", 0, 200.0, 800.0, Pace.SLOW, Way(listOf(0x3C))),
     CAT_REAR("catRear", R.string.obd_cat_rear, "°C", 0, 200.0, 800.0, Pace.SLOW, Way(listOf(0x3E))),
     EXHAUST("exhaust", R.string.obd_exhaust, "°C", 0, 200.0, 800.0, Pace.SLOW, Way(listOf(0x78))),
+    TURBINE("turbine", R.string.obd_turbine, "°C", 0, 200.0, 800.0, Pace.SLOW, Way(listOf(0x75))),
+    COOLER("cooler", R.string.obd_cooler, "°C", 0, 0.0, 60.0, Pace.SLOW, Way(listOf(0x77))),
     OUTSIDE("outside", R.string.obd_outside, "°C", 0, 0.0, 30.0, Pace.SLOW, Way(listOf(0x46))),
     VOLT("volt", R.string.obd_volt, "V", 1, 11.0, 15.0, Pace.SLOW, Way(listOf(0x42))),
     TANK("tank", R.string.obd_tank, "%", 0, 0.0, 100.0, Pace.SLOW, Way(listOf(0x2F))),
@@ -106,7 +113,7 @@ enum class ObdValue(
     val unit get() = if (this == POWER) Units.powerName else plainUnit
 
     /** Einheit der gespeicherten Werte, bei der Leistung immer PS */
-    val plainUnit get() = if (this == RPM && Language.locale.language != "de") "rpm" else sign
+    val plainUnit get() = if (sign == "U/min" && Language.locale.language != "de") "rpm" else sign
 
     /** Wert in der gewählten Einheit */
     fun shown(value: Double) = if (this == POWER) Units.toPower(value) else value
@@ -127,7 +134,7 @@ enum class ObdValue(
 
         /** Was es nur mit Verbrennungsmotor gibt. Für Elektroautos blendet die App es aus. */
         private val ENGINE_ONLY = setOf(
-            GEAR, BOOST, BOOST_GOAL, THROTTLE, FILL, TIMING, INJECT, RAIL, FUEL, MAF, MIX, LAMBDA, TRIM_SHORT, TRIM_LONG, INTAKE, OIL, CAT_FRONT, CAT_REAR, EXHAUST, TANK, ETHANOL
+            GEAR, BOOST, BOOST_GOAL, TURBO, WASTEGATE, TURBINE, COOLER, THROTTLE, FILL, TIMING, INJECT, RAIL, RAIL_GOAL, FUEL, MAF, MIX, LAMBDA, TRIM_SHORT, TRIM_LONG, INTAKE, OIL, CAT_FRONT, CAT_REAR, EXHAUST, TANK, ETHANOL
         )
 
         /** Werte, die zum Auto passen: nach dem ersten Verbinden, was es liefert, davor nach dem Antrieb. */
@@ -135,7 +142,7 @@ enum class ObdValue(
             ?: entries.filter { car?.fuel != "E" || it !in ENGINE_ONLY }
 
         /** Das braucht die Motoranalyse. Während der Messung fragt die App diese Werte immer mit ab. */
-        val ANALYSIS = entries - setOf(OUTSIDE, GEAR, FILL, TANK, ETHANOL, BATTERY)
+        val ANALYSIS = entries - setOf(GEAR, FILL, TANK, ETHANOL, BATTERY)
 
         fun of(key: String) = entries.find { it.key == key }
     }
@@ -334,7 +341,7 @@ class Elm(
             pids += Obd.supported(Obd.answerBytes(ask("0100", 12_000)), 0) // die Suche nach dem Protokoll dauert
             if (pids.isEmpty()) delay(2000) // Zündung noch aus
         }
-        for (base in listOf(0x20, 0x40, 0x60, 0x80)) {
+        for (base in listOf(0x20, 0x40, 0x60, 0x80, 0xA0)) {
             if (base !in pids) break
             pids += Obd.supported(Obd.answerBytes(ask("01${hex(base)}")), base)
         }
@@ -447,6 +454,8 @@ class ObdLog {
 
     /** nur ObdValue.LOW */
     val min = HashMap<ObdValue, Double>()
+    /** Kleinste und größte Pedalstellung dieses Autos, bleibt über die Läufe erhalten */
+    var pedal: Pair<Double, Double>? = null
     private var heard = 0L // Uhrzeit der letzten Werte in ms
     private var full: Map<ObdValue, Double> = emptyMap() // wie gross, nur jetzt gerade
 
@@ -466,6 +475,7 @@ class ObdLog {
     fun add(t: Double, values: Map<ObdValue, Double>, full: Map<ObdValue, Double> = emptyMap()) {
         this.full = full
         for ((key, value) in full) gross[key] = max(gross[key] ?: 0.0, value)
+        values[ObdValue.PEDAL]?.let { v -> pedal = pedal?.let { min(it.first, v) to max(it.second, v) } ?: (v to v) }
         heard = System.currentTimeMillis()
         rows.addLast(t to values)
         while (rows.first().first < t - KEEP) rows.removeFirst()

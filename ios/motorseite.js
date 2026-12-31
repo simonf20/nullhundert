@@ -5,12 +5,11 @@ import Svg, { Circle, Line, Polyline, Text as SvgText } from 'react-native-svg';
 import { Rule, Chips, Icon, LinkRow, SwipeCard, SwitchRow, Tiles, tabular, useTheme } from './anzeige';
 import { EngineCharts, RunChips, Slider, scaleOf, sign } from './diagramm';
 import { powerName, shown, toPower, toUnit, turnPower, unitName } from './einheit';
-import { carOf, current, ownerOf } from './garage';
+import { carOf, current, ownerOf, pedalRange } from './garage';
 import { date, headline, headlineUnit, headlineValue } from './laeufe';
-import { analyse, analyseElectric, hasEngine, heatEffect, isElectric, trendCheck, valueAt } from './motor';
+import { analyse, analyseElectric, hasEngine, heatEffect, isElectric, pedalKnown, trendCheck, valueAt, withGears } from './motor';
 import { checkText, checkTitle, shiftName } from './motortext';
 import { freeKinds, shiftKind } from './schalten';
-import { frictionOf } from './obd';
 import { decimal, t, unitText } from './sprache';
 
 const number = (v, digits = 0) => decimal(v, digits).replace('-', '−');
@@ -23,16 +22,15 @@ export function engineOf(run, cfg, codes) {
   const kg = car && current(car).kg ? current(car).kg + 75 * ((run.load?.people ?? 1) - 1) + (run.load?.extra ?? 0) : null;
   // Gemeldet ist das Drehmoment je nach Auto und Alter der Fahrt mit oder ohne die Reibung im Motor
   const ccm = car?.ccm ?? 0;
-  const info = analyse(run, { kg, fuel: car?.fuel ?? null, codes, ccm: cfg.grossCurve ? (run.net ? -ccm : 0) : run.net ? 0 : ccm, goalCcm: ccm ? (cfg.grossCurve ? 0 : ccm) : run.net ? null : 0, gears: cfg.learned[run.demo ? 'demo' : ownerOf(run)]?.gears });
+  const learned = cfg.learned[run.demo ? 'demo' : ownerOf(run)];
+  const info = analyse(run, { kg, fuel: car?.fuel ?? null, codes, ccm: cfg.grossCurve ? (run.net ? -ccm : 0) : run.net ? 0 : ccm, size: ccm, air: run.road?.pressure, goalCcm: ccm ? (cfg.grossCurve ? 0 : ccm) : run.net ? null : 0, gears: learned?.gears, pedal: pedalRange(cfg, run) });
   if (!info.measured || !info.torque.length) return info;
   if (!ccm) return { ...info, friction: run.net ? 'without' : 'unknown' };
-  // Höchste Werte nach beiden Rechnungen, sie stehen unabhängig vom Schalter da
-  const peaks = (more) => {
-    const rows = info.torque.map(([rpm, nm]) => [rpm, nm + more * frictionOf(ccm, rpm)]);
-    return { torque: Math.max(...rows.map((p) => p[1])), power: Math.max(...rows.map(([rpm, nm]) => (nm * rpm) / 7023.5)) };
-  };
-  return { ...info, friction: cfg.grossCurve ? 'with' : 'without', net: peaks(cfg.grossCurve ? -1 : 0), gross: peaks(cfg.grossCurve ? 0 : 1) };
+  return { ...info, friction: cfg.grossCurve ? 'with' : 'without', choice: true };
 }
+
+/** Der Lauf mit nachgerechnetem Gang, für die Diagramme */
+export const gearedRun = (run, cfg) => withGears(run, cfg.learned[run?.demo ? 'demo' : run && ownerOf(run)]?.gears);
 
 const COLORS = { torque: ['#B35A00', '#FF9F0A'], power: ['#0060DF', '#4C9BFF'] };
 const HEIGHT = 230;
@@ -47,8 +45,7 @@ const axisOf = (info) => (info.electric ? AXES.speed : AXES.rpm);
 /** Bringt die Kurven in die gewählten Einheiten. */
 function inUnit(raw) {
   if (!raw?.torque.length) return raw;
-  const engine = (x) => x && { ...x, power: toPower(x.power) };
-  const info = { ...raw, power: raw.power.map(([x, v]) => [x, toPower(v)]), peakPower: [raw.peakPower[0], toPower(raw.peakPower[1])], net: engine(raw.net), gross: engine(raw.gross) };
+  const info = { ...raw, power: raw.power.map(([x, v]) => [x, toPower(v)]), peakPower: [raw.peakPower[0], toPower(raw.peakPower[1])] };
   if (!info.electric) return info;
   const turn = (rows) => rows.map(([kmh, v]) => [toUnit(kmh), v]);
   return { ...info, torque: turn(info.torque), power: turn(info.power), peakPower: [toUnit(info.peakPower[0]), info.peakPower[1]], plateau: info.plateau.map(toUnit) };
@@ -110,7 +107,6 @@ function Legend({ name, value, color, right, onPress }) {
       <Text style={{ color, fontSize: 15, fontWeight: '600' }}>{name}</Text>
       <Text numberOfLines={1} adjustsFontSizeToFit style={[tabular, { color: C.ink, fontSize: 20, fontWeight: '600' }]}>{value[0]}</Text>
       <Text style={[s.soft, { fontSize: 15 }]}>{value[1]}</Text>
-      {value[2] && <Text numberOfLines={1} adjustsFontSizeToFit style={[s.soft, tabular, { fontSize: 13 }]}>{value[2]}</Text>}
     </Pressable>
   );
 }
@@ -157,7 +153,7 @@ function PowerChart({ info, other, dashed }) {
 const fullPower = (info) => (info.full === false ? undefined : info.peakPower?.[1]);
 
 /** Mit other der Vergleich zweier Fahrten: front = 0 oder 1 hebt eine hervor, ihre Werte stehen da, onFront wählt sie. */
-export function PowerCurve({ info: first, other: second, front = 0, onFront, heat, onNet }) {
+export function PowerCurve({ info: first, other: second, front = 0, onFront, heat, onNet, teach }) {
   const { s, dark } = useTheme();
   const info = inUnit(front ? second : first);
   const other = second && inUnit(front ? first : second);
@@ -171,13 +167,13 @@ export function PowerCurve({ info: first, other: second, front = 0, onFront, hea
       <Text accessibilityRole="header" style={s.strong}>{t('Leistungskurve')}</Text>
       {onFront ? <RunChips front={front} onFront={onFront} /> : <Rule />}
       <View style={{ flexDirection: 'row', gap: 12 }}>
-        <Legend name={t(info.electric ? 'Drehmoment am Rad' : 'Drehmoment')} color={COLORS.torque[dark ? 1 : 0]} value={[`${number(info.net?.torque ?? peakTorque[1])} Nm`, at(...plateau), info.gross && t('inkl. Reibung {x}', { x: `${number(info.gross.torque)} Nm` })]} />
-        <Legend right onPress={turnPower} name={t('Leistung')} color={COLORS.power[dark ? 1 : 0]} value={[`${number(info.net?.power ?? peakPower[1])} ${powerName()}`, at(peakPower[0], peakPower[0]), info.gross && t('inkl. Reibung {x}', { x: `${number(info.gross.power)} ${powerName()}` })]} />
+        <Legend name={t(info.electric ? 'Drehmoment am Rad' : 'Drehmoment')} color={COLORS.torque[dark ? 1 : 0]} value={[`${number(peakTorque[1])} Nm`, at(...plateau)]} />
+        <Legend right onPress={turnPower} name={t('Leistung')} color={COLORS.power[dark ? 1 : 0]} value={[`${number(peakPower[1])} ${powerName()}`, at(peakPower[0], peakPower[0])]} />
       </View>
       <PowerChart info={info} other={other} dashed={front === 1} />
       {(info.pedal != null || info.full === false) && (
         <Text style={[s.soft, { fontSize: 15 }]}>
-          {[info.pedal != null && t('Maximale Gaspedalstellung: {x} %.', { x: number(info.pedal) }), info.full === false ? t('Bei Volllast sind höhere Werte möglich.') : info.pedal < 92 && t('Dies wird als Volllast gewertet.')].filter(Boolean).join(' ')}
+          {[info.pedal != null && t('Maximale Gaspedalstellung: {x} %.', { x: number(info.pedal) }), info.full === false ? t(teach && info.pedal != null ? 'Gaspedal anlernen: Zündung ein, Motor aus, „Live“ öffnen und das Pedal einmal ganz durchtreten. So erkennt die App Volllast zuverlässig.' : 'Bei Volllast sind höhere Werte möglich.') : info.pedal < 92 && t('Dies wird als Volllast gewertet.')].filter(Boolean).join(' ')}
         </Text>
       )}
       <Text style={[s.soft, { fontSize: 15 }]}>
@@ -185,7 +181,7 @@ export function PowerCurve({ info: first, other: second, front = 0, onFront, hea
           heat && heat.per10 < -1 && t('Leistungsverlust je 10 °C höherer Ansauglufttemperatur: ca. {x} {u} (aus {y} Fahrten).', { x: number(toPower(-heat.per10)), u: powerName(), y: heat.count })].filter(Boolean).join(' ')}
       </Text>
       {info.friction === 'unknown' && <Text style={[s.soft, { fontSize: 15 }]}>{t('Mit hinterlegtem Hubraum (Garage) wird sie abgezogen.')}</Text>}
-      {info.gross && onNet && <SwitchRow label={t('Reibung abziehen')} value={info.friction === 'without'} onChange={onNet} />}
+      {info.choice && onNet && <SwitchRow label={t('Reibung abziehen')} value={info.friction === 'without'} onChange={onNet} />}
     </View>
   );
 }
@@ -293,7 +289,7 @@ function ShiftCoach({ shift, cfg, info }) {
 // Welche Hinweise zu welcher Seite gehören
 const TOPICS = {
   'Ladedruck': ['boostGoal'], 'Drehmoment gegen Vorgabe': ['torqueGoal'], 'Zündung und Klopfen': ['retard'], 'Gemisch': ['mix', 'mixGoal', 'trim', 'trimFull'], 'Kraftstoff': ['rail'],
-  'Gemisch und Kraftstoff': ['mix', 'mixGoal', 'trim', 'trimFull', 'rail'], 'Luft und Last': ['throttle'], 'Temperaturen': ['intake', 'coolant', 'oil'], 'Abgas': ['exhaust', 'cat'], 'Bordspannung': ['volt'],
+  'Gemisch und Kraftstoff': ['mix', 'mixGoal', 'trim', 'trimFull', 'rail'], 'Luft und Last': ['throttle'], 'Temperaturen': ['intake', 'coolant', 'oil'], 'Abgas': ['exhaust', 'cat'], 'Bordspannung': ['volt'], 'Kennwerte': [],
 };
 
 /** Bewertung einer Seite: Auffälliges mit Text, sonst ein kurzes „Unauffällig“. */
@@ -311,25 +307,27 @@ function Verdict({ checks }) {
 }
 
 /** Einzelheiten zum Wischen, von Ladedruck bis Bordspannung. Es gibt nur Seiten, zu denen das Auto Werte gemeldet hat. */
-function Details({ details, checks }) {
+function Details({ details, checks, diesel }) {
   const { s } = useTheme();
   if (!details.length) return null;
   return (
     <SwipeCard
-      pages={details.map(([name, items]) => [t(name), (
+      pages={details.map(([name, items, partial]) => [t(name), (
         <View key={name} style={{ gap: 8 }}>
           <Tiles inner columns={2} items={items.map(([label, value, unit, digits], i) => ({ id: `${i}${label}`, label: t(label), value: number(value, digits), unit: unitText(unit) }))} />
           <Verdict checks={checks.filter((c) => TOPICS[name].includes(c.key))} />
-          {name === 'Zündung und Klopfen' && <Text style={[s.soft, styles.hint, { paddingHorizontal: 6 }]}>{t('Das Signal des Klopfsensors ist über OBD nicht verfügbar. Eine kurzzeitige Zündwinkelrücknahme bei Volllast weist meist auf klopfende Verbrennung hin, z. B. durch hohe Temperatur oder geringe Oktanzahl.')}</Text>}
+          {partial && <Text style={[s.soft, styles.hint, { paddingHorizontal: 6 }]}>{t('Werte bei Teillast, Volllast nicht erreicht.')}</Text>}
+          {name === 'Kennwerte' && !partial && !diesel && <Text style={[s.soft, styles.hint, { paddingHorizontal: 6 }]}>{t('Übliche Werte bei Turbobenzinern unter Volllast, ca.: Mitteldruck 18 bis 28 bar, Liefergrad 80 bis 110 %, spez. Verbrauch 260 bis 350 g/kWh.')}</Text>}
+          {name === 'Zündung und Klopfen' && <Text style={[s.soft, styles.hint, { paddingHorizontal: 6 }]}>{t('Über OBD kommt nur der Zündwinkel von Zylinder 1. Klopfen an anderen Zylindern und das Signal des Klopfsensors sind nicht sichtbar. Eine kurzzeitige Zündwinkelrücknahme bei Volllast weist meist auf klopfende Verbrennung hin, z. B. durch hohe Temperatur oder geringe Oktanzahl.')}</Text>}
         </View>
       )])} />
   );
 }
 
 const GROUPS = [
-  ['drive', 'Antrieb', ['rpm', 'gear', 'torque', 'torqueGoal', 'power', 'boost', 'boostGoal', 'pedal', 'throttle']],
-  ['burn', 'Verbrennung', ['timing', 'mix', 'lambda', 'rail', 'inject', 'trimShort', 'fuel', 'maf', 'load']],
-  ['heat', 'Wärme', ['intake', 'coolant', 'oil', 'exhaust', 'catFront', 'catRear']],
+  ['drive', 'Antrieb', ['rpm', 'gear', 'torque', 'torqueGoal', 'power', 'boost', 'boostGoal', 'turbo', 'wastegate', 'pedal', 'throttle']],
+  ['burn', 'Verbrennung', ['timing', 'mix', 'lambda', 'rail', 'railGoal', 'inject', 'trimShort', 'fuel', 'maf', 'load']],
+  ['heat', 'Wärme', ['intake', 'coolant', 'oil', 'cooler', 'exhaust', 'turbine', 'catFront', 'catRear']],
 ];
 
 function Values({ run, wanted }) {
@@ -342,7 +340,7 @@ function Values({ run, wanted }) {
     <>
       <Text accessibilityRole="header" style={s.heading}>{t('Verläufe')}</Text>
       {groups.length > 1 && <Chips value={key} onChange={setPicked} choices={groups.map(([k, name]) => [k, t(name)])} />}
-      <View style={s.card}><EngineCharts key={`${run.time}${key}${keys.length}`} run={run} keys={keys} /></View>
+      <View style={[s.card, { paddingTop: 2 }]}><EngineCharts key={`${run.time}${key}${keys.length}`} run={run} keys={keys} /></View>
     </>
   );
 }
@@ -355,6 +353,7 @@ export { hasEngine };
 export function EngineView({ run, runs, cfg, codes, onOpen, onShare, onDemo, onConnect, onNet, shift }) {
   const { C, s } = useTheme();
   const info = useMemo(() => run && engineOf(run, cfg, run.demo ? [] : codes), [run, codes, cfg.learned, cfg.cars, cfg.grossCurve]);
+  const geared = useMemo(() => gearedRun(run, cfg), [run, cfg.learned]);
   // Fahrten mit demselben Umbau, für den Einfluss der Wärme und den Vergleich mit früher
   const alike = useMemo(() => runs.filter((r) => run && hasEngine(r, carOf(r, cfg)) && !r.demo === !run.demo && stateName(r) === stateName(run)).slice(0, 12)
     .map((r) => ({ time: r.time, intake: r.obd?.intake?.[0][1], ps: fullPower(engineOf(r, cfg)) })).filter((e) => e.ps), [runs, run, cfg.grossCurve]);
@@ -386,11 +385,11 @@ export function EngineView({ run, runs, cfg, codes, onOpen, onShare, onDemo, onC
         <Icon name="next" color={C.soft} size={20} />
       </Pressable>
       {(!info.electric || info.checks.length > 0 || trend) && <Health checks={trend ? [...info.checks, trend] : info.checks} />}
-      <PowerCurve info={info} heat={heat} onNet={onNet} />
+      <PowerCurve info={info} heat={heat} onNet={onNet} teach={!run.demo && !pedalKnown(pedalRange(cfg, run))} />
       <Shifts info={info} />
       <ShiftCoach shift={shift && shift(run, info)} cfg={cfg} info={info} />
-      <Details details={info.details} checks={info.checks} />
-      <Values run={run} wanted={cfg.obdValues} />
+      <Details details={info.details} checks={info.checks} diesel={carOf(run, cfg)?.fuel === 'D'} />
+      <Values run={geared} wanted={cfg.obdValues} />
       <View style={s.list}><LinkRow first label={t('Mit KI analysieren')} onPress={() => onShare(info)} /></View>
       <Text style={[s.soft, styles.hint]}>{t('Übergibt Fragestellung und Messwerte als Text, z. B. an die Claude-App. Die Übertragung erfolgt erst nach Auswahl der App.')}</Text>
       <Text style={[s.soft, styles.hint]}>{t('Auswertung von Messwerten, keine Diagnose. Bei Warnleuchten oder auffälligen Geräuschen ist eine Werkstatt aufzusuchen.')}</Text>

@@ -89,7 +89,7 @@ fun engineOf(run: SavedRun, codes: List<String>? = null): EngineInfo {
     val ccm = run.car?.ccm ?: 0
     return Motor.analyse(
         run.result.curve, run.info.obd, kg, run.car?.fuel, codes, CarData.gears(run), if (Runs.grossCurve) (if (run.info.net) -ccm else 0) else if (run.info.net) 0 else ccm,
-        if (ccm > 0) (if (Runs.grossCurve) 0 else ccm) else if (run.info.net) null else 0
+        if (ccm > 0) (if (Runs.grossCurve) 0 else ccm) else if (run.info.net) null else 0, CarData.pedal(run), ccm, run.info.road?.pressure
     )
 }
 
@@ -371,14 +371,13 @@ private fun DrawScope.plot(info: EngineInfo, other: EngineInfo?, at: Double, das
 
 /** right: Der Block steht rechts, seine Zeilen beginnen trotzdem alle an derselben Stelle. */
 @Composable
-private fun RowScope.Legend(name: String, value: String, at: String, color: Pair<Color, Color>, right: Boolean = false, more: String? = null) = Box(
+private fun RowScope.Legend(name: String, value: String, at: String, color: Pair<Color, Color>, right: Boolean = false) = Box(
     Modifier.weight(1f).then(if (color == POWER) Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = Units::turnPower) else Modifier), if (right) Alignment.TopEnd else Alignment.TopStart
 ) {
     Column(horizontalAlignment = if (right) Alignment.End else Alignment.Start) {
         Text(name, color = if (isSystemInDarkTheme()) color.second else color.first, style = MaterialTheme.typography.labelLarge)
         Text(value, maxLines = 1, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleLarge.digits())
         Soft(at)
-        if (more != null) Text(more, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, style = MaterialTheme.typography.bodySmall.digits())
     }
 }
 
@@ -397,22 +396,17 @@ internal fun PowerCurve(run: SavedRun, raw: EngineInfo, second: EngineInfo? = nu
     }
     Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (onFront != null) RunChips(front, onFront) else HorizontalDivider()
-        // Höchste Werte ohne und mit Reibung, sie stehen unabhängig vom Schalter da
-        val ccm = if (info.measured) run.car?.ccm ?: 0 else 0
-        fun peaks(more: Int) = info.torque.map { it.rpm to it.value + more * Obd.friction(ccm, it.rpm.toDouble()) }.let { rows -> rows.maxOf { it.second } to Units.toPower(rows.maxOf { (rpm, nm) -> nm * rpm / 7023.5 }) }
-        val net = if (ccm > 0) peaks(if (grossCurve) -1 else 0) else torque.value to power.value
-        val gross = if (ccm > 0) peaks(if (grossCurve) 0 else 1) else null
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val span = if (plateau.first == plateau.second) "${plateau.first}" else "${plateau.first}–${plateau.second}"
             val unit = info.axis.unit
-            Legend(stringResource(if (info.electric) R.string.wheel_torque else R.string.torque), "${number(net.first)} Nm", stringResource(R.string.at_rpm, span, unit), TORQUE, more = gross?.let { stringResource(R.string.gross_value, "${number(it.first)} Nm") })
-            Legend(stringResource(R.string.obd_power), "${number(net.second)} ${Units.powerName}", stringResource(R.string.at_rpm, "${power.rpm}", unit), POWER, right = true, more = gross?.let { stringResource(R.string.gross_value, "${number(it.second)} ${Units.powerName}") })
+            Legend(stringResource(if (info.electric) R.string.wheel_torque else R.string.torque), "${number(torque.value)} Nm", stringResource(R.string.at_rpm, span, unit), TORQUE)
+            Legend(stringResource(R.string.obd_power), "${number(power.value)} ${Units.powerName}", stringResource(R.string.at_rpm, "${power.rpm}", unit), POWER, right = true)
         }
         PowerChart(info, other, power.rpm, front == 1)
         if (info.pedal != null || !info.full) Soft(
             listOfNotNull(
                 info.pedal?.let { stringResource(R.string.power_pedal, number(it)) },
-                if (!info.full) stringResource(R.string.power_partial) else if ((info.pedal ?: 100.0) < 92) stringResource(R.string.power_counts) else null,
+                if (!info.full) stringResource(if (info.pedal != null && !run.info.demo && !Motor.pedalKnown(CarData.pedal(run))) R.string.pedal_teach else R.string.power_partial) else if ((info.pedal ?: 100.0) < 92) stringResource(R.string.power_counts) else null,
             ).joinToString(" ")
         )
         val known = (run.car?.ccm ?: 0) > 0
@@ -607,13 +601,15 @@ private fun Verdict(checks: List<Check>) {
 
 /** Einzelheiten zum Wischen, von Ladedruck bis Bordspannung. Es gibt nur Seiten, zu denen das Auto Werte gemeldet hat. */
 @Composable
-private fun Details(details: List<DetailGroup>, checks: List<Check>) {
+private fun Details(details: List<DetailGroup>, checks: List<Check>, diesel: Boolean) {
     if (details.isEmpty()) return
     SwipeCard(details.map { group ->
         stringResource(group.title) to @Composable {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Tiles(group.items.map { Fact(stringResource(it.name), "${number(it.value, it.digits)} ${it.unit}") })
                 Verdict(checks.filter { it.key in TOPICS[group.title].orEmpty() })
+                if (group.partial) Soft(stringResource(R.string.detail_partial), Modifier.padding(horizontal = 6.dp))
+                if (group.title == R.string.detail_figures && !group.partial && !diesel) Soft(stringResource(R.string.figures_hint), Modifier.padding(horizontal = 6.dp))
                 if (group.title == R.string.detail_knock) Soft(stringResource(R.string.knock_hint), Modifier.padding(horizontal = 6.dp))
             }
         }
@@ -621,12 +617,12 @@ private fun Details(details: List<DetailGroup>, checks: List<Check>) {
 }
 
 private enum class ValueGroup(@param:StringRes val title: Int, val keys: List<ObdValue>) {
-    DRIVE(R.string.group_drive, listOf(ObdValue.RPM, ObdValue.GEAR, ObdValue.TORQUE, ObdValue.TORQUE_GOAL, ObdValue.POWER, ObdValue.BOOST, ObdValue.BOOST_GOAL, ObdValue.PEDAL, ObdValue.THROTTLE)),
+    DRIVE(R.string.group_drive, listOf(ObdValue.RPM, ObdValue.GEAR, ObdValue.TORQUE, ObdValue.TORQUE_GOAL, ObdValue.POWER, ObdValue.BOOST, ObdValue.BOOST_GOAL, ObdValue.TURBO, ObdValue.WASTEGATE, ObdValue.PEDAL, ObdValue.THROTTLE)),
     BURN(
         R.string.group_burn,
-        listOf(ObdValue.TIMING, ObdValue.MIX, ObdValue.LAMBDA, ObdValue.RAIL, ObdValue.INJECT, ObdValue.TRIM_SHORT, ObdValue.FUEL, ObdValue.MAF, ObdValue.LOAD)
+        listOf(ObdValue.TIMING, ObdValue.MIX, ObdValue.LAMBDA, ObdValue.RAIL, ObdValue.RAIL_GOAL, ObdValue.INJECT, ObdValue.TRIM_SHORT, ObdValue.FUEL, ObdValue.MAF, ObdValue.LOAD)
     ),
-    HEAT(R.string.group_heat, listOf(ObdValue.INTAKE, ObdValue.COOLANT, ObdValue.OIL, ObdValue.EXHAUST, ObdValue.CAT_FRONT, ObdValue.CAT_REAR))
+    HEAT(R.string.group_heat, listOf(ObdValue.INTAKE, ObdValue.COOLANT, ObdValue.OIL, ObdValue.COOLER, ObdValue.EXHAUST, ObdValue.TURBINE, ObdValue.CAT_FRONT, ObdValue.CAT_REAR))
 }
 
 @Composable
@@ -709,7 +705,7 @@ fun MotorPage(
     PowerCurve(run, info, null, heat, state.grossCurve)
     Shifts(info)
     ShiftSwitch(run, info, state, onShiftTry, onPro)
-    Details(info.details, info.checks)
+    Details(info.details, info.checks, run.car?.fuel == "D")
     Values(run, state.obdValues)
     val context = LocalContext.current
     LinkItem(stringResource(R.string.ai_share)) { onShare(promptFor(context, run, info)) }

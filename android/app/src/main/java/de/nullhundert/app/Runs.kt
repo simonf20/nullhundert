@@ -1064,6 +1064,12 @@ object Runs {
             splits = (splits - bends.toSet() + Split.WAYS + bends).distinct()
             prefs.edit().putBoolean("hasWays", true).putString("splits", splits.joinToString(",") { it.key }).apply()
         }
+        if (!prefs.getBoolean("carAllOn", false)) {
+            // Einmalig beim Update auf 1.28.3: alles für Android Auto an
+            prefs.edit().putBoolean("carAllOn", true).putBoolean("carSpeed", true).putBoolean("stayReady", true).putBoolean("stopOnDisconnect", true).apply()
+            // Mit schnellen Adaptern zählte die App Gänge doppelt, darum lernt sie sie einmal neu
+            prefs.edit().remove("learned").apply()
+        }
         if (!prefs.getBoolean("has60", false)) {
             // Einmalig beim Update auf 1.28.2 ergänzen
             saveSplits(splits + Split(0, 200) + Split(60, 100), prefs.getString("main", null)?.let { Split.parse(it) } ?: main)

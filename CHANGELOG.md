@@ -4,12 +4,43 @@
 
 ### Android 1.28.3
 
+- „Zündung und Klopfen“ nennt, dass der Zündwinkel über OBD nur für Zylinder 1 gilt
+- Diagramme zeigen die Zeit am Griff mit zwei Nachkommastellen. Die Fahrtdetails nennen die Abtastrate des OBD-Adapters
+- Gang: Nennt das Fahrzeug den Gang selbst über OBD (Norm seit 2019), zeigt die App seine Angabe, sonst rechnet sie wie bisher
+- Analyse: neue Seite „Kennwerte“ mit Mitteldruck, Liefergrad und spezifischem Verbrauch samt üblichen Bereichen, dazu Kraftstoffdruck gegen Vorgabe
+- Volllast: Die App merkt sich je Fahrzeug die kleinste und größte Pedalstellung. Meldet das Auto auch voll durchgetreten nur etwa 85 %, gilt das als Anschlag. Volllast zählt ab 85 % dieses Pedalwegs. Kennt die App den Anschlag noch nicht, steht unter „Geräte“ und in der Analyse, wie man das Pedal anlernt
+- Gang: Diagramme rechnen ihn nach der Fahrt aus Drehzahl und Geschwindigkeit nach, auch bei bestehenden Fahrten
+- Fahrtdetails: Die Erklärung zur bisherigen Bestfahrt steht über dem Diagramm. Beim Merken des Startpunkts steht das Ziel mit Einheit in einer eigenen Zeile
+- Gang: Mit schnellen OBD-Adaptern lernte die App beim Anfahren mit schleifender Kupplung falsche Übersetzungen und zählte die Gänge zu hoch. Sie lernt sie jetzt einmal neu
+- Analyse: Seiten wie Gemisch, Kraftstoff sowie Luft und Last gibt es auch für Fahrten ohne Volllast, mit Hinweis. Neu sind Turbodrehzahl, Wastegate, Druck bei höchster Drehzahl, Ladeluftkühler, Abgas vor Turbo und der Abstand der Ansaugluft zur Außenluft, soweit das Fahrzeug sie meldet
+- „Zündung und Klopfen“ meldet ohne genügend Werte bei Volllast nicht mehr „Unauffällig“
+- Fahrtdetails: „Höhe (m ü. NHN)“. Das GPS im Handy lieferte die Höhe über dem Ellipsoid, in Deutschland knapp 50 m zu viel. Ab Android 14 rechnet die App sie um
+- „Reibung abziehen“ gilt für die ganze Leistungskurve: Kurve, Drehmoment und Leistung zeigen nur noch den gewählten Wert. Im Vergleich folgen auch die Höchstwerte und die Werte über OBD dem Schalter
+- Vergleich: „Geschätzte Leistung aus Beschleunigung“ statt „Leistung aus der Fahrt“
+- Geschätzte Motorleistung nur noch in einer Einheit, Antippen wechselt zwischen PS und kW
+- Android Auto: Alle Schalter sind voreingestellt an. Bestehende Einstellungen werden einmal umgestellt
 - Optik: „Farbschema iPhone“ übernimmt Flächen und Akzentfarben der iPhone-App, hell und dunkel. Das bisherige Schema bleibt voreingestellt
 - Smartwatch und Android Auto zeigen vor der Fahrt, ob GPS, Kalibrierung und OBD bereit sind
 - Android Auto: Bilder mit denselben Farbverläufen wie die Hauptkarte in der App
 
 ### iPhone 1.28.3
 
+- „Zündung und Klopfen“ nennt, dass der Zündwinkel über OBD nur für Zylinder 1 gilt
+- Diagramme zeigen die Zeit am Griff mit zwei Nachkommastellen. Die Fahrtdetails nennen die Abtastrate des OBD-Adapters
+- Gang: Nennt das Fahrzeug den Gang selbst über OBD (Norm seit 2019), zeigt die App seine Angabe, sonst rechnet sie wie bisher
+- Analyse: neue Seite „Kennwerte“ mit Mitteldruck, Liefergrad und spezifischem Verbrauch samt üblichen Bereichen, dazu Kraftstoffdruck gegen Vorgabe
+- Volllast: Die App merkt sich je Fahrzeug die kleinste und größte Pedalstellung. Meldet das Auto auch voll durchgetreten nur etwa 85 %, gilt das als Anschlag. Volllast zählt ab 85 % dieses Pedalwegs. Kennt die App den Anschlag noch nicht, steht unter „Geräte“ und in der Analyse, wie man das Pedal anlernt
+- Gang: Diagramme rechnen ihn nach der Fahrt aus Drehzahl und Geschwindigkeit nach, auch bei bestehenden Fahrten
+- Analyse: Der Leistungsverlust durch warme Ansaugluft steht in PS oder kW statt in km/h
+- Fahrtdetails: Die Erklärung zur bisherigen Bestfahrt steht über dem Diagramm. Beim Merken des Startpunkts steht das Ziel mit Einheit in einer eigenen Zeile
+- Gang: Mit schnellen OBD-Adaptern lernte die App beim Anfahren mit schleifender Kupplung falsche Übersetzungen und zählte die Gänge zu hoch. Sie lernt sie jetzt einmal neu
+- Analyse: Seiten wie Gemisch, Kraftstoff sowie Luft und Last gibt es auch für Fahrten ohne Volllast, mit Hinweis. Neu sind Turbodrehzahl, Wastegate, Druck bei höchster Drehzahl, Ladeluftkühler, Abgas vor Turbo und der Abstand der Ansaugluft zur Außenluft, soweit das Fahrzeug sie meldet
+- „Zündung und Klopfen“ meldet ohne genügend Werte bei Volllast nicht mehr „Unauffällig“
+- Fahrtdetails: „Höhe (m ü. NHN)“
+- „Reibung abziehen“ gilt für die ganze Leistungskurve: Kurve, Drehmoment und Leistung zeigen nur noch den gewählten Wert. Im Vergleich folgen auch die Höchstwerte und die Werte über OBD dem Schalter
+- Vergleich: „Geschätzte Leistung aus Beschleunigung“ statt „Leistung aus der Fahrt“
+- Geschätzte Motorleistung nur noch in einer Einheit, Antippen wechselt zwischen PS und kW
+- CarPlay: Alle Schalter sind voreingestellt an. Bestehende Einstellungen werden einmal umgestellt
 - CarPlay (Live-Aktivität) und Apple Watch zeigen vor der Fahrt, ob GPS, Kalibrierung und OBD bereit sind
 - Live-Aktivität in der Farbe des Zustands: grün bereit, orange im Lauf, blau fertig, gold Bestwert
 - Apple Watch: Karte mit denselben Farbverläufen und derselben Schrift wie in der App

@@ -24,7 +24,7 @@ fun qualityRows(context: Context, run: SavedRun): List<Pair<String, String>> {
         "$sign${Garage.decimal(abs(it) * 100, 1)} % ±${Garage.decimal(road.gradeSigma * 100, 1)}"
     }
     val external = run.info.gps != null || run.info.boxed // Die Quellen stehen nur da, wenn nicht beide das Handy sind
-    fun height(meters: Int) = "${if (meters < 0) "−" else ""}${abs(meters)} m"
+    fun height(meters: Int) = "${if (meters < 0) "−" else ""}${abs(meters)}"
     return listOfNotNull(
         context.getString(R.string.verdict) to context.getString(if (run.valid) R.string.valid_run else R.string.invalid_run),
         run.headlineSide?.takeIf { !run.headline.brakes }?.let { (value, unit) ->
@@ -32,6 +32,7 @@ fun qualityRows(context: Context, run: SavedRun): List<Pair<String, String>> {
         },
         (context.getString(R.string.gps_source) to (if (run.info.gps == GpsKind.OBD) "Android + OBD" else run.info.gps?.label ?: context.getString(R.string.inner_sensor))).takeIf { external },
         (context.getString(R.string.gyro_source) to (if (run.info.boxed) GpsKind.RACEBOX.label else context.getString(R.string.inner_sensor))).takeIf { external },
+        Track.obdRate(run)?.let { context.getString(R.string.obd_rate) to "${if (it < 10) Garage.decimal(it, 1) else "${it.roundToInt()}"} Hz" },
         context.getString(R.string.place_accuracy) to "±${road.accuracy?.let { if (run.info.gps != null) Garage.decimal(it, 1) else "${it.roundToInt()}" }} m",
         context.getString(R.string.slope) to (slope ?: context.getString(R.string.slope_unknown)),
         Tools.level(run)?.let { context.getString(R.string.level_time) to "${SavedRun.seconds(it.seconds)} s ±${SavedRun.seconds(it.sigma)}" },

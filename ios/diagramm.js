@@ -145,7 +145,7 @@ export function RunCharts({ run, runs, cfg, only: part, jump, player }) {
   }, [data, from, to]);
   // Ein angetippter Abschnitt oder Höchstwert setzt den Griff an seine Stelle
   useEffect(() => player?.seek(jump?.at ?? finish), []);
-  return <Charts player={player} offset={from} data={seen} step={step} zero={zero - from} start={(jump?.at ?? finish) - from} picked={[...new Set(['speed', jump?.key ?? 'speed'])]} ghosts={{ speed: ghost.map(([i, v, m]) => [i - from, v, m]) }} ghostName={other && t('Gestrichelt: bisherige Bestfahrt, {x}', { x: date(other) })} axis byDistance={!!headline(run, cfg).meters} />;
+  return <Charts player={player} offset={from} data={seen} step={step} zero={zero - from} start={(jump?.at ?? finish) - from} picked={[...new Set(['speed', jump?.key ?? 'speed'])]} ghosts={{ speed: ghost.map(([i, v, m]) => [i - from, v, m]) }} ghostName={other && t('Bisherige Bestfahrt, {x}', { x: date(other) })} axis byDistance={!!headline(run, cfg).meters} />;
 }
 
 const only = (obd, keys) => obd && Object.fromEntries(Object.entries(obd).filter(([key]) => keys.includes(key)));
@@ -362,10 +362,11 @@ export function Charts({ data: raw, step, zero = 0, start = 0, ghosts, ghostName
   };
   const time = (marker - zero) * step;
   // Die Zeile über den Werten zählt wie die untere Achse: in Sekunden oder in Metern
-  const place = way ? `${sign(way[marker], 0)} m` : `${timeText(time, long, 1)}${long ? '' : ' s'}`;
+  const exact = step < 0.05 ? 2 : 1; // Nachkommastellen der Zeit, so fein wie die Kurve
+  const place = way ? `${sign(way[marker], 0)} m` : `${timeText(time, long, long ? 1 : exact)}${long ? '' : ' s'}`;
   const [placeText, placeUnit] = way || !long ? place.split(' ') : [place];
   const apart = mark === null ? '' : way ? `${change(way[marker] - way[mark], 0)} m`
-    : long ? `${marker < mark ? '−' : '+'}${timeText(Math.abs(marker - mark) * step, true, 1)}` : `${change((marker - mark) * step, 1)} s`;
+    : long ? `${marker < mark ? '−' : '+'}${timeText(Math.abs(marker - mark) * step, true, 1)}` : `${change((marker - mark) * step, exact)} s`;
 
   /** on = Die Größe steht gerade im Diagramm, dann liegt sie auf einer Fläche in ihrer Farbe. */
   const cell = (label, value, unit, color, difference, on, second, turns) => (
@@ -405,12 +406,12 @@ export function Charts({ data: raw, step, zero = 0, start = 0, ghosts, ghostName
           </View>
         ))}
       </View>
+      {ghostName && mixed.includes('speed') && <Text style={{ color: C.soft, fontSize: 13, marginBottom: 12 }}>┄ {ghostName}</Text>}
       {width > 0 && (
         <Plot
           kind={kind} width={width} step={step} zero={zero} way={way} marker={marker} mark={mark} front={pair ? front : 0} here={(key) => (pair && front ? twin(key) : null)}
           series={mixed.filter((key) => data[key]).map((key) => ({ key, values: data[key], ghost: ghosts?.[key], own: pair && !!ghosts[key] }))} />
       )}
-      {ghostName && mixed.includes('speed') && <Text style={{ color: C.soft, fontSize: 13, marginTop: 4 }}>┄ {ghostName}</Text>}
       {/* Der Griff sitzt genau unter dem Strich im Diagramm */}
       <Slider width={width} left={LEFT} right={RIGHT} share={share} onShare={onShare} onStep={(by) => setMarker(marker + Math.round((0.5 / step) * by) || marker + by)} text={place} />
       {axis && (

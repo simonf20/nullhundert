@@ -307,7 +307,7 @@ class MainActivity : ComponentActivity() {
             Runs.spot = Spots.of(run)
             // Dasselbe Ziel wie damals, sonst ließen sich die Fahrten nicht vergleichen
             if (run.headline in Runs.splits) Runs.chooseMain(run.headline)
-            Toast.makeText(this, getString(R.string.spot_kept_text, Runs.main.label), Toast.LENGTH_LONG).show()
+            Toast.makeText(this, getString(R.string.spot_kept_text, Runs.main.title), Toast.LENGTH_LONG).show()
         }
     }
 

@@ -409,7 +409,7 @@ function csvHeader(run) {
 
 /**
  * Jede Zeile ist ein Messwert, t in Sekunden seit Beginn der Aufzeichnung.
- * alt_m ist beim GPS die Höhe über dem Ellipsoid, beim Barometer (air) die Änderung seit dem Start der Messung.
+ * alt_m ist beim GPS die Höhe über dem Meer, beim Barometer (air) die Änderung seit dem Start der Messung.
  */
 export function rawCsv(run, { samples, fixes, air }) {
   const begin = Math.min(samples[0]?.t ?? Infinity, fixes[0]?.t ?? Infinity);
