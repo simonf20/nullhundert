@@ -102,8 +102,8 @@ export function PowerCard({ run, runs, cfg, onLoad }) {
       <View style={{ paddingTop: 16, paddingBottom: 14, gap: 3 }}>
         <Text style={s.strong}>{text('Geschätzte Motorleistung')}</Text>
         <Rule style={{ marginTop: 9, marginBottom: 7 }} />
-        <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.power, { color: C.ink }]}>{round5(toPs(kw))} PS<Text style={{ fontSize: 22, color: C.soft }}> ({round5(kw)} kW)</Text></Text>
-        <Text style={s.text}>{round5(toPs(low))}–{round5(toPs(high))} PS <Text style={{ color: C.soft }}>({round5(low)}–{round5(high)} kW)</Text></Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.power, { color: C.ink }]}>{round5(toPs(kw))} PS<Text style={{ fontSize: 14, fontWeight: '400', letterSpacing: 0, color: C.soft }}> ({round5(kw)} kW)</Text></Text>
+        <Text style={s.text}>{round5(toPs(low))}–{round5(toPs(high))} PS <Text style={{ color: C.soft, fontSize: 12 }}>({round5(low)}–{round5(high)} kW)</Text></Text>
         <Text style={s.soft}>{[text(paired ? 'Bei Vollgas, aus Hin- und Rückfahrt.' : 'Bei Vollgas.'), hint].filter(Boolean).join(' ')}</Text>
         <Text style={[s.soft, { fontSize: 13, marginTop: 4 }]}>{text('Berechnet aus den Fahrzeugdaten in der Garage und der gemessenen Beschleunigung.')}</Text>
       </View>

@@ -324,14 +324,9 @@ fun Charts(
         }
         if (series.size > 1) {
             HorizontalDivider()
-            Row(
-                Modifier.fillMaxWidth().height(44.dp).clickable(role = Role.Button) {
-                    closed = !closed
-                    Runs.chartsClosed = closed
-                }, verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(stringResource(R.string.chart_values), Modifier.weight(1f), colors.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
-                Icon(painterResource(R.drawable.chevron_down), null, Modifier.size(20.dp).rotate(if (closed) 0f else 180f), colors.onSurfaceVariant)
+            FoldRow(closed) {
+                closed = it
+                Runs.chartsClosed = it
             }
         }
         if (series.size > 1 && !closed) {
@@ -361,10 +356,20 @@ fun Charts(
     }
 }
 
+/** Zeile, die die Auswahl der Werte ein- und ausklappt */
+@Composable
+private fun FoldRow(closed: Boolean, onChange: (Boolean) -> Unit) = Row(
+    Modifier.fillMaxWidth().height(44.dp).clickable(role = Role.Button) { onChange(!closed) }, verticalAlignment = Alignment.CenterVertically
+) {
+    val soft = MaterialTheme.colorScheme.onSurfaceVariant
+    Text(stringResource(R.string.chart_values), Modifier.weight(1f), soft, style = MaterialTheme.typography.labelLarge)
+    Icon(painterResource(R.drawable.chevron_down), null, Modifier.size(20.dp).rotate(if (closed) 0f else 180f), soft)
+}
+
 /** Nur die Kurven mit dem Strich an der Stelle des Players, für die große Karte. Antippen wählt die Größen. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PlainChart(data: Channels, zero: Float, player: Player) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+fun PlainChart(data: Channels, zero: Float, player: Player) = Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
     val dark = isSystemInDarkTheme()
     val colors = MaterialTheme.colorScheme
     val palette = cardPalette()
@@ -372,7 +377,12 @@ fun PlainChart(data: Channels, zero: Float, player: Player) = Column(verticalArr
     val series = remember(data, dark, Units.mph) { Kind.all(data).map { it to Series(it.values, if (dark) it.dark else it.light, it) } }
     val shown = series.filter { it.first.key in mixed }.map { it.second }
     Canvas(Modifier.fillMaxWidth().height(150.dp)) { plot(shown, zero, data.step, player.at.roundToInt().coerceIn(0, data.speed.size - 1), null, palette, colors.primary) }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    var closed by remember { mutableStateOf(Runs.chartsClosed) }
+    FoldRow(closed) {
+        closed = it
+        Runs.chartsClosed = it
+    }
+    if (!closed) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         for ((kind, one) in series) {
             val on = kind.key in mixed
             Box(

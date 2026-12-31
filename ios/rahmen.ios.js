@@ -44,13 +44,13 @@ const pageHeader = (colors, title, profile) => ({
   ),
 });
 
-/** Blätter haben einen schlichten Kopf, im dunklen Design grau durchscheinend. over = Titel über einer Karte: Schrift in der Gegenfarbe auf einer Kapsel, sonst ginge sie auf der Karte unter. */
+/** Blätter haben einen schlichten Kopf, im dunklen Design grau durchscheinend. over = Titel über einer Karte: Schrift auf einer Kapsel in der Farbe des Designs, sonst ginge sie auf der Karte unter. */
 const sheetHeader = (colors, title, dark, over) => ({
   ...bar(colors), ...(dark && !over && { backgroundColor: `${colors.bar}CC`, blurEffect: 'systemThinMaterialDark' }), title: over ? '' : title, titleColor: colors.ink,
   ...(over && {
     children: (
       <ScreenStackHeaderCenterView>
-        <View style={[styles.over, { backgroundColor: dark ? '#F2F2F7E6' : '#1C1C1ECC' }]}><Text accessibilityRole="header" style={{ color: dark ? '#111113' : '#FFFFFF', fontSize: 17, fontWeight: '600' }}>{title}</Text></View>
+        <View style={[styles.over, { backgroundColor: dark ? '#1C1C1EE6' : '#FFFFFFE6' }]}><Text accessibilityRole="header" style={{ color: colors.ink, fontSize: 17, fontWeight: '600' }}>{title}</Text></View>
       </ScreenStackHeaderCenterView>
     ),
   }),

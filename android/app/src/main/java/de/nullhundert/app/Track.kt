@@ -141,19 +141,20 @@ object Track {
         }
     }
 
-    /** Mitte und Maßstab, mit denen die ganze Strecke mit etwas Rand auf die Karte passt. */
+    /** Mitte und Maßstab, mit denen die ganze Strecke mit etwas Rand auf die Karte passt. Unten sind hidden Punkte verdeckt, sie liegt dann mittig darüber. */
     class Camera(val lat: Double, val lon: Double, val zoom: Double)
 
-    fun camera(track: List<TrackPoint>, width: Float, height: Float): Camera {
+    fun camera(track: List<TrackPoint>, width: Float, height: Float, hidden: Float = 0f): Camera {
         val south = track.minOf { it.lat }
         val north = track.maxOf { it.lat }
         val west = track.minOf { it.lon }
         val east = track.maxOf { it.lon }
         val lat = (south + north) / 2
         val shrink = cos(Math.toRadians(lat))
-        val metersPerPoint = max(max((east - west) * 111_320 * shrink / width, (north - south) * 111_320 / height), 0.15) * 1.5
+        val metersPerPoint = max(max((east - west) * 111_320 * shrink / width, (north - south) * 111_320 / (height - hidden)), 0.15) * 1.5
         // Die Kacheln der Karte sind 512 Punkte breit
-        return Camera(lat, (west + east) / 2, min(18.0, log2(78_271 * shrink / metersPerPoint)))
+        val zoom = min(18.0, log2(78_271 * shrink / metersPerPoint))
+        return Camera(lat - hidden / 2 * 78_271 * shrink / 2.0.pow(zoom) / 111_320, (west + east) / 2, zoom)
     }
 
     fun distance(a: TrackPoint, b: TrackPoint) =

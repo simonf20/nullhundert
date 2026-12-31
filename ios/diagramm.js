@@ -216,15 +216,17 @@ export function PlainChart({ data: raw, step, zero, player, width }) {
   const { C, dark } = useTheme();
   const { at } = usePlayer(player);
   const [mixed, setMixed] = useState(['speed']);
+  const closed = useClosed();
   const data = useMemo(() => ({ ...raw, ...raw.obd, speed: raw.speed.map(toUnit) }), [raw]);
   const extras = Object.keys(raw.obd ?? {});
   const kind = (key) => kindFor(key, extras);
   const kinds = [...Object.keys(KINDS).filter((key) => data[key]), ...extras];
   if (!width) return null;
   return (
-    <View style={{ gap: 10 }}>
+    <View style={{ gap: 6 }}>
       <Plot high={150} kind={kind} width={width} step={step} zero={zero} way={null} marker={Math.max(0, Math.min(raw.speed.length - 1, Math.round(at)))} mark={null} series={mixed.map((key) => ({ key, values: data[key] }))} />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+      <FoldRow />
+      {!closed && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         {kinds.map((key) => {
           const on = mixed.includes(key);
           const color = kind(key).color[dark ? 1 : 0];
@@ -236,7 +238,7 @@ export function PlainChart({ data: raw, step, zero, player, width }) {
             </Pressable>
           );
         })}
-      </View>
+      </View>}
     </View>
   );
 }
@@ -256,6 +258,25 @@ const onFold = (f) => {
   folders.add(f);
   return () => folders.delete(f);
 };
+
+const useClosed = () => useSyncExternalStore(onFold, () => folded, () => folded);
+
+/** Zeile, die die Auswahl der Werte ein- und ausklappt */
+function FoldRow() {
+  const { C } = useTheme();
+  const closed = useClosed();
+  return (
+    <Pressable
+      accessibilityRole="button" accessibilityState={{ expanded: !closed }} style={styles.fold}
+      onPress={() => {
+        fold(!closed);
+        AsyncStorage.setItem('diagramm', closed ? 'auf' : 'zu').catch(() => {});
+      }}>
+      <Text style={{ flex: 1, color: C.soft, fontSize: 13, fontWeight: '600' }}>{t('Werte im Diagramm')}</Text>
+      <View style={{ transform: [{ rotate: closed ? '90deg' : '-90deg' }] }}><Icon name="next" color={C.soft} size={16} /></View>
+    </Pressable>
+  );
+}
 
 /** player = Stelle, die sich das Diagramm mit der Karte teilt, offset = um so viele Werte beginnt das Diagramm später. data = { speed in km/h, g, height, way } im Abstand step (Sekunden), height darf null sein. start ist die erste Stelle des Griffs, picked die Vorauswahl. ghosts = Vergleichskurven je Größe, mit pair gehören sie zu einer zweiten Fahrt, deren Werte dann auch darüber stehen. axis erlaubt die Strecke als untere Achse, byDistance beginnt damit. */
 export function Charts({ data: raw, step, zero = 0, start = 0, ghosts, ghostName, pair, picked = ['speed'], axis, byDistance, player: shared, offset = 0 }) {
@@ -277,7 +298,7 @@ export function Charts({ data: raw, step, zero = 0, start = 0, ghosts, ghostName
   const extras = Object.keys(raw.obd ?? {});
   const kinds = [...Object.keys(KINDS).filter((key) => data[key]), ...extras];
   const kind = (key) => kindFor(key, extras);
-  const closed = useSyncExternalStore(onFold, () => folded, () => folded);
+  const closed = useClosed();
   /** Wert der zweiten Fahrt zur selben Zeit oder nach derselben Strecke. */
   const twin = (key) => {
     const list = pair && ghosts[key];
@@ -364,17 +385,7 @@ export function Charts({ data: raw, step, zero = 0, start = 0, ghosts, ghostName
         </View>
       )}
       {kinds.length > 1 && <Rule style={{ marginTop: 4 }} />}
-      {kinds.length > 1 && (
-        <Pressable
-          accessibilityRole="button" accessibilityState={{ expanded: !closed }} style={styles.fold}
-          onPress={() => {
-            fold(!closed);
-            AsyncStorage.setItem('diagramm', closed ? 'auf' : 'zu').catch(() => {});
-          }}>
-          <Text style={{ flex: 1, color: C.soft, fontSize: 13, fontWeight: '600' }}>{t('Werte im Diagramm')}</Text>
-          <View style={{ transform: [{ rotate: closed ? '90deg' : '-90deg' }] }}><Icon name="next" color={C.soft} size={16} /></View>
-        </Pressable>
-      )}
+      {kinds.length > 1 && <FoldRow />}
       {kinds.length > 1 && !closed && (
         <View style={styles.choice}>
           {kinds.map((key) => {
