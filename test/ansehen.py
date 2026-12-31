@@ -112,10 +112,14 @@ try:
         S('input keyevent BACK'); time.sleep(1.5)
     wisch=lambda: (S('input swipe 850 900 200 900 200'),time.sleep(1))
     reiter=lambda x: (S(f'input tap {x} 2230'),time.sleep(1.5))
-    demo('Aus dem Stand',45); reiter(896); erste(); tap('Teilen',desc=True,scroll=0); pic('a0'); tap('Interaktiver Link',scroll=0); time.sleep(2)
-    open('test/out/link.txt','w').write(S(f'run-as {A} cat files/link.txt')); back(); back(); back()
-    zahnrad(); pic('a1')
-    for i in range(3): S('input swipe 540 1700 540 700 400'); time.sleep(1); pic(f'a{i+2}')
+    demo('Aus dem Stand',45); reiter(400); pic('a0'); reiter(896); erste()
+    for i in range(3): S('input swipe 900 760 200 760 200'); time.sleep(.8)
+    pic('a1'); tap('Leistung',scroll=0); pic('a2'); tap('Leistung',scroll=0); pic('a3'); tap('Leistung',scroll=0); pic('a4'); back()
+    demo('Aus dem Stand',45); reiter(660); tap('Fahrt',scroll=0); S('input swipe 540 1700 540 900 400'); time.sleep(1); pic('b0'); tap('Leistung',scroll=0,last=False); pic('b1'); hoch(); hoch()
+    tap('Vergleich',scroll=0); time.sleep(1); pic('c0'); S('input swipe 540 1700 540 1100 400'); time.sleep(1); tap('Fahrt 2',scroll=0,last=True); pic('c1')
+    for i in range(6): S('input swipe 540 1700 540 700 300')
+    time.sleep(1); pic('c2'); S('input swipe 540 900 540 1700 400'); time.sleep(1); pic('c3'); hoch(); hoch(); hoch()
+    zahnrad(); tap('Sprache und',scroll=3); pic('d0'); tap('kW',scroll=0); pic('d1')
     names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
     for x in names:
         t=S(f'run-as {A} cat files/{x}.txt')
