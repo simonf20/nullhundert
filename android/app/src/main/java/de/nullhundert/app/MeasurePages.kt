@@ -196,10 +196,10 @@ private fun SourceBar(state: UiState, live: Live?, onCalibrate: () -> Unit, onOb
     fun color(on: Boolean, off: Boolean) = if (on) LIVE_GREEN else if (off) colors.outlineVariant else LOST_RED
 
     @Composable
-    fun RowScope.item(steps: List<String>, color: Color, spoken: String, enabled: Boolean, hint: String?, onClick: () -> Unit) = Column(
-        Modifier.weight(1f).fillMaxHeight().then(if (three) Modifier.clip(RoundedCornerShape(18.dp)).background(colors.surfaceBright) else Modifier.clip(RoundedCornerShape(12.dp)))
+    fun RowScope.item(steps: List<String>, color: Color, spoken: String, enabled: Boolean, hint: String?, width: Float = 1f, onClick: () -> Unit) = Column(
+        Modifier.weight(width).fillMaxHeight().then(if (three) Modifier.clip(RoundedCornerShape(18.dp)).background(colors.surfaceBright) else Modifier.clip(RoundedCornerShape(12.dp)))
             .clickable(enabled = enabled, onClickLabel = hint, role = Role.Button, onClick = onClick).semantics { contentDescription = spoken }
-            .heightIn(min = if (three) 44.dp else 32.dp).padding(horizontal = 6.dp, vertical = if (three) 8.dp else 2.dp),
+            .heightIn(min = if (three) 44.dp else 32.dp).padding(horizontal = 3.dp, vertical = if (three) 8.dp else 2.dp),
         Arrangement.Center, Alignment.CenterHorizontally
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -208,7 +208,7 @@ private fun SourceBar(state: UiState, live: Live?, onCalibrate: () -> Unit, onOb
             Crossfade(turn % steps.size, label = "Status") { at ->
                 BasicText(
                     steps.getOrElse(at) { steps[0] }, Modifier.clearAndSetSemantics { }, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodySmall.digits().copy(color = colors.onSurface, fontSize = 14.sp), autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 14.sp, stepSize = 0.5.sp)
+                    style = MaterialTheme.typography.bodySmall.digits().copy(color = colors.onSurface, fontSize = 13.sp), autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 13.sp, stepSize = 0.5.sp)
                 )
             }
         }
@@ -224,10 +224,10 @@ private fun SourceBar(state: UiState, live: Live?, onCalibrate: () -> Unit, onOb
         if (three) Arrangement.spacedBy(8.dp) else Arrangement.Start
     ) {
         item(gpsSteps, if (gps.on && !gps.good) AMBER else color(gps.good, live == null), (listOf(gpsName) + if (gps.on) details else listOf(noSignal)).joinToString(), gpsSteps.size > 1, null) { turn++ }
-        item(listOfNotNull(calibration, "RaceBox".takeIf { box && !measuring }), if (live?.settling == true) AMBER else color(aligned, live == null), listOfNotNull(calibration, "RaceBox".takeIf { box }, answer).joinToString(), live != null, stringResource(R.string.learn_yes), onCalibrate)
+        item(listOfNotNull(calibration, "RaceBox".takeIf { box && !measuring }), if (live?.settling == true) AMBER else color(aligned, live == null), listOfNotNull(calibration, "RaceBox".takeIf { box }, answer).joinToString(), live != null, stringResource(R.string.learn_yes), if (three) 1f else 0.8f, onCalibrate) // kürzer als die Angaben daneben
         item(
             if (measuring) listOf(listOfNotNull("OBD", pace).joinToString(" | ")) else listOfNotNull("OBD", teach.takeIf { untaught }, listOfNotNull(adapter, pace).joinToString(" | ").ifEmpty { null }),
-            if (untaught) AMBER else color(obd, !lost), listOfNotNull(link, adapter, pace, teach.takeIf { untaught }).joinToString(), true, stringResource(R.string.open_devices), onObd
+            if (untaught) AMBER else color(obd, !lost), listOfNotNull(link, adapter, pace, teach.takeIf { untaught }).joinToString(), true, stringResource(R.string.open_devices), onClick = onObd
         )
     }
 }
