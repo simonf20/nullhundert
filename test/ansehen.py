@@ -115,11 +115,10 @@ try:
         S('input keyevent BACK'); time.sleep(1.5)
     wisch=lambda: (S('input swipe 850 900 200 900 200'),time.sleep(1))
     reiter=lambda x: (S(f'input tap {x} 2230'),time.sleep(1.5))
-    demo('Aus dem Stand',45); reiter(896); time.sleep(1); erste(); time.sleep(2); pic('a0')
-    for k in range(5): S('input swipe 540 1900 540 700 400'); time.sleep(1.5); pic(f'a{k+1}')
-    back(); time.sleep(1); reiter(660); time.sleep(1)
-    for k in range(5): S('input swipe 540 1900 540 700 400'); time.sleep(1.2); pic(f'b{k}')
-    zahnrad(); time.sleep(1); tap('Ziel und Abschnitte',scroll=3); time.sleep(1); pic('b6'); back(); back()
+    demo('Aus dem Stand',45); reiter(896); time.sleep(1); erste(); time.sleep(2)
+    for k in range(7): S('input swipe 540 1450 540 500 500'); time.sleep(2); pic(f'a{k}')
+    k=[x for x in nodes() if re.search('OpenStreetMap|Google Maps|Karte',x[0]+str(x[1]))]; print('KARTE',k)
+    S('logcat -d > /data/local/tmp/l.txt'); print(S("grep -iE 'Google Maps Android API|FATAL|AndroidRuntime' /data/local/tmp/l.txt")[-1500:])
     names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
     for x in names:
         t=S(f'run-as {A} cat files/{x}.txt')
