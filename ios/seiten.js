@@ -1031,7 +1031,7 @@ export function SettingsPage({ toDevices, cfg, onChange, off, onDemo, onConfig, 
 }
 
 const styles = StyleSheet.create({
-  page: { paddingHorizontal: 16, paddingTop: 18, gap: 12 },
+  page: { paddingHorizontal: 16, paddingTop: 8, gap: 12 },
   bigRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   big: { fontSize: 88, fontWeight: '700', letterSpacing: -3.5, flexShrink: 1, ...tabular },
   runTime: { fontSize: 30, marginTop: -2, fontWeight: '700', letterSpacing: -0.8, ...tabular },

@@ -330,7 +330,7 @@ export function LoadForm({ form, onChange }) {
 }
 
 const styles = StyleSheet.create({
-  page: { paddingHorizontal: 16, paddingTop: 18, paddingBottom: 30 },
+  page: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 30 },
   hint: { paddingHorizontal: 4, fontSize: 13 },
   small: { fontSize: 15, marginTop: 1 },
   back: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 4 },

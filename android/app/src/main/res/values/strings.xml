@@ -399,8 +399,8 @@
     <string name="obd_mix">Lambda</string>
     <string name="obd_trim_short">Short fuel trim</string>
     <string name="obd_trim_long">Long fuel trim</string>
-    <string name="obd_cat_front">Cat front</string>
-    <string name="obd_cat_rear">Cat rear</string>
+    <string name="obd_cat_front">Before cat</string>
+    <string name="obd_cat_rear">After cat</string>
     <string name="obd_speed">Speed from OBD</string>
     <string name="obd_speed_detail">Replaces the speed from the phone GPS while the adapter is connected. It arrives more often and in tunnels too, and the GPS keeps it calibrated. External GPS always comes first.</string>
     <string name="code_p0299">boost too low</string>

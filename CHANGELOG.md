@@ -7,6 +7,7 @@
 - Statuszeile: wieder nur eine Zeile. Vor der Messung lösen sich GPS, Abweichung und Satelliten alle 5 Sekunden ab, im selben Takt Kalibrierung und RaceBox Gyro sowie OBD und der Name des Adapters. Während der Messung steht die Abweichung, alle 8 Sekunden kurz die Satelliten
 - Große Karte: Sie bleibt beim Ziehen an der Schublade ruhig stehen, statt sich ständig neu zu zeichnen. Die Auswahl der Werte unter dem Diagramm lässt sich einklappen
 - Geschätzte Motorleistung: kW deutlich kleiner
+- „Kat vorn“ und „Kat hinten“ heißen jetzt „Vor Kat“ und „Nach Kat“
 - Favorit: Der Knopf steht am Ende der Fahrt, oben zeigt eine Zeile Stern und Name. Zwei Hinweistexte in den Fahrtdetails sind weg
 
 ### iPhone 1.27.1
@@ -14,9 +15,10 @@
 - Statuszeile: wieder nur eine Zeile. Vor der Messung lösen sich GPS, Abweichung und Satelliten alle 5 Sekunden ab, im selben Takt Kalibrierung und RaceBox Gyro sowie OBD und der Name des Adapters. Während der Messung steht die Abweichung, alle 8 Sekunden kurz die Satelliten
 - Große Karte: Sie bleibt beim Ziehen an der Schublade ruhig stehen, statt sich ständig neu zu zeichnen. Die Auswahl der Werte unter dem Diagramm lässt sich einklappen
 - Geschätzte Motorleistung: kW deutlich kleiner
+- „Kat vorn“ und „Kat hinten“ heißen jetzt „Vor Kat“ und „Nach Kat“
 - Favorit: Der Knopf steht am Ende der Fahrt, oben zeigt eine Zeile Stern und Name. Zwei Hinweistexte in den Fahrtdetails sind weg
 - Titel über der großen Karte: im dunklen Design weiß auf dunkler Kapsel, im hellen umgekehrt
-- Fahrtdetails und Einstellungen: Der Kopf scheint durch, darunter ist mehr Abstand
+- Fahrtdetails und Einstellungen: Der Kopf scheint durch, der Inhalt rollt sichtbar darunter
 
 ### Android 1.27.0
 

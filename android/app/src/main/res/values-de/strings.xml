@@ -397,8 +397,8 @@
     <string name="obd_mix">Lambda</string>
     <string name="obd_trim_short">Gemischkorrektur kurz</string>
     <string name="obd_trim_long">Gemischkorrektur lang</string>
-    <string name="obd_cat_front">Kat vorn</string>
-    <string name="obd_cat_rear">Kat hinten</string>
+    <string name="obd_cat_front">Vor Kat</string>
+    <string name="obd_cat_rear">Nach Kat</string>
     <string name="obd_speed">Geschwindigkeit von OBD</string>
     <string name="obd_speed_detail">Ersetzt die Geschwindigkeit vom Handy-GPS, solange der Adapter verbunden ist. Sie kommt öfter und auch im Tunnel, das GPS gleicht sie ab. Externes GPS geht immer vor.</string>
     <string name="code_p0299">Ladedruck zu niedrig</string>
