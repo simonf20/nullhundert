@@ -129,7 +129,7 @@ function readRun(o) {
   if (o.net === true) run.net = true;
   if (o.side !== undefined && o.side !== null) run.side = num(o.side, 0, 10);
   const obd = Object.entries(o.obd ?? {}).filter(([key]) => VALUES[key]);
-  if (obd.length) run.obd = Object.fromEntries(obd.map(([key, rows]) => [key, list(rows, 20000).map(([t, v]) => [num(t), num(v, -1e5, 1e5)])]));
+  if (obd.length) run.obd = Object.fromEntries(obd.map(([key, rows]) => [key, list(rows, 20000).map(([t, v]) => [num(t), num(v, -1e6, 1e6)])]));
   return run;
 }
 
@@ -138,7 +138,7 @@ function readDrive(o, rows) {
   if (!keys.every((k) => VALUES[k])) fail();
   const points = rows.map((row) => {
     const p = row.split(',').map((v) => (v.trim() === '' ? null : Number(v)));
-    return [num(p[0], 0, 1e7), num(p[1], -90, 90), num(p[2], -180, 180), num(p[3], 0, 1000), opt(p[4], -10000, 10000), opt(p[5], -10, 10) ?? 0, ...keys.map((_, i) => opt(p[6 + i], -1e5, 1e5) ?? 0)];
+    return [num(p[0], 0, 1e7), num(p[1], -90, 90), num(p[2], -180, 180), num(p[3], 0, 1000), opt(p[4], -10000, 10000), opt(p[5], -10, 10) ?? 0, ...keys.map((_, i) => opt(p[6 + i], -1e6, 1e6) ?? 0)];
   });
   if (points.length < 2 || points.length > MAX_POINTS) fail();
   const drive = {
@@ -149,7 +149,7 @@ function readDrive(o, rows) {
   if (typeof o.guest === 'number') drive.guest = o.guest;
   if (keys.length) {
     drive.obd = keys;
-    drive.max.obd = Object.fromEntries(Object.entries(o.max.obd ?? {}).filter(([key]) => VALUES[key]).map(([key, v]) => [key, num(v, -1e5, 1e5)]));
+    drive.max.obd = Object.fromEntries(Object.entries(o.max.obd ?? {}).filter(([key]) => VALUES[key]).map(([key, v]) => [key, num(v, -1e6, 1e6)]));
   }
   return { drive, points };
 }

@@ -227,6 +227,7 @@ private class Engine(specs: Specs, private val electric: Boolean) {
             ObdValue.LAMBDA to pick(0.85, 1.0), ObdValue.TRIM_SHORT to 1.6, ObdValue.TRIM_LONG to 2.3, ObdValue.INTAKE to 24 + heat, ObdValue.COOLANT to 88.0,
             ObdValue.OIL to 94 + heat / 2, ObdValue.CAT_FRONT to 640 + heat * 12, ObdValue.CAT_REAR to 590 + heat * 8, ObdValue.OUTSIDE to 8.0, ObdValue.VOLT to 14.2,
             ObdValue.TORQUE_GOAL to if (full) most(rpm) * 1.02 else torque, ObdValue.BOOST_GOAL to pick(1.5, 0.0), ObdValue.FILL to if (pedal > 0) 40 + 130 * spool else 20.0,
+            ObdValue.TURBO to if (full) 45_000 + 105_000 * spool else 30_000.0, ObdValue.WASTEGATE to pick(35.0, 90.0), ObdValue.TURBINE to 760 + heat * 15, ObdValue.COOLER to 28 + heat,
             ObdValue.EXHAUST to 700 + heat * 14, ObdValue.TANK to 62.0, ObdValue.ETHANOL to 5.0, ObdValue.BATTERY to 80.0
         )
     }

@@ -598,6 +598,17 @@
     <string name="obd_torque_goal">Torque (target)</string>
     <string name="obd_boost_goal">Boost (target)</string>
     <string name="obd_fill">Cylinder charge</string>
+    <string name="obd_turbo">Turbo speed</string>
+    <string name="obd_wastegate">Wastegate</string>
+    <string name="obd_cooler">Charge air cooler</string>
+    <string name="obd_turbine">Exhaust before turbo</string>
+    <string name="detail_turbo">Turbo speed, max.</string>
+    <string name="detail_wastegate">Wastegate, mean</string>
+    <string name="detail_end">Boost at max. rpm</string>
+    <string name="detail_cooler">Charge air cooler, max.</string>
+    <string name="detail_turbine">Exhaust before turbo, max.</string>
+    <string name="detail_above">Above outside air</string>
+    <string name="detail_partial">Values at part load, full load not reached.</string>
     <string name="obd_exhaust">Exhaust temperature</string>
     <string name="obd_tank">Fuel level</string>
     <string name="obd_ethanol">Ethanol content</string>
@@ -678,7 +689,7 @@
     <string name="say_spot_in">%1$d meters to go</string>
     <string name="say_spot_go">Now</string>
     <string name="sats">%1$d satellites</string>
-    <string name="learn_source">Gyro sensor source: %1$s</string>
+    <string name="learn_source">Gyro sensor: %1$s</string>
     <string name="inner_sensor">internal Android</string>
     <string name="racebox">RaceBox</string>
     <string name="status_turns">Rotate the status</string>

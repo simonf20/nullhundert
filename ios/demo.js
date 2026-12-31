@@ -137,7 +137,7 @@ class Engine {
     return {
       rpm, torque, power, boost: full ? -0.5 + 1.95 * spool : pedal ? 0.2 : -0.5, pedal, throttle: full ? 98 : pedal, load: pedal || 18, car: Math.round(speed),
       timing: full ? 5 + rpm / 1400 - (knock ? 5.5 : 0) : 25, inject: full ? 292 : 280, rail: full ? 245 : 90, fuel: power * 0.24 + 1, maf: power * 0.75,
-      torqueGoal: full ? this.most(rpm) * 1.02 : torque, boostGoal: full ? 1.5 : 0, fill: pedal ? 40 + 130 * spool : 20, exhaust: 700 + this.heat * 14, tank: 62, ethanol: 5, battery: 80,
+      torqueGoal: full ? this.most(rpm) * 1.02 : torque, boostGoal: full ? 1.5 : 0, fill: pedal ? 40 + 130 * spool : 20, exhaust: 700 + this.heat * 14, turbo: full ? 45000 + 105000 * spool : 30000, wastegate: full ? 35 : 90, turbine: 760 + this.heat * 15, cooler: 28 + this.heat, tank: 62, ethanol: 5, battery: 80,
       mix: full ? 0.86 : 1, lambda: full ? 0.85 : 1, trimShort: 1.6, trimLong: 2.3, intake: 24 + this.heat, coolant: 88, oil: 94 + this.heat / 2,
       catFront: 640 + this.heat * 12, catRear: 590 + this.heat * 8, outside: 8, volt: 14.2,
     };

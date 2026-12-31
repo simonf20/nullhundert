@@ -17,7 +17,8 @@ const PIDS = {
   0x33: [1, (b) => b[0]], 0x34: [4, ratio], 0x3c: [2, hot], 0x3e: [2, hot], 0x42: [2, (b) => word(b) / 1000], 0x43: [2, (b) => (word(b) * 100) / 255], 0x44: [2, ratio], 0x46: [1, temp], 0x49: [1, percent],
   0x4f: [4, (b) => b[3] * 10], 0x52: [1, percent], 0x5b: [1, percent], 0x59: [2, (b) => word(b) / 10], 0x5c: [1, temp], 0x5d: [2, (b) => word(b) / 128 - 210], 0x5e: [2, (b) => word(b) / 20],
   0x61: [1, (b) => b[0] - 125], 0x62: [1, (b) => b[0] - 125], 0x63: [2, (b) => word(b)], 0x70: [10, (b) => first(b, (v) => v / 32)], 0x78: [9, (b) => first(b, (v) => v / 10 - 40)],
-  0x87: [5, (b) => word(b, 1) / 32], 0x8e: [1, (b) => b[0] - 125],
+  0x72: [5, (b) => (b[0] & 2 ? percent([b[2]]) : first(b, () => percent([b[1]])))], 0x74: [5, (b) => first(b, (v) => v * 10)], 0x75: [7, (b) => (b[0] & 4 ? word(b, 3) / 10 - 40 : NaN)],
+  0x77: [5, (b) => first(b, () => b[1] - 40)], 0x87: [5, (b) => word(b, 1) / 32], 0x8e: [1, (b) => b[0] - 125],
 };
 
 /**
@@ -47,6 +48,8 @@ export const VALUES = {
     or: [{ from: [0x0b], once: [0x33, 0x4f], calc: (map, air, top) => bar(top ? (map * top) / 255 : map, air) }, { from: [0x0b], once: [0x33], calc: bar }],
   },
   boostGoal: { name: 'Ladedruck (Soll)', unit: 'bar', digits: 2, from: [0x70], once: [0x33], calc: bar, pace: 'mid', least: [0, 1] },
+  turbo: { name: 'Turbodrehzahl', unit: 'U/min', digits: 0, from: [0x74], calc: same, pace: 'mid', least: [0, 100000] },
+  wastegate: { name: 'Wastegate', unit: '%', digits: 0, from: [0x72], calc: same, pace: 'mid', least: [0, 100] },
   pedal: { name: 'Gaspedal', unit: '%', digits: 0, from: [0x49], calc: same, least: [0, 100] },
   throttle: { name: 'Drosselklappe', unit: '%', digits: 0, from: [0x11], calc: same, pace: 'mid', least: [0, 100] },
   load: { name: 'Motorlast', unit: '%', digits: 0, from: [0x04], calc: same, pace: 'mid', least: [0, 100] },
@@ -67,6 +70,8 @@ export const VALUES = {
   catFront: { name: 'Kat vorn', unit: '°C', digits: 0, from: [0x3c], calc: same, pace: 'slow', least: [200, 800] },
   catRear: { name: 'Kat hinten', unit: '°C', digits: 0, from: [0x3e], calc: same, pace: 'slow', least: [200, 800] },
   exhaust: { name: 'Abgastemperatur', unit: '°C', digits: 0, from: [0x78], calc: same, pace: 'slow', least: [200, 800] },
+  turbine: { name: 'Abgas vor Turbo', unit: '°C', digits: 0, from: [0x75], calc: same, pace: 'slow', least: [200, 800] },
+  cooler: { name: 'Ladeluftkühler', unit: '°C', digits: 0, from: [0x77], calc: same, pace: 'slow', least: [0, 60] },
   outside: { name: 'Außentemperatur', unit: '°C', digits: 0, from: [0x46], calc: same, pace: 'slow', least: [0, 30] },
   volt: { name: 'Bordspannung', unit: 'V', digits: 1, from: [0x42], calc: same, pace: 'slow', least: [11, 15] },
   tank: { name: 'Tankfüllung', unit: '%', digits: 0, from: [0x2f], calc: same, pace: 'slow', least: [0, 100] },
@@ -81,11 +86,11 @@ export const SEEN_VALUES = ['rpm', 'gear', 'torque', 'power', 'boost', 'pedal', 
 /** Diese kommen so oft wie möglich. Alle anderen füllen nur freie Plätze und bremsen darum nicht. */
 export const FAST_VALUES = Object.keys(VALUES).filter((key) => !VALUES[key].pace);
 /** Was es nur mit Verbrennungsmotor gibt. Für Elektroautos blendet die App es aus. */
-const ENGINE_ONLY = ['gear', 'boost', 'boostGoal', 'throttle', 'fill', 'timing', 'inject', 'rail', 'fuel', 'maf', 'mix', 'lambda', 'trimShort', 'trimLong', 'intake', 'oil', 'catFront', 'catRear', 'exhaust', 'tank', 'ethanol'];
+const ENGINE_ONLY = ['gear', 'boost', 'boostGoal', 'turbo', 'wastegate', 'turbine', 'cooler', 'throttle', 'fill', 'timing', 'inject', 'rail', 'fuel', 'maf', 'mix', 'lambda', 'trimShort', 'trimLong', 'intake', 'oil', 'catFront', 'catRear', 'exhaust', 'tank', 'ethanol'];
 /** Werte, die zum Auto passen: nach dem ersten Verbinden, was es liefert, davor nach dem Antrieb. device = gemerkter Adapter, car = Auto des Profils. */
 export const fitting = (device, car) => Object.keys(VALUES).filter((key) => (device?.offers ? device.offers.includes(key) : !(car?.fuel === 'E' && ENGINE_ONLY.includes(key))));
 /** Das braucht die Motoranalyse. Während der Messung fragt die App diese Werte immer mit ab. */
-export const ANALYSIS = Object.keys(VALUES).filter((key) => !['outside', 'gear', 'fill', 'tank', 'ethanol', 'battery'].includes(key));
+export const ANALYSIS = Object.keys(VALUES).filter((key) => !['gear', 'fill', 'tank', 'ethanol', 'battery'].includes(key));
 
 // Bluetooth-Merkmale gängiger Adapter: [Antworten, Befehle]. Der Veepeak nutzt das erste Paar.
 const uuid = (short) => `0000${short}-0000-1000-8000-00805f9b34fb`;

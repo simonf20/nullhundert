@@ -61,7 +61,8 @@ class EngineInfo(
 /** Ein Wert der Einzelheiten, etwa der höchste Ladedruck. */
 class Detail(@param:StringRes val name: Int, val value: Double, val unit: String, val digits: Int)
 
-class DetailGroup(@param:StringRes val title: Int, val items: List<Detail>)
+/** partial = Die Fahrt kam nicht auf Volllast, die Werte stammen aus der ganzen Beschleunigung */
+class DetailGroup(@param:StringRes val title: Int, val items: List<Detail>, val partial: Boolean = false)
 
 class HeatEffect(val per10: Double, val count: Int)
 
@@ -72,6 +73,7 @@ class DistanceTime(val seconds: Double, val kmh: Double)
 object Motor {
 
     private const val PS = 7023.5 // Nm · U/min je PS
+    private const val ENOUGH = 3 // so viele Werte braucht ein Mittel oder ein kleinster Wert
     private const val FULL = 90 // % Gaspedal, ab hier gilt Vollgas
     private const val BIN = 250 // U/min
     private const val G = 9.81
@@ -322,8 +324,10 @@ object Motor {
         var worst = 0.0 to 0.0
         var count = 0
         var last = -9.0
+        var seen = 0
         for (part in parts) {
             val rows = all.filter { it.t > part.from + 0.4 && it.t < part.to - 0.15 && data.full(it.t) }
+            seen += rows.size
             fun high(from: Double, to: Double) = rows.filter { it.t in from..to }.maxOfOrNull { it.value } ?: -99.0
             for (p in rows) {
                 val drop = min(high(p.t - 1, p.t), high(p.t, p.t + 1)) - p.value
@@ -335,7 +339,7 @@ object Motor {
                 }
             }
         }
-        return Triple(worst.first, worst.second, count)
+        return if (seen < ENOUGH) null else Triple(worst.first, worst.second, count)
     }
 
     private class Span(rows: List<Double>) {
@@ -351,7 +355,11 @@ object Motor {
     private fun fullRows(data: Data, key: ObdValue, parts: List<GearPart>) =
         if (data[key] == null) emptyList() else data.dense(key).filter { p -> data.full(p.t) && parts.any { p.t > it.from + 0.5 && p.t < it.to } }
 
-    private fun fullSpan(data: Data, key: ObdValue, parts: List<GearPart>) = span(fullRows(data, key, parts))
+    private fun fullSpan(data: Data, key: ObdValue, parts: List<GearPart>) = span(fullRows(data, key, parts).takeIf { it.size >= ENOUGH })
+
+    /** Dasselbe ohne Vollgas, für Fahrten bei Teillast. */
+    private fun partSpan(data: Data, key: ObdValue, parts: List<GearPart>) =
+        if (data[key] == null) null else span(data.dense(key).filter { p -> parts.any { p.t > it.from + 0.3 && p.t < it.to } }.takeIf { it.size >= ENOUGH })
 
     /** Wie weit der Istwert bei Vollgas im Mittel unter der Vorgabe bleibt, als Abstand und Vorgabe. Der Aufbau am Anfang zählt nicht. */
     private fun shortfall(data: Data, goal: ObdValue, real: ObdValue, parts: List<GearPart>): Pair<Double, Double>? {
@@ -402,7 +410,10 @@ object Motor {
      * Einen Klopfsensor gibt keine OBD-Norm aus. Kurze Einbrüche im Zündwinkel bei Vollgas sind das, was davon zu sehen ist.
      */
     private fun detailsOf(data: Data, parts: List<GearPart>, fuel: String?): List<DetailGroup> {
-        fun full(key: ObdValue) = fullSpan(data, key, parts)
+        // Kam die Fahrt nicht auf Volllast, zählt die ganze Beschleunigung. Die Seite nennt das dann.
+        val some = HashSet<ObdValue>()
+        fun full(key: ObdValue) = fullSpan(data, key, parts) ?: partSpan(data, key, parts)?.also { some += key }
+        fun partly(vararg keys: ObdValue) = keys.any { it in some }
         fun turn(rpm: Double) = (rpm / 50).roundToInt() * 50.0
         val rpm = ObdValue.RPM.unit
         val boost = boostOf(data)
@@ -427,7 +438,18 @@ object Motor {
             full(ObdValue.INJECT)?.let { Detail(R.string.obd_inject, it.mean, "°", 0) }
         )
         val apart = mixture.size > 1 && supply.size > 1 // Allein lohnt ein einzelner Wert keine Seite
+        // Fällt der Druck bei hoher Drehzahl deutlich ab, ist der Lader an seiner Grenze
+        val end = if (boost == null) null else data[ObdValue.BOOST].at(data.rpm.maxBy { it.value }.t - 0.2)?.takeIf { it > 0.2 }
+        val outside = span(data[ObdValue.OUTSIDE])
+        val gate = full(ObdValue.WASTEGATE)
+        val air = listOfNotNull(
+            full(ObdValue.MAF)?.let { Detail(R.string.detail_maf, it.max, "g/s", 0) }, full(ObdValue.FILL)?.let { Detail(R.string.detail_fill, it.max, "%", 0) },
+            full(ObdValue.LOAD)?.let { Detail(R.string.detail_load, it.max, "%", 0) }, fullSpan(data, ObdValue.THROTTLE, parts)?.let { Detail(R.string.detail_throttle, it.min, "%", 0) }
+        )
+        val mixed = partly(ObdValue.MIX, ObdValue.LAMBDA, ObdValue.TRIM_SHORT)
+        val supplied = partly(ObdValue.RAIL, ObdValue.FUEL, ObdValue.INJECT)
         val fumes = listOfNotNull(
+            span(data[ObdValue.TURBINE])?.let { Detail(R.string.detail_turbine, it.max, "°C", 0) },
             span(data[ObdValue.EXHAUST])?.let { Detail(R.string.detail_exhaust, it.max, "°C", 0) },
             span(data[ObdValue.CAT_FRONT])?.let { Detail(R.string.detail_cat_front, it.max, "°C", 0) }, span(data[ObdValue.CAT_REAR])?.let { Detail(R.string.detail_cat_rear, it.max, "°C", 0) }
         )
@@ -435,8 +457,10 @@ object Motor {
             DetailGroup(R.string.obd_boost, listOfNotNull(
                 boost?.let { Detail(R.string.boost_max, it.max, "bar", 2) }, boost?.let { Detail(R.string.boost_at, turn(it.rpm), rpm, 0) },
                 boost?.build?.let { Detail(R.string.boost_build, it, "s", 1) }, boost?.buildRpm?.let { Detail(R.string.boost_there, turn(it), rpm, 0) },
-                push?.let { Detail(R.string.detail_goal, it.second, "bar", 2) }, push?.let { Detail(R.string.detail_gap, -it.first, "bar", 2) }
-            )),
+                push?.let { Detail(R.string.detail_goal, it.second, "bar", 2) }, push?.let { Detail(R.string.detail_gap, -it.first, "bar", 2) },
+                end?.let { Detail(R.string.detail_end, it, "bar", 2) }, span(data[ObdValue.TURBO])?.let { Detail(R.string.detail_turbo, it.max, rpm, 0) },
+                gate?.let { Detail(R.string.detail_wastegate, it.mean, "%", 0) }
+            ), partly(ObdValue.WASTEGATE)),
             DetailGroup(R.string.check_torque_goal, wish?.let { (gap, goal) ->
                 listOf(Detail(R.string.detail_actual, goal - gap, "Nm", 0), Detail(R.string.detail_goal, goal, "Nm", 0), Detail(R.string.detail_gap, -gap, "Nm", 0), Detail(R.string.detail_gap, -100 * gap / goal, "%", 1))
             }.orEmpty()),
@@ -444,15 +468,14 @@ object Motor {
                 retard?.let { Detail(R.string.detail_retard, it.first, "°", 1) }, retard?.takeIf { it.first >= RETARD }?.let { Detail(R.string.boost_at, turn(it.second), rpm, 0) },
                 retard?.let { Detail(R.string.detail_retards, it.third.toDouble(), "", 0) },
                 timing?.let { Detail(R.string.detail_timing, it.mean, "°", 1) }, timing?.let { Detail(R.string.detail_timing_min, it.min, "°", 1) }
-            )),
-            DetailGroup(R.string.detail_mixture, if (apart) mixture else emptyList()), DetailGroup(R.string.detail_supply, if (apart) supply else emptyList()),
-            DetailGroup(R.string.detail_mix, if (apart) emptyList() else mixture + supply),
-            DetailGroup(R.string.detail_air, listOfNotNull(
-                full(ObdValue.MAF)?.let { Detail(R.string.detail_maf, it.max, "g/s", 0) }, full(ObdValue.FILL)?.let { Detail(R.string.detail_fill, it.max, "%", 0) },
-                full(ObdValue.LOAD)?.let { Detail(R.string.detail_load, it.max, "%", 0) }, full(ObdValue.THROTTLE)?.let { Detail(R.string.detail_throttle, it.min, "%", 0) }
-            )),
+            ), partly(ObdValue.TIMING)),
+            DetailGroup(R.string.detail_mixture, if (apart) mixture else emptyList(), mixed), DetailGroup(R.string.detail_supply, if (apart) supply else emptyList(), supplied),
+            DetailGroup(R.string.detail_mix, if (apart) emptyList() else mixture + supply, mixed || supplied),
+            DetailGroup(R.string.detail_air, air, partly(ObdValue.MAF, ObdValue.FILL, ObdValue.LOAD)),
             DetailGroup(R.string.detail_heat, listOfNotNull(
                 intake?.let { Detail(R.string.detail_intake, it.first, "°C", 0) }, intake?.let { Detail(R.string.detail_intake_rise, it.max - it.first, "°C", 0) },
+                if (intake == null || outside == null) null else Detail(R.string.detail_above, intake.max - outside.mean, "°C", 0),
+                span(data[ObdValue.COOLER])?.let { Detail(R.string.detail_cooler, it.max, "°C", 0) },
                 span(data[ObdValue.COOLANT])?.let { Detail(R.string.detail_coolant, it.max, "°C", 0) }, span(data[ObdValue.OIL])?.let { Detail(R.string.detail_oil, it.max, "°C", 0) }
             ) + if (fumes.size > 1) emptyList() else fumes),
             DetailGroup(R.string.check_exhaust, fumes),

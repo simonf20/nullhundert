@@ -1067,6 +1067,8 @@ object Runs {
         if (!prefs.getBoolean("carAllOn", false)) {
             // Einmalig beim Update auf 1.28.3: alles für Android Auto an
             prefs.edit().putBoolean("carAllOn", true).putBoolean("carSpeed", true).putBoolean("stayReady", true).putBoolean("stopOnDisconnect", true).apply()
+            // Mit schnellen Adaptern zählte die App Gänge doppelt, darum lernt sie sie einmal neu
+            prefs.edit().remove("learned").apply()
         }
         if (!prefs.getBoolean("has60", false)) {
             // Einmalig beim Update auf 1.28.2 ergänzen

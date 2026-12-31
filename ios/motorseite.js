@@ -308,10 +308,11 @@ function Details({ details, checks }) {
   if (!details.length) return null;
   return (
     <SwipeCard
-      pages={details.map(([name, items]) => [t(name), (
+      pages={details.map(([name, items, partial]) => [t(name), (
         <View key={name} style={{ gap: 8 }}>
           <Tiles inner columns={2} items={items.map(([label, value, unit, digits], i) => ({ id: `${i}${label}`, label: t(label), value: number(value, digits), unit: unitText(unit) }))} />
           <Verdict checks={checks.filter((c) => TOPICS[name].includes(c.key))} />
+          {partial && <Text style={[s.soft, styles.hint, { paddingHorizontal: 6 }]}>{t('Werte bei Teillast, Volllast nicht erreicht.')}</Text>}
           {name === 'Zündung und Klopfen' && <Text style={[s.soft, styles.hint, { paddingHorizontal: 6 }]}>{t('Das Signal des Klopfsensors ist über OBD nicht verfügbar. Eine kurzzeitige Zündwinkelrücknahme bei Volllast weist meist auf klopfende Verbrennung hin, z. B. durch hohe Temperatur oder geringe Oktanzahl.')}</Text>}
         </View>
       )])} />
@@ -319,9 +320,9 @@ function Details({ details, checks }) {
 }
 
 const GROUPS = [
-  ['drive', 'Antrieb', ['rpm', 'gear', 'torque', 'torqueGoal', 'power', 'boost', 'boostGoal', 'pedal', 'throttle']],
+  ['drive', 'Antrieb', ['rpm', 'gear', 'torque', 'torqueGoal', 'power', 'boost', 'boostGoal', 'turbo', 'wastegate', 'pedal', 'throttle']],
   ['burn', 'Verbrennung', ['timing', 'mix', 'lambda', 'rail', 'inject', 'trimShort', 'fuel', 'maf', 'load']],
-  ['heat', 'Wärme', ['intake', 'coolant', 'oil', 'exhaust', 'catFront', 'catRear']],
+  ['heat', 'Wärme', ['intake', 'coolant', 'oil', 'cooler', 'exhaust', 'turbine', 'catFront', 'catRear']],
 ];
 
 function Values({ run, wanted }) {
@@ -334,7 +335,7 @@ function Values({ run, wanted }) {
     <>
       <Text accessibilityRole="header" style={s.heading}>{t('Verläufe')}</Text>
       {groups.length > 1 && <Chips value={key} onChange={setPicked} choices={groups.map(([k, name]) => [k, t(name)])} />}
-      <View style={s.card}><EngineCharts key={`${run.time}${key}${keys.length}`} run={run} keys={keys} /></View>
+      <View style={[s.card, { paddingTop: 2 }]}><EngineCharts key={`${run.time}${key}${keys.length}`} run={run} keys={keys} /></View>
     </>
   );
 }

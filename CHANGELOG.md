@@ -4,6 +4,9 @@
 
 ### Android 1.28.3
 
+- Gang: Mit schnellen OBD-Adaptern lernte die App beim Anfahren mit schleifender Kupplung falsche Übersetzungen und zählte die Gänge zu hoch. Sie lernt sie jetzt einmal neu
+- Analyse: Seiten wie Gemisch, Kraftstoff sowie Luft und Last gibt es auch für Fahrten ohne Volllast, mit Hinweis. Neu sind Turbodrehzahl, Wastegate, Druck bei höchster Drehzahl, Ladeluftkühler, Abgas vor Turbo und der Abstand der Ansaugluft zur Außenluft, soweit das Fahrzeug sie meldet
+- „Zündung und Klopfen“ meldet ohne genügend Werte bei Volllast nicht mehr „Unauffällig“
 - Fahrtdetails: „Höhe (m ü. NHN)“. Das GPS im Handy lieferte die Höhe über dem Ellipsoid, in Deutschland knapp 50 m zu viel. Ab Android 14 rechnet die App sie um
 - „Reibung abziehen“ gilt für die ganze Leistungskurve: Kurve, Drehmoment und Leistung zeigen nur noch den gewählten Wert. Im Vergleich folgen auch die Höchstwerte und die Werte über OBD dem Schalter
 - Vergleich: „Geschätzte Leistung aus Beschleunigung“ statt „Leistung aus der Fahrt“
@@ -15,6 +18,9 @@
 
 ### iPhone 1.28.3
 
+- Gang: Mit schnellen OBD-Adaptern lernte die App beim Anfahren mit schleifender Kupplung falsche Übersetzungen und zählte die Gänge zu hoch. Sie lernt sie jetzt einmal neu
+- Analyse: Seiten wie Gemisch, Kraftstoff sowie Luft und Last gibt es auch für Fahrten ohne Volllast, mit Hinweis. Neu sind Turbodrehzahl, Wastegate, Druck bei höchster Drehzahl, Ladeluftkühler, Abgas vor Turbo und der Abstand der Ansaugluft zur Außenluft, soweit das Fahrzeug sie meldet
+- „Zündung und Klopfen“ meldet ohne genügend Werte bei Volllast nicht mehr „Unauffällig“
 - Fahrtdetails: „Höhe (m ü. NHN)“
 - „Reibung abziehen“ gilt für die ganze Leistungskurve: Kurve, Drehmoment und Leistung zeigen nur noch den gewählten Wert. Im Vergleich folgen auch die Höchstwerte und die Werte über OBD dem Schalter
 - Vergleich: „Geschätzte Leistung aus Beschleunigung“ statt „Leistung aus der Fahrt“

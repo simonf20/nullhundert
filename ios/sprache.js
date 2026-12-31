@@ -249,6 +249,13 @@ const EN = {
   'Verbrauch der Fahrt': 'Fuel used in run',
   'Kat vorn, max.': 'Cat front, max.',
   'Kat hinten, max.': 'Cat rear, max.',
+  'Turbodrehzahl, max.': 'Turbo speed, max.',
+  'Wastegate, Mittel': 'Wastegate, mean',
+  'Druck bei max. U/min': 'Boost at max. rpm',
+  'Ladeluftkühler, max.': 'Charge air cooler, max.',
+  'Abgas vor Turbo, max.': 'Exhaust before turbo, max.',
+  'Über Außenluft': 'Above outside air',
+  'Werte bei Teillast, Volllast nicht erreicht.': 'Values at part load, full load not reached.',
   'Spannung, min.': 'Voltage, min.',
   'Spannung, max.': 'Voltage, max.',
   '{x} über OBD': '{x} via OBD',
@@ -605,7 +612,7 @@ const EN = {
   'Verbunden, keine Fahrzeugdaten. Zündung prüfen': 'Connected, no vehicle data. Check ignition',
   'Verbunden, {x} Satelliten': 'Connected, {x} satellites',
   '{x} Satelliten': '{x} satellites',
-  'Quelle Gyrosensor: {x}': 'Gyro sensor source: {x}',
+  'Gyrosensor: {x}': 'Gyro sensor: {x}',
   'intern iPhone': 'internal iPhone',
   'intern': 'internal',
   'Fahrtdetails: Startpunkt direkt unter der Karte. In der großen Karte blätterst du zwischen Diagramm, Werten und Koordinaten und wischst sie nach unten weg': 'Run details: starting point right below the map. In the large map you page between chart, values and coordinates and swipe them down',
@@ -713,6 +720,10 @@ const EN = {
   'Anzeige und Widget im Fahrzeug': 'Display and widget in the car',
   'Ist {x}, Soll {y}': 'Actual {x}, target {y}',
   'Kat hinten': 'Cat rear',
+  'Turbodrehzahl': 'Turbo speed',
+  'Wastegate': 'Wastegate',
+  'Ladeluftkühler': 'Charge air cooler',
+  'Abgas vor Turbo': 'Exhaust before turbo',
   'Kat vorn': 'Cat front',
   'Kein Abfall bei Volllast': 'No drop at full load',
   'Keine Fehler gespeichert': 'No codes stored',
@@ -1020,7 +1031,8 @@ export function setLanguage(choice, device) {
 export function t(text, values = {}) {
   const found = language === 'de' ? text : EN[text];
   if (found === undefined) console.warn('Übersetzung fehlt:', text);
-  return (found ?? text).replace(/\{(\w)\}/g, (_, key) => (key === 'u' ? unitName() : values[key]));
+  // Abkürzungen wie „z. B.“ bleiben in einer Zeile zusammen
+  return (found ?? text).replace(/\b(z|d|u)\. ([Bha])\./g, '$1.\u00a0$2.').replace(/\{(\w)\}/g, (_, key) => (key === 'u' ? unitName() : values[key]));
 }
 
 /** Einheiten der Fahrzeugdaten. */

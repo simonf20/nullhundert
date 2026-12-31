@@ -608,6 +608,7 @@ private fun Details(details: List<DetailGroup>, checks: List<Check>) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Tiles(group.items.map { Fact(stringResource(it.name), "${number(it.value, it.digits)} ${it.unit}") })
                 Verdict(checks.filter { it.key in TOPICS[group.title].orEmpty() })
+                if (group.partial) Soft(stringResource(R.string.detail_partial), Modifier.padding(horizontal = 6.dp))
                 if (group.title == R.string.detail_knock) Soft(stringResource(R.string.knock_hint), Modifier.padding(horizontal = 6.dp))
             }
         }
@@ -615,12 +616,12 @@ private fun Details(details: List<DetailGroup>, checks: List<Check>) {
 }
 
 private enum class ValueGroup(@param:StringRes val title: Int, val keys: List<ObdValue>) {
-    DRIVE(R.string.group_drive, listOf(ObdValue.RPM, ObdValue.GEAR, ObdValue.TORQUE, ObdValue.TORQUE_GOAL, ObdValue.POWER, ObdValue.BOOST, ObdValue.BOOST_GOAL, ObdValue.PEDAL, ObdValue.THROTTLE)),
+    DRIVE(R.string.group_drive, listOf(ObdValue.RPM, ObdValue.GEAR, ObdValue.TORQUE, ObdValue.TORQUE_GOAL, ObdValue.POWER, ObdValue.BOOST, ObdValue.BOOST_GOAL, ObdValue.TURBO, ObdValue.WASTEGATE, ObdValue.PEDAL, ObdValue.THROTTLE)),
     BURN(
         R.string.group_burn,
         listOf(ObdValue.TIMING, ObdValue.MIX, ObdValue.LAMBDA, ObdValue.RAIL, ObdValue.INJECT, ObdValue.TRIM_SHORT, ObdValue.FUEL, ObdValue.MAF, ObdValue.LOAD)
     ),
-    HEAT(R.string.group_heat, listOf(ObdValue.INTAKE, ObdValue.COOLANT, ObdValue.OIL, ObdValue.EXHAUST, ObdValue.CAT_FRONT, ObdValue.CAT_REAR))
+    HEAT(R.string.group_heat, listOf(ObdValue.INTAKE, ObdValue.COOLANT, ObdValue.OIL, ObdValue.COOLER, ObdValue.EXHAUST, ObdValue.TURBINE, ObdValue.CAT_FRONT, ObdValue.CAT_REAR))
 }
 
 @Composable

@@ -32,13 +32,16 @@ class GearBox(known: List<GearRatio> = emptyList()) {
             return null
         }
         // Beim Beschleunigen ist das Auto schon schneller, als es meldet
-        val now = kmh + (last.find { t - it.t > 0.25 }?.let { ((kmh - it.kmh) / (t - it.t) * DELAY).coerceIn(-6.0, 6.0) } ?: 0.0)
+        val now = kmh + (last.findLast { t - it.t > 0.25 }?.let { ((kmh - it.kmh) / (t - it.t) * DELAY).coerceIn(-6.0, 6.0) } ?: 0.0)
         val ratio = rpm / now
-        last = (last.filter { t - it.t < 1.2 } + Sample(t, ratio, kmh)).takeLast(5)
-        val some = last.takeLast(3)
+        last = (last.filter { t - it.t < 1.2 } + Sample(t, ratio, kmh)).takeLast(24)
+        // Die letzten Werte über mindestens STEADY Sekunden. Ein schneller Adapter hätte drei Werte sonst schon beim Anfahren mit schleifender Kupplung beisammen.
+        var from = last.lastIndex
+        while (from > 0 && (last.size - from < 3 || t - last[from].t < STEADY)) from--
+        val some = last.drop(from)
         val mean = some.sumOf { it.ratio } / some.size
         // Beim Schalten, Anfahren und Rollen ändert sich das Verhältnis
-        val steady = some.size >= 3 && kmh >= 12 && some.all { abs(it.ratio / mean - 1) < if (kmh < 40) 0.04 else 0.025 }
+        val steady = some.size >= 3 && t - some[0].t >= STEADY && kmh >= 12 && some.all { abs(it.ratio / mean - 1) < if (kmh < 40) 0.04 else 0.025 }
         if (steady) {
             val own = known.find { abs(mean / it.ratio - 1) < SAME }
             if (own != null) {
@@ -74,18 +77,21 @@ class GearBox(known: List<GearRatio> = emptyList()) {
         /** Fehlt der erste Gang noch, ist es bis hierher der zweite: 1000 U/min bei höchstens 17 km/h. */
         private const val SECOND = 60.0
 
+        /** Mehr geht nur mit schleifender Kupplung: 1000 U/min bei 6 km/h. */
+        private const val MOST = 165.0
+        private const val STEADY = 0.45 // s, so lange muss das Verhältnis gleich bleiben
+
         /** Ein größerer Sprung heißt: Dazwischen fehlt ein Gang. */
         const val JUMP = 2.0
+
+        /** Wie weit benachbarte Gänge mindestens auseinanderliegen, vom ersten zum zweiten weiter als oben. */
+        private fun apart(a: Double, b: Double) = max(a, b) / min(a, b) >= if (max(a, b) > 75) 1.3 else 1.12
 
         /** Gelernte Verhältnisse, die sicher sind. Liegen zwei dichter beieinander als zwei Gänge, zählt nur das häufigere. */
         fun surely(known: List<GearRatio>, seen: Int): List<GearRatio> {
             val list = ArrayList<GearRatio>()
-            for (g in known) {
-                if (g.seen < seen) continue
-                val before = list.lastOrNull()
-                if (before == null || before.ratio / g.ratio >= 1.12) list += g else if (g.seen > before.seen) list[list.lastIndex] = g
-            }
-            return list
+            for (g in known.sortedByDescending { it.seen }) if (g.seen >= seen && g.ratio <= MOST && list.all { apart(it.ratio, g.ratio) }) list += g
+            return list.sortedByDescending { it.ratio }
         }
 
         /** Nummern zu Verhältnissen, vom ersten oder zweiten Gang abwärts. null, wenn beide noch fehlen. */

@@ -31,6 +31,8 @@ private val PIDS = mapOf(
     0x10 to Pid(2) { word(it) / 100 }, 0x11 to Pid(1, ::percent), 0x23 to Pid(2) { word(it) / 10 }, 0x24 to Pid(4, ::ratio), 0x2F to Pid(1, ::percent),
     0x33 to Pid(1) { it[0].toDouble() }, 0x34 to Pid(4, ::ratio), 0x3C to Pid(2, ::hot), 0x3E to Pid(2, ::hot), 0x42 to Pid(2) { word(it) / 1000 },
     0x43 to Pid(2) { word(it) * 100 / 255 }, 0x52 to Pid(1, ::percent), 0x5B to Pid(1, ::percent), 0x61 to Pid(1) { it[0] - 125.0 },
+    0x72 to Pid(5) { if (it[0] and 2 != 0) it[2] * 100 / 255.0 else if (it[0] and 1 != 0) it[1] * 100 / 255.0 else Double.NaN }, 0x74 to Pid(5) { first(it) * 10 },
+    0x75 to Pid(7) { if (it[0] and 4 != 0) (it[3] * 256 + it[4]) / 10.0 - 40 else Double.NaN }, 0x77 to Pid(5) { if (it[0] and 1 != 0) it[1] - 40.0 else Double.NaN },
     0x70 to Pid(10) { first(it) / 32 }, 0x78 to Pid(9) { first(it) / 10 - 40 }, 0x8E to Pid(1) { it[0] - 125.0 },
     0x44 to Pid(2, ::ratio), 0x46 to Pid(1, ::celsius), 0x49 to Pid(1, ::percent), 0x4F to Pid(4) { it[3] * 10.0 }, 0x59 to Pid(2) { word(it) / 10 },
     0x5C to Pid(1, ::celsius), 0x5D to Pid(2) { word(it) / 128 - 210 }, 0x5E to Pid(2) { word(it) / 20 }, 0x62 to Pid(1) { it[0] - 125.0 },
@@ -77,6 +79,8 @@ enum class ObdValue(
         Way(listOf(0x0B), listOf(0x33)) { (it[0] - it[1]) / 100 }
     ),
     BOOST_GOAL("boostGoal", R.string.obd_boost_goal, "bar", 2, 0.0, 1.0, Pace.MID, Way(listOf(0x70), listOf(0x33)) { (it[0] - it[1]) / 100 }),
+    TURBO("turbo", R.string.obd_turbo, "U/min", 0, 0.0, 100_000.0, Pace.MID, Way(listOf(0x74))),
+    WASTEGATE("wastegate", R.string.obd_wastegate, "%", 0, 0.0, 100.0, Pace.MID, Way(listOf(0x72))),
     PEDAL("pedal", R.string.obd_pedal, "%", 0, 0.0, 100.0, Pace.FAST, Way(listOf(0x49))),
     THROTTLE("throttle", R.string.obd_throttle, "%", 0, 0.0, 100.0, Pace.MID, Way(listOf(0x11))),
     LOAD("load", R.string.obd_load, "%", 0, 0.0, 100.0, Pace.MID, Way(listOf(0x04))),
@@ -97,6 +101,8 @@ enum class ObdValue(
     CAT_FRONT("catFront", R.string.obd_cat_front, "°C", 0, 200.0, 800.0, Pace.SLOW, Way(listOf(0x3C))),
     CAT_REAR("catRear", R.string.obd_cat_rear, "°C", 0, 200.0, 800.0, Pace.SLOW, Way(listOf(0x3E))),
     EXHAUST("exhaust", R.string.obd_exhaust, "°C", 0, 200.0, 800.0, Pace.SLOW, Way(listOf(0x78))),
+    TURBINE("turbine", R.string.obd_turbine, "°C", 0, 200.0, 800.0, Pace.SLOW, Way(listOf(0x75))),
+    COOLER("cooler", R.string.obd_cooler, "°C", 0, 0.0, 60.0, Pace.SLOW, Way(listOf(0x77))),
     OUTSIDE("outside", R.string.obd_outside, "°C", 0, 0.0, 30.0, Pace.SLOW, Way(listOf(0x46))),
     VOLT("volt", R.string.obd_volt, "V", 1, 11.0, 15.0, Pace.SLOW, Way(listOf(0x42))),
     TANK("tank", R.string.obd_tank, "%", 0, 0.0, 100.0, Pace.SLOW, Way(listOf(0x2F))),
@@ -106,7 +112,7 @@ enum class ObdValue(
     val unit get() = if (this == POWER) Units.powerName else plainUnit
 
     /** Einheit der gespeicherten Werte, bei der Leistung immer PS */
-    val plainUnit get() = if (this == RPM && Language.locale.language != "de") "rpm" else sign
+    val plainUnit get() = if (sign == "U/min" && Language.locale.language != "de") "rpm" else sign
 
     /** Wert in der gewählten Einheit */
     fun shown(value: Double) = if (this == POWER) Units.toPower(value) else value
@@ -127,7 +133,7 @@ enum class ObdValue(
 
         /** Was es nur mit Verbrennungsmotor gibt. Für Elektroautos blendet die App es aus. */
         private val ENGINE_ONLY = setOf(
-            GEAR, BOOST, BOOST_GOAL, THROTTLE, FILL, TIMING, INJECT, RAIL, FUEL, MAF, MIX, LAMBDA, TRIM_SHORT, TRIM_LONG, INTAKE, OIL, CAT_FRONT, CAT_REAR, EXHAUST, TANK, ETHANOL
+            GEAR, BOOST, BOOST_GOAL, TURBO, WASTEGATE, TURBINE, COOLER, THROTTLE, FILL, TIMING, INJECT, RAIL, FUEL, MAF, MIX, LAMBDA, TRIM_SHORT, TRIM_LONG, INTAKE, OIL, CAT_FRONT, CAT_REAR, EXHAUST, TANK, ETHANOL
         )
 
         /** Werte, die zum Auto passen: nach dem ersten Verbinden, was es liefert, davor nach dem Antrieb. */
@@ -135,7 +141,7 @@ enum class ObdValue(
             ?: entries.filter { car?.fuel != "E" || it !in ENGINE_ONLY }
 
         /** Das braucht die Motoranalyse. Während der Messung fragt die App diese Werte immer mit ab. */
-        val ANALYSIS = entries - setOf(OUTSIDE, GEAR, FILL, TANK, ETHANOL, BATTERY)
+        val ANALYSIS = entries - setOf(GEAR, FILL, TANK, ETHANOL, BATTERY)
 
         fun of(key: String) = entries.find { it.key == key }
     }

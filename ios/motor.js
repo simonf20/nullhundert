@@ -233,8 +233,10 @@ function retardOf({ obd }, parts) {
   let worst = { drop: 0, rpm: null };
   let count = 0;
   let last = -9;
+  let seen = 0;
   for (const part of parts) {
     const rows = all.filter(([t]) => t > part.from + 0.4 && t < part.to - 0.15 && (!obd.pedal || (valueAt(obd.pedal, t) ?? 0) >= FULL));
+    seen += rows.length;
     for (const [t, v] of rows) {
       const high = (from, to) => Math.max(-99, ...rows.filter(([x]) => x >= from && x <= to).map((r) => r[1]));
       const drop = Math.min(high(t - 1, t), high(t, t + 1)) - v;
@@ -246,16 +248,23 @@ function retardOf({ obd }, parts) {
       }
     }
   }
-  return { ...worst, count };
+  return seen < ENOUGH ? null : { ...worst, count };
 }
 
 const range = (rows) => rows && { first: rows[0][1], last: rows[rows.length - 1][1], min: Math.min(...rows.map((r) => r[1])), max: Math.max(...rows.map((r) => r[1])), mean: mean(rows.map((r) => r[1])) };
+
+const ENOUGH = 3; // so viele Werte braucht ein Mittel oder ein kleinster Wert
 
 /** Werte bei Vollgas und nicht beim Schalten. */
 const fullRows = (rows, { obd }, parts) => (rows ? dense(rows, obd) : []).filter(([t]) => (obd.pedal ? (valueAt(obd.pedal, t) ?? 0) >= FULL : true) && parts.some((p) => t > p.from + 0.5 && t < p.to));
 function fullRange(rows, run, parts) {
   const inside = fullRows(rows, run, parts);
-  return inside.length ? range(inside) : null;
+  return inside.length >= ENOUGH ? range(inside) : null;
+}
+/** Dasselbe ohne Vollgas, für Fahrten bei Teillast. */
+function partRange(rows, run, parts) {
+  const inside = (rows ? dense(rows, run.obd) : []).filter(([t]) => parts.some((p) => t > p.from + 0.3 && t < p.to));
+  return inside.length >= ENOUGH ? range(inside) : null;
 }
 
 /** Wie weit der Istwert bei Vollgas im Mittel unter der Vorgabe bleibt: { gap, goal }. Der Aufbau am Anfang zählt nicht. */
@@ -276,14 +285,21 @@ const voltCheck = ({ min, max }) => ({ key: 'volt', state: min < 11.5 || max > 1
  */
 function detailsOf(run, parts, fuel) {
   const { obd } = run;
-  const full = (key) => fullRange(obd[key], run, parts);
+  // Kam die Fahrt nicht auf Volllast, zählt die ganze Beschleunigung. Die Seite nennt das dann.
+  const some = new Set();
+  const full = (key) => {
+    const found = fullRange(obd[key], run, parts);
+    if (found || !obd[key]) return found;
+    some.add(key);
+    return partRange(obd[key], run, parts);
+  };
   const turn = (rpm) => Math.round(rpm / 50) * 50;
   const boost = boostOf(run);
   const push = shortfall(obd.boostGoal, obd.boost, run, parts);
   const [timing, retard] = [full('timing'), fuel !== 'D' ? retardOf(run, parts) : null];
   const [mix, goal, rail, burn, short, long, inject] = [full('mix'), full('lambda'), full('rail'), full('fuel'), full('trimShort'), range(obd.trimLong), full('inject')];
-  const [air, fill, load, plate] = [full('maf'), full('fill'), full('load'), full('throttle')];
-  const [intake, coolant, oil, exhaust, front, rear] = ['intake', 'coolant', 'oil', 'exhaust', 'catFront', 'catRear'].map((key) => range(obd[key]));
+  const [air, fill, load, plate, gate] = [full('maf'), full('fill'), full('load'), fullRange(obd.throttle, run, parts), full('wastegate')];
+  const [intake, coolant, oil, exhaust, front, rear, turbo, turbine, cooler, outside] = ['intake', 'coolant', 'oil', 'exhaust', 'catFront', 'catRear', 'turbo', 'turbine', 'cooler', 'outside'].map((key) => range(obd[key]));
   const row = (on, item) => (on ? [item()] : []);
   const wish = shortfall(obd.torqueGoal, obd.torque, run, parts);
   const volt = range(obd.volt);
@@ -296,27 +312,32 @@ function detailsOf(run, parts, fuel) {
     ...row(obd.fuel?.length > 1, () => ['Verbrauch der Fahrt', amountOf(obd.fuel), 'ml', 0]), ...row(inject, () => ['Einspritzbeginn', inject.mean, '°', 0]),
   ];
   const fumes = [
-    ...row(exhaust, () => ['Abgas, max.', exhaust.max, '°C', 0]), ...row(front, () => ['Kat vorn, max.', front.max, '°C', 0]), ...row(rear, () => ['Kat hinten, max.', rear.max, '°C', 0]),
+    ...row(turbine, () => ['Abgas vor Turbo, max.', turbine.max, '°C', 0]), ...row(exhaust, () => ['Abgas, max.', exhaust.max, '°C', 0]), ...row(front, () => ['Kat vorn, max.', front.max, '°C', 0]), ...row(rear, () => ['Kat hinten, max.', rear.max, '°C', 0]),
   ];
+  // Fällt der Druck bei hoher Drehzahl deutlich ab, ist der Lader an seiner Grenze
+  const end = boost ? valueAt(obd.boost, obd.rpm.reduce((a, b) => (b[1] > a[1] ? b : a))[0] - 0.2) : null;
+  const partly = (...keys) => keys.some((key) => some.has(key));
   return [
     ['Ladedruck', [
       ...row(boost, () => ['Höchster Druck', boost.max, 'bar', 2]), ...row(boost, () => ['bei Drehzahl', turn(boost.rpm), 'U/min', 0]),
       ...row(boost?.build != null, () => ['Aufbau bis 90 %', boost.build, 's', 1]), ...row(boost?.build != null, () => ['Volles Drehmoment ab', turn(boost.buildRpm), 'U/min', 0]),
       ...row(boost && push?.goal > 0.2, () => ['Vorgabe', push.goal, 'bar', 2]), ...row(boost && push?.goal > 0.2, () => ['Abweichung', -push.gap, 'bar', 2]),
-    ]],
+      ...row(end > 0.2, () => ['Druck bei max. U/min', end, 'bar', 2]), ...row(turbo, () => ['Turbodrehzahl, max.', turbo.max, 'U/min', 0]), ...row(gate, () => ['Wastegate, Mittel', gate.mean, '%', 0]),
+    ], partly('wastegate')],
     ['Drehmoment gegen Vorgabe', wish?.goal > 0 ? [['Ist, Mittel', wish.goal - wish.gap, 'Nm', 0], ['Vorgabe', wish.goal, 'Nm', 0], ['Abweichung', -wish.gap, 'Nm', 0], ['Abweichung', (-100 * wish.gap) / wish.goal, '%', 1]] : []],
     ['Zündung und Klopfen', [
       ...row(retard, () => ['Stärkste Rücknahme', retard.drop, '°', 1]), ...row(retard?.drop >= RETARD && retard.rpm, () => ['bei Drehzahl', turn(retard.rpm), 'U/min', 0]),
       ...row(retard, () => ['Rücknahmen ab 4°', retard.count, '', 0]), ...row(timing, () => ['Zündwinkel, Mittel', timing.mean, '°', 1]), ...row(timing, () => ['Zündwinkel, min.', timing.min, '°', 1]),
-    ]],
+    ], partly('timing')],
     // Allein lohnt ein einzelner Wert keine Seite
-    ...(mixture.length > 1 && supply.length > 1 ? [['Gemisch', mixture], ['Kraftstoff', supply]] : [['Gemisch und Kraftstoff', [...mixture, ...supply]]]),
+    ...(mixture.length > 1 && supply.length > 1 ? [['Gemisch', mixture, partly('mix', 'lambda', 'trimShort')], ['Kraftstoff', supply, partly('rail', 'fuel', 'inject')]] : [['Gemisch und Kraftstoff', [...mixture, ...supply], partly('mix', 'lambda', 'trimShort', 'rail', 'fuel', 'inject')]]),
     ['Luft und Last', [
       ...row(air, () => ['Luftmasse, max.', air.max, 'g/s', 0]), ...row(fill, () => ['Füllung, max.', fill.max, '%', 0]), ...row(load, () => ['Motorlast, max.', load.max, '%', 0]),
       ...row(plate, () => ['Drosselklappe, min.', plate.min, '%', 0]),
-    ]],
+    ], partly('maf', 'fill', 'load')],
     ['Temperaturen', [
       ...row(intake, () => ['Ansaugluft am Start', intake.first, '°C', 0]), ...row(intake, () => ['Ansaugluft, Anstieg', intake.max - intake.first, '°C', 0]),
+      ...row(intake && outside, () => ['Über Außenluft', intake.max - outside.mean, '°C', 0]), ...row(cooler, () => ['Ladeluftkühler, max.', cooler.max, '°C', 0]),
       ...row(coolant, () => ['Kühlwasser, max.', coolant.max, '°C', 0]), ...row(oil, () => ['Öl, max.', oil.max, '°C', 0]), ...(fumes.length > 1 ? [] : fumes),
     ]],
     ['Abgas', fumes],

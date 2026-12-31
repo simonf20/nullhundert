@@ -509,7 +509,10 @@ function Main() {
           devices: saved.devices ?? s.devices,
           obdSpeed: saved.obdSpeed ?? s.obdSpeed,
           netTorque: saved.netTorque === true, droveAt: saved.droveAt ?? 0, grossCurve: saved.grossCurve === true, shiftOn: saved.shiftOn === true, shiftTone: saved.shiftTone !== false, spot: saved.spot ?? null, shiftKind: saved.shiftKind ?? s.shiftKind,
-          axes: saved.axes ?? s.axes, learned: saved.learned ?? s.learned, shifts: saved.shifts ?? s.shifts,
+          axes: saved.axes ?? s.axes, 
+          // Bis 1.28.2 zählte die App mit schnellen Adaptern Gänge doppelt, darum lernt sie sie einmal neu
+          learned: saved.looks >= 3 ? saved.learned ?? s.learned : Object.fromEntries(Object.entries(saved.learned ?? {}).map(([key, x]) => [key, { ...x, gears: [] }])),
+          shifts: saved.looks >= 3 ? saved.shifts ?? s.shifts : s.shifts,
           obdValues: Array.isArray(saved.obdValues) ? saved.obdValues.filter((key) => VALUES[key]) : s.obdValues,
           // Bis 1.17 gab es nur eine Auswahl für beides
           measured: Array.isArray(saved.measured ?? saved.obdValues) ? (saved.measured ?? saved.obdValues).filter((key) => VALUES[key]) : s.measured, recordAll: saved.recordAll !== false,
