@@ -269,7 +269,7 @@
     <string name="steps">Split times</string>
     <string name="step_ways">Split distances</string>
     <string name="slope">Slope</string>
-    <string name="altitude">Altitude (AMSL)</string>
+    <string name="altitude">Altitude (m AMSL)</string>
     <string name="drive_title">Drive</string>
     <string name="drive_delete">Delete this drive</string>
     <string name="drive_delete_question">Delete this drive?</string>

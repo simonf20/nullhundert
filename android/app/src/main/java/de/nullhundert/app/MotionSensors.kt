@@ -9,12 +9,52 @@ import android.location.GnssStatus
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.location.altitude.AltitudeConverter
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
+import java.io.IOException
+import java.util.concurrent.Executors
 import kotlin.math.roundToInt
+
+/**
+ * Höhe über dem Meer. Android nennt die Höhe über dem Ellipsoid, in Deutschland sind das knapp 50 m mehr.
+ * Der Abstand ändert sich unterwegs kaum. Darum reicht er einmal, und die Höhe springt während der Fahrt nicht.
+ */
+private object SeaLevel {
+    private val worker = Executors.newSingleThreadExecutor()
+
+    @Volatile
+    private var gap: Double? = null
+
+    @Volatile
+    private var busy = false
+
+    /** null, solange der Abstand noch nicht feststeht. Vor Android 14 kennt ihn das System nicht. */
+    fun of(context: Context, location: Location): Double? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return location.altitude
+        gap?.let { return location.altitude - it }
+        if (!busy) {
+            busy = true
+            val copy = Location(location)
+            worker.execute {
+                try {
+                    AltitudeConverter().addMslAltitudeToLocation(context, copy)
+                    if (copy.hasMslAltitude()) gap = copy.altitude - copy.mslAltitudeMeters
+                } catch (e: IOException) {
+                    Log.w("Nullhundert", "Höhe über dem Meer nicht verfügbar", e)
+                } catch (e: IllegalArgumentException) {
+                    Log.w("Nullhundert", "Höhe über dem Meer nicht verfügbar", e)
+                }
+                busy = false
+            }
+        }
+        return null
+    }
+}
 
 /** Beschleunigungssensor, GPS und auf Wunsch das Barometer, für die Messung im Dienst und für die Seite „Tempo“. */
 class MotionSensors(
@@ -50,6 +90,7 @@ class MotionSensors(
         override fun onObd(t: Double, values: Map<ObdValue, Double>) = this@MotionSensors.onObd(t, values)
     }
 
+    private val app = context.applicationContext
     private val sensors = context.getSystemService(SensorManager::class.java)
     private val locations = context.getSystemService(LocationManager::class.java)
 
@@ -91,11 +132,11 @@ class MotionSensors(
             if (Radio.hasFix) return
             if (!location.hasSpeed() && needsSpeed()) return onWeak(if (location.hasAccuracy()) location.accuracy.toDouble() else null)
             val sigma = if (location.hasSpeedAccuracy()) location.speedAccuracyMetersPerSecond.toDouble() else 0.5
-            val known = location.hasAltitude() && location.hasVerticalAccuracy()
+            val height = if (location.hasAltitude() && location.hasVerticalAccuracy()) SeaLevel.of(app, location) else null
             onFix(
                 Fix(
                     location.elapsedRealtimeNanos / 1e9, location.speed.toDouble(), sigma,
-                    if (known) location.altitude else null, if (known) location.verticalAccuracyMeters.toDouble() else null,
+                    height, if (height != null) location.verticalAccuracyMeters.toDouble() else null,
                     if (location.hasBearing()) location.bearing.toDouble() else null,
                     // Nur auf etwa 10 km genau, das reicht für das Wetter
                     Place((location.latitude * 10).roundToInt() / 10.0, (location.longitude * 10).roundToInt() / 10.0),

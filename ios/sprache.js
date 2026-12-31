@@ -553,7 +553,7 @@ const EN = {
   'App ohne PRO anzeigen': 'Show app without PRO',
   'GPS Quelle': 'GPS source',
   'Gyro Quelle': 'Gyro source',
-  'Höhe (ü.d.M.)': 'Altitude (AMSL)',
+  'Höhe (m ü. NHN)': 'Altitude (m AMSL)',
   'Gestrichelt: bisherige Bestfahrt, {x}': 'Dashed: previous best run, {x}',
   'Zwischenzeiten': 'Split times',
   'Teildistanzen': 'Split distances',

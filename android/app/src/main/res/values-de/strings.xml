@@ -267,7 +267,7 @@
     <string name="steps">Zwischenzeiten</string>
     <string name="step_ways">Teildistanzen</string>
     <string name="slope">Steigung</string>
-    <string name="altitude">Höhe (ü.d.M.)</string>
+    <string name="altitude">Höhe (m ü. NHN)</string>
     <string name="drive_title">Aufzeichnung</string>
     <string name="drive_delete">Diese Aufzeichnung löschen</string>
     <string name="drive_delete_question">Diese Aufzeichnung löschen?</string>

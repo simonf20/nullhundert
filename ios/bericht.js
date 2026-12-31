@@ -47,7 +47,7 @@ export function qualityRows(run, cfg) {
     [t('Positionsgenauigkeit'), `±${run.gps ? decimal(accuracy, 1) : Math.round(accuracy)} m`],
     [t('Steigung'), grade === null ? t('unbekannt') : `${signed(grade * 100, 1)} % ±${decimal(gradeSigma * 100, 1)}`],
     level && [t('Korrigierte Zeit'), `${sec(level.seconds)} s ±${sec(level.sigma)}`],
-    altitude !== null && [t('Höhe (ü.d.M.)'), `${altitude < -0.5 ? '−' : ''}${Math.abs(Math.round(altitude))} m`],
+    altitude !== null && [t('Höhe (m ü. NHN)'), `${altitude < -0.5 ? '−' : ''}${Math.abs(Math.round(altitude))}`],
   ].filter(Boolean);
 }
 

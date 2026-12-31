@@ -24,7 +24,7 @@ fun qualityRows(context: Context, run: SavedRun): List<Pair<String, String>> {
         "$sign${Garage.decimal(abs(it) * 100, 1)} % ±${Garage.decimal(road.gradeSigma * 100, 1)}"
     }
     val external = run.info.gps != null || run.info.boxed // Die Quellen stehen nur da, wenn nicht beide das Handy sind
-    fun height(meters: Int) = "${if (meters < 0) "−" else ""}${abs(meters)} m"
+    fun height(meters: Int) = "${if (meters < 0) "−" else ""}${abs(meters)}"
     return listOfNotNull(
         context.getString(R.string.verdict) to context.getString(if (run.valid) R.string.valid_run else R.string.invalid_run),
         run.headlineSide?.takeIf { !run.headline.brakes }?.let { (value, unit) ->
