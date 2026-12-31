@@ -1,5 +1,6 @@
 // Tempo und G-Kräfte während der Messung, gleich wie LiveTracker.kt in der Android-App.
 import { add, dot, len, mul, sub } from './messung';
+import { Pace } from './takt';
 
 const G = 9.81;
 const HOLD = 30000; // ms, so lange gilt im Stand der letzte GPS-Wert
@@ -34,6 +35,7 @@ function axesOf(rest, front) {
 export class LiveTracker {
   constructor() {
     this.signal = { at: 0 }; // GPS für die Statusanzeige, siehe note
+    this.pace = new Pace(); // wie oft das GPS Werte liefert
     this.map = () => null; // Karte der G-Kräfte, in die gerade gezeichnet wird, sonst null
     this.shownMap = () => null;
     this.saved = {}; // Zuletzt gelernte Achsen, je Sensor: { phone, box }
@@ -58,12 +60,15 @@ export class LiveTracker {
     this.resetPeaks();
   }
 
-  /** Von vorn, etwa beim Start der Messung. War gerade noch GPS da, liegt das Handy noch gleich und die gelernte Fahrtrichtung gilt weiter. */
-  restart() {
-    const { w, wa, waa, wm, wam, axes, boxed } = this;
+  /**
+   * Von vorn. War gerade noch GPS da, liegt das Handy noch gleich und die gelernte Fahrtrichtung gilt weiter.
+   * Mit renew, also beim Start der Messung, bestimmt die App im Stand die Ruhelage immer neu. In Fahrt ginge das nicht, dort bleibt sie.
+   */
+  restart(renew) {
+    const { w, wa, waa, wm, wam, axes, boxed, speed } = this;
     const same = Date.now() - this.seen < 60000;
     this.reset();
-    if (same) Object.assign(this, { w, wa, waa, wm, wam, axes, boxed });
+    if (same) Object.assign(this, { w, wa, waa, wm, wam, axes: renew && speed < MOVING ? null : axes, boxed });
   }
 
   resetPeaks() {
@@ -114,6 +119,7 @@ export class LiveTracker {
       // RaceBox: x zeigt nach vorn. Handy in der Halterung: Der Rücken zeigt nach vorn, flach liegend die Oberkante.
       const front = this.boxed ? { x: 1, y: 0, z: 0 } : Math.abs(this.slow.z) < 0.8 * len(this.slow) ? { x: 0, y: 0, z: -1 } : { x: 0, y: 1, z: 0 };
       this.axes = axesOf(this.slow, front);
+      Object.assign(this, { w: 0, wa: 0, waa: 0, wm: ZERO, wam: ZERO }); // Aus einer anderen Lage gelernt
       if (this.wanted) this.keep();
     }
     if (!this.axes) return;
@@ -211,6 +217,7 @@ export class LiveTracker {
   /** Zwischenwert eines externen GPS: Das Tempo ist damit immer frisch, gelernt wird weiter nur einmal pro Sekunde. */
   quick(fix) {
     if (fix.source === 'obd') return;
+    this.pace.add(fix.t);
     this.seen = Date.now();
     this.speed = fix.speed < 0.4 ? 0 : fix.speed;
     this.base = { t: fix.t, speed: fix.speed, rate: this.base?.rate ?? 0 };
@@ -218,6 +225,7 @@ export class LiveTracker {
   }
 
   onFix(fix) {
+    this.pace.add(fix.t);
     this.note(fix, Date.now());
     this.map()?.confirm(!fix.guess && fix.speed > DRIVING);
     const before = this.lastFix;
@@ -311,7 +319,8 @@ export class LiveTracker {
   current() {
     // Ohne frisches GPS, etwa im Tunnel, ist das Tempo nicht verlässlich. Im Stand kommen die Werte seltener.
     const gps = !!this.lastFix && (this.last?.t ?? this.lastFix.t) - this.lastFix.t < (this.speed < 0.5 ? HOLD / 1000 : 4);
-    const base = { status: this.status(), source: this.lastFix?.source ?? null, accuracy: this.lastFix?.accuracy, boxed: this.boxed, kmh: this.speed * 3.6, gps, aligned: !!this.axes, forward: 0, right: 0 };
+    const status = this.status();
+    const base = { status: status.on ? { ...status, rate: this.pace.rate(this.last?.t ?? this.lastFix?.t) } : status, source: this.lastFix?.source ?? null, accuracy: this.lastFix?.accuracy, boxed: this.boxed, kmh: this.speed * 3.6, gps, aligned: !!this.axes, forward: 0, right: 0 };
     if (this.axes) {
       const d = sub(this.smooth, this.axes.rest);
       base.forward = dot(d, this.axes.ahead) / G;

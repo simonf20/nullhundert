@@ -20,7 +20,7 @@ const Steuerung = (props) => {
   const press = (wish) => (
     <Button
       key={wish} target={wish}
-      onPress={() => ({ wish, at: Date.now(), on: wish === 'start', ...(wish === 'start' ? { mode: 'running', title: props.titleOn } : { mode: 'off', title: props.titleOff, ...idle[props.goal] }) })}
+      onPress={() => ({ wish, at: Date.now(), on: wish === 'start', ...(wish === 'start' ? { mode: 'running', title: props.titleOn, note: props.noteOn } : { mode: 'off', title: props.titleOff, note: '', ...idle[props.goal] }) })}
       modifiers={[
         buttonStyle('borderedProminent'), buttonBorderShape('capsule'), tint(wish === 'stop' ? '#48484A' : '#0060DF'),
         ...((wish === 'stop') === !!props.on ? [] : [frame({ width: 0, height: 0 }), opacity(0), accessibilityHidden(true)]),
@@ -33,8 +33,9 @@ const Steuerung = (props) => {
   return (
     <VStack alignment="leading" spacing={2} modifiers={[containerBackground('#1C1C1E', 'widget')]}>
       {small(props.title, dot)}
+      {props.note ? <Text modifiers={[font({ size: 11 }), foregroundStyle(soft), lineLimit(1), minimumScaleFactor(0.7)]}>{props.note}</Text> : null}
       <HStack alignment="firstTextBaseline" spacing={4}>
-        <Text modifiers={[font({ size: 38, weight: 'bold' }), foregroundStyle(ink), monospacedDigit(), lineLimit(1), minimumScaleFactor(0.5)]}>
+        <Text modifiers={[font({ size: props.note ? 32 : 38, weight: 'bold' }), foregroundStyle(ink), monospacedDigit(), lineLimit(1), minimumScaleFactor(0.5)]}>
           {props.value}
         </Text>
         <Text modifiers={[font({ size: 16, weight: 'semibold' }), foregroundStyle(soft)]}>{props.unit}</Text>
@@ -51,7 +52,7 @@ const Steuerung = (props) => {
               target="ziel"
               onPress={() => {
                 const goal = (props.goal + 1) % idle.length;
-                return { wish: 'goal', goal, at: Date.now(), ...(props.on ? { mode: 'running', title: props.titleOn } : { mode: 'off', title: props.titleOff }), ...idle[goal] };
+                return { wish: 'goal', goal, at: Date.now(), ...(props.on ? { mode: 'running', title: props.titleOn, note: props.noteOn } : { mode: 'off', title: props.titleOff, note: '' }), ...idle[goal] };
               }}
               modifiers={[buttonStyle('borderedProminent'), buttonBorderShape('capsule'), tint('#48484A'), accessibilityLabel(props.change)]}>
               <Image systemName="arrow.left.arrow.right" size={15} color={ink} />
@@ -64,5 +65,5 @@ const Steuerung = (props) => {
 };
 
 export default createWidget('Steuerung', Steuerung, {
-  mode: 'off', title: 'Nullhundert', value: '–', unit: 's', label: '0-100 km/h', asleep: true, on: false, idle: [], goal: 0, start: 'Starten', stop: 'Beenden', titleOn: '', titleOff: '', change: 'Ziel wechseln', hint: 'Nullhundert auf dem iPhone öffnen',
+  mode: 'off', title: 'Nullhundert', value: '–', unit: 's', label: '0-100 km/h', asleep: true, on: false, idle: [], goal: 0, start: 'Starten', stop: 'Beenden', titleOn: '', noteOn: '', note: '', titleOff: '', change: 'Ziel wechseln', hint: 'Nullhundert auf dem iPhone öffnen',
 });
