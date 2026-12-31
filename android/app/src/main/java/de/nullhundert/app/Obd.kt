@@ -31,7 +31,7 @@ private val PIDS = mapOf(
     0x10 to Pid(2) { word(it) / 100 }, 0x11 to Pid(1, ::percent), 0x23 to Pid(2) { word(it) / 10 }, 0x24 to Pid(4, ::ratio), 0x2F to Pid(1, ::percent),
     0x33 to Pid(1) { it[0].toDouble() }, 0x34 to Pid(4, ::ratio), 0x3C to Pid(2, ::hot), 0x3E to Pid(2, ::hot), 0x42 to Pid(2) { word(it) / 1000 },
     0x43 to Pid(2) { word(it) * 100 / 255 }, 0x52 to Pid(1, ::percent), 0x5B to Pid(1, ::percent), 0x61 to Pid(1) { it[0] - 125.0 },
-    0x72 to Pid(5) { if (it[0] and 2 != 0) it[2] * 100 / 255.0 else if (it[0] and 1 != 0) it[1] * 100 / 255.0 else Double.NaN }, 0x74 to Pid(5) { first(it) * 10 },
+    0x6D to Pid(11) { first(it) / 10 }, 0x72 to Pid(5) { if (it[0] and 2 != 0) it[2] * 100 / 255.0 else if (it[0] and 1 != 0) it[1] * 100 / 255.0 else Double.NaN }, 0x74 to Pid(5) { first(it) * 10 },
     0x75 to Pid(7) { if (it[0] and 4 != 0) (it[3] * 256 + it[4]) / 10.0 - 40 else Double.NaN }, 0x77 to Pid(5) { if (it[0] and 1 != 0) it[1] - 40.0 else Double.NaN },
     0x70 to Pid(10) { first(it) / 32 }, 0x78 to Pid(9) { first(it) / 10 - 40 }, 0x8E to Pid(1) { it[0] - 125.0 },
     0x44 to Pid(2, ::ratio), 0x46 to Pid(1, ::celsius), 0x49 to Pid(1, ::percent), 0x4F to Pid(4) { it[3] * 10.0 }, 0x59 to Pid(2) { word(it) / 10 },
@@ -89,6 +89,7 @@ enum class ObdValue(
     TIMING("timing", R.string.obd_timing, "°", 1, 0.0, 20.0, Pace.FAST, Way(listOf(0x0E))),
     INJECT("inject", R.string.obd_inject, "°", 1, 0.0, 20.0, Pace.MID, Way(listOf(0x5D))),
     RAIL("rail", R.string.obd_rail, "bar", 0, 0.0, 200.0, Pace.MID, Way(listOf(0x23)), Way(listOf(0x59))),
+    RAIL_GOAL("railGoal", R.string.obd_rail_goal, "bar", 0, 0.0, 200.0, Pace.MID, Way(listOf(0x6D))),
     FUEL("fuel", R.string.obd_fuel, "l/h", 1, 0.0, 20.0, Pace.MID, Way(listOf(0x5E))),
     MAF("maf", R.string.obd_maf, "g/s", 0, 0.0, 100.0, Pace.MID, Way(listOf(0x10))),
     MIX("mix", R.string.obd_mix, "λ", 2, 0.8, 1.2, Pace.MID, Way(listOf(0x34)), Way(listOf(0x24))),
@@ -133,7 +134,7 @@ enum class ObdValue(
 
         /** Was es nur mit Verbrennungsmotor gibt. Für Elektroautos blendet die App es aus. */
         private val ENGINE_ONLY = setOf(
-            GEAR, BOOST, BOOST_GOAL, TURBO, WASTEGATE, TURBINE, COOLER, THROTTLE, FILL, TIMING, INJECT, RAIL, FUEL, MAF, MIX, LAMBDA, TRIM_SHORT, TRIM_LONG, INTAKE, OIL, CAT_FRONT, CAT_REAR, EXHAUST, TANK, ETHANOL
+            GEAR, BOOST, BOOST_GOAL, TURBO, WASTEGATE, TURBINE, COOLER, THROTTLE, FILL, TIMING, INJECT, RAIL, RAIL_GOAL, FUEL, MAF, MIX, LAMBDA, TRIM_SHORT, TRIM_LONG, INTAKE, OIL, CAT_FRONT, CAT_REAR, EXHAUST, TANK, ETHANOL
         )
 
         /** Werte, die zum Auto passen: nach dem ersten Verbinden, was es liefert, davor nach dem Antrieb. */

@@ -249,6 +249,12 @@ const EN = {
   'Verbrauch der Fahrt': 'Fuel used in run',
   'Kat vorn, max.': 'Cat front, max.',
   'Kat hinten, max.': 'Cat rear, max.',
+  'Kennwerte': 'Key figures',
+  'Mitteldruck': 'Mean pressure',
+  'Liefergrad': 'Volumetric efficiency',
+  'Spez. Verbrauch': 'Specific consumption',
+  'Kraftstoffdruck (Soll)': 'Fuel pressure (target)',
+  'Übliche Werte bei Turbobenzinern unter Volllast, ca.: Mitteldruck 18 bis 28 bar, Liefergrad 80 bis 110 %, spez. Verbrauch 260 bis 350 g/kWh.': 'Typical values for turbocharged petrol engines at full load, approx.: mean pressure 18 to 28 bar, volumetric efficiency 80 to 110 %, specific consumption 260 to 350 g/kWh.',
   'Turbodrehzahl, max.': 'Turbo speed, max.',
   'Wastegate, Mittel': 'Wastegate, mean',
   'Druck bei max. U/min': 'Boost at max. rpm',
@@ -1032,7 +1038,7 @@ export function t(text, values = {}) {
   const found = language === 'de' ? text : EN[text];
   if (found === undefined) console.warn('Übersetzung fehlt:', text);
   // Abkürzungen wie „z. B.“ bleiben in einer Zeile zusammen
-  return (found ?? text).replace(/\b(z|d|u)\. ([Bha])\./g, '$1.\u00a0$2.').replace(/\{(\w)\}/g, (_, key) => (key === 'u' ? values.u ?? unitName() : values[key]));
+  return (found ?? text).replace(/\b(z|d|u)\. ([Bha])\./g, '$1.\u00a0$2.').replace(/(\d) %/g, '$1\u00a0%').replace(/\{(\w)\}/g, (_, key) => (key === 'u' ? values.u ?? unitName() : values[key]));
 }
 
 /** Einheiten der Fahrzeugdaten. */

@@ -24,7 +24,7 @@ export function engineOf(run, cfg, codes) {
   const ccm = car?.ccm ?? 0;
   const learned = cfg.learned[run.demo ? 'demo' : ownerOf(run)];
   const highest = run.demo ? undefined : cfg.maxima?.[ownerOf(run)]?.obd?.pedal;
-  const info = analyse(run, { kg, fuel: car?.fuel ?? null, codes, ccm: cfg.grossCurve ? (run.net ? -ccm : 0) : run.net ? 0 : ccm, goalCcm: ccm ? (cfg.grossCurve ? 0 : ccm) : run.net ? null : 0, gears: learned?.gears, pedal: [...(learned?.pedal ?? []), ...(highest === undefined ? [] : [highest])] });
+  const info = analyse(run, { kg, fuel: car?.fuel ?? null, codes, ccm: cfg.grossCurve ? (run.net ? -ccm : 0) : run.net ? 0 : ccm, size: ccm, air: run.road?.pressure, goalCcm: ccm ? (cfg.grossCurve ? 0 : ccm) : run.net ? null : 0, gears: learned?.gears, pedal: [...(learned?.pedal ?? []), ...(highest === undefined ? [] : [highest])] });
   if (!info.measured || !info.torque.length) return info;
   if (!ccm) return { ...info, friction: run.net ? 'without' : 'unknown' };
   return { ...info, friction: cfg.grossCurve ? 'with' : 'without', choice: true };
@@ -290,7 +290,7 @@ function ShiftCoach({ shift, cfg, info }) {
 // Welche Hinweise zu welcher Seite gehören
 const TOPICS = {
   'Ladedruck': ['boostGoal'], 'Drehmoment gegen Vorgabe': ['torqueGoal'], 'Zündung und Klopfen': ['retard'], 'Gemisch': ['mix', 'mixGoal', 'trim', 'trimFull'], 'Kraftstoff': ['rail'],
-  'Gemisch und Kraftstoff': ['mix', 'mixGoal', 'trim', 'trimFull', 'rail'], 'Luft und Last': ['throttle'], 'Temperaturen': ['intake', 'coolant', 'oil'], 'Abgas': ['exhaust', 'cat'], 'Bordspannung': ['volt'],
+  'Gemisch und Kraftstoff': ['mix', 'mixGoal', 'trim', 'trimFull', 'rail'], 'Luft und Last': ['throttle'], 'Temperaturen': ['intake', 'coolant', 'oil'], 'Abgas': ['exhaust', 'cat'], 'Bordspannung': ['volt'], 'Kennwerte': [],
 };
 
 /** Bewertung einer Seite: Auffälliges mit Text, sonst ein kurzes „Unauffällig“. */
@@ -308,7 +308,7 @@ function Verdict({ checks }) {
 }
 
 /** Einzelheiten zum Wischen, von Ladedruck bis Bordspannung. Es gibt nur Seiten, zu denen das Auto Werte gemeldet hat. */
-function Details({ details, checks }) {
+function Details({ details, checks, diesel }) {
   const { s } = useTheme();
   if (!details.length) return null;
   return (
@@ -318,6 +318,7 @@ function Details({ details, checks }) {
           <Tiles inner columns={2} items={items.map(([label, value, unit, digits], i) => ({ id: `${i}${label}`, label: t(label), value: number(value, digits), unit: unitText(unit) }))} />
           <Verdict checks={checks.filter((c) => TOPICS[name].includes(c.key))} />
           {partial && <Text style={[s.soft, styles.hint, { paddingHorizontal: 6 }]}>{t('Werte bei Teillast, Volllast nicht erreicht.')}</Text>}
+          {name === 'Kennwerte' && !partial && !diesel && <Text style={[s.soft, styles.hint, { paddingHorizontal: 6 }]}>{t('Übliche Werte bei Turbobenzinern unter Volllast, ca.: Mitteldruck 18 bis 28 bar, Liefergrad 80 bis 110 %, spez. Verbrauch 260 bis 350 g/kWh.')}</Text>}
           {name === 'Zündung und Klopfen' && <Text style={[s.soft, styles.hint, { paddingHorizontal: 6 }]}>{t('Das Signal des Klopfsensors ist über OBD nicht verfügbar. Eine kurzzeitige Zündwinkelrücknahme bei Volllast weist meist auf klopfende Verbrennung hin, z. B. durch hohe Temperatur oder geringe Oktanzahl.')}</Text>}
         </View>
       )])} />
@@ -326,7 +327,7 @@ function Details({ details, checks }) {
 
 const GROUPS = [
   ['drive', 'Antrieb', ['rpm', 'gear', 'torque', 'torqueGoal', 'power', 'boost', 'boostGoal', 'turbo', 'wastegate', 'pedal', 'throttle']],
-  ['burn', 'Verbrennung', ['timing', 'mix', 'lambda', 'rail', 'inject', 'trimShort', 'fuel', 'maf', 'load']],
+  ['burn', 'Verbrennung', ['timing', 'mix', 'lambda', 'rail', 'railGoal', 'inject', 'trimShort', 'fuel', 'maf', 'load']],
   ['heat', 'Wärme', ['intake', 'coolant', 'oil', 'cooler', 'exhaust', 'turbine', 'catFront', 'catRear']],
 ];
 
@@ -388,7 +389,7 @@ export function EngineView({ run, runs, cfg, codes, onOpen, onShare, onDemo, onC
       <PowerCurve info={info} heat={heat} onNet={onNet} />
       <Shifts info={info} />
       <ShiftCoach shift={shift && shift(run, info)} cfg={cfg} info={info} />
-      <Details details={info.details} checks={info.checks} />
+      <Details details={info.details} checks={info.checks} diesel={carOf(run, cfg)?.fuel === 'D'} />
       <Values run={geared} wanted={cfg.obdValues} />
       <View style={s.list}><LinkRow first label={t('Mit KI analysieren')} onPress={() => onShare(info)} /></View>
       <Text style={[s.soft, styles.hint]}>{t('Übergibt Fragestellung und Messwerte als Text, z. B. an die Claude-App. Die Übertragung erfolgt erst nach Auswahl der App.')}</Text>

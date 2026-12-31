@@ -609,6 +609,12 @@
     <string name="detail_turbine">Exhaust before turbo, max.</string>
     <string name="detail_above">Above outside air</string>
     <string name="detail_partial">Values at part load, full load not reached.</string>
+    <string name="detail_figures">Key figures</string>
+    <string name="detail_pressure">Mean pressure</string>
+    <string name="detail_breath">Volumetric efficiency</string>
+    <string name="detail_thirst">Specific consumption</string>
+    <string name="obd_rail_goal">Fuel pressure (target)</string>
+    <string name="figures_hint" formatted="false">Typical values for turbocharged petrol engines at full load, approx.: mean pressure 18 to 28 bar, volumetric efficiency 80 to 110\u00A0%, specific consumption 260 to 350 g/kWh.</string>
     <string name="obd_exhaust">Exhaust temperature</string>
     <string name="obd_tank">Fuel level</string>
     <string name="obd_ethanol">Ethanol content</string>

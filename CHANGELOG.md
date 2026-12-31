@@ -4,6 +4,7 @@
 
 ### Android 1.28.3
 
+- Analyse: neue Seite „Kennwerte“ mit Mitteldruck, Liefergrad und spezifischem Verbrauch samt üblichen Bereichen, dazu Kraftstoffdruck gegen Vorgabe
 - Volllast: Die App merkt sich je Fahrzeug die kleinste und größte Pedalstellung. Meldet das Auto auch voll durchgetreten nur etwa 85 %, gilt das als Anschlag. Volllast zählt ab 85 % dieses Pedalwegs
 - Gang: Diagramme rechnen ihn nach der Fahrt aus Drehzahl und Geschwindigkeit nach, auch bei bestehenden Fahrten
 - Ziel und Abschnitte: Beim Anlegen einer Geschwindigkeit lässt sich km/h oder mph wählen, unabhängig von der Einheit der App. Der Abschnitt heißt überall so, wie er eingegeben wurde, etwa „0-60 mph“
@@ -22,6 +23,7 @@
 
 ### iPhone 1.28.3
 
+- Analyse: neue Seite „Kennwerte“ mit Mitteldruck, Liefergrad und spezifischem Verbrauch samt üblichen Bereichen, dazu Kraftstoffdruck gegen Vorgabe
 - Volllast: Die App merkt sich je Fahrzeug die kleinste und größte Pedalstellung. Meldet das Auto auch voll durchgetreten nur etwa 85 %, gilt das als Anschlag. Volllast zählt ab 85 % dieses Pedalwegs
 - Gang: Diagramme rechnen ihn nach der Fahrt aus Drehzahl und Geschwindigkeit nach, auch bei bestehenden Fahrten
 - Analyse: Der Leistungsverlust durch warme Ansaugluft steht in PS oder kW statt in km/h

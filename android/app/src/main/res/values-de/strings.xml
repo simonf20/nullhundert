@@ -607,6 +607,12 @@
     <string name="detail_turbine">Abgas vor Turbo, max.</string>
     <string name="detail_above">Über Außenluft</string>
     <string name="detail_partial">Werte bei Teillast, Volllast nicht erreicht.</string>
+    <string name="detail_figures">Kennwerte</string>
+    <string name="detail_pressure">Mitteldruck</string>
+    <string name="detail_breath">Liefergrad</string>
+    <string name="detail_thirst">Spez. Verbrauch</string>
+    <string name="obd_rail_goal">Kraftstoffdruck (Soll)</string>
+    <string name="figures_hint" formatted="false">Übliche Werte bei Turbobenzinern unter Volllast, ca.: Mitteldruck 18 bis 28 bar, Liefergrad 80 bis 110\u00A0%, spez. Verbrauch 260 bis 350 g/kWh.</string>
     <string name="obd_exhaust">Abgastemperatur</string>
     <string name="obd_tank">Tankfüllung</string>
     <string name="obd_ethanol">Ethanolanteil</string>

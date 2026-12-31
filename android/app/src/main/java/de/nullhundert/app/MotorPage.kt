@@ -89,7 +89,7 @@ fun engineOf(run: SavedRun, codes: List<String>? = null): EngineInfo {
     val ccm = run.car?.ccm ?: 0
     return Motor.analyse(
         run.result.curve, run.info.obd, kg, run.car?.fuel, codes, CarData.gears(run), if (Runs.grossCurve) (if (run.info.net) -ccm else 0) else if (run.info.net) 0 else ccm,
-        if (ccm > 0) (if (Runs.grossCurve) 0 else ccm) else if (run.info.net) null else 0, CarData.pedal(run)
+        if (ccm > 0) (if (Runs.grossCurve) 0 else ccm) else if (run.info.net) null else 0, CarData.pedal(run), ccm, run.info.road?.pressure
     )
 }
 
@@ -601,7 +601,7 @@ private fun Verdict(checks: List<Check>) {
 
 /** Einzelheiten zum Wischen, von Ladedruck bis Bordspannung. Es gibt nur Seiten, zu denen das Auto Werte gemeldet hat. */
 @Composable
-private fun Details(details: List<DetailGroup>, checks: List<Check>) {
+private fun Details(details: List<DetailGroup>, checks: List<Check>, diesel: Boolean) {
     if (details.isEmpty()) return
     SwipeCard(details.map { group ->
         stringResource(group.title) to @Composable {
@@ -609,6 +609,7 @@ private fun Details(details: List<DetailGroup>, checks: List<Check>) {
                 Tiles(group.items.map { Fact(stringResource(it.name), "${number(it.value, it.digits)} ${it.unit}") })
                 Verdict(checks.filter { it.key in TOPICS[group.title].orEmpty() })
                 if (group.partial) Soft(stringResource(R.string.detail_partial), Modifier.padding(horizontal = 6.dp))
+                if (group.title == R.string.detail_figures && !group.partial && !diesel) Soft(stringResource(R.string.figures_hint), Modifier.padding(horizontal = 6.dp))
                 if (group.title == R.string.detail_knock) Soft(stringResource(R.string.knock_hint), Modifier.padding(horizontal = 6.dp))
             }
         }
@@ -619,7 +620,7 @@ private enum class ValueGroup(@param:StringRes val title: Int, val keys: List<Ob
     DRIVE(R.string.group_drive, listOf(ObdValue.RPM, ObdValue.GEAR, ObdValue.TORQUE, ObdValue.TORQUE_GOAL, ObdValue.POWER, ObdValue.BOOST, ObdValue.BOOST_GOAL, ObdValue.TURBO, ObdValue.WASTEGATE, ObdValue.PEDAL, ObdValue.THROTTLE)),
     BURN(
         R.string.group_burn,
-        listOf(ObdValue.TIMING, ObdValue.MIX, ObdValue.LAMBDA, ObdValue.RAIL, ObdValue.INJECT, ObdValue.TRIM_SHORT, ObdValue.FUEL, ObdValue.MAF, ObdValue.LOAD)
+        listOf(ObdValue.TIMING, ObdValue.MIX, ObdValue.LAMBDA, ObdValue.RAIL, ObdValue.RAIL_GOAL, ObdValue.INJECT, ObdValue.TRIM_SHORT, ObdValue.FUEL, ObdValue.MAF, ObdValue.LOAD)
     ),
     HEAT(R.string.group_heat, listOf(ObdValue.INTAKE, ObdValue.COOLANT, ObdValue.OIL, ObdValue.COOLER, ObdValue.EXHAUST, ObdValue.TURBINE, ObdValue.CAT_FRONT, ObdValue.CAT_REAR))
 }
@@ -704,7 +705,7 @@ fun MotorPage(
     PowerCurve(run, info, null, heat, state.grossCurve)
     Shifts(info)
     ShiftSwitch(run, info, state, onShiftTry, onPro)
-    Details(info.details, info.checks)
+    Details(info.details, info.checks, run.car?.fuel == "D")
     Values(run, state.obdValues)
     val context = LocalContext.current
     LinkItem(stringResource(R.string.ai_share)) { onShare(promptFor(context, run, info)) }

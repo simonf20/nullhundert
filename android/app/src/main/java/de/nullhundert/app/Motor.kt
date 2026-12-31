@@ -423,7 +423,7 @@ object Motor {
      * Einzelheiten neben Leistung und Ladedruck. Nur was das Auto gemeldet hat.
      * Einen Klopfsensor gibt keine OBD-Norm aus. Kurze Einbrüche im Zündwinkel bei Vollgas sind das, was davon zu sehen ist.
      */
-    private fun detailsOf(data: Data, parts: List<GearPart>, fuel: String?): List<DetailGroup> {
+    private fun detailsOf(data: Data, parts: List<GearPart>, fuel: String?, size: Int, outer: Double?, nm: Double?): List<DetailGroup> {
         // Kam die Fahrt nicht auf Volllast, zählt die ganze Beschleunigung. Die Seite nennt das dann.
         val some = HashSet<ObdValue>()
         fun full(key: ObdValue) = fullSpan(data, key, parts) ?: partSpan(data, key, parts)?.also { some += key }
@@ -440,6 +440,33 @@ object Motor {
         val long = span(data[ObdValue.TRIM_LONG])
         val intake = span(data[ObdValue.INTAKE])
         val wish = shortfall(data, ObdValue.TORQUE_GOAL, ObdValue.TORQUE, parts)?.takeIf { it.second > 0 }
+        val aim = shortfall(data, ObdValue.RAIL_GOAL, ObdValue.RAIL, parts)
+        // Kennwerte wie auf dem Prüfstand. Rechnen mit den Rohwerten zur selben Zeit, bei Volllast oder sonst in der ganzen Beschleunigung.
+        fun during(key: ObdValue): List<ObdPoint> {
+            val rows = fullRows(data, key, parts)
+            if (rows.size >= ENOUGH || data[key] == null) return rows
+            some += key
+            return data.dense(key).filter { p -> parts.any { p.t > it.from + 0.3 && p.t < it.to } }
+        }
+        fun ratioOf(rows: List<ObdPoint>, by: (ObdPoint) -> Double?) = rows.mapNotNull(by).filter { it.isFinite() && it > 0 }.takeIf { it.size >= ENOUGH }?.average()
+        val litres = size / 1000.0
+        // g/kWh aus l/h und kW, Dichte von Benzin oder Diesel
+        val thirst = ratioOf(during(ObdValue.FUEL)) { p ->
+            val torque = data[ObdValue.TORQUE].at(p.t)
+            val turns = data.rpm.at(p.t)
+            if (torque == null || turns == null) null else p.value * (if (fuel == "D") 835 else 745) / (torque * turns / 9549)
+        }
+        // Angesaugte Luft gegenüber der, die bei Ladedruck und Ladelufttemperatur in den Hubraum passt
+        val warm = data[ObdValue.INTAKE]
+        val breath = if (size <= 0 || warm == null) null else ratioOf(during(ObdValue.MAF)) { p ->
+            val pressure = data[ObdValue.BOOST].at(p.t)
+            val turns = data.rpm.at(p.t)
+            val heat = warm.before(p.t)
+            if (pressure == null || turns == null || heat == null) null else {
+                val density = ((outer ?: 1000.0) / 1000 + pressure) * 1e5 / (287 * (273 + heat)) // kg/m³
+                100 * p.value / (density * litres * turns / 120)
+            }
+        }
         val mixture = listOfNotNull(
             mix?.let { Detail(R.string.detail_lambda, it.mean, "", 2) }, mix?.let { Detail(R.string.detail_lambda_max, it.max, "", 2) },
             full(ObdValue.LAMBDA)?.let { Detail(R.string.obd_lambda, it.mean, "", 2) },
@@ -447,6 +474,7 @@ object Motor {
         )
         val supply = listOfNotNull(
             rail?.let { Detail(R.string.detail_rail_min, it.min, "bar", 0) }, rail?.let { Detail(R.string.detail_rail_max, it.max, "bar", 0) },
+            aim?.let { Detail(R.string.detail_goal, it.second, "bar", 0) }, aim?.let { Detail(R.string.detail_gap, -it.first, "bar", 0) },
             full(ObdValue.FUEL)?.let { Detail(R.string.detail_fuel, it.max, "l/h", 0) },
             data[ObdValue.FUEL]?.takeIf { it.size > 1 }?.let { rows -> Detail(R.string.detail_used, rows.zipWithNext { a, b -> (a.value + b.value) / 2 * (b.t - a.t) / 3.6 }.sum(), "ml", 0) },
             full(ObdValue.INJECT)?.let { Detail(R.string.obd_inject, it.mean, "°", 0) }
@@ -493,6 +521,10 @@ object Motor {
                 span(data[ObdValue.COOLANT])?.let { Detail(R.string.detail_coolant, it.max, "°C", 0) }, span(data[ObdValue.OIL])?.let { Detail(R.string.detail_oil, it.max, "°C", 0) }
             ) + if (fumes.size > 1) emptyList() else fumes),
             DetailGroup(R.string.check_exhaust, fumes),
+            DetailGroup(R.string.detail_figures, listOfNotNull(
+                if (size > 0 && nm != null) Detail(R.string.detail_pressure, 0.12566 * nm / litres, "bar", 1) else null,
+                breath?.let { Detail(R.string.detail_breath, it, "%", 0) }, thirst?.let { Detail(R.string.detail_thirst, it, "g/kWh", 0) }
+            ), partly(ObdValue.MAF, ObdValue.FUEL)),
             DetailGroup(R.string.obd_volt, span(data[ObdValue.VOLT])?.let { listOf(Detail(R.string.detail_volt_min, it.min, "V", 1), Detail(R.string.detail_volt_max, it.max, "V", 1)) }.orEmpty())
         ).filter { it.items.size > 1 }
     }
@@ -520,7 +552,7 @@ object Motor {
     /** kg = Gewicht mit Fahrer, codes = gespeicherte Fehler, null = unbekannt, gears = gelernte Verhältnisse des Autos. Mit ccm zieht die App die eigene Reibung des Motors vom gemeldeten Drehmoment ab, negativ rechnet sie sie dazu. goalCcm = dasselbe für das vorgegebene Drehmoment, null = nicht vergleichbar. */
     fun analyse(
         curve: List<Float>, obd: Map<ObdValue, List<ObdPoint>>, kg: Double? = null, fuel: String? = null, codes: List<String>? = null,
-        gears: List<GearRatio> = emptyList(), ccm: Int = 0, goalCcm: Int? = 0, pedal: List<Double> = emptyList()
+        gears: List<GearRatio> = emptyList(), ccm: Int = 0, goalCcm: Int? = 0, pedal: List<Double> = emptyList(), size: Int = 0, air: Double? = null
     ): EngineInfo {
         val rpms = obd[ObdValue.RPM]
         val torques = obd[ObdValue.TORQUE]
@@ -542,7 +574,7 @@ object Motor {
         return EngineInfo(
             lag, parts, torque, torque.map { RpmPoint(it.rpm, it.value * it.rpm / PS) }, if (wide.isEmpty()) null else wide.min() to wide.max(),
             data[ObdValue.TORQUE] != null, shifts, if (shifts.isEmpty()) null else shifts.map { it.seconds }.average(), boostOf(data),
-            checksOf(data, pulls, fuel, codes), detailsOf(data, pulls, fuel), full = full, weightless = torques == null && (kg == null || kg <= 0), pedal = obd[ObdValue.PEDAL]?.maxOfOrNull { it.value }
+            checksOf(data, pulls, fuel, codes), detailsOf(data, pulls, fuel, size, air, if (torques == null) null else torque.maxOfOrNull { it.value }), full = full, weightless = torques == null && (kg == null || kg <= 0), pedal = obd[ObdValue.PEDAL]?.maxOfOrNull { it.value }
         )
     }
 

@@ -294,7 +294,7 @@ const voltCheck = ({ min, max }) => ({ key: 'volt', state: min < 11.5 || max > 1
  * Einzelheiten neben Leistung und Ladedruck: [[Name, [[Name, Wert, Einheit, Nachkommastellen], …]], …]. Nur was das Auto gemeldet hat.
  * Einen Klopfsensor gibt keine OBD-Norm aus. Kurze Einbrüche im Zündwinkel bei Vollgas sind das, was davon zu sehen ist.
  */
-function detailsOf(run, parts, fuel) {
+function detailsOf(run, parts, fuel, { size, air: outer, nm }) {
   const { obd } = run;
   // Kam die Fahrt nicht auf Volllast, zählt die ganze Beschleunigung. Die Seite nennt das dann.
   const some = new Set();
@@ -313,13 +313,36 @@ function detailsOf(run, parts, fuel) {
   const [intake, coolant, oil, exhaust, front, rear, turbo, turbine, cooler, outside] = ['intake', 'coolant', 'oil', 'exhaust', 'catFront', 'catRear', 'turbo', 'turbine', 'cooler', 'outside'].map((key) => range(obd[key]));
   const row = (on, item) => (on ? [item()] : []);
   const wish = shortfall(obd.torqueGoal, obd.torque, run, parts);
+  const aim = shortfall(obd.railGoal, obd.rail, run, parts);
   const volt = range(obd.volt);
+  // Kennwerte wie auf dem Prüfstand. Rechnen mit den Rohwerten zur selben Zeit, bei Volllast oder sonst in der ganzen Beschleunigung.
+  const during = (key) => {
+    const rows = fullRows(obd[key], run, parts);
+    if (rows.length >= ENOUGH || !obd[key]) return rows;
+    some.add(key);
+    return dense(obd[key], obd).filter(([t]) => parts.some((p) => t > p.from + 0.3 && t < p.to));
+  };
+  const ratioOf = (rows, by) => {
+    const list = rows.map(([t, v]) => by(t, v)).filter((v) => Number.isFinite(v) && v > 0);
+    return list.length >= ENOUGH ? mean(list) : null;
+  };
+  const litres = size / 1000;
+  const kwAt = (t) => ((valueAt(obd.torque, t) ?? NaN) * valueAt(obd.rpm, t)) / 9549;
+  // g/kWh aus l/h und kW, Dichte von Benzin oder Diesel
+  const thirst = ratioOf(during('fuel'), (t, v) => (v * (fuel === 'D' ? 835 : 745)) / kwAt(t));
+  // Angesaugte Luft gegenüber der, die bei Ladedruck und Ladelufttemperatur in den Hubraum passt
+  const breath = size && obd.boost && obd.intake ? ratioOf(during('maf'), (t, v) => {
+    const kelvin = 273 + lastBefore(obd.intake, t);
+    const density = (((outer ?? 1000) / 1000 + (valueAt(obd.boost, t) ?? NaN)) * 1e5) / (287 * kelvin); // kg/m³
+    return (100 * v) / ((density * litres * valueAt(obd.rpm, t)) / 120);
+  }) : null;
   const mixture = [
     ...row(mix, () => ['Lambda, Mittel', mix.mean, '', 2]), ...row(mix, () => ['Lambda, max.', mix.max, '', 2]), ...row(goal, () => ['Lambda (Soll)', goal.mean, '', 2]),
     ...row(short || long, () => ['Korrektur gesamt', (short?.mean ?? 0) + (long?.mean ?? 0), '%', 1]),
   ];
   const supply = [
-    ...row(rail, () => ['Kraftstoffdruck, min.', rail.min, 'bar', 0]), ...row(rail, () => ['Kraftstoffdruck, max.', rail.max, 'bar', 0]), ...row(burn, () => ['Verbrauch, max.', burn.max, 'l/h', 0]),
+    ...row(rail, () => ['Kraftstoffdruck, min.', rail.min, 'bar', 0]), ...row(rail, () => ['Kraftstoffdruck, max.', rail.max, 'bar', 0]),
+    ...row(aim, () => ['Vorgabe', aim.goal, 'bar', 0]), ...row(aim, () => ['Abweichung', -aim.gap, 'bar', 0]), ...row(burn, () => ['Verbrauch, max.', burn.max, 'l/h', 0]),
     ...row(obd.fuel?.length > 1, () => ['Verbrauch der Fahrt', amountOf(obd.fuel), 'ml', 0]), ...row(inject, () => ['Einspritzbeginn', inject.mean, '°', 0]),
   ];
   const fumes = [
@@ -352,6 +375,9 @@ function detailsOf(run, parts, fuel) {
       ...row(coolant, () => ['Kühlwasser, max.', coolant.max, '°C', 0]), ...row(oil, () => ['Öl, max.', oil.max, '°C', 0]), ...(fumes.length > 1 ? [] : fumes),
     ]],
     ['Abgas', fumes],
+    ['Kennwerte', [
+      ...row(size && nm, () => ['Mitteldruck', (0.12566 * nm) / litres, 'bar', 1]), ...row(breath, () => ['Liefergrad', breath, '%', 0]), ...row(thirst, () => ['Spez. Verbrauch', thirst, 'g/kWh', 0]),
+    ], partly('maf', 'fuel')],
     ['Bordspannung', volt ? [['Spannung, min.', volt.min, 'V', 1], ['Spannung, max.', volt.max, 'V', 1]] : []],
   ].filter(([, items]) => items.length > 1);
 }
@@ -406,7 +432,7 @@ export const isElectric = (run, car) => car?.fuel === 'E' && !!current(car).kg &
 export const hasEngine = (run, car) => ((run.obd?.rpm?.length ?? 0) > 5 || isElectric(run, car)) && !Object.keys(run.timings).some((key) => key.split('-').map(Number).reduce((a, b) => b < a));
 
 /** kg = Gewicht mit Fahrer, fuel = Kraftstoff des Autos, codes = gespeicherte Fehler oder undefined, gears = gelernte Verhältnisse des Autos (gaenge.js). ccm = Hubraum, dann zieht die App die eigene Reibung des Motors vom gemeldeten Drehmoment ab. Negativ rechnet sie sie dazu. goalCcm = dasselbe für das vorgegebene Drehmoment, null = nicht vergleichbar. */
-export function analyse(raw, { kg = null, fuel = null, codes, gears = [], pedal = [], ccm = null, goalCcm = 0 } = {}) {
+export function analyse(raw, { kg = null, fuel = null, codes, gears = [], pedal = [], size = 0, air, ccm = null, goalCcm = 0 } = {}) {
   const run = { ...raw, obd: { ...raw.obd } };
   // Die Vorgabe meldet das Auto immer mit der Reibung. Zum Vergleich braucht sie dieselbe Grundlage wie der Istwert, sonst fehlt sie.
   if (goalCcm === null) delete run.obd.torqueGoal;
@@ -425,7 +451,7 @@ export function analyse(raw, { kg = null, fuel = null, codes, gears = [], pedal 
   const shifts = shiftsOf(run, parts, lag).map((shift) => ({ ...shift, best: torque.length ? bestShift(torque, ...shift.ratios) : null }));
   return {
     lag, parts, torque, power, peakTorque: top(torque), plateau: wide.length ? [Math.min(...wide), Math.max(...wide)] : null, peakPower: top(power), measured: !!run.obd.torque, full, weightless: !run.obd.torque && !kg, pedal: raw.obd.pedal ? Math.max(...raw.obd.pedal.map((p) => p[1])) : null, shifts, shiftTime: shifts.length ? mean(shifts.map((s) => s.seconds)) : null, boost: boostOf(run),
-    details: detailsOf(run, pulls, fuel), checks: checksOf(run, pulls, fuel, codes),
+    details: detailsOf(run, pulls, fuel, { size, air, nm: run.obd.torque ? top(torque)?.[1] : null }), checks: checksOf(run, pulls, fuel, codes),
   };
 }
 
