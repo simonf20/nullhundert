@@ -58,7 +58,6 @@ object GoogleTrackMap {
             for (end in ends) end.radius = 8 * meters
         }
         fit()
-        val pr = projection; android.util.Log.i("KARTEP", "${cameraPosition} " + pr.toScreenLocation(way.first()) + pr.toScreenLocation(way.last()))
         setOnCameraIdleListener(::fit)
     }
 
@@ -81,9 +80,6 @@ object GoogleTrackMap {
                 getMapAsync { map ->
                     map.setPadding(0, 0, 0, hidden)
                     map.draw(track, density.density)
-                    postDelayed({ map.snapshot { b -> android.util.Log.i("KARTEP", "bild $b"); b?.let { java.io.File(context.filesDir, "auto_9karte.png").outputStream().use { o -> it.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, o) } } } }, 3000)
-                    fun baum(v: android.view.View, t: Int) { android.util.Log.i("KARTEP", " ".repeat(t) + v.javaClass.name + " " + v.width + "x" + v.height + " " + v.visibility); (v as? android.view.ViewGroup)?.let { g -> for (i in 0 until g.childCount) baum(g.getChildAt(i), t + 1) } }
-                    postDelayed({ baum(this, 0) }, 2000)
                 }
             }
         }
@@ -119,7 +115,7 @@ object GoogleTrackMap {
             map.setOnCameraMoveListener(::follow)
             map.setOnMapLoadedCallback(::follow)
             view.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> view.post(::follow) }
-            snapshotFlow(car).collect { follow(); android.util.Log.i("KARTEP", "spot $spot ${view.width} ${view.height}") }
+            snapshotFlow(car).collect { follow() }
         }
         AndroidView({ view }, Modifier.fillMaxSize())
         spot?.let { CarMark(it) }

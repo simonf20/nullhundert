@@ -38,7 +38,8 @@ def gps(kind,rate):
 def elm(d):
     q=asyncio.Queue(); tx=Characteristic(U('FFF1'),P.NOTIFY,Characteristic.READABLE,b''); rx=Characteristic(U('FFF2'),P.WRITE|P.WRITE_WITHOUT_RESPONSE,Characteristic.WRITEABLE,CharacteristicValue(write=lambda c,v:q.put_nowait(bytes(v))))
     def val():
-        k=state['v']*3.6; r=max(850,k/98*6900 if k<95 else k/145*6900); return {0x0c:struct.pack('>H',int(r*4)),0x62:bytes([125+(95 if k>3 else 5)]),0x63:struct.pack('>H',500),0x0b:bytes([235 if k>3 else 40]),0x33:bytes([97]),0x5c:bytes([132]),0x05:bytes([128]),0x49:bytes([255 if k>3 else 0])}
+        k=state['v']*3.6; r=max(850,k/98*6900 if k<95 else k/145*6900); L=state.get('lehre'); r=0 if L else r; ped=state.get('ped',38) if L else (204 if k>3 else 38)
+        return {0x0c:struct.pack('>H',int(r*4)),0x62:bytes([125+(95 if k>3 else 5)]),0x63:struct.pack('>H',500),0x0b:bytes([235 if k>3 else 40]),0x33:bytes([97]),0x5c:bytes([132]),0x05:bytes([128]),0x49:bytes([ped])}
     def answer(c):
         if c=='ATZ': return '\r\rELM327 v2.2\r\r>'
         if c=='ATDPN': return 'A6\r\r>'

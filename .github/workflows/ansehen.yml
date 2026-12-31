@@ -33,7 +33,7 @@ jobs:
           cp -r test/out /tmp/out && mkdir /tmp/b && cd /tmp/b && git init -q -b bilder-uhr && cp /tmp/out/* . && git add -A && git -c user.name=test -c user.email=test@example.com commit -qm Bilder && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" bilder-uhr
   bilder:
     runs-on: ubuntu-latest
-    env: { MAPS_API_KEY: probe }
+    env: { PROBE: 1 }
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
