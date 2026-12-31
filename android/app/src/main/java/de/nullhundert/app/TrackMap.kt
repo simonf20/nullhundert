@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -81,14 +82,15 @@ private fun Style.draw(track: List<TrackPoint>) {
 
 /** Der gefahrene Weg auf der Karte, Start grün und Ziel rot. Ohne Netz steht der Weg allein da. large lässt sich bewegen. car liefert den Ort des Autos, das beim Abspielen darauf fährt. */
 @Composable
-fun TrackMap(track: List<TrackPoint>, modifier: Modifier, large: Boolean, car: (() -> Place)? = null) = BoxWithConstraints(modifier) {
+fun TrackMap(track: List<TrackPoint>, modifier: Modifier, large: Boolean, covered: () -> Int = { 0 }, car: (() -> Place)? = null) = BoxWithConstraints(modifier) {
     val dark = isSystemInDarkTheme()
     val context = LocalContext.current
     val width = maxWidth.value
     val height = maxHeight.value
+    val hidden = with(LocalDensity.current) { remember { covered() }.toDp().value } // am Anfang, danach bleibt der Ausschnitt
     val view = remember(track, dark, large) {
         MapLibre.getInstance(context)
-        val camera = Track.camera(track, width, height)
+        val camera = Track.camera(track, width, height, hidden)
         val options = MapLibreMapOptions.createFromAttributes(context)
             .textureMode(true) // sonst liegt die Karte über allem anderen
             .camera(CameraPosition.Builder().target(LatLng(camera.lat, camera.lon)).zoom(camera.zoom).build())
@@ -153,7 +155,7 @@ fun TrackMap(track: List<TrackPoint>, modifier: Modifier, large: Boolean, car: (
     Text(
         "© OpenStreetMap, OpenMapTiles, OpenFreeMap",
         // Auf der kleinen Karte sitzt rechts der Knopf zum Abspielen
-        Modifier.align(if (large) Alignment.BottomEnd else Alignment.TopStart).padding(6.dp).background(Color(0xB3FFFFFF), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 1.dp),
+        Modifier.align(if (large) Alignment.BottomEnd else Alignment.TopStart).offset { IntOffset(0, -covered()) }.padding(6.dp).background(Color(0xB3FFFFFF), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 1.dp),
         Color(0xFF33353A), style = MaterialTheme.typography.labelSmall
     )
 }

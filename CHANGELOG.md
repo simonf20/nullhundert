@@ -5,10 +5,15 @@
 ### Android 1.27.1
 
 - Statuszeile: wieder nur eine Zeile. Vor der Messung lösen sich GPS, Abweichung und Satelliten alle 5 Sekunden ab, im selben Takt Kalibrierung und RaceBox Gyro sowie OBD und der Name des Adapters. Während der Messung steht die Abweichung, alle 8 Sekunden kurz die Satelliten
+- Große Karte: Sie bleibt beim Ziehen an der Schublade ruhig stehen, statt sich ständig neu zu zeichnen. Die Auswahl der Werte unter dem Diagramm lässt sich einklappen
+- Geschätzte Motorleistung: kW deutlich kleiner
 
 ### iPhone 1.27.1
 
 - Statuszeile: wieder nur eine Zeile. Vor der Messung lösen sich GPS, Abweichung und Satelliten alle 5 Sekunden ab, im selben Takt Kalibrierung und RaceBox Gyro sowie OBD und der Name des Adapters. Während der Messung steht die Abweichung, alle 8 Sekunden kurz die Satelliten
+- Große Karte: Sie bleibt beim Ziehen an der Schublade ruhig stehen, statt sich ständig neu zu zeichnen. Die Auswahl der Werte unter dem Diagramm lässt sich einklappen
+- Geschätzte Motorleistung: kW deutlich kleiner
+- Titel über der großen Karte: im dunklen Design weiß auf dunkler Kapsel, im hellen umgekehrt
 
 ### Android 1.27.0
 

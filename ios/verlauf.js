@@ -107,6 +107,17 @@ export function courseOf(track, way, step = CURVE_STEP) {
   });
 }
 
+/**
+ * Ausschnitt für die große Karte: Unten verdeckt die Schublade hidden Punkte, die Strecke liegt mittig im sichtbaren Teil.
+ * Apple Karten passt ein Quadrat in Grad ein. zoom ist so gerechnet, dass der Maßstab trotzdem stimmt.
+ */
+export function cameraAbove(track, width, height, hidden) {
+  const { lat, lon, metersPerPoint } = cameraFor(track, width - 32, height - hidden);
+  const shrink = Math.cos((lat * Math.PI) / 180);
+  const degrees = (metersPerPoint / 111320) * Math.min(width / shrink, height);
+  return { lat: lat - ((hidden / 2) * metersPerPoint) / 111320, lon, metersPerPoint, zoom: Math.log2(360 / degrees) };
+}
+
 /** Kartenausschnitt, in den die ganze Strecke mit etwas Rand passt. */
 export function cameraFor(track, width, height) {
   const lats = track.map((p) => p[1]);

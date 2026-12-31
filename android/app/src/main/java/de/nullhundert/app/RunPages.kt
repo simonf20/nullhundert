@@ -564,11 +564,11 @@ internal fun PowerCard(power: Power, onLoad: () -> Unit) = InfoCard {
     val soft = SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)
     Text(buildAnnotatedString {
         append("${roundPs(power.kw)} PS")
-        withStyle(soft.copy(fontSize = 18.sp)) { append(" (${round5(power.kw)} kW)") }
+        withStyle(soft.copy(fontSize = 13.sp, fontWeight = FontWeight.Normal)) { append(" (${round5(power.kw)} kW)") }
     }, style = MaterialTheme.typography.headlineSmall.digits(), fontWeight = FontWeight.Bold)
     Text(buildAnnotatedString {
         append("${roundPs(power.low)}–${roundPs(power.high)} PS ")
-        withStyle(soft) { append("(${round5(power.low)}–${round5(power.high)} kW)") }
+        withStyle(soft.copy(fontSize = 12.sp)) { append("(${round5(power.low)}–${round5(power.high)} kW)") }
     }, style = MaterialTheme.typography.bodyLarge)
     val basis = stringResource(if (power.paired) R.string.power_both else R.string.power_full)
     Soft(listOfNotNull(basis, power.hint?.let { stringResource(it) }).joinToString(" "), Modifier.padding(top = 4.dp))

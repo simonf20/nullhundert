@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -35,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -44,6 +46,7 @@ import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -137,13 +140,15 @@ private fun clock(seconds: Double, long: Boolean) =
 fun ReplayPage(data: Channels, whole: List<TrackPoint>, zero: Float, speeds: List<Float>, modifier: Modifier, places: Pair<Place, Place>) {
     val player = remember(data) { Player(data.speed.size, data.step, speeds) }
     val track = remember(player, whole) { Track.between(whole, player.last * data.step) }
-    Column(modifier) {
-        TrackMap(track, Modifier.fillMaxWidth().weight(1f), large = true) { Track.placeAt(track, player.at * data.step) }
+    Box(modifier) {
+        // Die Karte liegt in fester Größe hinter der Schublade, sonst zeichnete sie sich beim Einklappen ständig neu
+        var covered by remember { mutableIntStateOf(0) }
+        if (covered > 0) TrackMap(track, Modifier.fillMaxSize(), large = true, covered = { covered }) { Track.placeAt(track, player.at * data.step) }
         var open by rememberSaveable { mutableStateOf(true) }
         var pulled by remember { mutableFloatStateOf(0f) }
         val fold = stringResource(if (open) R.string.fold else R.string.unfold)
         Column(
-            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceBright, RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
+            Modifier.align(Alignment.BottomCenter).onSizeChanged { covered = it.height }.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceBright, RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
                 .draggable(rememberDraggableState { pulled += it }, Orientation.Vertical, onDragStarted = { pulled = 0f }, onDragStopped = { speed ->
                     val way = pulled + speed * 0.1f
                     if (abs(way) > 60) open = way < 0
