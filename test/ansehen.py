@@ -115,6 +115,7 @@ try:
         S('input keyevent BACK'); time.sleep(1.5)
     wisch=lambda: (S('input swipe 850 900 200 900 200'),time.sleep(1))
     reiter=lambda x: (S(f'input tap {x} 2230'),time.sleep(1.5))
+    S('input tap 62 218'); time.sleep(1); tap('Garage',scroll=0); time.sleep(2); pic('d0'); back(); time.sleep(1)
     demo('Aus dem Stand',14,extra=('RaceBox',),shot='a0'); pic('a1'); time.sleep(28)
     demo('Aus dem Stand',42,extra=('dragy',))
     demo('Kurvige Strecke',12,extra=('intern Android','OBD-Adapter'),shot='a2'); pic('a3'); time.sleep(36)
