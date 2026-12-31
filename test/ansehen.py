@@ -68,8 +68,8 @@ def demo(name,wait,shots=(),ziel=None):
     zahnrad()
     for _ in range(4): S('input swipe 540 1900 540 300 260')
     time.sleep(.6)
-    if not [x for x in nodes() if x[0].startswith('Demo im')]: back(); zahnrad(); [S('input swipe 540 1700 540 500 400') for _ in range(5)]; time.sleep(1)
-    tap('Demo im Stand',scroll=1)
+    if not [x for x in nodes() if x[0].startswith('Demo starten')]: back(); zahnrad(); [S('input swipe 540 1700 540 500 400') for _ in range(5)]; time.sleep(1)
+    tap('Demo starten',scroll=1)
     n=[x for x in nodes() if x[0]==name][0][2]; S(f'input tap {(n[0]+n[2])//2} {(n[1]+n[3])//2}'); t=time.time()
     for at,q in shots:
         time.sleep(max(0,at-(time.time()-t)))
@@ -112,13 +112,10 @@ try:
         S('input keyevent BACK'); time.sleep(1.5)
     wisch=lambda: (S('input swipe 850 900 200 900 200'),time.sleep(1))
     reiter=lambda x: (S(f'input tap {x} 2230'),time.sleep(1.5))
-    demo('Aus dem Stand',45); reiter(896); erste(); tap('Karte',desc=True,scroll=5); time.sleep(5); pic('a0')
-    tap('Diagramm',scroll=0); time.sleep(1); pic('a1'); tap('Werte im Diagramm',scroll=0); time.sleep(1); pic('a2')
-    b=[x[2] for x in nodes() if 'Speed' in x[0] or x[0].endswith('×')]; S('input swipe 540 1500 540 2100 500'); 
-    for i in range(3): pic(f'a{i+3}'); time.sleep(.6)
-    back(); time.sleep(1); tap('Geschätzte',scroll=8); pic('a6')
-    for i in range(4): S('input swipe 540 1700 540 700 400')
-    time.sleep(1); pic('a7'); tap('Als Favorit',scroll=0); time.sleep(1); pic('a8'); hoch(); hoch(); hoch(); time.sleep(1); pic('a9')
+    demo('Aus dem Stand',45); reiter(896); erste(); tap('Teilen',desc=True,scroll=0); pic('a0'); tap('Interaktiver Link',scroll=0); time.sleep(2)
+    open('test/out/link.txt','w').write(S(f'run-as {A} cat files/link.txt')); back(); back(); back()
+    zahnrad(); pic('a1')
+    for i in range(3): S('input swipe 540 1700 540 700 400'); time.sleep(1); pic(f'a{i+2}')
     names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
     for x in names:
         t=S(f'run-as {A} cat files/{x}.txt')
