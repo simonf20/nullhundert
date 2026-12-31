@@ -635,9 +635,9 @@
     <string name="top_clear">Transparent</string>
     <string name="top_hint">Transparent: Beim Scrollen bleibt der Inhalt hinter Titel und Schaltflächen sichtbar.</string>
     <string name="stay_heading">Bereitschaft bei verbundenem Android Auto</string>
-    <string name="stay_hint">Bei verbundenem Android Auto bleiben Geräte auch bei gesperrtem Smartphone verbunden, und die Messung ist im Fahrzeug, auf der Uhr oder über die Benachrichtigung startbar. Ohne Android Auto wird nur eine laufende Messung fortgesetzt.</string>
+    <string name="stay_hint">Bei verbundenem Android Auto bleiben Geräte auch bei gesperrtem Smartphone verbunden, und die Messung ist im Fahrzeug, auf der Smartwatch oder über die Benachrichtigung startbar. Ohne Android Auto wird nur eine laufende Messung fortgesetzt.</string>
     <string name="ready_title">Bereitschaft</string>
-    <string name="ready_text">Start im Fahrzeug, auf der Uhr oder hier</string>
+    <string name="ready_text">Start im Fahrzeug, auf der Smartwatch oder hier</string>
     <string name="ready_end">Beenden</string>
     <string name="select_all">Alle auswählen</string>
     <string name="select_none">Keine auswählen</string>
@@ -793,7 +793,7 @@
         <item>Teilen als interaktiver Link, der sich auf jedem Handy und Computer öffnet</item>
         <item>Vergleich: Fahrt 1, Fahrt 2 oder beide im Diagramm</item>
         <item>„Live“ beginnt nach einer Pause von 10 Minuten von vorn</item>
-        <item>Startklar bleibt die App nur noch, solange CarPlay oder Android Auto verbunden ist</item>
+        <item>Startklar bleibt die App nur noch, solange Android Auto verbunden ist</item>
     </string-array>
     <string-array name="news_1_26">
         <item>Status: mittig ausgerichtet. In drei Kacheln steht unter GPS, Kalibrierung und OBD die Abweichung, der Sensor und der Adapter</item>
@@ -836,7 +836,7 @@
     </string-array>
     <string-array name="news_1_19">
         <item>Teilen: Fahrt als PDF, als interaktive Seite für den Browser oder mit Link und Anleitung für Nullhundert</item>
-        <item>Nullhundert PRO: Android Auto, Uhr, externe Geräte, Analyse und Teilen. Messen bleibt kostenlos</item>
+        <item>Nullhundert PRO: Android Auto, Smartwatch, externe Geräte, Analyse und Teilen. Messen bleibt kostenlos</item>
     </string-array>
     <string-array name="news_1_18">
         <item>Vergleich: neuer Reiter in der Analyse. Zwei beliebige Fahrten nebeneinander, mit allen Zeiten, Höchstwerten und Kurven</item>
@@ -847,7 +847,7 @@
         <item>Analyse: Einzelheiten zu Klopfen, Gemisch, Luft und Temperaturen. Elektroautos bekommen Leistung und Drehmoment über der Geschwindigkeit</item>
         <item>Messwerte getrennt wählbar: was gemessen wird unter „Messung“, was du nach der Fahrt siehst unter „Anzeige“</item>
         <item>Umschalter lassen sich ziehen</item>
-        <item>Startklar nach dem Sperren: Geräte bleiben verbunden, und Android Auto und die Uhr können weiter starten</item>
+        <item>Startklar nach dem Sperren: Geräte bleiben verbunden, und Android Auto und die Smartwatch können weiter starten</item>
     </string-array>
     <string-array name="news_1_17">
         <item>Fahrten abspielen: Ein Auto fährt auf der Karte, Diagramm und Messwerte laufen mit</item>
@@ -898,7 +898,7 @@
         <item>Empfindlichkeit beim Anfahren einstellbar</item>
     </string-array>
     <string-array name="news_1_11">
-        <item>App für Wear OS zum Starten, Beenden und Ablesen</item>
+        <item>App für die Smartwatch zum Starten, Beenden und Ablesen</item>
         <item>Messwerte, Kacheln und Anzeige beim Messen frei wählbar</item>
         <item>Design: Automatisch, Hell oder Dunkel</item>
     </string-array>
@@ -936,11 +936,11 @@
     <string name="report_details">Einzelheiten</string>
     <string name="pro_name">Nullhundert PRO</string>
     <string name="pro_unlock">In der Smartphone-App freischalten</string>
-    <string name="pro_row">Android Auto, Uhr, OBD, Analyse und mehr</string>
+    <string name="pro_row">Android Auto, Smartwatch, OBD, Analyse und mehr</string>
     <string name="pro_row_have">Freigeschaltet</string>
     <string name="pro_row_test">Freigeschaltet, Testversion</string>
-    <string name="pro_car">Android Auto und Wear OS</string>
-    <string name="pro_car_detail">Im Fahrzeug und auf Wear OS: Messung starten &amp; stoppen, Messziel wechseln, Ergebnisse</string>
+    <string name="pro_car">Android Auto und Smartwatch</string>
+    <string name="pro_car_detail">Im Fahrzeug und auf der Smartwatch: Messung starten &amp; stoppen, Messziel wechseln, Ergebnisse</string>
     <string name="pro_devices">Externe GPS- und OBD-Geräte</string>
     <string name="pro_devices_detail">Verbindung von RaceBox oder dragy für 25 Hz GPS, OBD2 (ELM327 BLE) für Diagnosemesswerte aus dem Fahrzeug</string>
     <string name="pro_engine_detail">Leistungskurve, Motorzustand, Vergleich zweier Fahrten, Berechnungstools</string>

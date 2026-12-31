@@ -637,9 +637,9 @@
     <string name="top_clear">See-through</string>
     <string name="top_hint">Transparent: content remains visible behind title and buttons while scrolling.</string>
     <string name="stay_heading">Standby with Android Auto connected</string>
-    <string name="stay_hint">With Android Auto connected, devices stay connected even when the phone is locked, and measurements can be started in the vehicle, on the watch or from the notification. Without Android Auto only a running measurement continues.</string>
+    <string name="stay_hint">With Android Auto connected, devices stay connected even when the phone is locked, and measurements can be started in the vehicle, on the smartwatch or from the notification. Without Android Auto only a running measurement continues.</string>
     <string name="ready_title">Standby</string>
-    <string name="ready_text">Start in the vehicle, on the watch or here</string>
+    <string name="ready_text">Start in the vehicle, on the smartwatch or here</string>
     <string name="ready_end">End</string>
     <string name="select_all">Select all</string>
     <string name="select_none">Select none</string>
@@ -795,7 +795,7 @@
         <item>Share as an interactive link that opens on any phone or computer</item>
         <item>Comparison: run 1, run 2 or both in the chart</item>
         <item>“Live” starts afresh after a 10 minute break</item>
-        <item>The app only stays ready while CarPlay or Android Auto is connected</item>
+        <item>The app only stays ready while Android Auto is connected</item>
     </string-array>
     <string-array name="news_1_26">
         <item>Status: centred. With three tiles, the accuracy, the sensor and the adapter appear below GPS, calibration and OBD</item>
@@ -838,7 +838,7 @@
     </string-array>
     <string-array name="news_1_19">
         <item>Sharing: send a run as a PDF, as an interactive browser page or with a link and instructions for Nullhundert</item>
-        <item>Nullhundert PRO: Android Auto, watch, external devices, analysis and sharing. Measuring stays free</item>
+        <item>Nullhundert PRO: Android Auto, smartwatch, external devices, analysis and sharing. Measuring stays free</item>
     </string-array>
     <string-array name="news_1_18">
         <item>Comparison: new tab in the analysis. Any two runs side by side, with all times, peak values and curves</item>
@@ -849,7 +849,7 @@
         <item>Analysis: details on knock, mixture, air and temperatures. Electric cars get power and torque over speed</item>
         <item>Values chosen separately: what is measured under “Measuring”, what you see after the run under “Display”</item>
         <item>Switches can be dragged</item>
-        <item>Ready after locking: devices stay connected, and Android Auto and the watch can still start</item>
+        <item>Ready after locking: devices stay connected, and Android Auto and the smartwatch can still start</item>
     </string-array>
     <string-array name="news_1_17">
         <item>Play runs: a car drives on the map while chart and values follow</item>
@@ -900,7 +900,7 @@
         <item>Adjustable launch sensitivity</item>
     </string-array>
     <string-array name="news_1_11">
-        <item>App for Wear OS to start, stop and read the result</item>
+        <item>App for the smartwatch to start, stop and read the result</item>
         <item>Choose values, tiles and the measuring display</item>
         <item>Design: automatic, light or dark</item>
     </string-array>
@@ -938,11 +938,11 @@
     <string name="report_details">Details</string>
     <string name="pro_name">Nullhundert PRO</string>
     <string name="pro_unlock">Unlock in the phone app</string>
-    <string name="pro_row">Android Auto, watch, OBD, analysis and more</string>
+    <string name="pro_row">Android Auto, smartwatch, OBD, analysis and more</string>
     <string name="pro_row_have">Unlocked</string>
     <string name="pro_row_test">Unlocked, test version</string>
-    <string name="pro_car">Android Auto and Wear OS</string>
-    <string name="pro_car_detail">In the vehicle and on Wear OS: start &amp; stop measuring, change the goal, results</string>
+    <string name="pro_car">Android Auto and smartwatch</string>
+    <string name="pro_car_detail">In the vehicle and on the smartwatch: start &amp; stop measuring, change the goal, results</string>
     <string name="pro_devices">External GPS and OBD devices</string>
     <string name="pro_devices_detail">Connection of RaceBox or dragy for 25 Hz GPS, OBD2 (ELM327 BLE) for diagnostic values from the car</string>
     <string name="pro_engine_detail">Power curve, engine condition, comparison of two runs, calculation tools</string>

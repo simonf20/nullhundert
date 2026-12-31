@@ -605,11 +605,11 @@ class MainActivity : ComponentActivity() {
             else -> tab
         }
         val inTab = page == tab
-        /** Die Einstellungen öffnen gleich bei den Geräten */
-        var toDevices by rememberSaveable { mutableStateOf(false) }
+        /** Wo die Einstellungen gleich aufgehen: devices, garage oder leer */
+        var target by rememberSaveable { mutableStateOf("") }
         val openObd = {
             if (state.devices.any { it.first.kind == null }) {
-                toDevices = true
+                target = "devices"
                 setup = true
             } else withPro { sub = "obd" }
         }
@@ -634,7 +634,7 @@ class MainActivity : ComponentActivity() {
                 "drive" -> openedDrive = 0L
                 "settings" -> {
                     setup = false
-                    toDevices = false
+                    target = ""
                 }
                 else -> sub = ""
             }
@@ -712,7 +712,10 @@ class MainActivity : ComponentActivity() {
                                         Icon(painterResource(R.drawable.chevron_back), stringResource(R.string.back))
                                     }
                                 } else {
-                                    ProfileMenu(state) { setup = true }
+                                    ProfileMenu(state) {
+                                        target = "garage"
+                                        setup = true
+                                    }
                                 }
                             },
                             actions = {
@@ -879,7 +882,7 @@ class MainActivity : ComponentActivity() {
                             "tiles" -> TilesPage(state, padding)
                             "demo" -> DemoPage(padding) {
                                 setup = false
-                                toDevices = false
+                                target = ""
                                 sub = ""
                                 tab = if (Runs.demoKind == DemoKind.CURVES) "speed" else "measure"
                                 start(Runs.demoKind)
@@ -927,7 +930,7 @@ class MainActivity : ComponentActivity() {
                                     obdSpeed = { on -> change { Runs.obdSpeed = on } },
                                     newSplit = { dialog = "split" }
                                 ),
-                                shown, toDevices
+                                shown, target
                             )
                         }
                     }
