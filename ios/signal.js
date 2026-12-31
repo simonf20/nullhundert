@@ -9,7 +9,7 @@ import { t } from './sprache';
 
 export const SIGNALS = [
   ['line', 'Pulsierende Linie'], ['sweep', 'Lauflicht'], ['speed', 'Geschwindigkeitslinie'], ['middle', 'Geschwindigkeitslinie aus der Mitte'], ['leds', 'Schaltblitz'],
-  ['glow', 'Leuchtrand'], ['grow', 'Wachsender Rand'], ['sides', 'Seitenbalken'], ['haze', 'Farbschein'], ['off', 'Keine'],
+  ['glow', 'Leuchtrand'], ['grow', 'Wachsender Rand'], ['sides', 'Seitenbalken'], ['haze', 'Farbverlauf'], ['off', 'Keine'],
 ];
 
 export const PREVIEW = 5000; // ms

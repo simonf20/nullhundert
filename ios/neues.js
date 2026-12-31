@@ -7,6 +7,12 @@ import app from './app.json';
 export const VERSION = app.expo.version;
 
 const NEWS = [
+  ['1.28', [
+    'Alle Texte der App sachlicher und fachlicher formuliert',
+    'Interaktiver Link: deutlich kürzer, damit Messenger ihn nicht mehr abschneiden',
+    'Teilen: neu gegliedert in Bericht, Austausch mit Nullhundert und Rohdaten',
+    'Kurzanleitung überarbeitet, mit korrektem Abstand zum Kopf',
+  ]],
   ['1.27', [
     'Tempo: bleibt beim GPS. Bewegst du nur das Handy, läuft es nicht mehr davon',
     'Kalibrierung: geschieht von selbst, sobald das Handy ruhig liegt',

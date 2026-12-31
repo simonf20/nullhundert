@@ -79,9 +79,9 @@ const rounded = (m) => (m >= 1000 ? `${decimal(m / 1000, 1)} km` : `${m >= 100 ?
 export function approachText(near, rolling) {
   const x = rounded(near.meters);
   switch (near.state) {
-    case 'here': return t(rolling ? 'Startpunkt, jetzt Gas geben' : 'Startpunkt erreicht, hier anhalten');
+    case 'here': return t(rolling ? 'Startpunkt erreicht, jetzt beschleunigen' : 'Startpunkt erreicht, hier anhalten');
     case 'ahead': return t(rolling ? 'Beschleunigen in {x}' : 'Startpunkt in {x}', { x });
-    case 'past': return t('Startpunkt liegt {x} hinter dir', { x });
+    case 'past': return t('Startpunkt {x} zurückliegend', { x });
     case 'against': return t('Startpunkt {x} entfernt, andere Fahrtrichtung', { x });
     default: return t('Startpunkt {x} entfernt', { x });
   }

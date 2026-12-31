@@ -72,16 +72,16 @@ const WEATHER_DAYS = 3 * 86400000;
 const LOAD_FRESH = 3 * 3600000; // so lange gilt die letzte Beladung für neue Läufe
 
 const PHASES = {
-  OFF: ['Messung ist aus', 'Handy fest einlegen und nach dem Start nicht mehr bewegen'],
-  NO_GPS: ['Warte auf GPS', 'Freie Sicht zum Himmel hilft'],
-  WAIT_STOP: ['Anhalten', 'Zeiten ab 0 beginnen im Stillstand'],
-  SETTLING: ['Kurz stehen bleiben', 'Der Sensor stellt sich ein, Handy nicht bewegen'],
-  READY: ['Bereit', 'Handy nicht bewegen, Losfahren startet die Zeit'],
-  RUNNING: ['Messung läuft', 'Endet, sobald du vom Gas gehst'],
+  OFF: ['Messung ist aus', 'Smartphone fixieren und nach dem Start nicht mehr bewegen'],
+  NO_GPS: ['Warte auf GPS', 'Freie Sicht zum Himmel erforderlich'],
+  WAIT_STOP: ['Anhalten', 'Zeiten ab 0 erfordern Stillstand'],
+  SETTLING: ['Im Stillstand warten', 'Sensor wird initialisiert, Smartphone nicht bewegen'],
+  READY: ['Bereit', 'Smartphone nicht bewegen, Zeitmessung startet beim Anfahren'],
+  RUNNING: ['Messung läuft', 'Endet beim Loslassen des Gaspedals'],
 };
 
 /** Misst die RaceBox auch die Beschleunigung, muss sie still liegen und nicht das Handy. */
-const onBox = (hint) => hint.replace('Handy', 'RaceBox');
+const onBox = (hint) => hint.replace('Smartphone', 'RaceBox');
 
 /** Während der Fahrt ist die App bereit, wenn das Ziel nicht im Stand beginnt. */
 function phaseTexts(phase, main, accuracy, timing, boxed) {
@@ -92,9 +92,9 @@ function phaseTexts(phase, main, accuracy, timing, boxed) {
   return {
     canGo: rolling || phase === 'READY' || phase === 'RUNNING',
     title: t(rolling ? 'Bereit' : title),
-    detail: accuracy > MAX_ACCURACY && phase !== 'OFF' ? t('GPS zu ungenau, so zählt die Fahrt nicht') : !rolling && !early ? t(detail) : main.brakes
-      ? t('Schneller als {x} {u} fahren, dann bremsen', { x: shown(main.from) })
-      : t(early ? 'Die Zeit beginnt bei {x} {u}' : 'Etwas unter {x} {u} beginnen, dann Gas geben', { x: shown(main.from) }),
+    detail: accuracy > MAX_ACCURACY && phase !== 'OFF' ? t('GPS-Genauigkeit unzureichend, Messung wird nicht gewertet') : !rolling && !early ? t(detail) : main.brakes
+      ? t('Über {x} {u} beschleunigen, dann bremsen', { x: shown(main.from) })
+      : t(early ? 'Die Zeit beginnt bei {x} {u}' : 'Knapp unter {x} {u} beginnen, dann beschleunigen', { x: shown(main.from) }),
   };
 }
 
@@ -538,7 +538,7 @@ function Main() {
       ...stored, distances: true, splits: stored.splits.map((s) => s.key), main: stored.main.key, range: stored.range?.key ?? null, runs,
     };
     AsyncStorage.setItem('nullhundert', JSON.stringify(data))
-      .catch(() => Alert.alert(t('Speichern fehlgeschlagen'), t('Die letzte Fahrt ist nach dem Schließen vielleicht weg.')));
+      .catch(() => Alert.alert(t('Speichern fehlgeschlagen'), t('Die letzte Fahrt geht beim Beenden der App möglicherweise verloren.')));
   }, [runs, stored, loaded]);
 
   // Wetter zu neuen Läufen nachladen. Ohne Netz klappt es beim nächsten Öffnen der App.
@@ -693,7 +693,7 @@ function Main() {
   useEffect(() => {
     if (!carplay) return;
     try {
-      if (off && ready) return carplay.show({ curve: [], fresh: false, goal: 0, active: true, label: main.label, title: t('Startklar'), detail: t('Starten über das Widget'), short: t('Startklar') });
+      if (off && ready) return carplay.show({ curve: [], fresh: false, goal: 0, active: true, label: main.label, title: t('Bereitschaft'), detail: t('Starten über das Widget'), short: t('Bereitschaft') });
       if (off || (!pro && !demo.current)) return carplay.hide(); // Die Demo zeigt auch, was zu Pro gehört
       const split = result ? headline(result, settings) : main;
       const { label } = split;
@@ -795,7 +795,7 @@ function Main() {
     const load = freshLoad(lastLoad);
     release.current = kind ? startDemo(kind, { main: goal, car: activeCar(settings), load }, target, stop) : startSensors(target, () => {
       stop();
-      Alert.alert(t('GPS nicht verfügbar'), t('Prüfe, ob die Ortungsdienste eingeschaltet sind, und starte neu.'));
+      Alert.alert(t('GPS nicht verfügbar'), t('Ortungsdienste aktivieren und Messung erneut starten.'));
     }, true, tracker.boxed);
     activateKeepAwakeAsync('messung').catch(() => {});
   }
@@ -849,7 +849,7 @@ function Main() {
       return watchMax(fix);
     }, onAir: (air) => liveNow.current && trips.own.onAir(air) };
     return startSensors(viewer, () => liveNow.current
-      && Alert.alert(t('GPS nicht verfügbar'), t('Prüfe, ob die Ortungsdienste eingeschaltet sind, und starte neu.')), false, tracker.boxed);
+      && Alert.alert(t('GPS nicht verfügbar'), t('Ortungsdienste aktivieren und Messung erneut starten.')), false, tracker.boxed);
   }, [watching, located]);
   // Strecke, Höchstwerte und Gänge zählen nur auf „Live“
   const counting = watching && located && onLive;
@@ -888,7 +888,7 @@ function Main() {
   }
 
   function confirmDeleteDrive(drive) {
-    Alert.alert(t('Diese Aufzeichnung löschen?'), t('Die Fahrten darin bleiben erhalten.'), [
+    Alert.alert(t('Diese Aufzeichnung löschen?'), t('Die enthaltenen Fahrten bleiben erhalten.'), [
       { text: t('Abbrechen'), style: 'cancel' },
       {
         text: t('Löschen'), style: 'destructive',
@@ -910,7 +910,7 @@ function Main() {
       const name = isDrive ? `${t('Aufzeichnung')} ${date(entry)}` : `${headlineText(entry, inRuns(settings))}, ${date(entry)}`;
       if (kind === 'link') {
         const link = linkOf(isDrive ? driveReport(entry, await loadPoints(entry.time), settings) : runReport(entry, settings));
-        return await Share.share({ message: `${name}\n${link}` });
+        return await Share.share({ url: link }, { subject: name }); // nur die Adresse, sonst landet beim Kopieren auch der Name im Browser
       }
       const send = kind === 'send' ? { message: shareMessage(name) } : {};
       const file = kind === 'send' ? 'csv' : kind;
@@ -927,7 +927,7 @@ function Main() {
       const content = await pickFile();
       if (content === null) return;
       const found = readFile(content);
-      if (!found) return Alert.alert(t('Datei nicht lesbar'), t('Einlesen lassen sich CSV-Dateien aus Nullhundert und GPX-Dateien.'));
+      if (!found) return Alert.alert(t('Datei nicht lesbar'), t('Unterstützte Formate: CSV-Export aus Nullhundert und GPX.'));
       const { run, drive, points } = found;
       const known = run ? runs.some((r) => r.time === run.time) : settings.drives.some((d) => d.time === drive.time);
       if (run && !known) setRuns((all) => [...all, run].sort((a, b) => b.time - a.time));
@@ -935,7 +935,7 @@ function Main() {
         await savePoints(drive.time, points);
         setSettings((s) => ({ ...s, drives: [...s.drives, drive].sort((a, b) => b.time - a.time) }));
       }
-      if (known) Alert.alert(t('Schon vorhanden'), t('Diese Aufzeichnung ist schon in deiner Liste.'));
+      if (known) Alert.alert(t('Bereits vorhanden'), t('Diese Aufzeichnung ist bereits vorhanden.'));
       if (run) open(run);
       else setOpenedDrive(drive.time);
     } catch (e) {
@@ -959,7 +959,7 @@ function Main() {
       try {
         car.photo = await keepPhoto(form.newPhoto, car.id);
       } catch (e) {
-        return setForm({ ...form, error: t('Das Foto ließ sich nicht sichern.') });
+        return setForm({ ...form, error: t('Foto konnte nicht gespeichert werden.') });
       }
     }
     if (old?.photo && old.photo !== car.photo) dropPhoto(old.photo);
@@ -968,15 +968,15 @@ function Main() {
     closeCar();
     const loose = (r) => !r.car && !r.demo;
     if (known || settings.cars.length || !runs.some(loose)) return;
-    Alert.alert(t('Bisherige Fahrten übernehmen?'), t('Sollen deine gespeicherten Fahrten zu {x} gehören?', { x: carName(car) }), [
+    Alert.alert(t('Vorhandene Fahrten zuordnen?'), t('Gespeicherte Fahrten {x} zuordnen?', { x: carName(car) }), [
       { text: t('Nein'), style: 'cancel' },
       ...(car.mod ? [{ text: t('Ja, im Serienzustand'), onPress: () => assign(loose, { ...car, mod: null }) }] : []),
-      { text: t(car.mod ? 'Ja, mit dem Umbau' : 'Ja, übernehmen'), onPress: () => assign(loose, car) },
+      { text: t(car.mod ? 'Ja, mit dem Umbau' : 'Zuordnen'), onPress: () => assign(loose, car) },
     ]);
   }
 
   function deleteCar(car) {
-    Alert.alert(t('{x} aus der Garage löschen?', { x: carName(car) }), t('Die Fahrten mit diesem Auto bleiben erhalten.'), [
+    Alert.alert(t('{x} aus der Garage löschen?', { x: carName(car) }), t('Die Fahrten mit diesem Fahrzeug bleiben erhalten.'), [
       { text: t('Abbrechen'), style: 'cancel' },
       {
         text: t('Löschen'), style: 'destructive',
@@ -994,7 +994,7 @@ function Main() {
   }
 
   function chooseCarFor(entry, isDrive = false) {
-    Alert.alert(t('Mit welchem Auto war das?'), t('Übernommen werden die aktuellen Werte des Autos.'), [
+    Alert.alert(t('Fahrzeug zuordnen'), t('Übernommen werden die aktuellen Werte des Fahrzeugs.'), [
       ...settings.cars.map((car) => ({ text: carName(car), onPress() {
         if (!isDrive) return assign((r) => r.time === entry.time, car);
         return setSettings((s) => ({ ...s, drives: s.drives.map((d) => (d.time === entry.time ? { ...d, car: stamp(car) } : d)) }));
@@ -1026,7 +1026,7 @@ function Main() {
   };
   const newGuest = () => setSettings((s) => ({ ...s, car: null, guest: Date.now(), maxima: withoutGuests(s.maxima), learned: withoutGuests(s.learned) }));
 
-  const resetMax = () => Alert.alert(t('Werte zurücksetzen?'), t('Höchstwerte und Strecke beginnen von vorn. Deine Fahrten bleiben erhalten.'), [
+  const resetMax = () => Alert.alert(t('Werte zurücksetzen?'), t('Höchstwerte und Strecke werden zurückgesetzt. Gespeicherte Fahrten bleiben erhalten.'), [
     { text: t('Abbrechen'), style: 'cancel' },
     { text: t('Zurücksetzen'), style: 'destructive', onPress: clearLive },
   ]);
@@ -1039,12 +1039,12 @@ function Main() {
   const profile = {
     car: chosen,
     name: chosen ? carName(chosen) : t('Gast'),
-    hint: t('Wer fährt?'),
+    hint: t('Fahrzeug auswählen'),
     options: [
       ...settings.cars.map((car) => ({ title: carName(car), selected: car.id === chosen?.id, onPress: () => change({ car: car.id }) })),
       // Ein neuer Gast fängt ohne Bestwerte an
       { title: t('Gast'), selected: !chosen, onPress: () => chosen && newGuest() },
-      { title: t(settings.cars.length ? 'Garage öffnen' : 'Auto hinzufügen'), onPress: () => (settings.cars.length ? setSetup(true) : setPicker(startPicker())) },
+      { title: t(settings.cars.length ? 'Garage öffnen' : 'Fahrzeug hinzufügen'), onPress: () => (settings.cars.length ? setSetup(true) : setPicker(startPicker())) },
     ],
   };
   // Eigene Auswahl für die Seite „Läufe“. Das Ziel von „Messen“ bleibt davon unberührt.
@@ -1072,7 +1072,7 @@ function Main() {
     // Dasselbe Ziel wie damals, sonst ließen sich die Fahrten nicht vergleichen
     const goal = splits.find((x) => x.key === headline(r, settings).key);
     change({ spot: startOf(r), ...(goal ? { main: goal } : null) });
-    return Alert.alert(t('Startpunkt gemerkt'), t('Ziel: {x}. Starte die Messung und fahr hin. Die App zeigt und sagt dir auf dem Handy, im Auto und auf der Uhr, wie weit es noch ist.', { x: (goal ?? main).label }));
+    return Alert.alert(t('Startpunkt gespeichert'), t('Ziel: {x}. Nach dem Start der Messung wird die Restentfernung auf Smartphone, Fahrzeugdisplay und Uhr angezeigt und angesagt.', { x: (goal ?? main).label }));
   };
   const first = allRuns.find((r) => r.time === pair[0]) ?? engineRun ?? allRuns[0] ?? null;
   const rating = (r) => {
@@ -1095,7 +1095,7 @@ function Main() {
     title: t('Fahrt auswerten'), icon: 'clock.arrow.circlepath', label: clock(engineRun), hint: t('Fahrt {x}, ändern', { x: date(engineRun) }),
     items: engineRuns.slice(0, 20).map((r) => ({ title: `${date(r)}: ${about(r)}`, selected: r.time === engineRun.time, onPress: () => setEngine(r.time) })),
   } : undefined;
-  const playDemo = () => choose(t('Welche Demo?'), DEMOS.map(([kind, name]) => ({
+  const playDemo = () => choose(t('Demo auswählen'), DEMOS.map(([kind, name]) => ({
     title: t(name),
     onPress() {
       setSetup(false);
@@ -1274,7 +1274,7 @@ function Main() {
   if (form) {
     sheets.push({
       key: 'car',
-      title: t(settings.cars.some((c) => c.id === form.id) ? 'Auto bearbeiten' : 'Neues Auto'),
+      title: t(settings.cars.some((c) => c.id === form.id) ? 'Fahrzeug bearbeiten' : 'Neues Fahrzeug'),
       onClose: closeCar,
       action: { symbol: 'checkmark', label: t('Sichern'), prominent: true, onPress: saveCar },
       content: <CarForm form={form} onChange={setForm} />,
@@ -1323,7 +1323,7 @@ function Main() {
     sheets.push({ key: 'pro', title: 'Nullhundert PRO', onClose: () => setPaywall(false), content: <ProPage onDone={() => setPaywall(false)} /> });
   }
   if (guide) {
-    sheets.push({ key: 'guide', title: '', onClose: () => setGuide(false), content: <Welcome onDone={() => setGuide(false)} /> });
+    sheets.push({ key: 'guide', title: t('Kurzanleitung'), onClose: () => setGuide(false), content: <Welcome sheet onDone={() => setGuide(false)} /> });
   }
   if (draft) {
     sheets.push({

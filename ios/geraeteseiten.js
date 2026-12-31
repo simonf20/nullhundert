@@ -10,13 +10,13 @@ import { sortOut } from './verbindung';
 export function stateText(slot, status) {
   switch (status?.state) {
     case 'off': return t('Bluetooth ist aus');
-    case 'denied': return t('Bluetooth ist in den iPhone-Einstellungen nicht erlaubt');
+    case 'denied': return t('Bluetooth-Zugriff in den iPhone-Einstellungen nicht freigegeben');
     case 'strange': return t('Dieser Adapter wird nicht unterstützt');
-    case 'car': return t('Verbunden, wartet auf das Auto. Ist die Zündung an?');
+    case 'car': return t('Verbunden, keine Fahrzeugdaten. Zündung prüfen');
     case 'on':
       if (slot === 'obd') return t('Verbunden');
-      return status.fix ? t(status.force ? 'Verbunden, {x} Satelliten, misst auch die Beschleunigung' : 'Verbunden, {x} Satelliten', { x: status.satellites }) : t('Verbunden, sucht noch Satelliten');
-    default: return t('Nicht verbunden, wird gesucht. Ist es eingeschaltet?');
+      return status.fix ? t(status.force ? 'Verbunden, {x} Satelliten, misst auch die Beschleunigung' : 'Verbunden, {x} Satelliten', { x: status.satellites }) : t('Verbunden, Satellitensuche läuft');
+    default: return t('Nicht verbunden, Suche läuft. Gerät einschalten');
   }
 }
 
@@ -25,7 +25,7 @@ const SLOTS = [['gps', 'Externes GPS', 'RaceBox oder dragy für bis zu 25 Hz'], 
 /** Je eine Zeile für externes GPS und OBD-Adapter: verbundenes Gerät oder Einladung zum Verbinden. */
 export function DeviceSettings({ cfg, status, onAdd, onRemove, onChange, onCar }) {
   const { C, s } = useTheme();
-  const ask = (slot) => Alert.alert(t('{x} entfernen?', { x: cfg.devices[slot].name }), t('Du kannst es jederzeit wieder verbinden.'), [
+  const ask = (slot) => Alert.alert(t('{x} entfernen?', { x: cfg.devices[slot].name }), t('Eine erneute Verbindung ist jederzeit möglich.'), [
     { text: t('Abbrechen'), style: 'cancel' }, { text: t('Entfernen'), style: 'destructive', onPress: () => onRemove(slot) },
   ]);
   return (
@@ -52,14 +52,14 @@ export function DeviceSettings({ cfg, status, onAdd, onRemove, onChange, onCar }
         <Pressable accessibilityRole="button" onPress={onCar} style={[s.row, s.divider, { minHeight: 64 }]}>
           <View style={{ flex: 1 }}>
             <Text style={s.text}>CarPlay</Text>
-            <Text style={s.soft}>{t('Anzeige und Widget im Auto')}</Text>
+            <Text style={s.soft}>{t('Anzeige und Widget im Fahrzeug')}</Text>
           </View>
           <Icon name="next" color={C.soft} size={20} />
         </Pressable>
       </View>
-      {cfg.devices.obd && <Text style={[s.soft, styles.hint]}>{t('Ersetzt die Geschwindigkeit vom Handy-GPS, solange der Adapter verbunden ist. Sie kommt öfter und auch im Tunnel, das GPS gleicht sie ab. Externes GPS geht immer vor.')}</Text>}
+      {cfg.devices.obd && <Text style={[s.soft, styles.hint]}>{t('Ersetzt bei verbundenem Adapter die Geschwindigkeit des Smartphone-GPS. Höhere Abtastrate, auch ohne GPS-Empfang verfügbar, Abgleich über GPS. Externes GPS hat Vorrang.')}</Text>}
       <Text style={[s.soft, styles.hint]}>
-        {t('Externes GPS macht die Zeiten genauer. Ein OBD-Adapter liest Werte wie Drehmoment und Ladedruck aus dem Auto. Beide funktionieren gleichzeitig.')}
+        {t('Externes GPS erhöht die Messgenauigkeit. Ein OBD-Adapter liefert Fahrzeugdaten wie Drehmoment und Ladedruck. Beide sind parallel nutzbar.')}
       </Text>
     </>
   );
@@ -73,8 +73,8 @@ export function DeviceSearch({ radio, slot, onPick, cfg }) {
   const [all, setAll] = useState(false);
   useEffect(() => radio?.scan((device) => setFound((list) => (list.some((d) => d.id === device.id) ? list : [...list, device])), setState), [radio]);
 
-  const off = !radio || state === 'missing' ? t('Bluetooth gibt es hier nicht, nur in der installierten App.') : state === 'off' ? t('Schalte Bluetooth ein, dann beginnt die Suche.')
-    : state === 'denied' ? t('Erlaube Bluetooth in den iPhone-Einstellungen unter Nullhundert.') : null;
+  const off = !radio || state === 'missing' ? t('Bluetooth ist nur in der installierten App verfügbar.') : state === 'off' ? t('Bluetooth aktivieren, um die Suche zu starten.')
+    : state === 'denied' ? t('Bluetooth-Zugriff in den iPhone-Einstellungen unter Nullhundert freigeben.') : null;
   const list = found.map((device) => ({ ...device, ...sortOut(device), known: !!sortOut(device) }))
     .filter((d) => (all ? !d.known : d.slot === slot) && cfg.devices.gps?.id !== d.id && cfg.devices.obd?.id !== d.id);
   return (
@@ -84,7 +84,7 @@ export function DeviceSearch({ radio, slot, onPick, cfg }) {
           <View style={[s.card, { flexDirection: 'row', alignItems: 'center', gap: 12 }]}>
             <ActivityIndicator color={C.soft} />
             <Text style={[s.text, { flex: 1 }]}>
-              {t(all ? 'Alle Geräte in der Nähe. Tippe deinen OBD-Adapter an.' : slot === 'gps' ? 'Suche nach RaceBox und dragy. Schalte das Gerät ein und halte es in die Nähe.' : 'Suche nach OBD-Adaptern. Stecke den Adapter ins Auto und schalte die Zündung ein.')}
+              {t(all ? 'Alle Geräte in Reichweite. OBD-Adapter auswählen.' : slot === 'gps' ? 'Suche nach RaceBox und dragy. Gerät einschalten und in Reichweite bringen.' : 'Suche nach OBD-Adaptern. Adapter einstecken und Zündung einschalten.')}
             </Text>
           </View>
           {list.length > 0 && (
@@ -100,17 +100,17 @@ export function DeviceSearch({ radio, slot, onPick, cfg }) {
               ))}
             </View>
           )}
-          {!all && slot === 'obd' && <View style={s.list}><LinkRow first label={t('Mein OBD-Adapter fehlt')} onPress={() => setAll(true)} /></View>}
+          {!all && slot === 'obd' && <View style={s.list}><LinkRow first label={t('OBD-Adapter nicht gefunden')} onPress={() => setAll(true)} /></View>}
         </>
       )}
-      <Text style={[s.soft, styles.info]}>{t(slot === 'gps' ? 'Passende Geräte sind zum Beispiel dragy DRG70-C, dragy Pro und RaceBox Mini (S). Sie liefern die GPS-Daten mit bis zu 25 Hz. RaceBox misst auch die Beschleunigung und muss dafür fest im Auto liegen. Bei dragy misst sie weiterhin das Handy.' : 'Nötig ist ein OBD2-Adapter mit ELM327 und Bluetooth LE ab 4.0, zum Beispiel der Veepeak OBDCheck BLE+.')}</Text>
-      <Text style={[s.soft, styles.info]}>{t(slot === 'gps' ? 'Koppeln in den iPhone-Einstellungen ist nicht nötig. Schließe vorher die RaceBox- oder dragy-App, das Gerät verbindet sich immer nur mit einer App.' : 'Koppeln in den iPhone-Einstellungen ist nicht nötig. Schließe vorher andere OBD-Apps wie Car Scanner, der Adapter verbindet sich immer nur mit einer App.')}</Text>
+      <Text style={[s.soft, styles.info]}>{t(slot === 'gps' ? 'Kompatibel sind z. B. dragy DRG70-C, dragy Pro und RaceBox Mini (S) mit GPS-Daten bis 25 Hz. Die RaceBox erfasst zusätzlich die Beschleunigung und ist dafür fest im Fahrzeug zu montieren. Mit dragy erfolgt dies weiterhin über das Smartphone.' : 'Erforderlich ist ein OBD2-Adapter mit ELM327 und Bluetooth LE ab 4.0, z. B. Veepeak OBDCheck BLE+.')}</Text>
+      <Text style={[s.soft, styles.info]}>{t(slot === 'gps' ? 'Eine Kopplung in den iPhone-Einstellungen ist nicht erforderlich. Das Gerät unterstützt nur eine Verbindung, die RaceBox- oder dragy-App ist daher vorher zu beenden.' : 'Eine Kopplung in den iPhone-Einstellungen ist nicht erforderlich. Der Adapter unterstützt nur eine Verbindung, andere OBD-Apps sind daher vorher zu beenden.')}</Text>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { paddingHorizontal: 16, paddingTop: 18, paddingBottom: 20, gap: 12 },
+  page: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 20, gap: 12 },
   hint: { paddingHorizontal: 4, fontSize: 13 },
   info: { paddingHorizontal: 4 },
 });

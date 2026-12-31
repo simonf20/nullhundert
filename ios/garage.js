@@ -83,11 +83,11 @@ export const toLoadForm = (load) => ({
 /** Prüft die Beladung. Liefert { load } oder { error }. */
 export function readLoad({ people, extra, tank, temperature }) {
   const kg = parse(extra) ?? 0;
-  if (!(kg >= 0 && kg <= 2000)) return { error: t('Der Wert bei „{x}“ passt nicht.', { x: t('Gepäck') }) };
+  if (!(kg >= 0 && kg <= 2000)) return { error: t('Ungültiger Wert bei „{x}“.', { x: t('Gepäck') }) };
   const cold = temperature.trim().startsWith('-');
   const degrees = parse(temperature.trim().replace(/^-/, ''));
   const value = degrees === null ? null : cold ? -degrees : degrees;
-  if (value !== null && !(value >= -40 && value <= 60)) return { error: t('Der Wert bei „{x}“ passt nicht.', { x: t('Außentemperatur') }) };
+  if (value !== null && !(value >= -40 && value <= 60)) return { error: t('Ungültiger Wert bei „{x}“.', { x: t('Außentemperatur') }) };
   return { load: { people, extra: kg, tank, temperature: value } };
 }
 
@@ -159,13 +159,13 @@ function readValues(form, keys) {
 export function readForm(form) {
   const make = form.make.trim();
   const model = form.model.trim();
-  if (!make && !model) return { error: t('Gib mindestens Marke oder Modell ein.') };
+  if (!make && !model) return { error: t('Marke oder Modell ist erforderlich.') };
   const stock = readValues(form, Object.keys(STOCK));
-  if (stock.error) return { error: t('Der Wert bei „{x}“ passt nicht.', { x: stock.error }) };
+  if (stock.error) return { error: t('Ungültiger Wert bei „{x}“.', { x: stock.error }) };
   let mod = null;
   if (form.tuned) {
     const own = readValues(form.mod, MOD);
-    if (own.error) return { error: t('Der abweichende Wert bei „{x}“ passt nicht.', { x: own.error }) };
+    if (own.error) return { error: t('Ungültiger abweichender Wert bei „{x}“.', { x: own.error }) };
     mod = { ...own.values, note: form.mod.note.trim() };
     if (Object.values(mod).every((v) => v === null || v === '')) mod = null;
   }

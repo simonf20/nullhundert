@@ -1,5 +1,20 @@
 # Änderungen
 
+## 1.28
+
+### Android 1.28.0
+
+- Texte: durchgehend sachlich und fachlich formuliert, ohne direkte Anrede, etwa „Volllast“ statt „Vollgas“ und „Fahrzeug“ statt „Auto“
+- Interaktiver Link: Angaben und Verläufe sind mit einem gemeinsamen Wörterbuch gepackt (woerter.txt). Der Link hat höchstens 1900 statt rund 7000 Zeichen, je nach Umfang mit weniger Stützstellen. Lücken in den Messwerten machen ihn nicht mehr unlesbar. Links aus 1.27 zeigt die Seite nicht mehr an
+- Teilen: Gruppen „Bericht“, „Austausch mit Nullhundert“ und „Rohdaten“, Beschreibungen höchstens zwei Zeilen
+
+### iPhone 1.28.0
+
+- Texte: durchgehend sachlich und fachlich formuliert, ohne direkte Anrede, etwa „Volllast“ statt „Vollgas“ und „Fahrzeug“ statt „Auto“
+- Interaktiver Link: Angaben und Verläufe sind mit einem gemeinsamen Wörterbuch gepackt (woerter.txt). Der Link hat höchstens 1900 statt rund 7000 Zeichen, je nach Umfang mit weniger Stützstellen. Lücken in den Messwerten machen ihn nicht mehr unlesbar. Links aus 1.27 zeigt die Seite nicht mehr an
+- Teilen: Gruppen „Bericht“, „Austausch mit Nullhundert“ und „Rohdaten“, Beschreibungen höchstens zwei Zeilen
+- Kurzanleitung in den Einstellungen: Titel und Abstand zum Kopf
+
 ## 1.27
 
 ### Android 1.27.1
@@ -7,6 +22,7 @@
 - Statuszeile: wieder nur eine Zeile. Vor der Messung lösen sich GPS, Abweichung und Satelliten alle 5 Sekunden ab, im selben Takt Kalibrierung und RaceBox Gyro sowie OBD und der Name des Adapters. Während der Messung steht die Abweichung, alle 8 Sekunden kurz die Satelliten
 - Große Karte: Sie bleibt beim Ziehen an der Schublade ruhig stehen, statt sich ständig neu zu zeichnen. Die Auswahl der Werte unter dem Diagramm lässt sich einklappen
 - Geschätzte Motorleistung: kW deutlich kleiner
+- „Kat vorn“ und „Kat hinten“ heißen jetzt „Vor Kat“ und „Nach Kat“
 - Favorit: Der Knopf steht am Ende der Fahrt, oben zeigt eine Zeile Stern und Name. Zwei Hinweistexte in den Fahrtdetails sind weg
 
 ### iPhone 1.27.1
@@ -14,9 +30,10 @@
 - Statuszeile: wieder nur eine Zeile. Vor der Messung lösen sich GPS, Abweichung und Satelliten alle 5 Sekunden ab, im selben Takt Kalibrierung und RaceBox Gyro sowie OBD und der Name des Adapters. Während der Messung steht die Abweichung, alle 8 Sekunden kurz die Satelliten
 - Große Karte: Sie bleibt beim Ziehen an der Schublade ruhig stehen, statt sich ständig neu zu zeichnen. Die Auswahl der Werte unter dem Diagramm lässt sich einklappen
 - Geschätzte Motorleistung: kW deutlich kleiner
+- „Kat vorn“ und „Kat hinten“ heißen jetzt „Vor Kat“ und „Nach Kat“
 - Favorit: Der Knopf steht am Ende der Fahrt, oben zeigt eine Zeile Stern und Name. Zwei Hinweistexte in den Fahrtdetails sind weg
 - Titel über der großen Karte: im dunklen Design weiß auf dunkler Kapsel, im hellen umgekehrt
-- Fahrtdetails und Einstellungen: Der Kopf scheint durch, darunter ist mehr Abstand
+- Fahrtdetails und Einstellungen: Der Kopf scheint durch, der Inhalt rollt sichtbar darunter
 
 ### Android 1.27.0
 

@@ -104,7 +104,7 @@ export function PowerCard({ run, runs, cfg, onLoad }) {
         <Rule style={{ marginTop: 9, marginBottom: 7 }} />
         <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.power, { color: C.ink }]}>{round5(toPs(kw))} PS<Text style={{ fontSize: 14, fontWeight: '400', letterSpacing: 0, color: C.soft }}> ({round5(kw)} kW)</Text></Text>
         <Text style={s.text}>{round5(toPs(low))}–{round5(toPs(high))} PS <Text style={{ color: C.soft, fontSize: 12 }}>({round5(low)}–{round5(high)} kW)</Text></Text>
-        <Text style={s.soft}>{[text(paired ? 'Bei Vollgas, aus Hin- und Rückfahrt.' : 'Bei Vollgas.'), hint].filter(Boolean).join(' ')}</Text>
+        <Text style={s.soft}>{[text(paired ? 'Bei Volllast, Mittelwert aus Hin- und Rückfahrt.' : 'Bei Volllast.'), hint].filter(Boolean).join(' ')}</Text>
       </View>
       <LinkRow label={text('Beladung und Temperatur')} onPress={() => onLoad(run)} />
     </View>
@@ -247,8 +247,8 @@ function FavoriteName({ fav, onChange }) {
   const save = () => name.trim() !== fav.name && onChange({ name: name.trim() });
   return (
     <TextInput
-      accessibilityLabel={text('Name des Favoriten')} value={name} onChangeText={setName} onBlur={save} onSubmitEditing={save} maxLength={40} returnKeyType="done"
-      placeholder={text('Name, etwa „Stage 1, trocken“')} placeholderTextColor={C.soft} style={[s.text, { minHeight: 42, marginBottom: 14, paddingHorizontal: 12, borderRadius: 12, backgroundColor: C.inner, color: C.ink }]} />
+      accessibilityLabel={text('Bezeichnung des Favoriten')} value={name} onChangeText={setName} onBlur={save} onSubmitEditing={save} maxLength={40} returnKeyType="done"
+      placeholder={text('Bezeichnung, z. B. „Stage 1, trocken“')} placeholderTextColor={C.soft} style={[s.text, { minHeight: 42, marginBottom: 14, paddingHorizontal: 12, borderRadius: 12, backgroundColor: C.inner, color: C.ink }]} />
   );
 }
 
@@ -277,10 +277,10 @@ export function mainCard({ texts, off, running, finished, runs, cfg }) {
     const split = headline(finished, cfg);
     const amount = record && (split.brakes ? `${decimal(-difference, 1)} m` : `${sec(-difference)} s`);
     return {
-      state: record ? 'best' : 'done', title: text(record ? 'Neuer Bestwert' : 'Fahrt fertig'), value: headlineValue(finished, cfg),
+      state: record ? 'best' : 'done', title: text(record ? 'Neuer Bestwert' : 'Messung abgeschlossen'), value: headlineValue(finished, cfg),
       unit: headlineUnit(finished, cfg), side: headlineSide(finished, cfg), label: split.title,
       // „0,00 s besser“ sagt nichts
-      detail: record && /[1-9]/.test(amount) ? text('{x} besser als bisher', { x: amount }) : comparison(finished, runs, cfg),
+      detail: record && /[1-9]/.test(amount) ? text('{x} besser als bisheriger Bestwert', { x: amount }) : comparison(finished, runs, cfg),
     };
   }
   const { main } = cfg;
@@ -302,7 +302,7 @@ export function MeasurePage({ texts, obd, onCalibrate, idle, off, running, live,
   const seen = (tile) => !cfg.hidden.includes(tile);
   // Der gemerkte Startpunkt gehört zur Hauptkachel
   const spotCard = spot && !running && <SpotCard spot={spot} near={off ? null : near} run={spotRun} cfg={cfg} onRemove={onSpot} />;
-  const empty = <View style={s.card}><Text style={s.soft}>{text('Nach der ersten Fahrt stehen hier Kurve und Bestwerte.')}</Text></View>;
+  const empty = <View style={s.card}><Text style={s.soft}>{text('Diagramm und Bestwerte erscheinen nach der ersten Messfahrt.')}</Text></View>;
   // Während des Laufs zählt nur, was gerade passiert
   const tiles = {
     main: <><StateCard {...mainCard({ texts, off, running, finished, runs, cfg })} goal={cfg.main} live={off ? null : live} />{spotCard}</>,
@@ -356,7 +356,7 @@ function SpotCard({ spot, near, run, cfg, onRemove }) {
       {near && <Text style={[s.text, { fontSize: 15 }]}>{approachText(near, spot.rolling)}</Text>}
       {near && ['ahead', 'here'].includes(near.state) && <View style={[styles.bar, { backgroundColor: C.inner }]}><View style={{ width: `${100 * (near.state === 'here' ? 1 : Math.max(0.03, 1 - near.meters / 500))}%`, height: '100%', borderRadius: 4, backgroundColor: color }} /></View>}
       <View style={{ flexDirection: 'row', gap: 22, marginTop: 2 }}>
-        <Pressable accessibilityRole="button" hitSlop={8} onPress={() => Linking.openURL(`https://maps.apple.com/?daddr=${at}&dirflg=d`)}><Text style={[s.link, { fontSize: 15 }]}>{text('Hinfahren')}</Text></Pressable>
+        <Pressable accessibilityRole="button" hitSlop={8} onPress={() => Linking.openURL(`https://maps.apple.com/?daddr=${at}&dirflg=d`)}><Text style={[s.link, { fontSize: 15 }]}>{text('Navigation starten')}</Text></Pressable>
         <Pressable accessibilityRole="button" hitSlop={8} onPress={onRemove}><Text style={[s.link, { fontSize: 15 }]}>{text('Entfernen')}</Text></Pressable>
       </View>
     </View>
@@ -442,7 +442,7 @@ export function EnginePage({ view, onView, onTool, compare, locked, onPro, ...pr
   return (
     <>
       <Page key={view} tab extra={SWITCHER + BELOW} onScroll={onScroll} scrollEventThrottle={16}>
-        {locked && <ProCard title={text('Deine Fahrten auswerten')} text={text('Analyse, Vergleich und Tools gehören zu Nullhundert PRO. Mit einer Demo kannst du dir alles ansehen.')} onOpen={onPro} />}
+        {locked && <ProCard title={text('Fahrten auswerten')} text={text('Analyse, Vergleich und Tools sind Bestandteil von Nullhundert PRO. Eine Demo zeigt den vollen Funktionsumfang.')} onOpen={onPro} />}
         {view === 'tools' ? <ToolList onOpen={onTool} /> : view === 'compare' ? <CompareView {...compare} runs={props.runs} cfg={props.cfg} onDemo={props.onDemo} /> : <EngineView {...props} />}
       </Page>
       <SafeAreaProvider style={styles.fixed} pointerEvents="box-none">
@@ -548,7 +548,7 @@ export function DriveDetails({ drive, runs, cfg: settings, onFavorite, onMap, on
       {(car || cfg.cars.length > 0) && (
         <View style={s.list}>
           {car && <View style={[s.row, { minHeight: 56 }]}><Avatar car={car} size={34} /><Text style={[s.strong, { flex: 1 }]}>{carName(car)}</Text></View>}
-          {cfg.cars.length > 0 && <LinkRow first={!car} label={text(car ? 'Auto neu zuordnen' : 'Auto zuordnen')} onPress={() => onCar(drive)} />}
+          {cfg.cars.length > 0 && <LinkRow first={!car} label={text(car ? 'Fahrzeug neu zuordnen' : 'Fahrzeug zuordnen')} onPress={() => onCar(drive)} />}
         </View>
       )}
       <FavoriteCard key={drive.time} fav={drive.fav} onChange={(fav) => onFavorite(drive, fav)} />
@@ -574,13 +574,13 @@ export function RunsPage({ runs: all, drives: allDrives, cfg: settings, onOpen, 
   return (
     <Page tab>
       <View style={{ marginBottom: BELOW - 12 }}>
-        <Chips value={group} onChange={setGroup} choices={[['own', text(activeCar(cfg) ? 'Dieses Auto' : 'Gast')], ['all', text('Alle Fahrten')], ['fav', text('Favoriten')]]} />
+        <Chips value={group} onChange={setGroup} choices={[['own', text(activeCar(cfg) ? 'Dieses Fahrzeug' : 'Gast')], ['all', text('Alle Fahrten')], ['fav', text('Favoriten')]]} />
       </View>
       <BestCard runs={mine} drives={(everything ? allDrives : runsOf(allDrives, cfg)).filter(fits)} cfg={cfg} onOpen={onOpen} onOpenDrive={onOpenDrive} />
       {!entries.length && (
         <View style={s.card}>
           <Text style={s.soft}>
-            {mine.length && range ? text('Keine Fahrt enthält {x}.', { x: range.title }) : group === 'fav' ? text('Noch keine Favoriten. Öffne eine Fahrt und tippe ganz unten auf den Stern.') : text('Noch keine Fahrten. Starte auf der Seite „Messen“.')}
+            {mine.length && range ? text('Keine Fahrt enthält {x}.', { x: range.title }) : group === 'fav' ? text('Keine Favoriten vorhanden. Die Markierung erfolgt am Ende der Fahrtdetails.') : text('Keine Fahrten vorhanden. Messungen werden auf der Seite „Messen“ gestartet.')}
           </Text>
         </View>
       )}
@@ -620,7 +620,7 @@ export function RunsPage({ runs: all, drives: allDrives, cfg: settings, onOpen, 
           </View>
         </View>
       ))}
-      <View style={[s.list, { marginTop: 10 }]}><LinkRow first label={text('Datei einlesen')} onPress={onImport} /></View>
+      <View style={[s.list, { marginTop: 10 }]}><LinkRow first label={text('Datei importieren')} onPress={onImport} /></View>
       <Text style={[s.soft, styles.hint]}>{text('CSV aus App Export (Nullhundert)')}</Text>
     </Page>
   );
@@ -699,7 +699,7 @@ function Steps({ run, cfg }) {
           </View>
         )]] : []),
       ]}
-      footer={<Text style={[s.soft, styles.hint, { paddingHorizontal: 0 }]}>{text('1 ft: mit 1-ft-Rollout, gezählt erst nach den ersten 30 cm.')}</Text>} />
+      footer={<Text style={[s.soft, styles.hint, { paddingHorizontal: 0 }]}>{text('1 ft: mit 1-ft-Rollout, Zeitmessung ab 30 cm Fahrweg.')}</Text>} />
   );
 }
 
@@ -750,7 +750,7 @@ export function RunDetails({ run, runs, cfg: settings, onFavorite, onDelete, onC
           const seen = Object.entries(run.obd ?? {}).filter(([key]) => cfg.obdValues.includes(key));
           onMap({ track: course, data: channels({ ...run, obd: Object.fromEntries(seen) }, zero, true), step: stepOf(run), zero: finer(run, zero), speeds: RUN_SPEEDS, places: headlineSpan(run, cfg).map((i, n) => [n ? 'Ende' : 'Start', ...placeAt(run.track, i * CURVE_STEP)]) });
         }}>
-          {onSpot && <LinkRow first label={text(cfg.spot?.time === run.time ? 'Startpunkt vergessen' : 'Nächste Messung hier starten')} onPress={() => onSpot(run)} />}
+          {onSpot && <LinkRow first label={text(cfg.spot?.time === run.time ? 'Startpunkt löschen' : 'Nächste Messung hier starten')} onPress={() => onSpot(run)} />}
         </MiniMap>
       )}
       <Quality run={run} cfg={cfg} />
@@ -767,7 +767,7 @@ export function RunDetails({ run, runs, cfg: settings, onFavorite, onDelete, onC
               {car.zero ? <Text style={s.soft}>{text('0 - 100 laut Hersteller: {x} s', { x: decimal(car.zero, 1) })}</Text> : null}
             </View>
           )}
-          {cfg.cars.length > 0 && <LinkRow first={!car} label={text(car ? 'Auto neu zuordnen' : 'Auto zuordnen')} onPress={() => onCar(run)} />}
+          {cfg.cars.length > 0 && <LinkRow first={!car} label={text(car ? 'Fahrzeug neu zuordnen' : 'Fahrzeug zuordnen')} onPress={() => onCar(run)} />}
         </View>
       )}
       <FavoriteCard key={run.time} fav={run.fav} onChange={(fav) => onFavorite(run, fav)} />
@@ -827,7 +827,7 @@ export function NewSplit({ draft, onChange }) {
           {way ? text('Die Strecke muss zwischen {x} und {y} liegen.', { x: least, y: most }) : text('Start und Ziel müssen mindestens {x} {u} auseinanderliegen und dürfen höchstens {y} {u} betragen.', { x: MIN_SPAN, y: maxSpeed() })}
         </Text>
       )}
-      <Text style={[s.soft, styles.hint]}>{text(way ? 'Gemessen werden die Zeit bis dorthin und die erreichte Geschwindigkeit.' : 'Ist das Ziel kleiner als der Start, misst die App den Bremsweg.')}</Text>
+      <Text style={[s.soft, styles.hint]}>{text(way ? 'Gemessen werden Zeit und Endgeschwindigkeit.' : 'Liegt der Zielwert unter dem Startwert, wird der Bremsweg gemessen.')}</Text>
     </Page>
   );
 }
@@ -866,9 +866,9 @@ export function GoalSettings({ cfg, onChange, onNew }) {
             </SwipeRow>
           );
         })}
-        <LinkRow label={text('Eigenen Abschnitt anlegen')} onPress={onNew} />
+        <LinkRow label={text('Abschnitt anlegen')} onPress={onNew} />
       </View>
-      <Text style={[s.soft, styles.hint]}>{text('Alle Abschnitte werden immer gemessen. Der angetippte steht beim Messen groß da, nach links wischen löscht.')}</Text>
+      <Text style={[s.soft, styles.hint]}>{text('Alle Abschnitte werden stets gemessen. Der ausgewählte wird bei der Messung hervorgehoben. Wischen nach links löscht einen Abschnitt.')}</Text>
     </Page>
   );
 }
@@ -880,12 +880,12 @@ export function StartSettings({ cfg, onChange }) {
     <Page>
       <Text accessibilityRole="header" style={[s.heading, { marginTop: 0 }]}>{text('Empfindlichkeit beim Anfahren')}</Text>
       <Chips choices={SENSE.map(([key, name]) => [key, text(name)])} value={cfg.launch} onChange={(launch) => onChange({ launch })} />
-      <Text style={[s.soft, styles.hint]}>{text('Niedrig startet die Messung erst bei kräftigem Gas. Die Zeit zählt trotzdem ab dem ersten Anrollen.')}</Text>
+      <Text style={[s.soft, styles.hint]}>{text('Bei „Niedrig“ wird der Start erst bei starker Beschleunigung erkannt. Die Zeit wird dennoch ab dem ersten Anrollen gemessen.')}</Text>
 
       <View style={s.list}>
         <SwitchRow first label={text('1-ft-Rollout')} value={cfg.rollout} onChange={(rollout) => onChange({ rollout })} />
       </View>
-      <Text style={[s.soft, styles.hint]}>{text('Zeiten ab 0 zählen erst nach den ersten 30 cm.')}</Text>
+      <Text style={[s.soft, styles.hint]}>{text('Zeiten ab 0 werden erst ab 30 cm Fahrweg gemessen.')}</Text>
 
       <Text accessibilityRole="header" style={s.heading}>{text('Im Stand beenden nach Minuten')}</Text>
       <Chips
@@ -903,7 +903,7 @@ export function LookSettings({ cfg, onChange, onSignal }) {
       <Text accessibilityRole="header" style={[s.heading, { marginTop: 0 }]}>{text('Design')}</Text>
       <Chips value={cfg.design} onChange={(design) => onChange({ design })} choices={DESIGNS.map(([key, name]) => [key, text(name)])} />
       <Chips value={cfg.swapped} onChange={(swapped) => onChange({ swapped })} choices={[[false, text('Variante 1')], [true, text('Variante 2')]]} />
-      <Text style={[s.soft, styles.hint]}>{text('Variante 2 tauscht die Farben von Hintergrund und Kacheln, in Hell und Dunkel.')}</Text>
+      <Text style={[s.soft, styles.hint]}>{text('Variante 2 vertauscht die Farben von Hintergrund und Kacheln im hellen und dunklen Design.')}</Text>
 
       <Text accessibilityRole="header" style={s.heading}>{text('Hintergrund')}</Text>
       <GroundPicker value={cfg.ground} onChange={(ground) => onChange({ ground })} />
@@ -913,12 +913,12 @@ export function LookSettings({ cfg, onChange, onSignal }) {
       <Chips value={cfg.switcher} onChange={(switcher) => onChange({ switcher })} choices={SWITCHERS.map(([key, name]) => [key, text(name)])} />
 
       <Text accessibilityRole="header" style={s.heading}>{text('App Head')}</Text>
-      <Chips value={cfg.clearTop} onChange={(clearTop) => onChange({ clearTop })} choices={[[false, text('Deckend')], [true, text('Durchsichtig')]]} />
-      <Text style={[s.soft, styles.hint]}>{text('Durchsichtig: Beim Rollen siehst du den Inhalt hinter Titel und Knöpfen.')}</Text>
+      <Chips value={cfg.clearTop} onChange={(clearTop) => onChange({ clearTop })} choices={[[false, text('Deckend')], [true, text('Transparent')]]} />
+      <Text style={[s.soft, styles.hint]}>{text('Transparent: Beim Scrollen bleibt der Inhalt hinter Titel und Schaltflächen sichtbar.')}</Text>
 
       <Text accessibilityRole="header" style={s.heading}>{text('Filter Button')}</Text>
       <Chips value={cfg.symbols} onChange={(symbols) => onChange({ symbols })} choices={[[false, text('Mit Text')], [true, text('Nur Symbol')]]} />
-      <Text style={[s.soft, styles.hint]}>{text('Der Knopf neben dem Zahnrad: mit dem gewählten Wert oder nur als Symbol, etwa die Rennflagge.')}</Text>
+      <Text style={[s.soft, styles.hint]}>{text('Schaltfläche neben den Einstellungen: Anzeige des gewählten Werts oder nur als Symbol.')}</Text>
 
       <Text accessibilityRole="header" style={s.heading}>{text('Anzeige beim Messen')}</Text>
       <SignalPicker cfg={cfg} onPick={onSignal} />
@@ -949,10 +949,10 @@ export function CarSettings({ cfg, onChange }) {
     <Page>
       <View style={s.list}>
         <SwitchRow first label={text('Geschwindigkeit und G-Kräfte in CarPlay')} value={cfg.carLive} onChange={(carLive) => onChange({ carLive })} />
-        <SwitchRow label={text('Mit CarPlay startklar bleiben')} value={cfg.stay} onChange={(stay) => onChange({ stay })} />
+        <SwitchRow label={text('Bereitschaft bei verbundenem CarPlay')} value={cfg.stay} onChange={(stay) => onChange({ stay })} />
       </View>
-      <Text style={[s.soft, styles.hint]}>{text('Mit dem Widget „Messung“ startest und beendest du in CarPlay die Messung und wechselst das Ziel. Die Live-Aktivität auf dem CarPlay-Startbildschirm zeigt dir dann, was zu tun ist, und danach deine Zeit.')}</Text>
-      <Text style={[s.soft, styles.hint]}>{text('Solange CarPlay verbunden ist, startest du auch nach dem Sperren oder Verlassen der App über das Widget, und Geräte bleiben verbunden. Öffne die App dafür einmal bei verbundenem CarPlay und beende sie nicht von Hand. Ohne CarPlay läuft nur eine schon gestartete Messung weiter.')}</Text>
+      <Text style={[s.soft, styles.hint]}>{text('Das Widget „Messung“ dient in CarPlay zum Starten, Beenden und Wechseln des Messziels. Die Live-Aktivität zeigt den aktuellen Status und das Ergebnis.')}</Text>
+      <Text style={[s.soft, styles.hint]}>{text('Bei verbundenem CarPlay bleibt die Messung auch bei gesperrtem iPhone über das Widget startbar, Geräte bleiben verbunden. Voraussetzung: App einmal bei verbundenem CarPlay öffnen und nicht beenden. Ohne CarPlay wird nur eine laufende Messung fortgesetzt.')}</Text>
     </Page>
   );
 }
@@ -978,7 +978,7 @@ export function SettingsPage({ toDevices, cfg, onChange, off, onDemo, onConfig, 
   const { pro, owned } = usePro();
   const nameOf = (list, key) => text(list.find(([k]) => k === key)[1]);
   const sense = nameOf(SENSE, cfg.launch);
-  const start = cfg.idleMinutes ? text('{x}, Ende nach {y} min im Stand', { x: sense, y: cfg.idleMinutes }) : text('{x}, endet nicht von selbst', { x: sense });
+  const start = cfg.idleMinutes ? text('{x}, Ende nach {y} min im Stand', { x: sense, y: cfg.idleMinutes }) : text('{x}, kein automatisches Ende', { x: sense });
   const list = useRef(null);
   const proRow = (
     <View style={s.list}>
@@ -997,7 +997,7 @@ export function SettingsPage({ toDevices, cfg, onChange, off, onDemo, onConfig, 
         <OpenRow label={text('Messwerte')} detail={valueNames(cfg.forces, cfg.measured)} onPress={() => onConfig('measured')} />
         <SwitchRow label={text('Zeiten ansagen')} value={cfg.voice} onChange={(voice) => onChange({ voice })} />
       </View>
-      <Text style={[s.soft, styles.hint]}>{text('Sprachausgabe nach jeder Fahrt, über das Handy oder das Auto.')}</Text>
+      <Text style={[s.soft, styles.hint]}>{text('Sprachausgabe nach jeder Messung über Smartphone oder Fahrzeug.')}</Text>
 
       <Text accessibilityRole="header" style={[s.heading, styles.group]}>{text('Anzeige')}</Text>
       <View style={s.list}>
@@ -1017,21 +1017,21 @@ export function SettingsPage({ toDevices, cfg, onChange, off, onDemo, onConfig, 
 
       <Text accessibilityRole="header" style={[s.heading, styles.group]}>{text('Hilfe')}</Text>
       <View style={s.list}>
-        {off && <LinkRow first label={text('Demo im Stand abspielen')} onPress={onDemo} />}
+        {off && <LinkRow first label={text('Demo starten')} onPress={onDemo} />}
         <LinkRow first={!off} label={text('Kurzanleitung')} onPress={onGuide} />
         <Pressable accessibilityRole="button" onPress={() => onConfig('news')} style={[s.row, s.divider, { minHeight: 56 }]}>
           <Text style={[s.link, { flex: 1 }]}>{text('Neu in dieser Version')}</Text>
           <Text style={[s.soft, tabular]}>{VERSION}</Text>
         </Pressable>
       </View>
-      <Text style={[s.soft, styles.hint]}>{text('Nur dort testen, wo es erlaubt und die Strecke frei ist.')}</Text>
-      <Text style={[s.soft, styles.hint]}>{text('Wetter vom DWD. Dafür geht der auf 10 km gerundete Ort an Bright Sky.')}</Text>
+      <Text style={[s.soft, styles.hint]}>{text('Messfahrten nur auf dafür zugelassenen und freien Strecken durchführen.')}</Text>
+      <Text style={[s.soft, styles.hint]}>{text('Wetterdaten: DWD. Hierfür wird der auf 10 km gerundete Standort an Bright Sky übermittelt.')}</Text>
     </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { paddingHorizontal: 16, paddingTop: 18, gap: 12 },
+  page: { paddingHorizontal: 16, paddingTop: 8, gap: 12 },
   bigRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   big: { fontSize: 88, fontWeight: '700', letterSpacing: -3.5, flexShrink: 1, ...tabular },
   runTime: { fontSize: 30, marginTop: -2, fontWeight: '700', letterSpacing: -0.8, ...tabular },

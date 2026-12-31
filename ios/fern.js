@@ -77,7 +77,7 @@ export class Remote {
    */
   publish(card, { on, until, goals, goal, idle, hint, boxed, locked }) {
     if (locked) return this.lock(locked, goals, goal);
-    const still = t(boxed ? 'An, RaceBox nicht bewegen' : 'An, Handy nicht bewegen');
+    const still = t(boxed ? 'An, RaceBox nicht bewegen' : 'An, Smartphone nicht bewegen');
     const button = t(on ? 'Beenden' : 'Starten');
     const { state: mode, title, label } = card;
     const [value, unit] = [card.value ?? '', card.unit ?? ''];

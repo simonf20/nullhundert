@@ -85,7 +85,7 @@ function useSplit(cfg) {
       first label={t('Abschnitt')} value={split.title}
       onPress={() => choose(t('Abschnitt'), rising.map((x) => ({ title: x.title, selected: x.key === split.key, onPress: () => setKey(x.key) })))} />
   );
-  return [split, row ?? <Text style={[s0.empty]}>{t('Lege in den Einstellungen einen Abschnitt zum Beschleunigen an.')}</Text>];
+  return [split, row ?? <Text style={[s0.empty]}>{t('In den Einstellungen ist ein Beschleunigungsabschnitt anzulegen.')}</Text>];
 }
 
 /** Korrigierte Zeit aus gemessener Zeit und Steigung. */
@@ -113,8 +113,8 @@ export function LevelTool({ cfg }) {
           title={t('Korrigierte Zeit')} value={sec(level)} unit="s"
           detail={Math.abs(off) < 0.005 ? t('Kein Unterschied zur gemessenen Zeit') : t(off < 0 ? '{x} s schneller als gemessen' : '{x} s langsamer als gemessen', { x: sec(Math.abs(off)) })} />
       )}
-      {ready && level === null && <Hint>{t('Zeit und Steigung passen nicht zusammen.')}</Hint>}
-      <Hint>{t('Rechnet mit einem üblichen Beschleunigungsverlauf. Bei eigenen Fahrten steht die korrigierte Zeit in den Fahrtdetails, dort nutzt die App den gemessenen Verlauf.')}</Hint>
+      {ready && level === null && <Hint>{t('Zeit und Steigung sind nicht plausibel.')}</Hint>}
+      <Hint>{t('Basiert auf einem typischen Beschleunigungsverlauf. Für gemessene Fahrten steht die korrigierte Zeit auf Basis des realen Verlaufs in den Fahrtdetails.')}</Hint>
     </>
   );
 }
@@ -142,11 +142,11 @@ export function PowerTool({ cfg, runs, card }) {
   return (
     <>
       <Chips value={typed} onChange={setTyped} choices={[[false, t('Aus einer Fahrt')], [true, t('Aus einer Zeit')]]} />
-      {!typed && !run && <View style={s.card}><Text style={s.soft}>{t('Nach der ersten Fahrt kannst du sie hier auswählen.')}</Text></View>}
+      {!typed && !run && <View style={s.card}><Text style={s.soft}>{t('Auswahl nach der ersten Messfahrt verfügbar.')}</Text></View>}
       {!typed && run && (
         <>
           <View style={s.list}>
-            <Pick first label={date(run)} value={about(run)} onPress={() => choose(t('Welche Fahrt?'), rising.map((r) => ({ title: about(r), detail: date(r), selected: r.time === run.time, onPress: () => setTime(r.time) })))} />
+            <Pick first label={date(run)} value={about(run)} onPress={() => choose(t('Fahrt auswählen'), rising.map((r) => ({ title: about(r), detail: date(r), selected: r.time === run.time, onPress: () => setTime(r.time) })))} />
           </View>
           {card(run)}
         </>
@@ -160,9 +160,9 @@ export function PowerTool({ cfg, runs, card }) {
           </View>
           <Chips value={drive} onChange={(d) => setDrive(d === drive ? null : d)} choices={DRIVES.map(([key, name]) => [key, t(name)])} />
           {found && <Result title={t('Geschätzte Motorleistung')} value={roundPs(found.kw)} unit="PS" detail={`${round5(found.kw)} kW, ${roundPs(found.low)}–${roundPs(found.high)} PS (${round5(found.low)}–${round5(found.high)} kW)`} />}
-          {ready && !found && <Hint>{t('Diese Zeit passt zu keinem Auto mit diesem Gewicht.')}</Hint>}
+          {ready && !found && <Hint>{t('Die Zeit ist für dieses Fahrzeuggewicht nicht plausibel.')}</Hint>}
           {split?.from < 80 && <Hint>{t('Aus dem Stand entscheidet auch der Grip. Mit 100 - 200 wird es deutlich genauer.')}</Hint>}
-          <Hint>{t('Das Gewicht steht im Fahrzeugschein im Feld G, der Fahrer ist dort schon dabei. Gerechnet wird mit einer ebenen Strecke.')}</Hint>
+          <Hint>{t('Fahrzeuggewicht laut Zulassungsbescheinigung Teil I, Feld G (einschließlich Fahrer). Die Berechnung setzt eine ebene Strecke voraus.')}</Hint>
         </>
       )}
     </>
@@ -185,7 +185,7 @@ export function CodesTool({ device, status, radio, off, onSave, onConnect }) {
     const codes = await radio.readCodes();
     setBusy(false);
     if (codes) keep(codes);
-    else Alert.alert(t('Keine Antwort vom Auto'), t('Schalte die Zündung ein und versuche es noch einmal.'));
+    else Alert.alert(t('Keine Antwort vom Fahrzeug'), t('Zündung einschalten und Vorgang wiederholen.'));
   }
 
   async function erase() {
@@ -195,8 +195,8 @@ export function CodesTool({ device, status, radio, off, onSave, onConnect }) {
     setBusy(false);
     if (answer?.state !== 'ok') {
       return Alert.alert(t('Nicht gelöscht'), t({
-        running: 'Stelle den Motor ab und lass die Zündung an.', refused: 'Das Steuergerät hat das Löschen abgelehnt.',
-      }[answer?.state] ?? 'Das Auto hat nicht geantwortet. Schalte die Zündung ein und versuche es noch einmal.'));
+        running: 'Motor abstellen, Zündung eingeschaltet lassen.', refused: 'Das Steuergerät hat das Löschen abgelehnt.',
+      }[answer?.state] ?? 'Keine Antwort vom Fahrzeug. Zündung einschalten und Vorgang wiederholen.'));
     }
     const cleared = { time: Date.now(), codes: [...new Set([...known.stored, ...known.pending])] };
     const left = answer.codes ?? { stored: [], pending: [], permanent: [] };
@@ -204,7 +204,7 @@ export function CodesTool({ device, status, radio, off, onSave, onConnect }) {
     return undefined;
   }
 
-  const ask = () => Alert.alert(t('Fehlerspeicher löschen?'), t('Motor aus, Zündung an. Damit verschwinden auch Daten, die einer Werkstatt bei der Suche helfen, und das Auto muss seine Abgas-Selbsttests neu durchlaufen. Kurz vor der HU besser nicht löschen. Die Ursache ist damit nicht behoben.'), [
+  const ask = () => Alert.alert(t('Fehlerspeicher löschen?'), t('Voraussetzung: Motor aus, Zündung ein. Dabei gehen auch Diagnosedaten für die Werkstatt verloren, und die Readiness-Tests des Abgassystems werden zurückgesetzt. Vor einer Hauptuntersuchung nicht empfohlen. Die Fehlerursache wird dadurch nicht behoben.'), [
     { text: t('Abbrechen'), style: 'cancel' }, { text: t('Löschen'), style: 'destructive', onPress: erase },
   ]);
 
@@ -228,10 +228,10 @@ export function CodesTool({ device, status, radio, off, onSave, onConnect }) {
   if (!device && !example) {
     return (
       <>
-        <View style={s.card}><Text style={s.text}>{t('Mit einem OBD-Adapter liest die App hier die Fehler, die dein Auto gespeichert hat, und kann sie löschen.')}</Text></View>
+        <View style={s.card}><Text style={s.text}>{t('Auslesen und Löschen gespeicherter Fehlercodes über den OBD-Adapter.')}</Text></View>
         <View style={s.list}>
           <LinkRow first label={t('OBD-Adapter verbinden')} onPress={onConnect} />
-          <LinkRow label={t('Mit einem Beispiel ansehen')} onPress={() => setExample(EXAMPLE)} />
+          <LinkRow label={t('Beispiel anzeigen')} onPress={() => setExample(EXAMPLE)} />
         </View>
       </>
     );
@@ -244,7 +244,7 @@ export function CodesTool({ device, status, radio, off, onSave, onConnect }) {
         {busy ? <ActivityIndicator color={C.soft} /> : clean ? <Icon name="check" color={C.good} size={24} /> : null}
         <View style={{ flex: 1 }}>
           <Text style={s.strong}>
-            {busy ? t('Einen Moment …') : !known ? t('Noch nicht ausgelesen') : clean ? t('Keine Fehler gespeichert')
+            {busy ? t('Vorgang läuft …') : !known ? t('Noch nicht ausgelesen') : clean ? t('Keine Fehler gespeichert')
               : t(known.stored.length + known.pending.length === 1 ? '1 Fehler' : '{x} Fehler', { x: known.stored.length + known.pending.length })}
           </Text>
           <Text style={[s.soft, { fontSize: 15 }]}>
@@ -262,10 +262,10 @@ export function CodesTool({ device, status, radio, off, onSave, onConnect }) {
           {example && <LinkRow first={!(known.stored.length + known.pending.length)} label={t('Beispiel beenden')} onPress={() => setExample(null)} />}
         </View>
       )}
-      {connected && !off && <Hint>{t('Beende erst die Messung, dann kannst du neu auslesen und löschen.')}</Hint>}
+      {connected && !off && <Hint>{t('Auslesen und Löschen sind erst nach Beenden der Messung möglich.')}</Hint>}
       {cleared && <Hint>{t('Zuletzt gelöscht: {x}, {y}', { x: date(cleared), y: cleared.codes.join(', ') })}</Hint>}
-      {known?.permanent.length > 0 && <Hint>{t('Dauerhafte Fehler löscht nur das Auto selbst, sobald es sie nicht mehr feststellt.')}</Hint>}
-      <Hint>{t('Das ist der genormte Speicher für Motor und Abgas. Airbag, ABS und Komfort haben eigene Speicher, dafür braucht es ein Werkstattgerät.')}</Hint>
+      {known?.permanent.length > 0 && <Hint>{t('Permanente Fehler werden ausschließlich vom Fahrzeug gelöscht, sobald sie nicht mehr auftreten.')}</Hint>}
+      <Hint>{t('Genormter Fehlerspeicher für Motor und Abgassystem. Airbag, ABS und Komfortsysteme verfügen über eigene Speicher, die ein Werkstattgerät erfordern.')}</Hint>
     </>
   );
 }

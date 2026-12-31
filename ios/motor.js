@@ -288,7 +288,7 @@ function detailsOf(run, parts, fuel) {
   return [
     ['Ladedruck', [
       ...row(boost, () => ['Höchster Druck', boost.max, 'bar', 2]), ...row(boost, () => ['bei Drehzahl', turn(boost.rpm), 'U/min', 0]),
-      ...row(boost?.build != null, () => ['Aufbau bis 90 %', boost.build, 's', 1]), ...row(boost?.build != null, () => ['Voll da ab', turn(boost.buildRpm), 'U/min', 0]),
+      ...row(boost?.build != null, () => ['Aufbau bis 90 %', boost.build, 's', 1]), ...row(boost?.build != null, () => ['Volles Drehmoment ab', turn(boost.buildRpm), 'U/min', 0]),
       ...row(boost && push?.goal > 0.2, () => ['Vorgabe', push.goal, 'bar', 2]), ...row(boost && push?.goal > 0.2, () => ['Abweichung', -push.gap, 'bar', 2]),
     ]],
     ['Zündung und Klopfen', [

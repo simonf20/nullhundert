@@ -92,19 +92,19 @@ export function MeasuredPicker({ cfg, onChange }) {
   const fast = keys.filter((key) => FAST_VALUES.includes(key) && !['power', 'gear'].includes(key)).map((key) => t(VALUES[key].name)).join(', ');
   return (
     <Sheet>
-      <Text style={[s.soft, styles.hint]}>{t('Angehakte Werte misst die App, und sie stehen als Kacheln auf „Messen“ und „Live“. Was du nach der Fahrt siehst, wählst du unter „Anzeige“.')}</Text>
+      <Text style={[s.soft, styles.hint]}>{t('Ausgewählte Werte werden erfasst und als Kacheln auf „Messen“ und „Live“ dargestellt. Die Darstellung nach der Fahrt wird unter „Anzeige“ festgelegt.')}</Text>
       <ValueLists
         forces={cfg.forces} keys={keys} chosen={chosen} onForces={(forces) => onChange({ forces })} onKeys={(measured) => onChange({ measured })}
         hint={(
           <>
-            <View style={s.list}><SwitchRow first label={t('Übrige für die Analyse mitschreiben')} value={cfg.recordAll} onChange={(recordAll) => onChange({ recordAll })} /></View>
-            <Text style={[s.soft, styles.hint]}>{t(cfg.recordAll ? 'Beim Messen fragt die App auch die nicht angehakten Werte ab, ohne Kachel. Die Analyse braucht sie.' : 'Die App fragt nur die angehakten Werte ab, dafür öfter. Der Analyse fehlen dann Angaben, etwa zu Zustand und Schaltpunkten.')}</Text>
+            <View style={s.list}><SwitchRow first label={t('Weitere Werte für die Analyse erfassen')} value={cfg.recordAll} onChange={(recordAll) => onChange({ recordAll })} /></View>
+            <Text style={[s.soft, styles.hint]}>{t(cfg.recordAll ? 'Nicht ausgewählte Werte werden für die Analyse mit erfasst, jedoch nicht als Kachel dargestellt.' : 'Nur ausgewählte Werte werden abgefragt, dafür mit höherer Abtastrate. Die Analyse ist dann eingeschränkt, z. B. bei Zustand und Schaltpunkten.')}</Text>
           </>
         )} />
       <Text style={[s.soft, styles.hint]}>
         {[
-          !devices.obd && t('Zu sehen, sobald ein OBD-Adapter verbunden ist.'), t('{x} fragt die App so oft wie möglich ab, die übrigen in den Lücken dazwischen.', { x: fast }),
-          t(devices.obd?.offers ? 'Hier stehen nur Werte, die dein Auto liefert.' : 'Nicht jedes Auto liefert alles. Nach dem ersten Verbinden stehen hier nur noch die Werte deines Autos.'),
+          !devices.obd && t('Verfügbar bei verbundenem OBD-Adapter.'), t('{x} werden mit höchster Abtastrate abgefragt, die übrigen Werte nachrangig.', { x: fast }),
+          t(devices.obd?.offers ? 'Es werden nur vom Fahrzeug unterstützte Werte aufgeführt.' : 'Der Umfang ist fahrzeugabhängig. Nach der ersten Verbindung werden nur unterstützte Werte aufgeführt.'),
         ].filter(Boolean).join(' ')}
       </Text>
     </Sheet>
@@ -116,7 +116,7 @@ export function ValuePicker({ cfg, onChange }) {
   const { s } = useTheme();
   return (
     <Sheet>
-      <Text style={[s.soft, styles.hint]}>{t('Gilt für alles nach der Fahrt: Bestwerte, Fahrtdetails, Diagramme, Karte, Verläufe und Vergleich. Zu sehen ist nur, was bei der Fahrt aufgezeichnet wurde. Was die App misst, wählst du unter „Messung“.')}</Text>
+      <Text style={[s.soft, styles.hint]}>{t('Gilt für Bestwerte, Fahrtdetails, Diagramme, Karte und Vergleich. Dargestellt werden nur aufgezeichnete Werte. Die Erfassung wird unter „Messung“ festgelegt.')}</Text>
       <ValueLists
         forces={cfg.seenForces} keys={Object.keys(VALUES)} chosen={cfg.obdValues} onForces={(seenForces) => onChange({ seenForces })} onKeys={(obdValues) => onChange({ obdValues })} />
     </Sheet>
@@ -234,12 +234,12 @@ export function TilePicker({ cfg, onChange }) {
         </View>
         <Text accessibilityRole="header" style={s.heading}>{t('Live')}</Text>
         <TileList page="speed" cfg={cfg} onChange={onChange} />
-        <Text style={[s.soft, styles.hint]}>{t('Zum Verschieben rechts am Griff ziehen.')}</Text>
+        <Text style={[s.soft, styles.hint]}>{t('Reihenfolge über den Griff rechts ändern.')}</Text>
         {changed && <View style={s.list}><LinkRow first label={t('Reihenfolge zurücksetzen')} onPress={() => onChange({ order: {} })} /></View>}
         <Text accessibilityRole="header" style={s.heading}>{t('Status')}</Text>
         <Chips value={cfg.statusLook} onChange={(statusLook) => onChange({ statusLook })} choices={STATUS_LOOKS.map(([key, name]) => [key, t(name)])} />
         <View style={s.list}><SwitchRow first label={t('Automatischer Statuslauf')} value={cfg.statusTurns} onChange={(statusTurns) => onChange({ statusTurns })} /></View>
-        <Text style={[s.soft, styles.hint]}>{t('Zeigt nacheinander Quelle, Abweichung, Satelliten und den OBD-Adapter. Ausgeschaltet wechselst du mit einem Tipp.')}</Text>
+        <Text style={[s.soft, styles.hint]}>{t('GPS, Genauigkeit und Satelliten werden abwechselnd angezeigt. Ohne Automatik erfolgt der Wechsel durch Antippen.')}</Text>
       </LockProvider>
     </ScrollView>
   );
@@ -286,7 +286,7 @@ export function SignalPicker({ cfg, onPick }) {
 }
 
 const styles = StyleSheet.create({
-  page: { paddingHorizontal: 16, paddingTop: 18, paddingBottom: 20, gap: 12 },
+  page: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 20, gap: 12 },
   hint: { paddingHorizontal: 4, fontSize: 13 },
   drag: { position: 'absolute', left: 0, right: 0, height: ROW, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 20 },
   lifted: { zIndex: 1, elevation: 6, boxShadow: '0 3px 12px rgba(0, 0, 0, 0.28)' },
