@@ -1020,6 +1020,7 @@
     <string name="obd_rate_guess">OBD-Abtastrate, geschätzt</string>
     <string name="obd_rate_core">Drehzahl und Geschwindigkeit werden mit ca. %1$s abgefragt.</string>
     <string name="device_untaught">Verbunden, Gaspedal noch nicht angelernt</string>
+    <string name="state_word">Status</string>
     <string name="device_word">Gerät</string>
     <string name="device_gps_hint">Externes GPS erhöht die Messgenauigkeit und ersetzt das GPS des Smartphones, solange es Werte liefert.</string>
     <string name="device_obd_hint">Die Abtastrate hängt vom Adapter, vom Fahrzeug und von der Anzahl der Messwerte ab.</string>

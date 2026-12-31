@@ -128,7 +128,7 @@ fun DevicePage(state: UiState, gps: Boolean, padding: PaddingValues, read: () ->
     val rate = if (status.state != LinkState.ON) null else if (gps) (live?.rate?.takeIf { live.source == device.kind } ?: pace)?.let(Takt::gps) else pace?.let(Takt::hz)
     Infos(
         listOfNotNull(
-            stringResource(R.string.device_word) to device.name, stringResource(R.string.status) to statusText(device, status),
+            stringResource(R.string.device_word) to device.name, stringResource(R.string.state_word) to statusText(device, status),
             rate?.let { stringResource(if (gps) R.string.gps_rate else R.string.obd_rate) to it }
         )
     )
