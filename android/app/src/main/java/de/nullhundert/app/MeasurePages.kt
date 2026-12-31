@@ -623,7 +623,13 @@ private fun ValueCard(
                 Force.SIDE -> Fact(stringResource(R.string.max_value, stringResource(it.title)).replaceFirstChar(Char::uppercase), force(top.side), if (max(top.left, top.right) > top.side - 0.005) bothSides(top.left, top.right) else null)
             }.with(if (top.of(it.name)?.let { v -> v > 0 } == true) act(it.name) else null)
         },
-        R.string.obd_data to top.obd.filterKeys { it in obdValues }.map { (key, value) -> Fact(stringResource(key.title), "${key.text(value)} ${key.unit}", top.gross[key]?.let { stringResource(R.string.gross_value, key.text(it)) } ?: top.low[key]?.let { stringResource(R.string.min_value, key.text(it)) }).with(act(key.key)) }
+        R.string.obd_data to top.obd.filterKeys { it in obdValues }.map { (key, value) -> 
+            val gross = top.gross[key]
+            Fact(
+                stringResource(key.title), "${key.text(if (gross != null && Units.friction) gross else value)} ${key.unit}", gross?.let { frictionLine() } ?: top.low[key]?.let { stringResource(R.string.min_value, key.text(it)) },
+                turns = Units.turnsOf(key, gross != null)
+            ).with(act(key.key))
+        }
     ).filter { it.second.isNotEmpty() }
     if (pages.isEmpty()) return
     val picked = pages.flatMap { it.second }.find { it.origin != null }
@@ -654,7 +660,7 @@ private fun OriginRow(fact: Fact, origin: Origin) = Column(Modifier.padding(star
 /** Was beim Antippen einer Kachel passiert. */
 private class Choice(val picked: Boolean, val origin: Origin? = null, val onPick: () -> Unit)
 
-private fun Fact.with(choice: Choice?) = if (choice == null) this else Fact(label, value, sub, choice.picked, choice.origin, choice.onPick, more)
+private fun Fact.with(choice: Choice?) = if (choice == null) this else Fact(label, value, sub, choice.picked, choice.origin, choice.onPick, more, turns)
 
 /** Wert zu einem Namen aus Force oder dem Schlüssel eines Fahrzeugwerts. */
 private fun Maxima.of(id: String): Double? = when (id) {

@@ -563,6 +563,12 @@ private fun weatherText(weather: Weather): String {
 internal fun roundPs(kw: Double) = (Garage.toPs(kw) / 5).roundToInt() * 5
 internal fun round5(kw: Double) = (kw / 5).roundToInt() * 5
 
+/** Schreibt eine Leistung in kW oder einen Bereich zuerst in der gewählten und dann in der anderen Einheit. */
+internal fun powerTexts(): List<(Double, Double) -> String> {
+    fun of(round: (Double) -> Int, unit: String) = { low: Double, high: Double -> (if (low == high) "${round(low)}" else "${round(low)}–${round(high)}") + " $unit" }
+    return listOf(of(::roundPs, "PS"), of(::round5, "kW")).let { if (Units.kw) it.reversed() else it }
+}
+
 /** Geschätzte Motorleistung mit Bereich, oder der Grund, warum es keine gibt. */
 @Composable
 internal fun PowerCard(power: Power, onLoad: () -> Unit) = InfoCard {
@@ -573,14 +579,17 @@ internal fun PowerCard(power: Power, onLoad: () -> Unit) = InfoCard {
     }
     HorizontalDivider(Modifier.padding(top = 10.dp, bottom = 8.dp))
     val soft = SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val (first, second) = powerTexts()
+    Column(Modifier.clickable(role = Role.Button, onClick = Units::turnPower)) {
     Text(buildAnnotatedString {
-        append("${roundPs(power.kw)} PS")
-        withStyle(soft.copy(fontSize = 13.sp, fontWeight = FontWeight.Normal)) { append(" (${round5(power.kw)} kW)") }
+        append(first(power.kw, power.kw))
+        withStyle(soft.copy(fontSize = 13.sp, fontWeight = FontWeight.Normal)) { append(" (${second(power.kw, power.kw)})") }
     }, style = MaterialTheme.typography.headlineSmall.digits(), fontWeight = FontWeight.Bold)
     Text(buildAnnotatedString {
-        append("${roundPs(power.low)}–${roundPs(power.high)} PS ")
-        withStyle(soft.copy(fontSize = 12.sp)) { append("(${round5(power.low)}–${round5(power.high)} kW)") }
+        append(first(power.low, power.high) + " ")
+        withStyle(soft.copy(fontSize = 12.sp)) { append("(${second(power.low, power.high)})") }
     }, style = MaterialTheme.typography.bodyLarge)
+    }
     val basis = stringResource(if (power.paired) R.string.power_both else R.string.power_full)
     Soft(listOfNotNull(basis, power.hint?.let { stringResource(it) }).joinToString(" "), Modifier.padding(top = 4.dp))
     TextButton(onLoad, Modifier.offset(x = (-12).dp)) { Text(stringResource(R.string.load_open)) }

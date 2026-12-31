@@ -7,7 +7,7 @@ import {
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Polyline, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { photoUri } from './bilder';
-import { fromUnit, shown, toUnit, unitName } from './einheit';
+import { fromUnit, obdShown, obdUnit, shown, toUnit, turnsOf, unitName, withFriction } from './einheit';
 import { COLORS } from './garage';
 import { NO_MAX } from './hoechstwerte';
 import { LOW_VALUES, VALUES } from './obd';
@@ -229,20 +229,27 @@ export function Rule({ style }) {
   return <View style={[{ height: THIN, backgroundColor: C.line }, style]} />;
 }
 
-/** Kleine Kachel mit einem Wert, auf Wunsch mit dem Maximum oder einem Zusatz (sub) darunter und noch einem (more). Mit onPress lässt sie sich auswählen. */
-export function Tile({ label, value, unit, min, max, sub, more, selected, onPress, big, size = big ? 25 : 20, inner }) {
+/** Kleine Kachel mit einem Wert, auf Wunsch mit dem Maximum oder einem Zusatz (sub) darunter und noch einem (more). Mit onPress lässt sie sich auswählen. turns = { at, count, next } wechselt per Tipp die Darstellung, die Punkte zeigen die Auswahl. Lässt sie sich auch auswählen, wählt der erste Tipp, die weiteren wechseln und der letzte wählt wieder ab. */
+export function Tile({ label, value, unit, min, max, sub, more, selected, onPress: choose, turns, big, size = big ? 25 : 20, inner }) {
   const small = big ? 14 : 12;
   const { C, s } = useTheme();
   const below = sub ?? (max === undefined ? undefined : [min !== undefined && t('min. {x}', { x: min }), t('max. {x}', { x: max })].filter(Boolean).join(' · '));
+  const onPress = !turns ? choose : !choose ? turns.next : () => {
+    if (!selected || turns.at === turns.count - 1) choose();
+    if (selected) turns.next();
+  };
   const Frame = onPress ? Pressable : View;
   return (
     <Frame
-      {...(onPress ? { onPress, accessibilityRole: 'radio', accessibilityState: { selected: !!selected } } : null)}
+      {...(choose ? { onPress, accessibilityRole: 'radio', accessibilityState: { selected: !!selected } } : onPress ? { onPress, accessibilityRole: 'button' } : null)}
       style={[
         styles.tile, inner ? { backgroundColor: C.inner } : { backgroundColor: C.card, borderRadius: 20, padding: 14 },
-        big && styles.tileBig, onPress && { borderWidth: 2, borderColor: selected ? C.blue : 'transparent', paddingHorizontal: 8, paddingVertical: 7 },
+        big && styles.tileBig, choose && { borderWidth: 2, borderColor: selected ? C.blue : 'transparent', paddingHorizontal: 8, paddingVertical: 7 },
       ]}>
-      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[s.soft, { fontSize: inner ? small : 15 }, selected && { color: C.blue, fontWeight: '600' }]}>{label}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[s.soft, { flex: 1, fontSize: inner ? small : 15 }, selected && { color: C.blue, fontWeight: '600' }]}>{label}</Text>
+        {turns && Array.from({ length: turns.count }, (_, i) => <View key={i} style={{ width: 5, height: 5, borderRadius: 3, marginLeft: i ? -2 : 0, backgroundColor: i === turns.at ? C.blue : C.ghost }} />)}
+      </View>
       <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: C.ink, fontSize: size, fontWeight: '600', ...tabular }}>
         {value}{unit ? <Text style={{ fontSize: big ? 14 : 13, fontWeight: '400', color: C.soft }}> {unit}</Text> : null}
       </Text>
@@ -298,14 +305,18 @@ const higher = (a, b) => (a === undefined || b > a ? b : a);
 const lower = (a, b) => (a === undefined || b < a ? b : a);
 export const obdTiles = ({ obd }, max = obd?.max ?? {}, min = obd?.min ?? {}, gross = obd?.gross ?? {}) => (obd?.keys ?? []).map((key) => {
   const { name, unit, digits } = VALUES[key];
-  const text = (v) => (v === undefined ? '–' : decimal(v, digits).replace('-', '−'));
+  const text = (v) => (v === undefined ? '–' : decimal(obdShown(key, v), digits).replace('-', '−'));
   const full = higher(gross[key], obd.gross?.[key] ?? -Infinity);
-  return { label: t(name), value: text(obd.now[key]), unit: unitText(unit), max: text(higher(max[key], obd.max[key])), ...(full > 0 ? { more: t('ohne Abzug {x}', { x: text(full) }) } : null), ...(LOW_VALUES.includes(key) ? { min: text(lower(min[key], obd.min?.[key])) } : null) };
+  const whole = full > 0 && withFriction();
+  return { label: t(name), value: text(whole ? obd.full?.[key] ?? obd.now[key] : obd.now[key]), unit: obdUnit(key, unitText(unit)), max: text(whole ? full : higher(max[key], obd.max[key])), more: frictionLine(full), turns: turnsOf(key, full > 0), ...(LOW_VALUES.includes(key) ? { min: text(lower(min[key], obd.min?.[key])) } : null) };
 });
 
-/** Höchste Fahrzeugdaten eines Laufs oder einer Fahrt, bei manchen mit dem niedrigsten Wert darunter, Drehmoment und Leistung mit dem Wert samt der Reibung im Motor. */
+/** Ob der Wert die Reibung im Motor enthält. gross = Wert samt Reibung, ohne ihn gibt es keine Wahl. */
+const frictionLine = (gross) => (gross > 0 ? t(withFriction() ? 'inkl. Reibung' : 'abzgl. Reibung') : undefined);
+
+/** Höchste Fahrzeugdaten eines Laufs oder einer Fahrt, bei manchen mit dem niedrigsten Wert darunter. Drehmoment und Leistung lassen sich umschalten, siehe turnsOf. */
 export const obdPeakTiles = (high, low = {}, gross = {}) => Object.entries(high).map(([key, v]) => (
-  { id: key, label: t(VALUES[key].name), value: decimal(v, VALUES[key].digits).replace('-', '−'), unit: unitText(VALUES[key].unit), ...(low[key] === undefined ? null : { sub: t('min. {x}', { x: decimal(low[key], VALUES[key].digits).replace('-', '−') }) }), ...(gross[key] > 0 ? { sub: t('ohne Abzug {x}', { x: decimal(gross[key], VALUES[key].digits) }) } : null) }
+  { id: key, label: t(VALUES[key].name), value: decimal(obdShown(key, gross[key] > 0 && withFriction() ? gross[key] : v), VALUES[key].digits).replace('-', '−'), unit: obdUnit(key, unitText(VALUES[key].unit)), turns: turnsOf(key, gross[key] > 0), ...(low[key] === undefined ? null : { sub: t('min. {x}', { x: decimal(low[key], VALUES[key].digits).replace('-', '−') }) }), ...(gross[key] > 0 ? { sub: frictionLine(gross[key]) } : null) }
 ));
 
 /** Zwei oder vier Kacheln stehen zu zweit, eine allein, sonst zu dritt. */

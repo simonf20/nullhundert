@@ -116,7 +116,7 @@ internal class Kind(
             Kind("way", R.string.way, "m", 0, Color(0xFFA86FCB), Color(0xFFC65BC4), 0.0, 20.0, data.way)
         ) + data.obd.map { (key, values) ->
             val (light, dark) = colorOf(key, data.obd.keys)
-            Kind(key.key, key.title, key.unit, key.digits, Color(light), Color(dark), key.low, key.high, values)
+            Kind(key.key, key.title, key.unit, key.digits, Color(light), Color(dark), key.low, key.high, if (key == ObdValue.POWER) values.map(key::shown) else values)
         }
     }
 }
@@ -198,17 +198,17 @@ fun RunCharts(run: SavedRun, wanted: List<ObdValue>, part: Boolean, jump: Jump?,
     }
 }
 
-/** Zwei Fahrten in einem Diagramm, die zweite gestrichelt. Beide beginnen am Anfang ihres Abschnitts bei 0. Mit alone nur die erste. */
+/** Zwei Fahrten in einem Diagramm, die zweite gestrichelt. Beide beginnen am Anfang ihres Abschnitts bei 0. front = 0 oder 1 hebt eine hervor, ihre Werte stehen darüber. */
 @Composable
-fun PairCharts(run: SavedRun, other: SavedRun, wanted: List<ObdValue>, alone: Boolean = false) {
+fun PairCharts(run: SavedRun, other: SavedRun, wanted: List<ObdValue>, front: Int) {
     val (start, stop) = run.span()
     val from = other.span().first
     val zero = Track.finer(run, start)
     val data = remember(run.time, start, wanted) { Track.channels(run, start, detail = true).only { it in wanted } }
-    val ghosts = remember(run.time, other.time, start, wanted, Units.mph) {
+    val ghosts = remember(run.time, other.time, start, wanted, Units.mph, Units.kw) {
         ghostsOf(Track.channels(other, from, detail = true).only { it in wanted }, Track.finer(other, from), zero, data.step)
     }
-    Charts(data, zero, Track.finer(run, stop), if (alone) emptyMap() else ghosts, axis = true, byDistance = run.headline.isWay, pair = !alone)
+    Charts(data, zero, Track.finer(run, stop), ghosts, axis = true, byDistance = run.headline.isWay, pair = true, front = front)
 }
 
 private fun Channels.cut(from: Int, to: Int) = Channels(
@@ -227,14 +227,14 @@ fun EngineCharts(run: SavedRun, keys: List<ObdValue>) {
 /**
  * Diagramm mit freier Auswahl der Größen, darunter der Griff auf der Zeitachse.
  * shared ist die Stelle, die sich das Diagramm mit der Karte teilt. Es beginnt um offset Werte später.
- * ghosts sind Vergleichskurven je Größe. Mit pair gehören sie zu einer zweiten Fahrt, deren Werte dann auch darüber stehen.
+ * ghosts sind Vergleichskurven je Größe. Mit pair gehören sie zu einer zweiten Fahrt. front = 0 oder 1 ist dann die hervorgehobene, darüber stehen ihre Werte und der Unterschied zur anderen.
  * axis erlaubt die Strecke als untere Achse, byDistance beginnt damit.
  * zero ist die Stelle mit Zeit 0, start die erste Stelle des Griffs, picked die Vorauswahl. basic sind die Größen außer den Fahrzeugdaten.
  */
 @Composable
 fun Charts(
     data: Channels, zero: Float = 0f, start: Float = 0f, ghosts: Map<String, List<GhostPoint>> = emptyMap(), picked: List<String> = listOf("speed"), basic: List<String> = listOf("speed", "g", "height", "way"),
-    axis: Boolean = false, byDistance: Boolean = false, shared: Player? = null, offset: Int = 0, pair: Boolean = false, ghostName: String? = null
+    axis: Boolean = false, byDistance: Boolean = false, shared: Player? = null, offset: Int = 0, pair: Boolean = false, ghostName: String? = null, front: Int = 0
 ) {
     val count = data.speed.size
     val dark = isSystemInDarkTheme()
@@ -247,7 +247,7 @@ fun Charts(
     var byWay by rememberSaveable(byDistance) { mutableStateOf(byDistance) }
     val way = data.way.takeIf { axis && byWay }
     var mixed by rememberSaveable(picked) { mutableStateOf(picked) }
-    val series = remember(data, dark, ghosts, Units.mph) {
+    val series = remember(data, dark, ghosts, Units.mph, Units.kw) {
         Kind.all(data).filter { !it.basic || it.key in basic }.map { it to Series(it.values, if (dark) it.dark else it.light, it, ghosts[it.key].orEmpty(), pair && it.key in ghosts) }
     }
     val long = (count - 1) * data.step > LONG
@@ -257,11 +257,11 @@ fun Charts(
     var closed by remember { mutableStateOf(Runs.chartsClosed) }
 
     /** Wert der zweiten Fahrt zur selben Zeit oder nach derselben Strecke. */
-    fun twin(one: Series, digits: Int): String {
-        val goal = way?.get(marker)?.toFloat() ?: marker.toFloat()
+    fun twin(one: Series, spot: Int): Double? {
+        val goal = way?.get(spot)?.toFloat() ?: spot.toFloat()
         fun at(p: GhostPoint) = if (way != null) p.way else p.x
         val n = one.ghost.indexOfFirst { at(it) >= goal }
-        return if (n < 0 || (n == 0 && at(one.ghost[0]) > goal + 1)) "–" else signed(one.ghost[n].value.toDouble(), digits)
+        return if (n < 0 || (n == 0 && at(one.ghost[0]) > goal + 1)) null else one.ghost[n].value.toDouble()
     }
     val colors = MaterialTheme.colorScheme
 
@@ -291,7 +291,18 @@ fun Charts(
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             for (row in series.chunked(wide)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    for ((kind, one) in row) ValueCell(kind, one, marker, mark, series.size > 1 && kind.key in mixed, if (one.own) twin(one, kind.digits) else null)
+                    for ((kind, one) in row) {
+                        val back = one.own && front == 1 // Die zweite Fahrt steht vorn
+                        val mine = one.values[marker]
+                        val theirs = if (one.own) twin(one, marker) else null
+                        val now = if (back) theirs else mine
+                        val before = mark?.let { if (back) twin(one, it) else one.values[it] }
+                        val rest = if (back) mine else theirs
+                        ValueCell(
+                            kind, one, now, if (now == null || before == null) null else change(now - before, kind.digits), series.size > 1 && kind.key in mixed,
+                            if (!one.own) null else if (now == null || rest == null) "–" else change(now - rest, kind.digits)
+                        )
+                    }
                     repeat(wide - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
@@ -299,7 +310,7 @@ fun Charts(
         val palette = cardPalette()
         // Sind die gewählten Größen nicht dabei, etwa bei einem anderen Lauf, steht das Tempo da
         val shown = series.filter { it.first.key in mixed }.ifEmpty { series.take(1) }.map { it.second }
-        Canvas(Modifier.fillMaxWidth().padding(top = 10.dp).height(210.dp)) { plot(shown, zero, data.step, marker, mark, palette, colors.primary, way) }
+        Canvas(Modifier.fillMaxWidth().padding(top = 10.dp).height(210.dp)) { plot(shown, zero, data.step, marker, mark, palette, colors.primary, way, if (pair && front == 1) shown.map { twin(it, marker) } else null) }
         if (ghostName != null && Kind.SPEED in mixed) Text("┄ $ghostName", Modifier.padding(top = 4.dp), colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         val label = stringResource(R.string.moment)
         Slider(
@@ -374,7 +385,7 @@ fun PlainChart(data: Channels, zero: Float, player: Player) = Column(verticalArr
     val colors = MaterialTheme.colorScheme
     val palette = cardPalette()
     var mixed by rememberSaveable { mutableStateOf(listOf(Kind.SPEED)) }
-    val series = remember(data, dark, Units.mph) { Kind.all(data).map { it to Series(it.values, if (dark) it.dark else it.light, it) } }
+    val series = remember(data, dark, Units.mph, Units.kw) { Kind.all(data).map { it to Series(it.values, if (dark) it.dark else it.light, it) } }
     val shown = series.filter { it.first.key in mixed }.map { it.second }
     Canvas(Modifier.fillMaxWidth().height(150.dp)) { plot(shown, zero, data.step, player.at.roundToInt().coerceIn(0, data.speed.size - 1), null, palette, colors.primary) }
     var closed by remember { mutableStateOf(Runs.chartsClosed) }
@@ -394,12 +405,12 @@ fun PlainChart(data: Channels, zero: Float, player: Player) = Column(verticalArr
     }
 }
 
-/** on = Die Größe steht gerade im Diagramm, dann liegt sie auf einer Fläche in ihrer Farbe. second ist der Wert der zweiten Fahrt. */
+/** on = Die Größe steht gerade im Diagramm, dann liegt sie auf einer Fläche in ihrer Farbe. second ist der Unterschied zur anderen Fahrt. Ein Tipp auf die Leistung wechselt die Einheit. */
 @Composable
-private fun RowScope.ValueCell(kind: Kind, one: Series, marker: Int, mark: Int?, on: Boolean, second: String?) = Cell(
-    stringResource(kind.brief), signed(one.values[marker], kind.digits), kind.unit, one.color,
-    Modifier.weight(1f).background(if (on) one.color.copy(alpha = if (isSystemInDarkTheme()) 0.2f else 0.12f) else Color.Transparent, RoundedCornerShape(12.dp)).padding(horizontal = 8.dp, vertical = 5.dp),
-    mark?.let { change(one.values[marker] - one.values[it], kind.digits) }, on, second
+private fun RowScope.ValueCell(kind: Kind, one: Series, now: Double?, difference: String?, on: Boolean, second: String?) = Cell(
+    stringResource(kind.brief), now?.let { signed(it, kind.digits) } ?: "–", kind.unit, one.color,
+    Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).then(if (kind.key == ObdValue.POWER.key) Modifier.clickable(role = Role.Button, onClick = Units::turnPower) else Modifier).background(if (on) one.color.copy(alpha = if (isSystemInDarkTheme()) 0.2f else 0.12f) else Color.Transparent, RoundedCornerShape(12.dp)).padding(horizontal = 8.dp, vertical = 5.dp),
+    difference, on, second
 )
 
 @Composable
@@ -416,7 +427,7 @@ private fun Cell(label: String, value: String, unit: String, color: Color, modif
         )
         Text(" $unit", Modifier.alignByBaseline(), soft, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium)
     }
-    if (second != null) Text("┄ $second", color = soft, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium.digits())
+    if (second != null) Text("Δ $second", color = soft, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium.digits())
     if (difference != null) Text(difference, color = MaterialTheme.colorScheme.primary, maxLines = 1, style = MaterialTheme.typography.labelLarge.digits())
 }
 
@@ -432,7 +443,7 @@ private fun shareOf(way: List<Double>, i: Float): Float {
 }
 
 /** Die erste Größe steht an der linken Achse, die zweite an der rechten. mark ist die Stelle der Differenzmarke. Mit way zählt die untere Achse Meter statt Sekunden. */
-private fun DrawScope.plot(series: List<Series>, zero: Float, step: Double, marker: Int, mark: Int?, palette: Palette, accent: Color, way: List<Double>? = null) {
+private fun DrawScope.plot(series: List<Series>, zero: Float, step: Double, marker: Int, mark: Int?, palette: Palette, accent: Color, way: List<Double>? = null, twins: List<Double?>? = null) {
     val count = series.firstOrNull()?.values?.size ?: return
     val left = LEFT * density
     val right = size.width - RIGHT * density
@@ -499,26 +510,26 @@ private fun DrawScope.plot(series: List<Series>, zero: Float, step: Double, mark
             if (drawing) ghost.lineTo(place(share), y(one, p.value.toDouble())) else ghost.moveTo(place(share), y(one, p.value.toDouble()))
             drawing = true
         }
-        val dash = PathEffect.dashPathEffect(floatArrayOf(4 * density, 5 * density))
-        if (drawing) drawPath(ghost, if (one.own) one.color.copy(alpha = 0.75f) else Color(palette.ghost), style = Stroke(2 * density, cap = StrokeCap.Round, pathEffect = dash))
+        val dash = PathEffect.dashPathEffect(floatArrayOf((if (twins != null) 7 else 4) * density, 5 * density))
+        if (drawing) drawPath(ghost, if (!one.own) Color(palette.ghost) else if (twins != null) one.color else one.color.copy(alpha = 0.5f), style = Stroke((if (twins != null) 3 else 2) * density, cap = StrokeCap.Round, pathEffect = dash))
     }
     for (one in series) {
         val path = Path()
         one.values.forEachIndexed { i, v -> if (i == 0) path.moveTo(x(0f), y(one, v)) else path.lineTo(x(i.toFloat()), y(one, v)) }
         // Fläche nur bei einer einzelnen Größe, sonst verdecken sie sich
-        if (series.size == 1 && one.scale.min == 0.0 && one.values.size > 1) {
+        if (series.size == 1 && twins == null && one.scale.min == 0.0 && one.values.size > 1) {
             val area = Path().apply { addPath(path); lineTo(x(one.values.lastIndex.toFloat()), bottom); lineTo(x(0f), bottom); close() }
             drawPath(area, Brush.verticalGradient(listOf(one.color.copy(alpha = 0.34f), one.color.copy(alpha = 0.02f)), top, bottom))
         }
-        drawPath(path, one.color, style = Stroke(3 * density, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawPath(path, if (twins != null) one.color.copy(alpha = 0.5f) else one.color, style = Stroke((if (twins != null) 2 else 3) * density, cap = StrokeCap.Round, join = StrokeJoin.Round))
     }
     if (mark != null && from != null) {
         drawLine(accent, Offset(from, top), Offset(from, bottom), 2 * density, pathEffect = PathEffect.dashPathEffect(floatArrayOf(5 * density, 4 * density)))
-        for (one in series) drawCircle(accent, 4 * density, Offset(from, y(one, one.values[mark])))
+        if (twins == null) for (one in series) drawCircle(accent, 4 * density, Offset(from, y(one, one.values[mark])))
     }
     drawLine(Color(palette.ink), Offset(at, top), Offset(at, bottom), 1.5f * density)
-    for (one in series) {
-        val center = Offset(at, y(one, one.values[marker]))
+    series.forEachIndexed { i, one ->
+        val center = Offset(at, y(one, twins?.getOrNull(i) ?: one.values[marker]))
         drawCircle(Color(palette.ground), 5.5f * density, center)
         drawCircle(one.color, 5.5f * density, center, style = Stroke(3 * density))
     }

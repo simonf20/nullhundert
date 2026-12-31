@@ -113,7 +113,6 @@
     <string name="say_best">Neuer Bestwert.</string>
 
     <string name="speed">Geschwindigkeit</string>
-    <string name="unit">Einheit</string>
     <string name="rollout">1-ft-Rollout</string>
     <string name="rollout_detail">Zeiten ab 0 werden erst ab 30 cm Fahrweg gemessen.</string>
     <string name="rollout_used">Zeiten ab 0 mit 1-ft-Rollout</string>
@@ -204,7 +203,7 @@
     <string name="weather_station">%1$s (Station %2$s, DWD)</string>
     <string name="weather_hint">Wetterdaten: DWD. Hierfür wird der auf 10 km gerundete Standort an Bright Sky übermittelt.</string>
     <string name="all_runs">Alle Fahrten</string>
-    <string name="this_car">Dieses Fahrzeug</string>
+    <string name="this_car">Fahrzeug</string>
     <string name="top_speed">Max. Geschwindigkeit</string>
     <string name="guest">Gast</string>
     <string name="who_drives">Fahrzeug auswählen</string>
@@ -308,7 +307,7 @@
     <string name="set_help">Hilfe</string>
     <string name="set_goal">Ziel und Abschnitte</string>
     <string name="set_start">Start und Ende</string>
-    <string name="set_language">Sprache und Einheit</string>
+    <string name="set_language">Sprache und Einheiten</string>
     <string name="switcher">Switch</string>
     <string name="set_look">Optik</string>
     <string name="set_start_detail">%1$s, Ende nach %2$d min im Stand</string>
@@ -397,8 +396,8 @@
     <string name="obd_mix">Lambda</string>
     <string name="obd_trim_short">Gemischkorrektur kurz</string>
     <string name="obd_trim_long">Gemischkorrektur lang</string>
-    <string name="obd_cat_front">Vor Kat</string>
-    <string name="obd_cat_rear">Nach Kat</string>
+    <string name="obd_cat_front">Kat vorn</string>
+    <string name="obd_cat_rear">Kat hinten</string>
     <string name="obd_speed">Geschwindigkeit von OBD</string>
     <string name="obd_speed_detail">Ersetzt bei verbundenem Adapter die Geschwindigkeit des Smartphone-GPS. Höhere Abtastrate, auch ohne GPS-Empfang verfügbar, Abgleich über GPS. Externes GPS hat Vorrang.</string>
     <string name="code_p0299">Ladedruck zu niedrig</string>
@@ -451,7 +450,7 @@
     <string name="power_reported">Angabe des Steuergeräts einschließlich Motorreibung, daher tendenziell zu hoch.</string>
     <string name="power_from_weight">Geschätzt aus Beschleunigung und Gewicht.</string>
     <string name="power_dashed">Gestrichelt Fahrt 2.</string>
-    <string name="power_heat">Leistungsverlust je 10 °C höherer Ansauglufttemperatur: ca. %1$s PS (aus %2$d Fahrten).</string>
+    <string name="power_heat">Leistungsverlust je 10 °C höherer Ansauglufttemperatur: ca. %1$s %3$s (aus %2$d Fahrten).</string>
     <string name="condition">Zustand</string>
     <string name="condition_none">Zu wenige Fahrzeugdaten für diese Auswertung.</string>
     <string name="state_good">Unauffällig</string>
@@ -493,7 +492,7 @@
     <string name="motor_demo">Demo anzeigen</string>
     <string name="motor_open">Analyse öffnen</string>
     <string name="motor_hint">Auswertung von Messwerten, keine Diagnose. Bei Warnleuchten oder auffälligen Geräuschen ist eine Werkstatt aufzusuchen.</string>
-    <string name="ai_share">KI-Auswertung</string>
+    <string name="ai_share">Mit KI analysieren</string>
     <string name="ai_hint">Übergibt Fragestellung und Messwerte als Text, z. B. an die Claude-App. Die Übertragung erfolgt erst nach Auswahl der App.</string>
     <string name="change_engine">Fahrt %1$s, ändern</string>
     <string name="place_start">Start</string>
@@ -693,9 +692,11 @@
     <string name="favorite_remove">Favorit entfernen</string>
     <string name="favorite_name">Bezeichnung des Favoriten</string>
     <string name="favorite_hint">Bezeichnung, z. B. „Stage 1, trocken“</string>
-    <string name="both_runs">Beide</string>
     <string name="forces_estimated">Berechnet aus GPS-Daten. Bei neuen Messungen werden Sensorwerte verwendet.</string>
-    <string name="gross_value">ohne Abzug %1$s</string>
+    <string name="with_friction">inkl. Reibung</string>
+    <string name="less_friction">abzgl. Reibung</string>
+    <string name="power_tap">Antippen eines Leistungswerts wechselt vorübergehend zur anderen Einheit.</string>
+    <string name="gross_value">inkl. Reibung %1$s</string>
     <string name="both_sides">li. %1$s · re. %2$s</string>
     <string name="dashed_best">Gestrichelt: bisherige Bestfahrt, %1$s</string>
     <string name="fold">Werte einklappen</string>
@@ -708,7 +709,7 @@
     <string name="spot_forget">Startpunkt löschen</string>
     <string name="spot_kept_text">Ziel: %1$s. Startpunkt gespeichert. Nach dem Start der Messung wird die Restentfernung angezeigt und angesagt.</string>
     <string name="spot_same">gleicher Startpunkt</string>
-    <string name="spot_first">Nächste Messung am Startpunkt von Fahrt 1</string>
+    <string name="spot_first">Startpunkt von Fahrt 1 verwenden</string>
     <string name="spot_kept">Startpunkt gespeichert</string>
     <string name="compare_title">Zwei Fahrten vergleichen</string>
     <string name="compare_two">Voraussetzung sind mindestens zwei gemessene Fahrten.</string>
@@ -763,6 +764,10 @@
         <item>Interaktiver Link: deutlich kürzer, damit Messenger ihn nicht mehr abschneiden</item>
         <item>Teilen: neu gegliedert in Bericht, Austausch mit Nullhundert und Rohdaten</item>
         <item>Kurzanleitung überarbeitet, mit korrektem Abstand zum Kopf</item>
+        <item>Leistung in PS oder kW: in den Einstellungen wählbar, Antippen eines Werts wechselt die Einheit</item>
+        <item>Kacheln für Leistung und Drehmoment: Antippen wechselt zwischen Werten mit und ohne Reibung</item>
+        <item>Vergleich: Antippen der Legende hebt eine Fahrt hervor und zeigt ihre Werte mit Differenz</item>
+        <item>Leistungskurve im Vergleich: Reibung wahlweise abziehen</item>
     </string-array>
     <string-array name="news_1_27">
         <item>Tempo: bleibt beim GPS. Bewegst du nur das Handy, läuft es nicht mehr davon</item>

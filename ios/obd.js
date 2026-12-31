@@ -64,8 +64,8 @@ export const VALUES = {
   intake: { name: 'Ansaugluft', unit: '°C', digits: 0, from: [0x0f], calc: same, pace: 'slow', least: [0, 60] },
   coolant: { name: 'Kühlwasser', unit: '°C', digits: 0, from: [0x05], calc: same, pace: 'slow', least: [20, 110] },
   oil: { name: 'Öltemperatur', unit: '°C', digits: 0, from: [0x5c], calc: same, pace: 'slow', least: [20, 120] },
-  catFront: { name: 'Vor Kat', unit: '°C', digits: 0, from: [0x3c], calc: same, pace: 'slow', least: [200, 800] },
-  catRear: { name: 'Nach Kat', unit: '°C', digits: 0, from: [0x3e], calc: same, pace: 'slow', least: [200, 800] },
+  catFront: { name: 'Kat vorn', unit: '°C', digits: 0, from: [0x3c], calc: same, pace: 'slow', least: [200, 800] },
+  catRear: { name: 'Kat hinten', unit: '°C', digits: 0, from: [0x3e], calc: same, pace: 'slow', least: [200, 800] },
   exhaust: { name: 'Abgastemperatur', unit: '°C', digits: 0, from: [0x78], calc: same, pace: 'slow', least: [200, 800] },
   outside: { name: 'Außentemperatur', unit: '°C', digits: 0, from: [0x46], calc: same, pace: 'slow', least: [0, 30] },
   volt: { name: 'Bordspannung', unit: 'V', digits: 1, from: [0x42], calc: same, pace: 'slow', least: [11, 15] },
@@ -404,6 +404,7 @@ export class ObdLog {
     this.at = {};
     this.max = {};
     this.gross = {}; // höchstes Drehmoment und höchste Leistung mit Reibung
+    this.full = {}; // dasselbe jetzt gerade
     this.min = {}; // nur LOW_VALUES
     this.t = 0;
     this.heard = 0; // Uhrzeit der letzten Werte, in ms
@@ -416,6 +417,7 @@ export class ObdLog {
 
   add(t, values, gross) {
     this.t = t;
+    this.full = gross ?? {};
     for (const [key, v] of Object.entries(gross ?? {})) this.gross[key] = Math.max(this.gross[key] ?? 0, v);
     this.heard = Date.now();
     this.rows.push([t, values]);
@@ -436,7 +438,7 @@ export class ObdLog {
 
   /** Für die Kacheln: aktuelle Werte und Maxima der gewünschten keys. t ist die Zeit des Sensors. */
   view(keys, t) {
-    return { keys, now: Object.fromEntries(keys.filter((k) => t - this.at[k] < 5).map((k) => [k, this.now[k]])), max: { ...this.max }, min: { ...this.min }, gross: { ...this.gross } };
+    return { keys, now: Object.fromEntries(keys.filter((k) => t - this.at[k] < 5).map((k) => [k, this.now[k]])), max: { ...this.max }, min: { ...this.min }, gross: { ...this.gross }, full: this.full };
   }
 
   /** Werte eines Laufs als { rpm: [[Sekunden ab dem Anfang der Kurve, Wert], …] }, undefined ohne Daten. */

@@ -2,6 +2,7 @@
 // auto = { id, make, model, year, ccm, fuel, kw, zero, drive, engineKw, electricKw, ...VALUES, tyre, mod }
 // mod = null oder { kw, ...VALUES, tyre, note } mit allem, was von der Serie abweicht. Leere Werte sind null.
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { inKw, powerName } from './einheit';
 import { decimal, t } from './sprache';
 
 const LIST = 'https://simonf20.github.io/nullhundert/';
@@ -42,13 +43,13 @@ export function frontalArea({ area, width, height }) {
   return area ?? (width && height ? (width * height * FILL) / 10000 : null);
 }
 
-export const powerText = (kw) => `${Math.round(kw)} kW (${Math.round(toPs(kw))} PS)`;
+export const powerText = (kw) => (inKw() ? `${Math.round(kw)} kW (${Math.round(toPs(kw))} PS)` : `${Math.round(toPs(kw))} PS (${Math.round(kw)} kW)`);
 export const engineText = ({ ccm, fuel }) => [ccm ? `${decimal(ccm / 1000, 1)} l` : null, FUELS[fuel] && t(FUELS[fuel])].filter(Boolean).join(' ');
 
 /** Leistung, Gewicht und Leistungsgewicht in einer Zeile, nur was bekannt ist. */
 export function specText({ kw, nm, kg }) {
   return [
-    kw && powerText(kw), nm && `${Math.round(nm)} Nm`, kg && `${Math.round(kg)} kg`, kw && kg && `${decimal(kg / toPs(kw), 1)} kg/PS`,
+    kw && powerText(kw), nm && `${Math.round(nm)} Nm`, kg && `${Math.round(kg)} kg`, kw && kg && `${decimal(kg / (inKw() ? kw : toPs(kw)), 1)} kg/${powerName()}`,
   ].filter(Boolean).join(' · ');
 }
 

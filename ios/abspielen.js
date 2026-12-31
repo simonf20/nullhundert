@@ -4,7 +4,7 @@ import { Animated, PanResponder, Pressable, StyleSheet, Text, View } from 'react
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, tabular, useTheme } from './anzeige';
 import { PlainChart, Slider, kindFor, sign } from './diagramm';
-import { toUnit } from './einheit';
+import { obdShown, toUnit, turnPower } from './einheit';
 import { Grip } from './griff';
 import { TrackMap } from './karte';
 import { SWITCHER, Switcher } from './umschalter';
@@ -210,7 +210,7 @@ export function ReplayMap({ data, step, track: whole, zero = 0, speeds, places }
   const extras = Object.keys(data.obd ?? {});
   const value = (key, list) => {
     const kind = kindFor(key, extras);
-    return { label: t(kind.brief ?? kind.name), value: sign(key === 'speed' ? toUnit(list[i]) : list[i], kind.digits), unit: kind.unit() };
+    return { label: t(kind.brief ?? kind.name), value: sign(key === 'speed' ? toUnit(list[i]) : obdShown(key, list[i]), kind.digits), unit: kind.unit(), turns: key === 'power' };
   };
   const items = [value('speed', data.speed), value('g', data.g), ...(data.height ? [value('height', data.height)] : []), ...extras.map((key) => value(key, data.obd[key]))];
   const long = player.last * step > 90;
@@ -245,10 +245,10 @@ export function ReplayMap({ data, step, track: whole, zero = 0, speeds, places }
             ['Werte', (
               <View key="values" style={[styles.values, many && { rowGap: 5 }]}>
                 {items.map((item) => (
-                  <View key={item.label} style={{ width: many ? '25%' : '33.3%', paddingRight: many ? 6 : 8 }}>
+                  <Pressable key={item.label} disabled={!item.turns} onPress={turnPower} style={{ width: many ? '25%' : '33.3%', paddingRight: many ? 6 : 8 }}>
                     <Text numberOfLines={1} style={{ color: C.soft, fontSize: many ? 11 : 12 }}>{item.label}</Text>
                     <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={[tabular, { color: C.ink, fontSize: many ? 16 : 19, fontWeight: '600' }]}>{item.value}<Text style={{ color: C.soft, fontSize: many ? 11 : 13, fontWeight: '400' }}> {item.unit}</Text></Text>
-                  </View>
+                  </Pressable>
                 ))}
               </View>
             )],

@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Polyline, Text as SvgText } from 'react-native-svg';
 import { Rule, Chips, Icon, LinkRow, SwipeCard, SwitchRow, Tiles, tabular, useTheme } from './anzeige';
 import { EngineCharts, Slider, scaleOf, sign } from './diagramm';
-import { shown, toUnit, unitName } from './einheit';
+import { powerName, shown, toPower, toUnit, turnPower, unitName } from './einheit';
 import { carOf, current, ownerOf } from './garage';
 import { date, headline, headlineUnit, headlineValue } from './laeufe';
 import { analyse, analyseElectric, hasEngine, heatEffect, isElectric, trendCheck, valueAt } from './motor';
@@ -44,9 +44,12 @@ const AXES = {
   speed: { round: 20, step: 1, jump: 5, unit: unitName, wide: 150, ticks: [20, 50] },
 };
 const axisOf = (info) => (info.electric ? AXES.speed : AXES.rpm);
-/** Bringt die Kurven eines Elektroautos in die gewählte Einheit. */
-function inUnit(info) {
-  if (!info?.electric) return info;
+/** Bringt die Kurven in die gewählten Einheiten. */
+function inUnit(raw) {
+  if (!raw?.torque.length) return raw;
+  const engine = (x) => x && { ...x, power: toPower(x.power) };
+  const info = { ...raw, power: raw.power.map(([x, v]) => [x, toPower(v)]), peakPower: [raw.peakPower[0], toPower(raw.peakPower[1])], net: engine(raw.net), gross: engine(raw.gross) };
+  if (!info.electric) return info;
   const turn = (rows) => rows.map(([kmh, v]) => [toUnit(kmh), v]);
   return { ...info, torque: turn(info.torque), power: turn(info.power), peakPower: [toUnit(info.peakPower[0]), info.peakPower[1]], plateau: info.plateau.map(toUnit) };
 }
@@ -100,15 +103,15 @@ function PowerPlot({ info, other, width, at }) {
 }
 
 /** value = [Wert, Drehzahl, Zusatz] */
-function Legend({ name, value, color, right }) {
+function Legend({ name, value, color, right, onPress }) {
   const { C, s } = useTheme();
   return (
-    <View style={{ flex: 1, gap: 1, alignItems: right ? 'flex-end' : 'flex-start' }}>
+    <Pressable disabled={!onPress} onPress={onPress} style={{ flex: 1, gap: 1, alignItems: right ? 'flex-end' : 'flex-start' }}>
       <Text style={{ color, fontSize: 15, fontWeight: '600' }}>{name}</Text>
       <Text numberOfLines={1} adjustsFontSizeToFit style={[tabular, { color: C.ink, fontSize: 20, fontWeight: '600' }]}>{value[0]}</Text>
       <Text style={[s.soft, { fontSize: 15 }]}>{value[1]}</Text>
       {value[2] && <Text numberOfLines={1} adjustsFontSizeToFit style={[s.soft, tabular, { fontSize: 13 }]}>{value[2]}</Text>}
-    </View>
+    </Pressable>
   );
 }
 
@@ -127,7 +130,7 @@ function PowerChart({ info, other }) {
     const theirs = other ? valueAt(other[key], at) : null;
     const gap = theirs === null ? null : Math.round(mine) - Math.round(theirs);
     return (
-      <Text key={key} numberOfLines={1} adjustsFontSizeToFit style={[tabular, { flex: 1, color: COLORS[key][dark ? 1 : 0], fontSize: 17, fontWeight: '600', textAlign: key === 'power' ? 'right' : 'left' }]}>
+      <Text key={key} onPress={key === 'power' ? turnPower : undefined} numberOfLines={1} adjustsFontSizeToFit style={[tabular, { flex: 1, color: COLORS[key][dark ? 1 : 0], fontSize: 17, fontWeight: '600', textAlign: key === 'power' ? 'right' : 'left' }]}>
         {number(mine)} {unit}{gap !== null && <Text style={{ color: C.soft, fontSize: 13, fontWeight: '400' }}> {gap > 0 ? '+' : gap ? '' : '±'}{number(gap)}</Text>}
       </Text>
     );
@@ -137,7 +140,7 @@ function PowerChart({ info, other }) {
       <View style={[styles.line, styles.point, { backgroundColor: C.inner }]}>
         <Text style={[s.soft, tabular, { flex: 1.1, fontSize: 15 }]}>{at} {axisUnit()}</Text>
         {value('torque', 'Nm')}
-        {value('power', 'PS')}
+        {value('power', powerName())}
       </View>
       <View style={{ height: 14 }} />
       <PowerPlot info={info} other={other} width={width} at={at} />
@@ -155,7 +158,7 @@ const fullPower = (info) => (info.full === false ? undefined : info.peakPower?.[
 
 export function PowerCurve({ info: raw, other: second, heat, onNet }) {
   const { s, dark } = useTheme();
-  const info = raw.torque.length ? inUnit(raw) : raw;
+  const info = inUnit(raw);
   const other = second && inUnit(second);
   if (!info.torque.length) {
     return <View style={s.card}><Text style={s.strong}>{t('Leistungskurve')}</Text><Text style={s.soft}>{t(info.electric ? 'Geschwindigkeit und Dauer der Fahrt sind dafür zu gering.' : info.weightless ? 'Das Fahrzeug überträgt kein Drehmoment. Mit hinterlegtem Gewicht (Garage) wird es geschätzt.' : 'Zu wenige Fahrzeugdaten für die Auswertung.')}</Text></View>;
@@ -167,8 +170,8 @@ export function PowerCurve({ info: raw, other: second, heat, onNet }) {
       <Text accessibilityRole="header" style={s.strong}>{t('Leistungskurve')}</Text>
       <Rule />
       <View style={{ flexDirection: 'row', gap: 12 }}>
-        <Legend name={t(info.electric ? 'Drehmoment am Rad' : 'Drehmoment')} color={COLORS.torque[dark ? 1 : 0]} value={[`${number(info.net?.torque ?? peakTorque[1])} Nm`, at(...plateau), info.gross && t('ohne Abzug {x}', { x: `${number(info.gross.torque)} Nm` })]} />
-        <Legend right name={t('Leistung')} color={COLORS.power[dark ? 1 : 0]} value={[`${number(info.net?.power ?? peakPower[1])} PS`, at(peakPower[0], peakPower[0]), info.gross && t('ohne Abzug {x}', { x: `${number(info.gross.power)} PS` })]} />
+        <Legend name={t(info.electric ? 'Drehmoment am Rad' : 'Drehmoment')} color={COLORS.torque[dark ? 1 : 0]} value={[`${number(info.net?.torque ?? peakTorque[1])} Nm`, at(...plateau), info.gross && t('inkl. Reibung {x}', { x: `${number(info.gross.torque)} Nm` })]} />
+        <Legend right onPress={turnPower} name={t('Leistung')} color={COLORS.power[dark ? 1 : 0]} value={[`${number(info.net?.power ?? peakPower[1])} ${powerName()}`, at(peakPower[0], peakPower[0]), info.gross && t('inkl. Reibung {x}', { x: `${number(info.gross.power)} ${powerName()}` })]} />
       </View>
       <PowerChart info={info} other={other} />
       {(info.pedal != null || info.full === false) && (
@@ -178,7 +181,7 @@ export function PowerCurve({ info: raw, other: second, heat, onNet }) {
       )}
       <Text style={[s.soft, { fontSize: 15 }]}>
         {[t(info.measured ? (info.friction === 'without' ? 'Angabe des Steuergeräts abzüglich der geschätzten Motorreibung.' : 'Angabe des Steuergeräts einschließlich Motorreibung, daher tendenziell zu hoch.') : info.electric ? 'Berechnet aus Beschleunigung und Gewicht, aufgetragen über der Geschwindigkeit. Bei fester Übersetzung entspricht der Verlauf des Raddrehmoments dem des Motordrehmoments.' : 'Geschätzt aus Beschleunigung und Gewicht.'), other && t('Gestrichelt Fahrt 2.'),
-          heat && heat.per10 < -1 && t('Leistungsverlust je 10 °C höherer Ansauglufttemperatur: ca. {x} PS (aus {y} Fahrten).', { x: number(-heat.per10), y: heat.count })].filter(Boolean).join(' ')}
+          heat && heat.per10 < -1 && t('Leistungsverlust je 10 °C höherer Ansauglufttemperatur: ca. {x} {u} (aus {y} Fahrten).', { x: number(toPower(-heat.per10)), u: powerName(), y: heat.count })].filter(Boolean).join(' ')}
       </Text>
       {info.friction === 'unknown' && <Text style={[s.soft, { fontSize: 15 }]}>{t('Mit hinterlegtem Hubraum (Garage) wird sie abgezogen.')}</Text>}
       {info.gross && onNet && <SwitchRow label={t('Reibung abziehen')} value={info.friction === 'without'} onChange={onNet} />}
@@ -366,7 +369,7 @@ export function EngineView({ run, runs, cfg, codes, onOpen, onShare, onDemo, onC
       <ShiftCoach shift={shift && shift(run, info)} cfg={cfg} info={info} />
       <Details details={info.details} />
       <Values run={run} wanted={cfg.obdValues} />
-      <View style={s.list}><LinkRow first label={t('KI-Auswertung')} onPress={() => onShare(info)} /></View>
+      <View style={s.list}><LinkRow first label={t('Mit KI analysieren')} onPress={() => onShare(info)} /></View>
       <Text style={[s.soft, styles.hint]}>{t('Übergibt Fragestellung und Messwerte als Text, z. B. an die Claude-App. Die Übertragung erfolgt erst nach Auswahl der App.')}</Text>
       <Text style={[s.soft, styles.hint]}>{t('Auswertung von Messwerten, keine Diagnose. Bei Warnleuchten oder auffälligen Geräuschen ist eine Werkstatt aufzusuchen.')}</Text>
     </>

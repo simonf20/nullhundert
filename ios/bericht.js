@@ -3,7 +3,7 @@ import { deflateSync, strToU8 } from 'fflate';
 import { FORCES } from './anzeige';
 import PAGE from './berichtseite';
 import { kindFor } from './diagramm';
-import { shown, toUnit, unitName } from './einheit';
+import { asMain, obdShown, obdUnit, shown, toUnit, unitName } from './einheit';
 import { driveChannels } from './fahrt';
 import { carName, carOf, current, specText } from './garage';
 import { GPS_KINDS } from './geraete';
@@ -56,7 +56,7 @@ function peakCards(max, cfg) {
   const forces = Object.keys(FORCES).filter((key) => cfg.seenForces.includes(key) && max[key] > 0)
     .map((key) => (key === 'speed' ? [t(FORCES.speed), `${Math.floor(toUnit(max.speed))}`, unitName()] : [t(FORCES[key]), decimal(max[key], 2), 'g']));
   const obd = Object.entries(max.obd).filter(([key, v]) => cfg.obdValues.includes(key) && VALUES[key] && Number.isFinite(v))
-    .map(([key, v]) => [t(VALUES[key].name), decimal(v, VALUES[key].digits).replace('-', '−'), unitText(VALUES[key].unit)]);
+    .map(([key, v]) => [t(VALUES[key].name), decimal(obdShown(key, v), VALUES[key].digits).replace('-', '−'), obdUnit(key, unitText(VALUES[key].unit))]);
   return [{ title: t('Höchstwerte'), items: forces }, { title: t('Fahrzeugdaten, höchste Werte'), items: obd }];
 }
 
@@ -71,7 +71,7 @@ function seriesOf(data, cfg) {
   const one = (key, list) => {
     const kind = kindFor(key, extras);
     const digits = kind.digits;
-    return { name: t(kind.name), unit: kind.unit(), digits, light: kind.color[0], dark: kind.color[1], data: list.map((v) => +(key === 'speed' ? toUnit(v) : v).toFixed(digits + 1)) };
+    return { name: t(kind.name), unit: kind.unit(), digits, light: kind.color[0], dark: kind.color[1], data: list.map((v) => +(key === 'speed' ? toUnit(v) : obdShown(key, v)).toFixed(digits + 1)) };
   };
   return [one('speed', data.speed), one('g', data.g), ...extras.map((key) => one(key, data.obd[key])), ...(data.height ? [one('height', data.height)] : [])];
 }
@@ -83,7 +83,8 @@ const frame = () => ({ comma: decimal(0.5, 1).includes(','), words: words(), ope
 const spots = (track) => track.map(([, lat, lon]) => [+lat.toFixed(6), +lon.toFixed(6)]);
 
 /** Inhalt der Fahrtdetails für die Vorlage */
-export function runReport(run, settings) {
+export const runReport = (run, settings) => asMain(() => runOf(run, settings));
+function runOf(run, settings) {
   const cfg = inRuns(settings);
   const [zero] = headlineSpan(run, cfg);
   const data = channels(run, zero, true);
@@ -117,7 +118,8 @@ export function runReport(run, settings) {
 }
 
 /** Dasselbe für eine ganze Aufzeichnung */
-export function driveReport(drive, points, settings) {
+export const driveReport = (drive, points, settings) => asMain(() => driveOf(drive, points, settings));
+function driveOf(drive, points, settings) {
   const cfg = inRuns(settings);
   const data = driveChannels(points, drive.obd, 1200);
   const [value, unit] = distanceText(drive.meters).split(' ');

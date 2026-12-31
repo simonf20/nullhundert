@@ -131,6 +131,7 @@ class UiState(
     val switcher: Switcher,
     val language: String,
     val mph: Boolean,
+    val kw: Boolean,
     val rollout: Boolean,
     val launch: Launch,
     /** Gerade läuft eine Demo. */
@@ -271,10 +272,13 @@ fun Comparison(run: SavedRun) {
     )
 }
 
-/** Ein Wert in einer kleinen Kachel. sub steht klein darunter, etwa das Maximum, more in einer weiteren Zeile. Mit onPick lässt sie sich auswählen. */
+/**
+ * Ein Wert in einer kleinen Kachel. sub steht klein darunter, etwa das Maximum, more in einer weiteren Zeile. Mit onPick lässt sie sich auswählen.
+ * turns wechselt per Tipp die Darstellung, die Punkte zeigen die Auswahl. Lässt sie sich auch auswählen, wählt der erste Tipp, die weiteren wechseln und der letzte wählt wieder ab.
+ */
 class Fact(
     val label: String, val value: String, val sub: String? = null, val picked: Boolean = false, val origin: Origin? = null,
-    val onPick: (() -> Unit)? = null, val more: String? = null
+    val onPick: (() -> Unit)? = null, val more: String? = null, val turns: Turns? = null
 )
 
 /** Fahrt, aus der ein Bestwert stammt. onShow öffnet sie. */
@@ -330,8 +334,16 @@ fun obdFacts(view: ObdView, max: Map<ObdValue, Double> = view.max, min: Map<ObdV
     val full = listOfNotNull(gross[key], view.gross[key]).maxOrNull()?.takeIf { it > 0 }
     val most = listOfNotNull(max[key], view.max[key]).maxOrNull()
     val least = if (key in ObdValue.LOW) stringResource(R.string.min_value, key.text(listOfNotNull(min[key], view.min[key]).minOrNull())) + " · " else ""
-    Fact(stringResource(key.title), "${key.text(view.now[key])} ${key.unit}", least + stringResource(R.string.max_value, key.text(most)), more = full?.let { stringResource(R.string.gross_value, key.text(it)) })
+    val whole = full != null && Units.friction
+    Fact(
+        stringResource(key.title), "${key.text(if (whole) view.full[key] ?: view.now[key] else view.now[key])} ${key.unit}", least + stringResource(R.string.max_value, key.text(if (whole) full else most)),
+        more = full?.let { frictionLine() }, turns = Units.turnsOf(key, full != null)
+    )
 }
+
+/** Ob Drehmoment und Leistung die Reibung im Motor enthalten */
+@Composable
+fun frictionLine() = stringResource(if (Units.friction) R.string.with_friction else R.string.less_friction)
 
 /** Kacheln in gleich breiten Spalten. inner = true in einer Karte, sonst stehen sie für sich auf der Seite. */
 @Composable
@@ -343,18 +355,24 @@ fun Tiles(facts: List<Fact>, columns: Int = 2, inner: Boolean = true, big: Boole
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (fact in row) {
                     val shape = RoundedCornerShape(if (inner) 14.dp else 20.dp)
-                    val choice = if (fact.onPick == null) Modifier else {
-                        Modifier.clip(shape).border(2.dp, if (fact.picked) colors.primary else Color.Transparent, shape)
-                            .selectable(fact.picked, role = Role.RadioButton, onClick = fact.onPick)
+                    val turns = fact.turns
+                    val choice = if (fact.onPick == null) turns?.let { Modifier.clip(shape).clickable(role = Role.Button, onClick = it.next) } ?: Modifier else {
+                        Modifier.clip(shape).border(2.dp, if (fact.picked) colors.primary else Color.Transparent, shape).selectable(fact.picked, role = Role.RadioButton) {
+                            if (turns == null || !fact.picked || turns.at == turns.count - 1) fact.onPick()
+                            if (fact.picked) turns?.next?.invoke()
+                        }
                     }
                     Column(
                         Modifier.weight(1f).background(if (inner) colors.surfaceContainerHigh else colors.surfaceBright, shape).then(choice)
                             .padding(horizontal = if (big) 12.dp else if (inner) 10.dp else 14.dp, vertical = if (big) 9.dp else if (inner) 8.dp else 12.dp)
                     ) {
-                        Text(
-                            fact.label, color = if (fact.picked) colors.primary else colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            style = small
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                fact.label, Modifier.weight(1f), if (fact.picked) colors.primary else colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                style = small
+                            )
+                            if (turns != null) repeat(turns.count) { Box(Modifier.size(5.dp).background(if (it == turns.at) colors.primary else colors.outlineVariant, CircleShape)) }
+                        }
                         BasicText(
                             fact.value, maxLines = 1, softWrap = false,
                             style = MaterialTheme.typography.titleLarge.digits().copy(fontWeight = FontWeight.SemiBold, color = colors.onSurface),
@@ -524,6 +542,7 @@ class SettingsActions(
     val signal: (Signal) -> Unit,
     val language: (String) -> Unit,
     val mph: (Boolean) -> Unit,
+    val kw: (Boolean) -> Unit,
     val rollout: (Boolean) -> Unit,
     val launch: (Launch) -> Unit,
     val design: (Design) -> Unit,
@@ -583,7 +602,7 @@ private fun AllSettings(state: UiState, actions: SettingsActions, toDevices: Boo
         OpenItem(
             stringResource(R.string.set_look), "${stringResource(state.design.title)}, ${stringResource(state.signal.title)}", rows.size, rows.size + 2
         ) { actions.configure("look") }
-        OpenItem(stringResource(R.string.set_language), "${languageName(state.language)}, ${Units.name}", rows.size + 1, rows.size + 2) { actions.configure("language") }
+        OpenItem(stringResource(R.string.set_language), "${languageName(state.language)}, ${Units.name}, ${if (state.kw) "kW" else "PS"}", rows.size + 1, rows.size + 2) { actions.configure("language") }
     }
 
     Column(Modifier.bringIntoViewRequester(devices), Arrangement.spacedBy(12.dp)) { DeviceSettings(state, actions) }
@@ -711,8 +730,11 @@ private fun LanguageSettings(state: UiState, actions: SettingsActions) {
     Heading(stringResource(R.string.language))
     Choice(Language.CHOICES, state.language, actions.language) { languageName(it) }
 
-    Heading(stringResource(R.string.unit))
+    Heading(stringResource(R.string.speed))
     Choice(listOf(false, true), state.mph, actions.mph) { if (it) "mph" else "km/h" }
+    Heading(stringResource(R.string.obd_power))
+    Choice(listOf(false, true), state.kw, actions.kw) { if (it) "kW" else "PS" }
+    Soft(stringResource(R.string.power_tap), Modifier.padding(horizontal = 4.dp))
 }
 
 private val Launch.title get() = when (this) {

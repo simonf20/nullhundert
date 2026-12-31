@@ -205,7 +205,7 @@ private fun ValueGrid(data: Channels, player: Player) {
     val small = if (columns == 4) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium
     Column(verticalArrangement = Arrangement.spacedBy(if (columns == 4) 4.dp else 8.dp)) {
         for (row in values.chunked(columns)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for ((name, value, unit) in row) Column(Modifier.weight(1f)) {
+            for ((name, value, unit) in row) Column(Modifier.weight(1f).then(if (name == R.string.obd_power) Modifier.clickable(role = Role.Button, onClick = Units::turnPower) else Modifier)) {
                 Text(stringResource(name), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false, style = small)
                 Row {
                     Text(value, Modifier.alignByBaseline(), maxLines = 1, softWrap = false, fontWeight = FontWeight.SemiBold, style = big.digits())
