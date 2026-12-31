@@ -50,6 +50,6 @@ export function SharePage({ hasTrack, onShare }) {
 }
 
 const styles = StyleSheet.create({
-  page: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 20, gap: 12 },
+  page: { paddingHorizontal: 16, paddingTop: 18, paddingBottom: 20, gap: 12 },
   hint: { paddingHorizontal: 4, fontSize: 13 },
 });

@@ -286,7 +286,6 @@
     <string name="change_goal">Ziel %1$s, ändern</string>
     <string name="min_max">Min%1$sMax</string>
     <string name="change_range">Bereich %1$s, ändern</string>
-    <string name="range_tap">Zeit oder Weg antippen zeigt nur diesen Abschnitt im Diagramm, ein Höchstwert springt an seine Stelle.</string>
     <string name="at_time">bei</string>
     <string name="signal_grow">Wachsender Rand</string>
     <string name="best_time">Bisherige Bestzeit</string>
@@ -687,14 +686,14 @@
     <string name="say_spot_last">Zuletzt hier: %1$s</string>
     <string name="share_link">Interaktiver Link</string>
     <string name="share_link_detail">Öffnet sich auf jedem Handy und Computer im Browser, mit Verläufen zum Antippen und Abspielen</string>
+    <string name="favorite">Favorit</string>
     <string name="favorites">Favoriten</string>
-    <string name="favorites_empty">Noch keine Favoriten. Öffne eine Fahrt und tippe auf den Stern.</string>
+    <string name="favorites_empty">Noch keine Favoriten. Öffne eine Fahrt und tippe ganz unten auf den Stern.</string>
     <string name="favorite_add">Als Favorit markieren</string>
     <string name="favorite_remove">Favorit entfernen</string>
     <string name="favorite_name">Name des Favoriten</string>
     <string name="favorite_hint">Name, etwa „Stage 1, trocken“</string>
     <string name="both_runs">Beide</string>
-    <string name="power_source">Berechnet aus den Fahrzeugdaten in der Garage und der gemessenen Beschleunigung.</string>
     <string name="forces_estimated">Aus dem GPS-Weg geschätzt. Neue Messungen zeigen hier die Werte vom Sensor.</string>
     <string name="gross_value">ohne Abzug %1$s</string>
     <string name="both_sides">li. %1$s · re. %2$s</string>

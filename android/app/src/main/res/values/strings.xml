@@ -288,7 +288,6 @@
     <string name="change_goal">Goal %1$s, change</string>
     <string name="min_max">Min%1$smax</string>
     <string name="change_range">Range %1$s, change</string>
-    <string name="range_tap">Tap a time or distance to see only that range in the chart, tap a maximum to jump to it.</string>
     <string name="at_time">at</string>
     <string name="signal_grow">Growing edge</string>
     <string name="best_time">Best time so far</string>
@@ -689,14 +688,14 @@
     <string name="say_spot_last">Last time here: %1$s</string>
     <string name="share_link">Interactive link</string>
     <string name="share_link_detail">Opens in the browser on any phone or computer, with charts to tap and play</string>
+    <string name="favorite">Favourite</string>
     <string name="favorites">Favourites</string>
-    <string name="favorites_empty">No favourites yet. Open a run and tap the star.</string>
+    <string name="favorites_empty">No favourites yet. Open a run and tap the star at the bottom.</string>
     <string name="favorite_add">Mark as favourite</string>
     <string name="favorite_remove">Remove favourite</string>
     <string name="favorite_name">Name of the favourite</string>
     <string name="favorite_hint">Name, e.g. “Stage 1, dry”</string>
     <string name="both_runs">Both</string>
-    <string name="power_source">Calculated from the vehicle data in the garage and the measured acceleration.</string>
     <string name="forces_estimated">Estimated from the GPS track. New measurements show the sensor values here.</string>
     <string name="gross_value">gross %1$s</string>
     <string name="both_sides">L %1$s · R %2$s</string>
