@@ -27,6 +27,8 @@ class MotionSensors(
     private val onObd: (Double, Map<ObdValue, Double>) -> Unit = { _, _ -> },
     /** Ab jetzt misst ein anderer Sensor die Beschleunigung, true = RaceBox. Seine Achsen liegen anders, darum zählt nichts von vorher. */
     private val onSensor: (Boolean) -> Unit = {},
+    /** Während eines Laufs ist das GPS zwar da, kennt aber kein Tempo. Übergibt die Genauigkeit in Metern. */
+    private val onWeak: (Double?) -> Unit = {},
 ) {
 
     /** Die RaceBox misst die Beschleunigung. Sie ersetzt den Sensor im Handy, solange Werte kommen. */
@@ -86,7 +88,8 @@ class MotionSensors(
 
     private val locationListener = object : LocationListener {
         override fun onLocationChanged(location: Location) {
-            if (Radio.hasFix || !location.hasSpeed() && needsSpeed()) return
+            if (Radio.hasFix) return
+            if (!location.hasSpeed() && needsSpeed()) return onWeak(if (location.hasAccuracy()) location.accuracy.toDouble() else null)
             val sigma = if (location.hasSpeedAccuracy()) location.speedAccuracyMetersPerSecond.toDouble() else 0.5
             val known = location.hasAltitude() && location.hasVerticalAccuracy()
             onFix(

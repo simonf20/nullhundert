@@ -64,6 +64,7 @@ const LONGEST = 240; // s, Notbremse, falls das Ende eines Laufs nicht erkannt w
 const LEAD = 5; // so viele Sekunden vor dem Gasgeben fließen mit ein
 const MIN_CHANGE = 1.5;
 const STILL = 0.8;
+const SILENT = 6; // s, so lange darf das GPS nach dem Start oder im Lauf schweigen
 /** Ab welcher Beschleunigung in m/s² das Anfahren erkannt wird. Die Zeit zählt davon unabhängig ab dem ersten Anrollen. */
 export const LAUNCH = { high: 1.2, normal: 2, low: 3 };
 const ONSET = 0.3;
@@ -182,6 +183,7 @@ export class Measurer {
       if (this.samples[0].t < limit - 1) this.samples.splice(0, this.samples.findIndex((q) => q.t >= limit));
     }
     if (this.phase === 'READY') this.watchForStart(s);
+    else if (this.phase === 'RUNNING') this.checkSilence(s.t);
     else if (this.phase !== 'RUNNING' && ++this.count % 10 === 0) this.checkStanding(s.t);
   }
 
@@ -242,7 +244,7 @@ export class Measurer {
 
   checkStanding(now) {
     const fix = this.fixes[this.fixes.length - 1];
-    if (!fix || now - fix.t > 4 || fix.sigma > 2) return this.change('NO_GPS');
+    if (!fix || now - fix.t > (fix.speed < STILL ? 20 : 4) || fix.sigma > 2) return this.change('NO_GPS');
     // Zwei Werte, sonst gilt gleichmäßiges Ausrollen kurz vor dem Halt schon als Stillstand
     const last = this.fixes[this.fixes.length - 2] ?? fix;
     if (Math.max(fix.speed, last.speed) > STILL || this.fall.active) return this.change('WAIT_STOP');
@@ -301,6 +303,13 @@ export class Measurer {
     this.start = list[Math.max(0, i - 1)].t;
     this.overSince = null;
     this.change('RUNNING');
+  }
+
+  /** Ohne GPS-Werte war es kein Lauf, etwa wenn jemand das Handy nur in der Hand bewegt. */
+  checkSilence(now) {
+    if (++this.count % 50) return;
+    const last = this.fixes[this.fixes.length - 1];
+    if (now - Math.max(this.start, last?.t ?? 0) > SILENT) this.finish(last?.t > this.start);
   }
 
   checkEnd(fix) {

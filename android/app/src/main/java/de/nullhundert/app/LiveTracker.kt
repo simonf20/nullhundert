@@ -36,7 +36,7 @@ class Live(
 /** good heißt genau genug zum Messen, source ist ein externes GPS. */
 class GpsStatus(val on: Boolean = false, val good: Boolean = false, val source: GpsKind? = null, val accuracy: Double? = null)
 
-private const val HOLD = 15_000L // ms, so lange gilt im Stand der letzte GPS-Wert
+private const val HOLD = 30_000L // ms, so lange gilt im Stand der letzte GPS-Wert
 
 /** Beruhigt die Statusanzeige: Ein Wechsel von Genauigkeit oder Quelle zählt erst, wenn er ein paar Sekunden anhält. */
 class GpsSignal {
@@ -86,9 +86,10 @@ class GpsSignal {
 /**
  * Berechnet laufend Tempo und G-Kräfte.
  *
+ * Das Tempo kommt vom GPS. Der Sensor füllt nur in Fahrt die Zeit bis zum nächsten Wert und darf sich nie weit davon entfernen.
  * Die Fahrtrichtung lernt die App beim Fahren: Sie vergleicht die GPS-Beschleunigung mit dem Sensor.
  * Neuere Werte zählen mehr, darum passt sie sich an, wenn das Handy umgelegt wird.
- * Das Gelernte bleibt gespeichert und gilt wieder, sobald das Gerät gleich geneigt liegt. Von Hand geht es im Stand, siehe calibrate.
+ * Vorher nimmt sie die übliche Lage an, sobald das Gerät ruhig liegt. Das Gelernte bleibt gespeichert und gilt wieder, sobald es gleich geneigt liegt.
  */
 class LiveTracker {
 
@@ -101,8 +102,17 @@ class LiveTracker {
     private var boxed = false
     private var signal = GpsSignal()
     private var seen = 0L // Uhrzeit des letzten GPS-Werts
-    private var wanted = false // Im Stand kalibrieren, sobald das Gerät ruhig liegt
+    private var wanted = false // Von Hand gewünscht, dann bleibt auch die angenommene Richtung gespeichert
+    private var missed = 0 // So oft passte der Sensor zuletzt nicht zum GPS
+    private var base: Base? = null
+    private var waiting: Waiting? = null
     private var calmSince = Double.NaN
+
+    /** Letztes gültiges GPS-Tempo. rate in m/s² */
+    private class Base(val t: Double, val speed: Double, val rate: Double)
+
+    /** Höchste G-Kräfte, seit das GPS zuletzt Fahrt gemeldet hat */
+    private class Waiting(val t: Double, var gas: Double = 0.0, var brake: Double = 0.0, var left: Double = 0.0, var right: Double = 0.0)
 
     /** false in der Demo: Ihre Werte gelten nicht für das Handy. */
     var keeps = true
@@ -136,6 +146,7 @@ class LiveTracker {
     fun reset() {
         last = null
         lastFix = null
+        base = null
         speed = 0.0
         sum = Vec(0.0, 0.0, 0.0)
         count = 0
@@ -176,6 +187,7 @@ class LiveTracker {
     val kmh get() = speed * 3.6
 
     fun resetPeaks() {
+        waiting = null
         peakSpeed = kmh
         peakForward = 0.0
         peakBrake = 0.0
@@ -204,6 +216,7 @@ class LiveTracker {
         right = null
         offSince = Double.NaN
         wanted = false
+        missed = 0
         calmSince = Double.NaN
     }
 
@@ -233,18 +246,24 @@ class LiveTracker {
         return true
     }
 
-    /** Liegt das Gerät ruhig, gilt die gespeicherte Richtung wieder, wenn die Neigung passt, oder auf Wunsch die übliche Lage. */
+    /** Liegt das Gerät ruhig, gilt die gespeicherte Richtung wieder, wenn die Neigung passt, sonst im Stand die übliche Lage. */
     private fun settle(s: Imu) {
-        val calm = (smooth - slow).length < 0.3 && kotlin.math.abs(slow.length - G) < 0.6
-        if (!calm) calmSince = Double.NaN else if (calmSince.isNaN()) calmSince = s.t
-        if (!calm || s.t - calmSince < 1.5) return
+        if (!calm(s)) return
         val known = if (keeps) Runs.savedAxes(boxed) else null
         if (known != null && angle(known.first, slow) < 10) align(slow, known.second)
-        else if (wanted && speed == 0.0) {
+        else if (speed < MOVING && (keeps || !boxed)) {
+            val asked = wanted
             // RaceBox: x zeigt nach vorn. Handy in der Halterung: Der Rücken zeigt nach vorn, flach liegend die Oberkante.
             val front = if (boxed) Vec(1.0, 0.0, 0.0) else if (kotlin.math.abs(slow.z) < 0.8 * slow.length) Vec(0.0, 0.0, -1.0) else Vec(0.0, 1.0, 0.0)
-            if (align(slow, front)) keep()
+            if (align(slow, front) && asked) keep()
         }
+    }
+
+    /** Ob das Gerät seit 1,5 s ruhig liegt. Etwas Zittern in der Hand ist erlaubt. */
+    private fun calm(s: Imu): Boolean {
+        val calm = (smooth - slow).length < 0.5 && kotlin.math.abs(slow.length - G) < 0.6
+        if (!calm) calmSince = Double.NaN else if (calmSince.isNaN()) calmSince = s.t
+        return calm && s.t - calmSince >= 1.5
     }
 
     /** Speichert die Achsen, wenn sie sich spürbar geändert haben. */
@@ -277,14 +296,17 @@ class LiveTracker {
         val base = rest ?: return
         val ahead = forward ?: return
         val side = right ?: return
+        // Im Stand anders hingelegt oder in die Hand genommen: Die alte Ruhelage stimmt nicht mehr
+        if (calm(s) && speed < MOVING && angle(base, slow) > 10) return forget()
         val d = smooth - base
-        speed = max(0.0, speed + (d dot ahead) * dt)
-        peakForward = max(peakForward, (d dot ahead) / G)
-        peakBrake = max(peakBrake, -(d dot ahead) / G)
+        predict(s.t, (d dot ahead) * dt)
         val across = (d dot side) / G
-        peakSide = max(peakSide, kotlin.math.abs(across))
-        peakLeft = max(peakLeft, -across)
-        peakRight = max(peakRight, across)
+        val high = waiting ?: Waiting(s.t).also { waiting = it }
+        high.gas = max(high.gas, (d dot ahead) / G)
+        high.brake = max(high.brake, -(d dot ahead) / G)
+        high.left = max(high.left, -across)
+        high.right = max(high.right, across)
+        if (this.base?.let { it.speed > MOVING && s.t - it.t < 4 } == true) countPeaks()
         // Starke Kräfte nach oben oder unten kommen nicht vom Fahren, dann bewegt jemand das Handy
         if (offSince.isNaN() && kotlin.math.abs(d dot base) / base.length < 0.4 * G) map?.add((d dot side) / G, (d dot ahead) / G, (lastFix?.speed ?: 0.0) > DRIVING)
 
@@ -300,13 +322,37 @@ class LiveTracker {
         }
     }
 
+    /** Höchstwerte zählen erst, wenn das GPS bestätigt, dass das Auto fährt. */
+    private fun countPeaks() {
+        val high = waiting ?: return
+        waiting = null
+        peakForward = max(peakForward, high.gas)
+        peakBrake = max(peakBrake, high.brake)
+        peakLeft = max(peakLeft, high.left)
+        peakRight = max(peakRight, high.right)
+        peakSide = max(peakSide, max(high.left, high.right))
+    }
+
+    /** Schreibt das Tempo bis zum nächsten GPS-Wert fort. Je stärker es zuletzt im GPS stieg oder fiel, desto weiter darf es sich entfernen. */
+    private fun predict(t: Double, change: Double) {
+        val from = base ?: return
+        val age = t - from.t
+        if (from.speed < MOVING || age > AHEAD) return
+        val reach = (max(0.0, age) + 0.5) * (2 + 1.8 * kotlin.math.abs(from.rate))
+        speed = (speed + change).coerceIn(max(0.0, from.speed - reach), from.speed + reach)
+    }
+
     /** Zwischenwert eines externen GPS: Das Tempo ist damit immer frisch, gelernt wird weiter nur einmal pro Sekunde. */
     fun quick(fix: Fix) {
         if (fix.source == GpsKind.OBD) return
         seen = System.currentTimeMillis()
         speed = if (fix.speed < 0.4) 0.0 else fix.speed
+        base = Base(fix.t, fix.speed, base?.rate ?: 0.0)
         peakSpeed = max(peakSpeed, kmh)
     }
+
+    /** Das GPS ist da, kennt aber kein Tempo. Zählt nur für die Statusanzeige. */
+    fun onWeak(accuracy: Double?) = signal.note(Fix(time, 0.0, 3.0, accuracy = accuracy, guess = true))
 
     fun onFix(fix: Fix) {
         signal.note(fix)
@@ -314,19 +360,33 @@ class LiveTracker {
         val before = lastFix
         lastFix = fix
         seen = System.currentTimeMillis()
-        speed = when {
-            fix.speed < 0.4 -> 0.0
-            forward == null -> fix.speed
-            else -> speed + (fix.speed - speed) * 0.5
-        }
-        if (kmh > peakSpeed) peakSpeed = min(speed, fix.speed + 1) * 3.6
         // Ohne gültiges Tempo oder mit einem Sprung im GPS stimmt der Vergleich nicht
-        if (before != null && !before.guess && !fix.guess && fix.t > before.t && fix.t - before.t < 2.5 && count >= 5) {
-            val rate = (fix.speed - before.speed) / (fix.t - before.t)
-            if (kotlin.math.abs(rate) < 15) learn(sum * (1.0 / count), rate, fix.t - before.t)
+        val rate = if (before != null && !before.guess && !fix.guess && fix.t > before.t && fix.t - before.t < 2.5) (fix.speed - before.speed) / (fix.t - before.t) else null
+        if (!fix.guess) {
+            speed = when {
+                fix.speed < 0.4 -> 0.0
+                forward == null || fix.speed < MOVING || (base?.speed ?: 0.0) < MOVING -> fix.speed
+                else -> (speed + fix.speed) / 2
+            }
+            base = Base(fix.t, fix.speed, rate ?: 0.0)
+            if (fix.speed > MOVING) countPeaks() else if (fix.speed < 0.4 || fix.t - (waiting?.t ?: fix.t) > 3) waiting = null // Im Stand oder in der Hand bewegt
+        } else if (base.let { it == null || fix.t - it.t > 4 }) speed = 0.0 // Tempo unbekannt
+        if (kmh > peakSpeed) peakSpeed = min(speed, fix.speed + 1) * 3.6
+        if (before != null && rate != null && count >= 5 && kotlin.math.abs(rate) < 15) {
+            val mean = sum * (1.0 / count)
+            learn(mean, rate, fix.t - before.t)
+            check(mean, rate)
         }
         sum = Vec(0.0, 0.0, 0.0)
         count = 0
+    }
+
+    /** Passt der Sensor mehrmals nacheinander nicht zum GPS, liegt das Gerät anders als gedacht. */
+    private fun check(mean: Vec, rate: Double) {
+        val from = rest ?: return
+        val ahead = forward ?: return
+        missed = if (kotlin.math.abs(((mean - from) dot ahead) - rate) > 3) missed + 1 else 0
+        if (missed >= 4) forget()
     }
 
     private fun learn(mean: Vec, rate: Double, seconds: Double) {
@@ -366,6 +426,8 @@ class LiveTracker {
 
     private companion object {
         const val G = 9.81
+        const val MOVING = 2.5 // m/s, erst ab dann schreibt der Sensor das GPS-Tempo fort
+        const val AHEAD = 2 // s, höchstens so lange nach dem letzten GPS-Wert
         const val DRIVING = 1.4 // m/s, ab dann zählen die G-Kräfte für die Karte
     }
 }

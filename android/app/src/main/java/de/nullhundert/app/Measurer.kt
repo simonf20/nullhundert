@@ -59,7 +59,7 @@ class Measurer(
         }
         when (phase) {
             Phase.READY -> watchForStart(sample)
-            Phase.RUNNING -> Unit
+            Phase.RUNNING -> checkSilence(sample.t)
             else -> if (++sampleCount % 10 == 0) checkStanding(sample.t)
         }
     }
@@ -169,7 +169,7 @@ class Measurer(
 
     private fun checkStanding(now: Double) {
         val fix = fixes.lastOrNull()
-        if (fix == null || now - fix.t > 4 || fix.sigma > 2.0) return change(Phase.NO_GPS)
+        if (fix == null || now - fix.t > (if (fix.speed < STILL) 20 else 4) || fix.sigma > 2.0) return change(Phase.NO_GPS)
         // Zwei Werte, sonst gilt gleichmäßiges Ausrollen kurz vor dem Halt schon als Stillstand
         val last = fixes.getOrNull(fixes.size - 2) ?: fix
         if (max(fix.speed, last.speed) > STILL || fall.active) return change(Phase.WAIT_STOP)
@@ -220,6 +220,13 @@ class Measurer(
         start = list[max(0, i - 1)].t
         overThresholdSince = Double.NaN
         change(Phase.RUNNING)
+    }
+
+    /** Ohne GPS-Werte war es kein Lauf, etwa wenn jemand das Handy nur in der Hand bewegt. */
+    private fun checkSilence(now: Double) {
+        if (++sampleCount % 50 != 0) return
+        val last = fixes.lastOrNull()?.t ?: 0.0
+        if (now - max(start, last) > SILENT) finish(save = last > start)
     }
 
     private fun checkEnd(fix: Fix) {
@@ -305,6 +312,7 @@ class Measurer(
         const val LEAD = 5.0
         const val MIN_CHANGE = 1.5
         const val STILL = 0.8
+        const val SILENT = 6 // s, so lange darf das GPS nach dem Start oder im Lauf schweigen
         const val ONSET = 0.3
     }
 }

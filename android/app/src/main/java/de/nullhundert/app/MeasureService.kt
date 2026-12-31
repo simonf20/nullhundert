@@ -113,7 +113,8 @@ class MeasureService : MediaBrowserService() {
             needsSpeed = { measurer.phase == Phase.RUNNING },
             onAir = ::onAir,
             onObd = ::onObd,
-            onSensor = ::onSensor
+            onSensor = ::onSensor,
+            onWeak = { live.onWeak(it) }
         )
     }
 

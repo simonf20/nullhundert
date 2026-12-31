@@ -65,6 +65,7 @@ const roughly = (lat, lon) => [lat, lon].map((x) => Math.round(x * 10) / 10);
 
 /**
  * target bekommt onImu(sample), onFix(fix), onAir(air) und mit OBD-Adapter onObd(t, Werte), isRunning() meldet, ob gerade ein Lauf gemessen wird.
+ * onWeak(fix) meldet während eines Laufs, dass das GPS zwar da ist, aber kein Tempo kennt.
  * onSensor(extern) meldet, dass ab jetzt ein anderer Sensor die Beschleunigung misst. Seine Achsen liegen anders, darum zählt nichts von vorher.
  * Mit background = false endet das GPS, sobald die App nicht mehr zu sehen ist. wasBoxed = Zuletzt maß die RaceBox, dann wartet die App kurz auf sie.
  */
@@ -77,7 +78,7 @@ export function startSensors(target, onError, background = true, wasBoxed = fals
   const receive = ({ coords, timestamp }) => {
     if (closed || offset === null || Date.now() - externalAt < EXTERNAL_HOLDS) return;
     const valid = coords.speed != null && coords.speed >= 0;
-    if (!valid && target.isRunning()) return;
+    if (!valid && target.isRunning()) return void target.onWeak?.({ speed: 0, accuracy: coords.accuracy >= 0 ? coords.accuracy : undefined });
     const speed = valid ? coords.speed : 0;
     const fix = { t: timestamp / 1000 - offset, speed, sigma: sigmaFrom(coords.accuracy) };
     if (!valid) fix.guess = true; // Tempo unbekannt

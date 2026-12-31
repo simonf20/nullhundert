@@ -396,6 +396,7 @@ function Main() {
         if (count % 5 === 0) checkShift();
         if (count % 100 === 0 && !tracker.current().gps) setAccuracy(null);
       },
+      onWeak: (fix) => tracker.note(fix, Date.now()),
       onAir(air) {
         measurer.onAir(air);
         trip().onAir(air);
