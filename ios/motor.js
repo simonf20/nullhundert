@@ -373,9 +373,12 @@ export const isElectric = (run, car) => car?.fuel === 'E' && !!current(car).kg &
 /** Ob sich der Lauf auswerten lässt. car = Auto des Laufs. */
 export const hasEngine = (run, car) => ((run.obd?.rpm?.length ?? 0) > 5 || isElectric(run, car)) && !Object.keys(run.timings).some((key) => key.split('-').map(Number).reduce((a, b) => b < a));
 
-/** kg = Gewicht mit Fahrer, fuel = Kraftstoff des Autos, codes = gespeicherte Fehler oder undefined, gears = gelernte Verhältnisse des Autos (gaenge.js). ccm = Hubraum, dann zieht die App die eigene Reibung des Motors vom gemeldeten Drehmoment ab. Negativ rechnet sie sie dazu. */
-export function analyse(raw, { kg = null, fuel = null, codes, gears = [], ccm = null } = {}) {
+/** kg = Gewicht mit Fahrer, fuel = Kraftstoff des Autos, codes = gespeicherte Fehler oder undefined, gears = gelernte Verhältnisse des Autos (gaenge.js). ccm = Hubraum, dann zieht die App die eigene Reibung des Motors vom gemeldeten Drehmoment ab. Negativ rechnet sie sie dazu. goalCcm = dasselbe für das vorgegebene Drehmoment, null = nicht vergleichbar. */
+export function analyse(raw, { kg = null, fuel = null, codes, gears = [], ccm = null, goalCcm = 0 } = {}) {
   const run = { ...raw, obd: { ...raw.obd } };
+  // Die Vorgabe meldet das Auto immer mit der Reibung. Zum Vergleich braucht sie dieselbe Grundlage wie der Istwert, sonst fehlt sie.
+  if (goalCcm === null) delete run.obd.torqueGoal;
+  else if (goalCcm && raw.obd.torqueGoal) run.obd.torqueGoal = raw.obd.torqueGoal.map(([t, nm]) => [t, withoutFriction({ torque: nm }, goalCcm, valueAt(raw.obd.rpm, t)).torque]);
   if (ccm && raw.obd.torque) run.obd.torque = raw.obd.torque.map(([t, nm]) => [t, withoutFriction({ torque: nm }, ccm, valueAt(raw.obd.rpm, t)).torque]);
   if (raw.obd.pedal) run.obd.pedal = pedalOf(raw.obd.pedal);
   const lag = lagOf(run);

@@ -8,6 +8,8 @@
 - Optik: „Kopfleiste“, „Switch Elemente“ und „Visualisierung Messmodus“ statt „App Head“, „Switch“ und „Anzeige beim Messen“. „Statusbar“ steht jetzt hier statt bei den Kacheln
 - Vergleich: Die Leistungskurve steht ganz oben und hebt wie der Verlauf wahlweise Fahrt 1 oder Fahrt 2 hervor. Neu ist die Tabelle „Teildistanzen“. Bei Leistung und Drehmoment steht dabei, ob die Reibung enthalten ist. Der Startpunkt lässt sich nur noch in den Fahrtdetails merken
 - Analyse: Die Einzelheiten haben eigene Seiten für Drehmoment gegen Vorgabe, Kraftstoff, Abgas und Bordspannung, je nachdem, was das Fahrzeug meldet. Auf jeder Seite steht, ob etwas auffällig ist
+- „Drehmoment gegen Vorgabe“ rechnet Istwert und Vorgabe auf derselben Grundlage. Bisher war nur der Istwert ohne Reibung, das meldete fälschlich eine Begrenzung
+- Kalibrieren nennt die „Quelle Gyrosensor“: RaceBox oder „intern Android“
 - Voreinstellungen: Kopfleiste transparent, Filter Button nur als Symbol, Statusbar in einer Kachel und ganz oben auf „Messen“ und „Live“. Der voreingestellte Wert steht in der Optik immer zuerst
 - Leuchtrand, Wachsender Rand und Schaltempfehlung am Rand folgen den runden Ecken des jeweiligen Displays. Der Radius kommt vom System, je Ecke einzeln
 
@@ -16,6 +18,8 @@
 - Optik: „Kopfleiste“, „Switch Elemente“ und „Visualisierung Messmodus“ statt „App Head“, „Switch“ und „Anzeige beim Messen“. „Statusbar“ steht jetzt hier statt bei den Kacheln
 - Vergleich: Die Leistungskurve steht ganz oben und hebt wie der Verlauf wahlweise Fahrt 1 oder Fahrt 2 hervor. Neu ist die Tabelle „Teildistanzen“. Bei Leistung und Drehmoment steht dabei, ob die Reibung enthalten ist. Der Startpunkt lässt sich nur noch in den Fahrtdetails merken
 - Analyse: Die Einzelheiten haben eigene Seiten für Drehmoment gegen Vorgabe, Kraftstoff, Abgas und Bordspannung, je nachdem, was das Fahrzeug meldet. Auf jeder Seite steht, ob etwas auffällig ist
+- „Drehmoment gegen Vorgabe“ rechnet Istwert und Vorgabe auf derselben Grundlage. Bisher war nur der Istwert ohne Reibung, das meldete fälschlich eine Begrenzung
+- Kalibrieren nennt die „Quelle Gyrosensor“: RaceBox oder „intern iPhone“
 - Voreinstellungen: Kopfleiste transparent, Filter Button nur als Symbol, Statusbar in einer Kachel und ganz oben auf „Messen“ und „Live“. Der voreingestellte Wert steht in der Optik immer zuerst
 - Leuchtrand, Wachsender Rand und Schaltempfehlung am Rand folgen den runden Ecken des jeweiligen Displays, mit dem weichen Verlauf von Apple. Der Radius kommt aus der Größe des Displays, iOS nennt ihn nicht
 - Bestehende Einstellungen: Alte Voreinstellungen wechseln einmal auf die neuen

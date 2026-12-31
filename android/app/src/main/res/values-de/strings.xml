@@ -674,7 +674,8 @@
     <string name="say_spot_in">Noch %1$d Meter</string>
     <string name="say_spot_go">Jetzt</string>
     <string name="sats">%1$d Satelliten</string>
-    <string name="learn_source">Quelle: %1$s</string>
+    <string name="learn_source">Quelle Gyrosensor: %1$s</string>
+    <string name="inner_sensor">intern Android</string>
     <string name="racebox">RaceBox</string>
     <string name="phone">Smartphone</string>
     <string name="status_turns">Automatischer Statuslauf</string>
