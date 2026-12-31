@@ -1065,7 +1065,7 @@ const styles = StyleSheet.create({
   tile: { flex: 1, borderRadius: 16, borderCurve: 'continuous', paddingHorizontal: 10, paddingVertical: 9, gap: 1 },
   source: { paddingHorizontal: 3, gap: 1, minHeight: 30, justifyContent: 'center' },
   third: { flex: 1 },
-  narrow: { flex: 0.8 }, // „Kalibrierung“ ist kürzer als die Angaben daneben
+  narrow: { flex: 0.86 }, // „Kalibrierung“ ist kürzer als die Angaben daneben
   sourceName: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
   sources: { flexDirection: 'row', alignItems: 'stretch', paddingHorizontal: 8 },
   tileBig: { paddingHorizontal: 12, paddingVertical: 10, gap: 2 },

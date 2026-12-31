@@ -698,7 +698,7 @@
     <string name="inner_sensor">internal Android</string>
     <string name="racebox">RaceBox</string>
     <string name="status_turns">Rotate the status</string>
-    <string name="status_turns_detail">GPS, accuracy and satellites alternate every 5 seconds. While measuring, mainly the accuracy is shown. Without automatic rotation tap to switch.</string>
+    <string name="status_turns_detail">Name, device and values alternate every 5 seconds. While measuring, accuracy and OBD sampling rate are shown. Without automatic rotation tap GPS to switch.</string>
     <string name="say_spot_last">Last time here: %1$s</string>
     <string name="share_link">Interactive link</string>
     <string name="share_link_detail">Interactive report in the browser, no app and no upload</string>
@@ -1041,6 +1041,7 @@
     <string name="pedal_step_park">Park the vehicle safely. Ignition on, engine off.</string>
     <string name="pedal_step_rest">Do not touch the pedal until the app moves on.</string>
     <string name="pedal_step_press">Slowly press the pedal all the way, with an automatic past the pressure point (kickdown), then release.</string>
+    <string name="pedal_busy">Stop measuring to teach the accelerator.</string>
     <string name="pedal_connect">Connect the adapter and switch the ignition on.</string>
     <string name="pedal_engine">Engine is running. Switch it off to teach the pedal.</string>
     <string name="pedal_wait">Waiting for values from the vehicle.</string>

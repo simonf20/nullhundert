@@ -166,7 +166,8 @@ fun PedalPage(state: UiState, padding: PaddingValues, onClose: () -> Unit) = Pag
     LaunchedEffect(range) { if (range != null) CarData.saveTaught(range) }
     val connected = state.devices.any { it.first.kind == null && it.second.state == LinkState.ON }
     val now = value.takeIf { connected }
-    val at = if (now == null || engine) 0 else step.ordinal + 1
+    val busy = state.phase != Phase.OFF
+    val at = if (now == null || engine || busy) 0 else step.ordinal + 1
     val colors = MaterialTheme.colorScheme
     InfoCard {
         listOf(R.string.pedal_step_park, R.string.pedal_step_rest, R.string.pedal_step_press).forEachIndexed { i, text ->
@@ -181,6 +182,7 @@ fun PedalPage(state: UiState, padding: PaddingValues, onClose: () -> Unit) = Pag
     }
     InfoCard {
         val hint = when {
+            busy -> R.string.pedal_busy
             !connected -> R.string.pedal_connect
             engine -> R.string.pedal_engine
             now == null -> R.string.pedal_wait
@@ -189,7 +191,7 @@ fun PedalPage(state: UiState, padding: PaddingValues, onClose: () -> Unit) = Pag
             else -> R.string.pedal_done
         }
         Text(
-            stringResource(hint), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, if (engine || !connected) zoneColor(Zone.IN) else if (step == PedalTeacher.Step.DONE) goodColor else colors.onSurface,
+            stringResource(hint), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, if (busy || engine || !connected) zoneColor(Zone.IN) else if (step == PedalTeacher.Step.DONE) goodColor else colors.onSurface,
             style = MaterialTheme.typography.titleMedium
         )
         Row(Modifier.padding(vertical = 6.dp)) {

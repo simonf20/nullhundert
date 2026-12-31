@@ -22,7 +22,7 @@ final class Phone: NSObject, ObservableObject {
   @Published private(set) var speedUnit = "km/h"
   @Published private(set) var seconds = ""
   @Published private(set) var forces = ""
-  /// GPS, Kalibrierung und OBD während der Messung: Name und 1 = grün, -1 = rot, 0 = nicht vorhanden
+  /// GPS, Kalibrierung und OBD während der Messung: Name und 1 = grün, 2 = orange, -1 = rot, 0 = nicht vorhanden
   @Published private(set) var dots: [Dot] = []
   struct Dot: Identifiable, Equatable {
     let id: String

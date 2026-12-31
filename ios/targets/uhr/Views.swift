@@ -66,7 +66,7 @@ struct MeasureView: View {
               Text(dot.id).font(.system(size: 12, weight: .medium)).lineLimit(1)
             }
             .accessibilityElement(children: .combine)
-            .accessibilityValue(dot.state > 0 ? "✓" : "–")
+            .accessibilityValue(dot.state == 1 ? "✓" : "–")
           }
         }
       }

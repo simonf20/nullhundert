@@ -43,8 +43,11 @@ object CarData {
     fun taught(run: SavedRun) = taughtOf(stored().optJSONObject(if (run.info.demo) DEMO else run.owner))
     fun taught(owner: String) = taughtOf(stored().optJSONObject(owner))
 
-    /** Wert eines Laufs, beim angelernten Gaspedal als Pedalweg */
-    fun travel(run: SavedRun, key: ObdValue, value: Double) = if (key == ObdValue.PEDAL) taught(run)?.let { PedalTeacher.share(it, value) } ?: value else value
+    /** Werte eines Laufs, beim angelernten Gaspedal als Pedalweg */
+    fun travel(run: SavedRun, key: ObdValue): List<Double> {
+        val range = if (key == ObdValue.PEDAL) taught(run) else null
+        return run.info.obd.getValue(key).map { if (range != null) PedalTeacher.share(range, it.value) else it.value }
+    }
 
     /** Stellungen für das gewählte Auto */
     val taughtNow: Pair<Double, Double>?
