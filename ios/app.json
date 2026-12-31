@@ -8,6 +8,7 @@
     "icon": "./icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
+      "appleTeamId": "KHY86P32Y5",
       "supportsTablet": false,
       "bundleIdentifier": "de.nullhundert.app",
       "config": {

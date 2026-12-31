@@ -28,6 +28,7 @@
 ### iPhone 1.28.3
 
 - Apple Watch: Erneutes Wählen desselben Ziels meldet nicht mehr fälschlich, man solle die App auf dem iPhone öffnen. Verspätete Nachrichten überschreiben keinen neueren Stand mehr
+- Apple-Watch-App: jetzt im TestFlight-Build enthalten
 - CarPlay: Live-Aktivität mit Statuszeile passt in die flache Kachel auf dem Dashboard
 - „Zündung und Klopfen“ nennt, dass der Zündwinkel über OBD nur für Zylinder 1 gilt
 - Diagramme zeigen die Zeit am Griff mit zwei Nachkommastellen. Die Fahrtdetails nennen die Abtastrate des OBD-Adapters
