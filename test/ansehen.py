@@ -140,7 +140,7 @@ try:
     if n: g=n[0][2]; S(f'input tap {g[0]+30} {g[1]+30}'); time.sleep(1); pic('b24_pedal')
     tap('Messen',last=True); hoch()
     if not tap('Messung starten',scroll=2): pic('b25_kein')
-    for k in range(5): pic(f'b26_start{k}')
+    for k in range(14): pic(f'b26_start{k:02}'); time.sleep(.4)
     th=threading.Thread(target=drive); th.start(); time.sleep(20); pic('b27_bereit'); S('cmd statusbar expand-notifications'); time.sleep(1.5); pic('b28_nachricht'); S('cmd statusbar collapse'); time.sleep(6)
     for k in range(3): pic(f'b29_lauf{k}'); time.sleep(1)
     th.join(); time.sleep(3); pic('b30_ergebnis'); S('input tap 540 2058'); time.sleep(3); pic('b30_aus')
