@@ -62,12 +62,11 @@ enum class Force(@param:StringRes val title: Int) {
     SPEED(R.string.speed), GAS(R.string.acceleration), BRAKE(R.string.deceleration), SIDE(R.string.lateral)
 }
 
-/** Kacheln je Seite in der Reihenfolge ab Werk. Der G-Kreis steht in den Live-Werten und lässt sich nur ausblenden. */
+/** Kacheln je Seite in der Reihenfolge ab Werk */
 enum class Tile(@param:StringRes val title: Int, @param:StringRes val page: Int) {
     MAIN(R.string.main_tile, R.string.car_tab_measure), SOURCES(R.string.sources_tile, R.string.car_tab_measure), LIVE(R.string.live_values, R.string.car_tab_measure),
     LAST(R.string.last_run_tile, R.string.car_tab_measure), BEST(R.string.best_values, R.string.car_tab_measure),
-    DIAL(R.string.main_tile, R.string.live), SOURCES_LIVE(R.string.sources_tile, R.string.live), VALUES(R.string.values, R.string.live),
-    CIRCLE(R.string.g_circle, 0)
+    DIAL(R.string.main_tile, R.string.live), SOURCES_LIVE(R.string.sources_tile, R.string.live), VALUES(R.string.values, R.string.live)
 }
 
 /** Wie der Status aussieht: als Zeile ohne Kachel, in einer oder in drei Kacheln */
@@ -228,7 +227,6 @@ private fun TileList(page: Int, state: UiState) {
 fun TilesPage(state: UiState, padding: PaddingValues) = Page(padding) {
     Heading(stringResource(R.string.car_tab_measure))
     TileList(R.string.car_tab_measure, state)
-    SwitchItem(stringResource(R.string.circle_in_live), null, Tile.CIRCLE !in state.hidden, 0, 1) { Runs.hidden = if (it) state.hidden - Tile.CIRCLE else state.hidden + Tile.CIRCLE }
     Heading(stringResource(R.string.live))
     TileList(R.string.live, state)
     Soft(stringResource(R.string.tiles_hint), Modifier.padding(horizontal = 4.dp))

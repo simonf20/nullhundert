@@ -260,21 +260,10 @@ private fun SpotCard(spot: StartPoint, state: UiState) {
     }
 }
 
-/** Eine Karte mit den ausgewählten Messwerten. circle ist der kleine G-Kreis daneben. */
+/** Eine Karte mit den ausgewählten Messwerten */
 @Composable
-private fun ValuesCard(forces: List<Fact>, extra: List<Fact>, circle: (@Composable () -> Unit)? = null) = InfoCard(inset = 14) {
-    if (forces.isNotEmpty()) {
-        if (circle == null) Tiles(forces, columnsFor(forces.size), big = true) else {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                circle()
-                Box(Modifier.weight(1f).padding(start = 10.dp)) { Tiles(forces.take(2), 1, big = true) }
-            }
-            if (forces.size > 2) {
-                Spacer(Modifier.height(8.dp))
-                Tiles(forces.drop(2), columnsFor(forces.size - 2), big = true)
-            }
-        }
-    }
+private fun ValuesCard(forces: List<Fact>, extra: List<Fact>) = InfoCard(inset = 14) {
+    if (forces.isNotEmpty()) Tiles(forces, columnsFor(forces.size), big = true)
     if (forces.isNotEmpty() && extra.isNotEmpty()) Spacer(Modifier.height(8.dp))
     if (extra.isNotEmpty()) Tiles(extra, columnsFor(extra.size), big = true)
 }
@@ -454,22 +443,13 @@ private fun Dial(highest: Double, live: Live?) {
     }
 }
 
-/** Messwerte während der Messung mit den Maxima seit dem Beginn des Laufs, auf Wunsch mit dem G-Kreis daneben. */
+/** Messwerte während der Messung mit den Maxima seit dem Beginn des Laufs */
 @Composable
-private fun LiveCard(wanted: Set<Force>, circle: Boolean) {
+private fun LiveCard(wanted: Set<Force>) {
     val now = rememberLive { Runs.live?.current() } ?: return
-    val palette = cardPalette()
-    val rim = dialBlue.toArgb()
-    val description = stringResource(R.string.live_description)
     val extra = obdFacts(rememberLive(Runs::obdView))
     val forces = forceFacts(now, Maxima(now.peakSpeed, now.peakForward, now.peakBrake, now.peakSide, left = now.peakLeft, right = now.peakRight), wanted)
-    if (forces.isEmpty() && extra.isEmpty()) return
-    if (!circle) return ValuesCard(forces, extra)
-    ValuesCard(forces, extra) {
-        Canvas(Modifier.size(104.dp).semantics { contentDescription = description }) {
-            drawIntoCanvas { LivePainter.circle(it.nativeCanvas, now, size.width / 2, size.height / 2, size.width / 2 - 2 * density, density, palette, rim) }
-        }
-    }
+    if (forces.isNotEmpty() || extra.isNotEmpty()) ValuesCard(forces, extra)
 }
 
 /** Ein kleinerer Wert rechts neben der großen Zahl. */
@@ -567,7 +547,7 @@ fun MeasurePage(state: UiState, padding: PaddingValues, read: () -> Live?, onCal
                 if (spot != null) SpotCard(spot, state)
             }
             Tile.SOURCES -> SourceBar(state, rememberLive(read), onCalibrate, onObd)
-            Tile.LIVE -> if (state.phase != Phase.OFF) LiveCard(state.forces, Tile.CIRCLE !in state.hidden)
+            Tile.LIVE -> if (state.phase != Phase.OFF) LiveCard(state.forces)
             Tile.LAST -> if (after) {
                 if (run == null) InfoCard { Soft(stringResource(R.string.no_runs)) } else LastRun(run, state, onOpen)
             }

@@ -31,7 +31,7 @@ import { NO_MAX, merge, raise, raiseObd, sidesOf } from './hoechstwerte';
 import { News } from './neues';
 import { Welcome } from './willkommen';
 import { CodesTool, LevelTool, PowerTool, TOOLS } from './werkzeugseite';
-import { HIDDEN, MeasuredPicker, OptionList, TilePicker, ValuePicker, isTile, oldHidden } from './konfiguration';
+import { MeasuredPicker, OptionList, TilePicker, ValuePicker, isTile, oldHidden } from './konfiguration';
 import { roadOf } from './leistung';
 import { Trip } from './strecke';
 import { LiveTracker } from './live';
@@ -183,7 +183,7 @@ function Main() {
     axes: {}, // Kalibrierung je Sensor, siehe LiveTracker
     learned: {}, // je Profil gelernt: { gears: [[Verhältnis, Anzahl]], speed: { factor, delay } }
     forces: Object.keys(FORCES), // Fahrwerte beim Messen
-    hidden: HIDDEN, // ausgeblendete Kacheln
+    hidden: [], // ausgeblendete Kacheln
     order: {}, // Reihenfolge der Kacheln je Seite, siehe tilesOf
     statusTurns: true, // Status zeigt nacheinander Quelle, Abweichung und Satelliten
     statusLook: 'none', // Aussehen des Status, siehe STATUS_LOOKS
@@ -512,7 +512,7 @@ function Main() {
           seenForces: Array.isArray(saved.seenForces ?? saved.forces) ? (saved.seenForces ?? saved.forces).filter((key) => FORCES[key]) : s.seenForces,
           forces: Array.isArray(saved.forces) ? saved.forces.filter((key) => FORCES[key]) : s.forces,
           // Den G-Kreis kann man seit 1.12 ausblenden, und so fängt er auch an
-          hidden: Array.isArray(saved.hidden) ? [...oldHidden(saved.hidden, saved.order).filter(isTile), ...(saved.launch ? [] : HIDDEN)] : s.hidden,
+          hidden: Array.isArray(saved.hidden) ? oldHidden(saved.hidden, saved.order).filter(isTile) : s.hidden,
           order: saved.order ?? s.order, statusTurns: saved.statusTurns !== false, statusLook: STATUS_LOOKS.some(([key]) => key === saved.statusLook) ? saved.statusLook : s.statusLook,
           launch: LAUNCH[saved.launch] ? saved.launch : s.launch,
           design: DESIGNS.some(([key]) => key === saved.design) ? saved.design : s.design,

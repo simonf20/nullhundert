@@ -474,8 +474,7 @@ object Runs {
     /** Ausgeblendete Kacheln. */
     var hidden: Set<Tile>
         get() {
-            // Den G-Kreis kann man seit 1.12 ausblenden, und so fängt er auch an
-            val names = prefs.getStringSet("tiles", null) ?: (prefs.getStringSet("hidden", null).orEmpty() + Tile.CIRCLE.name)
+            val names = prefs.getStringSet("tiles", null) ?: prefs.getStringSet("hidden", null).orEmpty()
             val both = if (Tile.SOURCES.name in names && !prefs.getBoolean("statusSplit", false)) names + Tile.SOURCES_LIVE.name else names // bis 1.21 eine Kachel für beide Seiten
             return Tile.entries.filter { it.name in both }.toSet()
         }
