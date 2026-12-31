@@ -1,5 +1,42 @@
 # Änderungen
 
+## 1.27
+
+### Android 1.27.0
+
+- Tempo: Es kommt vom GPS. Der Sensor füllt nur ab 9 km/h die Zeit bis zum nächsten Wert und darf sich nur begrenzt davon entfernen. Vorher lief es davon, wenn das GPS kein Tempo kannte und jemand das Handy bewegte
+- Lauf ohne GPS: endet nach 6 Sekunden, statt endlos weiterzulaufen. Höchstwerte der G-Kräfte zählen erst in Fahrt
+- Kalibrierung: Die App nimmt von selbst die übliche Lage an, sobald das Handy im Stand 1,5 Sekunden ruhig liegt. Passt der Sensor nicht zum GPS, lernt sie neu
+- „Warte auf GPS“ erscheint im Stand erst nach 20 statt 4 Sekunden ohne neuen Wert
+- Statuszeile: Namen stehen bei jeder Kachelart fest, Einzelheiten darunter, während der Messung nur beim GPS
+- Leistung und Drehmoment: überall ohne die Reibung im Motor (mit Hubraum in der Garage), der Wert ohne Abzug steht klein darunter. Der Schalter unter der Leistungskurve ist immer da und ändert nur die Kurve
+- „Beschleunigung quer“: ein Betrag, darunter links und rechts
+- Favoriten mit Stern und Name, eigener Filter unter „Fahrten“. Sie werden nie automatisch gelöscht
+- Fahrtdetails: Karte der G-Kräfte, geschätzte Motorleistung auch in kW, Erklärung der gestrichelten Linie
+- Vergleich: beide Fahrten oder nur eine im Diagramm
+- Große Karte: Umschalter für Diagramm, Werte und Start/Ende
+- Teilen: interaktiver Link, der die Fahrt in sich trägt. Kein Link mehr zum Repo
+- „Live“ beginnt nach 10 Minuten ohne Fahrt von vorn
+- Neue Bezeichnungen, etwa „Zeiten Detail“, „Tools“, „Höhe (ü.d.M.)“ und in den Texten zu PRO
+
+### iPhone 1.27.0
+
+- Tempo: Es kommt vom GPS. Der Sensor füllt nur ab 9 km/h die Zeit bis zum nächsten Wert und darf sich nur begrenzt davon entfernen. Vorher lief es davon, wenn das GPS kein Tempo kannte und jemand das Handy bewegte
+- Lauf ohne GPS: endet nach 6 Sekunden, statt endlos weiterzulaufen. Höchstwerte der G-Kräfte zählen erst in Fahrt
+- Kalibrierung: Die App nimmt von selbst die übliche Lage an, sobald das Handy im Stand 1,5 Sekunden ruhig liegt. Passt der Sensor nicht zum GPS, lernt sie neu
+- „Warte auf GPS“ erscheint im Stand erst nach 20 statt 4 Sekunden ohne neuen Wert
+- Statuszeile: Namen stehen bei jeder Kachelart fest, Einzelheiten darunter, während der Messung nur beim GPS
+- Leistung und Drehmoment: überall ohne die Reibung im Motor (mit Hubraum in der Garage), der Wert ohne Abzug steht klein darunter. Der Schalter unter der Leistungskurve ist immer da und ändert nur die Kurve
+- „Beschleunigung quer“: ein Betrag, darunter links und rechts
+- Favoriten mit Stern und Name, eigener Filter unter „Fahrten“. Sie werden nie automatisch gelöscht
+- Fahrtdetails: Karte der G-Kräfte, geschätzte Motorleistung auch in kW, Erklärung der gestrichelten Linie
+- Vergleich: beide Fahrten oder nur eine im Diagramm
+- Große Karte: Umschalter für Diagramm, Werte und Start/Ende
+- Teilen: interaktiver Link, der die Fahrt in sich trägt. Kein Link mehr zum Repo
+- „Live“ beginnt nach 10 Minuten ohne Fahrt von vorn
+- Blätter im dunklen Design wieder in den Farben der Seiten, der Kopf durchscheinend grau. Der Titel über der großen Karte steht auf einer Kapsel
+- Neue Bezeichnungen, etwa „Zeiten Detail“, „Tools“, „Höhe (ü.d.M.)“ und in den Texten zu PRO
+
 ## 1.26
 
 ### Android 1.26.0
