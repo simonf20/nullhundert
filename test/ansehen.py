@@ -117,6 +117,8 @@ try:
     b=[x[2] for x in nodes() if 'Speed' in x[0] or x[0].endswith('×')]; S('input swipe 540 1500 540 2100 500'); 
     for i in range(3): pic(f'a{i+3}'); time.sleep(.6)
     back(); time.sleep(1); tap('Geschätzte',scroll=8); pic('a6')
+    for i in range(4): S('input swipe 540 1700 540 700 400')
+    time.sleep(1); pic('a7'); tap('Als Favorit',scroll=0); time.sleep(1); pic('a8'); hoch(); hoch(); hoch(); time.sleep(1); pic('a9')
     names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
     for x in names:
         t=S(f'run-as {A} cat files/{x}.txt')
