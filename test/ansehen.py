@@ -64,13 +64,16 @@ def drive(telefon=True):
     s.close()
 
 def zahnrad(): tap('Einstellungen',desc=True,scroll=0)
-def demo(name,wait,shots=(),ziel=None):
+def demo(name,wait,shots=(),ziel=None,extra=(),shot=None):
     zahnrad()
     for _ in range(4): S('input swipe 540 1900 540 300 260')
     time.sleep(.6)
     if not [x for x in nodes() if x[0].startswith('Demo starten')]: back(); zahnrad(); [S('input swipe 540 1700 540 500 400') for _ in range(5)]; time.sleep(1)
     tap('Demo starten',scroll=1)
-    n=[x for x in nodes() if x[0]==name][0][2]; S(f'input tap {(n[0]+n[2])//2} {(n[1]+n[3])//2}'); t=time.time()
+    time.sleep(1); tap(name)
+    for x in extra: tap(x,scroll=3)
+    if shot: pic(shot)
+    S('input swipe 540 1700 540 700 400'); time.sleep(.5); tap('Demo starten',scroll=3); t=time.time()
     for at,q in shots:
         time.sleep(max(0,at-(time.time()-t)))
         if q.startswith('>'): b=[x for x in q[1:].split(',')]; S(f'input tap {b[0]} {b[1]}')
@@ -112,17 +115,16 @@ try:
         S('input keyevent BACK'); time.sleep(1.5)
     wisch=lambda: (S('input swipe 850 900 200 900 200'),time.sleep(1))
     reiter=lambda x: (S(f'input tap {x} 2230'),time.sleep(1.5))
-    demo('Aus dem Stand',45); demo('Kurvige Strecke',50); reiter(660); time.sleep(1); hoch()
-    for i in range(3): S('input swipe 540 1800 540 500 700'); time.sleep(.8)
-    for i in range(3): S('input swipe 900 1200 200 1200 200'); time.sleep(.8); pic(f'a{i}')
-    hoch(); hoch(); tap('Vergleich'); time.sleep(1); pic('b0'); tap('Fahrt 2'); time.sleep(.6); pic('b1')
+    demo('Aus dem Stand',14,extra=('RaceBox',),shot='a0'); pic('a1'); time.sleep(28)
+    demo('Aus dem Stand',42,extra=('dragy',))
+    demo('Kurvige Strecke',12,extra=('intern Android','OBD-Adapter'),shot='a2'); pic('a3'); time.sleep(36)
+    reiter(660); time.sleep(1); hoch(); tap('Vergleich'); time.sleep(1); pic('b0'); tap('Fahrt 2'); time.sleep(.6); pic('b1')
     for i in range(6):
         S('input swipe 540 1900 540 400 700'); time.sleep(.6); pic(f'b{i+2}')
-    reiter(896); erste(); time.sleep(1)
-    for i in range(2): S('input swipe 900 760 200 760 200'); time.sleep(.8)
-    pic('c0'); tap('Max. Beschleunigung quer'); time.sleep(.5); pic('c1')
-    for i in range(3): S('input swipe 540 1800 540 700 700'); time.sleep(.8); pic(f'c{i+2}')
-    S('input swipe 540 700 540 1800 200'); time.sleep(1); S('input swipe 540 700 540 1500 700'); time.sleep(1); pic('c5')
+    reiter(896); erste(); time.sleep(1); S('input swipe 900 760 200 760 200'); time.sleep(.8); S('input swipe 900 760 200 760 200'); time.sleep(.8)
+    pic('c0'); tap('Max. Beschleunigung quer'); time.sleep(.5); pic('c1'); tap('Max. Beschleunigung quer'); time.sleep(.5); pic('c2')
+    for i in range(3): S('input swipe 540 1800 540 700 700'); time.sleep(.8)
+    tap('Karte vergr',desc=True,scroll=3); time.sleep(5); pic('c3'); tap('Diagramm'); time.sleep(2); pic('c4')
     names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
     for x in names:
         t=S(f'run-as {A} cat files/{x}.txt')
