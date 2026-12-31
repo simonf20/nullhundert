@@ -35,6 +35,7 @@ def gps(kind,rate):
                     except Exception as e: note(f'{kind} {e!r}')
         return ('6E400001-B5A3-F393-E0A9-E50E24DCCA9E' if ok[0] else U('FD00')),chars,loop
     return build
+hits=[]
 def elm(d):
     q=asyncio.Queue(); tx=Characteristic(U('FFF1'),P.NOTIFY,Characteristic.READABLE,b''); rx=Characteristic(U('FFF2'),P.WRITE|P.WRITE_WITHOUT_RESPONSE,Characteristic.WRITEABLE,CharacteristicValue(write=lambda c,v:q.put_nowait(bytes(v))))
     def val():
@@ -60,7 +61,7 @@ def elm(d):
         while True:
             buf+=(await q.get()).decode()
             while '\r' in buf:
-                c,buf=buf.split('\r',1); n+=1
+                c,buf=buf.split('\r',1); n+=1; hits.append(time.time())
                 if n<14: note(f'ELM {c}')
                 a=answer(c.strip()).encode(); await asyncio.sleep(.03)
                 for i in range(0,len(a),20): await d.notify_subscribers(tx,a[i:i+20])

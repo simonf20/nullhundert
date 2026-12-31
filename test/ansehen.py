@@ -124,7 +124,7 @@ try:
     time.sleep(6); pic('c04_waehrend'); S('input keyevent HOME'); time.sleep(1); S(f'am start -W -n {A}/.MainActivity'); time.sleep(1); pic('c05_zurueck')
     back(); back(); back(); time.sleep(1)
     pic('c06'); G.state.update(lehre=0,ped=14)
-    time.sleep(4); drive(); time.sleep(4); pic('c07_lauf')
+    time.sleep(4); a=time.time(); drive(); print('ELM im Lauf',[sum(a+k*4<=h<a+k*4+4 for h in G.hits)/4 for k in range(12)],'davor',sum(a-4<=h<a for h in G.hits)/4); time.sleep(4); pic('c07_lauf')
     S('cmd media_session dispatch pause'); time.sleep(3); pic('c08_pause'); S('cmd media_session dispatch play'); time.sleep(3); pic('c09_weiter')
     S('input tap 540 2055'); time.sleep(2); pic('c10_ende'); S('input tap 943 2247'); time.sleep(2); pic('c11_fahrten'); erste(); time.sleep(1); pic('c12_fahrt')
     for k in range(6): runter(); pic(f'c13_fahrt{k}')
