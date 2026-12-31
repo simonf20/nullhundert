@@ -958,7 +958,7 @@ class MainActivity : ComponentActivity() {
             "maxima" -> Question(
                 stringResource(R.string.reset_question), stringResource(R.string.reset_text), R.string.reset, close, Runs::resetHighest
             )
-            "learn" -> Question(stringResource(R.string.learn_title), (Runs.live ?: speed).onBox.let { stringResource(R.string.learn_source, stringResource(if (it) R.string.racebox else R.string.phone)) + "\n\n" + stringResource(if (it) R.string.learn_box else R.string.learn_text) }, R.string.learn_yes, close, ::calibrate)
+            "learn" -> Question(stringResource(R.string.learn_title), (Runs.live ?: speed).onBox.let { stringResource(R.string.learn_source, stringResource(if (it) R.string.racebox else R.string.inner_sensor)) + "\n\n" + stringResource(if (it) R.string.learn_box else R.string.learn_text) }, R.string.learn_yes, close, ::calibrate)
             "assign" -> if (opened != null || drive != null) {
                 Options(
                     stringResource(if (opened != null) R.string.assign_title else R.string.assign_drive_title),

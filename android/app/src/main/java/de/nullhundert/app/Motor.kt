@@ -480,17 +480,19 @@ object Motor {
         return EngineInfo(0.0, emptyList(), torque, power, if (wide.isEmpty()) null else wide.min() to wide.max(), false, emptyList(), null, null, checks, electric = true)
     }
 
-    /** kg = Gewicht mit Fahrer, codes = gespeicherte Fehler, null = unbekannt, gears = gelernte Verhältnisse des Autos. Mit ccm zieht die App die eigene Reibung des Motors vom gemeldeten Drehmoment ab, negativ rechnet sie sie dazu. */
+    /** kg = Gewicht mit Fahrer, codes = gespeicherte Fehler, null = unbekannt, gears = gelernte Verhältnisse des Autos. Mit ccm zieht die App die eigene Reibung des Motors vom gemeldeten Drehmoment ab, negativ rechnet sie sie dazu. goalCcm = dasselbe für das vorgegebene Drehmoment, null = nicht vergleichbar. */
     fun analyse(
         curve: List<Float>, obd: Map<ObdValue, List<ObdPoint>>, kg: Double? = null, fuel: String? = null, codes: List<String>? = null,
-        gears: List<GearRatio> = emptyList(), ccm: Int = 0
+        gears: List<GearRatio> = emptyList(), ccm: Int = 0, goalCcm: Int? = 0
     ): EngineInfo {
         val rpms = obd[ObdValue.RPM]
         val torques = obd[ObdValue.TORQUE]
         var values = obd
-        if (ccm != 0 && torques != null) values = values + (ObdValue.TORQUE to torques.map { p ->
-            ObdPoint(p.t, Obd.withoutFriction(mapOf(ObdValue.TORQUE to p.value), ccm, rpms.at(p.t)).getValue(ObdValue.TORQUE))
-        })
+        fun less(rows: List<ObdPoint>, size: Int) = rows.map { p -> ObdPoint(p.t, Obd.withoutFriction(mapOf(ObdValue.TORQUE to p.value), size, rpms.at(p.t)).getValue(ObdValue.TORQUE)) }
+        if (ccm != 0 && torques != null) values = values + (ObdValue.TORQUE to less(torques, ccm))
+        // Die Vorgabe meldet das Auto immer mit der Reibung. Zum Vergleich braucht sie dieselbe Grundlage wie der Istwert, sonst fehlt sie.
+        if (goalCcm == null) values = values - ObdValue.TORQUE_GOAL
+        else obd[ObdValue.TORQUE_GOAL]?.takeIf { goalCcm != 0 }?.let { values = values + (ObdValue.TORQUE_GOAL to less(it, goalCcm)) }
         obd[ObdValue.PEDAL]?.let { values = values + (ObdValue.PEDAL to pedalOf(it)) }
         val data = Data(curve, values)
         val lag = lagOf(data)

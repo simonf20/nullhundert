@@ -712,7 +712,7 @@ export function SourceBar({ live: source, look, turning, measuring, idle, obd, o
       </Pressable>
       <Pressable
         accessibilityRole="button" accessibilityLabel={[t('Kalibrierung'), boxed && 'RaceBox', t(aligned ? 'Ja' : 'Nein')].filter(Boolean).join(', ')} disabled={asleep} style={styles.third}
-        onPress={() => Alert.alert(t('Kalibrieren?'), `${t('Quelle: {x}', { x: boxed ? 'RaceBox' : 'iPhone' })}\n\n${t(boxed ? 'Voraussetzung: Stillstand auf ebener Fläche, RaceBox fest montiert und in Fahrtrichtung ausgerichtet. Beim nächsten Beschleunigen wird die Ausrichtung verfeinert.' : 'Voraussetzung: Stillstand auf ebener Fläche, Smartphone in der Halterung mit Display zum Fahrer oder flach liegend mit der Oberkante in Fahrtrichtung. Beim nächsten Beschleunigen wird die Ausrichtung verfeinert.')}`, [
+        onPress={() => Alert.alert(t('Kalibrieren?'), `${t('Quelle Gyrosensor: {x}', { x: boxed ? 'RaceBox' : t('intern iPhone') })}\n\n${t(boxed ? 'Voraussetzung: Stillstand auf ebener Fläche, RaceBox fest montiert und in Fahrtrichtung ausgerichtet. Beim nächsten Beschleunigen wird die Ausrichtung verfeinert.' : 'Voraussetzung: Stillstand auf ebener Fläche, Smartphone in der Halterung mit Display zum Fahrer oder flach liegend mit der Oberkante in Fahrtrichtung. Beim nächsten Beschleunigen wird die Ausrichtung verfeinert.')}`, [
           { text: t('Abbrechen'), style: 'cancel' }, { text: t('Kalibrieren'), onPress: onCalibrate },
         ])}>
         {item(measuring ? t('Kalibrierung') : pick(t('Kalibrierung'), boxed && 'RaceBox Gyro'), aligned ? C.live : asleep ? C.off : C.lost)}

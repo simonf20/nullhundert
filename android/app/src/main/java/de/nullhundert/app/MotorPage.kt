@@ -88,7 +88,8 @@ fun engineOf(run: SavedRun, codes: List<String>? = null): EngineInfo {
     // Gemeldet ist das Drehmoment je nach Auto und Alter der Fahrt mit oder ohne die Reibung im Motor
     val ccm = run.car?.ccm ?: 0
     return Motor.analyse(
-        run.result.curve, run.info.obd, kg, run.car?.fuel, codes, CarData.gears(run), if (Runs.grossCurve) (if (run.info.net) -ccm else 0) else if (run.info.net) 0 else ccm
+        run.result.curve, run.info.obd, kg, run.car?.fuel, codes, CarData.gears(run), if (Runs.grossCurve) (if (run.info.net) -ccm else 0) else if (run.info.net) 0 else ccm,
+        if (ccm > 0) (if (Runs.grossCurve) 0 else ccm) else if (run.info.net) null else 0
     )
 }
 

@@ -23,7 +23,7 @@ export function engineOf(run, cfg, codes) {
   const kg = car && current(car).kg ? current(car).kg + 75 * ((run.load?.people ?? 1) - 1) + (run.load?.extra ?? 0) : null;
   // Gemeldet ist das Drehmoment je nach Auto und Alter der Fahrt mit oder ohne die Reibung im Motor
   const ccm = car?.ccm ?? 0;
-  const info = analyse(run, { kg, fuel: car?.fuel ?? null, codes, ccm: cfg.grossCurve ? (run.net ? -ccm : 0) : run.net ? 0 : ccm, gears: cfg.learned[run.demo ? 'demo' : ownerOf(run)]?.gears });
+  const info = analyse(run, { kg, fuel: car?.fuel ?? null, codes, ccm: cfg.grossCurve ? (run.net ? -ccm : 0) : run.net ? 0 : ccm, goalCcm: ccm ? (cfg.grossCurve ? 0 : ccm) : run.net ? null : 0, gears: cfg.learned[run.demo ? 'demo' : ownerOf(run)]?.gears });
   if (!info.measured || !info.torque.length) return info;
   if (!ccm) return { ...info, friction: run.net ? 'without' : 'unknown' };
   // Höchste Werte nach beiden Rechnungen, sie stehen unabhängig vom Schalter da
