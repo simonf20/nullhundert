@@ -13,6 +13,8 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
@@ -53,11 +55,27 @@ private val Dark = darkColorScheme(
     surface = Color(0xFF121318), onSurface = Color(0xFFE3E2E6),
     surfaceVariant = Color(0xFF44474F), onSurfaceVariant = Color(0xFFC5C6D0),
     outline = Color(0xFF8F909A), outlineVariant = Color(0xFF3A3C43),
-    surfaceBright = Color(0xFF1A1A1C), surfaceDim = Color(0xFF121318),
+    surfaceBright = Color(0xFF1C1C1E), surfaceDim = Color(0xFF121318),
     surfaceContainerLowest = Color(0xFF0D0E13), surfaceContainerLow = Color(0xFF1A1B20),
-    surfaceContainer = Color.Black, surfaceContainerHigh = Color(0xFF29292C),
+    surfaceContainer = Color.Black, surfaceContainerHigh = Color(0xFF2C2C2E),
     surfaceContainerHighest = Color(0xFF313134)
 )
+
+// Auf Wunsch genau die Farben der iPhone-App, siehe LIGHT, WHITE und DARK in anzeige.js
+private val AppleLight = Light.copy(
+    primary = Color(0xFF0060DF), primaryContainer = Color(0xFF0060DF), onPrimaryContainer = Color.White, secondaryContainer = Color(0xFFDADAE0), onSecondaryContainer = Color(0xFF111113),
+    background = Color.White, onBackground = Color(0xFF111113), surface = Color.White, onSurface = Color(0xFF111113), onSurfaceVariant = Color(0xFF66666B),
+    outline = Color(0xFFA9A9B0), outlineVariant = Color(0xFFCCCCD4), error = Color(0xFFC4281C),
+    surfaceBright = Color(0xFFEEEEF3), surfaceDim = Color(0xFFDADAE0), surfaceContainerLow = Color(0xFFF4F4F8), surfaceContainer = Color.White, surfaceContainerHigh = Color.White, surfaceContainerHighest = Color(0xFFE4E4EA)
+)
+private val AppleDark = Dark.copy(
+    primary = Color(0xFF4C9BFF), onPrimary = Color(0xFF00142E), primaryContainer = Color(0xFF0060DF), onPrimaryContainer = Color.White, secondaryContainer = Color(0xFF3A3A3C), onSecondaryContainer = Color.White,
+    background = Color.Black, onBackground = Color.White, surface = Color.Black, onSurface = Color.White, onSurfaceVariant = Color(0xFFA5A5AD),
+    outline = Color(0xFF77777F), outlineVariant = Color(0xFF38383A), error = Color(0xFFFF6961),
+    surfaceDim = Color.Black, surfaceContainerLowest = Color.Black, surfaceContainerLow = Color(0xFF1C1C1E), surfaceContainerHighest = Color(0xFF3A3A3C)
+)
+/** Ob gerade die Farben der iPhone-App gelten */
+val LocalApple = staticCompositionLocalOf { false }
 
 @OptIn(ExperimentalTextApi::class)
 private val GoogleSans = FontFamily(
@@ -89,39 +107,58 @@ val dialBlue: Color
 val canUseWallpaperColors get() = Build.VERSION.SDK_INT >= 31
 
 /** Hintergrundfarben zur Auswahl. Kacheln und Schrift bleiben gleich, nur zu Grau gehören im dunklen Design hellere Kacheln. */
-enum class Ground(@param:StringRes val title: Int, private val light: Long?, private val dark: Long?) {
+enum class Ground(@param:StringRes val title: Int, private val light: Long?, private val dark: Long?, private val strong: Long? = null, private val deep: Long? = null) {
     PLAIN(R.string.ground_plain, null, null),
     GRAY(R.string.ground_gray, 0xFFDEDFE3, 0xFF121214),
-    BLUE(R.string.ground_blue, 0xFFDCE6F7, 0xFF0A1932),
-    GREEN(R.string.ground_green, 0xFFDCEBE0, 0xFF0B2316),
-    VIOLET(R.string.ground_violet, 0xFFE7E0F4, 0xFF1B1232),
-    RED(R.string.ground_red, 0xFFF6E0DD, 0xFF2C1013),
-    SAND(R.string.ground_sand, 0xFFF0E7D6, 0xFF261D0F);
+    BLUE(R.string.ground_blue, 0xFFDCE6F7, 0xFF0A1932, 0xFF0060DF, 0xFF0B3F8F),
+    GREEN(R.string.ground_green, 0xFFDCEBE0, 0xFF0B2316, 0xFF14602B, 0xFF1B5A33),
+    VIOLET(R.string.ground_violet, 0xFFE7E0F4, 0xFF1B1232, 0xFF5B34A8, 0xFF4A348F),
+    RED(R.string.ground_red, 0xFFF6E0DD, 0xFF2C1013, 0xFF9E281C, 0xFF7A2A30),
+    SAND(R.string.ground_sand, 0xFFF0E7D6, 0xFF261D0F, 0xFF6E4A00, 0xFF685020);
 
     fun color(night: Boolean) = (if (night) dark else light)?.let { Color(it) }
+
+    /** Kräftige Farbe für das Gewählte in Umschaltern, die Schrift darauf ist weiß */
+    fun picked(night: Boolean) = (if (night) deep else strong)?.let { Color(it) }
 
     /** Farbe nur für den Kopf. Grau ist dort heller, sonst wäre er im dunklen Design kaum zu sehen. */
     fun head(night: Boolean) = if (night && this == GRAY) Color(0xFF2C2C2E) else color(night)
 }
 
-/** Material 3 Expressive in unserem Blau, auf Wunsch in den Farben des Hintergrundbilds. swapped ist Variante 2: Hintergrund und Kacheln tauschen die Farbe. */
+/** Farbe der Umschalter: Grau, Blau (die Hauptfarbe) oder passend zum gewählten Hintergrund */
+enum class Switcher(@param:StringRes val title: Int) { BLUE(R.string.ground_blue), GRAY(R.string.ground_gray), GROUND(R.string.ground) }
+
+/** Fläche und Schrift des Gewählten in Umschaltern */
+val LocalPicked = staticCompositionLocalOf { Color.Blue to Color.White }
+
+/** Material 3 Expressive in unserem Blau, auf Wunsch in den Farben des Hintergrundbilds oder, mit apple, in denen der iPhone-App. swapped ist Variante 2: Hintergrund und Kacheln tauschen die Farbe. whole färbt die ganze Seite, sonst nur den Kopf. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun NullhundertTheme(wallpaper: Boolean, swapped: Boolean, ground: Ground, content: @Composable () -> Unit) {
+fun NullhundertTheme(apple: Boolean, wallpaper: Boolean, swapped: Boolean, ground: Ground, whole: Boolean, switcher: Switcher, content: @Composable () -> Unit) {
     val dark = isSystemInDarkTheme()
     val context = LocalContext.current
     val colors = when {
+        apple -> if (dark) AppleDark else AppleLight
         wallpaper && Build.VERSION.SDK_INT >= 31 ->
             if (dark) dynamicDarkColorScheme(context).let { it.copy(surfaceContainer = Color.Black, surfaceBright = it.surfaceContainer) } else dynamicLightColorScheme(context)
         dark -> Dark
         else -> Light
     }.let {
-        if (swapped) it.copy(surfaceContainer = it.surfaceBright, surfaceBright = it.surfaceContainer, surfaceContainerHigh = it.surfaceBright) else it
+        if (!swapped) return@let it
+        it.copy(surfaceContainer = it.surfaceBright, surfaceBright = it.surfaceContainer, surfaceContainerHigh = it.surfaceBright)
     }.let {
-        val own = ground.color(dark) ?: return@let it
+        val own = ground.takeIf { whole }?.color(dark) ?: return@let it
         if (dark && ground == Ground.GRAY) it.copy(surfaceContainer = own, surfaceBright = Color(0xFF1F1F21), surfaceContainerHigh = Color(0xFF2D2D30)) else it.copy(surfaceContainer = own)
     }
-    MaterialExpressiveTheme(colorScheme = colors, motionScheme = MotionScheme.expressive(), typography = Type, content = content)
+    val gray = Color(if (dark) 0xFF55555B else 0xFF5C5D64) to Color.White
+    val picked = when (switcher) {
+        Switcher.GRAY -> gray
+        Switcher.BLUE -> if (apple) Color(0xFF0060DF) to Color.White else colors.primary to colors.onPrimary
+        Switcher.GROUND -> ground.picked(dark)?.let { it to Color.White } ?: gray
+    }
+    CompositionLocalProvider(LocalPicked provides picked, LocalApple provides apple) {
+        MaterialExpressiveTheme(colorScheme = colors, motionScheme = MotionScheme.expressive(), typography = Type, content = content)
+    }
 }
 
 /** Hauptkarte in der Farbe des Zustands, in Hell und Dunkel gleich. curve ist die Linie aus dem Logo. */
@@ -147,7 +184,7 @@ fun stateLook(state: CardState, wallpaper: Boolean): StateLook = when (state) {
 
 /** Grün für „bereit“ und Bestwerte. */
 val goodColor: Color
-    @Composable get() = if (isSystemInDarkTheme()) Color(0xFF7BDB8E) else Color(0xFF1B7A35)
+    @Composable get() = if (!isSystemInDarkTheme()) Color(0xFF1B7A35) else if (LocalApple.current) Color(0xFF32D76B) else Color(0xFF7BDB8E)
 
 /** Farbe der Messanzeige: rot außerhalb des Messbereichs, orange darin, grün mit erreichtem Ziel. */
 @Composable

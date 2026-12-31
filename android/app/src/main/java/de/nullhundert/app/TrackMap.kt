@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -81,14 +82,28 @@ private fun Style.draw(track: List<TrackPoint>) {
 
 /** Der gefahrene Weg auf der Karte, Start grün und Ziel rot. Ohne Netz steht der Weg allein da. large lässt sich bewegen. car liefert den Ort des Autos, das beim Abspielen darauf fährt. */
 @Composable
-fun TrackMap(track: List<TrackPoint>, modifier: Modifier, large: Boolean, car: (() -> Place)? = null) = BoxWithConstraints(modifier) {
+fun TrackMap(track: List<TrackPoint>, modifier: Modifier, large: Boolean, covered: () -> Int = { 0 }, car: (() -> Place)? = null) =
+    if (GoogleTrackMap.usable(LocalContext.current)) GoogleTrackMap.Show(track, modifier, large, covered, car) else OpenTrackMap(track, modifier, large, covered, car)
+
+/** Das Auto als eigenes Zeichen über der Karte, so fährt es ruckelfrei */
+@Composable
+internal fun CarMark(at: IntOffset) = Box(
+    Modifier.offset { IntOffset(at.x - 16.dp.roundToPx(), at.y - 16.dp.roundToPx()) }.size(32.dp)
+        .background(Color.White, CircleShape).padding(2.dp).background(Color(0xFF0060DF), CircleShape),
+    contentAlignment = Alignment.Center
+) { Icon(painterResource(R.drawable.profile_car), null, Modifier.size(20.dp), Color.White) }
+
+/** Karte von OpenStreetMap über OpenFreeMap, ohne Konto und Schlüssel */
+@Composable
+private fun OpenTrackMap(track: List<TrackPoint>, modifier: Modifier, large: Boolean, covered: () -> Int, car: (() -> Place)?) = BoxWithConstraints(modifier) {
     val dark = isSystemInDarkTheme()
     val context = LocalContext.current
     val width = maxWidth.value
     val height = maxHeight.value
+    val hidden = with(LocalDensity.current) { remember { covered() }.toDp().value } // am Anfang, danach bleibt der Ausschnitt
     val view = remember(track, dark, large) {
         MapLibre.getInstance(context)
-        val camera = Track.camera(track, width, height)
+        val camera = Track.camera(track, width, height, hidden)
         val options = MapLibreMapOptions.createFromAttributes(context)
             .textureMode(true) // sonst liegt die Karte über allem anderen
             .camera(CameraPosition.Builder().target(LatLng(camera.lat, camera.lon)).zoom(camera.zoom).build())
@@ -128,7 +143,6 @@ fun TrackMap(track: List<TrackPoint>, modifier: Modifier, large: Boolean, car: (
             view.onDestroy()
         }
     }
-    // Das Auto liegt als eigenes Zeichen über der Karte, so fährt es ruckelfrei
     var spot by remember(view) { mutableStateOf<PointF?>(null) }
     if (car != null) LaunchedEffect(view) {
         view.getMapAsync { map ->
@@ -138,20 +152,15 @@ fun TrackMap(track: List<TrackPoint>, modifier: Modifier, large: Boolean, car: (
             map.addOnCameraMoveListener(::follow)
             map.addOnCameraIdleListener(::follow)
             view.addOnDidFinishLoadingMapListener(::follow)
+            view.addOnDidFinishRenderingFrameListener { _, _, _ -> follow() } // auch wenn die Karte höher oder niedriger wird
             launch { snapshotFlow(car).collect { follow() } }
         }
     }
     AndroidView({ view }, Modifier.fillMaxSize())
-    spot?.let { at ->
-        Box(
-            Modifier.offset { IntOffset(at.x.roundToInt() - 16.dp.roundToPx(), at.y.roundToInt() - 16.dp.roundToPx()) }.size(32.dp)
-                .background(Color.White, CircleShape).padding(2.dp).background(Color(0xFF0060DF), CircleShape),
-            contentAlignment = Alignment.Center
-        ) { Icon(painterResource(R.drawable.profile_car), null, Modifier.size(20.dp), Color.White) }
-    }
+    spot?.let { CarMark(IntOffset(it.x.roundToInt(), it.y.roundToInt())) }
     Text(
         "© OpenStreetMap, OpenMapTiles, OpenFreeMap",
-        Modifier.align(Alignment.BottomEnd).padding(6.dp).background(Color(0xB3FFFFFF), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 1.dp),
+        Modifier.align(Alignment.BottomEnd).offset { IntOffset(0, -covered()) }.padding(6.dp).background(Color(0xB3FFFFFF), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 1.dp),
         Color(0xFF33353A), style = MaterialTheme.typography.labelSmall
     )
 }

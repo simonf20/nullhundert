@@ -6,7 +6,7 @@ import { NO_LOAD } from './leistung';
 
 export const DEMOS = [
   ['launch', 'Aus dem Stand'], ['quarter', 'Viertelmeile'], ['back', 'Aus dem Stand, Gegenrichtung'], ['rolling', 'Aus der Fahrt'],
-  ['brake', 'Vollbremsung'], ['curves', 'Kurvige Strecke'], ['poor', 'Schlechtes GPS'], ['racebox', 'Aus dem Stand mit RaceBox'], ['dragy', 'Aus dem Stand mit dragy'],
+  ['brake', 'Vollbremsung'], ['curves', 'Kurvige Strecke'], ['poor', 'Eingeschränkte GPS-Genauigkeit'],
 ];
 
 const G = 9.81;
@@ -46,7 +46,7 @@ function plan(kind, main, pull, grade) {
       },
     };
   }
-  if (kind === 'launch' || ['back', 'poor', 'racebox', 'dragy'].includes(kind)) {
+  if (kind === 'launch' || ['back', 'poor'].includes(kind)) {
     const top = kmh(Math.min(215, Math.max(rises ? main.to : 0, 100) * 1.06));
     let lifted = false;
     return {
@@ -136,8 +136,8 @@ class Engine {
     const knock = full && this.gear === 2 && rpm > 5600 && rpm < 6000;
     return {
       rpm, torque, power, boost: full ? -0.5 + 1.95 * spool : pedal ? 0.2 : -0.5, pedal, throttle: full ? 98 : pedal, load: pedal || 18, car: Math.round(speed),
-      timing: full ? 5 + rpm / 1400 - (knock ? 5.5 : 0) : 25, inject: full ? 292 : 280, rail: full ? 245 : 90, fuel: power * 0.24 + 1, maf: power * 0.75,
-      torqueGoal: full ? this.most(rpm) * 1.02 : torque, boostGoal: full ? 1.5 : 0, fill: pedal ? 40 + 130 * spool : 20, exhaust: 700 + this.heat * 14, tank: 62, ethanol: 5, battery: 80,
+      timing: full ? 5 + rpm / 1400 - (knock ? 5.5 : 0) : 25, inject: full ? 292 : 280, rail: full ? 245 : 90, railGoal: full ? 250 : 90, fuel: power * 0.24 + 1, maf: power * 0.75,
+      torqueGoal: full ? this.most(rpm) * 1.02 : torque, boostGoal: full ? 1.5 : 0, fill: pedal ? 40 + 130 * spool : 20, exhaust: 700 + this.heat * 14, turbo: full ? 45000 + 105000 * spool : 30000, wastegate: full ? 35 : 90, turbine: 760 + this.heat * 15, cooler: 28 + this.heat, tank: 62, ethanol: 5, battery: 80,
       mix: full ? 0.86 : 1, lambda: full ? 0.85 : 1, trimShort: 1.6, trimLong: 2.3, intake: 24 + this.heat, coolant: 88, oil: 94 + this.heat / 2,
       catFront: 640 + this.heat * 12, catRear: 590 + this.heat * 8, outside: 8, volt: 14.2,
     };
@@ -146,9 +146,10 @@ class Engine {
 
 /**
  * Spielt eine Fahrt in Echtzeit ab. Liegt die App im Hintergrund, macht die Demo dort Pause und danach weiter.
+ * setup = { kind aus DEMOS, gps: 'racebox', 'dragy' oder null für den Sensor im iPhone, obd: mit OBD-Adapter }
  * onEnd kommt ein paar Sekunden nach dem Ende. Liefert eine Funktion zum Abbrechen.
  */
-export function startDemo(kind, { main, car, load }, target, onEnd) {
+export function startDemo({ kind, gps = null, obd = true }, { main, car, load }, target, onEnd) {
   const grade = kind === 'back' ? -0.025 : 0.005; // bergab zählt der Lauf nicht
   const drive = plan(kind, main, fullThrottle(car, load), grade);
   let { v } = drive;
@@ -161,9 +162,9 @@ export function startDemo(kind, { main, car, load }, target, onEnd) {
   let last = Date.now();
   const engine = new Engine(car);
   // RaceBox und dragy: Die Demo packt ihre Werte wie das Gerät in Bluetooth-Stücke und liest sie wieder aus
-  const device = GPS_KINDS[kind];
-  const stream = device && new GpsStream(kind, ({ time, ...fix }) => target.onFix({ ...fix, t: time, place: [48.7, 11.5] }), null, ({ time, ...force }) => target.onImu({ ...force, t: time }));
-  const boxed = kind === 'racebox'; // Dann kommt auch die Beschleunigung vom Gerät
+  const device = GPS_KINDS[gps];
+  const stream = device && new GpsStream(gps, ({ time, ...fix }) => target.onFix({ ...fix, t: time, place: [48.7, 11.5] }), null, ({ time, ...force }) => target.onImu({ ...force, t: time }));
+  const boxed = gps === 'racebox'; // Dann kommt auch die Beschleunigung vom Gerät
   if (boxed) target.onSensor?.(true);
   let sum = [0, 0, 0];
   const id = setInterval(() => {
@@ -186,10 +187,10 @@ export function startDemo(kind, { main, car, load }, target, onEnd) {
       const force = [side + noise(0.1), a + G * grade + noise(0.1), G + noise(0.1)];
       if (boxed) sum = sum.map((v, i) => v + force[i]);
       else target.onImu({ t, x: force[0], y: force[1], z: force[2] });
-      if (step % 10 === 0) target.onObd(t, engine.next(t, v, a));
+      if (obd && step % 10 === 0) target.onObd(t, engine.next(t, v, a));
       if (device && step % (100 / device.rate) === 0) {
-        const bytes = packMessage(kind, 200000 + t, {
-          speed: Math.max(0, v + (v > 0 ? noise(0.03) : 0)), sigma: 0.05, accuracy: 0.4, altitude: 370 + height, altitudeSigma: 0.7, course, lat, lon,
+        const bytes = packMessage(gps, 200000 + t, {
+          speed: Math.max(0, v + (v > 0 ? noise(0.03) : 0)), sigma: 0.05, accuracy: kind === 'poor' && t > STAND + 1 ? 22 : 0.4, altitude: 370 + height, altitudeSigma: 0.7, course, lat, lon,
         }, boxed ? Object.fromEntries(['x', 'y', 'z'].map((key, i) => [key, sum[i] / (step ? 100 / device.rate : 1)])) : undefined);
         sum = [0, 0, 0];
         const arrived = t + 0.03 + Math.random() * 0.03;

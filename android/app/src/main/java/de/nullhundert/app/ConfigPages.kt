@@ -11,12 +11,14 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
@@ -45,9 +47,13 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import kotlin.math.roundToInt
 
@@ -58,16 +64,15 @@ enum class Force(@param:StringRes val title: Int) {
     SPEED(R.string.speed), GAS(R.string.acceleration), BRAKE(R.string.deceleration), SIDE(R.string.lateral)
 }
 
-/** Kacheln je Seite in der Reihenfolge ab Werk. Der G-Kreis steht in den Live-Werten und lässt sich nur ausblenden. */
+/** Kacheln je Seite in der Reihenfolge ab Werk */
 enum class Tile(@param:StringRes val title: Int, @param:StringRes val page: Int) {
-    MAIN(R.string.main_tile, R.string.car_tab_measure), SOURCES(R.string.sources_tile, R.string.car_tab_measure), LIVE(R.string.live_values, R.string.car_tab_measure),
+    SOURCES(R.string.status, R.string.car_tab_measure), MAIN(R.string.main_tile, R.string.car_tab_measure), LIVE(R.string.live_values, R.string.car_tab_measure),
     LAST(R.string.last_run_tile, R.string.car_tab_measure), BEST(R.string.best_values, R.string.car_tab_measure),
-    DIAL(R.string.main_tile, R.string.live), SOURCES_LIVE(R.string.sources_tile, R.string.live), VALUES(R.string.values, R.string.live),
-    CIRCLE(R.string.g_circle, 0)
+    SOURCES_LIVE(R.string.status, R.string.live), DIAL(R.string.main_tile, R.string.live), VALUES(R.string.values, R.string.live)
 }
 
 /** Wie der Status aussieht: als Zeile ohne Kachel, in einer oder in drei Kacheln */
-enum class StatusLook(@param:StringRes val title: Int) { NONE(R.string.look_none), ONE(R.string.look_one), THREE(R.string.look_three) }
+enum class StatusLook(@param:StringRes val title: Int) { ONE(R.string.look_one), THREE(R.string.look_three), NONE(R.string.look_none) }
 
 /** Kacheln einer Seite in der gewählten Reihenfolge */
 fun UiState.tilesOf(page: Int) = tiles.filter { it.page == page }
@@ -173,16 +178,22 @@ private fun TileList(page: Int, state: UiState) {
         // Immer in derselben Folge gezeichnet, sonst bricht das Ziehen ab
         for (tile in Tile.entries.filter { it.page == page }) key(tile) {
             val index = order.indexOf(tile)
-            val rest by animateFloatAsState(index * row, label = "tile")
+            val place by animateFloatAsState(index * row, label = "tile")
             val held = dragged == tile
             val name = stringResource(tile.title)
             val on = tile !in state.hidden
             Row(
-                Modifier.fillMaxWidth().height(ROW).zIndex(if (held) 1f else 0f).offset { IntOffset(0, (if (held) top else rest).roundToInt()) }
+                Modifier.fillMaxWidth().height(ROW).zIndex(if (held) 1f else 0f).offset { IntOffset(0, (if (held) top else place).roundToInt()) }
                     .then(if (held) Modifier.shadow(6.dp) else Modifier).background(colors.surfaceBright).padding(start = 20.dp),
                 Arrangement.spacedBy(10.dp), Alignment.CenterVertically
             ) {
-                Text(name, Modifier.weight(1f), if (on) colors.onSurface else colors.onSurfaceVariant, maxLines = 2, style = MaterialTheme.typography.bodyLarge)
+                val (title, rest) = name.split(" (").let { it[0] to it.getOrNull(1) }
+                val whole = buildAnnotatedString {
+                    append(title)
+                    // Der Zusatz in Klammern steht kleiner dahinter
+                    if (rest != null) withStyle(SpanStyle(colors.onSurfaceVariant, 13.sp)) { append(" ($rest") }
+                }
+                Text(whole, Modifier.weight(1f), if (on) colors.onSurface else colors.onSurfaceVariant, maxLines = 2, style = MaterialTheme.typography.bodyLarge)
                 Switch(on, { Runs.hidden = if (it) state.hidden - tile else state.hidden + tile }, Modifier.semantics { contentDescription = name })
                 Column(
                     Modifier.width(52.dp).fillMaxHeight().semantics {
@@ -208,23 +219,20 @@ private fun TileList(page: Int, state: UiState) {
                     Arrangement.spacedBy(4.dp, Alignment.CenterVertically), Alignment.CenterHorizontally
                 ) { repeat(3) { Box(Modifier.size(20.dp, 2.dp).background(colors.onSurfaceVariant, CircleShape)) } }
             }
-            if (!held && index < saved.lastIndex) HorizontalDivider(Modifier.offset { IntOffset(0, (rest + row).roundToInt() - 1) }.padding(start = 20.dp))
+            if (!held && index < saved.lastIndex) HorizontalDivider(Modifier.offset { IntOffset(0, (place + row).roundToInt() - 1) }.padding(start = 20.dp))
         }
     }
 }
 
-/** Seite für die Kacheln auf „Messen“ und „Live“: ausblenden, verschieben und wie der Status aussieht. */
+/** Seite für die Kacheln auf „Messen“ und „Live“: ausblenden und verschieben. */
 @Composable
 fun TilesPage(state: UiState, padding: PaddingValues) = Page(padding) {
     Heading(stringResource(R.string.car_tab_measure))
     TileList(R.string.car_tab_measure, state)
-    SwitchItem(stringResource(R.string.circle_in_live), null, Tile.CIRCLE !in state.hidden, 0, 1) { Runs.hidden = if (it) state.hidden - Tile.CIRCLE else state.hidden + Tile.CIRCLE }
     Heading(stringResource(R.string.live))
     TileList(R.string.live, state)
     Soft(stringResource(R.string.tiles_hint), Modifier.padding(horizontal = 4.dp))
     if (listOf(R.string.car_tab_measure, R.string.live).any { page -> state.tilesOf(page) != Tile.entries.filter { it.page == page } }) LinkItem(stringResource(R.string.tiles_reset)) { Runs.tiles = Tile.entries }
-    Heading(stringResource(R.string.status))
-    Choice(StatusLook.entries, state.statusLook, { Runs.statusLook = it }) { stringResource(it.title) }
 }
 
 /** Auswahl der Anzeige beim Messen. Oben auf der Seite läuft die Probe. */
@@ -241,4 +249,42 @@ fun SignalPicker(state: UiState, onPick: (Signal) -> Unit) {
         }
     }
     Soft(stringResource(R.string.signal_hint), Modifier.padding(horizontal = 4.dp))
+}
+
+private val DEMOS = listOf(
+    DemoKind.LAUNCH to R.string.demo_launch, DemoKind.QUARTER to R.string.demo_quarter, DemoKind.BACK to R.string.demo_back, DemoKind.ROLLING to R.string.demo_rolling,
+    DemoKind.BRAKE to R.string.demo_brake, DemoKind.CURVES to R.string.demo_curves, DemoKind.POOR_GPS to R.string.demo_poor
+)
+
+/** Seite „Demo“: Fahrt und Geräte wählen. RaceBox und dragy schließen sich aus, der OBD-Adapter geht mit jedem GPS zusammen. */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun DemoPage(padding: PaddingValues, onStart: () -> Unit) = Page(padding) {
+    var kind by remember { mutableStateOf(Runs.demoKind) }
+    var gps by remember { mutableStateOf(Runs.demoGps) }
+    var obd by remember { mutableStateOf(Runs.demoObd) }
+    Heading(stringResource(R.string.demo_scene))
+    Group {
+        DEMOS.forEachIndexed { i, (each, name) ->
+            SegmentedListItem(
+                selected = each == kind, onClick = {
+                    kind = each
+                    Runs.demoKind = each
+                },
+                shapes = ListItemDefaults.segmentedShapes(i, DEMOS.size), colors = listColors(),
+                trailingContent = if (each != kind) null else { { Icon(painterResource(R.drawable.check), null) } }
+            ) { Text(stringResource(name)) }
+        }
+    }
+    Heading("GPS")
+    Choice(listOf(null, GpsKind.RACEBOX, GpsKind.DRAGY), gps, {
+        gps = it
+        Runs.demoGps = it
+    }) { it?.label ?: stringResource(R.string.demo_inner) }
+    Heading(stringResource(R.string.obd_data))
+    SwitchItem(stringResource(R.string.device_obd), null, obd, 0, 1) {
+        obd = it
+        Runs.demoObd = it
+    }
+    Button(onStart, Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 56.dp)) { Text(stringResource(R.string.demo_play)) }
 }

@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -126,10 +128,10 @@ class UiState(
     val groundWhole: Boolean,
     /** Auswahl oben nur als Symbol statt mit Text */
     val symbols: Boolean,
-    /** Strich in Abschnitten ohne Abstand */
-    val tight: Boolean,
+    val switcher: Switcher,
     val language: String,
     val mph: Boolean,
+    val kw: Boolean,
     val rollout: Boolean,
     val launch: Launch,
     /** Gerade läuft eine Demo. */
@@ -151,19 +153,22 @@ class UiState(
     val found: List<Found>,
     val bluetooth: Bluetooth,
     val carStart: Boolean,
-    /** Leistung ohne die Reibung im Motor */
-    val netTorque: Boolean,
+    /** Leistungskurve samt der Reibung im Motor */
+    val grossCurve: Boolean,
     val shiftOn: Boolean,
     val shiftTone: Boolean,
     val shiftKind: ShiftKind,
     /** Beim Rollen scheint der Inhalt oben durch */
     val clearTop: Boolean,
-    /** Minuten startklar nach dem Verlassen */
-    val stay: Int,
+    /** Mit Android Auto nach dem Verlassen startklar */
+    val stay: Boolean,
     val spot: StartPoint?,
     /** Kacheln in der gewählten Reihenfolge und wie der Status aussieht */
     val tiles: List<Tile>,
-    val statusLook: StatusLook
+    val statusLook: StatusLook,
+    val statusTurns: Boolean,
+    /** Farben der iPhone-App */
+    val apple: Boolean
 )
 
 val IDLE_CHOICES = listOf(2, 5, 10, 20, 30, 0)
@@ -206,7 +211,7 @@ fun Page(padding: PaddingValues, bottom: Int = 24, form: Boolean = false, conten
             (if (form) Modifier.consumeWindowInsets(padding).imePadding() else Modifier)
                 .verticalScroll(rememberScrollState(), enabled = !hold.value)
                 .padding(padding)
-                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottom.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = bottom.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             content = content
         )
@@ -269,10 +274,13 @@ fun Comparison(run: SavedRun) {
     )
 }
 
-/** Ein Wert in einer kleinen Kachel. sub steht klein darunter, etwa das Maximum. Mit onPick lässt sie sich auswählen. */
+/**
+ * Ein Wert in einer kleinen Kachel. sub steht klein darunter, etwa das Maximum, more in einer weiteren Zeile. Mit onPick lässt sie sich auswählen.
+ * turns wechselt per Tipp die Darstellung, die Punkte zeigen die Auswahl. Lässt sie sich auch auswählen, wählt der erste Tipp, die weiteren wechseln und der letzte wählt wieder ab.
+ */
 class Fact(
     val label: String, val value: String, val sub: String? = null, val picked: Boolean = false, val origin: Origin? = null,
-    val onPick: (() -> Unit)? = null
+    val onPick: (() -> Unit)? = null, val more: String? = null, val turns: Turns? = null
 )
 
 /** Fahrt, aus der ein Bestwert stammt. onShow öffnet sie. */
@@ -280,6 +288,11 @@ class Origin(val time: Long, val onShow: (() -> Unit)?)
 
 /** Höchstens zwei Kacheln stehen nebeneinander. */
 fun columnsFor(count: Int) = if (count == 1) 1 else 2
+
+/** Höchste Querbeschleunigung je Richtung, etwa „li. 0,68 · re. 0,65“, null ohne Werte */
+@Composable
+fun bothSides(left: Double, right: Double) =
+    if (max(left, right) > 0.005) stringResource(R.string.both_sides, Garage.decimal(left, 2), Garage.decimal(right, 2)) else null
 
 /** Die gewünschten Fahrwerte: groß der aktuelle Wert, darunter das Maximum. */
 @Composable
@@ -305,17 +318,34 @@ fun forceFacts(live: Live?, max: Maxima, wanted: Set<Force>): List<Fact> {
             )
             Force.GAS -> fact(it, live?.forward ?: 0.0, max.gas)
             Force.BRAKE -> fact(it, -(live?.forward ?: 0.0), max.brake)
-            Force.SIDE -> fact(it, abs(live?.right ?: 0.0), max.side)
+            // Es zählt der Betrag, darunter stehen beide Richtungen
+            Force.SIDE -> {
+                val now = if (known) live.right else 0.0
+                Fact(
+                    stringResource(it.title), if (!known) "–" else "${Garage.decimal(abs(now), 2)} g",
+                    stringResource(R.string.max_value, bothSides(max(max.left, -now), max(max.right, now)) ?: "–")
+                )
+            }
         }
     }
 }
 
 /** Fahrzeugdaten des OBD-Adapters, leer ohne. Was gerade fehlt, steht als Strich. */
 @Composable
-fun obdFacts(view: ObdView, max: Map<ObdValue, Double> = view.max): List<Fact> = view.keys.map { key ->
+fun obdFacts(view: ObdView, max: Map<ObdValue, Double> = view.max, min: Map<ObdValue, Double> = view.min, gross: Map<ObdValue, Double> = view.gross): List<Fact> = view.keys.map { key ->
+    val full = listOfNotNull(gross[key], view.gross[key]).maxOrNull()?.takeIf { it > 0 }
     val most = listOfNotNull(max[key], view.max[key]).maxOrNull()
-    Fact(stringResource(key.title), "${key.text(view.now[key])} ${key.unit}", stringResource(R.string.max_value, key.text(most)))
+    val least = if (key in ObdValue.LOW) stringResource(R.string.min_value, key.text(listOfNotNull(min[key], view.min[key]).minOrNull())) + " · " else ""
+    val whole = full != null && Units.friction
+    Fact(
+        stringResource(key.title), "${key.text(if (whole) view.full[key] ?: view.now[key] else view.now[key])} ${key.unit}", least + stringResource(R.string.max_value, key.text(if (whole) full else most)),
+        more = full?.let { frictionLine() }, turns = Units.turnsOf(key, full != null)
+    )
 }
+
+/** Ob Drehmoment und Leistung die Reibung im Motor enthalten */
+@Composable
+fun frictionLine() = stringResource(if (Units.friction) R.string.with_friction else R.string.less_friction)
 
 /** Kacheln in gleich breiten Spalten. inner = true in einer Karte, sonst stehen sie für sich auf der Seite. */
 @Composable
@@ -327,24 +357,34 @@ fun Tiles(facts: List<Fact>, columns: Int = 2, inner: Boolean = true, big: Boole
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (fact in row) {
                     val shape = RoundedCornerShape(if (inner) 14.dp else 20.dp)
-                    val choice = if (fact.onPick == null) Modifier else {
-                        Modifier.clip(shape).border(2.dp, if (fact.picked) colors.primary else Color.Transparent, shape)
-                            .selectable(fact.picked, role = Role.RadioButton, onClick = fact.onPick)
+                    val turns = fact.turns
+                    val choice = if (fact.onPick == null) turns?.let { Modifier.clip(shape).clickable(role = Role.Button, onClick = it.next) } ?: Modifier else {
+                        Modifier.clip(shape).border(2.dp, if (fact.picked) colors.primary else Color.Transparent, shape).selectable(fact.picked, role = Role.RadioButton) {
+                            if (turns == null || !fact.picked || turns.at == turns.count - 1) fact.onPick()
+                            if (fact.picked) turns?.next?.invoke()
+                        }
                     }
                     Column(
                         Modifier.weight(1f).background(if (inner) colors.surfaceContainerHigh else colors.surfaceBright, shape).then(choice)
                             .padding(horizontal = if (big) 12.dp else if (inner) 10.dp else 14.dp, vertical = if (big) 9.dp else if (inner) 8.dp else 12.dp)
                     ) {
-                        Text(
-                            fact.label, color = if (fact.picked) colors.primary else colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            style = small
-                        )
                         BasicText(
-                            fact.value, maxLines = 1, softWrap = false,
-                            style = MaterialTheme.typography.titleLarge.digits().copy(fontWeight = FontWeight.SemiBold, color = colors.onSurface),
-                            autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = if (big) 24.sp else if (inner) 20.sp else 24.sp, stepSize = 1.sp)
+                            fact.label, maxLines = 1, softWrap = false, style = small.copy(color = if (fact.picked) colors.primary else colors.onSurfaceVariant),
+                            autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = small.fontSize, stepSize = 0.5.sp)
                         )
-                        if (fact.sub != null) Text(fact.sub, color = colors.onSurfaceVariant, maxLines = 1, style = small.digits())
+                        // Die Punkte stehen neben dem Wert, damit der Name Platz hat
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            BasicText(
+                                fact.value, Modifier.weight(1f), maxLines = 1, softWrap = false,
+                                style = MaterialTheme.typography.titleLarge.digits().copy(fontWeight = FontWeight.SemiBold, color = colors.onSurface),
+                                autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = if (big) 24.sp else if (inner) 20.sp else 24.sp, stepSize = 1.sp)
+                            )
+                            if (turns != null) repeat(turns.count) { Box(Modifier.size(5.dp).background(if (it == turns.at) colors.primary else colors.outlineVariant, CircleShape)) }
+                        }
+                        for (line in listOfNotNull(fact.sub, fact.more)) BasicText(
+                            line, maxLines = 1, softWrap = false, style = small.digits().copy(color = colors.onSurfaceVariant),
+                            autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = small.fontSize, stepSize = 0.5.sp)
+                        )
                     }
                 }
                 repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
@@ -371,10 +411,11 @@ fun SwipeCard(pages: List<Pair<String, @Composable () -> Unit>>, height: Dp? = n
             )
             if (pages.size > 1) pages.forEachIndexed { i, (name) ->
                 Box(
-                    Modifier.size(20.dp, 28.dp).clickable(onClickLabel = name) { scope.launch { pager.animateScrollToPage(i) } }
+                    // Viele Punkte rücken zusammen, damit der Titel Platz hat
+                    Modifier.size(if (pages.size > 6) 12.dp else 20.dp, 28.dp).clickable(onClickLabel = name) { scope.launch { pager.animateScrollToPage(i) } }
                         .semantics { contentDescription = name },
                     contentAlignment = Alignment.Center
-                ) { Box(Modifier.size(8.dp).background(if (i == at) colors.primary else colors.outlineVariant, CircleShape)) }
+                ) { Box(Modifier.size(if (pages.size > 6) 7.dp else 8.dp).background(if (i == at) colors.primary else colors.outlineVariant, CircleShape)) }
             }
         }
         // Beim Wischen wächst oder schrumpft die Karte von einer Seite zur nächsten
@@ -447,10 +488,10 @@ fun SwitchItem(text: String, detail: String?, checked: Boolean, index: Int, coun
         trailingContent = { Switch(checked, null) }
     ) { Text(text) }
 
-/** Verbundene Knöpfe, von denen genau einer gewählt ist. Antippen oder mit dem Finger darüberziehen. */
+/** Verbundene Knöpfe, von denen genau einer gewählt ist. Antippen oder mit dem Finger darüberziehen. back = Farbe der übrigen, in einer Karte etwas dunkler als sie */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun <T> Choice(items: List<T>, chosen: T, onChoose: (T) -> Unit, label: @Composable (T) -> String) {
+fun <T> Choice(items: List<T>, chosen: T, onChoose: (T) -> Unit, back: Color = MaterialTheme.colorScheme.surfaceBright, label: @Composable (T) -> String) {
     var over by remember { mutableIntStateOf(-1) } // Knopf unter dem Finger beim Ziehen
     val choose by rememberUpdatedState(onChoose)
     val list by rememberUpdatedState(items)
@@ -480,7 +521,9 @@ fun <T> Choice(items: List<T>, chosen: T, onChoose: (T) -> Unit, label: @Composa
                     items.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                     else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                 },
-                colors = ToggleButtonDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceBright),
+                colors = LocalPicked.current.let { (picked, ink) ->
+                    ToggleButtonDefaults.colors(containerColor = back, checkedContainerColor = picked, checkedContentColor = ink)
+                },
                 contentPadding = PaddingValues(0.dp)
             ) { Text(label(item), maxLines = 1) }
         }
@@ -493,16 +536,18 @@ class SettingsActions(
     val stopOnDisconnect: (Boolean) -> Unit,
     val idleMinutes: (Int) -> Unit,
     val wallpaper: (Boolean) -> Unit,
+    val apple: (Boolean) -> Unit,
     val swapped: (Boolean) -> Unit,
     val ground: (Ground) -> Unit,
     val groundWhole: (Boolean) -> Unit,
     val clearTop: (Boolean) -> Unit,
-    val stay: (Int) -> Unit,
+    val stay: (Boolean) -> Unit,
     val symbols: (Boolean) -> Unit,
-    val tight: (Boolean) -> Unit,
+    val switcher: (Switcher) -> Unit,
     val signal: (Signal) -> Unit,
     val language: (String) -> Unit,
     val mph: (Boolean) -> Unit,
+    val kw: (Boolean) -> Unit,
     val rollout: (Boolean) -> Unit,
     val launch: (Launch) -> Unit,
     val design: (Design) -> Unit,
@@ -522,20 +567,24 @@ class SettingsActions(
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun SettingsPage(state: UiState, padding: PaddingValues, actions: SettingsActions, part: String) = Page(padding) {
+fun SettingsPage(state: UiState, padding: PaddingValues, actions: SettingsActions, part: String, target: String) = Page(padding) {
     when (part) {
         "goal" -> GoalSettings(state, actions)
         "start" -> StartSettings(state, actions)
         "inCar" -> CarSettings(state, actions)
         "look" -> LookSettings(state, actions)
         "language" -> LanguageSettings(state, actions)
-        else -> AllSettings(state, actions)
+        else -> AllSettings(state, actions, target)
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+/** target = devices oder garage rollt die Seite gleich dorthin. */
 @Composable
-private fun AllSettings(state: UiState, actions: SettingsActions) {
+private fun AllSettings(state: UiState, actions: SettingsActions, target: String) {
+    val devices = remember { BringIntoViewRequester() }
+    val garage = remember { BringIntoViewRequester() }
+    LaunchedEffect(target) { if (target == "devices") devices.bringIntoView() else if (target == "garage") garage.bringIntoView() }
     val pro = if (!Pro.on) R.string.pro_row else if (Pro.owned.isEmpty()) R.string.pro_row_test else R.string.pro_row_have
     val proRow = @Composable { Group { OpenItem(stringResource(R.string.pro_name), stringResource(pro), 0, 1) { actions.configure("pro") } } }
     if (!Pro.on) proRow() // Freigeschaltet steht es weiter unten
@@ -559,13 +608,15 @@ private fun AllSettings(state: UiState, actions: SettingsActions) {
         OpenItem(
             stringResource(R.string.set_look), "${stringResource(state.design.title)}, ${stringResource(state.signal.title)}", rows.size, rows.size + 2
         ) { actions.configure("look") }
-        OpenItem(stringResource(R.string.set_language), "${languageName(state.language)}, ${Units.name}", rows.size + 1, rows.size + 2) { actions.configure("language") }
+        OpenItem(stringResource(R.string.set_language), "${languageName(state.language)}, ${Units.name}, ${if (state.kw) "kW" else "PS"}", rows.size + 1, rows.size + 2) { actions.configure("language") }
     }
 
-    DeviceSettings(state, actions)
+    Column(Modifier.bringIntoViewRequester(devices), Arrangement.spacedBy(12.dp)) { DeviceSettings(state, actions) }
 
-    Heading(stringResource(R.string.garage))
-    GarageList(state.cars, actions.editCar, actions.addCar)
+    Column(Modifier.bringIntoViewRequester(garage), Arrangement.spacedBy(12.dp)) {
+        Heading(stringResource(R.string.garage))
+        GarageList(state.cars, actions.editCar, actions.addCar)
+    }
 
     if (Pro.on) {
         Spacer(Modifier.height(8.dp))
@@ -578,7 +629,7 @@ private fun AllSettings(state: UiState, actions: SettingsActions) {
     LinkItem("${stringResource(R.string.news)} (${actions.version})") { actions.configure("news") }
     Soft(stringResource(R.string.safety), Modifier.padding(horizontal = 4.dp))
     Soft(stringResource(R.string.weather_hint), Modifier.padding(horizontal = 4.dp))
-    Soft(stringResource(R.string.map_hint), Modifier.padding(horizontal = 4.dp))
+    Soft(stringResource(if (GoogleTrackMap.usable(LocalContext.current)) R.string.map_hint_google else R.string.map_hint), Modifier.padding(horizontal = 4.dp))
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -647,17 +698,22 @@ private fun LookSettings(state: UiState, actions: SettingsActions) {
         }
     }
     Choice(listOf(false, true), state.groundWhole, actions.groundWhole) { stringResource(if (it) R.string.ground_whole else R.string.ground_head) }
-    if (canUseWallpaperColors) {
-        SwitchItem(stringResource(R.string.wallpaper), stringResource(R.string.wallpaper_detail), state.wallpaper, 0, 1, actions.wallpaper)
+    Group {
+        val count = if (canUseWallpaperColors) 2 else 1
+        SwitchItem(stringResource(R.string.apple_colors), stringResource(R.string.apple_colors_detail), state.apple, 0, count, actions.apple)
+        if (canUseWallpaperColors) SwitchItem(stringResource(R.string.wallpaper), stringResource(R.string.wallpaper_detail), state.wallpaper, 1, count, actions.wallpaper)
     }
+    Heading(stringResource(R.string.switcher))
+    Choice(Switcher.entries, state.switcher, actions.switcher) { stringResource(it.title) }
     Heading(stringResource(R.string.top_bar))
-    Choice(listOf(false, true), state.clearTop, actions.clearTop) { stringResource(if (it) R.string.top_clear else R.string.top_solid) }
+    Choice(listOf(true, false), state.clearTop, actions.clearTop) { stringResource(if (it) R.string.top_clear else R.string.top_solid) }
     Soft(stringResource(R.string.top_hint), Modifier.padding(horizontal = 4.dp))
     Heading(stringResource(R.string.top_menu))
-    Choice(listOf(false, true), state.symbols, actions.symbols) { stringResource(if (it) R.string.menu_symbol else R.string.menu_text) }
+    Choice(listOf(true, false), state.symbols, actions.symbols) { stringResource(if (it) R.string.menu_symbol else R.string.menu_text) }
     Soft(stringResource(R.string.menu_hint), Modifier.padding(horizontal = 4.dp))
-    Heading(stringResource(R.string.dash))
-    Choice(listOf(false, true), state.tight, actions.tight) { if (it) "0-100" else "0\u00A0-\u00A0100" }
+    Heading(stringResource(R.string.status))
+    Choice(StatusLook.entries, state.statusLook, { Runs.statusLook = it }) { stringResource(it.title) }
+    SwitchItem(stringResource(R.string.status_turns), stringResource(R.string.status_turns_detail), state.statusTurns, 0, 1) { Runs.statusTurns = it }
     Heading(stringResource(R.string.signal_heading))
     SignalPicker(state, actions.signal)
 }
@@ -666,20 +722,19 @@ private fun LookSettings(state: UiState, actions: SettingsActions) {
 @Composable
 private fun CarSettings(state: UiState, actions: SettingsActions) {
     Group {
-        val count = if (state.carStart) 2 else 3
+        val count = if (state.carStart) 3 else 4
         SwitchItem(stringResource(R.string.car_live), null, state.carLive, 0, count, actions.carLive)
         SwitchItem(stringResource(R.string.stop_on_disconnect), null, state.stopOnDisconnect, 1, count, actions.stopOnDisconnect)
+        SwitchItem(stringResource(R.string.stay_heading), null, state.stay, 2, count, actions.stay)
         if (!state.carStart) {
             SegmentedListItem(
-                onClick = actions.carStart, shapes = ListItemDefaults.segmentedShapes(2, count), colors = listColors(),
+                onClick = actions.carStart, shapes = ListItemDefaults.segmentedShapes(3, count), colors = listColors(),
                 supportingContent = { Text(stringResource(R.string.car_start_off)) },
                 trailingContent = { Icon(painterResource(R.drawable.chevron_next), null) }
             ) { Text(stringResource(R.string.car_start_button)) }
         }
     }
     if (state.carStart) Soft(stringResource(R.string.car_start_on), Modifier.padding(horizontal = 4.dp))
-    Heading(stringResource(R.string.stay_heading))
-    Choice(listOf(0, 30, 120, 480), state.stay, actions.stay) { if (it == 0) stringResource(R.string.stay_off) else if (it < 60) "$it min" else "${it / 60} h" }
     Soft(stringResource(R.string.stay_hint), Modifier.padding(horizontal = 4.dp))
 }
 
@@ -688,8 +743,11 @@ private fun LanguageSettings(state: UiState, actions: SettingsActions) {
     Heading(stringResource(R.string.language))
     Choice(Language.CHOICES, state.language, actions.language) { languageName(it) }
 
-    Heading(stringResource(R.string.unit))
+    Heading(stringResource(R.string.speed))
     Choice(listOf(false, true), state.mph, actions.mph) { if (it) "mph" else "km/h" }
+    Heading(stringResource(R.string.obd_power))
+    Choice(listOf(false, true), state.kw, actions.kw) { if (it) "kW" else "PS" }
+    Soft(stringResource(R.string.power_tap), Modifier.padding(horizontal = 4.dp))
 }
 
 private val Launch.title get() = when (this) {

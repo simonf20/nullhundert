@@ -11,7 +11,13 @@ import android.graphics.Shader
 import kotlin.math.max
 
 /** Farben einer Zeichnung: am Handy hell oder dunkel, im Auto immer dunkel mit Orange. */
-class Palette(val ground: Int, val line: Int, val ink: Int, val soft: Int, val ghost: Int, val accent: Int) {
+class Palette(val ground: Int, val line: Int, val ink: Int, val soft: Int, val ghost: Int, val accent: Int, private val shades: IntArray? = null) {
+    /** Malt den Hintergrund, mit Verlauf wie bei der Hauptkarte am Handy. */
+    fun fill(canvas: Canvas, size: Float) {
+        if (shades == null) return canvas.drawColor(ground)
+        canvas.drawPaint(Paint().apply { shader = LinearGradient(0f, 0f, size, size, shades, null, Shader.TileMode.CLAMP) })
+    }
+
     companion object {
         val CAR = Palette(
             Color.rgb(28, 28, 30), Color.rgb(58, 58, 63), Color.WHITE,
@@ -24,11 +30,19 @@ class Palette(val ground: Int, val line: Int, val ink: Int, val soft: Int, val g
                 CardState.RUNNING -> Color.rgb(255, 159, 10) to Color.rgb(26, 15, 0)
                 CardState.READY -> Color.rgb(27, 122, 53) to Color.WHITE
                 CardState.BEST -> Color.rgb(232, 188, 60) to Color.rgb(42, 29, 0)
-                CardState.DONE -> Color.rgb(0, 96, 223) to Color.WHITE
-                else -> return CAR
+                CardState.WAIT -> Color.rgb(72, 72, 76) to Color.WHITE
+                else -> Color.rgb(0, 96, 223) to Color.WHITE
             }
+            // Dieselben Verläufe wie stateLook in Theme.kt
+            val shades = when (state) {
+                CardState.RUNNING -> longArrayOf(0xFFFFB340, 0xFFFF9500)
+                CardState.READY -> longArrayOf(0xFF238842, 0xFF14662B)
+                CardState.BEST -> longArrayOf(0xFFE8BC3C, 0xFFFBE79A, 0xFFE8BC3C)
+                CardState.WAIT -> longArrayOf(0xFF5C5C62, 0xFF3A3A3E)
+                else -> longArrayOf(0xFF1A72EA, 0xFF004FC0)
+            }.map { it.toInt() }.toIntArray()
             fun faint(alpha: Int) = Color.argb(alpha, Color.red(ink), Color.green(ink), Color.blue(ink))
-            return Palette(ground, faint(70), ink, faint(215), faint(140), ink)
+            return Palette(ground, faint(70), ink, faint(215), faint(140), if (state == CardState.RUNNING || state == CardState.BEST) ink else Color.rgb(255, 179, 64), shades)
         }
     }
 }
@@ -118,7 +132,7 @@ class CurvePainter(private val unit: Float, private val colors: Palette) {
         fun cover(run: SavedRun, size: Int, colors: Palette = CAR): Bitmap {
             val s = size.toFloat()
             val (bitmap, canvas) = blank(size)
-            canvas.drawColor(colors.ground)
+            colors.fill(canvas, s)
             val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = colors.soft
                 textSize = s * 0.1f
@@ -144,7 +158,7 @@ class CurvePainter(private val unit: Float, private val colors: Palette) {
             val s = size.toFloat()
             val colors = Palette.car(CardState.DONE)
             val (bitmap, canvas) = blank(size)
-            canvas.drawColor(colors.ground)
+            colors.fill(canvas, s)
             fun paint(size: Float, color: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 this.color = color
                 textSize = size
@@ -162,21 +176,22 @@ class CurvePainter(private val unit: Float, private val colors: Palette) {
         /** Stellen in der Kurve, an denen der Abschnitt beginnt und endet. */
         fun dots(run: SavedRun): List<Float> = run.headlineMarks()
 
-        /** Bild für den Zustand: orange Kurve, wenn es losgehen kann, sonst grau. Gestrichelt das Ziel. */
+        /** Bild für den Zustand wie im Logo: orange Kurve auf Blau, wenn es losgehen kann, sonst alles grau. Gestrichelt das Ziel. */
         fun status(active: Boolean, size: Int): Bitmap {
             val s = size.toFloat()
             val (bitmap, canvas) = blank(size)
+            Palette.car(if (active) CardState.OFF else CardState.WAIT).fill(canvas, s)
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
                 strokeCap = Paint.Cap.ROUND
                 strokeWidth = s * 0.025f
                 pathEffect = DashPathEffect(floatArrayOf(s * 0.001f, s * 0.06f), 0f)
-                color = CAR.ghost
+                color = Color.argb(150, 255, 255, 255)
             }
             canvas.drawLine(s * 0.18f, s * 0.38f, s * 0.82f, s * 0.38f, paint)
             paint.pathEffect = null
             paint.strokeWidth = s * 0.08f
-            paint.color = if (active) CAR.accent else CAR.ghost
+            paint.color = if (active) CAR.accent else Color.rgb(165, 165, 173)
             val path = Path()
             path.moveTo(s * 0.18f, s * 0.78f)
             path.cubicTo(s * 0.34f, s * 0.56f, s * 0.5f, s * 0.4f, s * 0.82f, s * 0.24f)

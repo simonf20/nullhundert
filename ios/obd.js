@@ -17,7 +17,8 @@ const PIDS = {
   0x33: [1, (b) => b[0]], 0x34: [4, ratio], 0x3c: [2, hot], 0x3e: [2, hot], 0x42: [2, (b) => word(b) / 1000], 0x43: [2, (b) => (word(b) * 100) / 255], 0x44: [2, ratio], 0x46: [1, temp], 0x49: [1, percent],
   0x4f: [4, (b) => b[3] * 10], 0x52: [1, percent], 0x5b: [1, percent], 0x59: [2, (b) => word(b) / 10], 0x5c: [1, temp], 0x5d: [2, (b) => word(b) / 128 - 210], 0x5e: [2, (b) => word(b) / 20],
   0x61: [1, (b) => b[0] - 125], 0x62: [1, (b) => b[0] - 125], 0x63: [2, (b) => word(b)], 0x70: [10, (b) => first(b, (v) => v / 32)], 0x78: [9, (b) => first(b, (v) => v / 10 - 40)],
-  0x87: [5, (b) => word(b, 1) / 32], 0x8e: [1, (b) => b[0] - 125],
+  0x6d: [11, (b) => first(b, (v) => v / 10)], 0x72: [5, (b) => (b[0] & 2 ? percent([b[2]]) : first(b, () => percent([b[1]])))], 0x74: [5, (b) => first(b, (v) => v * 10)], 0x75: [7, (b) => (b[0] & 4 ? word(b, 3) / 10 - 40 : NaN)],
+  0x77: [5, (b) => first(b, () => b[1] - 40)], 0x87: [5, (b) => word(b, 1) / 32], 0x8e: [1, (b) => b[0] - 125], 0xa4: [4, (b) => (b[0] & 1 && b[1] >> 4) || NaN],
 };
 
 /**
@@ -39,14 +40,16 @@ export const VALUES = {
     or: [{ from: [0x62, 0x0c], once: [0x63], calc: (a, rpm, ref) => ((a / 100) * ref * rpm) / 7023.5 }],
   },
   torqueGoal: { name: 'Drehmoment (Soll)', unit: 'Nm', digits: 0, from: [0x61], once: [0x63], calc: (a, ref) => (a / 100) * ref, pace: 'mid', least: [0, 200] },
-  // Der Gang steht in keiner Norm, die App rechnet ihn aus Drehzahl und Tempo aus (gaenge.js)
-  gear: { name: 'Gang', unit: '', digits: 0, from: [0x0c, 0x0d], calc: () => undefined, least: [0, 7] },
+  // Erst seit 2019 in der Norm, kaum ein Auto nennt ihn. Sonst rechnet die App ihn aus Drehzahl und Tempo aus (gaenge.js)
+  gear: { name: 'Gang', unit: '', digits: 0, from: [0xa4], calc: same, least: [0, 7], or: [{ from: [0x0c, 0x0d], calc: () => undefined }] },
   boost: {
     name: 'Ladedruck', unit: 'bar', digits: 2, from: [0x87], once: [0x33], calc: bar, least: [0, 1],
     // 0x0b endet bei 2,55 bar absolut. Autos mit mehr Druck nennen in 0x4f, wofür der höchste Wert steht.
     or: [{ from: [0x0b], once: [0x33, 0x4f], calc: (map, air, top) => bar(top ? (map * top) / 255 : map, air) }, { from: [0x0b], once: [0x33], calc: bar }],
   },
   boostGoal: { name: 'Ladedruck (Soll)', unit: 'bar', digits: 2, from: [0x70], once: [0x33], calc: bar, pace: 'mid', least: [0, 1] },
+  turbo: { name: 'Turbodrehzahl', unit: 'U/min', digits: 0, from: [0x74], calc: same, pace: 'mid', least: [0, 100000] },
+  wastegate: { name: 'Wastegate', unit: '%', digits: 0, from: [0x72], calc: same, pace: 'mid', least: [0, 100] },
   pedal: { name: 'Gaspedal', unit: '%', digits: 0, from: [0x49], calc: same, least: [0, 100] },
   throttle: { name: 'Drosselklappe', unit: '%', digits: 0, from: [0x11], calc: same, pace: 'mid', least: [0, 100] },
   load: { name: 'Motorlast', unit: '%', digits: 0, from: [0x04], calc: same, pace: 'mid', least: [0, 100] },
@@ -55,6 +58,7 @@ export const VALUES = {
   timing: { name: 'Zündwinkel', unit: '°', digits: 1, from: [0x0e], calc: same, least: [0, 20] },
   inject: { name: 'Einspritzbeginn', unit: '°', digits: 1, from: [0x5d], calc: same, pace: 'mid', least: [0, 20] },
   rail: { name: 'Kraftstoffdruck', unit: 'bar', digits: 0, from: [0x23], calc: same, pace: 'mid', least: [0, 200], or: [{ from: [0x59], calc: same }] },
+  railGoal: { name: 'Kraftstoffdruck (Soll)', unit: 'bar', digits: 0, from: [0x6d], calc: same, pace: 'mid', least: [0, 200] },
   fuel: { name: 'Verbrauch', unit: 'l/h', digits: 1, from: [0x5e], calc: same, pace: 'mid', least: [0, 20] },
   maf: { name: 'Luftmasse', unit: 'g/s', digits: 0, from: [0x10], calc: same, pace: 'mid', least: [0, 100] },
   mix: { name: 'Lambda', unit: 'λ', digits: 2, from: [0x34], calc: same, pace: 'mid', least: [0.8, 1.2], or: [{ from: [0x24], calc: same }] },
@@ -67,23 +71,27 @@ export const VALUES = {
   catFront: { name: 'Kat vorn', unit: '°C', digits: 0, from: [0x3c], calc: same, pace: 'slow', least: [200, 800] },
   catRear: { name: 'Kat hinten', unit: '°C', digits: 0, from: [0x3e], calc: same, pace: 'slow', least: [200, 800] },
   exhaust: { name: 'Abgastemperatur', unit: '°C', digits: 0, from: [0x78], calc: same, pace: 'slow', least: [200, 800] },
+  turbine: { name: 'Abgas vor Turbo', unit: '°C', digits: 0, from: [0x75], calc: same, pace: 'slow', least: [200, 800] },
+  cooler: { name: 'Ladeluftkühler', unit: '°C', digits: 0, from: [0x77], calc: same, pace: 'slow', least: [0, 60] },
   outside: { name: 'Außentemperatur', unit: '°C', digits: 0, from: [0x46], calc: same, pace: 'slow', least: [0, 30] },
   volt: { name: 'Bordspannung', unit: 'V', digits: 1, from: [0x42], calc: same, pace: 'slow', least: [11, 15] },
   tank: { name: 'Tankfüllung', unit: '%', digits: 0, from: [0x2f], calc: same, pace: 'slow', least: [0, 100] },
   ethanol: { name: 'Ethanolanteil', unit: '%', digits: 0, from: [0x52], calc: same, pace: 'slow', least: [0, 100] },
   battery: { name: 'Akkustand', unit: '%', digits: 0, from: [0x5b], calc: same, pace: 'slow', least: [0, 100] },
 };
+/** Bei diesen zählt auch der niedrigste Wert: zurückgenommene Zündung, zu wenig Kraftstoffdruck, schwache Batterie oder mageres und fettes Gemisch. */
+export const LOW_VALUES = ['timing', 'mix', 'lambda', 'trimShort', 'trimLong', 'rail', 'volt', 'battery'];
 export const DEFAULT_VALUES = ['rpm', 'torque', 'power', 'boost'];
 /** Was nach der Fahrt am Anfang zu sehen ist */
 export const SEEN_VALUES = ['rpm', 'gear', 'torque', 'power', 'boost', 'pedal', 'timing', 'mix', 'intake', 'coolant', 'oil'];
 /** Diese kommen so oft wie möglich. Alle anderen füllen nur freie Plätze und bremsen darum nicht. */
 export const FAST_VALUES = Object.keys(VALUES).filter((key) => !VALUES[key].pace);
 /** Was es nur mit Verbrennungsmotor gibt. Für Elektroautos blendet die App es aus. */
-const ENGINE_ONLY = ['gear', 'boost', 'boostGoal', 'throttle', 'fill', 'timing', 'inject', 'rail', 'fuel', 'maf', 'mix', 'lambda', 'trimShort', 'trimLong', 'intake', 'oil', 'catFront', 'catRear', 'exhaust', 'tank', 'ethanol'];
+const ENGINE_ONLY = ['gear', 'boost', 'boostGoal', 'turbo', 'wastegate', 'turbine', 'cooler', 'throttle', 'fill', 'timing', 'inject', 'rail', 'railGoal', 'fuel', 'maf', 'mix', 'lambda', 'trimShort', 'trimLong', 'intake', 'oil', 'catFront', 'catRear', 'exhaust', 'tank', 'ethanol'];
 /** Werte, die zum Auto passen: nach dem ersten Verbinden, was es liefert, davor nach dem Antrieb. device = gemerkter Adapter, car = Auto des Profils. */
 export const fitting = (device, car) => Object.keys(VALUES).filter((key) => (device?.offers ? device.offers.includes(key) : !(car?.fuel === 'E' && ENGINE_ONLY.includes(key))));
 /** Das braucht die Motoranalyse. Während der Messung fragt die App diese Werte immer mit ab. */
-export const ANALYSIS = Object.keys(VALUES).filter((key) => !['outside', 'gear', 'fill', 'tank', 'ethanol', 'battery'].includes(key));
+export const ANALYSIS = Object.keys(VALUES).filter((key) => !['gear', 'fill', 'tank', 'ethanol', 'battery'].includes(key));
 
 // Bluetooth-Merkmale gängiger Adapter: [Antworten, Befehle]. Der Veepeak nutzt das erste Paar.
 const uuid = (short) => `0000${short}-0000-1000-8000-00805f9b34fb`;
@@ -111,6 +119,33 @@ export function withoutFriction(values, ccm, rpm) {
   if (!ccm || !rpm || !(values.torque > 0)) return values;
   const torque = Math.max(0, values.torque - frictionOf(ccm, rpm));
   return { ...values, torque, ...(values.power === undefined ? null : { power: (torque * rpm) / 7023.5 }) };
+}
+
+/** Drehmoment und Leistung ohne und mit Reibung: { net, gross }. own = Das Auto hat sie schon abgezogen. Ohne Hubraum fehlt gross. */
+export function bothWays(values, ccm, rpm, own) {
+  if (!ccm || !rpm || !(values.torque > 0)) return { net: values, gross: null };
+  const other = withoutFriction(values, own ? -ccm : ccm, rpm);
+  const [net, full] = own ? [values, other] : [other, values];
+  return { net, gross: { torque: full.torque, ...(full.power === undefined ? null : { power: full.power }) } };
+}
+
+/**
+ * Höchstwerte von vor 1.27 ohne eigene Angabe mit Reibung: max = { obd, gross, … }. Die Drehzahl am höchsten Punkt fehlt, darum zählt eine übliche.
+ * own = Die Werte sind schon ohne Reibung.
+ */
+export function splitMax(max, ccm, own) {
+  if (max.gross || !ccm || !(max.obd?.torque > 0 || max.obd?.power > 0)) return max;
+  const top = max.obd.rpm ?? 6000;
+  const gross = {};
+  const net = {};
+  for (const [key, rpm] of [['torque', 0.55 * top], ['power', 0.92 * top]]) {
+    const v = max.obd[key];
+    if (!(v > 0)) continue;
+    const loss = key === 'torque' ? frictionOf(ccm, rpm) : (frictionOf(ccm, rpm) * rpm) / 7023.5;
+    net[key] = own ? v : Math.max(0, v - loss);
+    gross[key] = own ? v + loss : v;
+  }
+  return { ...max, obd: { ...max.obd, ...net }, gross };
 }
 
 /**
@@ -175,6 +210,7 @@ export function supported(bytes, base) {
 const hex = (n) => n.toString(16).toUpperCase().padStart(2, '0');
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 const SLOW = 3; // s zwischen langsamen Werten
+const GEAR = [0x0c, 0x0d]; // Drehzahl und Tempo, daraus wird der Gang
 
 /**
  * Fragt reihum die gewünschten Werte ab. write(text) schickt an den Adapter, seine Antworten kommen über receive(text) zurück.
@@ -231,7 +267,7 @@ export class Elm {
       if (first.length) pids = new Set(first);
       else await wait(2000); // Zündung noch aus
     }
-    for (const base of [0x20, 0x40, 0x60, 0x80]) {
+    for (const base of [0x20, 0x40, 0x60, 0x80, 0xa0]) {
       if (!pids?.has(base)) break;
       supported(answerBytes(await this.ask(`01${hex(base)}`)), base).forEach((p) => pids.add(p));
     }
@@ -314,8 +350,12 @@ export class Elm {
         slowAt = Date.now();
       }
       // Seltenere Werte füllen freie Plätze der Sammelanfrage, sonst bekommen sie jede dritte Runde eine eigene
-      const free = (this.batch - (round.length % this.batch)) % this.batch;
-      const room = Math.min(mid.length, free || (count % 3 === 0 || !fast.size ? this.batch : 0));
+      // Drehzahl und Tempo fahren in jeder Sammelanfrage mit, damit der Gang so oft wie möglich kommt
+      const core = this.batch >= 4 && GEAR.every((p) => fast.has(p)) ? GEAR : [];
+      const size = this.batch - core.length;
+      const used = round.length - core.length;
+      const free = (size - (used % size)) % size;
+      const room = Math.min(mid.length, free || (count % 3 === 0 || !fast.size ? size : 0));
       for (let i = 0; i < room; i++) round.push(mid[midNext++ % mid.length]);
       count++;
       if (!round.length) {
@@ -323,31 +363,35 @@ export class Elm {
         if (count % 10 === 0) await this.check();
         continue;
       }
-      const fresh = new Set();
-      for (let i = 0; i < round.length; i += this.batch) {
-        const part = round.slice(i, i + this.batch);
-        const found = readPids(answerBytes(await this.ask(`01${part.map(hex).join('')}`)));
-        found.forEach((v, p) => {
-          this.known.set(p, v);
-          fresh.add(p);
-        });
+      const rest = round.filter((p) => !core.includes(p));
+      let heard = false;
+      for (let i = 0; i === 0 || i < rest.length; i += size) {
+        const part = [...core, ...rest.slice(i, i + size)];
+        const fresh = readPids(answerBytes(await this.ask(`01${part.map(hex).join('')}`)));
+        fresh.forEach((v, p) => this.known.set(p, v));
+        if (fresh.size) heard = true;
+        this.report(ways, fresh);
       }
-      misses = fresh.size ? 0 : misses + 1;
+      misses = heard ? 0 : misses + 1;
       // Manche Adapter können keine Sammelanfragen
       if (misses === 3 && this.batch > 1) this.batch = 1;
-      if (fresh.size) this.tell(true);
+      if (heard) this.tell(true);
       if (misses > 3) await wait(500);
       if (misses > 5) await this.check();
-      const values = {};
-      for (const way of ways) {
-        const { key, from, calc } = way;
-        const all = partsOf(way);
-        if (!from.some((p) => fresh.has(p)) || !all.every((p) => this.known.has(p))) continue;
-        const value = calc(...all.map((p) => this.known.get(p)));
-        if (value !== undefined && !Number.isNaN(value)) values[key] = value;
-      }
-      if (Object.keys(values).length && !this.closed) this.onValues(values);
     }
+  }
+
+  /** Rechnet aus einer Antwort die Werte aus. fresh = die neuen Einzelwerte, der erste eines Wegs muss dabei sein. */
+  report(ways, fresh) {
+    const values = {};
+    for (const way of ways) {
+      const { key, from, calc } = way;
+      const all = partsOf(way);
+      if (!fresh.has(from[0]) || !all.every((p) => this.known.has(p))) continue;
+      const value = calc(...all.map((p) => this.known.get(p)));
+      if (value !== undefined && !Number.isNaN(value)) values[key] = value;
+    }
+    if (Object.keys(values).length && !this.closed) this.onValues(values);
   }
 }
 
@@ -357,6 +401,7 @@ const KEEP = 320; // s, länger als der längste Lauf
 /** Verlauf der letzten Minuten, dazu aktueller Wert und Maximum seit dem Beginn des Laufs. */
 export class ObdLog {
   constructor() {
+    this.pedal = null; // kleinste und größte Pedalstellung dieses Autos, bleibt über die Läufe erhalten
     this.reset();
   }
 
@@ -365,6 +410,9 @@ export class ObdLog {
     this.now = {};
     this.at = {};
     this.max = {};
+    this.gross = {}; // höchstes Drehmoment und höchste Leistung mit Reibung
+    this.full = {}; // dasselbe jetzt gerade
+    this.min = {}; // nur LOW_VALUES
     this.t = 0;
     this.heard = 0; // Uhrzeit der letzten Werte, in ms
   }
@@ -374,8 +422,11 @@ export class ObdLog {
     return Date.now() - this.heard < QUIET;
   }
 
-  add(t, values) {
+  add(t, values, gross) {
     this.t = t;
+    this.full = gross ?? {};
+    for (const [key, v] of Object.entries(gross ?? {})) this.gross[key] = Math.max(this.gross[key] ?? 0, v);
+    if (values.pedal !== undefined) this.pedal = [Math.min(this.pedal?.[0] ?? 100, values.pedal), Math.max(this.pedal?.[1] ?? 0, values.pedal)];
     this.heard = Date.now();
     this.rows.push([t, values]);
     if (this.rows[0][0] < t - KEEP - 10) this.rows = this.rows.filter(([x]) => x >= t - KEEP);
@@ -383,16 +434,19 @@ export class ObdLog {
       this.now[key] = v;
       this.at[key] = t;
       this.max[key] = Math.max(this.max[key] ?? -Infinity, v);
+      if (LOW_VALUES.includes(key)) this.min[key] = Math.min(this.min[key] ?? Infinity, v);
     }
   }
 
   resetPeaks() {
     this.max = { ...this.now };
+    this.gross = {};
+    this.min = Object.fromEntries(Object.entries(this.now).filter(([key]) => LOW_VALUES.includes(key)));
   }
 
   /** Für die Kacheln: aktuelle Werte und Maxima der gewünschten keys. t ist die Zeit des Sensors. */
   view(keys, t) {
-    return { keys, now: Object.fromEntries(keys.filter((k) => t - this.at[k] < 5).map((k) => [k, this.now[k]])), max: { ...this.max } };
+    return { keys, now: Object.fromEntries(keys.filter((k) => t - this.at[k] < 5).map((k) => [k, this.now[k]])), max: { ...this.max }, min: { ...this.min }, gross: { ...this.gross }, full: this.full };
   }
 
   /** Werte eines Laufs als { rpm: [[Sekunden ab dem Anfang der Kurve, Wert], …] }, undefined ohne Daten. */

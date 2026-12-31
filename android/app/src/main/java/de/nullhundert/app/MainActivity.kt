@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import android.view.WindowManager
@@ -19,6 +20,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -65,8 +67,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -194,7 +200,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         refresh()
         setContent {
-            state?.let { NullhundertTheme(it.wallpaper, it.swapped, if (it.groundWhole) it.ground else Ground.PLAIN) { App(it) } }
+            state?.let { NullhundertTheme(it.apple, it.wallpaper, it.swapped, it.ground, it.groundWhole, it.switcher) { App(it) } }
         }
     }
 
@@ -233,12 +239,12 @@ class MainActivity : ComponentActivity() {
         state = UiState(
             Runs.shownPhase, Runs.all, Runs.own, Runs.cars, Runs.car, Runs.highest,
             Runs.splits, Runs.main, Runs.range, Runs.finished, Runs.shownDrives, Runs.signal, Runs.forces, Runs.hidden, Runs.design, Runs.voice, Runs.carLive, Runs.stopOnDisconnect, Runs.idleMinutes,
-            Runs.wallpaper, Runs.swapped, Runs.ground, Runs.groundWhole, Runs.symbols, Runs.tight, Runs.language, Runs.mph, Runs.rollout, Runs.launch,
+            Runs.wallpaper, Runs.swapped, Runs.ground, Runs.groundWhole, Runs.symbols, Runs.switcher, Runs.language, Runs.mph, Runs.kw, Runs.rollout, Runs.launch,
             Runs.demo, Runs.accuracy, Runs.gpsSource, listOfNotNull(Runs.gps, Runs.obd).map { it to Radio.status(it) }, Runs.measured, Runs.recordAll, Runs.obdValues, Runs.seenForces, Runs.obdSpeed,
             Radio.found.orEmpty(),
             if (!Radio.exists) Bluetooth.MISSING else if (!Radio.allowed) Bluetooth.DENIED else if (!Radio.isOn) Bluetooth.OFF else Bluetooth.ON,
-            MeasureService.canStartInCar(this), Runs.netTorque, Runs.shiftOn, Runs.shiftTone, Runs.shiftKind,
-            Runs.clearTop, Runs.stay, Runs.spot, Runs.tiles, Runs.statusLook
+            MeasureService.canStartInCar(this), Runs.grossCurve, Runs.shiftOn, Runs.shiftTone, Runs.shiftKind,
+            Runs.clearTop, Runs.stay, Runs.spot, Runs.tiles, Runs.statusLook, Runs.statusTurns, Runs.apple
         )
         keepScreenOn()
     }
@@ -255,6 +261,7 @@ class MainActivity : ComponentActivity() {
         val wanted = showsSpeed && visible && hasLocation
         if (counting && !(wanted && onLive)) {
             counting = false
+            speed.draws = false
             CarData.remember()
             Runs.saveTrip()
             Runs.viewer = null
@@ -272,6 +279,7 @@ class MainActivity : ComponentActivity() {
         }
         if (speedRuns && onLive && !counting) {
             counting = true
+            speed.draws = true
             speed.resetPeaks()
             Runs.beginTrip()
             Runs.log.reset()
@@ -297,7 +305,9 @@ class MainActivity : ComponentActivity() {
     private fun keepSpot(run: SavedRun) {
         if (Runs.spot?.time == run.time) Runs.spot = null else {
             Runs.spot = Spots.of(run)
-            toast(R.string.spot_kept_text)
+            // Dasselbe Ziel wie damals, sonst ließen sich die Fahrten nicht vergleichen
+            if (run.headline in Runs.splits) Runs.chooseMain(run.headline)
+            Toast.makeText(this, getString(R.string.spot_kept_text, Runs.main.title), Toast.LENGTH_LONG).show()
         }
     }
 
@@ -366,6 +376,7 @@ class MainActivity : ComponentActivity() {
     private var preparing by mutableStateOf<ShareKind?>(null)
 
     private fun share(run: SavedRun, kind: ShareKind) {
+        if (kind == ShareKind.LINK) return shareText("${run.about(Runs.rangeFocus).headlineText}, ${run.date()}\n" + Report(Language.wrap(this)).let { it.link(it.of(run)) })
         if (kind == ShareKind.SAVE_CSV || kind == ShareKind.SAVE_GPX) return save(run, kind == ShareKind.SAVE_GPX)
         val title = "${run.about(Runs.rangeFocus).headlineText}, ${run.date()}"
         share("nullhundert_", run.time, kind, title) { report ->
@@ -378,6 +389,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun share(drive: Drive, kind: ShareKind) {
+        if (kind == ShareKind.LINK) return shareText("${getString(R.string.drive_title)} ${date(drive.time)}\n" + Report(Language.wrap(this)).let { it.link(it.of(drive, Runs.drivePoints(drive.time))) })
         if (kind == ShareKind.SAVE_CSV || kind == ShareKind.SAVE_GPX) return save(drive, kind == ShareKind.SAVE_GPX)
         val title = "${getString(R.string.drive_title)} ${date(drive.time)}"
         share("nullhundert_fahrt_", drive.time, kind, title) { report ->
@@ -593,13 +605,37 @@ class MainActivity : ComponentActivity() {
             else -> tab
         }
         val inTab = page == tab
+        /** Wo die Einstellungen gleich aufgehen: devices, garage oder leer */
+        var target by rememberSaveable { mutableStateOf("") }
+        val openObd = {
+            if (state.devices.any { it.first.kind == null }) {
+                target = "devices"
+                setup = true
+            } else withPro { sub = "obd" }
+        }
+        // Die Ansichten der „Analyse“ machen beim schnellen Rollen nach unten Platz
+        val density = LocalDensity.current.density
+        var away by remember(page, view) { mutableStateOf(false) }
+        val rolling = remember(page, view) {
+            object : NestedScrollConnection {
+                private val hiding = Hiding()
+
+                override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                    if (page == "motor") away = hiding.moved(-consumed.y / density, SystemClock.uptimeMillis())
+                    return Offset.Zero
+                }
+            }
+        }
         fun goBack() {
             if (paywall) paywall = false else if (!closeEditing()) when (page) {
                 "share" -> sharing = false
                 "map" -> mapOpen = false
                 "run" -> openedTime = 0L // Kam der Lauf aus einer Fahrt, steht die wieder da
                 "drive" -> openedDrive = 0L
-                "settings" -> setup = false
+                "settings" -> {
+                    setup = false
+                    target = ""
+                }
                 else -> sub = ""
             }
         }
@@ -634,6 +670,13 @@ class MainActivity : ComponentActivity() {
             }
             onDispose { if (Radio.found != null) Radio.search(false) }
         }
+        // Nach einer Pause beginnt „Live“ von vorn
+        LaunchedEffect(state.phase, tab) {
+            while (true) {
+                Runs.freshLive()
+                delay(60_000)
+            }
+        }
         val ground = MaterialTheme.colorScheme.surfaceContainer
         val scroll = key(page) { TopAppBarDefaults.exitUntilCollapsedScrollBehavior() }
         val glass = rememberGlass()
@@ -641,10 +684,10 @@ class MainActivity : ComponentActivity() {
         val head = state.ground.takeIf { !state.groundWhole }?.head(isSystemInDarkTheme()) ?: bar
         Box {
             Scaffold(
-                Modifier.nestedScroll(scroll.nestedScrollConnection),
+                Modifier.nestedScroll(scroll.nestedScrollConnection).nestedScroll(rolling),
                 containerColor = ground,
                 topBar = {
-                    Column(if (state.clearTop) Modifier else Modifier.glassOver(glass, head, ground)) {
+                    Column(if (state.clearTop) Modifier.clearOver(head) else Modifier.glassOver(glass, head, ground)) {
                         MediumFlexibleTopAppBar(
                             title = {
                                 val name = when {
@@ -669,7 +712,10 @@ class MainActivity : ComponentActivity() {
                                         Icon(painterResource(R.drawable.chevron_back), stringResource(R.string.back))
                                     }
                                 } else {
-                                    ProfileMenu(state) { setup = true }
+                                    ProfileMenu(state) {
+                                        target = "garage"
+                                        setup = true
+                                    }
                                 }
                             },
                             actions = {
@@ -717,12 +763,12 @@ class MainActivity : ComponentActivity() {
                             Box(Modifier.fillMaxWidth().height(BAND)) {
                                 if (signal != null) SignalBand(signal, state.main, preview)
                             }
-                            // Drei Ansichten der Seite „Analyse“. Hier oben bleiben sie beim Rollen stehen.
-                            if (page == "motor") PrimaryTabRow(
-                                view, containerColor = Color.Transparent
-                            ) {
-                                listOf(R.string.run_word, R.string.comparison, R.string.tools).forEachIndexed { i, name ->
-                                    Tab(selected = view == i, onClick = { view = i }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant, text = { Text(stringResource(name), style = MaterialTheme.typography.titleMedium) })
+                            // Drei Ansichten der Seite „Analyse“. Nur beim schnellen Rollen nach unten verschwinden sie.
+                            if (page == "motor") AnimatedVisibility(!away) {
+                                PrimaryTabRow(view, containerColor = Color.Transparent) {
+                                    listOf(R.string.run_word, R.string.comparison, R.string.tools).forEachIndexed { i, name ->
+                                        Tab(selected = view == i, onClick = { view = i }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant, text = { Text(stringResource(name), style = MaterialTheme.typography.titleMedium) })
+                                    }
                                 }
                             }
                         }
@@ -751,14 +797,14 @@ class MainActivity : ComponentActivity() {
                     Box(Modifier.fillMaxSize()) {
                         when (shown) {
                             "measure" -> {
-                                MeasurePage(state, padding, { Runs.live?.current() ?: if (speedRuns) speed.current() else null }, { dialog = "learn" }, { openedDrive = it.time }) { openedTime = it.time }
+                                MeasurePage(state, padding, { Runs.live?.current() ?: if (speedRuns) speed.current() else null }, { dialog = "learn" }, openObd, { openedDrive = it.time }) { openedTime = it.time }
                                 ToggleMeasuring(
                                     state.phase == Phase.OFF,
                                     Modifier.align(Alignment.BottomCenter).padding(bottom = padding.calculateBottomPadding())
                                 )
                             }
-                            "speed" -> LivePage(state, padding, { dialog = "maxima" }, { dialog = "learn" }) { (Runs.live ?: speed).current() }
-                            "motor" -> MotorPage(state, padding, engineRun, { openedTime = it.time }, ::shareText, { dialog = "demo" }, { withPro { sub = "obd" } }, view, { shiftPreview = System.currentTimeMillis() }, { withPro { sub = it } }, { paywall = true }) {
+                            "speed" -> LivePage(state, padding, { dialog = "maxima" }, { dialog = "learn" }, openObd) { (Runs.live ?: speed).current() }
+                            "motor" -> MotorPage(state, padding, engineRun, { openedTime = it.time }, ::shareText, { sub = "demo" }, { withPro { sub = "obd" } }, view, { shiftPreview = System.currentTimeMillis() }, { withPro { sub = it } }, { paywall = true }) {
                                 val (a, b) = pairOf(state, engineRun, firstRun, secondRun)
                                 fun pick(first: SavedRun?, second: SavedRun?) {
                                     firstRun = first?.time ?: 0L
@@ -767,7 +813,7 @@ class MainActivity : ComponentActivity() {
                                 CompareView(state, a, b, { n, run ->
                                     // Wer die andere Fahrt wählt, tauscht beide
                                     if (n == 0) pick(run, if (run.time == b?.time) a else b) else pick(if (run.time == a?.time) b else a, run)
-                                }, { pick(b, a) }, ::keepSpot, ::shareText) { dialog = "demo" }
+                                }, { pick(b, a) }, ::shareText) { sub = "demo" }
                             }
                             "runs" -> RunsPage(state, padding, { openedTime = it.time }, { openedDrive = it.time }, ::chooseFile)
                             "run" -> opened?.let { run ->
@@ -799,12 +845,12 @@ class MainActivity : ComponentActivity() {
                                     val run = opened.about(Runs.rangeFocus)
                                     val zero = run.span().first
                                     val data = remember(run.time, zero, state.obdValues) { Track.channels(run, zero, detail = true).only { it in state.obdValues } }
-                                    if (run.info.track.size > 1) ReplayPage(data, remember(run.time) { Track.course(run.info.track, data.way, data.step) }, Track.finer(run, zero), Player.RUN, whole)
+                                    if (run.info.track.size > 1) ReplayPage(data, remember(run.time) { Track.course(run.info.track, data.way, data.step) }, Track.finer(run, zero), Player.RUN, whole, run.span().let { (from, to) -> Track.placeAt(run.info.track, from * 0.1) to Track.placeAt(run.info.track, to * 0.1) })
                                 } else if (drive != null) {
                                     val points = rememberPoints(drive)
                                     if (points != null && points.size > 1) {
                                         val data = remember(points) { DriveRecorder.channels(points, drive.obd) }
-                                        ReplayPage(data, remember(points) { points.track() }, 0f, Player.DRIVE, whole)
+                                        ReplayPage(data, remember(points) { points.track() }, 0f, Player.DRIVE, whole, points.first().let { Place(it.lat, it.lon) } to points.last().let { Place(it.lat, it.lon) })
                                     }
                                 }
                             }
@@ -834,6 +880,13 @@ class MainActivity : ComponentActivity() {
                                 sub = ""
                             }
                             "tiles" -> TilesPage(state, padding)
+                            "demo" -> DemoPage(padding) {
+                                setup = false
+                                target = ""
+                                sub = ""
+                                tab = if (Runs.demoKind == DemoKind.CURVES) "speed" else "measure"
+                                start(Runs.demoKind)
+                            }
                             "load" -> load?.let { LoadPage(it, padding) { next -> editing.load = next } }
                             else -> SettingsPage(
                                 state, padding,
@@ -843,19 +896,21 @@ class MainActivity : ComponentActivity() {
                                     stopOnDisconnect = { on -> change { Runs.stopOnDisconnect = on } },
                                     idleMinutes = { minutes -> change { Runs.idleMinutes = minutes } },
                                     wallpaper = { on -> change { Runs.wallpaper = on } },
+                                    apple = { on -> change { Runs.apple = on } },
                                     swapped = { on -> change { Runs.swapped = on } },
                                     ground = { change { Runs.ground = it } },
                                     groundWhole = { on -> change { Runs.groundWhole = on } },
                                     clearTop = { on -> change { Runs.clearTop = on } },
-                                    stay = { minutes -> change { Runs.stay = minutes } },
+                                    stay = { on -> change { Runs.stay = on } },
                                     symbols = { on -> change { Runs.symbols = on } },
-                                    tight = { on -> change { Runs.tight = on } },
+                                    switcher = { change { Runs.switcher = it } },
                                     signal = { chosen ->
                                         change { Runs.signal = chosen }
                                         preview = System.currentTimeMillis()
                                     },
                                     language = ::chooseLanguage,
                                     mph = { on -> change { Runs.mph = on } },
+                                    kw = { on -> change { Runs.kw = on } },
                                     rollout = { on -> change { Runs.rollout = on } },
                                     launch = { change { Runs.launch = it } },
                                     design = ::chooseDesign,
@@ -866,7 +921,7 @@ class MainActivity : ComponentActivity() {
                                             else -> sub = key
                                         }
                                     },
-                                    demo = { dialog = "demo" },
+                                    demo = { sub = "demo" },
                                     version = version,
                                     editCar = ::editCar,
                                     addCar = { editing.picker = Picker() },
@@ -876,7 +931,7 @@ class MainActivity : ComponentActivity() {
                                     obdSpeed = { on -> change { Runs.obdSpeed = on } },
                                     newSplit = { dialog = "split" }
                                 ),
-                                shown
+                                shown, target
                             )
                         }
                     }
@@ -900,20 +955,10 @@ class MainActivity : ComponentActivity() {
                     closeCar()
                 }
             }
-            "demo" -> Options(
-                stringResource(R.string.demo_which), "", R.string.cancel, close,
-                DEMOS.map { (kind, name) ->
-                    stringResource(name) to {
-                        setup = false
-                        tab = if (kind == DemoKind.CURVES) "speed" else "measure"
-                        start(kind)
-                    }
-                }
-            )
             "maxima" -> Question(
                 stringResource(R.string.reset_question), stringResource(R.string.reset_text), R.string.reset, close, Runs::resetHighest
             )
-            "learn" -> Question(stringResource(R.string.learn_title), stringResource(if ((Runs.live ?: speed).onBox) R.string.learn_box else R.string.learn_text), R.string.learn_yes, close, ::calibrate)
+            "learn" -> Question(stringResource(R.string.learn_title), (Runs.live ?: speed).onBox.let { stringResource(R.string.learn_source, stringResource(if (it) R.string.racebox else R.string.inner_sensor)) + "\n\n" + stringResource(if (it) R.string.learn_box else R.string.learn_text) }, R.string.learn_yes, close, ::calibrate)
             "assign" -> if (opened != null || drive != null) {
                 Options(
                     stringResource(if (opened != null) R.string.assign_title else R.string.assign_drive_title),
@@ -1045,7 +1090,7 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun <T : Split?> SplitMenu(chosen: T, items: List<T>, hint: Int, symbol: Int?, onChoose: (T) -> Unit) {
         var open by remember { mutableStateOf(false) }
-        val whole = stringResource(R.string.min_max, Units.dash)
+        val whole = stringResource(R.string.min_max, "-")
         val label = chosen?.label ?: whole
         val description = stringResource(hint, label)
         Box(Modifier.padding(end = 8.dp)) {
@@ -1177,14 +1222,9 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         val SUB_TITLES = mapOf(
-            "goal" to R.string.set_goal, "start" to R.string.set_start, "inCar" to R.string.in_car, "look" to R.string.set_look, "language" to R.string.set_language, "gps" to R.string.device_external, "obd" to R.string.device_obd, "measured" to R.string.values, "values" to R.string.values, "tiles" to R.string.tiles,
+            "goal" to R.string.set_goal, "start" to R.string.set_start, "inCar" to R.string.in_car, "look" to R.string.set_look, "language" to R.string.set_language, "gps" to R.string.device_external, "obd" to R.string.device_obd, "measured" to R.string.values, "values" to R.string.values, "tiles" to R.string.tiles, "demo" to R.string.demo,
             "level" to R.string.level_time, "power" to R.string.tool_power, "codes" to R.string.check_codes,
             "news" to R.string.news, "guide" to R.string.guide
-        )
-        val DEMOS = listOf(
-            DemoKind.LAUNCH to R.string.demo_launch, DemoKind.QUARTER to R.string.demo_quarter, DemoKind.BACK to R.string.demo_back, DemoKind.ROLLING to R.string.demo_rolling,
-            DemoKind.BRAKE to R.string.demo_brake, DemoKind.CURVES to R.string.demo_curves,
-            DemoKind.POOR_GPS to R.string.demo_poor, DemoKind.RACEBOX to R.string.demo_racebox, DemoKind.DRAGY to R.string.demo_dragy
         )
         const val MAX_FILE = 60_000_000 // Bytes
         const val MIN_SPAN = 10 // in der gewählten Einheit

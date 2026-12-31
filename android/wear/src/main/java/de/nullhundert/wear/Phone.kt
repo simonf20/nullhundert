@@ -21,8 +21,8 @@ data class Card(
     val on: Boolean = false, val button: String? = null, val goals: List<String> = emptyList(), val goal: Int = 0, val hint: String? = null, val goalTitle: String? = null,
 )
 
-/** Laufende Werte, etwa „74“, „km/h“, „3,5 s“ und wie weit es bis zum Ziel ist (0 bis 1). */
-data class Now(val speed: String = "–", val unit: String = "km/h", val seconds: String = "", val forces: String = "", val share: Float = 0f)
+/** Laufende Werte, etwa „74“, „km/h“, „3,5 s“ und wie weit es bis zum Ziel ist (0 bis 1). lights = GPS, Kalibrierung und OBD mit 1 = grün, -1 = rot, 0 = nicht vorhanden */
+data class Now(val speed: String = "–", val unit: String = "km/h", val seconds: String = "", val forces: String = "", val share: Float = 0f, val lights: List<Pair<String, Int>> = emptyList())
 
 /** Verbindung zur App auf dem Handy. Gemessen wird dort, die Uhr zeigt und steuert. */
 class Phone(private val context: Context) : DataClient.OnDataChangedListener, MessageClient.OnMessageReceivedListener {
@@ -59,7 +59,10 @@ class Phone(private val context: Context) : DataClient.OnDataChangedListener, Me
 
     fun toggle() = send(if (card.on) "stop" else "start")
 
-    fun choose(index: Int) = send("goal $index")
+    /** Dasselbe Ziel noch einmal ändert am Handy nichts, dann käme auch keine Antwort. */
+    fun choose(index: Int) {
+        if (index != card.goal) send("goal $index")
+    }
 
     /** Bleibt der neue Stand aus, ist das Handy weg oder Android hat den Start dort abgelehnt. */
     private fun send(command: String) {
@@ -81,7 +84,7 @@ class Phone(private val context: Context) : DataClient.OnDataChangedListener, Me
     override fun onMessageReceived(message: com.google.android.gms.wearable.MessageEvent) {
         if (message.path != LIVE) return
         val map = DataMap.fromByteArray(message.data)
-        main.post { now = Now(map.getString("speed", "–"), map.getString("speedUnit", "km/h"), map.getString("seconds", ""), map.getString("forces", ""), map.getFloat("share", 0f)) }
+        main.post { now = Now(map.getString("speed", "–"), map.getString("speedUnit", "km/h"), map.getString("seconds", ""), map.getString("forces", ""), map.getFloat("share", 0f), map.getStringArray("lightNames").orEmpty().toList().zip(map.getIntegerArrayList("lights").orEmpty())) }
     }
 
     private fun take(map: DataMap) = show(

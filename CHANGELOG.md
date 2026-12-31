@@ -1,5 +1,271 @@
 # Änderungen
 
+## 1.28
+
+### Android 1.28.3
+
+- Karte: Google Maps vorbereitet. Sobald beim Bauen ein Schlüssel hinterlegt ist, ersetzt sie die Karte von OpenStreetMap
+- Smartwatch: Erneutes Wählen desselben Ziels meldet nicht mehr fälschlich, man solle die App auf dem Handy öffnen
+- „Zündung und Klopfen“ nennt, dass der Zündwinkel über OBD nur für Zylinder 1 gilt
+- Diagramme zeigen die Zeit am Griff mit zwei Nachkommastellen. Die Fahrtdetails nennen die Abtastrate des OBD-Adapters
+- Gang: Nennt das Fahrzeug den Gang selbst über OBD (Norm seit 2019), zeigt die App seine Angabe, sonst rechnet sie wie bisher
+- Analyse: neue Seite „Kennwerte“ mit Mitteldruck, Liefergrad und spezifischem Verbrauch samt üblichen Bereichen, dazu Kraftstoffdruck gegen Vorgabe
+- Volllast: Die App merkt sich je Fahrzeug die kleinste und größte Pedalstellung. Meldet das Auto auch voll durchgetreten nur etwa 85 %, gilt das als Anschlag. Volllast zählt ab 85 % dieses Pedalwegs. Kennt die App den Anschlag noch nicht, steht unter „Geräte“ und in der Analyse, wie man das Pedal anlernt
+- Gang: Diagramme rechnen ihn nach der Fahrt aus Drehzahl und Geschwindigkeit nach, auch bei bestehenden Fahrten
+- Fahrtdetails: Die Erklärung zur bisherigen Bestfahrt steht über dem Diagramm. Beim Merken des Startpunkts steht das Ziel mit Einheit in einer eigenen Zeile
+- Gang: Mit schnellen OBD-Adaptern lernte die App beim Anfahren mit schleifender Kupplung falsche Übersetzungen und zählte die Gänge zu hoch. Sie lernt sie jetzt einmal neu
+- Analyse: Seiten wie Gemisch, Kraftstoff sowie Luft und Last gibt es auch für Fahrten ohne Volllast, mit Hinweis. Neu sind Turbodrehzahl, Wastegate, Druck bei höchster Drehzahl, Ladeluftkühler, Abgas vor Turbo und der Abstand der Ansaugluft zur Außenluft, soweit das Fahrzeug sie meldet
+- „Zündung und Klopfen“ meldet ohne genügend Werte bei Volllast nicht mehr „Unauffällig“
+- Fahrtdetails: „Höhe (m ü. NHN)“. Das GPS im Handy lieferte die Höhe über dem Ellipsoid, in Deutschland knapp 50 m zu viel. Ab Android 14 rechnet die App sie um
+- „Reibung abziehen“ gilt für die ganze Leistungskurve: Kurve, Drehmoment und Leistung zeigen nur noch den gewählten Wert. Im Vergleich folgen auch die Höchstwerte und die Werte über OBD dem Schalter
+- Vergleich: „Geschätzte Leistung aus Beschleunigung“ statt „Leistung aus der Fahrt“
+- Geschätzte Motorleistung nur noch in einer Einheit, Antippen wechselt zwischen PS und kW
+- Android Auto: Alle Schalter sind voreingestellt an. Bestehende Einstellungen werden einmal umgestellt
+- Optik: „Farbschema iPhone“ übernimmt Flächen und Akzentfarben der iPhone-App, hell und dunkel. Das bisherige Schema bleibt voreingestellt
+- Smartwatch und Android Auto zeigen vor der Fahrt, ob GPS, Kalibrierung und OBD bereit sind
+- Android Auto: Bilder mit denselben Farbverläufen wie die Hauptkarte in der App
+
+### iPhone 1.28.3
+
+- Apple Watch: Erneutes Wählen desselben Ziels meldet nicht mehr fälschlich, man solle die App auf dem iPhone öffnen. Verspätete Nachrichten überschreiben keinen neueren Stand mehr
+- CarPlay: Live-Aktivität mit Statuszeile passt in die flache Kachel auf dem Dashboard
+- „Zündung und Klopfen“ nennt, dass der Zündwinkel über OBD nur für Zylinder 1 gilt
+- Diagramme zeigen die Zeit am Griff mit zwei Nachkommastellen. Die Fahrtdetails nennen die Abtastrate des OBD-Adapters
+- Gang: Nennt das Fahrzeug den Gang selbst über OBD (Norm seit 2019), zeigt die App seine Angabe, sonst rechnet sie wie bisher
+- Analyse: neue Seite „Kennwerte“ mit Mitteldruck, Liefergrad und spezifischem Verbrauch samt üblichen Bereichen, dazu Kraftstoffdruck gegen Vorgabe
+- Volllast: Die App merkt sich je Fahrzeug die kleinste und größte Pedalstellung. Meldet das Auto auch voll durchgetreten nur etwa 85 %, gilt das als Anschlag. Volllast zählt ab 85 % dieses Pedalwegs. Kennt die App den Anschlag noch nicht, steht unter „Geräte“ und in der Analyse, wie man das Pedal anlernt
+- Gang: Diagramme rechnen ihn nach der Fahrt aus Drehzahl und Geschwindigkeit nach, auch bei bestehenden Fahrten
+- Analyse: Der Leistungsverlust durch warme Ansaugluft steht in PS oder kW statt in km/h
+- Fahrtdetails: Die Erklärung zur bisherigen Bestfahrt steht über dem Diagramm. Beim Merken des Startpunkts steht das Ziel mit Einheit in einer eigenen Zeile
+- Gang: Mit schnellen OBD-Adaptern lernte die App beim Anfahren mit schleifender Kupplung falsche Übersetzungen und zählte die Gänge zu hoch. Sie lernt sie jetzt einmal neu
+- Analyse: Seiten wie Gemisch, Kraftstoff sowie Luft und Last gibt es auch für Fahrten ohne Volllast, mit Hinweis. Neu sind Turbodrehzahl, Wastegate, Druck bei höchster Drehzahl, Ladeluftkühler, Abgas vor Turbo und der Abstand der Ansaugluft zur Außenluft, soweit das Fahrzeug sie meldet
+- „Zündung und Klopfen“ meldet ohne genügend Werte bei Volllast nicht mehr „Unauffällig“
+- Fahrtdetails: „Höhe (m ü. NHN)“
+- „Reibung abziehen“ gilt für die ganze Leistungskurve: Kurve, Drehmoment und Leistung zeigen nur noch den gewählten Wert. Im Vergleich folgen auch die Höchstwerte und die Werte über OBD dem Schalter
+- Vergleich: „Geschätzte Leistung aus Beschleunigung“ statt „Leistung aus der Fahrt“
+- Geschätzte Motorleistung nur noch in einer Einheit, Antippen wechselt zwischen PS und kW
+- CarPlay: Alle Schalter sind voreingestellt an. Bestehende Einstellungen werden einmal umgestellt
+- CarPlay (Live-Aktivität) und Apple Watch zeigen vor der Fahrt, ob GPS, Kalibrierung und OBD bereit sind
+- Live-Aktivität in der Farbe des Zustands: grün bereit, orange im Lauf, blau fertig, gold Bestwert
+- Apple Watch: Karte mit denselben Farbverläufen und derselben Schrift wie in der App
+
+### Android 1.28.2
+
+- Transparente Kopfleiste: Hinter dem Titel liegt ein weicher Verlauf, damit er über dem Inhalt lesbar bleibt
+- Optik: „Kopfleiste“, „Switch Elemente“ und „Visualisierung Messmodus“ statt „App Head“, „Switch“ und „Anzeige beim Messen“. „Statusbar“ steht jetzt hier statt bei den Kacheln
+- Vergleich: Die Leistungskurve steht ganz oben und hebt wie der Verlauf wahlweise Fahrt 1 oder Fahrt 2 hervor. Neu ist die Tabelle „Teildistanzen“. Bei Leistung und Drehmoment steht dabei, ob die Reibung enthalten ist. Der Startpunkt lässt sich nur noch in den Fahrtdetails merken
+- Analyse: Die Einzelheiten haben eigene Seiten für Drehmoment gegen Vorgabe, Kraftstoff, Abgas und Bordspannung, je nachdem, was das Fahrzeug meldet. Auf jeder Seite steht, ob etwas auffällig ist
+- „Drehmoment gegen Vorgabe“ rechnet Istwert und Vorgabe auf derselben Grundlage. Bisher war nur der Istwert ohne Reibung, das meldete fälschlich eine Begrenzung
+- Kalibrieren nennt die „Quelle Gyrosensor“: RaceBox oder „intern Android“
+- Fahrtdetails: „Max. Beschleunigung quer“ wechselt beim Antippen zwischen höchstem Wert, links und rechts. Abspielknopf und Geschwindigkeit sitzen auf der kleinen Karte oben links
+- Große Karte: Über dem Diagramm stehen in einer Zeile die Werte der gewählten Größen, höchstens vier
+- Unterseiten: Der Abstand vom Kopf zur ersten Kachel ist so groß wie der zwischen den Kacheln
+- Demo: Fahrszenario, GPS (intern, RaceBox oder dragy) und OBD-Adapter sind frei kombinierbar, die Auswahl bleibt gespeichert
+- Ziel und Abschnitte: 60–100 km/h ist neu vorkonfiguriert, 0–200 und 60–100 kommen in bestehende Listen einmal dazu
+- „Garage öffnen“ im Profilmenü führt direkt zur Garage. Bezeichnungen: auf dem iPhone CarPlay und Apple Watch, auf Android Android Auto und Smartwatch
+- Voreinstellungen: Kopfleiste transparent, Filter Button nur als Symbol, Statusbar in einer Kachel und ganz oben auf „Messen“ und „Live“. Der voreingestellte Wert steht in der Optik immer zuerst
+- Leuchtrand, Wachsender Rand und Schaltempfehlung am Rand folgen den runden Ecken des jeweiligen Displays. Der Radius kommt vom System, je Ecke einzeln
+
+### iPhone 1.28.2
+
+- Optik: „Kopfleiste“, „Switch Elemente“ und „Visualisierung Messmodus“ statt „App Head“, „Switch“ und „Anzeige beim Messen“. „Statusbar“ steht jetzt hier statt bei den Kacheln
+- Vergleich: Die Leistungskurve steht ganz oben und hebt wie der Verlauf wahlweise Fahrt 1 oder Fahrt 2 hervor. Neu ist die Tabelle „Teildistanzen“. Bei Leistung und Drehmoment steht dabei, ob die Reibung enthalten ist. Der Startpunkt lässt sich nur noch in den Fahrtdetails merken
+- Analyse: Die Einzelheiten haben eigene Seiten für Drehmoment gegen Vorgabe, Kraftstoff, Abgas und Bordspannung, je nachdem, was das Fahrzeug meldet. Auf jeder Seite steht, ob etwas auffällig ist
+- „Drehmoment gegen Vorgabe“ rechnet Istwert und Vorgabe auf derselben Grundlage. Bisher war nur der Istwert ohne Reibung, das meldete fälschlich eine Begrenzung
+- Kalibrieren nennt die „Quelle Gyrosensor“: RaceBox oder „intern iPhone“
+- Fahrtdetails: „Max. Beschleunigung quer“ wechselt beim Antippen zwischen höchstem Wert, links und rechts. Abspielknopf und Geschwindigkeit sitzen auf der kleinen Karte oben links
+- Große Karte: Über dem Diagramm stehen in einer Zeile die Werte der gewählten Größen, höchstens vier
+- Große Karte: Beim Einklappen schiebt sich der untere Bereich aus dem Bild, statt seine Höhe zu ändern. Die Karte dahinter bleibt damit ruhig
+- Unterseiten: Der Abstand vom Kopf zur ersten Kachel ist so groß wie der zwischen den Kacheln
+- Demo: Fahrszenario, GPS (intern, RaceBox oder dragy) und OBD-Adapter sind frei kombinierbar, die Auswahl bleibt gespeichert
+- Ziel und Abschnitte: 60–100 km/h ist neu vorkonfiguriert, 0–200 und 60–100 kommen in bestehende Listen einmal dazu
+- „Garage öffnen“ im Profilmenü führt direkt zur Garage. Bezeichnungen: auf dem iPhone CarPlay und Apple Watch, auf Android Android Auto und Smartwatch
+- Voreinstellungen: Kopfleiste transparent, Filter Button nur als Symbol, Statusbar in einer Kachel und ganz oben auf „Messen“ und „Live“. Der voreingestellte Wert steht in der Optik immer zuerst
+- Leuchtrand, Wachsender Rand und Schaltempfehlung am Rand folgen den runden Ecken des jeweiligen Displays, mit dem weichen Verlauf von Apple. Der Radius kommt aus der Größe des Displays, iOS nennt ihn nicht
+- Bestehende Einstellungen: Alte Voreinstellungen wechseln einmal auf die neuen
+
+### Android 1.28.1
+
+- Beschleunigung quer: „max.“ steht auch beim Messen dabei. In den Fahrtdetails stehen immer beide Richtungen, bei Fahrten von vor 1.27 ist die Richtung aus dem GPS geschätzt
+- Fahrzeugdaten: Der Titel nennt einmal, dass es Höchstwerte sind
+- Kalibrierung: Auf kurvigen Strecken verdreht sich die gelernte Fahrtrichtung nicht mehr und die Kalibrierung geht nicht mehr verloren. Werte aus Kurven zählen beim Lernen nicht mit. Auch gleichmäßiges Bremsen bis zum Stand löscht sie nicht mehr
+- Messen: Der G-Kreis in den Live-Werten ist entfernt, auf „Live“ bleibt er
+- Nullhundert PRO: „Externe GPS- und OBD-Geräte“ statt „Support von externen …“
+- Bezeichnungen: „Distanz“ steht für Messergebnisse (Beste Distanzen, Teildistanzen, Distanzmarken), „Strecke“ nur noch für den gefahrenen Weg
+
+### iPhone 1.28.1
+
+- Beschleunigung quer: „max.“ steht auch beim Messen dabei. In den Fahrtdetails stehen immer beide Richtungen, bei Fahrten von vor 1.27 ist die Richtung aus dem GPS geschätzt
+- Fahrzeugdaten: Der Titel nennt einmal, dass es Höchstwerte sind
+- Kalibrierung: Auf kurvigen Strecken verdreht sich die gelernte Fahrtrichtung nicht mehr und die Kalibrierung geht nicht mehr verloren. Werte aus Kurven zählen beim Lernen nicht mit. Auch gleichmäßiges Bremsen bis zum Stand löscht sie nicht mehr
+- Messen: Der G-Kreis in den Live-Werten ist entfernt, auf „Live“ bleibt er
+- Nullhundert PRO: „Externe GPS- und OBD-Geräte“ statt „Support von externen …“
+- Bezeichnungen: „Distanz“ steht für Messergebnisse (Beste Distanzen, Teildistanzen, Distanzmarken), „Strecke“ nur noch für den gefahrenen Weg
+
+### Android 1.28.0
+
+- Texte: durchgehend sachlich und fachlich formuliert, ohne direkte Anrede, etwa „Volllast“ statt „Vollgas“ und „Fahrzeug“ statt „Auto“
+- Interaktiver Link: Angaben und Verläufe sind mit einem gemeinsamen Wörterbuch gepackt (woerter.txt). Der Link hat höchstens 1900 statt rund 7000 Zeichen, je nach Umfang mit weniger Stützstellen. Lücken in den Messwerten machen ihn nicht mehr unlesbar. Links aus 1.27 zeigt die Seite nicht mehr an
+- „Kat vorn“ und „Kat hinten“ heißen wieder so
+- Bezeichnungen: „Zwischenzeiten“ und „Teilstrecken“ für die Tabellen je 10 km/h, „Distanzmarken“ für Zeiten nach fester Strecke wie ¼ Meile. „Strecke“ ersetzt überall „Weg“
+- Leistung in PS oder kW, Wahl unter „Sprache und Einheiten“. Antippen eines Leistungswerts wechselt vorübergehend überall die Einheit
+- Kacheln für Leistung und Drehmoment: Antippen wechselt Einheit und Reibung, Punkte zeigen die Auswahl. In den Fahrtdetails wählt der erste Tipp weiterhin die Stelle im Diagramm, die weiteren wechseln die Darstellung
+- Vergleich: Im Verlauf stehen immer beide Fahrten, die Legende hebt eine hervor. Darüber stehen ihre Werte und der Unterschied zur anderen. „Reibung abziehen“ gibt es auch hier, die Erklärung der Farben steht unter den Tabellen
+- Teilen: Gruppen „Bericht“, „Austausch mit Nullhundert“ und „Rohdaten“, Beschreibungen höchstens zwei Zeilen
+
+### iPhone 1.28.0
+
+- Texte: durchgehend sachlich und fachlich formuliert, ohne direkte Anrede, etwa „Volllast“ statt „Vollgas“ und „Fahrzeug“ statt „Auto“
+- Interaktiver Link: Angaben und Verläufe sind mit einem gemeinsamen Wörterbuch gepackt (woerter.txt). Der Link hat höchstens 1900 statt rund 7000 Zeichen, je nach Umfang mit weniger Stützstellen. Lücken in den Messwerten machen ihn nicht mehr unlesbar. Links aus 1.27 zeigt die Seite nicht mehr an
+- „Kat vorn“ und „Kat hinten“ heißen wieder so
+- Bezeichnungen: „Zwischenzeiten“ und „Teilstrecken“ für die Tabellen je 10 km/h, „Distanzmarken“ für Zeiten nach fester Strecke wie ¼ Meile. „Strecke“ ersetzt überall „Weg“
+- Leistung in PS oder kW, Wahl unter „Sprache und Einheiten“. Antippen eines Leistungswerts wechselt vorübergehend überall die Einheit
+- Kacheln für Leistung und Drehmoment: Antippen wechselt Einheit und Reibung, Punkte zeigen die Auswahl. In den Fahrtdetails wählt der erste Tipp weiterhin die Stelle im Diagramm, die weiteren wechseln die Darstellung
+- Vergleich: Im Verlauf stehen immer beide Fahrten, die Legende hebt eine hervor. Darüber stehen ihre Werte und der Unterschied zur anderen. „Reibung abziehen“ gibt es auch hier, die Erklärung der Farben steht unter den Tabellen
+- Teilen: Gruppen „Bericht“, „Austausch mit Nullhundert“ und „Rohdaten“, Beschreibungen höchstens zwei Zeilen
+- Kurzanleitung in den Einstellungen: Titel und Abstand zum Kopf
+
+## 1.27
+
+### Android 1.27.1
+
+- Statuszeile: wieder nur eine Zeile. Vor der Messung lösen sich GPS, Abweichung und Satelliten alle 5 Sekunden ab, im selben Takt Kalibrierung und RaceBox Gyro sowie OBD und der Name des Adapters. Während der Messung steht die Abweichung, alle 8 Sekunden kurz die Satelliten
+- Große Karte: Sie bleibt beim Ziehen an der Schublade ruhig stehen, statt sich ständig neu zu zeichnen. Die Auswahl der Werte unter dem Diagramm lässt sich einklappen
+- Geschätzte Motorleistung: kW deutlich kleiner
+- „Kat vorn“ und „Kat hinten“ heißen jetzt „Vor Kat“ und „Nach Kat“
+- Favorit: Der Knopf steht am Ende der Fahrt, oben zeigt eine Zeile Stern und Name. Zwei Hinweistexte in den Fahrtdetails sind weg
+
+### iPhone 1.27.1
+
+- Statuszeile: wieder nur eine Zeile. Vor der Messung lösen sich GPS, Abweichung und Satelliten alle 5 Sekunden ab, im selben Takt Kalibrierung und RaceBox Gyro sowie OBD und der Name des Adapters. Während der Messung steht die Abweichung, alle 8 Sekunden kurz die Satelliten
+- Große Karte: Sie bleibt beim Ziehen an der Schublade ruhig stehen, statt sich ständig neu zu zeichnen. Die Auswahl der Werte unter dem Diagramm lässt sich einklappen
+- Geschätzte Motorleistung: kW deutlich kleiner
+- „Kat vorn“ und „Kat hinten“ heißen jetzt „Vor Kat“ und „Nach Kat“
+- Favorit: Der Knopf steht am Ende der Fahrt, oben zeigt eine Zeile Stern und Name. Zwei Hinweistexte in den Fahrtdetails sind weg
+- Titel über der großen Karte: im dunklen Design weiß auf dunkler Kapsel, im hellen umgekehrt
+- Fahrtdetails und Einstellungen: Der Kopf scheint durch, der Inhalt rollt sichtbar darunter
+
+### Android 1.27.0
+
+- Tempo: Es kommt vom GPS. Der Sensor füllt nur ab 9 km/h die Zeit bis zum nächsten Wert und darf sich nur begrenzt davon entfernen. Vorher lief es davon, wenn das GPS kein Tempo kannte und jemand das Handy bewegte
+- Lauf ohne GPS: endet nach 6 Sekunden, statt endlos weiterzulaufen. Höchstwerte der G-Kräfte zählen erst in Fahrt
+- Kalibrierung: Die App nimmt von selbst die übliche Lage an, sobald das Handy im Stand 1,5 Sekunden ruhig liegt. Passt der Sensor nicht zum GPS, lernt sie neu
+- „Warte auf GPS“ erscheint im Stand erst nach 20 statt 4 Sekunden ohne neuen Wert
+- Statuszeile: Namen stehen bei jeder Kachelart fest, Einzelheiten darunter, während der Messung nur beim GPS
+- Leistung und Drehmoment: überall ohne die Reibung im Motor (mit Hubraum in der Garage), der Wert ohne Abzug steht klein darunter. Der Schalter unter der Leistungskurve ist immer da und ändert nur die Kurve
+- „Beschleunigung quer“: ein Betrag, darunter links und rechts
+- Favoriten mit Stern und Name, eigener Filter unter „Fahrten“. Sie werden nie automatisch gelöscht
+- Fahrtdetails: Karte der G-Kräfte, geschätzte Motorleistung auch in kW, Erklärung der gestrichelten Linie
+- Vergleich: beide Fahrten oder nur eine im Diagramm
+- Große Karte: Umschalter für Diagramm, Werte und Start/Ende
+- Teilen: interaktiver Link, der die Fahrt in sich trägt. Kein Link mehr zum Repo
+- „Live“ beginnt nach 10 Minuten ohne Fahrt von vorn
+- Startklar nach dem Verlassen: nur noch, solange Android Auto verbunden ist, statt für eine feste Zeit
+- Neue Bezeichnungen, etwa „Zeiten Detail“, „Tools“, „Höhe (ü.d.M.)“ und in den Texten zu PRO
+
+### iPhone 1.27.0
+
+- Tempo: Es kommt vom GPS. Der Sensor füllt nur ab 9 km/h die Zeit bis zum nächsten Wert und darf sich nur begrenzt davon entfernen. Vorher lief es davon, wenn das GPS kein Tempo kannte und jemand das Handy bewegte
+- Lauf ohne GPS: endet nach 6 Sekunden, statt endlos weiterzulaufen. Höchstwerte der G-Kräfte zählen erst in Fahrt
+- Kalibrierung: Die App nimmt von selbst die übliche Lage an, sobald das Handy im Stand 1,5 Sekunden ruhig liegt. Passt der Sensor nicht zum GPS, lernt sie neu
+- „Warte auf GPS“ erscheint im Stand erst nach 20 statt 4 Sekunden ohne neuen Wert
+- Statuszeile: Namen stehen bei jeder Kachelart fest, Einzelheiten darunter, während der Messung nur beim GPS
+- Leistung und Drehmoment: überall ohne die Reibung im Motor (mit Hubraum in der Garage), der Wert ohne Abzug steht klein darunter. Der Schalter unter der Leistungskurve ist immer da und ändert nur die Kurve
+- „Beschleunigung quer“: ein Betrag, darunter links und rechts
+- Favoriten mit Stern und Name, eigener Filter unter „Fahrten“. Sie werden nie automatisch gelöscht
+- Fahrtdetails: Karte der G-Kräfte, geschätzte Motorleistung auch in kW, Erklärung der gestrichelten Linie
+- Vergleich: beide Fahrten oder nur eine im Diagramm
+- Große Karte: Umschalter für Diagramm, Werte und Start/Ende
+- Teilen: interaktiver Link, der die Fahrt in sich trägt. Kein Link mehr zum Repo
+- „Live“ beginnt nach 10 Minuten ohne Fahrt von vorn
+- Startklar nach dem Verlassen: nur noch, solange CarPlay verbunden oder die App auf der Uhr offen ist, statt für eine feste Zeit
+- Blätter im dunklen Design wieder in den Farben der Seiten, der Kopf durchscheinend grau. Der Titel über der großen Karte steht auf einer Kapsel
+- Neue Bezeichnungen, etwa „Zeiten Detail“, „Tools“, „Höhe (ü.d.M.)“ und in den Texten zu PRO
+
+## 1.26
+
+### Android 1.26.0
+
+- Status: Punkt und Name stehen mittig, bei jeder Kachelart
+- Status in drei Kacheln: Der Name bleibt stehen, darunter Abweichung und Satelliten, der Sensor der Kalibrierung und der Name des OBD-Adapters. Fehlt etwas, steht dort „Kein Signal“, „Noch offen“, „Getrennt“ oder „Verbinden“
+- Automatischer Statuslauf: Jede Angabe steht 3 statt 2,5 Sekunden
+
+### iPhone 1.26.0
+
+- Status: Punkt und Name stehen mittig, bei jeder Kachelart
+- Status in drei Kacheln: Der Name bleibt stehen, darunter Abweichung und Satelliten, der Sensor der Kalibrierung und der Name des OBD-Adapters. Fehlt etwas, steht dort „Kein Signal“, „Noch offen“, „Getrennt“ oder „Verbinden“
+- Automatischer Statuslauf: Jede Angabe steht 3 statt 2,5 Sekunden
+- Kacheln zum Wischen (Zeiten, Wege, Fahrdynamik, Fahrzeugdaten): Die Karte richtet sich nur noch nach der gezeigten Seite, auch solange die anderen noch nicht gemessen sind
+
+## 1.25
+
+### Android 1.25.0
+
+- Fahrtdetails: „Nächste Messung hier starten“ sitzt direkt unter der kleinen Karte, die Koordinaten von Start und Ende stehen in der großen Karte
+- Große Karte: Diagramm, Werte und Koordinaten zum Blättern, nach unten wischen klappt sie ein
+- 10er-Schritte und Vergleich: Die Einheiten stehen über den Spalten oder in eckigen Klammern hinter dem Namen, Abschnitte heißen etwa „0-100 km/h“
+- Leistungskurve: Die App sucht zusammenhängende Anstiege der Drehzahl, ein Abfall heißt geschaltet. Den Gang braucht sie dafür nicht mehr. Meldet ein Auto bei Vollgas nur rund 80 % Gaspedal, zählt das als Vollgas. Die Kurve entsteht jetzt immer, darunter steht das maximale Gaspedal. Ohne Vollgas zählt sie nicht für Trend und Schaltempfehlung. Frühere Fahrten rechnet die App damit neu
+- Gang über OBD: Drehzahl und Tempo stecken in jeder Abfrage, die App lernt die Gänge schneller und zählt auch, solange nur der zweite Gang bekannt ist
+- Messwerte mit Minimum: Querbeschleunigung (Linkskurve negativ), Zündwinkel, Lambda, Gemischkorrektur, Kraftstoffdruck, Bordspannung und Akkustand
+- Beschleunigung und Verzögerung heißen „längs“
+
+### iPhone 1.25.0
+
+- Fahrtdetails: „Nächste Messung hier starten“ sitzt direkt unter der kleinen Karte, die Koordinaten von Start und Ende stehen in der großen Karte
+- Große Karte: Diagramm, Werte und Koordinaten zum Blättern, nach unten wischen klappt sie ein
+- 10er-Schritte und Vergleich: Die Einheiten stehen über den Spalten oder in eckigen Klammern hinter dem Namen, Abschnitte heißen etwa „0-100 km/h“
+- Leistungskurve: Die App sucht zusammenhängende Anstiege der Drehzahl, ein Abfall heißt geschaltet. Den Gang braucht sie dafür nicht mehr. Meldet ein Auto bei Vollgas nur rund 80 % Gaspedal, zählt das als Vollgas. Die Kurve entsteht jetzt immer, darunter steht das maximale Gaspedal. Ohne Vollgas zählt sie nicht für Trend und Schaltempfehlung. Frühere Fahrten rechnet die App damit neu
+- Gang über OBD: Drehzahl und Tempo stecken in jeder Abfrage, die App lernt die Gänge schneller und zählt auch, solange nur der zweite Gang bekannt ist
+- Messwerte mit Minimum: Querbeschleunigung (Linkskurve negativ), Zündwinkel, Lambda, Gemischkorrektur, Kraftstoffdruck, Bordspannung und Akkustand
+- Beschleunigung und Verzögerung heißen „längs“
+
+## 1.24
+
+### Android 1.24.0
+
+- Einstellungen, Kacheln: „Status“ steht so groß da wie die übrigen Namen, „(GPS, Kalibrierung, OBD)“ kleiner dahinter
+- „Umschalter“: in Grau, Blau oder passend zum gewählten Hintergrund, neu auch auf Android
+- Status: GPS, Kalibrierung und OBD laufen durch und zeigen alle 2,5 Sekunden Quelle, Abweichung, Satelliten und den Namen des Adapters. Abschalten lässt sich das unter „Kacheln“, dann wechselt ein Tipp. „Kalibrieren?“ nennt die Quelle
+- „Nächste Messung hier starten“ stellt das Ziel der gewählten Fahrt ein, die erste Ansage nennt ihr Ergebnis
+- „Optik“: „Leiste oben“ heißt „Kopf“, „Auswahl oben rechts“ heißt „Knopf für Ziel und Filter“
+- Der Strich in Abschnitten steht immer ohne Abstand, 0-100. Die Einstellung dafür entfällt
+- Neu eingerichtet zeigt die App beim Messen den Leuchtrand
+
+### iPhone 1.24.0
+
+- Einstellungen, Kacheln: „Status“ steht so groß da wie die übrigen Namen, „(GPS, Kalibrierung, OBD)“ kleiner dahinter
+- Behoben: Das Widget bat nach einer Weile darum, die App zu öffnen, obwohl sie offen oder mit CarPlay verbunden war. Es erfährt jetzt laufend, dass die App noch wach ist, und zeichnet sich beim Öffnen immer neu
+- Behoben: Hatte iOS die Live-Aktivität beendet (nach 8 Stunden) oder war sie weggewischt, kam sie beim Starten nicht wieder. Die App merkt das jetzt und legt beim Start in der geöffneten App eine neue an
+- „Umschalter“: neben Grau und Blau auch passend zum gewählten Hintergrund
+- Status: GPS, Kalibrierung und OBD laufen durch und zeigen alle 2,5 Sekunden Quelle, Abweichung, Satelliten und den Namen des Adapters. Abschalten lässt sich das unter „Kacheln“, dann wechselt ein Tipp. „Kalibrieren?“ nennt die Quelle
+- „Nächste Messung hier starten“ stellt das Ziel der gewählten Fahrt ein, die erste Ansage nennt ihr Ergebnis
+- „Optik“: „Leiste oben“ heißt „Kopf“, „Auswahl oben rechts“ heißt „Knopf für Ziel und Filter“
+- Der Strich in Abschnitten steht immer ohne Abstand, 0-100. Die Einstellung dafür entfällt
+- Neu eingerichtet zeigt die App beim Messen den Leuchtrand
+
+## 1.23
+
+### Android 1.23.0
+
+- G-Kräfte als Karte: Eine Fläche zeigt den stärksten Wert in jeder Richtung, alle 15 Grad mit einem Punkt. Davor bewegt sich nur noch der orange Punkt, der Strich dorthin ist weg. Jedes Profil hat seine Karte, sie bleibt gespeichert und beginnt mit „Werte zurücksetzen“ von vorn. Bewegungen des Handys im Stand zählen nicht
+- 1-ft-Zeile in den 10er-Schritten: „0-100 (1 ft)“ in der Größe der übrigen Zeiten
+- Teilen: Die Gruppen heißen „Dokument“, „Für App-Import“ und „Daten“
+- Status antippen: GPS wechselt zwischen Genauigkeit und Zahl der Satelliten, auch beim GPS im Handy. OBD zeigt den Namen des Adapters, ohne Verbindung öffnet es die Geräte
+- Analyse: Fahrt, Vergleich und Werkzeuge verschwinden beim schnellen Rollen nach unten und kommen beim Rollen nach oben wieder
+- „Nächste Messung hier starten“ steht in der Fahrt weiter oben, unter „Analyse öffnen“
+- Gedeckte Leiste oben scheint nur noch minimal durch, Kacheln im dunklen Design minimal heller
+
+### iPhone 1.23.0
+
+- G-Kräfte als Karte: Eine Fläche zeigt den stärksten Wert in jeder Richtung, alle 15 Grad mit einem Punkt. Davor bewegt sich nur noch der orange Punkt, der Strich dorthin ist weg. Jedes Profil hat seine Karte, sie bleibt gespeichert und beginnt mit „Werte zurücksetzen“ von vorn. Bewegungen des Handys im Stand zählen nicht
+- 1-ft-Zeile in den 10er-Schritten: „0-100 (1 ft)“ in der Größe der übrigen Zeiten
+- Teilen: Die Gruppen heißen „Dokument“, „Für App-Import“ und „Daten“
+- Status antippen: Bei RaceBox und dragy wechselt die Genauigkeit zur Zahl der Satelliten. iOS nennt sie für das eigene GPS nicht, dort steht die Zahl der Werte pro Sekunde. OBD zeigt den Namen des Adapters, ohne Verbindung öffnet es die Geräte
+- Analyse: Fahrt, Vergleich und Werkzeuge verschwinden beim schnellen Rollen nach unten und kommen beim Rollen nach oben wieder
+- „Nächste Messung hier starten“ steht in der Fahrt weiter oben, unter „Analyse öffnen“
+- Hintergrund „Nur Kopf“ mit gedeckter Leiste: Der Inhalt läuft unter der Leiste weich aus
+- Dunkles Design: Hintergrund in Einstellungen und Fahrtdetails schwarz wie auf den übrigen Seiten, die Kacheln bleiben heller
+
 ## 1.22
 
 ### Android 1.22.0

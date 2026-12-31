@@ -8,6 +8,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.translate
@@ -32,14 +33,18 @@ fun Modifier.glassUnder(glass: Glass, ground: Color) = if (!CAN_BLUR) this else 
     drawLayer(glass.page)
 }
 
-/** Anteil der Leistenfarbe, der Rest scheint durch. */
+/** Anteil der Leistenfarbe unten und oben, der Rest scheint durch. Oben gedeckt heißt: nur minimal. */
 private const val COVER = 0.78f
+private const val COVER_TOP = 0.93f
 
 /** Deckt so, dass die Leiste über dem leeren Hintergrund genau die Farbe bar hat. */
-private fun cover(bar: Color, ground: Color): Color {
-    fun part(want: Float, below: Float) = ((want - below * (1 - COVER)) / COVER).coerceIn(0f, 1f)
-    return Color(part(bar.red, ground.red), part(bar.green, ground.green), part(bar.blue, ground.blue), COVER)
+private fun cover(bar: Color, ground: Color, share: Float): Color {
+    fun part(want: Float, below: Float) = ((want - below * (1 - share)) / share).coerceIn(0f, 1f)
+    return Color(part(bar.red, ground.red), part(bar.green, ground.green), part(bar.blue, ground.blue), share)
 }
+
+/** Für die transparente Leiste oben: Der Inhalt bleibt dahinter sichtbar, der Titel lesbar. Nach unten läuft die Farbe aus. */
+fun Modifier.clearOver(bar: Color) = drawBehind { drawRect(Brush.verticalGradient(0f to bar.copy(alpha = 0.88f), 0.7f to bar.copy(alpha = 0.72f), 1f to bar.copy(alpha = 0f))) }
 
 /** Für die Leisten: oben am Bildschirm, mit bottom = true unten. */
 fun Modifier.glassOver(glass: Glass, bar: Color, ground: Color, bottom: Boolean = false) = if (!CAN_BLUR) background(bar) else clipToBounds().drawBehind {
@@ -48,5 +53,5 @@ fun Modifier.glassOver(glass: Glass, bar: Color, ground: Color, bottom: Boolean 
     layer.renderEffect = BlurEffect(radius, radius, TileMode.Clamp)
     layer.record { translate(top = if (bottom) size.height - glass.page.size.height else 0f) { drawLayer(glass.page) } }
     drawLayer(layer)
-    drawRect(cover(bar, ground))
+    drawRect(cover(bar, ground, if (bottom) COVER else COVER_TOP))
 }

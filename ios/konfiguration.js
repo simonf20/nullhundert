@@ -1,7 +1,7 @@
 // Was auf „Messen“ und „Live“ zu sehen ist: Messwerte, Kacheln und die Anzeige beim Messen. Dazu die Blätter in den Einstellungen.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, PanResponder, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
-import { Chips, FORCES, Icon, LinkRow, STATUS_LOOKS, SwitchRow, tabular, useTheme } from './anzeige';
+import { FORCES, Icon, LinkRow, SwitchRow, tabular, useTheme } from './anzeige';
 import { activeCar } from './garage';
 import { Grip, LockProvider } from './griff';
 import { FAST_VALUES, VALUES, fitting } from './obd';
@@ -10,10 +10,10 @@ import { t, unitText } from './sprache';
 
 /** Kacheln je Seite in der Reihenfolge ab Werk. */
 const TILES = {
-  measure: ['Messen', [['main', 'Hauptkachel'], ['sources', 'Status (GPS, Kalibrierung, OBD)'], ['live', 'Live-Werte'], ['last', 'Letzte Fahrt'], ['best', 'Bestwerte']]],
-  speed: ['Live', [['dial', 'Hauptkachel'], ['sourcesLive', 'Status (GPS, Kalibrierung, OBD)'], ['values', 'Messwerte']]],
+  measure: ['Messen', [['sources', 'Statusbar'], ['main', 'Hauptkachel'], ['live', 'Live-Werte'], ['last', 'Letzte Fahrt'], ['best', 'Bestwerte']]],
+  speed: ['Live', [['sourcesLive', 'Statusbar'], ['dial', 'Hauptkachel'], ['values', 'Messwerte']]],
 };
-const TILE_NAMES = { ...Object.fromEntries(Object.values(TILES).flatMap(([, tiles]) => tiles)), circle: 'G-Kreis' };
+const TILE_NAMES = Object.fromEntries(Object.values(TILES).flatMap(([, tiles]) => tiles));
 export const isTile = (key) => key in TILE_NAMES;
 /** Schlüssel der Kacheln einer Seite in der gewählten Reihenfolge. page ist 'measure' oder 'speed'. */
 export function tilesOf(cfg, page) {
@@ -21,10 +21,13 @@ export function tilesOf(cfg, page) {
   const own = (cfg.order?.[page] ?? []).filter((key) => all.includes(key));
   return [...new Set([...own, ...all])];
 }
+/** Bis 1.28.1 stand der Status an zweiter Stelle. Wer nichts verschoben hat, bekommt die neue Reihenfolge. */
+export function newOrder(order) {
+  const old = { measure: 'main,sources,live,last,best', speed: 'dial,sourcesLive,values' };
+  return Object.fromEntries(Object.entries(order).filter(([page, list]) => list.join() !== old[page]));
+}
 /** Bis 1.21 galt die Statuszeile für beide Seiten zusammen. */
 export const oldHidden = (hidden, order) => (!order && hidden.includes('sources') ? [...hidden, 'sourcesLive'] : hidden);
-/** Beim Messen zählt der Platz für die Werte. */
-export const HIDDEN = ['circle'];
 
 /** Fahrzeugdaten, die zum Auto passen. */
 const offered = (cfg) => fitting(cfg.devices.obd, activeCar(cfg));
@@ -44,7 +47,7 @@ const Sheet = ({ children }) => (
   <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.page}>{children}</ScrollView>
 );
 
-function CheckRow({ label, detail, on, locked, first, role = 'checkbox', onPress }) {
+export function CheckRow({ label, detail, on, locked, first, role = 'checkbox', onPress }) {
   const { C, s } = useTheme();
   return (
     <Pressable
@@ -92,19 +95,19 @@ export function MeasuredPicker({ cfg, onChange }) {
   const fast = keys.filter((key) => FAST_VALUES.includes(key) && !['power', 'gear'].includes(key)).map((key) => t(VALUES[key].name)).join(', ');
   return (
     <Sheet>
-      <Text style={[s.soft, styles.hint]}>{t('Angehakte Werte misst die App, und sie stehen als Kacheln auf „Messen“ und „Live“. Was du nach der Fahrt siehst, wählst du unter „Anzeige“.')}</Text>
+      <Text style={[s.soft, styles.hint]}>{t('Ausgewählte Werte werden erfasst und als Kacheln auf „Messen“ und „Live“ dargestellt. Die Darstellung nach der Fahrt wird unter „Anzeige“ festgelegt.')}</Text>
       <ValueLists
         forces={cfg.forces} keys={keys} chosen={chosen} onForces={(forces) => onChange({ forces })} onKeys={(measured) => onChange({ measured })}
         hint={(
           <>
-            <View style={s.list}><SwitchRow first label={t('Übrige für die Analyse mitschreiben')} value={cfg.recordAll} onChange={(recordAll) => onChange({ recordAll })} /></View>
-            <Text style={[s.soft, styles.hint]}>{t(cfg.recordAll ? 'Beim Messen fragt die App auch die nicht angehakten Werte ab, ohne Kachel. Die Analyse braucht sie.' : 'Die App fragt nur die angehakten Werte ab, dafür öfter. Der Analyse fehlen dann Angaben, etwa zu Zustand und Schaltpunkten.')}</Text>
+            <View style={s.list}><SwitchRow first label={t('Weitere Werte für die Analyse erfassen')} value={cfg.recordAll} onChange={(recordAll) => onChange({ recordAll })} /></View>
+            <Text style={[s.soft, styles.hint]}>{t(cfg.recordAll ? 'Nicht ausgewählte Werte werden für die Analyse mit erfasst, jedoch nicht als Kachel dargestellt.' : 'Nur ausgewählte Werte werden abgefragt, dafür mit höherer Abtastrate. Die Analyse ist dann eingeschränkt, z. B. bei Zustand und Schaltpunkten.')}</Text>
           </>
         )} />
       <Text style={[s.soft, styles.hint]}>
         {[
-          !devices.obd && t('Zu sehen, sobald ein OBD-Adapter verbunden ist.'), t('{x} fragt die App so oft wie möglich ab, die übrigen in den Lücken dazwischen.', { x: fast }),
-          t(devices.obd?.offers ? 'Hier stehen nur Werte, die dein Auto liefert.' : 'Nicht jedes Auto liefert alles. Nach dem ersten Verbinden stehen hier nur noch die Werte deines Autos.'),
+          !devices.obd && t('Verfügbar bei verbundenem OBD-Adapter.'), t('{x} werden mit höchster Abtastrate abgefragt, die übrigen Werte nachrangig.', { x: fast }),
+          t(devices.obd?.offers ? 'Es werden nur vom Fahrzeug unterstützte Werte aufgeführt.' : 'Der Umfang ist fahrzeugabhängig. Nach der ersten Verbindung werden nur unterstützte Werte aufgeführt.'),
         ].filter(Boolean).join(' ')}
       </Text>
     </Sheet>
@@ -116,7 +119,7 @@ export function ValuePicker({ cfg, onChange }) {
   const { s } = useTheme();
   return (
     <Sheet>
-      <Text style={[s.soft, styles.hint]}>{t('Gilt für alles nach der Fahrt: Bestwerte, Fahrtdetails, Diagramme, Karte, Verläufe und Vergleich. Zu sehen ist nur, was bei der Fahrt aufgezeichnet wurde. Was die App misst, wählst du unter „Messung“.')}</Text>
+      <Text style={[s.soft, styles.hint]}>{t('Gilt für Bestwerte, Fahrtdetails, Diagramme, Karte und Vergleich. Dargestellt werden nur aufgezeichnete Werte. Die Erfassung wird unter „Messung“ festgelegt.')}</Text>
       <ValueLists
         forces={cfg.seenForces} keys={Object.keys(VALUES)} chosen={cfg.obdValues} onForces={(seenForces) => onChange({ seenForces })} onKeys={(obdValues) => onChange({ obdValues })} />
     </Sheet>
@@ -166,9 +169,13 @@ function DragRow({ id, label, index, count, on, onSwitch, onMove, onDrop }) {
     onMove(id, place);
     onDrop();
   };
+  const [name, rest] = label.split(' ('); // Der Zusatz in Klammern steht kleiner dahinter
   return (
     <Animated.View style={[styles.drag, { top, backgroundColor: C.card }, dragged && styles.lifted]}>
-      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={[s.text, { flex: 1 }, !on && { color: C.soft }]}>{label}</Text>
+      <View accessible accessibilityLabel={label} style={styles.name}>
+        <Text numberOfLines={1} style={[s.text, !on && { color: C.soft }]}>{name}</Text>
+        {rest && <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={[s.soft, { flex: 1, fontSize: 13 }]}>({rest}</Text>}
+      </View>
       <Switch accessibilityLabel={label} value={on} onValueChange={onSwitch} style={{ alignSelf: 'center' }} trackColor={{ true: C.button, false: C.off }} />
       <Grip>
         {(hold) => (
@@ -215,7 +222,7 @@ function TileList({ page, cfg, onChange }) {
   );
 }
 
-/** Blatt für die Kacheln auf „Messen“ und „Live“: ausblenden, verschieben und wie der Status aussieht. */
+/** Blatt für die Kacheln auf „Messen“ und „Live“: ausblenden und verschieben. */
 export function TilePicker({ cfg, onChange }) {
   const { s } = useTheme();
   const [held, setHeld] = useState(false);
@@ -225,15 +232,10 @@ export function TilePicker({ cfg, onChange }) {
       <LockProvider value={setHeld}>
         <Text accessibilityRole="header" style={[s.heading, { marginTop: 0 }]}>{t('Messen')}</Text>
         <TileList page="measure" cfg={cfg} onChange={onChange} />
-        <View style={s.list}>
-          <SwitchRow first label={t('G-Kreis in den Live-Werten')} value={!cfg.hidden.includes('circle')} onChange={(on) => onChange({ hidden: on ? cfg.hidden.filter((k) => k !== 'circle') : [...cfg.hidden, 'circle'] })} />
-        </View>
         <Text accessibilityRole="header" style={s.heading}>{t('Live')}</Text>
         <TileList page="speed" cfg={cfg} onChange={onChange} />
-        <Text style={[s.soft, styles.hint]}>{t('Zum Verschieben rechts am Griff ziehen.')}</Text>
+        <Text style={[s.soft, styles.hint]}>{t('Reihenfolge über den Griff rechts ändern.')}</Text>
         {changed && <View style={s.list}><LinkRow first label={t('Reihenfolge zurücksetzen')} onPress={() => onChange({ order: {} })} /></View>}
-        <Text accessibilityRole="header" style={s.heading}>{t('Status')}</Text>
-        <Chips value={cfg.statusLook} onChange={(statusLook) => onChange({ statusLook })} choices={STATUS_LOOKS.map(([key, name]) => [key, t(name)])} />
       </LockProvider>
     </ScrollView>
   );
@@ -280,10 +282,11 @@ export function SignalPicker({ cfg, onPick }) {
 }
 
 const styles = StyleSheet.create({
-  page: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 20, gap: 12 },
+  page: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 20, gap: 12 },
   hint: { paddingHorizontal: 4, fontSize: 13 },
   drag: { position: 'absolute', left: 0, right: 0, height: ROW, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 20 },
   lifted: { zIndex: 1, elevation: 6, boxShadow: '0 3px 12px rgba(0, 0, 0, 0.28)' },
   handle: { width: 56, height: ROW, alignItems: 'center', justifyContent: 'center', gap: 4 },
+  name: { flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: 5 },
   under: { position: 'absolute', left: 20, right: 0, bottom: 0, height: StyleSheet.hairlineWidth },
 });

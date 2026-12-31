@@ -2,7 +2,11 @@
 import { add, dot, len, mul, sub } from './messung';
 
 const G = 9.81;
-const HOLD = 15000; // ms, so lange gilt im Stand der letzte GPS-Wert
+const HOLD = 30000; // ms, so lange gilt im Stand der letzte GPS-Wert
+const DRIVING = 1.4; // m/s, ab dann zählen die G-Kräfte für die Karte
+const CURVE = 1; // m/s², ab dieser Querbeschleunigung laut GPS lernt die App die Fahrtrichtung nicht weiter
+const MOVING = 2.5; // m/s, erst ab dann schreibt der Sensor das GPS-Tempo fort
+const AHEAD = 2; // s, höchstens so lange nach dem letzten GPS-Wert
 const EXACT = 15; // m, wie MAX_ACCURACY in laeufe.js
 const ZERO = { x: 0, y: 0, z: 0 };
 const angle = (a, b) => (Math.acos(Math.min(1, Math.max(-1, dot(a, b) / len(a) / len(b)))) * 180) / Math.PI;
@@ -22,13 +26,16 @@ function axesOf(rest, front) {
 }
 
 /**
+ * Das Tempo kommt vom GPS. Der Sensor füllt nur in Fahrt die Zeit bis zum nächsten Wert und darf sich nie weit davon entfernen.
  * Die Fahrtrichtung lernt die App beim Fahren: Sie vergleicht die GPS-Beschleunigung mit dem Sensor.
  * Neuere Werte zählen mehr, darum passt sie sich an, wenn das Handy umgelegt wird.
- * Das Gelernte bleibt gespeichert und gilt wieder, sobald das Gerät gleich geneigt liegt. Von Hand geht es im Stand, siehe calibrate.
+ * Vorher nimmt sie die übliche Lage an, sobald das Gerät ruhig liegt. Das Gelernte bleibt gespeichert und gilt wieder, sobald es gleich geneigt liegt.
  */
 export class LiveTracker {
   constructor() {
     this.signal = { at: 0 }; // GPS für die Statusanzeige, siehe note
+    this.map = () => null; // Karte der G-Kräfte, in die gerade gezeichnet wird, sonst null
+    this.shownMap = () => null;
     this.saved = {}; // Zuletzt gelernte Achsen, je Sensor: { phone, box }
     this.onSaved = null;
     this.keeps = true; // false in der Demo: Ihre Werte gelten nicht für das Handy
@@ -38,6 +45,8 @@ export class LiveTracker {
   reset() {
     this.last = null;
     this.lastFix = null;
+    this.base = null; // Letztes gültiges GPS-Tempo: { t, speed, rate }
+    this.waiting = null; // Höchste G-Kräfte, seit das GPS zuletzt Fahrt gemeldet hat
     this.smooth = ZERO;
     this.slow = ZERO;
     this.speed = 0;
@@ -58,9 +67,12 @@ export class LiveTracker {
   }
 
   resetPeaks() {
+    this.waiting = null;
     this.peakForward = 0;
     this.peakBrake = 0;
     this.peakSide = 0;
+    this.peakLeft = 0;
+    this.peakRight = 0;
     this.peakSpeed = this.speed * 3.6; // km/h
   }
 
@@ -81,7 +93,8 @@ export class LiveTracker {
     this.wam = ZERO;
     this.axes = null; // rest, ahead, side
     this.offSince = null;
-    this.wanted = false; // Im Stand kalibrieren, sobald das Gerät ruhig liegt
+    this.wanted = false; // Von Hand gewünscht, dann bleibt auch die angenommene Richtung gespeichert
+    this.missed = 0; // So oft passte der Sensor zuletzt nicht zum GPS
     this.calmSince = null;
   }
 
@@ -92,21 +105,29 @@ export class LiveTracker {
     this.wanted = true;
   }
 
-  /** Liegt das Gerät ruhig, gilt die gespeicherte Richtung wieder, wenn die Neigung passt, oder auf Wunsch die übliche Lage. */
+  /** Liegt das Gerät ruhig, gilt die gespeicherte Richtung wieder, wenn die Neigung passt, sonst im Stand die übliche Lage. */
   settle(s) {
-    const calm = len(sub(this.smooth, this.slow)) < 0.3 && Math.abs(len(this.slow) - G) < 0.6;
-    if (!calm) this.calmSince = null;
-    else if (this.calmSince === null) this.calmSince = s.t;
-    if (!calm || s.t - this.calmSince < 1.5) return;
+    if (!this.calm(s)) return;
     const known = this.keeps && this.saved[this.boxed ? 'box' : 'phone'];
     if (known && angle(known.rest, this.slow) < 10) this.axes = axesOf(this.slow, known.ahead);
-    else if (this.wanted && this.speed === 0) {
+    else if ((this.speed < MOVING || !this.keeps) && (this.keeps || !this.boxed)) { // Manche Demo beginnt in Fahrt
       // RaceBox: x zeigt nach vorn. Handy in der Halterung: Der Rücken zeigt nach vorn, flach liegend die Oberkante.
       const front = this.boxed ? { x: 1, y: 0, z: 0 } : Math.abs(this.slow.z) < 0.8 * len(this.slow) ? { x: 0, y: 0, z: -1 } : { x: 0, y: 1, z: 0 };
       this.axes = axesOf(this.slow, front);
-      this.keep();
+      if (this.wanted) this.keep();
     }
-    if (this.axes) this.wanted = false;
+    if (!this.axes) return;
+    this.map()?.mark();
+    this.wanted = false;
+  }
+
+  /** Ob das Gerät seit 1,5 s ruhig liegt. Etwas Zittern in der Hand ist erlaubt. Gleichmäßiges Bremsen oder Beschleunigen sieht für den Sensor auch ruhig aus, das verrät das GPS. */
+  calm(s) {
+    const pulls = this.base && s.t - this.base.t < 3 && Math.abs(this.base.rate) > 1;
+    const calm = !pulls && len(sub(this.smooth, this.slow)) < 0.5 && Math.abs(len(this.slow) - G) < 0.6;
+    if (!calm) this.calmSince = null;
+    else if (this.calmSince === null) this.calmSince = s.t;
+    return calm && s.t - this.calmSince >= 1.5;
   }
 
   /** Speichert die Achsen, wenn sie sich spürbar geändert haben. */
@@ -134,14 +155,23 @@ export class LiveTracker {
     this.count++;
     if (!this.axes) this.settle(s);
     if (!this.axes) return;
+    // Im Stand anders hingelegt oder in die Hand genommen: Die alte Ruhelage stimmt nicht mehr
+    if (this.calm(s) && this.speed < MOVING && angle(this.axes.rest, this.slow) > 10) return this.forget();
 
     const { rest, ahead, side } = this.axes;
     const d = sub(this.smooth, rest);
     const along = dot(d, ahead);
-    this.speed = Math.max(0, this.speed + along * dt);
-    this.peakForward = Math.max(this.peakForward, along / G);
-    this.peakBrake = Math.max(this.peakBrake, -along / G);
-    this.peakSide = Math.max(this.peakSide, Math.abs(dot(d, side)) / G);
+    this.predict(s.t, along * dt);
+    const across = dot(d, side) / G;
+    this.waiting ??= { t: s.t, gas: 0, brake: 0, left: 0, right: 0 };
+    const w = this.waiting;
+    w.gas = Math.max(w.gas, along / G);
+    w.brake = Math.max(w.brake, -along / G);
+    w.left = Math.max(w.left, -across);
+    w.right = Math.max(w.right, across);
+    if (this.base?.speed > MOVING && s.t - this.base.t < 4) this.countPeaks();
+    // Starke Kräfte nach oben oder unten kommen nicht vom Fahren, dann bewegt jemand das Handy
+    if (this.offSince === null && Math.abs(dot(d, rest)) / len(rest) < 0.4 * G) this.map()?.add(dot(d, side) / G, along / G, this.lastFix?.speed > DRIVING);
 
     // Handy umgelegt: neu lernen. Beim Beschleunigen wirkt mehr als nur die Schwerkraft, dann liegt es noch richtig.
     if (len(sub(this.slow, rest)) > 5 && Math.abs(len(this.slow) - len(rest)) < 1) {
@@ -153,6 +183,29 @@ export class LiveTracker {
     } else {
       this.offSince = null;
     }
+    return undefined;
+  }
+
+  /** Höchstwerte zählen erst, wenn das GPS bestätigt, dass das Auto fährt. */
+  countPeaks() {
+    const w = this.waiting;
+    this.waiting = null;
+    if (!w) return;
+    this.peakForward = Math.max(this.peakForward, w.gas);
+    this.peakBrake = Math.max(this.peakBrake, w.brake);
+    this.peakLeft = Math.max(this.peakLeft, w.left);
+    this.peakRight = Math.max(this.peakRight, w.right);
+    this.peakSide = Math.max(this.peakSide, w.left, w.right);
+  }
+
+  /** Schreibt das Tempo bis zum nächsten GPS-Wert fort. Je stärker es zuletzt im GPS stieg oder fiel, desto weiter darf es sich entfernen. */
+  predict(t, change) {
+    const { base } = this;
+    if (!base || base.speed < MOVING) return;
+    const age = t - base.t;
+    if (age > AHEAD) return;
+    const reach = (Math.max(0, age) + 0.5) * (2 + 1.8 * Math.abs(base.rate));
+    this.speed = Math.max(0, base.speed - reach, Math.min(base.speed + reach, this.speed + change));
   }
 
   /** Zwischenwert eines externen GPS: Das Tempo ist damit immer frisch, gelernt wird weiter nur einmal pro Sekunde. */
@@ -160,26 +213,43 @@ export class LiveTracker {
     if (fix.source === 'obd') return;
     this.seen = Date.now();
     this.speed = fix.speed < 0.4 ? 0 : fix.speed;
+    this.base = { t: fix.t, speed: fix.speed, rate: this.base?.rate ?? 0 };
     this.peakSpeed = Math.max(this.peakSpeed, this.speed * 3.6);
   }
 
   onFix(fix) {
     this.note(fix, Date.now());
+    this.map()?.confirm(!fix.guess && fix.speed > DRIVING);
     const before = this.lastFix;
     this.lastFix = fix;
     this.seen = Date.now();
-    if (fix.speed < 0.4) this.speed = 0;
-    else if (!this.axes) this.speed = fix.speed;
-    else this.speed += (fix.speed - this.speed) * 0.5;
     const seconds = before ? fix.t - before.t : 0;
     const rate = (fix.speed - (before?.speed ?? 0)) / seconds;
+    if (!fix.guess) {
+      this.speed = fix.speed < 0.4 ? 0 : !this.axes || fix.speed < MOVING || !(this.base?.speed >= MOVING) ? fix.speed : (this.speed + fix.speed) / 2;
+      this.base = { t: fix.t, speed: fix.speed, rate: before && !before.guess && seconds > 0 && seconds < 2.5 ? rate : 0 };
+      if (fix.speed > MOVING) this.countPeaks();
+      else if (fix.speed < 0.4 || fix.t - this.waiting?.t > 3) this.waiting = null; // Im Stand oder in der Hand bewegt
+    } else if (!this.base || fix.t - this.base.t > 4) this.speed = 0; // Tempo unbekannt
     // Ohne gültiges Tempo oder mit einem Sprung im GPS stimmt der Vergleich nicht
     if (before && !before.guess && !fix.guess && seconds > 0 && seconds < 2.5 && this.count >= 5 && Math.abs(rate) < 15) {
-      this.learn(mul(this.sum, 1 / this.count), rate, seconds);
+      const mean = mul(this.sum, 1 / this.count);
+      // In Kurven zieht es zur Seite. Fällt das mit Gas oder Bremse zusammen, würde sich die gelernte Richtung verdrehen
+      const turn = before.course === undefined || fix.course === undefined ? 0 : ((fix.course - before.course + 540) % 360) - 180;
+      if (!(((Math.abs(turn) * Math.PI) / 180 / seconds) * fix.speed > CURVE)) this.learn(mean, rate, seconds);
+      this.check(mean, rate);
     }
     if (this.speed * 3.6 > this.peakSpeed) this.peakSpeed = Math.min(this.speed, fix.speed + 1) * 3.6;
     this.sum = ZERO;
     this.count = 0;
+  }
+
+  /** Passt der Sensor mehrmals nacheinander nicht zum GPS, liegt das Gerät anders als gedacht. */
+  check(mean, rate) {
+    if (!this.axes) return;
+    const off = Math.abs(dot(sub(mean, this.axes.rest), this.axes.ahead) - rate) > 3;
+    this.missed = off ? this.missed + 1 : 0;
+    if (this.missed >= 4) this.forget();
   }
 
   learn(mean, rate, seconds) {
@@ -198,6 +268,8 @@ export class LiveTracker {
     const rest = sub(mul(this.wm, 1 / this.w), mul(raw, this.wa / this.w));
     const axes = axesOf(rest, raw);
     if (!axes) return;
+    if (!this.axes) this.map()?.mark();
+    else if (angle(this.axes.ahead, axes.ahead) > 25) this.map()?.back(); // Bis hierher war die Richtung nur angenommen
     this.axes = axes;
     this.wanted = false;
     this.keep();
@@ -208,8 +280,10 @@ export class LiveTracker {
     const s = this.signal;
     const fine = fix.accuracy === undefined || fix.accuracy <= EXACT;
     const source = fix.source === 'obd' ? null : fix.source ?? null;
-    if (!this.status(now).on) this.signal = { at: now, still: fix.speed < 0.5, good: fine, source, accuracy: fix.accuracy };
+    if (!this.status(now).on) this.signal = { at: now, still: fix.speed < 0.5, good: fine, source, accuracy: fix.accuracy, satellites: fix.satellites };
     else {
+      s.satellites = fix.satellites;
+
       s.at = now;
       s.still = fix.speed < 0.5;
       s.accuracy = fix.accuracy === undefined || s.accuracy === undefined || source !== s.source ? fix.accuracy : s.accuracy * 0.7 + fix.accuracy * 0.3;
@@ -226,11 +300,11 @@ export class LiveTracker {
     }
   }
 
-  /** GPS für die Statusanzeige, entprellt: { on, good, source, accuracy }. Im Stand meldet sich das GPS seltener, dann gilt der letzte Wert länger. */
+  /** GPS für die Statusanzeige, entprellt: { on, good, source, accuracy, satellites }. satellites kennt nur ein externes GPS. Im Stand meldet sich das GPS seltener, dann gilt der letzte Wert länger. */
   status(now = Date.now()) {
-    const { at, still, good, source, accuracy } = this.signal;
+    const { at, still, good, source, accuracy, satellites } = this.signal;
     const on = at > 0 && now - at < (still ? HOLD : 6000);
-    return on ? { on, good, source, accuracy } : { on: false, good: false, source: null };
+    return on ? { on, good, source, accuracy, satellites } : { on: false, good: false, source: null };
   }
 
   /** forward und right in g, right nach rechts positiv. aligned: Fahrtrichtung ist bekannt. */
@@ -243,6 +317,6 @@ export class LiveTracker {
       base.forward = dot(d, this.axes.ahead) / G;
       base.right = dot(d, this.axes.side) / G;
     }
-    return { ...base, peakForward: this.peakForward, peakBrake: this.peakBrake, peakSide: this.peakSide, peakSpeed: this.peakSpeed };
+    return { ...base, peakForward: this.peakForward, peakBrake: this.peakBrake, peakSide: this.peakSide, peakLeft: this.peakLeft, peakRight: this.peakRight, peakSpeed: this.peakSpeed, map: this.shownMap()?.points ?? [] };
   }
 }

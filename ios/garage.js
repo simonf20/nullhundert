@@ -2,6 +2,7 @@
 // auto = { id, make, model, year, ccm, fuel, kw, zero, drive, engineKw, electricKw, ...VALUES, tyre, mod }
 // mod = null oder { kw, ...VALUES, tyre, note } mit allem, was von der Serie abweicht. Leere Werte sind null.
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { inKw, powerName } from './einheit';
 import { decimal, t } from './sprache';
 
 const LIST = 'https://simonf20.github.io/nullhundert/';
@@ -42,13 +43,13 @@ export function frontalArea({ area, width, height }) {
   return area ?? (width && height ? (width * height * FILL) / 10000 : null);
 }
 
-export const powerText = (kw) => `${Math.round(kw)} kW (${Math.round(toPs(kw))} PS)`;
+export const powerText = (kw) => (inKw() ? `${Math.round(kw)} kW (${Math.round(toPs(kw))} PS)` : `${Math.round(toPs(kw))} PS (${Math.round(kw)} kW)`);
 export const engineText = ({ ccm, fuel }) => [ccm ? `${decimal(ccm / 1000, 1)} l` : null, FUELS[fuel] && t(FUELS[fuel])].filter(Boolean).join(' ');
 
 /** Leistung, Gewicht und Leistungsgewicht in einer Zeile, nur was bekannt ist. */
 export function specText({ kw, nm, kg }) {
   return [
-    kw && powerText(kw), nm && `${Math.round(nm)} Nm`, kg && `${Math.round(kg)} kg`, kw && kg && `${decimal(kg / toPs(kw), 1)} kg/PS`,
+    kw && powerText(kw), nm && `${Math.round(nm)} Nm`, kg && `${Math.round(kg)} kg`, kw && kg && `${decimal(kg / (inKw() ? kw : toPs(kw)), 1)} kg/${powerName()}`,
   ].filter(Boolean).join(' · ');
 }
 
@@ -65,6 +66,12 @@ export function carOf(run, cfg) {
 export const activeCar = (cfg) => cfg.cars.find((c) => c.id === cfg.car) ?? null;
 
 /** Zu wem ein Lauf gehört. Jeder Gast zählt für sich, ab dem Moment, in dem „Gast“ gewählt wurde. */
+/** Kleinste und größte Pedalstellung, die das Auto des Laufs je gemeldet hat. run darf auch { car, guest } sein. */
+export const pedalRange = (cfg, run) => {
+  const owner = run.demo ? 'demo' : ownerOf(run);
+  const highest = run.demo ? undefined : cfg.maxima?.[owner]?.obd?.pedal;
+  return [...(cfg.learned[owner]?.pedal ?? []), ...(highest === undefined ? [] : [highest])];
+};
 export const ownerOf = (run) => run.car?.id ?? `guest${run.guest ?? ''}`;
 
 /** Läufe des gewählten Profils. */
@@ -83,11 +90,11 @@ export const toLoadForm = (load) => ({
 /** Prüft die Beladung. Liefert { load } oder { error }. */
 export function readLoad({ people, extra, tank, temperature }) {
   const kg = parse(extra) ?? 0;
-  if (!(kg >= 0 && kg <= 2000)) return { error: t('Der Wert bei „{x}“ passt nicht.', { x: t('Gepäck') }) };
+  if (!(kg >= 0 && kg <= 2000)) return { error: t('Ungültiger Wert bei „{x}“.', { x: t('Gepäck') }) };
   const cold = temperature.trim().startsWith('-');
   const degrees = parse(temperature.trim().replace(/^-/, ''));
   const value = degrees === null ? null : cold ? -degrees : degrees;
-  if (value !== null && !(value >= -40 && value <= 60)) return { error: t('Der Wert bei „{x}“ passt nicht.', { x: t('Außentemperatur') }) };
+  if (value !== null && !(value >= -40 && value <= 60)) return { error: t('Ungültiger Wert bei „{x}“.', { x: t('Außentemperatur') }) };
   return { load: { people, extra: kg, tank, temperature: value } };
 }
 
@@ -159,13 +166,13 @@ function readValues(form, keys) {
 export function readForm(form) {
   const make = form.make.trim();
   const model = form.model.trim();
-  if (!make && !model) return { error: t('Gib mindestens Marke oder Modell ein.') };
+  if (!make && !model) return { error: t('Marke oder Modell ist erforderlich.') };
   const stock = readValues(form, Object.keys(STOCK));
-  if (stock.error) return { error: t('Der Wert bei „{x}“ passt nicht.', { x: stock.error }) };
+  if (stock.error) return { error: t('Ungültiger Wert bei „{x}“.', { x: stock.error }) };
   let mod = null;
   if (form.tuned) {
     const own = readValues(form.mod, MOD);
-    if (own.error) return { error: t('Der abweichende Wert bei „{x}“ passt nicht.', { x: own.error }) };
+    if (own.error) return { error: t('Ungültiger abweichender Wert bei „{x}“.', { x: own.error }) };
     mod = { ...own.values, note: form.mod.note.trim() };
     if (Object.values(mod).every((v) => v === null || v === '')) mod = null;
   }

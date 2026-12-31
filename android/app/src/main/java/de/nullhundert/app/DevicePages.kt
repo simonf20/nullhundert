@@ -78,6 +78,7 @@ fun DeviceSettings(state: UiState, actions: SettingsActions) {
     if (state.devices.any { it.first.kind == null }) {
         SwitchItem(stringResource(R.string.obd_speed), stringResource(R.string.obd_speed_detail), state.obdSpeed, 0, 1, actions.obdSpeed)
     }
+    if (state.devices.any { it.first.kind == null && it.first.offers?.contains(ObdValue.PEDAL) == true } && !CarData.knowsPedal) Soft(stringResource(R.string.pedal_teach), Modifier.padding(horizontal = 4.dp))
     Soft(stringResource(R.string.devices_hint), Modifier.padding(horizontal = 4.dp))
 }
 

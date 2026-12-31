@@ -14,7 +14,7 @@ class GearRatio(val ratio: Double, val seen: Int)
 class GearBox(known: List<GearRatio> = emptyList()) {
 
     private class Known(var ratio: Double, var seen: Int)
-    private class Sample(val t: Double, val ratio: Double)
+    private class Sample(val t: Double, val ratio: Double, val kmh: Double)
 
     private var known = known.map { Known(it.ratio, it.seen) }
     private var last = emptyList<Sample>()
@@ -31,11 +31,17 @@ class GearBox(known: List<GearRatio> = emptyList()) {
             gear = null
             return null
         }
-        val ratio = rpm / kmh
-        last = (last.filter { t - it.t < 0.8 } + Sample(t, ratio)).takeLast(4)
-        val mean = last.sumOf { it.ratio } / last.size
+        // Beim Beschleunigen ist das Auto schon schneller, als es meldet
+        val now = kmh + (last.findLast { t - it.t > 0.25 }?.let { ((kmh - it.kmh) / (t - it.t) * DELAY).coerceIn(-6.0, 6.0) } ?: 0.0)
+        val ratio = rpm / now
+        last = (last.filter { t - it.t < 1.2 } + Sample(t, ratio, kmh)).takeLast(24)
+        // Die letzten Werte über mindestens STEADY Sekunden. Ein schneller Adapter hätte drei Werte sonst schon beim Anfahren mit schleifender Kupplung beisammen.
+        var from = last.lastIndex
+        while (from > 0 && (last.size - from < 3 || t - last[from].t < STEADY)) from--
+        val some = last.drop(from)
+        val mean = some.sumOf { it.ratio } / some.size
         // Beim Schalten, Anfahren und Rollen ändert sich das Verhältnis
-        val steady = last.size >= 3 && kmh >= 12 && last.all { abs(it.ratio / mean - 1) < 0.025 }
+        val steady = some.size >= 3 && t - some[0].t >= STEADY && kmh >= 12 && some.all { abs(it.ratio / mean - 1) < if (kmh < 40) 0.04 else 0.025 }
         if (steady) {
             val own = known.find { abs(mean / it.ratio - 1) < SAME }
             if (own != null) {
@@ -48,7 +54,7 @@ class GearBox(known: List<GearRatio> = emptyList()) {
                 if (known.size > 14) known = known - known.minBy { it.seen }
             }
         }
-        val sure = known.filter { it.seen >= SEEN }
+        val sure = surely(known.map { GearRatio(it.ratio, it.seen) }, SEEN)
         val names = numbers(sure.map { it.ratio })
         val near = sure.indexOfFirst { abs(ratio / it.ratio - 1) < 0.08 }
         if (near >= 0 && names[near] != null) {
@@ -62,21 +68,40 @@ class GearBox(known: List<GearRatio> = emptyList()) {
 
     companion object {
         private const val SAME = 0.05 // so weit dürfen Werte desselben Gangs auseinanderliegen
-        private const val SEEN = 6 // so oft muss ein Verhältnis vorkommen, bis es zählt
+        private const val SEEN = 4 // so oft muss ein Verhältnis vorkommen, bis es zählt
+        private const val DELAY = 0.15 // s, so weit hinkt das Tempo aus dem Auto der Drehzahl hinterher
 
         /** Ein erster Gang dreht mindestens so hoch: 1000 U/min bei höchstens 11 km/h. */
         const val FIRST = 92.0
 
+        /** Fehlt der erste Gang noch, ist es bis hierher der zweite: 1000 U/min bei höchstens 17 km/h. */
+        private const val SECOND = 60.0
+
+        /** Mehr geht nur mit schleifender Kupplung: 1000 U/min bei 6 km/h. */
+        private const val MOST = 165.0
+        private const val STEADY = 0.45 // s, so lange muss das Verhältnis gleich bleiben
+
         /** Ein größerer Sprung heißt: Dazwischen fehlt ein Gang. */
         const val JUMP = 2.0
 
-        /** Nummern zu Verhältnissen, vom ersten Gang abwärts. null, wenn der erste noch fehlt. */
+        /** Wie weit benachbarte Gänge mindestens auseinanderliegen, vom ersten zum zweiten weiter als oben. */
+        private fun apart(a: Double, b: Double) = max(a, b) / min(a, b) >= if (max(a, b) > 75) 1.3 else 1.12
+
+        /** Gelernte Verhältnisse, die sicher sind. Liegen zwei dichter beieinander als zwei Gänge, zählt nur das häufigere. */
+        fun surely(known: List<GearRatio>, seen: Int): List<GearRatio> {
+            val list = ArrayList<GearRatio>()
+            for (g in known.sortedByDescending { it.seen }) if (g.seen >= seen && g.ratio <= MOST && list.all { apart(it.ratio, g.ratio) }) list += g
+            return list.sortedByDescending { it.ratio }
+        }
+
+        /** Nummern zu Verhältnissen, vom ersten oder zweiten Gang abwärts. null, wenn beide noch fehlen. */
         fun numbers(ratios: List<Double>): List<Int?> {
-            if (ratios.isEmpty() || ratios[0] < FIRST) return ratios.map { null }
+            if (ratios.isEmpty() || ratios[0] < SECOND) return ratios.map { null }
+            val first = if (ratios[0] < FIRST) 2 else 1
             var lost = false
             return ratios.mapIndexed { i, ratio ->
                 if (i > 0 && ratios[i - 1] / ratio > JUMP) lost = true
-                if (lost) null else i + 1
+                if (lost) null else i + first
             }
         }
     }

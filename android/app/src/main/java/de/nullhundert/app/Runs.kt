@@ -38,9 +38,17 @@ data class RunInfo(
     val boxed: Boolean = false,
     /** Drehmoment schon ohne die Reibung im Motor */
     val net: Boolean = false,
+    /** Höchste Querkraft in der Links- und Rechtskurve in g, 0 bei Läufen von vor 1.27 */
+    val left: Double = 0.0,
+    val right: Double = 0.0,
+    /** Karte der G-Kräfte vom Sensor, leer bei Läufen von vor 1.27 */
+    val forces: List<GPoint> = emptyList(),
+    /** Name als Favorit, leer ohne Namen, null = kein Favorit */
+    val favorite: String? = null,
 ) {
     /** Höchste Fahrzeugdaten des Laufs. */
     val obdPeaks get() = obd.mapValues { (_, points) -> points.maxOf { it.value } }
+    val obdLows get() = obd.filterKeys { it in ObdValue.LOW }.mapValues { (_, points) -> points.minOf { it.value } }
 
     fun obdJson(): JSONObject? = if (obd.isEmpty()) null else JSONObject().also {
         for ((key, points) in obd) it.put(key.key, jsonRows(points.map { p -> listOf(p.t, p.value) }))
@@ -55,6 +63,7 @@ data class RunInfo(
         })
         .put("heights", jsonRows(heights.map { listOf(it.t, it.height) }))
         .put("track", jsonRows(track.map { listOf(it.t, it.lat, it.lon) })).put("gps", gps?.key).put("obd", obdJson()).put("side", side).put("boxed", boxed).put("net", net)
+        .put("left", left).put("right", right).put("forces", jsonRows(forces.map { listOf(rounded(it.right, 3), rounded(it.forward, 3)) })).put("fav", favorite)
 
     companion object {
         fun parse(o: JSONObject) = RunInfo(
@@ -75,7 +84,9 @@ data class RunInfo(
             o.optJSONObject("obd")?.let { obd ->
                 ObdValue.entries.filter { obd.has(it.key) }.associateWith { key -> obd.getJSONArray(key.key).rows().map { ObdPoint(it.getDouble(0), it.getDouble(1)) } }
             }.orEmpty(),
-            o.number("side") ?: 0.0, o.optBoolean("boxed"), o.optBoolean("net")
+            o.number("side") ?: 0.0, o.optBoolean("boxed"), o.optBoolean("net"),
+            o.number("left") ?: 0.0, o.number("right") ?: 0.0, o.optJSONArray("forces")?.rows().orEmpty().map { GPoint(it.getDouble(0), it.getDouble(1)) },
+            if (o.has("fav")) o.getString("fav") else null
         )
     }
 }
@@ -125,6 +136,23 @@ class SavedRun(val time: Long, val result: RunResult, val info: RunInfo = RunInf
 
     private val focus get() = asked ?: Runs.main
 
+    /** Karte der G-Kräfte, bei älteren Läufen geschätzt aus dem GPS. Leer ohne Strecke. */
+    val forces: List<GPoint> by lazy {
+        info.forces.ifEmpty { GMap.of(info.track, info.track.map { result.curve[(it.t * 10).roundToInt().coerceIn(0, result.curve.size - 1)].toDouble() }) }
+    }
+
+    /** Höchste Querbeschleunigung nach links und rechts. Vor 1.27 fehlt die Richtung, dann kommt sie aus dem GPS, der höhere Wert bleibt der gemessene. */
+    val sides: Pair<Double, Double> by lazy {
+        if (info.left > 0 || info.right > 0 || info.side <= 0 || forces.isEmpty()) info.left to info.right else {
+            val left = forces.maxOf { -it.right }.coerceIn(0.0, info.side)
+            val right = forces.maxOf { it.right }.coerceIn(0.0, info.side)
+            if (left > right) info.side to right else left to info.side
+        }
+    }
+
+    /** Stern und Name eines Favoriten für Auswahllisten, sonst leer */
+    val starred get() = info.favorite?.let { if (it.isEmpty()) "★ " else "★ $it: " }.orEmpty()
+
     /** Derselbe Lauf, aber mit diesem Abschnitt als Hauptzahl. Ohne Angabe zählt das Ziel von „Messen“. */
     fun about(split: Split) = SavedRun(time, result, info, split)
 
@@ -136,7 +164,7 @@ class SavedRun(val time: Long, val result: RunResult, val info: RunInfo = RunInf
             val curve = result.curve
             val top = curve.max()
             val low = if (brakes) curve.min() else curve.subList(0, curve.indexOf(top) + 1).min()
-            return listOf(low, top).map { Units.shown(it.toDouble()) }.let { if (brakes) it.reversed() else it }.joinToString(Units.dash)
+            return listOf(low, top).map { Units.shown(it.toDouble()) }.let { if (brakes) it.reversed() else it }.joinToString("-")
         }
 
     /** Ob der Lauf in irgendeinem Abschnitt der beste ist. */
@@ -398,7 +426,7 @@ object Runs {
 
     /** Anzeige auf jeder Seite, solange gemessen wird. */
     var signal: Signal
-        get() = Signal.entries.find { it.name == prefs.getString("signal", null) } ?: Signal.SWEEP
+        get() = Signal.entries.find { it.name == prefs.getString("signal", null) } ?: Signal.GLOW
         set(value) = prefs.edit().putString("signal", value.name).apply()
 
     /** Die Auswahl unter den Diagrammen ist eingeklappt. */
@@ -446,8 +474,7 @@ object Runs {
     /** Ausgeblendete Kacheln. */
     var hidden: Set<Tile>
         get() {
-            // Den G-Kreis kann man seit 1.12 ausblenden, und so fängt er auch an
-            val names = prefs.getStringSet("tiles", null) ?: (prefs.getStringSet("hidden", null).orEmpty() + Tile.CIRCLE.name)
+            val names = prefs.getStringSet("tiles", null) ?: prefs.getStringSet("hidden", null).orEmpty()
             val both = if (Tile.SOURCES.name in names && !prefs.getBoolean("statusSplit", false)) names + Tile.SOURCES_LIVE.name else names // bis 1.21 eine Kachel für beide Seiten
             return Tile.entries.filter { it.name in both }.toSet()
         }
@@ -456,16 +483,26 @@ object Runs {
             notifyListeners()
         }
 
+    private const val OLD_TILES = "MAIN,SOURCES,LIVE,LAST,BEST,DIAL,SOURCES_LIVE,VALUES,CIRCLE" // bis 1.28 ab Werk
+
     /** Alle Kacheln in der gewählten Reihenfolge. */
     var tiles: List<Tile>
-        get() = (prefs.getString("tileOrder", null)?.split(',')?.mapNotNull { name -> Tile.entries.find { it.name == name } }.orEmpty() + Tile.entries).distinct()
+        get() = (prefs.getString("tileOrder", null)?.takeIf { it != OLD_TILES }?.split(',')?.mapNotNull { name -> Tile.entries.find { it.name == name } }.orEmpty() + Tile.entries).distinct()
         set(value) {
             prefs.edit().putString("tileOrder", value.joinToString(",") { it.name }).apply()
             notifyListeners()
         }
 
+    /** Status zeigt nacheinander Quelle, Abweichung und Satelliten */
+    var statusTurns: Boolean
+        get() = prefs.getBoolean("statusTurns", true)
+        set(value) {
+            prefs.edit().putBoolean("statusTurns", value).apply()
+            notifyListeners()
+        }
+
     var statusLook: StatusLook
-        get() = StatusLook.entries.find { it.name == prefs.getString("statusLook", null) } ?: StatusLook.NONE
+        get() = StatusLook.entries.find { it.name == prefs.getString("statusLook", null) } ?: StatusLook.ONE
         set(value) {
             prefs.edit().putString("statusLook", value.name).apply()
             notifyListeners()
@@ -568,11 +605,14 @@ object Runs {
         get() = Pro.on && prefs.getBoolean("obdSpeed", false)
         set(value) = prefs.edit().putBoolean("obdSpeed", value).apply()
 
-    /** Die eigene Reibung des Motors vom gemeldeten Drehmoment abziehen. */
-    var netTorque: Boolean
-        get() = prefs.getBoolean("netTorque", false)
+    /** Vor 1.27 ließ sich die Reibung schon beim Aufzeichnen abziehen. Zählt nur noch für alte Höchstwerte. */
+    val oldNet get() = prefs.getBoolean("netTorque", false) || obd?.net == true
+
+    /** Leistungskurve samt der Reibung im Motor */
+    var grossCurve: Boolean
+        get() = prefs.getBoolean("grossCurve", false)
         set(value) {
-            prefs.edit().putBoolean("netTorque", value).apply()
+            prefs.edit().putBoolean("grossCurve", value).apply()
             notifyListeners()
         }
 
@@ -676,20 +716,21 @@ object Runs {
     /** Nach Language.wrap aufrufen, damit auch das Auto die neue Sprache zeigt. */
     fun languageChanged() = notifyListeners()
 
-    /** Strich in Abschnitten ohne Abstand. */
-    var tight: Boolean
-        get() = Units.tight
-        set(value) {
-            Units.tight = value
-            prefs.edit().putBoolean("tight", value).apply()
-        }
-
     /** Tempo in mph statt km/h. */
     var mph: Boolean
         get() = Units.mph
         set(value) {
             Units.mph = value
             prefs.edit().putBoolean("mph", value).apply()
+            notifyListeners()
+        }
+
+    /** Leistung zuerst in kW statt PS. */
+    var kw: Boolean
+        get() = Units.mainKw
+        set(value) {
+            Units.mainKw = value
+            prefs.edit().putBoolean("kw", value).apply()
             notifyListeners()
         }
 
@@ -731,12 +772,23 @@ object Runs {
 
     /** Höchstwerte des gewählten Profils. Solange es keine gibt, gelten die aus seinen Läufen. */
     val highest: Maxima
-        get() = demoMaxima ?: maxima[SavedRun.ownerOf(car, guest)] ?: Maxima.of(own.filter { !it.info.demo })
+        get() = demoMaxima ?: maxima[SavedRun.ownerOf(car, guest)]?.split(car?.ccm ?: 0, oldNet) ?: Maxima.of(own.filter { !it.info.demo })
 
     /** Höchstwerte der laufenden Demo, die echten bleiben unberührt. null ohne Demo. */
     private var demoMaxima: Maxima? = null
 
     /** Gerade läuft eine Demo. */
+    /** Zuletzt gewählte Demo: Fahrt, externes GPS (null = Sensor im Handy) und ob ein OBD-Adapter dabei ist */
+    var demoKind: DemoKind
+        get() = DemoKind.entries.find { it.name == prefs.getString("demoKind", null) } ?: DemoKind.LAUNCH
+        set(value) = prefs.edit().putString("demoKind", value.name).apply()
+    var demoGps: GpsKind?
+        get() = GpsKind.entries.find { it.name == prefs.getString("demoGps", null) }
+        set(value) = prefs.edit().putString("demoGps", value?.name).apply()
+    var demoObd: Boolean
+        get() = prefs.getBoolean("demoObd", true)
+        set(value) = prefs.edit().putBoolean("demoObd", value).apply()
+
     var demo: Boolean
         get() = demoMaxima != null
         set(on) {
@@ -755,20 +807,69 @@ object Runs {
     val trip: Trip get() = if (demo) demoTrip else ownTrip
 
     /** Die Sensoren starten neu. Eine Demo fängt immer bei null an. */
-    fun beginTrip() = if (demo) demoTrip.reset() else ownTrip.begin()
+    fun beginTrip() {
+        if (demo) {
+            demoTrip.reset()
+            demoMap.reset()
+        } else ownTrip.begin()
+    }
 
-    fun saveTrip() = prefs.edit().putString("trip", ownTrip.toJson()).apply()
+    fun saveTrip() {
+        prefs.edit().putString("trip", ownTrip.toJson()).apply()
+        saveMap()
+    }
+
+    private val ownMap = GMap()
+    private val demoMap = GMap()
+    private var mapOwner: String? = null
+
+    /** Karte der G-Kräfte des gewählten Profils, die Demo hat eine eigene. Beim Wechsel wird die alte gesichert. */
+    val gMap: GMap
+        get() {
+            if (demo) return demoMap
+            val owner = SavedRun.ownerOf(car, guest)
+            if (owner != mapOwner) synchronized(ownMap) {
+                saveMap()
+                mapOwner = owner
+                ownMap.read(savedMaps().optJSONArray(owner))
+            }
+            return ownMap
+        }
+
+    private fun savedMaps() = JSONObject(prefs.getString("gMaps", null) ?: "{}")
+
+    /** Karten gelöschter Autos und früherer Gäste fallen weg. */
+    private fun saveMap() {
+        val owner = mapOwner ?: return
+        val all = savedMaps().put(owner, ownMap.toJson())
+        all.keys().asSequence().toList().filter { key -> key != owner && cars.none { it.id == key } }.forEach(all::remove)
+        prefs.edit().putString("gMaps", all.toString()).apply()
+    }
 
     fun watchMaxima(fix: Fix) {
         val before = lastFix
         lastFix = fix
         // Fahrzeugdaten kommen viel öfter, einmal pro GPS-Wert reicht zum Speichern
-        saveHighest((if (before != null) highest.with(before, fix) else highest).withObd(log.max))
+        saveHighest((if (before != null) highest.with(before, fix) else highest).withObd(log.max, log.min, log.gross))
+        if (!demo && !fix.guess && fix.speed > 2.5 && System.currentTimeMillis() - drove > 30_000) drove = System.currentTimeMillis()
+    }
+
+    /** Wann das Auto zuletzt fuhr, für „Live“. 0 = schon zurückgesetzt */
+    private var drove: Long
+        get() = prefs.getLong("drove", 1)
+        set(value) = prefs.edit().putLong("drove", value).apply()
+
+    /** Nach einer Pause gehören die Werte auf „Live“ zur vorigen Fahrt und fallen weg. Fahrten und Bestwerte bleiben. */
+    fun freshLive() {
+        if (demo || drove == 0L || System.currentTimeMillis() - drove < PAUSE) return
+        drove = 0
+        resetHighest()
     }
 
     fun resetHighest() {
         log.resetPeaks()
         trip.reset()
+        gMap.reset()
         saveTrip()
         saveHighest(Maxima())
     }
@@ -855,18 +956,13 @@ object Runs {
 
     /** Beim Rollen scheint der Inhalt hinter Titel und Knöpfen durch. */
     var clearTop: Boolean
-        get() = prefs.getBoolean("clearTop", false)
+        get() = prefs.getBoolean("clearTop", true)
         set(value) = prefs.edit().putBoolean("clearTop", value).apply()
 
-    /** Minuten, die die App nach dem Verlassen startklar bleibt, 0 = nicht. */
-    var stay: Int
-        get() = if (Pro.on) prefs.getInt("stay", 30) else 0
-        set(value) = prefs.edit().putInt("stay", value).apply()
-
-    /** Das Handy war schon einmal mit Android Auto verbunden. */
-    var carSeen: Boolean
-        get() = prefs.getBoolean("carSeen", false)
-        set(value) = prefs.edit().putBoolean("carSeen", value).apply()
+    /** Mit Android Auto bleibt die App nach dem Verlassen startklar. */
+    var stay: Boolean
+        get() = Pro.on && prefs.getBoolean("stayReady", prefs.getInt("stay", 30) > 0) // früher Minuten
+        set(value) = prefs.edit().putBoolean("stayReady", value).apply()
 
     /** Der Hintergrund färbt die ganze Seite statt nur den Kopf. */
     var groundWhole: Boolean
@@ -874,8 +970,13 @@ object Runs {
         set(value) = prefs.edit().putBoolean("groundWhole", value).apply()
 
     var symbols: Boolean
-        get() = prefs.getBoolean("symbols", false)
+        get() = prefs.getBoolean("symbols", true)
         set(value) = prefs.edit().putBoolean("symbols", value).apply()
+
+    /** Farbe der Umschalter */
+    var switcher: Switcher
+        get() = Switcher.entries.find { it.name == prefs.getString("switcher", null) } ?: Switcher.BLUE
+        set(value) = prefs.edit().putString("switcher", value.name).apply()
 
     /** Variante 2: Hintergrund und Kacheln getauscht */
     var swapped: Boolean
@@ -885,7 +986,12 @@ object Runs {
     /** Farben des Hintergrundbilds statt unseres Blaus. */
     var wallpaper: Boolean
         get() = prefs.getBoolean("wallpaper", false)
-        set(value) = prefs.edit().putBoolean("wallpaper", value).apply()
+        set(value) = prefs.edit().putBoolean("wallpaper", value).apply { if (value) putBoolean("apple", false) }.apply()
+
+    /** Farben der iPhone-App, schließt die Farben vom Hintergrundbild aus */
+    var apple: Boolean
+        get() = prefs.getBoolean("apple", false)
+        set(value) = prefs.edit().putBoolean("apple", value).apply { if (value) putBoolean("wallpaper", false) }.apply()
 
     /** Minuten im Stand bis zum automatischen Ende, 0 = nie. */
     var idleMinutes: Int
@@ -945,7 +1051,7 @@ object Runs {
         prefs = context.applicationContext.getSharedPreferences("runs", Context.MODE_PRIVATE)
         firstStart = prefs.all.isEmpty()
         Units.mph = prefs.getBoolean("mph", false)
-        Units.tight = prefs.getBoolean("tight", false)
+        Units.mainKw = prefs.getBoolean("kw", false)
         prefs.getString("splits", null)?.let { saved -> splits = saved.split(",").map { Split.parse(it) } }
         if (!prefs.getBoolean("hasBraking", false)) {
             // Einmalig beim Update auf 1.2 ergänzen
@@ -957,6 +1063,17 @@ object Runs {
             val bends = splits.filter { it.brakes }
             splits = (splits - bends.toSet() + Split.WAYS + bends).distinct()
             prefs.edit().putBoolean("hasWays", true).putString("splits", splits.joinToString(",") { it.key }).apply()
+        }
+        if (!prefs.getBoolean("carAllOn", false)) {
+            // Einmalig beim Update auf 1.28.3: alles für Android Auto an
+            prefs.edit().putBoolean("carAllOn", true).putBoolean("carSpeed", true).putBoolean("stayReady", true).putBoolean("stopOnDisconnect", true).apply()
+            // Mit schnellen Adaptern zählte die App Gänge doppelt, darum lernt sie sie einmal neu
+            prefs.edit().remove("learned").apply()
+        }
+        if (!prefs.getBoolean("has60", false)) {
+            // Einmalig beim Update auf 1.28.2 ergänzen
+            saveSplits(splits + Split(0, 200) + Split(60, 100), prefs.getString("main", null)?.let { Split.parse(it) } ?: main)
+            prefs.edit().putBoolean("has60", true).apply()
         }
         prefs.getString("main", null)?.let { main = Split.parse(it) }
         range = prefs.getString("range", null)?.let { Split.parse(it) }
@@ -998,15 +1115,16 @@ object Runs {
         }
     }
 
-    fun add(result: RunResult, recording: Recording): SavedRun {
+    /** forces = Karte der G-Kräfte vom Sensor */
+    fun add(result: RunResult, recording: Recording, forces: List<GPoint> = emptyList()): SavedRun {
         val now = System.currentTimeMillis()
         val count = result.curve.size
+        val sides = recording.fixes.whole().zipWithNext().fold(Maxima()) { max, (a, b) -> max.with(a, b) }
         val info = RunInfo(
             car, guest, PowerEstimate.roadOf(recording, result.timings.keys.any { it.brakes }), freshLoad, demo = demo,
             heights = Track.heightsOf(recording, result.begin, count), track = Track.trackOf(recording, result.begin, count),
             gps = recording.fixes.lastOrNull()?.source, obd = log.during(result.begin, (count - 1) * 0.1),
-            side = recording.fixes.whole().zipWithNext().fold(Maxima()) { max, (a, b) -> max.with(a, b) }.side, boxed = boxed,
-            net = (netTorque && (car?.ccm ?: 0) > 0) || (!demo && obd?.net == true)
+            side = sides.side, boxed = boxed, net = (car?.ccm ?: 0) > 0 || (!demo && obd?.net == true), left = sides.left, right = sides.right, forces = forces
         )
         val run = SavedRun(now, result, info)
         writeRaw(run, recording)
@@ -1015,12 +1133,18 @@ object Runs {
         val before = finished?.takeIf { now - it.time < SHOW_RESULT && it.headline == main }
         if (before == null || run.headline == main) finishedTime = now
         val list = listOf(run) + all
-        // Demos verdrängen keine echten Läufe
-        val kept = list.filter { !it.info.demo }.take(MAX) + list.filter { it.info.demo }.take(MAX_DEMOS)
+        // Demos verdrängen keine echten Läufe, Favoriten bleiben immer
+        val rest = list.filter { it.info.favorite == null }
+        val kept = (list - rest.toSet() + rest.filter { !it.info.demo }.take(MAX) + rest.filter { it.info.demo }.take(MAX_DEMOS)).toSet()
         (list - kept.toSet()).forEach { rawFile(it)?.delete() }
         store(list.filter { it in kept })
         return run
     }
+
+    /** name = null nimmt den Stern weg, leer ist ein Favorit ohne Namen */
+    fun favor(run: SavedRun, name: String?) = store(all.map { if (it.time == run.time) SavedRun(it.time, it.result, it.info.copy(favorite = name)) else it })
+
+    fun favor(drive: Drive, name: String?) = storeDrives(drives.map { if (it.time == drive.time) it.copy(favorite = name) else it })
 
     fun remove(run: SavedRun) {
         rawFile(run)?.delete()
@@ -1058,6 +1182,7 @@ object Runs {
 
     // --- Fahrten ---
 
+    private const val PAUSE = 10 * 60_000L // ms ohne Fahrt, dann beginnt „Live“ von vorn
     private const val MAX_DRIVES = 40
     private const val MAX_DEMO_DRIVES = 3
     private lateinit var driveFolder: File
@@ -1098,7 +1223,8 @@ object Runs {
             return
         }
         val list = (listOf(drive) + drives.filter { it.time != drive.time }).sortedByDescending { it.time }
-        val kept = list.filter { !it.demo }.take(MAX_DRIVES) + list.filter { it.demo }.take(MAX_DEMO_DRIVES)
+        val rest = list.filter { it.favorite == null }
+        val kept = list - rest.toSet() + rest.filter { !it.demo }.take(MAX_DRIVES) + rest.filter { it.demo }.take(MAX_DEMO_DRIVES)
         (list - kept.toSet()).forEach { driveFile(it.time).delete() }
         storeDrives(list.filter { it in kept })
     }

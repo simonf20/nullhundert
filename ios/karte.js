@@ -2,11 +2,11 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import Svg, { Circle, Polyline } from 'react-native-svg';
-import { cameraFor } from './verlauf';
+import { cameraAbove, cameraFor } from './verlauf';
 
-export function TrackMap({ track, height, interactive = false, car }) {
+export function TrackMap({ track, height, interactive = false, car, size: big }) {
   const [size, setSize] = useState(null);
-  const { lat, lon, metersPerPoint } = size ? cameraFor(track, size.width, size.height) : {};
+  const { lat, lon, metersPerPoint } = !size ? {} : big ? cameraAbove(track, big.width, big.height, big.hidden) : cameraFor(track, size.width, size.height);
   const point = ([, a, b]) => [
     size.width / 2 + ((b - lon) * 111320 * Math.cos((lat * Math.PI) / 180)) / metersPerPoint, size.height / 2 - ((a - lat) * 111320) / metersPerPoint,
   ];

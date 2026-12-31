@@ -3,7 +3,7 @@
     "name": "Nullhundert",
     "slug": "nullhundert",
     "owner": "devapp97",
-    "version": "1.22.0",
+    "version": "1.28.3",
     "orientation": "portrait",
     "icon": "./icon.png",
     "userInterfaceStyle": "automatic",
@@ -84,7 +84,8 @@
           ]
         }
       ],
-      "expo-localization"
+      "expo-localization",
+      "@bacons/apple-targets"
     ],
     "extra": {
       "eas": {

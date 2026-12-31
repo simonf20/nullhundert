@@ -8,7 +8,7 @@ object CsvExport {
 
     /**
      * Jede Zeile ist ein Messwert, t in Sekunden seit Beginn der Aufzeichnung.
-     * alt_m ist beim GPS die Höhe über dem Ellipsoid, beim Barometer (air) die Änderung seit dem Start der Messung.
+     * alt_m ist beim GPS die Höhe über dem Meer (vor Android 14 über dem Ellipsoid), beim Barometer (air) die Änderung seit dem Start der Messung.
      */
     fun raw(run: SavedRun, recording: Recording): String = buildString {
         header(run)

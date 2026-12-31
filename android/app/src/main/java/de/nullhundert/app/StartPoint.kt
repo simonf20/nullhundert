@@ -117,6 +117,8 @@ object Spots {
 
 /** Sagt beim Näherkommen Bescheid, jeden Abstand nur einmal. */
 class SpotCaller {
+    /** Ob seit dem Start der Messung schon etwas gesagt wurde */
+    var told = false
     private var last = Double.MAX_VALUE
 
     /** Meter zum Vorlesen, 0 am Startpunkt, null, wenn es nichts zu sagen gibt. */

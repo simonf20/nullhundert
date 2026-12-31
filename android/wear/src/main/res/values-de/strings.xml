@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="open_phone">Öffne Nullhundert auf dem Handy</string>
+    <string name="open_phone">Nullhundert auf dem Smartphone öffnen</string>
     <string name="start">Starten</string>
     <string name="goal">Ziel</string>
 </resources>

@@ -22,8 +22,8 @@ PDF und interaktive Seite brauchen keine App.
 
 ## Versionen
 
-- **1.22**.x: Die ersten beiden Zahlen sind auf beiden Plattformen gleich und stehen für den Funktionsstand.
-- 1.22.**x**: Fehlerbehebungen, darf je Plattform abweichen.
+- **1.23**.x: Die ersten beiden Zahlen sind auf beiden Plattformen gleich und stehen für den Funktionsstand.
+- 1.23.**x**: Fehlerbehebungen, darf je Plattform abweichen.
 - Build-Nummern laufen getrennt: `versionCode` bei Android, automatisch durch Expo beim iPhone.
 - Jede Änderung kommt in `CHANGELOG.md`.
 
@@ -59,7 +59,7 @@ Beide Apps rechnen gleich. Wer hier etwas ändert, ändert es auf beiden Seiten:
 | `modules/uhr`, `targets/uhr` (Apple Watch) | `WatchLink.kt`, `wear/` (Wear OS) |
 | `geraete.js`, `verbindung.js`, `modules/funk` | `Devices.kt`, `Radio.kt` |
 | `pro.js`, `kaufseite.js`, `modules/kauf` | `Pro.kt`, `ProPages.kt` |
-| `teilen.js`, `bericht.js`, `berichtseite.js` | `Sharing.kt`, `Report.kt`, `assets/bericht.html` |
+| `teilen.js`, `bericht.js`, `berichtseite.js` | `Sharing.kt`, `Report.kt`, `assets/bericht.html`, daraus auch `seite/fahrt.html` |
 
 Texte der iPhone-App: im Code deutsch, englisch in `sprache.js`, Abfragen von iOS in `sprachen/`.
 Texte der Android-App: englisch in `res/values/strings.xml`, deutsch in `res/values-de/strings.xml`.

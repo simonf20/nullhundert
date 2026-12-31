@@ -171,9 +171,9 @@ function returnTrip(run, runs) {
 }
 
 const HINTS = {
-  drive: 'Genauer mit Antriebsart.', rotating: 'Genauer mit Nenndrehzahl und Reifen.',
-  load: 'Genauer mit Beladung.', shape: 'Genauer mit cw-Wert und Stirnfläche.',
-  road: 'Genauer mit einer Fahrt in Gegenrichtung.',
+  drive: 'Höhere Genauigkeit mit Antriebsart.', rotating: 'Höhere Genauigkeit mit Nenndrehzahl und Reifengröße.',
+  load: 'Höhere Genauigkeit mit Beladung.', shape: 'Höhere Genauigkeit mit cw-Wert und Stirnfläche.',
+  road: 'Höhere Genauigkeit mit Messfahrt in Gegenrichtung.',
 };
 
 /**
@@ -183,10 +183,10 @@ const HINTS = {
 export function estimate(run, runs, cfg) {
   if (!isRise(run)) return null;
   const car = carOf(run, cfg);
-  if (!car) return { reason: t('Ordne der Fahrt ein Auto zu, dann schätzt die App die Motorleistung.') };
-  if (!current(car).kg) return { reason: t('Trage beim Auto das Gewicht ein, dann schätzt die App die Motorleistung.') };
+  if (!car) return { reason: t('Für die Leistungsschätzung ist eine Fahrzeugzuordnung erforderlich.') };
+  if (!current(car).kg) return { reason: t('Für die Leistungsschätzung ist das Fahrzeuggewicht erforderlich.') };
   const own = solve(run, car);
-  if (!own) return { reason: t('Für eine Schätzung muss die Fahrt mindestens eine Sekunde lang schneller als 60 km/h sein.') };
+  if (!own) return { reason: t('Für die Schätzung ist mindestens 1 s Fahrt über 60 km/h erforderlich.') };
 
   let { watt } = own;
   const parts = { ...own.parts };

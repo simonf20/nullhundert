@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import java.util.UUID
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.min
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
@@ -30,7 +31,9 @@ private val PIDS = mapOf(
     0x10 to Pid(2) { word(it) / 100 }, 0x11 to Pid(1, ::percent), 0x23 to Pid(2) { word(it) / 10 }, 0x24 to Pid(4, ::ratio), 0x2F to Pid(1, ::percent),
     0x33 to Pid(1) { it[0].toDouble() }, 0x34 to Pid(4, ::ratio), 0x3C to Pid(2, ::hot), 0x3E to Pid(2, ::hot), 0x42 to Pid(2) { word(it) / 1000 },
     0x43 to Pid(2) { word(it) * 100 / 255 }, 0x52 to Pid(1, ::percent), 0x5B to Pid(1, ::percent), 0x61 to Pid(1) { it[0] - 125.0 },
-    0x70 to Pid(10) { first(it) / 32 }, 0x78 to Pid(9) { first(it) / 10 - 40 }, 0x8E to Pid(1) { it[0] - 125.0 },
+    0x6D to Pid(11) { first(it) / 10 }, 0x72 to Pid(5) { if (it[0] and 2 != 0) it[2] * 100 / 255.0 else if (it[0] and 1 != 0) it[1] * 100 / 255.0 else Double.NaN }, 0x74 to Pid(5) { first(it) * 10 },
+    0x75 to Pid(7) { if (it[0] and 4 != 0) (it[3] * 256 + it[4]) / 10.0 - 40 else Double.NaN }, 0x77 to Pid(5) { if (it[0] and 1 != 0) it[1] - 40.0 else Double.NaN },
+    0x70 to Pid(10) { first(it) / 32 }, 0x78 to Pid(9) { first(it) / 10 - 40 }, 0x8E to Pid(1) { it[0] - 125.0 }, 0xA4 to Pid(4) { if (it[0] and 1 != 0 && it[1] shr 4 > 0) (it[1] shr 4).toDouble() else Double.NaN },
     0x44 to Pid(2, ::ratio), 0x46 to Pid(1, ::celsius), 0x49 to Pid(1, ::percent), 0x4F to Pid(4) { it[3] * 10.0 }, 0x59 to Pid(2) { word(it) / 10 },
     0x5C to Pid(1, ::celsius), 0x5D to Pid(2) { word(it) / 128 - 210 }, 0x5E to Pid(2) { word(it) / 20 }, 0x62 to Pid(1) { it[0] - 125.0 },
     0x63 to Pid(2, ::word), 0x87 to Pid(5) { (it[1] * 256.0 + it[2]) / 32 }
@@ -66,8 +69,8 @@ enum class ObdValue(
     ),
     TORQUE_GOAL("torqueGoal", R.string.obd_torque_goal, "Nm", 0, 0.0, 200.0, Pace.MID, Way(listOf(0x61), listOf(0x63)) { it[0] / 100 * it[1] }),
 
-    /** Der Gang steht in keiner Norm, die App rechnet ihn aus Drehzahl und Tempo aus, siehe GearBox. */
-    GEAR("gear", R.string.obd_gear, "", 0, 0.0, 7.0, Pace.FAST, Way(listOf(0x0C, 0x0D)) { null }),
+    /** Erst seit 2019 in der Norm, kaum ein Auto nennt ihn. Sonst rechnet die App ihn aus Drehzahl und Tempo aus, siehe GearBox. */
+    GEAR("gear", R.string.obd_gear, "", 0, 0.0, 7.0, Pace.FAST, Way(listOf(0xA4)), Way(listOf(0x0C, 0x0D)) { null }),
 
     /** 0x0B endet bei 2,55 bar absolut. Autos mit mehr Druck nennen in 0x4F, wofür der höchste Wert steht. */
     BOOST(
@@ -76,6 +79,8 @@ enum class ObdValue(
         Way(listOf(0x0B), listOf(0x33)) { (it[0] - it[1]) / 100 }
     ),
     BOOST_GOAL("boostGoal", R.string.obd_boost_goal, "bar", 2, 0.0, 1.0, Pace.MID, Way(listOf(0x70), listOf(0x33)) { (it[0] - it[1]) / 100 }),
+    TURBO("turbo", R.string.obd_turbo, "U/min", 0, 0.0, 100_000.0, Pace.MID, Way(listOf(0x74))),
+    WASTEGATE("wastegate", R.string.obd_wastegate, "%", 0, 0.0, 100.0, Pace.MID, Way(listOf(0x72))),
     PEDAL("pedal", R.string.obd_pedal, "%", 0, 0.0, 100.0, Pace.FAST, Way(listOf(0x49))),
     THROTTLE("throttle", R.string.obd_throttle, "%", 0, 0.0, 100.0, Pace.MID, Way(listOf(0x11))),
     LOAD("load", R.string.obd_load, "%", 0, 0.0, 100.0, Pace.MID, Way(listOf(0x04))),
@@ -84,6 +89,7 @@ enum class ObdValue(
     TIMING("timing", R.string.obd_timing, "°", 1, 0.0, 20.0, Pace.FAST, Way(listOf(0x0E))),
     INJECT("inject", R.string.obd_inject, "°", 1, 0.0, 20.0, Pace.MID, Way(listOf(0x5D))),
     RAIL("rail", R.string.obd_rail, "bar", 0, 0.0, 200.0, Pace.MID, Way(listOf(0x23)), Way(listOf(0x59))),
+    RAIL_GOAL("railGoal", R.string.obd_rail_goal, "bar", 0, 0.0, 200.0, Pace.MID, Way(listOf(0x6D))),
     FUEL("fuel", R.string.obd_fuel, "l/h", 1, 0.0, 20.0, Pace.MID, Way(listOf(0x5E))),
     MAF("maf", R.string.obd_maf, "g/s", 0, 0.0, 100.0, Pace.MID, Way(listOf(0x10))),
     MIX("mix", R.string.obd_mix, "λ", 2, 0.8, 1.2, Pace.MID, Way(listOf(0x34)), Way(listOf(0x24))),
@@ -96,15 +102,23 @@ enum class ObdValue(
     CAT_FRONT("catFront", R.string.obd_cat_front, "°C", 0, 200.0, 800.0, Pace.SLOW, Way(listOf(0x3C))),
     CAT_REAR("catRear", R.string.obd_cat_rear, "°C", 0, 200.0, 800.0, Pace.SLOW, Way(listOf(0x3E))),
     EXHAUST("exhaust", R.string.obd_exhaust, "°C", 0, 200.0, 800.0, Pace.SLOW, Way(listOf(0x78))),
+    TURBINE("turbine", R.string.obd_turbine, "°C", 0, 200.0, 800.0, Pace.SLOW, Way(listOf(0x75))),
+    COOLER("cooler", R.string.obd_cooler, "°C", 0, 0.0, 60.0, Pace.SLOW, Way(listOf(0x77))),
     OUTSIDE("outside", R.string.obd_outside, "°C", 0, 0.0, 30.0, Pace.SLOW, Way(listOf(0x46))),
     VOLT("volt", R.string.obd_volt, "V", 1, 11.0, 15.0, Pace.SLOW, Way(listOf(0x42))),
     TANK("tank", R.string.obd_tank, "%", 0, 0.0, 100.0, Pace.SLOW, Way(listOf(0x2F))),
     ETHANOL("ethanol", R.string.obd_ethanol, "%", 0, 0.0, 100.0, Pace.SLOW, Way(listOf(0x52))),
     BATTERY("battery", R.string.obd_battery, "%", 0, 0.0, 100.0, Pace.SLOW, Way(listOf(0x5B)));
 
-    val unit get() = if (this == RPM && Language.locale.language != "de") "rpm" else sign
+    val unit get() = if (this == POWER) Units.powerName else plainUnit
 
-    fun text(value: Double?) = value?.let { Garage.decimal(it, digits).replace('-', '−') } ?: "–"
+    /** Einheit der gespeicherten Werte, bei der Leistung immer PS */
+    val plainUnit get() = if (sign == "U/min" && Language.locale.language != "de") "rpm" else sign
+
+    /** Wert in der gewählten Einheit */
+    fun shown(value: Double) = if (this == POWER) Units.toPower(value) else value
+
+    fun text(value: Double?) = value?.let { Garage.decimal(shown(it), digits).replace('-', '−') } ?: "–"
 
     /** Der erste Weg, für den das Auto alles liefert, null ohne einen. */
     fun way(pids: Set<Int>) = ways.find { pids.containsAll(it.parts) }
@@ -114,11 +128,13 @@ enum class ObdValue(
         val DEFAULTS = listOf(RPM, TORQUE, POWER, BOOST)
 
         /** Was nach der Fahrt am Anfang zu sehen ist */
+        /** Bei diesen zählt auch der niedrigste Wert: zurückgenommene Zündung, zu wenig Kraftstoffdruck, schwache Batterie oder mageres und fettes Gemisch. */
+        val LOW = listOf(TIMING, MIX, LAMBDA, TRIM_SHORT, TRIM_LONG, RAIL, VOLT, BATTERY)
         val SEEN = listOf(RPM, GEAR, TORQUE, POWER, BOOST, PEDAL, TIMING, MIX, INTAKE, COOLANT, OIL)
 
         /** Was es nur mit Verbrennungsmotor gibt. Für Elektroautos blendet die App es aus. */
         private val ENGINE_ONLY = setOf(
-            GEAR, BOOST, BOOST_GOAL, THROTTLE, FILL, TIMING, INJECT, RAIL, FUEL, MAF, MIX, LAMBDA, TRIM_SHORT, TRIM_LONG, INTAKE, OIL, CAT_FRONT, CAT_REAR, EXHAUST, TANK, ETHANOL
+            GEAR, BOOST, BOOST_GOAL, TURBO, WASTEGATE, TURBINE, COOLER, THROTTLE, FILL, TIMING, INJECT, RAIL, RAIL_GOAL, FUEL, MAF, MIX, LAMBDA, TRIM_SHORT, TRIM_LONG, INTAKE, OIL, CAT_FRONT, CAT_REAR, EXHAUST, TANK, ETHANOL
         )
 
         /** Werte, die zum Auto passen: nach dem ersten Verbinden, was es liefert, davor nach dem Antrieb. */
@@ -126,7 +142,7 @@ enum class ObdValue(
             ?: entries.filter { car?.fuel != "E" || it !in ENGINE_ONLY }
 
         /** Das braucht die Motoranalyse. Während der Messung fragt die App diese Werte immer mit ab. */
-        val ANALYSIS = entries - setOf(OUTSIDE, GEAR, FILL, TANK, ETHANOL, BATTERY)
+        val ANALYSIS = entries - setOf(GEAR, FILL, TANK, ETHANOL, BATTERY)
 
         fun of(key: String) = entries.find { it.key == key }
     }
@@ -142,9 +158,19 @@ object Obd {
     /** Drehmoment und Leistung ohne die Reibung. Nur positive Werte ändern sich. */
     fun withoutFriction(values: Map<ObdValue, Double>, ccm: Int, rpm: Double?): Map<ObdValue, Double> {
         val torque = values[ObdValue.TORQUE] ?: return values
-        if (ccm <= 0 || rpm == null || rpm <= 0 || torque <= 0) return values
+        if (ccm == 0 || rpm == null || rpm <= 0 || torque <= 0) return values
         val net = max(0.0, torque - friction(ccm, rpm))
         return values + (ObdValue.TORQUE to net) + (if (ObdValue.POWER in values) mapOf(ObdValue.POWER to net * rpm / 7023.5) else emptyMap())
+    }
+
+    /** Drehmoment und Leistung ohne und mit Reibung. own = Das Auto hat sie schon abgezogen. Ohne Hubraum fehlt der zweite Teil. */
+    fun bothWays(values: Map<ObdValue, Double>, ccm: Int, rpm: Double?, own: Boolean): Pair<Map<ObdValue, Double>, Map<ObdValue, Double>> {
+        val torque = values[ObdValue.TORQUE]
+        if (ccm <= 0 || rpm == null || rpm <= 0 || torque == null || torque <= 0) return values to emptyMap()
+        val other = if (own) values + (ObdValue.TORQUE to torque + friction(ccm, rpm)) + (if (ObdValue.POWER in values) mapOf(ObdValue.POWER to (torque + friction(ccm, rpm)) * rpm / 7023.5) else emptyMap())
+        else withoutFriction(values, ccm, rpm)
+        val (net, gross) = if (own) values to other else other to values
+        return net to gross.filterKeys { it == ObdValue.TORQUE || it == ObdValue.POWER }
     }
 
     /** Bluetooth-Merkmale gängiger Adapter: Antworten und Befehle. Der Veepeak nutzt das erste Paar. */
@@ -315,7 +341,7 @@ class Elm(
             pids += Obd.supported(Obd.answerBytes(ask("0100", 12_000)), 0) // die Suche nach dem Protokoll dauert
             if (pids.isEmpty()) delay(2000) // Zündung noch aus
         }
-        for (base in listOf(0x20, 0x40, 0x60, 0x80)) {
+        for (base in listOf(0x20, 0x40, 0x60, 0x80, 0xA0)) {
             if (base !in pids) break
             pids += Obd.supported(Obd.answerBytes(ask("01${hex(base)}")), base)
         }
@@ -366,8 +392,11 @@ class Elm(
                 slowAt = now()
             }
             // Seltenere Werte füllen freie Plätze der Sammelanfrage, sonst bekommen sie jede dritte Runde eine eigene
-            val free = (batch - round.size % batch) % batch
-            val room = minOf(mid.size, if (free > 0) free else if (count % 3 == 0 || fast.isEmpty()) batch else 0)
+            // Drehzahl und Tempo fahren in jeder Sammelanfrage mit, damit der Gang so oft wie möglich kommt
+            val core = if (batch >= 4 && fast.containsAll(GEAR)) GEAR else emptyList()
+            val size = batch - core.size
+            val free = (size - (round.size - core.size) % size) % size
+            val room = minOf(mid.size, if (free > 0) free else if (count % 3 == 0 || fast.isEmpty()) size else 0)
             repeat(room) { round += mid[midNext++ % mid.size] }
             count++
             if (round.isEmpty()) {
@@ -375,29 +404,35 @@ class Elm(
                 if (count % 10 == 0) check()
                 continue
             }
-            val fresh = HashSet<Int>()
-            for (part in round.chunked(batch)) {
-                val found = Obd.readPids(Obd.answerBytes(ask("01" + part.joinToString("", transform = ::hex))))
+            var heard = false
+            for (part in (round - core.toSet()).chunked(size).ifEmpty { listOf(emptyList()) }) {
+                val found = Obd.readPids(Obd.answerBytes(ask("01" + (core + part).joinToString("", transform = ::hex))))
                 known += found
-                fresh += found.keys
+                if (found.isNotEmpty()) heard = true
+                report(ways, found.keys)
             }
-            misses = if (fresh.isEmpty()) misses + 1 else 0
+            misses = if (heard) 0 else misses + 1
             // Manche Adapter können keine Sammelanfragen
             if (misses == 3 && batch > 1) batch = 1
-            if (fresh.isNotEmpty()) tell(true)
+            if (heard) tell(true)
             if (misses > 3) delay(500)
             if (misses > 5) check()
-            val values = LinkedHashMap<ObdValue, Double>()
-            for ((key, way) in ways) {
-                val all = way.parts
-                if (way.from.any { it in fresh } && all.all { it in known }) way.calc(all.map(known::getValue))?.takeIf { !it.isNaN() }?.let { values[key] = it }
-            }
-            if (values.isNotEmpty()) onValues(values)
         }
+    }
+
+    /** Rechnet aus einer Antwort die Werte aus. fresh = die neuen Einzelwerte, der erste eines Wegs muss dabei sein. */
+    private fun report(ways: List<Pair<ObdValue, Way>>, fresh: Set<Int>) {
+        val values = LinkedHashMap<ObdValue, Double>()
+        for ((key, way) in ways) {
+            val all = way.parts
+            if (way.from.first() in fresh && all.all { it in known }) way.calc(all.map(known::getValue))?.takeIf { !it.isNaN() }?.let { values[key] = it }
+        }
+        if (values.isNotEmpty()) onValues(values)
     }
 
     private companion object {
         const val SLOW = 3000L // ms zwischen langsamen Werten
+        val GEAR = listOf(0x0c, 0x0d) // Drehzahl und Tempo, daraus wird der Gang
     }
 }
 
@@ -405,7 +440,7 @@ class Elm(
 class ObdPoint(val t: Double, val value: Double)
 
 /** Für die Kacheln: aktuelle Werte und Maxima der gewünschten keys. */
-class ObdView(val keys: List<ObdValue>, val now: Map<ObdValue, Double>, val max: Map<ObdValue, Double>)
+class ObdView(val keys: List<ObdValue>, val now: Map<ObdValue, Double>, val max: Map<ObdValue, Double>, val min: Map<ObdValue, Double> = emptyMap(), val gross: Map<ObdValue, Double> = emptyMap(), val full: Map<ObdValue, Double> = emptyMap())
 
 /** Verlauf der letzten Minuten, dazu aktueller Wert und Maximum seit dem Beginn des Laufs. */
 class ObdLog {
@@ -413,7 +448,16 @@ class ObdLog {
     private val now = HashMap<ObdValue, Double>()
     private val at = HashMap<ObdValue, Double>()
     val max = HashMap<ObdValue, Double>()
+
+    /** Höchstes Drehmoment und höchste Leistung samt der Reibung im Motor */
+    val gross = HashMap<ObdValue, Double>()
+
+    /** nur ObdValue.LOW */
+    val min = HashMap<ObdValue, Double>()
+    /** Kleinste und größte Pedalstellung dieses Autos, bleibt über die Läufe erhalten */
+    var pedal: Pair<Double, Double>? = null
     private var heard = 0L // Uhrzeit der letzten Werte in ms
+    private var full: Map<ObdValue, Double> = emptyMap() // wie gross, nur jetzt gerade
 
     /** Ob der Adapter gerade Werte liefert. Nur ausgewählt oder verbunden zu sein reicht nicht. */
     val active get() = System.currentTimeMillis() - heard < QUIET
@@ -423,10 +467,15 @@ class ObdLog {
         now.clear()
         at.clear()
         max.clear()
+        gross.clear()
+        min.clear()
         heard = 0L
     }
 
-    fun add(t: Double, values: Map<ObdValue, Double>) {
+    fun add(t: Double, values: Map<ObdValue, Double>, full: Map<ObdValue, Double> = emptyMap()) {
+        this.full = full
+        for ((key, value) in full) gross[key] = max(gross[key] ?: 0.0, value)
+        values[ObdValue.PEDAL]?.let { v -> pedal = pedal?.let { min(it.first, v) to max(it.second, v) } ?: (v to v) }
         heard = System.currentTimeMillis()
         rows.addLast(t to values)
         while (rows.first().first < t - KEEP) rows.removeFirst()
@@ -434,19 +483,23 @@ class ObdLog {
             now[key] = value
             at[key] = t
             max[key] = max(max[key] ?: value, value)
+            if (key in ObdValue.LOW) min[key] = min(min[key] ?: value, value)
         }
     }
 
     fun resetPeaks() {
         max.clear()
         max.putAll(now)
+        gross.clear()
+        min.clear()
+        min.putAll(now.filterKeys { it in ObdValue.LOW })
     }
 
     /** Wert von höchstens age Sekunden vor t */
     fun fresh(key: ObdValue, t: Double, age: Double = 1.0) = now[key]?.takeIf { t - (at[key] ?: 0.0) < age }
 
     /** t ist die Zeit des Sensors. */
-    fun view(keys: List<ObdValue>, t: Double) = ObdView(keys, now.filter { t - (at[it.key] ?: 0.0) < 5 }, max.toMap())
+    fun view(keys: List<ObdValue>, t: Double) = ObdView(keys, now.filter { t - (at[it.key] ?: 0.0) < 5 }, max.toMap(), min.toMap(), gross.toMap(), full)
 
     /** Werte eines Laufs, leer ohne Daten. */
     fun during(begin: Double, seconds: Double): Map<ObdValue, List<ObdPoint>> {

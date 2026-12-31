@@ -58,7 +58,7 @@ data class Car(
         get() = current.run {
             listOfNotNull(
                 kw?.let { Garage.powerText(it) }, nm?.let { "${it.roundToInt()} Nm" }, kg?.let { "${it.roundToInt()} kg" },
-                if (kw != null && kg != null) "${Garage.decimal(kg / Garage.toPs(kw), 1)} kg/PS" else null
+                if (kw != null && kg != null) "${Garage.decimal(kg / if (Units.kw) kw else Garage.toPs(kw), 1)} kg/${Units.powerName}" else null
             ).joinToString(" · ")
         }
 
@@ -113,7 +113,7 @@ object Garage {
 
     fun decimal(value: Double, digits: Int): String = String.format(Language.locale, "%.${digits}f", value)
 
-    fun powerText(kw: Double) = "${kw.roundToInt()} kW (${toPs(kw).roundToInt()} PS)"
+    fun powerText(kw: Double) = listOf("${toPs(kw).roundToInt()} PS", "${kw.roundToInt()} kW").let { if (Units.kw) it.reversed() else it }.let { (first, second) -> "$first ($second)" }
 
     /** Zahl für ein Eingabefeld, ohne überflüssige Nullen. */
     fun plain(value: Double?): String {

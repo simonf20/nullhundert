@@ -45,9 +45,9 @@ class MeasureService : MediaBrowserService() {
         override fun run() {
             if (!waiting) return
             val now = SystemClock.elapsedRealtime()
-            // Mit Android Auto gilt es die ganze Fahrt, sonst die gewählte Zeit
+            // Nur mit Android Auto, eine kurze Unterbrechung ist erlaubt
             if (linked) usedAt = now
-            if (now - usedAt > Runs.stay * 60_000L) {
+            if (now - usedAt > GAP) {
                 endWaiting()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
@@ -94,7 +94,6 @@ class MeasureService : MediaBrowserService() {
     private val carLink by lazy {
         CarLink(this) { on ->
             linked = on
-            if (on) Runs.carSeen = true
             autoStop.linkChanged(on, SystemClock.elapsedRealtime())
             checkAutoStop()
         }
@@ -113,7 +112,8 @@ class MeasureService : MediaBrowserService() {
             needsSpeed = { measurer.phase == Phase.RUNNING },
             onAir = ::onAir,
             onObd = ::onObd,
-            onSensor = ::onSensor
+            onSensor = ::onSensor,
+            onWeak = { live.onWeak(it) }
         )
     }
 
@@ -161,7 +161,7 @@ class MeasureService : MediaBrowserService() {
 
     private fun onObd(t: Double, values: Map<ObdValue, Double>) {
         val fix = CarData.take(t, values)
-        recorder?.onObd(CarData.latest, Runs.shownValues())
+        recorder?.onObd(CarData.latest, Runs.shownValues(), CarData.gross)
         if (fix != null) measurer.onFix(fix)
     }
 
@@ -198,9 +198,12 @@ class MeasureService : MediaBrowserService() {
         val near = Spots.approach(spot, fix) ?: return
         Runs.near = near
         val meters = caller.next(near) ?: return
-        if (Runs.voice) announcer?.say(
-            if (meters > 0) getString(R.string.say_spot_in, meters) else getString(if (spot.rolling) R.string.say_spot_go else R.string.spot_title)
-        )
+        // Beim ersten Mal auch, was dort zuletzt gemessen wurde
+        val before = if (meters > 0 && !caller.told) Runs.all.find { it.time == spot.time } else null
+        caller.told = true
+        val voice = announcer?.takeIf { Runs.voice } ?: return
+        val words = if (meters > 0) getString(R.string.say_spot_in, meters) else getString(if (spot.rolling) R.string.say_spot_go else R.string.spot_title)
+        voice.say(listOfNotNull(words, before?.let { getString(R.string.say_spot_last, voice.result(it)) }).joinToString(". "))
     }
 
     private var knownRuns = ""
@@ -213,7 +216,7 @@ class MeasureService : MediaBrowserService() {
             for (list in listOf(ROOT, TAB_MEASURE, TAB_SPLITS, TAB_RUNS, TAB_BEST)) notifyChildrenChanged(list)
             showInCar()
         }
-        val splitsKey = "${Runs.main.key} ${Runs.splits} ${Units.name} ${Units.tight} ${Runs.rollout}"
+        val splitsKey = "${Runs.main.key} ${Runs.splits} ${Units.name} ${Runs.rollout}"
         val runsKey = Runs.own.let { "${it.size} ${it.firstOrNull()?.time} ${Runs.car?.id} $splitsKey" }
         if (runsKey != knownRuns) {
             knownRuns = runsKey
@@ -336,7 +339,7 @@ class MeasureService : MediaBrowserService() {
         val fresh = !started
         val kind = intent?.getStringExtra(EXTRA_DEMO)
         if (fresh && kind != null) {
-            demo = Demo(DemoKind.valueOf(kind), Runs.main, Runs.car, Runs.freshLoad, { onImu(it) }, ::onFix, ::onAir, ::onObd, ::onSensor)
+            demo = Demo(DemoKind.valueOf(kind), Runs.main, Runs.car, Runs.freshLoad, Runs.demoGps, Runs.demoObd, { onImu(it) }, ::onFix, ::onAir, ::onObd, ::onSensor)
             Runs.demo = true
         }
         prepare()
@@ -472,6 +475,7 @@ class MeasureService : MediaBrowserService() {
         if (started && paused) {
             paused = false
             live.keeps = demo == null
+            live.draws = true
             if (demo != null) live.reset() else {
                 live.restart(Runs.lastTracker ?: live)
                 Runs.lastTracker = live
@@ -532,7 +536,7 @@ class MeasureService : MediaBrowserService() {
     }
 
     private fun onRun(result: RunResult, recording: Recording) {
-        val run = Runs.add(result, recording)
+        val run = Runs.add(result, recording, live.forces(recording.samples, result.begin, result.begin + (result.curve.size - 1) * 0.1))
         show(run)
         if (Runs.voice) announcer?.announce(run)
         WeatherLoader.update()
@@ -652,7 +656,7 @@ class MeasureService : MediaBrowserService() {
                     when {
                         goal != null -> CurvePainter.goal(goal, getString(R.string.car_goal), 480)
                         run != null -> CurvePainter.cover(run, 480, Palette.car(look))
-                        snapshot != null -> LivePainter.car(snapshot, 480, Palette.car(look), Runs.watch.meters.takeIf { Runs.main.isWay && Runs.watch.active })
+                        snapshot != null -> LivePainter.car(snapshot, 480, Palette.car(look), Runs.watch.meters.takeIf { Runs.main.isWay && Runs.watch.active }, if (phase == Phase.RUNNING) emptyList() else Lamp.all(this, snapshot))
                         else -> CurvePainter.status(Runs.shownPhase.canGo, 320)
                     }
                 )
@@ -676,7 +680,6 @@ class MeasureService : MediaBrowserService() {
     }
 
     override fun onGetRoot(clientPackageName: String, clientUid: Int, rootHints: Bundle?): BrowserRoot {
-        if (clientPackageName == "com.google.android.projection.gearhead") Runs.carSeen = true
         return BrowserRoot(ROOT, null)
     }
 
@@ -845,8 +848,13 @@ class MeasureService : MediaBrowserService() {
                 (Build.VERSION.SDK_INT < 29 || granted(BACKGROUND_LOCATION))
         }
 
-        /** Startklar bleibt nur, wer Geräte oder Android Auto nutzt. */
-        private fun wantsReady(context: Context) = Runs.stay > 0 && (Runs.gps != null || Runs.obd != null || Runs.carSeen) &&
+        private const val GAP = 120_000L // ms, so lange darf Android Auto kurz weg sein
+
+        /** Kennt die Verbindung schon, bevor die App verlassen wird */
+        private var link: CarLink? = null
+
+        /** Startklar bleibt die App nur, solange Android Auto verbunden ist. */
+        private fun wantsReady(context: Context) = Runs.stay && (link?.linked == true || instance?.linked == true) &&
             context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
         /** Beim Verlassen der App. Android zählt sie da noch als sichtbar, darum darf der Dienst starten und den Standort nutzen. */
@@ -862,6 +870,7 @@ class MeasureService : MediaBrowserService() {
 
         fun comeBack(context: Context) {
             hidden = false
+            if (link == null) link = CarLink(context.applicationContext).also { it.start() }
             if (instance?.waiting == true) context.startService(Intent(context, MeasureService::class.java).setAction(ACTION_REST))
         }
 

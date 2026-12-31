@@ -18,8 +18,12 @@ android {
         applicationId = "de.nullhundert.app"
         minSdk = 28
         targetSdk = 36
-        versionCode = 28
-        versionName = "1.22.0"
+        versionCode = 38
+        versionName = "1.28.3"
+        // Schlüssel für Google Maps, kommt beim Bauen auf GitHub aus den Secrets. Ohne ihn zeigt die App die Karte von OpenStreetMap.
+        val mapsKey = System.getenv("MAPS_API_KEY").orEmpty()
+        manifestPlaceholders["mapsKey"] = mapsKey
+        buildConfigField("boolean", "GOOGLE_MAPS", "${mapsKey.isNotEmpty()}")
         ndk {
             // Handys und Emulator, die Karte bringt je Prozessor eigenen Code mit
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
@@ -61,6 +65,8 @@ dependencies {
     implementation("com.android.billingclient:billing-ktx:9.2.1")
     // Google-Bibliotheken bringen sonst eine alte Fassung mit, die sich nicht mit den Abfragen von Rechten verträgt
     implementation("androidx.fragment:fragment:1.8.9")
+    // Karte, sobald es einen Schlüssel gibt
+    implementation("com.google.android.gms:play-services-maps:19.2.0")
     // Karte ohne Konto und Schlüssel
     implementation("org.maplibre.gl:android-sdk-opengl:13.8.1")
 }

@@ -85,6 +85,7 @@ export function Rahmen({ pages, sheets, signal, colors, onReady, onSelect, onSet
             <View style={{ flex: 1 }}>
               {content}
               {band && <SignalLine signal={signal} />}
+              {band && signal?.preview && <SignalFrame signal={signal} />}
             </View>
           </View>
         </Modal>

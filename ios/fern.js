@@ -9,6 +9,9 @@ const watch = requireOptionalNativeModule('Uhr');
 
 const POLL = 1000; // ms zwischen zwei Blicken in den Speicher des Widgets
 const MOST = 4 * 3600000; // ms, so lange zeigt das Widget höchstens eine laufende Messung
+const NEAR = 5 * 60000; // ms, um so viel darf der Zeitpunkt im Widget daneben liegen
+const ENOUGH = 75 * 60000; // ms, liegt er noch so weit weg, reicht er auch
+export const AWAKE = 2 * 3600000; // ms, so weit plant das Widget voraus, solange die App offen oder mit dem Auto verbunden ist
 
 /** CarPlay ist verbunden oder die App auf der Uhr offen. So lange bleibt die App auf jeden Fall startklar. */
 export const hasPartner = () => !!watch && (watch.inCar() || watch.isOpen());
@@ -19,6 +22,7 @@ export class Remote {
     this.onCommand = onCommand;
     this.told = '';
     this.told2 = '';
+    this.planned = 0; // bis wann die App laut Widget wach bleibt
     this.seen = Date.now(); // ältere Wünsche sind verfallen
     this.subs = [];
     if (watch) this.subs.push(watch.addListener('command', ({ command, index }) => onCommand(command, index)));
@@ -51,8 +55,9 @@ export class Remote {
   /** Schreibt den letzten Stand ins Widget, außer es wartet dort noch ein Tipp. */
   async write() {
     if (!this.next || this.next.key === this.told2 || (await this.look())) return;
-    const { key, entries } = this.next;
+    const { key, entries, until } = this.next;
     this.told2 = key;
+    this.planned = until;
     try {
       widget.updateTimeline(entries);
     } catch (e) {
@@ -60,13 +65,19 @@ export class Remote {
     }
   }
 
+  /** Zeichnet das Widget auf jeden Fall neu, etwa weil die App gerade geöffnet wurde. iOS lässt manche Aktualisierung aus dem Hintergrund weg. */
+  refresh() {
+    this.told2 = '';
+    this.write();
+  }
+
   /**
    * card = { state, title, value, unit, label, detail } wie die Hauptkarte, on = Messung an, until = bis wann die App wach bleibt (ms).
    * goals sind die Namen aller Abschnitte, goal der gewählte, idle je Abschnitt { value, unit, label } ohne Messung. hint steht auf der Uhr statt eines Fehlers.
    */
   publish(card, { on, until, goals, goal, idle, hint, boxed, locked }) {
-    if (locked) return this.lock(locked, goals, goal);
-    const still = t(boxed ? 'An, RaceBox nicht bewegen' : 'An, Handy nicht bewegen');
+    if (locked) return this.lock(locked, goals, goal, !!hint);
+    const still = t(boxed ? 'An, RaceBox nicht bewegen' : 'An, Smartphone nicht bewegen');
     const button = t(on ? 'Beenden' : 'Starten');
     const { state: mode, title, label } = card;
     const [value, unit] = [card.value ?? '', card.unit ?? ''];
@@ -85,26 +96,30 @@ export class Remote {
       change: t('Ziel wechseln'), asleep: until <= Date.now(), hint: t('Nullhundert auf dem iPhone öffnen'),
       title: shown === mode || !on ? title : still,
     };
-    // Bis wann die App wach bleibt, darf sich um ein paar Minuten verschieben, ohne das Widget neu zu zeichnen
-    const key = JSON.stringify([props, on ? 0 : Math.round(until / 300000)]);
+    // Danach steht im Widget, dass man die App öffnen soll. Bleibt sie länger wach, muss das Widget es rechtzeitig erfahren.
+    // Zu oft darf es sich nicht neu zeichnen, darum bleibt der alte Zeitpunkt stehen, solange er ungefähr stimmt.
+    const end = props.asleep ? 0 : on ? Date.now() + MOST : until;
+    const fits = this.planned < end + NEAR && (this.planned > end - NEAR || this.planned > Date.now() + ENOUGH);
+    const plan = fits ? this.planned : end;
+    const key = JSON.stringify([props, plan]);
     const entries = [{ date: new Date(), props }];
-    if (!props.asleep) entries.push({ date: new Date(on ? Date.now() + MOST : until), props: { ...props, on: false, mode: 'off', asleep: true } });
-    this.next = { key, entries };
+    if (!props.asleep) entries.push({ date: new Date(plan), props: { ...props, on: false, mode: 'off', asleep: true } });
+    this.next = { key, entries, until: plan };
     this.write();
   }
 
   /** Ohne Pro: Widget und Uhr sagen nur, wo man es freischaltet. */
-  lock(text, goals, goal) {
+  lock(text, goals, goal, asked) {
     this.goal = goal;
     if (watch) {
       const next = { mode: 'off', title: 'Nullhundert PRO', value: '', unit: '', label: text, detail: '', on: false, button: t('Starten'), goals, goal };
       const key = JSON.stringify(next);
-      if (key !== this.told) watch.state({ ...next, stamp: Date.now() });
+      if (key !== this.told || asked) watch.state({ ...next, stamp: Date.now() });
       this.told = key;
     }
     if (!widget) return;
     const props = { mode: 'off', on: false, value: '–', unit: '', label: '', goal, idle: [], start: t('Starten'), stop: t('Beenden'), titleOn: '', titleOff: '', change: t('Ziel wechseln'), asleep: true, hint: text, title: 'Nullhundert PRO' };
-    this.next = { key: `pro ${text}`, entries: [{ date: new Date(), props }] };
+    this.next = { key: `pro ${text}`, entries: [{ date: new Date(), props }], until: 0 };
     this.write();
   }
 

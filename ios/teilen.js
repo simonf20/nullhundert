@@ -5,14 +5,15 @@ import { Icon, useTheme } from './anzeige';
 import { t } from './sprache';
 
 const GROUPS = [
-  ['Zum Ansehen, ohne App', [
-    ['pdf', 'PDF', 'Alle Zeiten, Werte und Verläufe zum Lesen und Drucken'],
-    ['html', 'Interaktive Seite', 'Öffnet sich im Browser, mit Verläufen zum Antippen und Abspielen'],
+  ['Bericht', [
+    ['link', 'Interaktiver Link', 'Interaktiver Bericht im Browser, ohne App und ohne Upload'],
+    ['pdf', 'PDF', 'Bericht mit allen Zeiten, Messwerten und Diagrammen'],
+    ['html', 'Interaktiver Bericht (HTML)', 'Für Desktop-Browser, auf Mobilgeräten den Link verwenden'],
   ]],
-  ['Für Nullhundert App', [['send', 'Fahrt mit Anleitung senden', 'Datei, dazu Link zur App und kurze Anleitung zum Einlesen']]],
-  ['Nur die Daten', [
-    ['csv', 'CSV', 'Alle Messwerte, für Excel oder zum Einlesen in Nullhundert'],
-    ['gpx', 'GPX', 'Der gefahrene Weg für Karten-Apps'],
+  ['Austausch mit Nullhundert', [['send', 'Fahrt exportieren', 'Vollständiger Datensatz für den Import in Nullhundert']]],
+  ['Rohdaten', [
+    ['csv', 'CSV', 'Messwerte als Tabelle, z. B. für Excel'],
+    ['gpx', 'GPX', 'Streckenverlauf für Karten- und Navigations-Apps'],
   ]],
 ];
 
@@ -43,12 +44,12 @@ export function SharePage({ hasTrack, onShare }) {
           </View>
         </View>
       ))}
-      <Text style={[s.soft, styles.hint]}>{t('Alle Dateien enthalten den Ort der Fahrt.')}</Text>
+      <Text style={[s.soft, styles.hint]}>{t('Alle Exporte enthalten Standortdaten. Beim interaktiven Link sind die Messwerte Bestandteil der Adresse, es erfolgt kein Upload.')}</Text>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 20, gap: 12 },
+  page: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 20, gap: 12 },
   hint: { paddingHorizontal: 4, fontSize: 13 },
 });

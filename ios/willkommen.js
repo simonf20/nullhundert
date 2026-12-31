@@ -82,15 +82,18 @@ function Gear({ C }) {
 }
 
 const CARDS = [
-  [Phone, 'Handy fest einlegen', 'In eine Halterung oder so, dass es nicht verrutscht. Der Sensor misst jede Bewegung mit.'],
-  [Level, 'Einmal kalibrieren', 'Steht das Auto, tippe unter der Hauptkachel auf „Kalibrierung“. Dann weiß die App, wo vorn ist, und zeigt die g-Kräfte richtig an. Das bleibt gespeichert.'],
-  [Ready, 'Messung starten', 'Ab jetzt das Handy nicht mehr bewegen. Kurz stehen bleiben, bis „Bereit“ erscheint.'],
-  [Drive, 'Losfahren', 'Die Zeit startet und stoppt von selbst. Nur dort, wo es erlaubt und die Strecke frei ist.'],
-  [After, 'Nach der Fahrt', '„Fahrten“ zeigt Zeiten und Verläufe, „Analyse“ vergleicht zwei Fahrten und wertet Motorwerte aus. Welche Kacheln du siehst und in welcher Reihenfolge, stellst du in den Einstellungen unter „Kacheln“ ein.'],
-  [Gear, 'Mehr mit Zubehör', 'Externes GPS von RaceBox oder dragy macht die Zeiten genauer. Ein OBD-Adapter mit Bluetooth LE zeigt Drehmoment, Ladedruck und Fehlerspeicher. Beides ist freiwillig und lässt sich in den Einstellungen unter „Geräte“ verbinden.'],
+  [Phone, 'Smartphone fixieren', 'Das Smartphone rutschfest befestigen, vorzugsweise in einer Halterung. Eigenbewegungen verfälschen die Messung.'],
+  [Level, 'Kalibrierung', 'Die Ausrichtung wird im Stillstand automatisch bestimmt und beim Beschleunigen verfeinert. Manuell erfolgt sie über „Kalibrierung“ in der Statuszeile.'],
+  [Ready, 'Messung starten', 'Das Smartphone nicht mehr bewegen und im Stillstand warten, bis „Bereit“ erscheint.'],
+  [Drive, 'Messfahrt', 'Die Zeitmessung startet und endet automatisch. Messfahrten nur auf dafür zugelassenen und freien Strecken durchführen.'],
+  [After, 'Auswertung', '„Fahrten“ enthält Zeiten und Diagramme, „Analyse“ den Vergleich zweier Fahrten und die Motordaten. Auswahl und Reihenfolge der Kacheln werden in den Einstellungen festgelegt.'],
+  [Gear, 'Externe Geräte', 'Externes GPS (RaceBox, dragy) erhöht die Messgenauigkeit. Ein OBD-Adapter mit Bluetooth LE liefert Drehmoment, Ladedruck und Fehlercodes. Beides ist optional und wird unter „Geräte“ verbunden.'],
 ];
 
-function Cards({ onDone }) {
+const HEAD = 64; // Kopf des Blatts, er liegt über dem Inhalt
+
+/** sheet = als Blatt mit Kopf, sonst beim ersten Start über die ganze Seite */
+function Cards({ onDone, sheet }) {
   const { C, s } = useTheme();
   const { bottom } = useSafeAreaInsets();
   const [width, setWidth] = useState(0);
@@ -98,12 +101,12 @@ function Cards({ onDone }) {
   const pager = useRef(null);
   const last = page === CARDS.length - 1;
   return (
-    <View style={{ flex: 1, paddingBottom: bottom + 12 }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+    <View style={{ flex: 1, paddingBottom: bottom + 12, paddingTop: sheet ? HEAD : 0 }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       <ScrollView
         ref={pager} horizontal pagingEnabled showsHorizontalScrollIndicator={false} style={{ flex: 1 }}
         onScroll={(e) => width && setPage(Math.max(0, Math.min(CARDS.length - 1, Math.round(e.nativeEvent.contentOffset.x / width))))} scrollEventThrottle={32}>
         {width > 0 && CARDS.map(([Picture, title, detail], i) => (
-          <ScrollView key={title} style={{ width }} contentContainerStyle={styles.card} accessibilityElementsHidden={i !== page} importantForAccessibility={i === page ? 'auto' : 'no-hide-descendants'}>
+          <ScrollView key={title} style={{ width }} contentContainerStyle={[styles.card, sheet && { paddingTop: 28 }]} accessibilityElementsHidden={i !== page} importantForAccessibility={i === page ? 'auto' : 'no-hide-descendants'}>
             <View style={[styles.picture, { backgroundColor: C.card }]}><Svg width={260} height={190}><Picture C={C} /></Svg></View>
             <Text accessibilityRole="header" style={[styles.title, { color: C.ink }]}>{t(title)}</Text>
             <Text style={[s.text, { textAlign: 'center', color: C.soft }]}>{t(detail)}</Text>
@@ -114,7 +117,7 @@ function Cards({ onDone }) {
         {CARDS.map((card, i) => <View key={card[1]} style={[styles.dot, { backgroundColor: i === page ? C.blue : C.line }]} />)}
       </View>
       <View style={{ paddingHorizontal: 16 }}>
-        <GlassButton primary label={t(last ? 'Los geht’s' : 'Weiter')} onPress={() => (last ? onDone() : pager.current?.scrollTo({ x: width * (page + 1) }))} />
+        <GlassButton primary label={t(last ? 'Fertig' : 'Weiter')} onPress={() => (last ? onDone() : pager.current?.scrollTo({ x: width * (page + 1) }))} />
       </View>
     </View>
   );

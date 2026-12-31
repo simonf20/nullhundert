@@ -9,9 +9,9 @@ import { channels } from './verlauf';
 
 /** Häufige Fehlercodes in Worten. */
 const CODES = {
-  P0299: 'Ladedruck zu niedrig', P0234: 'Ladedruck zu hoch', P0171: 'Gemisch zu mager', P0172: 'Gemisch zu fett', P0420: 'Katalysator zu schwach',
+  P0299: 'Ladedruck zu niedrig', P0234: 'Ladedruck zu hoch', P0171: 'Gemisch zu mager', P0172: 'Gemisch zu fett', P0420: 'Katalysatorwirkung zu gering',
   P0300: 'Zündaussetzer', P0301: 'Zündaussetzer Zylinder 1', P0302: 'Zündaussetzer Zylinder 2', P0303: 'Zündaussetzer Zylinder 3', P0304: 'Zündaussetzer Zylinder 4',
-  P0305: 'Zündaussetzer Zylinder 5', P0306: 'Zündaussetzer Zylinder 6', P0087: 'Kraftstoffdruck zu niedrig', P0128: 'Kühlwasser wird nicht warm genug', P0325: 'Klopfsensor',
+  P0305: 'Zündaussetzer Zylinder 5', P0306: 'Zündaussetzer Zylinder 6', P0087: 'Kraftstoffdruck zu niedrig', P0128: 'Kühlmittel erreicht Betriebstemperatur nicht', P0325: 'Klopfsensor',
   P0016: 'Steuerzeiten passen nicht', P0101: 'Luftmassenmesser', P0113: 'Ansaugluftfühler', P0118: 'Kühlwasserfühler', P0131: 'Lambdasonde vor Kat', P0135: 'Heizung der Lambdasonde vor Kat', P0141: 'Heizung der Lambdasonde nach Kat', P0236: 'Ladedrucksensor', P0335: 'Kurbelwellensensor', P0340: 'Nockenwellensensor', P0401: 'Abgasrückführung zu schwach', P0442: 'Kleines Leck in der Tankentlüftung', P0455: 'Großes Leck in der Tankentlüftung', P0500: 'Geschwindigkeitssensor', P0507: 'Leerlauf zu hoch', P0562: 'Bordspannung zu niedrig', P0700: 'Getriebesteuerung',
 };
 const AREAS = { P: 'Antrieb', C: 'Fahrwerk', B: 'Karosserie', U: 'Datenverbindung' };
@@ -23,26 +23,26 @@ const whole = (v) => decimal(v, 0).replace('-', '−');
 const one = (v) => decimal(v, 1).replace('-', '−');
 const two = (v) => decimal(v, 2);
 const warmth = ({ state, value: x, extra: y }) => (
-  state !== 'good' && y < 70 ? t('Erst {x} °C, noch nicht warm', { x: whole(y) }) : t(state === 'good' ? 'Bis {x} °C' : 'Bis {x} °C, zu heiß', { x: whole(x) }));
+  state !== 'good' && y < 70 ? t('{x} °C, Betriebstemperatur nicht erreicht', { x: whole(y) }) : t(state === 'good' ? 'Bis {x} °C' : 'Bis {x} °C, überhöht', { x: whole(x) }));
 
 /** Je Hinweis Überschrift und Satz. */
 const CHECKS = {
   codes: ['Fehlerspeicher', ({ value, extra }) => (value ? extra.map(codeText).join(', ') : t('Keine Fehler gespeichert'))],
-  mix: ['Gemisch bei Vollgas', ({ state, value: x }) => t(state === 'good' ? 'Lambda bis {x}' : 'Lambda bis {x}, eher mager', { x: two(x) })],
+  mix: ['Gemisch bei Volllast', ({ state, value: x }) => t(state === 'good' ? 'Lambda bis {x}' : 'Lambda bis {x}, tendenziell mager', { x: two(x) })],
   mixGoal: ['Gemisch gegen Vorgabe', ({ value: x, extra: y }) => t('Ist {x}, Soll {y}', { x: two(x), y: two(y) })],
-  trim: ['Gemischkorrektur', ({ state, value: x }) => t(state === 'good' ? '{x} %' : '{x} %, mehr als üblich', { x: one(x) })],
-  retard: ['Zündung', ({ state, value: x, extra: [y, n] }) => (state === 'good' ? t('Kein Einbruch bei Vollgas')
-    : t(n > 1 ? '{n}-mal zurückgenommen, bis {x}° bei {y} U/min. Das kann Klopfen sein' : '{x}° zurückgenommen bei {y} U/min, kann Klopfen sein', { n, x: whole(x), y: whole(Math.round(y / 50) * 50) }))],
-  trimFull: ['Gemischkorrektur bei Vollgas', ({ state, value: x }) => t(state === 'good' ? '{x} %' : x > 0 ? '{x} %, der Motor braucht mehr Kraftstoff als berechnet' : '{x} %, der Motor braucht weniger Kraftstoff als berechnet', { x: one(x) })],
-  boostGoal: ['Ladedruck gegen Vorgabe', ({ state, value: x, extra: y }) => t(state === 'good' ? 'Ist {x} bar, Soll {y} bar' : 'Ist {x} bar, Soll {y} bar. Undichte Schläuche oder die Regelung können der Grund sein', { x: two(x), y: two(y) })],
-  throttle: ['Drosselklappe', ({ state, value: x, extra: y }) => (state === 'good' ? t('Bleibt bei Vollgas offen') : t('Schließt bei Vollgas von {y} auf {x} %, das Steuergerät begrenzt die Leistung', { x: whole(x), y: whole(y) }))],
-  torqueGoal: ['Drehmoment gegen Vorgabe', ({ state, value: x, extra: y }) => t(state === 'good' ? 'Ist {x} Nm, Soll {y} Nm' : 'Ist {x} Nm, Soll {y} Nm. Das Steuergerät gibt nicht alles frei', { x: whole(x), y: whole(y) })],
+  trim: ['Gemischkorrektur', ({ state, value: x }) => t(state === 'good' ? '{x} %' : '{x} %, erhöht', { x: one(x) })],
+  retard: ['Zündung', ({ state, value: x, extra: [y, n] }) => (state === 'good' ? t('Kein Abfall bei Volllast')
+    : t(n > 1 ? '{n} Rücknahmen, max. {x}° bei {y} U/min. Klopfende Verbrennung möglich' : 'Rücknahme {x}° bei {y} U/min, klopfende Verbrennung möglich', { n, x: whole(x), y: whole(Math.round(y / 50) * 50) }))],
+  trimFull: ['Gemischkorrektur bei Volllast', ({ state, value: x }) => t(state === 'good' ? '{x} %' : x > 0 ? '{x} %, Kraftstoffbedarf über Vorsteuerung' : '{x} %, Kraftstoffbedarf unter Vorsteuerung', { x: one(x) })],
+  boostGoal: ['Ladedruck gegen Vorgabe', ({ state, value: x, extra: y }) => t(state === 'good' ? 'Ist {x} bar, Soll {y} bar' : 'Ist {x} bar, Soll {y} bar. Mögliche Ursachen: Undichtigkeit oder Ladedruckregelung', { x: two(x), y: two(y) })],
+  throttle: ['Drosselklappe', ({ state, value: x, extra: y }) => (state === 'good' ? t('Bei Volllast vollständig geöffnet') : t('Schließt bei Volllast von {y} auf {x} %, Leistungsbegrenzung durch das Steuergerät', { x: whole(x), y: whole(y) }))],
+  torqueGoal: ['Drehmoment gegen Vorgabe', ({ state, value: x, extra: y }) => t(state === 'good' ? 'Ist {x} Nm, Soll {y} Nm' : 'Ist {x} Nm, Soll {y} Nm. Drehmoment wird vom Steuergerät begrenzt', { x: whole(x), y: whole(y) })],
   exhaust: ['Abgas', ({ value: x }) => t('Bis {x} °C', { x: whole(x) })],
-  trend: ['Leistung gegenüber früher', ({ state, value: x, extra: n }) => t(state === 'good' ? '{x} % zum Mittel aus {n} Fahrten' : '{x} % zum Mittel aus {n} Fahrten. Warme Ansaugluft kann der Grund sein', { x: `${x > 0 ? '+' : ''}${one(x)}`, n })],
-  rail: ['Kraftstoffdruck', ({ state, value: x, extra: y }) => t(state === 'good' ? '{x}–{y} bar bei Vollgas' : 'Fällt bei Vollgas von {y} auf {x} bar', { x: whole(x), y: whole(y) })],
+  trend: ['Leistung gegenüber früher', ({ state, value: x, extra: n }) => t(state === 'good' ? '{x} % zum Mittel aus {n} Fahrten' : '{x} % zum Mittel aus {n} Fahrten. Mögliche Ursache: hohe Ansauglufttemperatur', { x: `${x > 0 ? '+' : ''}${one(x)}`, n })],
+  rail: ['Kraftstoffdruck', ({ state, value: x, extra: y }) => t(state === 'good' ? '{x}–{y} bar bei Volllast' : 'Abfall bei Volllast von {y} auf {x} bar', { x: whole(x), y: whole(y) })],
   coolant: ['Kühlwasser', warmth],
   oil: ['Öl', warmth],
-  intake: ['Ansaugluft', ({ state, value: x, extra: y }) => t(state === 'good' ? 'Von {y} auf {x} °C' : 'Von {y} auf {x} °C, kostet Leistung', { x: whole(x), y: whole(y) })],
+  intake: ['Ansaugluft', ({ state, value: x, extra: y }) => t(state === 'good' ? 'Von {y} auf {x} °C' : 'Von {y} auf {x} °C, leistungsmindernd', { x: whole(x), y: whole(y) })],
   cat: ['Katalysator', ({ value: x }) => t('Bis {x} °C', { x: whole(x) })],
   volt: ['Bordspannung', ({ value: x, extra: y }) => t('{x}–{y} V', { x: one(x), y: one(y) })],
 };
@@ -58,7 +58,7 @@ Bitte beurteile:
 2. Sind Schaltpunkte und Leistungsentfaltung stimmig?
 3. Was sollte ich prüfen lassen, was ist unbedenklich, und welche Messung würde mehr Klarheit bringen?
 
-Trenne klar zwischen dem, was die Werte belegen, und Vermutungen. Ist eine Angabe für dieses Auto unbekannt, sag das.`;
+Trenne klar zwischen dem, was die Werte belegen, und Vermutungen. Ist eine Angabe für dieses Fahrzeug unbekannt, sag das.`;
 
 const PROMPT_PAIR = `Du bist Kfz-Meister und Motorentechniker. Unten stehen zwei Beschleunigungsläufe zum Vergleich, aufgezeichnet mit der App Nullhundert.
 
@@ -67,7 +67,7 @@ Bitte beurteile:
 2. Woran liegt es am ehesten: Start und Traktion, Schalten, Leistung, Ladedruck, Zündung, Temperaturen, Steigung oder Wetter?
 3. Wirkt eine der Fahrten auffällig, und welche Messung würde mehr Klarheit bringen?
 
-Trenne klar zwischen dem, was die Werte belegen, und Vermutungen. Ist eine Angabe für dieses Auto unbekannt, sag das.`;
+Trenne klar zwischen dem, was die Werte belegen, und Vermutungen. Ist eine Angabe für dieses Fahrzeug unbekannt, sag das.`;
 
 /** Auto, Kennwerte und Messwerte einer Fahrt als Zeilen. info darf fehlen. most = höchstens so viele Zeilen in der Tabelle */
 function linesFor(run, info, car, cfg, most) {

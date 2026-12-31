@@ -1,10 +1,12 @@
 // Auswertung und Texte zu gespeicherten Läufen, gleich wie Runs.kt und CsvExport.kt in der Android-App.
 // cfg = { splits, main, rollout }: gewünschte Abschnitte, der Abschnitt, um den es gerade geht, und ob der erste Fuß bei Zeiten ab 0 wegfällt.
+import { LOW_VALUES, VALUES, frictionOf, splitMax } from './obd';
 import { fromUnit, shown, unitName } from './einheit';
-import { carName, current, ownerOf } from './garage';
+import { carName, carOf, current, ownerOf } from './garage';
+import { sidesOfRun } from './gkarte';
 import { CURVE_STEP, ONE_FOOT, makeDistance, makeSplit } from './messung';
-import { QUARTER_MILE, distanceTime } from './motor';
-import { dash, decimal, longDate, shortDate, t as text } from './sprache';
+import { QUARTER_MILE, distanceTime, valueAt } from './motor';
+import { decimal, longDate, shortDate, t as text } from './sprache';
 
 export const sec = (v) => decimal(v, 2);
 const pad = (n) => String(n).padStart(2, '0');
@@ -96,7 +98,7 @@ export function topStep(run, cfg, list) {
 /** Zeiten der letzten Fahrt für das Widget, das Ziel zuerst: { title, date, rows: [[Name, Wert, Bestwert]] }. */
 export function lastTimes(runs, cfg) {
   const run = runs[0];
-  if (!run) return { title: text('Letzte Fahrt'), date: text('Noch keine Fahrt'), rows: [] };
+  if (!run) return { title: text('Letzte Fahrt'), date: text('Keine Fahrt vorhanden'), rows: [] };
   const good = counted(runs);
   const first = ([x]) => (x.key === cfg.main.key ? 0 : 1);
   const rows = [...timings(run, cfg)].sort((a, b) => first(a) - first(b))
@@ -148,8 +150,8 @@ export const inRuns = (cfg) => ({ ...cfg, main: cfg.range ?? makeSplit(0, 100) }
 export function reach(run) {
   const { curve } = run;
   const top = Math.max(...curve);
-  if (brakes(run)) return `${shown(top)}${dash()}${shown(Math.min(...curve))}`;
-  return `${shown(Math.min(...curve.slice(0, curve.indexOf(top) + 1)))}${dash()}${shown(top)}`;
+  if (brakes(run)) return `${shown(top)}-${shown(Math.min(...curve))}`;
+  return `${shown(Math.min(...curve.slice(0, curve.indexOf(top) + 1)))}-${shown(top)}`;
 }
 
 /** Ob der Lauf in irgendeinem Abschnitt der beste ist. */
@@ -212,14 +214,14 @@ export function gap(run, runs, cfg) {
 
 export function comparison(run, runs, cfg) {
   const reason = problem(run);
-  if (reason) return text('Zählt nicht: {x}', { x: reason });
+  if (reason) return text('Nicht gewertet: {x}', { x: reason });
   const g = gap(run, runs, cfg);
   if (g === null) return null;
   const amount = headline(run, cfg).brakes
     ? `${decimal(Math.abs(g), 1)} m` : `${sec(Math.abs(g))} s`;
   // Ist der Unterschied kleiner als die Anzeige, steht keine Null da
-  if (!/[1-9]/.test(amount)) return text(g < 0 ? 'Neuer Bestwert' : 'Gleichauf mit deinem Bestwert');
-  return g < 0 ? text('Neuer Bestwert – {x} besser', { x: amount }) : text('{x} hinter deinem Bestwert', { x: amount });
+  if (!/[1-9]/.test(amount)) return text(g < 0 ? 'Neuer Bestwert' : 'Identisch mit Bestwert');
+  return g < 0 ? text('Neuer Bestwert – {x} besser', { x: amount }) : text('{x} über Bestwert', { x: amount });
 }
 
 export function summary(run, cfg) {
@@ -231,12 +233,18 @@ export function summary(run, cfg) {
   return parts.join('  ');
 }
 
+/** Ergebnis zum Vorlesen, dazu, ob es ein neuer Bestwert ist. */
 export function spoken(run, runs, cfg) {
+  const news = problem(run) ? `. ${text('Nicht als Bestwert gewertet.')}` : (gap(run, runs, cfg) ?? 0) < 0 ? `. ${text('Neuer Bestwert.')}` : '';
+  return spokenResult(run, cfg) + news;
+}
+
+/** Etwa „0 auf 100 in 3,31 Sekunden“ */
+export function spokenResult(run, cfg) {
   const s = headline(run, cfg);
-  const news = problem(run) ? `. ${text('Zählt nicht als Bestwert.')}` : (gap(run, runs, cfg) ?? 0) < 0 ? `. ${text('Neuer Bestwert.')}` : '';
   const values = { x: shown(s.from), y: shown(s.to), z: headlineValue(run, cfg) };
-  if (s.meters) return text('{x} in {z} Sekunden mit {y}', { x: s.label.replace('¼ Meile', 'Viertelmeile').replace('⅛ Meile', 'Achtelmeile').replace(/ m$/, text(' Meter')).replace(/ ft$/, text(' Fuß')), y: headlineSide(run, cfg).join(' '), z: values.z }) + news;
-  return text(s.brakes ? '{x} auf {y} in {z} Metern' : '{x} auf {y} in {z} Sekunden', values) + news;
+  if (s.meters) return text('{x} in {z} Sekunden mit {y}', { x: s.label.replace('¼ Meile', 'Viertelmeile').replace('⅛ Meile', 'Achtelmeile').replace(/ m$/, text(' Meter')).replace(/ ft$/, text(' Fuß')), y: headlineSide(run, cfg).join(' '), z: values.z });
+  return text(s.brakes ? '{x} auf {y} in {z} Metern' : '{x} auf {y} in {z} Sekunden', values);
 }
 
 /** Höchste Werte über alle Läufe: Tempo in km/h, Beschleunigung und Verzögerung in g. */
@@ -273,18 +281,47 @@ export function wayOf(run, split, cfg) {
   return meters;
 }
 
-/** Höchstwerte aus Läufen und Fahrten. Läufe von vor 1.11 kennen keine Querkraft. */
-export function maximaOf(runs, drives) {
-  const max = { ...peaks(runs), side: Math.max(0, ...runs.map((r) => r.side ?? 0)), obd: {} };
-  for (const { max: m } of drives) for (const key of ['speed', 'gas', 'brake', 'side']) max[key] = Math.max(max[key], m[key]);
+/** Höchstes Drehmoment und höchste Leistung eines Laufs ohne und mit Reibung: { net, gross }, je { torque, power }. ccm = Hubraum */
+export function enginePeaks({ obd, net: own }, ccm) {
+  const found = { net: {}, gross: {} };
+  for (const key of ['torque', 'power']) {
+    for (const [t, v] of obd?.[key] ?? []) {
+      const rpm = ccm && obd.rpm?.length ? valueAt(obd.rpm, t) : null;
+      const loss = rpm ? (frictionOf(ccm, rpm) * (key === 'power' ? rpm / 7023.5 : 1)) : 0;
+      const both = own ? [v, v + loss] : [Math.max(0, v - loss), v];
+      found.net[key] = Math.max(found.net[key] ?? 0, both[0]);
+      if (loss) found.gross[key] = Math.max(found.gross[key] ?? 0, both[1]);
+    }
+  }
+  return found;
+}
+
+/** Höchstwerte aus Läufen und Fahrten. Läufe von vor 1.11 kennen keine Querkraft. cfg kennt die heutigen Werte der Autos. */
+export function maximaOf(runs, drives, cfg) {
+  const ccm = (x) => (cfg ? carOf(x, cfg) : x.car)?.ccm;
+  const max = { ...peaks(runs), side: 0, left: 0, right: 0, obd: {}, low: {}, gross: {} };
+  for (const run of runs) for (const [key, v] of Object.entries({ side: run.side ?? 0, ...sidesOfRun(run) })) max[key] = Math.max(max[key], v);
+  const engines = [...runs.map((r) => enginePeaks(r, ccm(r))), ...drives.map((d) => splitMax(d.max, ccm(d), cfg?.netTorque)).map(({ obd = {}, gross = {} }) => ({ net: { torque: obd.torque, power: obd.power }, gross }))];
+  for (const { max: m } of drives) for (const key of ['speed', 'gas', 'brake', 'side', 'left', 'right']) max[key] = Math.max(max[key], m[key] ?? 0);
   for (const obd of [...runs.map(obdPeaks), ...drives.map((d) => d.max.obd ?? {})]) {
-    for (const [key, v] of Object.entries(obd)) max.obd[key] = Math.max(max.obd[key] ?? -Infinity, v);
+    for (const [key, v] of Object.entries(obd)) if (key !== 'torque' && key !== 'power') max.obd[key] = Math.max(max.obd[key] ?? -Infinity, v);
+  }
+  for (const { net, gross } of engines) {
+    for (const [key, v] of Object.entries(net)) if (v !== undefined) max.obd[key] = Math.max(max.obd[key] ?? 0, v);
+    for (const [key, v] of Object.entries(gross)) max.gross[key] = Math.max(max.gross[key] ?? 0, v);
+  }
+  max.obd = Object.fromEntries(Object.keys(VALUES).filter((key) => max.obd[key] !== undefined).map((key) => [key, max.obd[key]]));
+  for (const low of [...runs.map(obdLows), ...drives.map((d) => d.max.low ?? {})]) {
+    for (const [key, v] of Object.entries(low)) max.low[key] = Math.min(max.low[key] ?? Infinity, v);
   }
   return max;
 }
 
 /** Höchste Fahrzeugdaten eines Laufs als { rpm: 6800, … }. */
 export const obdPeaks = ({ obd }) => Object.fromEntries(Object.entries(obd ?? {}).map(([key, rows]) => [key, rows.reduce((a, [, v]) => Math.max(a, v), -Infinity)]));
+
+/** Die niedrigsten, soweit sie etwas aussagen, siehe LOW_VALUES. */
+const obdLows = ({ obd }) => Object.fromEntries(Object.entries(obd ?? {}).filter(([key]) => LOW_VALUES.includes(key)).map(([key, rows]) => [key, rows.reduce((a, [, v]) => Math.min(a, v), Infinity)]));
 
 /** Viertelmeile aus dem Stand: { seconds, kmh }, null, wenn der Lauf kürzer ist. */
 export function quarterOf(run, cfg) {
@@ -372,7 +409,7 @@ function csvHeader(run) {
 
 /**
  * Jede Zeile ist ein Messwert, t in Sekunden seit Beginn der Aufzeichnung.
- * alt_m ist beim GPS die Höhe über dem Ellipsoid, beim Barometer (air) die Änderung seit dem Start der Messung.
+ * alt_m ist beim GPS die Höhe über dem Meer, beim Barometer (air) die Änderung seit dem Start der Messung.
  */
 export function rawCsv(run, { samples, fixes, air }) {
   const begin = Math.min(samples[0]?.t ?? Infinity, fixes[0]?.t ?? Infinity);

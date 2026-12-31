@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AppState, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from './anzeige';
+import { Edge } from './signal';
 import { t } from './sprache';
 
 export const SHIFT_KINDS = [['arrow', 'Pfeil'], ['bar', 'Balken'], ['edge', 'Rand']];
@@ -71,13 +72,15 @@ function useAdvice(live, preview) {
   return [state, lit];
 }
 
+const EDGE = [[24, 1]]; // davon liegt die Hälfte außerhalb
+
 /** Liegt über dem Bildschirm, Berührungen gehen hindurch. Blau, damit es sich von Rot, Orange und Grün der Messanzeige abhebt. */
 export function ShiftHint({ kind, live, preview }) {
   const { C } = useTheme();
   const [state, lit] = useAdvice(live, preview);
   if (!state || (kind !== 'bar' && !state.now)) return null;
   const label = t('In den {x}. Gang schalten', { x: state.next });
-  if (kind === 'edge') return <View pointerEvents="none" accessible accessibilityLabel={label} style={[StyleSheet.absoluteFill, styles.edge, { borderColor: C.blue, opacity: lit ? 1 : 0.15 }]} />;
+  if (kind === 'edge') return <Edge color={C.blue} layers={EDGE} label={label} style={{ zIndex: 11, opacity: lit ? 1 : 0.15 }} />;
   if (kind === 'bar') {
     return (
       <View pointerEvents="none" accessible accessibilityLabel={label} style={[styles.bar, { backgroundColor: C.card, borderColor: C.line }]}>
@@ -96,7 +99,6 @@ export function ShiftHint({ kind, live, preview }) {
 }
 
 const styles = StyleSheet.create({
-  edge: { borderWidth: 12, borderRadius: 55, zIndex: 11 },
   bar: { position: 'absolute', left: 24, right: 24, bottom: 172, height: 20, padding: 1, borderWidth: 1, borderRadius: 10, alignItems: 'center', zIndex: 11 },
   middle: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', zIndex: 11 },
   arrow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 34, paddingVertical: 14, borderRadius: 32, borderCurve: 'continuous' },

@@ -16,24 +16,19 @@ put('  const { main, splits } = settings;\n', `  const auto = useRef({});
     const look = (a, x) => a.setSettings((s) => ({ ...s, ...x }));
     const goal = (a, key) => a.setSettings((s) => ({ ...s, main: s.splits.find((x) => x.key.startsWith(key)) }));
     const car = { id: 't1', make: 'Audi', model: 'RS 3', year: 2025, ccm: 2480, fuel: 'B', kw: 294, nm: 500, rpm: 5600, kg: 1650, width: 185, height: 144, area: null, cw: 0.35, zero: 3.8, drive: 'A', tyre: '265/30 R19', mod: null };
-    step(14, (a) => { a.setGuide(false); look(a, { design: 'light', language: 'de', tight: false, cars: [car], car: 't1', statusLook: 'three' }); a.jump('measure'); });
-    step(28, (a) => a.begin('launch'));
-    step(6, (a) => { a.stop(); a.setSetup(true); });
-    step(10, (a) => a.setConfig('tiles'));
-    step(10, (a) => { a.setConfig(null); a.setSetup(false); look(a, { order: { measure: ['best', 'main', 'sources'], speed: ['values', 'dial'] }, statusLook: 'one' }); });
-    step(10, (a) => a.jump('speed'));
+    step(12, (a) => { a.setGuide(false); look(a, { design: 'dark', language: 'de', cars: [car], car: 't1' }); a.jump('measure'); });
+    step(34, (a) => a.begin({ kind: 'launch', gps: null, obd: true }));
+    step(8, (a) => { a.stop(); a.jump('engine'); });
+    step(8, () => roll(900));
+    step(8, () => roll(1700));
+    step(8, (a) => { a.setView('compare'); });
     step(10, (a) => a.setOpened(globalThis.newest?.()));
+    step(8, () => rollSheet(700));
     step(8, () => rollSheet(1500));
-    step(10, (a) => { look(a, { swapped: true, design: 'light' }); rollSheet(0); });
-    step(10, (a) => look(a, { design: 'dark' }));
-    step(10, (a) => look(a, { swapped: false }));
-    step(10, (a) => { a.setOpened(null); a.setSetup(true); });
-    step(10, (a) => look(a, { swapped: true }));
-    step(8, (a) => { a.setSetup(false); a.setView('compare'); a.jump('engine'); a.setOptions({ title: 'Zweite Fahrt', options: Array.from({ length: 14 }, (_, i) => ({ title: '0-100, 3,' + (80 + i) + ' s', detail: 'Demo, 28.12.26, 15:' + (10 + i) + (i % 3 ? '' : ', gleicher Startpunkt'), selected: i === 2, onPress: () => {} })) }); });
-    step(8, (a) => a.setOptions(null));
-    step(10, (a) => a.setGuide(true));
-    step(8, () => globalThis.guide?.scrollTo({ x: 393, animated: true }));
-    step(8, () => globalThis.guide?.scrollTo({ x: 393 * 4, animated: true }));
+    step(8, (a) => { a.setOpened(null); a.jump('speed'); });
+    step(8, (a) => { a.setSetup(true); });
+    step(8, (a) => { a.setConfig('look'); });
+    step(8, (a) => { a.setConfig(null); a.setSetup(false); look(a, { design: 'light' }); a.jump('runs'); });
     warm();
   }, [loaded]);
   const { main, splits } = settings;
@@ -48,14 +43,14 @@ m = m.replace("  const { at } = usePlayer(player);\n  return (\n    <View style=
 fs.writeFileSync('abspielen.js', m);
 fs.writeFileSync('schalten.js', fs.readFileSync('schalten.js', 'utf8').replace('const SHOW = 2600', 'const SHOW = 60000').replace('part * 1.8', '0.75 + part * 0.6').replace('part > 0.55', 'part > 0.1'));
 let q = fs.readFileSync('seiten.js', 'utf8');
-const old = '<ScrollView scrollEnabled={!held}';
+const old = '<ScrollView ref={list} scrollEnabled={!held}';
 if (!q.includes(old)) throw new Error(old);
 fs.writeFileSync('anzeige.js', fs.readFileSync('anzeige.js', 'utf8').replace('ref={pager} horizontal pagingEnabled', 'ref={(r) => { pager.current = r; (globalThis.pagers ??= new Set()).add(r); if (r && fill) globalThis.pager = r; }} horizontal pagingEnabled'));
-fs.writeFileSync('seiten.js', q.replace(old, '<ScrollView ref={(r) => { if (r && tab) { globalThis.roller = r; (globalThis.rollers ??= new Set()).add(r); } if (r && !tab) globalThis.sheet = r; }} scrollEnabled={!held}'));
+fs.writeFileSync('seiten.js', q.replace(old, '<ScrollView ref={(r) => { if (r && tab) { globalThis.roller = r; (globalThis.rollers ??= new Set()).add(r); } if (r && !tab) globalThis.sheet = r; if (list) list.current = r; }} scrollEnabled={!held}'));
 fs.writeFileSync('willkommen.js', fs.readFileSync('willkommen.js', 'utf8').replace('ref={pager}', 'ref={(r) => { pager.current = r; globalThis.guide = r; }}'));
 // Uhr-App mit ins Projekt, dort spielt sie Beispielwerte ab
 const app = JSON.parse(fs.readFileSync('app.json', 'utf8'));
-app.expo.plugins.push('@bacons/apple-targets');
+if (!app.expo.plugins.includes('@bacons/apple-targets')) app.expo.plugins.push('@bacons/apple-targets');
 fs.writeFileSync('app.json', JSON.stringify(app));
 let p = fs.readFileSync('targets/uhr/Phone.swift', 'utf8');
 p = p.replace('    WCSession.default.activate()\n', `    WCSession.default.activate()
@@ -63,7 +58,8 @@ p = p.replace('    WCSession.default.activate()\n', `    WCSession.default.activ
     let base: [String: Any] = ["unit": "s", "goals": goals, "goal": 1, "button": "Beenden", "on": true]
     let steps: [[String: Any]] = [
       ["mode": "off", "title": "Messung ist aus", "value": "4,03", "label": "Bisherige Bestzeit, 0–100", "on": false, "button": "Starten"],
-      ["mode": "wait", "title": "Kurz stehen bleiben", "value": "4,03", "label": "Bisherige Bestzeit, 0–100", "detail": "Der Sensor stellt sich ein, Handy nicht bewegen", "speed": "0", "speedUnit": "km/h"],
+      ["mode": "wait", "title": "Kurz stehen bleiben", "value": "4,03", "label": "Bisherige Bestzeit, 0–100", "detail": "Der Sensor stellt sich ein, Handy nicht bewegen", "speed": "0", "speedUnit": "km/h", "dots": "1,-1,0", "dotNames": "GPS,Kalib.,OBD"],
+      ["mode": "ready", "title": "Bereit", "label": "Bisherige Bestzeit, 0–100", "detail": "Losfahren startet die Zeit", "speed": "0", "speedUnit": "km/h", "dots": "1,1,1", "dotNames": "GPS,Kalib.,OBD"],
       ["mode": "running", "title": "Messung läuft", "label": "Bisherige Bestzeit: 4,03 s", "speed": "74", "speedUnit": "km/h", "seconds": "2,4 s", "forces": "Längs 0,82 g, quer 0,04 g"],
       ["mode": "best", "title": "Neuer Bestwert", "value": "3,97", "label": "0–100 km/h", "detail": "0,06 s besser als bisher"],
       ["mode": "off", "title": "Messung ist aus", "value": "3,97", "label": "Bisherige Bestzeit, 0–100", "on": false, "button": "Starten", "hint": "Nullhundert auf dem iPhone öffnen"],

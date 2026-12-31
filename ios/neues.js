@@ -7,6 +7,58 @@ import app from './app.json';
 export const VERSION = app.expo.version;
 
 const NEWS = [
+  ['1.28', [
+    'Alle Texte der App sachlicher und fachlicher formuliert',
+    'Interaktiver Link: deutlich kürzer, damit Messenger ihn nicht mehr abschneiden',
+    'Teilen: neu gegliedert in Bericht, Austausch mit Nullhundert und Rohdaten',
+    'Kurzanleitung überarbeitet, mit korrektem Abstand zum Kopf',
+    'Leistung in PS oder kW: in den Einstellungen wählbar, Antippen eines Werts wechselt die Einheit',
+    'Kacheln für Leistung und Drehmoment: Antippen wechselt zwischen Werten mit und ohne Reibung',
+    'Vergleich: Antippen der Legende hebt eine Fahrt hervor und zeigt ihre Werte mit Differenz',
+    'Leistungskurve im Vergleich: Reibung wahlweise abziehen',
+    'Kalibrierung: bleibt auch auf kurvigen Strecken genau',
+    'Vergleich: Leistungskurve oben, Fahrt 1 oder 2 hervorheben, neue Tabelle „Teildistanzen“',
+    'Analyse: mehr Bereiche zum Wischen, mit Bewertung auf jeder Seite',
+    'Demo: Fahrszenario, GPS-Gerät und OBD-Adapter frei kombinierbar',
+    'Leuchtrand und Wachsender Rand folgen den runden Ecken des Displays',
+    'Optik: Statusbar einstellbar, Kopfleiste ab Werk transparent',
+  ]],
+  ['1.27', [
+    'Tempo: bleibt beim GPS. Bewegst du nur das Handy, läuft es nicht mehr davon',
+    'Kalibrierung: geschieht von selbst, sobald das Handy ruhig liegt',
+    'Statuszeile: eine Zeile, in der sich GPS, Abweichung und Satelliten ablösen, ebenso OBD und der Name des Adapters',
+    'Favoriten: Fahrten mit dem Stern markieren und benennen',
+    'Leistung und Drehmoment ohne Reibung im Motor, klein darunter ohne Abzug',
+    'G-Kräfte in den Fahrtdetails, geschätzte Motorleistung auch in kW',
+    'Teilen als interaktiver Link, der sich auf jedem Handy und Computer öffnet',
+    'Vergleich: Fahrt 1, Fahrt 2 oder beide im Diagramm',
+    '„Live“ beginnt nach einer Pause von 10 Minuten von vorn',
+    'Startklar bleibt die App nur noch, solange CarPlay verbunden ist',
+  ]],
+  ['1.26', [
+    'Status: mittig ausgerichtet. In drei Kacheln steht unter GPS, Kalibrierung und OBD die Abweichung, der Sensor und der Adapter',
+    'Automatischer Statuslauf: jede Angabe steht 3 Sekunden',
+    'Kacheln zum Wischen sind immer nur so hoch wie die gezeigte Seite',
+  ]],
+  ['1.25', [
+    'Fahrtdetails: Startpunkt direkt unter der Karte. In der großen Karte blätterst du zwischen Diagramm, Werten und Koordinaten und wischst sie nach unten weg',
+    'Leistungskurve: entsteht jetzt bei jeder Fahrt mit Drehzahl und Drehmoment, auch ohne Vollgas. Darunter steht das maximale Gaspedal',
+    'Der Gang über OBD kommt schneller und öfter',
+    'Messwerte mit Minimum, wo es etwas aussagt, etwa Querbeschleunigung, Zündwinkel oder Bordspannung',
+  ]],
+  ['1.24', [
+    'CarPlay: Widget und Live-Aktivität bleiben aktuell, auch wenn die App lange offen ist',
+    'Status: GPS, Kalibrierung und OBD zeigen nacheinander Quelle, Abweichung, Satelliten und Adapter. Abschalten unter „Kacheln“',
+    'Startpunkt merken stellt gleich das passende Ziel ein, und die Ansage nennt die letzte Messung dort',
+    'Umschalter in Grau, Blau oder passend zum gewählten Hintergrund',
+    '„Optik“ aufgeräumt, der Strich in 0-100 steht jetzt immer ohne Abstand',
+  ]],
+  ['1.23', [
+    'G-Kräfte als Karte: Die Fläche zeigt den stärksten Wert in jeder Richtung, davor bewegt sich nur noch der Punkt',
+    'Status antippen: GPS wechselt zwischen Genauigkeit und Satelliten, OBD zeigt den verbundenen Adapter oder öffnet die Geräte',
+    'In der Analyse macht der Umschalter beim schnellen Rollen Platz',
+    'Startpunkt merken steht in der Fahrt jetzt weiter oben: „Nächste Messung hier starten“',
+  ]],
   ['1.22', [
     'Kacheln auf „Messen“ und „Live“ lassen sich verschieben, auch die Hauptkachel lässt sich ausblenden',
     'Status aus GPS, Kalibrierung und OBD: ruhigere Anzeige an festen Plätzen, auf Wunsch in einer oder drei Kacheln',

@@ -44,15 +44,25 @@ class EngineInfo(
     val details: List<DetailGroup> = emptyList(),
     /** Elektroauto ohne Drehzahl: Die Kurven stehen über dem Tempo, das Drehmoment ist das am Rad. */
     val electric: Boolean = false,
+    /** false = nicht mit Vollgas gemessen, dann liegt die Kurve womöglich zu niedrig */
+    val full: Boolean = true,
+    /** Das Auto meldet kein Drehmoment, und das Gewicht fehlt */
+    val weightless: Boolean = false,
+    /** Höchster gemeldeter Wert des Gaspedals in %, null ohne Angabe */
+    val pedal: Double? = null,
 ) {
     val peakTorque get() = torque.maxByOrNull { it.value }
     val peakPower get() = power.maxByOrNull { it.value }
+
+    /** Höchste Leistung in PS, nur bei Vollgas. Sonst taugt sie nicht für den Vergleich mit anderen Fahrten. */
+    val fullPower get() = peakPower?.value?.takeIf { full }
 }
 
 /** Ein Wert der Einzelheiten, etwa der höchste Ladedruck. */
 class Detail(@param:StringRes val name: Int, val value: Double, val unit: String, val digits: Int)
 
-class DetailGroup(@param:StringRes val title: Int, val items: List<Detail>)
+/** partial = Die Fahrt kam nicht auf Volllast, die Werte stammen aus der ganzen Beschleunigung */
+class DetailGroup(@param:StringRes val title: Int, val items: List<Detail>, val partial: Boolean = false)
 
 class HeatEffect(val per10: Double, val count: Int)
 
@@ -63,7 +73,8 @@ class DistanceTime(val seconds: Double, val kmh: Double)
 object Motor {
 
     private const val PS = 7023.5 // Nm · U/min je PS
-    private const val FULL = 90 // % Gaspedal, ab hier gilt Vollgas
+    private const val ENOUGH = 3 // so viele Werte braucht ein Mittel oder ein kleinster Wert
+    private const val FULL = 85 // % vom Weg des Gaspedals, ab hier gilt Vollgas
     private const val BIN = 250 // U/min
     private const val G = 9.81
     private const val STEP = 0.1
@@ -76,6 +87,9 @@ object Motor {
     private fun median(list: List<Double>) = list.sorted()[list.size / 2]
 
     /** Wert einer Reihe zur Zeit t, null außerhalb. */
+    /** Wert einer Reihe zu einer Zeit, null ohne Werte */
+    fun valueAt(rows: List<ObdPoint>, t: Double) = rows.at(t)
+
     private fun List<ObdPoint>?.at(t: Double): Double? {
         if (isNullOrEmpty() || t < first().t || t > last().t) return null
         if (size == 1) return first().value
@@ -168,7 +182,7 @@ object Motor {
         }
         close()
         // Nummern aus den gelernten Verhältnissen, ersatzweise beginnt ein Lauf aus dem Stand im ersten Gang
-        val sure = gears.filter { it.seen >= 3 }.map { it.ratio }
+        val sure = GearBox.surely(gears, 3).map { it.ratio }
         val names = GearBox.numbers(sure)
         var before: GearPart? = null
         for (part in parts) {
@@ -187,6 +201,18 @@ object Motor {
         return parts
     }
 
+    /**
+     * Fahrzeugdaten eines Laufs mit nachgerechnetem Gang. Während der Fahrt kennt die App die Übersetzungen womöglich noch nicht.
+     * Hinterher zeigt jeder Sprung von Drehzahl zu Tempo einen Gangwechsel, gezählt wird ab dem Anfahren oder nach den gelernten Verhältnissen.
+     */
+    fun withGears(run: SavedRun, gears: List<GearRatio>): Map<ObdValue, List<ObdPoint>> {
+        val obd = run.info.obd
+        if (!hasRpm(run) || run.car?.fuel == "E") return obd
+        val data = Data(run.result.curve, obd)
+        val rows = gearParts(data, lagOf(data), gears).flatMap { p -> p.gear?.let { listOf(ObdPoint(p.from, it.toDouble()), ObdPoint(p.to, it.toDouble())) }.orEmpty() }
+        return if (rows.isEmpty()) obd else obd + (ObdValue.GEAR to rows)
+    }
+
     /** Drehmoment ohne Angabe des Autos: aus Beschleunigung und Gewicht, grob. */
     private fun torqueFromDriving(curve: List<Float>, kg: Double?, rpm: Double, t: Double): Double? {
         val a = speedAt(curve, t - 0.3) ?: return null
@@ -198,20 +224,79 @@ object Motor {
         return force * v / 0.88 / (rpm * PI / 30)
     }
 
-    private fun torqueCurve(data: Data, parts: List<GearPart>, lag: Double, kg: Double?): List<RpmPoint> {
-        fun wanted(t: Double) = if (data[ObdValue.PEDAL] != null) data.full(t) else data[ObdValue.LOAD]?.let { (it.before(t) ?: 0.0) >= 80 } ?: true
+    /**
+     * Viele Autos melden am Gaspedal die Spannung des Fühlers, etwa 15 % ohne und 80 % mit Vollgas. Dann rechnet die App auf 0 bis 100 % um.
+     * Wer nie richtig Gas gab, soll dabei nicht auf Vollgas kommen.
+     */
+    private fun pedalOf(rows: List<ObdPoint>, range: List<Double>): List<ObdPoint> {
+        if (rows.isEmpty()) return rows
+        // range = kleinster und größter Wert, den das Auto je gemeldet hat. Daran zeigt sich, wo bei ihm der Anschlag liegt.
+        val all = rows.map { it.value } + range
+        val low = all.min()
+        val high = all.max()
+        val offset = low >= 5 && low < 30
+        if (high >= 92 || high < if (offset) 65 else 75) return rows
+        val zero = if (offset) low else 0.0
+        return rows.map { ObdPoint(it.t, max(0.0, (it.value - zero) / (high - zero) * 100)) }
+    }
+
+    /** Ob sich an den Werten der Anschlag des Pedals erkennen lässt, siehe pedalOf. */
+    fun pedalKnown(range: List<Double>) = range.isNotEmpty() && range.max() >= if (range.min() >= 5 && range.min() < 30) 65 else 75
+
+    /** Zusammenhängende Anstiege der Drehzahl. Fällt sie, hat das Getriebe geschaltet oder der Fuß ist vom Gas. Den Gang braucht es dafür nicht. */
+    private fun risesOf(rows: List<ObdPoint>): List<GearPart> {
+        val list = ArrayList<GearPart>()
+        val open = ArrayList<ObdPoint>()
+        fun close() {
+            if (open.size >= 3 && open.last().value - open.first().value >= 700) list += GearPart(0.0, open.first().t, open.last().t, open.first().value, open.last().value)
+            open.clear()
+        }
+        for (row in rows) {
+            val before = open.lastOrNull()
+            if (row.value < 1200 || (before != null && (row.value < before.value - max(80.0, before.value * 0.03) || row.t - before.t > 2))) close()
+            if (row.value >= 1200) open += row
+        }
+        close()
+        return list
+    }
+
+    /**
+     * Drehmoment über der Drehzahl aus allen Anstiegen der Drehzahl, dazu, ob es Vollgas war.
+     * Zuerst zählt nur Vollgas. Reicht das nicht, nimmt die App alle Anstiege, dann ist die Kurve womöglich zu niedrig.
+     * Ohne brauchbaren Anstieg zählt jeder Messwert, denn eine Kurve soll es immer geben.
+     */
+    private fun torqueCurve(data: Data, lag: Double, kg: Double?): Pair<List<RpmPoint>, Boolean> {
+        fun wide(t: Double) = if (data[ObdValue.PEDAL] != null) data.full(t) else data[ObdValue.LOAD]?.let { (it.before(t) ?: 0.0) >= 80 } ?: true
         val torque = data[ObdValue.TORQUE]
-        val bins = sortedMapOf<Int, MutableList<Double>>()
-        for (p in data.rpm) {
-            if (parts.none { p.t >= it.from && p.t <= it.to } || !wanted(p.t)) continue
-            val nm = (if (torque != null) torque.at(p.t) else torqueFromDriving(data.curve, kg, p.value, p.t - lag)) ?: continue
-            if (nm > 0) bins.getOrPut(floor(p.value / BIN + 0.5).toInt() * BIN) { ArrayList() } += nm
+        val rises = risesOf(data.rpm)
+        fun collect(all: Boolean, spans: List<GearPart> = rises, fewest: Int = 4): List<RpmPoint> {
+            val pulling = torque != null || all // die Schätzung schwankt, bei Vollgas zählt darum ihr Mittel
+            val bins = sortedMapOf<Int, MutableList<Double>>()
+            for (rise in spans) {
+                var last: Double? = null
+                for (p in data.rpm) {
+                    if (p.t < rise.from || p.t > rise.to || (!all && !wide(p.t))) continue
+                    val nm = (if (torque != null) torque.at(p.t) else torqueFromDriving(data.curve, kg, p.value, p.t - lag)) ?: continue
+                    // Kurz vor dem Schalten nimmt das Getriebe Drehmoment weg
+                    if (nm <= 0 || (p.t == rise.to && nm < 0.8 * (last ?: 0.0))) continue
+                    last = nm
+                    bins.getOrPut(floor(p.value / BIN + 0.5).toInt() * BIN) { ArrayList() } += nm
+                }
+            }
+            // Mehrere Gänge kommen an derselben Drehzahl vorbei. Es zählen die, in denen der Motor zieht. Ganz wenig Drehmoment gehört noch zum Gasgeben oder Schalten.
+            val top = bins.values.maxOfOrNull { it.max() } ?: 0.0
+            val rows = bins.map { (rpm, list) -> RpmPoint(rpm, if (!pulling) list.average() else list.filter { it >= 0.85 * list.max() }.average()) }
+                .filter { !pulling || it.value > 0.3 * top }
+            if (rows.size < fewest) return emptyList()
+            return rows.mapIndexed { i, p ->
+                val a = rows.getOrNull(i - 1)?.takeIf { p.rpm - it.rpm <= 2 * BIN }
+                val b = rows.getOrNull(i + 1)?.takeIf { it.rpm - p.rpm <= 2 * BIN }
+                if (a != null && b != null) RpmPoint(p.rpm, (a.value + 2 * p.value + b.value) / 4) else p
+            }
         }
-        val rows = bins.map { (rpm, list) -> RpmPoint(rpm, list.average()) }
-        if (rows.size < 4) return emptyList()
-        return rows.mapIndexed { i, p ->
-            if (i > 0 && i < rows.size - 1) RpmPoint(p.rpm, (rows[i - 1].value + 2 * p.value + rows[i + 1].value) / 4) else p
-        }
+        val best = collect(false)
+        if (best.isNotEmpty()) return best to true
+        return collect(true).ifEmpty { collect(true, listOf(GearPart(0.0, Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY, 0.0, 0.0)), 2) } to false
     }
 
     private fun bestShift(curve: List<RpmPoint>, from: Double, to: Double): BestShift {
@@ -256,8 +341,10 @@ object Motor {
         var worst = 0.0 to 0.0
         var count = 0
         var last = -9.0
+        var seen = 0
         for (part in parts) {
             val rows = all.filter { it.t > part.from + 0.4 && it.t < part.to - 0.15 && data.full(it.t) }
+            seen += rows.size
             fun high(from: Double, to: Double) = rows.filter { it.t in from..to }.maxOfOrNull { it.value } ?: -99.0
             for (p in rows) {
                 val drop = min(high(p.t - 1, p.t), high(p.t, p.t + 1)) - p.value
@@ -269,7 +356,7 @@ object Motor {
                 }
             }
         }
-        return Triple(worst.first, worst.second, count)
+        return if (seen < ENOUGH) null else Triple(worst.first, worst.second, count)
     }
 
     private class Span(rows: List<Double>) {
@@ -285,7 +372,11 @@ object Motor {
     private fun fullRows(data: Data, key: ObdValue, parts: List<GearPart>) =
         if (data[key] == null) emptyList() else data.dense(key).filter { p -> data.full(p.t) && parts.any { p.t > it.from + 0.5 && p.t < it.to } }
 
-    private fun fullSpan(data: Data, key: ObdValue, parts: List<GearPart>) = span(fullRows(data, key, parts))
+    private fun fullSpan(data: Data, key: ObdValue, parts: List<GearPart>) = span(fullRows(data, key, parts).takeIf { it.size >= ENOUGH })
+
+    /** Dasselbe ohne Vollgas, für Fahrten bei Teillast. */
+    private fun partSpan(data: Data, key: ObdValue, parts: List<GearPart>) =
+        if (data[key] == null) null else span(data.dense(key).filter { p -> parts.any { p.t > it.from + 0.3 && p.t < it.to } }.takeIf { it.size >= ENOUGH })
 
     /** Wie weit der Istwert bei Vollgas im Mittel unter der Vorgabe bleibt, als Abstand und Vorgabe. Der Aufbau am Anfang zählt nicht. */
     private fun shortfall(data: Data, goal: ObdValue, real: ObdValue, parts: List<GearPart>): Pair<Double, Double>? {
@@ -335,8 +426,11 @@ object Motor {
      * Einzelheiten neben Leistung und Ladedruck. Nur was das Auto gemeldet hat.
      * Einen Klopfsensor gibt keine OBD-Norm aus. Kurze Einbrüche im Zündwinkel bei Vollgas sind das, was davon zu sehen ist.
      */
-    private fun detailsOf(data: Data, parts: List<GearPart>, fuel: String?): List<DetailGroup> {
-        fun full(key: ObdValue) = fullSpan(data, key, parts)
+    private fun detailsOf(data: Data, parts: List<GearPart>, fuel: String?, size: Int, outer: Double?, nm: Double?): List<DetailGroup> {
+        // Kam die Fahrt nicht auf Volllast, zählt die ganze Beschleunigung. Die Seite nennt das dann.
+        val some = HashSet<ObdValue>()
+        fun full(key: ObdValue) = fullSpan(data, key, parts) ?: partSpan(data, key, parts)?.also { some += key }
+        fun partly(vararg keys: ObdValue) = keys.any { it in some }
         fun turn(rpm: Double) = (rpm / 50).roundToInt() * 50.0
         val rpm = ObdValue.RPM.unit
         val boost = boostOf(data)
@@ -348,35 +442,93 @@ object Motor {
         val short = full(ObdValue.TRIM_SHORT)
         val long = span(data[ObdValue.TRIM_LONG])
         val intake = span(data[ObdValue.INTAKE])
-        val cat = max(span(data[ObdValue.CAT_FRONT])?.max ?: 0.0, span(data[ObdValue.CAT_REAR])?.max ?: 0.0)
+        val wish = shortfall(data, ObdValue.TORQUE_GOAL, ObdValue.TORQUE, parts)?.takeIf { it.second > 0 }
+        val aim = shortfall(data, ObdValue.RAIL_GOAL, ObdValue.RAIL, parts)
+        // Kennwerte wie auf dem Prüfstand. Rechnen mit den Rohwerten zur selben Zeit, bei Volllast oder sonst in der ganzen Beschleunigung.
+        fun during(key: ObdValue): List<ObdPoint> {
+            val rows = fullRows(data, key, parts)
+            if (rows.size >= ENOUGH || data[key] == null) return rows
+            some += key
+            return data.dense(key).filter { p -> parts.any { p.t > it.from + 0.3 && p.t < it.to } }
+        }
+        fun ratioOf(rows: List<ObdPoint>, by: (ObdPoint) -> Double?) = rows.mapNotNull(by).filter { it.isFinite() && it > 0 }.takeIf { it.size >= ENOUGH }?.average()
+        val litres = size / 1000.0
+        // g/kWh aus l/h und kW, Dichte von Benzin oder Diesel
+        val thirst = ratioOf(during(ObdValue.FUEL)) { p ->
+            val torque = data[ObdValue.TORQUE].at(p.t)
+            val turns = data.rpm.at(p.t)
+            if (torque == null || turns == null) null else p.value * (if (fuel == "D") 835 else 745) / (torque * turns / 9549)
+        }
+        // Angesaugte Luft gegenüber der, die bei Ladedruck und Ladelufttemperatur in den Hubraum passt
+        val warm = data[ObdValue.INTAKE]
+        val breath = if (size <= 0 || warm == null) null else ratioOf(during(ObdValue.MAF)) { p ->
+            val pressure = data[ObdValue.BOOST].at(p.t)
+            val turns = data.rpm.at(p.t)
+            val heat = warm.before(p.t)
+            if (pressure == null || turns == null || heat == null) null else {
+                val density = ((outer ?: 1000.0) / 1000 + pressure) * 1e5 / (287 * (273 + heat)) // kg/m³
+                100 * p.value / (density * litres * turns / 120)
+            }
+        }
+        val mixture = listOfNotNull(
+            mix?.let { Detail(R.string.detail_lambda, it.mean, "", 2) }, mix?.let { Detail(R.string.detail_lambda_max, it.max, "", 2) },
+            full(ObdValue.LAMBDA)?.let { Detail(R.string.obd_lambda, it.mean, "", 2) },
+            if (short == null && long == null) null else Detail(R.string.detail_trim, (short?.mean ?: 0.0) + (long?.mean ?: 0.0), "%", 1)
+        )
+        val supply = listOfNotNull(
+            rail?.let { Detail(R.string.detail_rail_min, it.min, "bar", 0) }, rail?.let { Detail(R.string.detail_rail_max, it.max, "bar", 0) },
+            aim?.let { Detail(R.string.detail_goal, it.second, "bar", 0) }, aim?.let { Detail(R.string.detail_gap, -it.first, "bar", 0) },
+            full(ObdValue.FUEL)?.let { Detail(R.string.detail_fuel, it.max, "l/h", 0) },
+            data[ObdValue.FUEL]?.takeIf { it.size > 1 }?.let { rows -> Detail(R.string.detail_used, rows.zipWithNext { a, b -> (a.value + b.value) / 2 * (b.t - a.t) / 3.6 }.sum(), "ml", 0) },
+            full(ObdValue.INJECT)?.let { Detail(R.string.obd_inject, it.mean, "°", 0) }
+        )
+        val apart = mixture.size > 1 && supply.size > 1 // Allein lohnt ein einzelner Wert keine Seite
+        // Fällt der Druck bei hoher Drehzahl deutlich ab, ist der Lader an seiner Grenze
+        val end = if (boost == null) null else data[ObdValue.BOOST].at(data.rpm.maxBy { it.value }.t - 0.2)?.takeIf { it > 0.2 }
+        val outside = span(data[ObdValue.OUTSIDE])
+        val gate = full(ObdValue.WASTEGATE)
+        val air = listOfNotNull(
+            full(ObdValue.MAF)?.let { Detail(R.string.detail_maf, it.max, "g/s", 0) }, full(ObdValue.FILL)?.let { Detail(R.string.detail_fill, it.max, "%", 0) },
+            full(ObdValue.LOAD)?.let { Detail(R.string.detail_load, it.max, "%", 0) }, fullSpan(data, ObdValue.THROTTLE, parts)?.let { Detail(R.string.detail_throttle, it.min, "%", 0) }
+        )
+        val mixed = partly(ObdValue.MIX, ObdValue.LAMBDA, ObdValue.TRIM_SHORT)
+        val supplied = partly(ObdValue.RAIL, ObdValue.FUEL, ObdValue.INJECT)
+        val fumes = listOfNotNull(
+            span(data[ObdValue.TURBINE])?.let { Detail(R.string.detail_turbine, it.max, "°C", 0) },
+            span(data[ObdValue.EXHAUST])?.let { Detail(R.string.detail_exhaust, it.max, "°C", 0) },
+            span(data[ObdValue.CAT_FRONT])?.let { Detail(R.string.detail_cat_front, it.max, "°C", 0) }, span(data[ObdValue.CAT_REAR])?.let { Detail(R.string.detail_cat_rear, it.max, "°C", 0) }
+        )
         return listOf(
             DetailGroup(R.string.obd_boost, listOfNotNull(
                 boost?.let { Detail(R.string.boost_max, it.max, "bar", 2) }, boost?.let { Detail(R.string.boost_at, turn(it.rpm), rpm, 0) },
                 boost?.build?.let { Detail(R.string.boost_build, it, "s", 1) }, boost?.buildRpm?.let { Detail(R.string.boost_there, turn(it), rpm, 0) },
-                push?.let { Detail(R.string.detail_goal, it.second, "bar", 2) }, push?.let { Detail(R.string.detail_gap, -it.first, "bar", 2) }
-            )),
+                push?.let { Detail(R.string.detail_goal, it.second, "bar", 2) }, push?.let { Detail(R.string.detail_gap, -it.first, "bar", 2) },
+                end?.let { Detail(R.string.detail_end, it, "bar", 2) }, span(data[ObdValue.TURBO])?.let { Detail(R.string.detail_turbo, it.max, rpm, 0) },
+                gate?.let { Detail(R.string.detail_wastegate, it.mean, "%", 0) }
+            ), partly(ObdValue.WASTEGATE)),
+            DetailGroup(R.string.check_torque_goal, wish?.let { (gap, goal) ->
+                listOf(Detail(R.string.detail_actual, goal - gap, "Nm", 0), Detail(R.string.detail_goal, goal, "Nm", 0), Detail(R.string.detail_gap, -gap, "Nm", 0), Detail(R.string.detail_gap, -100 * gap / goal, "%", 1))
+            }.orEmpty()),
             DetailGroup(R.string.detail_knock, listOfNotNull(
                 retard?.let { Detail(R.string.detail_retard, it.first, "°", 1) }, retard?.takeIf { it.first >= RETARD }?.let { Detail(R.string.boost_at, turn(it.second), rpm, 0) },
                 retard?.let { Detail(R.string.detail_retards, it.third.toDouble(), "", 0) },
                 timing?.let { Detail(R.string.detail_timing, it.mean, "°", 1) }, timing?.let { Detail(R.string.detail_timing_min, it.min, "°", 1) }
-            )),
-            DetailGroup(R.string.detail_mix, listOfNotNull(
-                mix?.let { Detail(R.string.detail_lambda, it.mean, "", 2) }, mix?.let { Detail(R.string.detail_lambda_max, it.max, "", 2) },
-                full(ObdValue.LAMBDA)?.let { Detail(R.string.obd_lambda, it.mean, "", 2) },
-                rail?.let { Detail(R.string.detail_rail_min, it.min, "bar", 0) }, rail?.let { Detail(R.string.detail_rail_max, it.max, "bar", 0) },
-                full(ObdValue.FUEL)?.let { Detail(R.string.detail_fuel, it.max, "l/h", 0) },
-                if (short == null && long == null) null else Detail(R.string.detail_trim, (short?.mean ?: 0.0) + (long?.mean ?: 0.0), "%", 1),
-                full(ObdValue.INJECT)?.let { Detail(R.string.obd_inject, it.mean, "°", 0) }
-            )),
-            DetailGroup(R.string.detail_air, listOfNotNull(
-                full(ObdValue.MAF)?.let { Detail(R.string.detail_maf, it.max, "g/s", 0) }, full(ObdValue.FILL)?.let { Detail(R.string.detail_fill, it.max, "%", 0) },
-                full(ObdValue.LOAD)?.let { Detail(R.string.detail_load, it.max, "%", 0) }, full(ObdValue.THROTTLE)?.let { Detail(R.string.detail_throttle, it.min, "%", 0) }
-            )),
+            ), partly(ObdValue.TIMING)),
+            DetailGroup(R.string.detail_mixture, if (apart) mixture else emptyList(), mixed), DetailGroup(R.string.detail_supply, if (apart) supply else emptyList(), supplied),
+            DetailGroup(R.string.detail_mix, if (apart) emptyList() else mixture + supply, mixed || supplied),
+            DetailGroup(R.string.detail_air, air, partly(ObdValue.MAF, ObdValue.FILL, ObdValue.LOAD)),
             DetailGroup(R.string.detail_heat, listOfNotNull(
                 intake?.let { Detail(R.string.detail_intake, it.first, "°C", 0) }, intake?.let { Detail(R.string.detail_intake_rise, it.max - it.first, "°C", 0) },
-                span(data[ObdValue.COOLANT])?.let { Detail(R.string.detail_coolant, it.max, "°C", 0) }, span(data[ObdValue.OIL])?.let { Detail(R.string.detail_oil, it.max, "°C", 0) },
-                span(data[ObdValue.EXHAUST])?.let { Detail(R.string.detail_exhaust, it.max, "°C", 0) }, if (cat > 0) Detail(R.string.detail_cat, cat, "°C", 0) else null
-            ))
+                if (intake == null || outside == null) null else Detail(R.string.detail_above, intake.max - outside.mean, "°C", 0),
+                span(data[ObdValue.COOLER])?.let { Detail(R.string.detail_cooler, it.max, "°C", 0) },
+                span(data[ObdValue.COOLANT])?.let { Detail(R.string.detail_coolant, it.max, "°C", 0) }, span(data[ObdValue.OIL])?.let { Detail(R.string.detail_oil, it.max, "°C", 0) }
+            ) + if (fumes.size > 1) emptyList() else fumes),
+            DetailGroup(R.string.check_exhaust, fumes),
+            DetailGroup(R.string.detail_figures, listOfNotNull(
+                if (size > 0 && nm != null) Detail(R.string.detail_pressure, 0.12566 * nm / litres, "bar", 1) else null,
+                breath?.let { Detail(R.string.detail_breath, it, "%", 0) }, thirst?.let { Detail(R.string.detail_thirst, it, "g/kWh", 0) }
+            ), partly(ObdValue.MAF, ObdValue.FUEL)),
+            DetailGroup(R.string.obd_volt, span(data[ObdValue.VOLT])?.let { listOf(Detail(R.string.detail_volt_min, it.min, "V", 1), Detail(R.string.detail_volt_max, it.max, "V", 1)) }.orEmpty())
         ).filter { it.items.size > 1 }
     }
 
@@ -400,26 +552,32 @@ object Motor {
         return EngineInfo(0.0, emptyList(), torque, power, if (wide.isEmpty()) null else wide.min() to wide.max(), false, emptyList(), null, null, checks, electric = true)
     }
 
-    /** kg = Gewicht mit Fahrer, codes = gespeicherte Fehler, null = unbekannt, gears = gelernte Verhältnisse des Autos. Mit ccm zieht die App die eigene Reibung des Motors vom gemeldeten Drehmoment ab. */
+    /** kg = Gewicht mit Fahrer, codes = gespeicherte Fehler, null = unbekannt, gears = gelernte Verhältnisse des Autos. Mit ccm zieht die App die eigene Reibung des Motors vom gemeldeten Drehmoment ab, negativ rechnet sie sie dazu. goalCcm = dasselbe für das vorgegebene Drehmoment, null = nicht vergleichbar. */
     fun analyse(
         curve: List<Float>, obd: Map<ObdValue, List<ObdPoint>>, kg: Double? = null, fuel: String? = null, codes: List<String>? = null,
-        gears: List<GearRatio> = emptyList(), ccm: Int = 0
+        gears: List<GearRatio> = emptyList(), ccm: Int = 0, goalCcm: Int? = 0, pedal: List<Double> = emptyList(), size: Int = 0, air: Double? = null
     ): EngineInfo {
         val rpms = obd[ObdValue.RPM]
         val torques = obd[ObdValue.TORQUE]
-        val data = Data(curve, if (ccm <= 0 || torques == null) obd else obd + (ObdValue.TORQUE to torques.map { p ->
-            ObdPoint(p.t, Obd.withoutFriction(mapOf(ObdValue.TORQUE to p.value), ccm, rpms.at(p.t)).getValue(ObdValue.TORQUE))
-        }))
+        var values = obd
+        fun less(rows: List<ObdPoint>, size: Int) = rows.map { p -> ObdPoint(p.t, Obd.withoutFriction(mapOf(ObdValue.TORQUE to p.value), size, rpms.at(p.t)).getValue(ObdValue.TORQUE)) }
+        if (ccm != 0 && torques != null) values = values + (ObdValue.TORQUE to less(torques, ccm))
+        // Die Vorgabe meldet das Auto immer mit der Reibung. Zum Vergleich braucht sie dieselbe Grundlage wie der Istwert, sonst fehlt sie.
+        if (goalCcm == null) values = values - ObdValue.TORQUE_GOAL
+        else obd[ObdValue.TORQUE_GOAL]?.takeIf { goalCcm != 0 }?.let { values = values + (ObdValue.TORQUE_GOAL to less(it, goalCcm)) }
+        obd[ObdValue.PEDAL]?.let { values = values + (ObdValue.PEDAL to pedalOf(it, pedal)) }
+        val data = Data(curve, values)
         val lag = lagOf(data)
         val parts = gearParts(data, lag, gears)
-        val torque = torqueCurve(data, parts, lag, kg)
+        val (torque, full) = torqueCurve(data, lag, kg)
+        val pulls = parts.ifEmpty { risesOf(data.rpm) } // ohne brauchbares Tempo zählen die Anstiege der Drehzahl
         val most = torque.maxOfOrNull { it.value } ?: 0.0
         val wide = torque.filter { it.value >= 0.97 * most }.map { it.rpm }
         val shifts = shiftsOf(data, parts, lag, torque)
         return EngineInfo(
             lag, parts, torque, torque.map { RpmPoint(it.rpm, it.value * it.rpm / PS) }, if (wide.isEmpty()) null else wide.min() to wide.max(),
             data[ObdValue.TORQUE] != null, shifts, if (shifts.isEmpty()) null else shifts.map { it.seconds }.average(), boostOf(data),
-            checksOf(data, parts, fuel, codes), detailsOf(data, parts, fuel)
+            checksOf(data, pulls, fuel, codes), detailsOf(data, pulls, fuel, size, air, if (torques == null) null else torque.maxOfOrNull { it.value }), full = full, weightless = torques == null && (kg == null || kg <= 0), pedal = obd[ObdValue.PEDAL]?.maxOfOrNull { it.value }
         )
     }
 
@@ -432,10 +590,10 @@ object Motor {
 
     /** Schaltpunkte für die Empfehlung während der Fahrt, aus den gelernten Gängen, ergänzt um die Schaltvorgänge der Fahrt. */
     fun shiftPoints(info: EngineInfo, gears: List<GearRatio>): List<ShiftPoint> {
-        if (info.torque.isEmpty()) return emptyList()
+        if (info.torque.isEmpty() || !info.full) return emptyList()
         val found = sortedMapOf<Int, Pair<Double, Double>>()
         for (shift in info.shifts) if (shift.from != null && shift.to == shift.from + 1) found[shift.from] = shift.ratios
-        val sure = gears.filter { it.seen >= 3 }.map { it.ratio }
+        val sure = GearBox.surely(gears, 3).map { it.ratio }
         val names = GearBox.numbers(sure)
         for (i in 1 until sure.size) {
             val gear = names[i - 1]

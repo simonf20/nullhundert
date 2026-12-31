@@ -1,20 +1,21 @@
 // Farben, Bausteine, Verlaufskurve und Live-Anzeige
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
-import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   Alert, Animated, AppState, Appearance, Image, PanResponder, Pressable, ScrollView, StyleSheet, Switch, Text, View, useColorScheme, useWindowDimensions,
 } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Polyline, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { photoUri } from './bilder';
-import { fromUnit, shown, toUnit, unitName } from './einheit';
+import { fromUnit, obdShown, obdUnit, shown, toUnit, turnsOf, unitName, withFriction } from './einheit';
 import { COLORS } from './garage';
 import { NO_MAX } from './hoechstwerte';
-import { VALUES } from './obd';
+import { LOW_VALUES, VALUES } from './obd';
 import { curveMarks, sec } from './laeufe';
 import { GPS_KINDS } from './geraete';
 import { SystemIcon } from './symbol';
 import { distanceText } from './strecke';
+import { outline, reach } from './gkarte';
 import { Grip } from './griff';
 import { Switcher } from './umschalter';
 import { decimal, t, unitText } from './sprache';
@@ -22,8 +23,10 @@ import { decimal, t, unitText } from './sprache';
 /** Höhe des Streifens unter der Titelleiste, in dem die Messanzeige läuft. Die Kacheln beginnen erst darunter. */
 export const BAND = 14;
 
-// Blätter liegen eine Ebene höher und sind darum im dunklen Design heller, im hellen leicht grau mit weißen Kacheln.
-const SHEET = { ground: '#1C1C1E', card: '#2C2C2E', inner: '#3A3A3C', line: '#404043', track: '#48484A' }; // wie im App Store
+// Blätter haben im dunklen Design dieselben Farben wie die Seiten. bar ist ihr Kopf, im hellen Design sind sie leicht grau mit weißen Kacheln.
+const SHEET = { ground: '#000000', card: '#1C1C1E', inner: '#2C2C2E', line: '#38383A', track: '#3A3A3C', bar: '#1C1C1E' };
+// In Variante 2 ist der Hintergrund das Grau und die Kachel dunkler
+const SHEET2 = { ...SHEET, ground: '#1C1C1E', card: '#000000', inner: '#1C1C1E', bar: '#2C2C2E' };
 const SHEET_LIGHT = '#F4F4F8';
 export const THIN = StyleSheet.hairlineWidth * 2; // alle Trennlinien
 /** Mischt zu einer Farbe wie #1E1F21 einen Anteil Weiß. */
@@ -81,21 +84,29 @@ function themeFor(dark, second, chosen, up, whole) {
     const tint = (steps) => (own ? Object.fromEntries(Object.entries(steps).map(([name, share]) => [name, lighter(own, share)])) : null);
     if (!up) themes.set(key, theme(own ? { ...base, ground: own, ...(dark ? tiles : null) } : base));
     else if (!dark) themes.set(key, theme({ ...base, ground: own ? lighter(own, 0.25) : second ? SHEET_LIGHT : base.ground }));
-    else if (second) themes.set(key, theme({ ...base, ...SHEET, ground: SHEET.card, card: SHEET.ground, inner: SHEET.card, ...tint({ ground: 0.18, card: 0.07, inner: 0.18, line: 0.25, track: 0.31 }) }));
-    else themes.set(key, theme({ ...base, ...SHEET, ...tint({ ground: 0.11, card: 0.18, inner: 0.25, line: 0.31, track: 0.31 }) }));
+    else if (second) themes.set(key, theme({ ...base, ...SHEET2, ...tint({ ground: 0.14, card: 0.05, inner: 0.14, line: 0.25, track: 0.31, bar: 0.18 }) }));
+    else themes.set(key, theme({ ...base, ...SHEET, ...tint({ ground: 0, card: 0.11, inner: 0.18, line: 0.25, track: 0.25, bar: 0.11 }) }));
   }
   return themes.get(key);
 }
-/** Fläche und Schrift des Gewählten im blauen Umschalter, hell und dunkel */
-const PICKED = [['#D3E4FD', '#004FC0'], ['#0B3F8F', '#FFFFFF']];
+/** Farbe der Umschalter: Grau, Blau oder passend zum gewählten Hintergrund */
+export const SWITCHERS = [['gray', 'Grau'], ['blue', 'Blau'], ['ground', 'Hintergrund']];
+/** Fläche und Schrift des Gewählten im Umschalter, hell und dunkel. Ohne eigene Farbe bleibt er grau. */
+const PICKED = {
+  blue: [['#D3E4FD', '#004FC0'], ['#0B3F8F', '#FFFFFF']],
+  green: [['#CDEBD6', '#14602B'], ['#1B5A33', '#FFFFFF']],
+  violet: [['#E0D5F6', '#5B34A8'], ['#4A348F', '#FFFFFF']],
+  red: [['#F9D8D3', '#9E281C'], ['#7A2A30', '#FFFFFF']],
+  sand: [['#F1E0BC', '#6E4A00'], ['#685020', '#FFFFFF']],
+};
 export const DESIGNS = [['auto', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']];
 /** Gilt auch für Leisten, Menüs und Karten von iOS. auto folgt dem iPhone. */
 export const setDesign = (design) => Appearance.setColorScheme(design);
-let flat = '    '; // Variante, Hintergrund und Umschalter, dazu, ob der Hintergrund ganz gefärbt ist, etwa "2 gray blue whole"
+let flat = '    '; // Variante, Hintergrund und Farbe der Umschalter, dazu, ob der Hintergrund ganz gefärbt ist, etwa "2 sand blue whole"
 const waiting = new Set();
-/** Variante 1 oder 2, siehe WHITE, Hintergrund aus GROUNDS und Umschalter in Blau statt Grau. whole färbt die ganze Seite, sonst nur den Kopf. Mit clear scheint der Inhalt oben durch. */
-export function setFlat(second, ground, blue, whole, clear) {
-  const next = `${second ? 2 : ''} ${ground} ${blue ? 'blue' : ''} ${whole ? 'whole' : ''} ${clear ? 'clear' : ''}`;
+/** Variante 1 oder 2, siehe WHITE, Hintergrund aus GROUNDS, switcher aus SWITCHERS. whole färbt die ganze Seite, sonst nur den Kopf. Mit clear scheint der Inhalt oben durch. */
+export function setFlat(second, ground, switcher, whole, clear) {
+  const next = `${second ? 2 : ''} ${ground} ${switcher === 'ground' ? ground : switcher} ${whole ? 'whole' : ''} ${clear ? 'clear' : ''}`;
   if (next === flat) return;
   flat = next;
   waiting.forEach((f) => f());
@@ -107,13 +118,14 @@ const onSwap = (f) => {
 /** Farben und Stile passend zu Hell oder Dunkel und zur Ebene, siehe Layer. */
 export function useTheme() {
   const dark = useColorScheme() === 'dark';
-  const [second, ground, blue, whole, clear] = useSyncExternalStore(onSwap, () => flat, () => flat).split(' ');
+  const [second, ground, tone, whole, clear] = useSyncExternalStore(onSwap, () => flat, () => flat).split(' ');
   const own = GROUNDS.find(([k]) => k === ground);
   // head = Farbe für den Kopf der Seiten, null ohne eigene
-  return { ...themeFor(dark, !!second, ground, useContext(Layer), !!whole), dark, picked: blue ? PICKED[dark ? 1 : 0] : null, head: (!whole && own?.[dark ? 3 : 2]) || null, clear: !!clear };
+  return { ...themeFor(dark, !!second, ground, useContext(Layer), !!whole), dark, picked: PICKED[tone]?.[dark ? 1 : 0] ?? null, head: (!whole && own?.[dark ? 3 : 2]) || null, clear: !!clear };
 }
 
 const ICONS = {
+  star: 'M13 3.5l2.9 6.1 6.6.9-4.8 4.6 1.2 6.6-5.9-3.2-5.9 3.2 1.2-6.6L3.5 10.5l6.6-.9z',
   measure: 'M4.5 15a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0-17 0M13 15v-4.5M10.5 3h5M13 3v3.5',
   check: 'M5 13.5l5.5 5.5l11-12',
   speed: 'M5 20a10 10 0 1 1 16 0M13 14l4-5',
@@ -128,11 +140,11 @@ const ICONS = {
   car: 'M4 17.5v-4.5l2.4-5.5h13.2L22 13v4.5zM4 13h18M7 17.5v2.5M19 17.5v2.5',
   guest: 'M13 12.5a4.2 4.2 0 1 0 0-8.4a4.2 4.2 0 0 0 0 8.4M5 21.5c.8-4 3.8-6 8-6s7.2 2 8 6',
 };
-export function Icon({ name, color, size = 26 }) {
+export function Icon({ name, color, size = 26, filled }) {
   if (SystemIcon && SystemIcon.has(name)) return <SystemIcon name={name} color={color} size={size} />;
   return (
     <Svg width={size} height={size} viewBox="0 0 26 26">
-      <Path d={ICONS[name]} fill="none" stroke={color} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
+      <Path d={ICONS[name]} fill={filled ? color : 'none'} stroke={color} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
   );
 }
@@ -172,17 +184,17 @@ export function PageTitle({ title, profile, onPress }) {
   );
 }
 
-/** Hintergrund in der Farbe der Seite, der bei solid (0 bis 1) anfängt auszulaufen. Darunter rollt der Inhalt weg. */
-export function Veil({ height, solid }) {
+/** Hintergrund in der Farbe der Seite, der bei solid (0 bis 1) anfängt auszulaufen. Darunter rollt der Inhalt weg. top = Abstand von oben, soft = Stelle, ab der fast nichts mehr deckt */
+export function Veil({ height, solid, top = 0, soft }) {
   const { C, clear } = useTheme();
   if (clear) return null;
   return (
-    <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height }}>
+    <View pointerEvents="none" style={{ position: 'absolute', top, left: 0, right: 0, height }}>
       <Svg width="100%" height={height}>
         <Defs>
           <LinearGradient id="veil" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset={solid} stopColor={C.ground} stopOpacity={1} />
-            <Stop offset={1} stopColor={C.ground} stopOpacity={0} />
+            {/* react-native-svg verträgt hier keinen leeren Eintrag */}
+            {[[solid, 1], [soft ?? solid, soft ? 0.15 : 1], [1, 0]].map(([at, cover], i) => <Stop key={i} offset={at} stopColor={C.ground} stopOpacity={cover} />)}
           </LinearGradient>
         </Defs>
         <Rect width="100%" height={height} fill="url(#veil)" />
@@ -190,6 +202,8 @@ export function Veil({ height, solid }) {
     </View>
   );
 }
+
+const SOFT = 14; // So weit läuft der Inhalt unter einem gefärbten Kopf aus
 
 /** Kopf einer Seite hinter Titelleiste und Messanzeige, darunter rollt der Inhalt weg: gefärbt oder in der Farbe der Seite mit weicher Kante. */
 export function Head() {
@@ -199,7 +213,14 @@ function HeadFill() {
   const { head, clear } = useTheme();
   const { top } = useSafeAreaInsets(); // mit Titelleiste, dafür der eigene Provider
   const height = top + BAND;
-  return head ? <View style={{ height, backgroundColor: head, opacity: clear ? 0.45 : 1 }} /> : <Veil height={height} solid={(top - 6) / height} />;
+  if (!head) return <Veil height={height} solid={(top - 6) / height} />;
+  // Der Inhalt läuft unter der Kante aus, statt hart abgeschnitten zu werden. Gedeckt scheint er nur minimal durch.
+  return (
+    <>
+      <View style={{ height, backgroundColor: head, opacity: clear ? 0.45 : 0.97 }} />
+      <Veil top={height} height={SOFT} solid={0.1} soft={0.6} />
+    </>
+  );
 }
 
 /** Feine Trennlinie in einer Karte. */
@@ -208,24 +229,33 @@ export function Rule({ style }) {
   return <View style={[{ height: THIN, backgroundColor: C.line }, style]} />;
 }
 
-/** Kleine Kachel mit einem Wert, auf Wunsch mit dem Maximum oder einem Zusatz (sub) darunter. Mit onPress lässt sie sich auswählen. */
-export function Tile({ label, value, unit, max, sub, selected, onPress, big, size = big ? 25 : 20, inner }) {
+/** Kleine Kachel mit einem Wert, auf Wunsch mit dem Maximum oder einem Zusatz (sub) darunter und noch einem (more). Mit onPress lässt sie sich auswählen. turns = { at, count, next } wechselt per Tipp die Darstellung, die Punkte zeigen die Auswahl. Lässt sie sich auch auswählen, wählt der erste Tipp, die weiteren wechseln und der letzte wählt wieder ab. */
+export function Tile({ label, value, unit, min, max, sub, more, selected, onPress: choose, turns, big, size = big ? 25 : 20, inner }) {
   const small = big ? 14 : 12;
   const { C, s } = useTheme();
-  const below = sub ?? (max === undefined ? undefined : t('max. {x}', { x: max }));
+  const below = sub ?? (max === undefined ? undefined : [min !== undefined && t('min. {x}', { x: min }), t('max. {x}', { x: max })].filter(Boolean).join(' · '));
+  const onPress = !turns ? choose : !choose ? turns.next : () => {
+    if (!selected || turns.at === turns.count - 1) choose();
+    if (selected) turns.next();
+  };
   const Frame = onPress ? Pressable : View;
   return (
     <Frame
-      {...(onPress ? { onPress, accessibilityRole: 'radio', accessibilityState: { selected: !!selected } } : null)}
+      {...(choose ? { onPress, accessibilityRole: 'radio', accessibilityState: { selected: !!selected } } : onPress ? { onPress, accessibilityRole: 'button' } : null)}
       style={[
         styles.tile, inner ? { backgroundColor: C.inner } : { backgroundColor: C.card, borderRadius: 20, padding: 14 },
-        big && styles.tileBig, onPress && { borderWidth: 2, borderColor: selected ? C.blue : 'transparent', paddingHorizontal: 8, paddingVertical: 7 },
+        big && styles.tileBig, choose && { borderWidth: 2, borderColor: selected ? C.blue : 'transparent', paddingHorizontal: 8, paddingVertical: 7 },
       ]}>
-      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[s.soft, { fontSize: inner ? small : 15 }, selected && { color: C.blue, fontWeight: '600' }]}>{label}</Text>
-      <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: C.ink, fontSize: size, fontWeight: '600', ...tabular }}>
-        {value}{unit ? <Text style={{ fontSize: big ? 14 : 13, fontWeight: '400', color: C.soft }}> {unit}</Text> : null}
-      </Text>
-      {below !== undefined && <Text numberOfLines={1} style={[tabular, { color: C.soft, fontSize: inner ? small : 15 }]}>{below}</Text>}
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[s.soft, { fontSize: inner ? small : 15 }, selected && { color: C.blue, fontWeight: '600' }]}>{label}</Text>
+      {/* Die Punkte stehen neben dem Wert, damit der Name Platz hat */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <Text numberOfLines={1} adjustsFontSizeToFit style={{ flex: 1, color: C.ink, fontSize: size, fontWeight: '600', ...tabular }}>
+          {value}{unit ? <Text style={{ fontSize: big ? 14 : 13, fontWeight: '400', color: C.soft }}> {unit}</Text> : null}
+        </Text>
+        {turns && Array.from({ length: turns.count }, (_, i) => <View key={i} style={{ width: 5, height: 5, borderRadius: 3, marginLeft: i ? -2 : 0, backgroundColor: i === turns.at ? C.blue : C.ghost }} />)}
+      </View>
+      {below !== undefined && <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[tabular, { color: C.soft, fontSize: inner ? small : 15 }]}>{below}</Text>}
+      {more !== undefined && <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[tabular, { color: C.soft, fontSize: inner ? small : 15 }]}>{more}</Text>}
     </Frame>
   );
 }
@@ -247,34 +277,47 @@ export function Tiles({ items, columns = 2, ...rest }) {
 }
 
 /** Fahrwerte vom Handy oder dem GPS-Gerät, die sich zeigen oder ausblenden lassen. */
-export const FORCES = { speed: 'Geschwindigkeit', gas: 'Beschleunigung', brake: 'Verzögerung', side: 'Querbeschleunigung' };
+export const FORCES = { speed: 'Geschwindigkeit', gas: 'Beschleunigung längs', brake: 'Verzögerung längs', side: 'Beschleunigung quer' };
 
-/** Die gewünschten Fahrwerte: groß der aktuelle Wert, darunter das Maximum aus max = { speed in km/h, gas, brake, side }. */
+/** Höchste Querbeschleunigung je Richtung, etwa „li. 0,68 · re. 0,65“. undefined ohne Werte. */
+export const bothSides = (left, right) => (Math.max(left, right) > 0.005 ? t('li. {x} · re. {y}', { x: gText(left), y: gText(right) }) : undefined);
+
+/** Die gewünschten Fahrwerte: groß der aktuelle Wert, darunter das Maximum aus max = { speed in km/h, gas, brake, side, left, right }. Quer zählt der Betrag, darunter stehen beide Richtungen. */
 export function forceTiles(live, max, keys) {
   // Der Sensor ist schneller als das GPS, von dem die Maxima kommen. Darum liegt das Maximum nie unter dem aktuellen Wert.
   const force = (key, now) => {
     const high = Math.max(max[key], live.aligned ? now : 0);
     return { label: t(FORCES[key]), value: live.aligned ? gText(Math.max(0, now)) : '–', unit: 'g', max: high > 0.005 ? gText(high) : '–' };
   };
+  const across = () => {
+    const [left, right] = [Math.max(max.left ?? 0, live.aligned ? -live.right : 0), Math.max(max.right ?? 0, live.aligned ? live.right : 0)];
+    return { label: t(FORCES.side), value: live.aligned ? gText(Math.abs(live.right)) : '–', unit: 'g', sub: t('max. {x}', { x: bothSides(left, right) ?? '–' }) };
+  };
   const speed = Math.max(max.speed, live.gps ? live.kmh : 0);
   const tiles = {
     speed: { label: t(FORCES.speed), value: live.gps ? shown(live.kmh) : '–', unit: unitName(), max: speed > 0 ? shown(speed) : '–' },
-    gas: force('gas', live.forward), brake: force('brake', -live.forward), side: force('side', Math.abs(live.right)),
+    gas: force('gas', live.forward), brake: force('brake', -live.forward), side: across(),
   };
   return Object.keys(tiles).filter((key) => keys.includes(key)).map((key) => tiles[key]);
 }
 
 const higher = (a, b) => (a === undefined || b > a ? b : a);
 /** Fahrzeugdaten des OBD-Adapters, leer ohne. Was gerade fehlt, steht als Strich. */
-export const obdTiles = ({ obd }, max = obd?.max ?? {}) => (obd?.keys ?? []).map((key) => {
+const lower = (a, b) => (a === undefined || b < a ? b : a);
+export const obdTiles = ({ obd }, max = obd?.max ?? {}, min = obd?.min ?? {}, gross = obd?.gross ?? {}) => (obd?.keys ?? []).map((key) => {
   const { name, unit, digits } = VALUES[key];
-  const text = (v) => (v === undefined ? '–' : decimal(v, digits).replace('-', '−'));
-  return { label: t(name), value: text(obd.now[key]), unit: unitText(unit), max: text(higher(max[key], obd.max[key])) };
+  const text = (v) => (v === undefined ? '–' : decimal(obdShown(key, v), digits).replace('-', '−'));
+  const full = higher(gross[key], obd.gross?.[key] ?? -Infinity);
+  const whole = full > 0 && withFriction();
+  return { label: t(name), value: text(whole ? obd.full?.[key] ?? obd.now[key] : obd.now[key]), unit: obdUnit(key, unitText(unit)), max: text(whole ? full : higher(max[key], obd.max[key])), more: frictionLine(full), turns: turnsOf(key, full > 0), ...(LOW_VALUES.includes(key) ? { min: text(lower(min[key], obd.min?.[key])) } : null) };
 });
 
-/** Höchste Fahrzeugdaten eines Laufs oder einer Fahrt. */
-export const obdPeakTiles = (high) => Object.entries(high).map(([key, v]) => (
-  { id: key, label: t(VALUES[key].name), value: decimal(v, VALUES[key].digits).replace('-', '−'), unit: unitText(VALUES[key].unit) }
+/** Ob der Wert die Reibung im Motor enthält. gross = Wert samt Reibung, ohne ihn gibt es keine Wahl. */
+const frictionLine = (gross) => (gross > 0 ? t(withFriction() ? 'inkl. Reibung' : 'abzgl. Reibung') : undefined);
+
+/** Höchste Fahrzeugdaten eines Laufs oder einer Fahrt, bei manchen mit dem niedrigsten Wert darunter. Drehmoment und Leistung lassen sich umschalten, siehe turnsOf. */
+export const obdPeakTiles = (high, low = {}, gross = {}) => Object.entries(high).map(([key, v]) => (
+  { id: key, label: t(VALUES[key].name), value: decimal(obdShown(key, gross[key] > 0 && withFriction() ? gross[key] : v), VALUES[key].digits).replace('-', '−'), unit: obdUnit(key, unitText(VALUES[key].unit)), turns: turnsOf(key, gross[key] > 0), ...(low[key] === undefined ? null : { sub: t('min. {x}', { x: decimal(low[key], VALUES[key].digits).replace('-', '−') }) }), ...(gross[key] > 0 ? { sub: frictionLine(gross[key]) } : null) }
 ));
 
 /** Zwei oder vier Kacheln stehen zu zweit, eine allein, sonst zu dritt. */
@@ -287,7 +330,7 @@ export function LinkRow({ label, onPress, first, danger }) {
     <Pressable
       accessibilityRole="button" onPress={onPress}
       style={({ pressed }) => [s.row, !first && s.divider, pressed && { opacity: 0.5 }]}>
-      <Text style={[s.link, danger && { color: C.bad }]}>{label}</Text>
+      <Text style={[s.link, { flexShrink: 1 }, danger && { color: C.bad }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -463,7 +506,7 @@ export function Curve({ run, runs, cfg, height = 160 }) {
   return (
     <View
       accessible onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height, marginTop: 10 }}
-      accessibilityLabel={run ? t('Geschwindigkeitsverlauf, Spitze {x} {u}', { x: Math.floor(toUnit(Math.max(...curve))) }) : t('Noch kein Verlauf')}>
+      accessibilityLabel={run ? t('Geschwindigkeitsverlauf, Spitze {x} {u}', { x: Math.floor(toUnit(Math.max(...curve))) }) : t('Kein Verlauf vorhanden')}>
       {width > 0 && (
         <Svg width={width} height={height}>
           {marks.map((m) => (
@@ -611,47 +654,75 @@ function LiveNumbers({ live, goal, style }) {
 const RECENT = 10 * 60000; // So lange bleibt ein verlorener OBD-Adapter rot
 
 /** Wie der Status aussieht: als Zeile ohne Kachel, in einer oder in drei Kacheln */
-export const STATUS_LOOKS = [['none', 'Ohne Kachel'], ['one', 'Eine Kachel'], ['three', 'Drei Kacheln']];
+export const STATUS_LOOKS = [['one', 'Eine Kachel'], ['three', 'Drei Kacheln'], ['none', 'Ohne Kachel']];
+
+const TURN = 5000; // ms, so lange steht jede Angabe im Statuslauf
+const BRIEF = [8000, 2000]; // ms, während der Messung: Abweichung, dann kurz die Satelliten
+/** Kurzer Name des OBD-Adapters für die Statuszeile */
+const shortName = (name) => name.split(/[\s_]+/).slice(0, 2).join(' ').slice(0, 14);
+
+/** Text, der beim Wechsel kurz einblendet. */
+function Turning({ text, style }) {
+  const show = useRef(new Animated.Value(1)).current;
+  const word = text.replace(/[\d,.]+/g, ''); // Eine neue Zahl allein blendet nicht
+  useEffect(() => {
+    show.setValue(0.15);
+    Animated.timing(show, { toValue: 1, duration: 260, useNativeDriver: true }).start();
+  }, [word]);
+  return <Animated.Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.2} style={[style, { opacity: show }]}>{text}</Animated.Text>;
+}
 
 /**
- * Status auf „Messen“ und „Live“: GPS mit Genauigkeit, ob die Fahrtrichtung gelernt ist und OBD, je mit einem Punkt an fester Stelle. look = Schlüssel aus STATUS_LOOKS.
- * idle = Es ist kein Sensor an, etwa ohne Erlaubnis für den Standort. obd = { on, lost }, lost = wann die Verbindung abbrach. onCalibrate richtet den Sensor neu aus.
+ * Status auf „Messen“ und „Live“: GPS, Kalibrierung und OBD in einer Zeile. Der Punkt bleibt stehen, der Text daneben wechselt. look = Schlüssel aus STATUS_LOOKS.
+ * Vor der Messung lösen sich GPS, Abweichung und Satelliten ab, im selben Takt Kalibrierung und RaceBox Gyro sowie OBD und der Name des Adapters. Was nicht bekannt ist, fällt weg.
+ * Während der Messung (measuring) bleibt die Abweichung stehen, die Satelliten kommen kurz dazwischen, die beiden anderen zeigen nur ihren Namen. Ohne turning wechselt ein Tipp auf GPS.
+ * idle = Es ist kein Sensor an, etwa ohne Erlaubnis für den Standort. obd = { on, lost, name, onOpen }, lost = wann die Verbindung abbrach. onCalibrate richtet den Sensor neu aus.
  */
-export function SourceBar({ live: source, look, idle, obd, onCalibrate }) {
+export function SourceBar({ live: source, look, turning, measuring, idle, obd, onCalibrate }) {
   const { C, s } = useTheme();
   const { status, boxed, aligned } = useLive(source);
-  const { on, good, accuracy } = status;
+  const { on, good, accuracy, satellites } = status;
+  const [taps, setTaps] = useState(0);
   const asleep = idle && !on;
   const three = look === 'three';
-  const kind = GPS_KINDS[status.source]?.label ?? 'GPS';
-  const exact = on && accuracy !== undefined ? `±${decimal(accuracy, 1)} m` : '';
-  const calibration = t(boxed && !three ? 'Kalibrierung RaceBox' : 'Kalibrierung');
   const lost = obd.lost && Date.now() - obd.lost < RECENT;
-  const dot = (color) => <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: color }} />;
-  const small = [s.soft, tabular, { fontSize: 13, flexShrink: 1 }];
-  // Als Zeile stehen Name und Wert nebeneinander, in drei Kacheln untereinander
-  const item = (name, value, color) => (three ? (
-    <View style={[styles.source, { backgroundColor: C.card }]}>
-      <View style={styles.sourceName}>{dot(color)}<Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={small}>{name}</Text></View>
-      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} maxFontSizeMultiplier={1.2} style={[s.text, tabular, { fontSize: 16, fontWeight: '600' }]}>{value}</Text>
-    </View>
-  ) : <View style={styles.sourceName}>{dot(color)}<Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={small}>{name}</Text></View>);
-  const yes = t(aligned ? 'Ja' : 'Nein');
-  return (
-    <View style={three ? { flexDirection: 'row', gap: 8 } : [styles.sources, look === 'one' && { backgroundColor: C.card, borderRadius: 20, borderCurve: 'continuous', paddingVertical: 13, paddingHorizontal: 16 }]}>
-      <View accessible accessibilityLabel={`${kind} ${exact}, ${t(good ? 'gut' : on ? 'ungenau' : 'kein Signal')}`} style={{ flex: three ? 1 : 37 }}>
-        {item(three ? kind : `${kind} ${exact}`.trim(), exact || (on ? t('An') : '–'), good ? C.live : asleep ? C.off : C.lost)}
+  // iOS nennt die Satelliten nur für ein externes GPS
+  const spread = on && accuracy !== undefined && `±${decimal(accuracy, 1)} m`;
+  const count = on && satellites !== undefined && t('{x} Satelliten', { x: satellites });
+  const kind = on && GPS_KINDS[status.source]?.label;
+  const gps = [spread, count].filter(Boolean);
+  const steps = measuring && gps.length ? gps : [kind ? `${kind} GPS` : 'GPS', ...gps];
+  const time = Date.now();
+  const at = !turning ? taps : measuring ? (time % (BRIEF[0] + BRIEF[1]) < BRIEF[0] ? 0 : 1) : Math.floor(time / TURN);
+  const adapter = obd.on && obd.name ? shortName(obd.name) : null;
+  const pick = (...list) => { const known = list.filter(Boolean); return known[at % known.length]; };
+  const item = (name, color) => (
+    <View style={[styles.source, three && { backgroundColor: C.card, borderRadius: 18, borderCurve: 'continuous', paddingVertical: 8 }]}>
+      <View style={styles.sourceName}>
+        <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: color }} />
+        <Turning text={name} style={[s.soft, tabular, { color: C.ink, fontSize: 14, flexShrink: 1 }]} />
       </View>
+    </View>
+  );
+  return (
+    <View style={[styles.sources, three ? { gap: 8, paddingHorizontal: 0 } : look === 'one' && { backgroundColor: C.card, borderRadius: 20, borderCurve: 'continuous', paddingVertical: 8, paddingHorizontal: 12 }]}>
       <Pressable
-        accessibilityRole="button" accessibilityLabel={`${calibration}, ${yes}`} hitSlop={three ? 0 : { top: 12, bottom: 12 }} disabled={asleep} style={{ flex: three ? 1 : 46 }}
-        onPress={() => Alert.alert(t('Kalibrieren?'), t(boxed ? 'Im Stand auf ebener Fläche. Die RaceBox liegt fest und zeigt nach vorn. Beim nächsten Beschleunigen wird die Richtung genauer.' : 'Im Stand auf ebener Fläche. Das Handy steckt fest in der Halterung mit dem Display zu dir oder liegt flach mit der Oberkante nach vorn. Beim nächsten Beschleunigen wird die Richtung genauer.'), [
+        accessibilityRole="button" accessibilityLabel={`${[kind ? `${kind} GPS` : 'GPS', ...gps].join(', ')}, ${t(good ? 'gut' : on ? 'ungenau' : 'kein Signal')}`} disabled={steps.length < 2}
+        onPress={() => setTaps(taps + 1)} style={styles.third}>
+        {item(pick(...steps), good ? C.live : asleep ? C.off : C.lost)}
+      </Pressable>
+      <Pressable
+        accessibilityRole="button" accessibilityLabel={[t('Kalibrierung'), boxed && 'RaceBox', t(aligned ? 'Ja' : 'Nein')].filter(Boolean).join(', ')} disabled={asleep} style={styles.third}
+        onPress={() => Alert.alert(t('Kalibrieren?'), `${t('Gyrosensor: {x}', { x: boxed ? 'RaceBox' : t('intern iPhone') })}\n\n${t(boxed ? 'Voraussetzung: Stillstand auf ebener Fläche, RaceBox fest montiert und in Fahrtrichtung ausgerichtet. Beim nächsten Beschleunigen wird die Ausrichtung verfeinert.' : 'Voraussetzung: Stillstand auf ebener Fläche, Smartphone in der Halterung mit Display zum Fahrer oder flach liegend mit der Oberkante in Fahrtrichtung. Beim nächsten Beschleunigen wird die Ausrichtung verfeinert.')}`, [
           { text: t('Abbrechen'), style: 'cancel' }, { text: t('Kalibrieren'), onPress: onCalibrate },
         ])}>
-        {item(calibration, boxed ? `${yes}, RaceBox` : yes, aligned ? C.live : asleep ? C.off : C.lost)}
+        {item(measuring ? t('Kalibrierung') : pick(t('Kalibrierung'), boxed && 'RaceBox Gyro'), aligned ? C.live : asleep ? C.off : C.lost)}
       </Pressable>
-      <View accessible accessibilityLabel={t(obd.on ? 'OBD verbunden' : 'OBD nicht verbunden')} style={{ flex: three ? 1 : 17 }}>
-        {item('OBD', t(obd.on ? 'An' : lost ? 'Getrennt' : 'Aus'), obd.on ? C.live : lost ? C.lost : C.off)}
-      </View>
+      <Pressable
+        accessibilityRole="button" accessibilityLabel={[t(obd.on ? 'OBD verbunden' : 'OBD nicht verbunden'), adapter].filter(Boolean).join(', ')} accessibilityHint={t('Öffnet die Geräte')}
+        onPress={obd.onOpen} style={styles.third}>
+        {item(measuring ? 'OBD' : pick('OBD', adapter), obd.on ? C.live : lost ? C.lost : C.off)}
+      </Pressable>
     </View>
   );
 }
@@ -682,8 +753,10 @@ export function SwipeCard({ pages, fill, style, footer }) {
   // Beim Wischen wächst oder schrumpft die Karte von einer Seite zur nächsten
   const [tall, setTall] = useState({}); // Höhe je Seite
   const scroll = useRef(new Animated.Value(0)).current;
-  const heights = pages.map((_, i) => tall[i]);
-  const known = !fill && size.width > 0 && heights.every((h) => h > 0);
+  const many = pages.length > 6; // dann rücken die Punkte zusammen, damit der Titel Platz hat
+  // Eine noch nicht gemessene Seite zählt so hoch wie die sichtbare. Nie bestimmt die höchste Seite die Karte.
+  const heights = pages.map((_, i) => tall[i] ?? tall[at]);
+  const known = !fill && size.width > 0 && tall[at] > 0;
   const height = !known ? undefined : pages.length < 2 ? heights[0]
     : scroll.interpolate({ inputRange: pages.map((_, i) => i * size.width), outputRange: heights, extrapolate: 'clamp' });
   return (
@@ -693,25 +766,29 @@ export function SwipeCard({ pages, fill, style, footer }) {
         {pages.length > 1 && pages.map(([name], i) => (
           <Pressable
             key={name} accessibilityRole="button" accessibilityLabel={name} accessibilityState={{ selected: i === at }} hitSlop={{ top: 12, bottom: 12 }}
-            onPress={() => pager.current?.scrollTo({ x: i * size.width, animated: true })} style={{ padding: 6 }}>
-            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: i === at ? C.blue : C.line }} />
+            onPress={() => pager.current?.scrollTo({ x: i * size.width, animated: true })} style={{ paddingVertical: 6, paddingHorizontal: many ? 2.5 : 6 }}>
+            <View style={{ width: many ? 7 : 8, height: many ? 7 : 8, borderRadius: 4, backgroundColor: i === at ? C.blue : C.line }} />
           </Pressable>
         ))}
       </View>
       <Animated.View style={fill ? { flex: 1 } : { height, overflow: 'hidden' }}>
       <ScrollView
         ref={pager} horizontal pagingEnabled showsHorizontalScrollIndicator={false} scrollEventThrottle={16} style={fill && { flex: 1 }}
-        contentContainerStyle={!fill && { alignItems: 'flex-start' }} onLayout={(e) => (fill || e.nativeEvent.layout.width !== size.width) && setSize(e.nativeEvent.layout)}
+        contentContainerStyle={!fill && { alignItems: 'flex-start' }} onLayout={(e) => {
+          const next = e.nativeEvent.layout;
+          if (next.width > 0 && (fill || next.width !== size.width)) setSize(next); // verdeckt meldet iOS manchmal 0
+        }}
+        onMomentumScrollEnd={(e) => scroll.setValue(e.nativeEvent.contentOffset.x)}
         onScroll={(e) => {
           scroll.setValue(e.nativeEvent.contentOffset.x);
           if (size.width > 0) setPage(Math.round(e.nativeEvent.contentOffset.x / size.width));
         }}>
         {size.width > 0 && pages.map(([name, content], i) => (
           <View
-            key={name} style={{ width: size.width, paddingHorizontal: 14 }}
+            key={name} style={[{ width: size.width, paddingHorizontal: 14 }, !fill && !known && i !== at && { height: 0, overflow: 'hidden' }]}
             onLayout={(e) => {
               const next = e.nativeEvent.layout.height;
-              setTall((old) => (old[i] === next ? old : { ...old, [i]: next }));
+              if (next > 0) setTall((old) => (old[i] === next ? old : { ...old, [i]: next }));
             }}>
             {fill ? content({ width: size.width - 28, height: size.height }) : content}
           </View>
@@ -770,21 +847,31 @@ function MaxText({ value, style, align = 'left' }) {
   );
 }
 
-/** G-Kreis. Der Punkt zeigt, wohin es einen drückt: beim Gasgeben nach hinten (unten), beim Bremsen nach vorn, in der Rechtskurve nach links. */
-function GCircle({ live, size = 104 }) {
+/**
+ * G-Kreis. Der Punkt zeigt, wohin es einen drückt: beim Gasgeben nach hinten (unten), beim Bremsen nach vorn, in der Rechtskurve nach links.
+ * Die Fläche dahinter ist die Karte der Höchstwerte: der stärkste Wert in jeder Richtung.
+ */
+function GCircle({ live, size }) {
   const { C } = useTheme();
-  const total = Math.hypot(live.forward, live.right);
-  const scale = (54 / RANGE) * (total > RANGE ? RANGE / total : 1);
-  const px = 58 - live.right * scale;
-  const py = 58 + live.forward * scale;
+  const place = ([right, forward]) => {
+    const scale = 54 / Math.max(RANGE, Math.hypot(right, forward));
+    return [58 - right * scale, 58 + forward * scale];
+  };
+  const [px, py] = place([live.right, live.forward]);
+  const map = useMemo(() => outline(live.map, place), [live.map]);
+  const grid = { fill: 'none', stroke: C.blue, strokeOpacity: 0.25, strokeWidth: 1.5, vectorEffect: 'non-scaling-stroke' };
   return (
-    <Svg width={size} height={size} viewBox="0 0 116 116" accessible accessibilityLabel={live.aligned ? `${gText(total)} g` : '–'}>
-      <Circle cx={58} cy={58} r={54} fill={C.blue} fillOpacity={0.07} stroke={C.blue} strokeOpacity={0.55} strokeWidth={size > 104 ? 3 : 2} vectorEffect="non-scaling-stroke" />
-      {[54 / RANGE, 27 / RANGE].map((r) => <Circle key={r} cx={58} cy={58} r={r} fill="none" stroke={C.blue} strokeOpacity={0.25} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />)}
-      <Line x1={4} x2={112} y1={58} y2={58} stroke={C.blue} strokeOpacity={0.25} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
-      <Line x1={58} x2={58} y1={4} y2={112} stroke={C.blue} strokeOpacity={0.25} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
-      {live.aligned && <Line x1={58} y1={58} x2={px} y2={py} stroke={AMBER} strokeWidth={size > 104 ? 2.5 : 4} strokeLinecap="round" />}
-      {live.aligned && <Circle cx={px} cy={py} r={size > 104 ? 5 : 8} fill={AMBER} />}
+    <Svg width={size} height={size} viewBox="0 0 116 116" accessible accessibilityLabel={live.aligned ? `${gText(Math.hypot(live.forward, live.right))} g` : '–'}>
+      <Circle cx={58} cy={58} r={54} fill={C.blue} fillOpacity={0.07} stroke={C.blue} strokeOpacity={0.55} strokeWidth={3} vectorEffect="non-scaling-stroke" />
+      {[54 / RANGE, 27 / RANGE].map((r) => <Circle key={r} cx={58} cy={58} r={r} {...grid} />)}
+      <Line x1={4} x2={112} y1={58} y2={58} {...grid} />
+      <Line x1={58} x2={58} y1={4} y2={112} {...grid} />
+      {!!map && <Path d={map} fill={C.blue} fillOpacity={0.22} stroke={C.blue} strokeWidth={2.5} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />}
+      {live.map.map((p, i) => {
+        const [x, y] = place(p);
+        return <Circle key={i} cx={x} cy={y} r={1.7} fill={C.blue} />;
+      })}
+      {live.aligned && <Circle cx={px} cy={py} r={5} fill={AMBER} stroke={C.card} strokeWidth={2} vectorEffect="non-scaling-stroke" />}
     </Svg>
   );
 }
@@ -794,8 +881,9 @@ const SIDE = 56; // Platz neben dem G-Kreis für die Höchstwerte
 /** Großer G-Kreis, außen die Höchstwerte in der Richtung, in die der Punkt dann zeigt. */
 function GDial({ live, max, width, height }) {
   const size = Math.min(width - 2 * SIDE, height - 40, 340);
+  const mapped = reach(live.map);
   const high = (key, now) => {
-    const value = Math.max(max[key] ?? 0, live.aligned ? now : 0);
+    const value = Math.max(max[key] ?? 0, mapped[key], live.aligned ? now : 0);
     return value > 0.005 ? gText(value) : '–';
   };
   const { C } = useTheme();
@@ -814,6 +902,22 @@ function GDial({ live, max, width, height }) {
         <MaxText value={high('left', -live.right)} style={{ width: SIDE - 8, marginLeft: 8 }} />
       </View>
       {line('gas', live.forward)}
+    </View>
+  );
+}
+
+/** Karte mit den höchsten G-Kräften einer Fahrt je Richtung, points wie in GMap. estimated = aus dem GPS berechnet */
+export function ForceCard({ points, estimated }) {
+  const { s } = useTheme();
+  const [width, setWidth] = useState(0);
+  const live = useMemo(() => ({ map: points, aligned: false, forward: 0, right: 0 }), [points]);
+  if (!points.length) return null;
+  return (
+    <View style={s.card}>
+      <Text accessibilityRole="header" style={s.strong}>{t('G-Kräfte')}</Text>
+      <Rule style={{ marginTop: 10, marginBottom: 12 }} />
+      <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>{width > 0 && <GDial live={live} max={{}} width={width} height={290} />}</View>
+      {estimated && <Text style={[s.soft, { fontSize: 13, marginTop: 10 }]}>{t('Berechnet aus GPS-Daten. Bei neuen Messungen werden Sensorwerte verwendet.')}</Text>}
     </View>
   );
 }
@@ -859,7 +963,7 @@ function TripView({ trip, width, height }) {
           <SvgText x={left} y={chart - 3} fill={C.soft} fontSize={12}>{distanceText(start)}</SvgText>
           <SvgText x={width - 6} y={chart - 3} fill={C.soft} fontSize={12} textAnchor="end">{distanceText(trip.meters)}</SvgText>
         </Svg>
-      ) : <Text style={[s.soft, { textAlign: 'center', marginTop: 16 }]}>{t('Beim Fahren entsteht hier das Höhenprofil.')}</Text>}
+      ) : <Text style={[s.soft, { textAlign: 'center', marginTop: 16 }]}>{t('Das Höhenprofil wird während der Fahrt aufgezeichnet.')}</Text>}
     </View>
   );
 }
@@ -876,37 +980,31 @@ export function DialCard({ live, max = NO_MAX, height: whole }) {
       pages={[
         [t('Geschwindigkeit'), centered((width, height) => <Dial live={live} max={max.speed} size={Math.min(width, height, (width / 2 - 54) / 0.354 /* rechts bleibt Platz für das Maximum */, 380)} />)],
         [t('G-Kräfte'), centered((width, height) => (live.aligned ? <GDial live={live} max={max} width={width} height={height} />
-          : <Text style={[s.soft, { textAlign: 'center' }]}>{t('Einmal geradeaus beschleunigen, dann erscheinen die G-Kräfte')}</Text>))],
+          : <Text style={[s.soft, { textAlign: 'center' }]}>{t('Zur Kalibrierung einmal geradeaus beschleunigen')}</Text>))],
         ...(live.trip ? [[t('Strecke'), centered((width, height) => <TripView trip={live.trip} width={width} height={height} />)]] : []),
       ]} />
   );
 }
 
-/** Eine Karte mit den ausgewählten Messwerten. circle zeigt daneben den kleinen G-Kreis, hint sagt, wie die G-Kräfte erscheinen. */
-export function ValuesCard({ live, forces, extra, circle, hint }) {
+/** Eine Karte mit den ausgewählten Messwerten. hint sagt, wie die G-Kräfte erscheinen. */
+export function ValuesCard({ live, forces, extra, hint }) {
   const { s } = useTheme();
   if (!forces.length && !extra.length) return null;
   const learning = hint && forces.length > 0 && !live.aligned;
   return (
     <View style={[s.card, { gap: 8, paddingHorizontal: 14, paddingVertical: 14 }]}>
-      {forces.length > 0 && (circle ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <GCircle live={live} />
-          <View style={{ flex: 1 }}><Tiles inner big columns={1} items={forces.slice(0, 2)} /></View>
-        </View>
-      ) : <Tiles inner big columns={columnsFor(forces.length)} items={forces} />)}
-      {circle && forces.length > 2 && <Tiles inner big columns={columnsFor(forces.length - 2)} items={forces.slice(2)} />}
+      {forces.length > 0 && <Tiles inner big columns={columnsFor(forces.length)} items={forces} />}
       {extra.length > 0 && <Tiles inner big columns={columnsFor(extra.length)} items={extra} />}
-      {learning && <Text style={s.soft}>{t('Einmal geradeaus beschleunigen, dann erscheinen die G-Kräfte')}</Text>}
+      {learning && <Text style={s.soft}>{t('Zur Kalibrierung einmal geradeaus beschleunigen')}</Text>}
     </View>
   );
 }
 
 /** Messwerte während der Messung, mit den Maxima seit dem Beginn des Laufs. */
-export function LiveView({ live: source, forces, circle }) {
+export function LiveView({ live: source, forces }) {
   const live = useLive(source);
-  const peaks = { speed: live.peakSpeed, gas: live.peakForward, brake: live.peakBrake, side: live.peakSide };
-  return <ValuesCard hint circle={circle} live={live} forces={forceTiles(live, peaks, forces)} extra={obdTiles(live)} />;
+  const peaks = { speed: live.peakSpeed, gas: live.peakForward, brake: live.peakBrake, side: live.peakSide, left: live.peakLeft, right: live.peakRight };
+  return <ValuesCard hint live={live} forces={forceTiles(live, peaks, forces)} extra={obdTiles(live)} />;
 }
 
 const styles = StyleSheet.create({
@@ -923,9 +1021,10 @@ const styles = StyleSheet.create({
   stateNumber: { fontSize: 88, fontWeight: '700', letterSpacing: -3.5, flexShrink: 1, ...tabular },
   headRoom: { position: 'absolute', top: 0, left: 0, right: 0, height: 220 }, // reicht für die Titelleiste
   tile: { flex: 1, borderRadius: 16, borderCurve: 'continuous', paddingHorizontal: 10, paddingVertical: 9, gap: 1 },
-  source: { flex: 1, borderRadius: 18, borderCurve: 'continuous', paddingHorizontal: 12, paddingVertical: 10, gap: 2 },
-  sourceName: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  sources: { flexDirection: 'row', paddingHorizontal: 8 },
+  source: { paddingHorizontal: 6, gap: 1, minHeight: 30, justifyContent: 'center' },
+  third: { flex: 1 },
+  sourceName: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
+  sources: { flexDirection: 'row', alignItems: 'stretch', paddingHorizontal: 8 },
   tileBig: { paddingHorizontal: 12, paddingVertical: 10, gap: 2 },
   swipeHead: { flexDirection: 'row', alignItems: 'center', paddingLeft: 20, paddingRight: 14 },
   speedNumber: { fontWeight: '700', textAlign: 'center', ...tabular },

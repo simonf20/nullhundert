@@ -45,6 +45,11 @@ function resample(points, count, step) {
   return list;
 }
 
+/** Wie oft pro Sekunde der OBD-Adapter Werte geliefert hat, gemessen an der Drehzahl. null ohne genügend Werte. */
+export function obdRate(run) {
+  const gaps = (run.obd?.rpm ?? []).slice(1).map(([t], i) => t - run.obd.rpm[i][0]).filter((x) => x > 0).sort((a, b) => a - b);
+  return gaps.length < 5 ? null : 1 / gaps[Math.floor(gaps.length / 2)];
+}
 /** Abstand der Werte in den Diagrammen. Fahrten seit 1.18 haben dafür eine feinere Kurve. */
 export const stepOf = (run) => (run.fine ? FINE_STEP : CURVE_STEP);
 /** Rechnet eine Stelle der Kurve in eine der Diagramme um. */
@@ -105,6 +110,17 @@ export function courseOf(track, way, step = CURVE_STEP) {
     const part = Math.min(share, i === points.length - 1 ? 1.5 : 1);
     return [n * step, a[1] + (b[1] - a[1]) * part, a[2] + (b[2] - a[2]) * part];
   });
+}
+
+/**
+ * Ausschnitt für die große Karte: Unten verdeckt die Schublade hidden Punkte, die Strecke liegt mittig im sichtbaren Teil.
+ * Apple Karten passt ein Quadrat in Grad ein. zoom ist so gerechnet, dass der Maßstab trotzdem stimmt.
+ */
+export function cameraAbove(track, width, height, hidden) {
+  const { lat, lon, metersPerPoint } = cameraFor(track, width - 32, height - hidden);
+  const shrink = Math.cos((lat * Math.PI) / 180);
+  const degrees = (metersPerPoint / 111320) * Math.min(width / shrink, height);
+  return { lat: lat - ((hidden / 2) * metersPerPoint) / 111320, lon, metersPerPoint, zoom: Math.log2(360 / degrees) };
 }
 
 /** Kartenausschnitt, in den die ganze Strecke mit etwas Rand passt. */

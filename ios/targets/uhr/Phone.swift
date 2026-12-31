@@ -22,12 +22,18 @@ final class Phone: NSObject, ObservableObject {
   @Published private(set) var speedUnit = "km/h"
   @Published private(set) var seconds = ""
   @Published private(set) var forces = ""
+  /// GPS, Kalibrierung und OBD während der Messung: Name und 1 = grün, -1 = rot, 0 = nicht vorhanden
+  @Published private(set) var dots: [Dot] = []
+  struct Dot: Identifiable, Equatable {
+    let id: String
+    let state: Int
+  }
   /// Hinweis statt des Knopfs, wenn das iPhone nicht mitspielt
   @Published private(set) var hint: String?
   @Published private(set) var waiting = false
 
   private static let german = Locale.preferredLanguages.first?.hasPrefix("de") ?? false
-  private static let openPhone = german ? "Öffne Nullhundert auf dem iPhone" : "Open Nullhundert on your iPhone"
+  private static let openPhone = german ? "Nullhundert auf dem iPhone öffnen" : "Open Nullhundert on your iPhone"
 
   override init() {
     super.init()
@@ -36,7 +42,11 @@ final class Phone: NSObject, ObservableObject {
   }
 
   func toggle() { command(["command": isOn ? "stop" : "start"]) }
-  func choose(_ index: Int) { command(["command": "goal", "index": index]) }
+  /// Dasselbe Ziel noch einmal ändert am iPhone nichts, dann käme auch keine Antwort.
+  func choose(_ index: Int) {
+    guard index != goal else { return }
+    command(["command": "goal", "index": index])
+  }
 
   private func command(_ message: [String: Any]) {
     hint = nil
@@ -58,11 +68,23 @@ final class Phone: NSObject, ObservableObject {
     WKInterfaceDevice.current().play(.failure)
   }
 
+  /// Zeitpunkt des letzten Stands. Der Kontext kann später ankommen als die Nachricht und ist dann veraltet.
+  private var stamp = 0.0
+
   func take(_ values: [String: Any]) {
+    // Laufende Werte, die erst nach dem Beenden eintreffen, zählen nicht mehr
+    if values["mode"] == nil && !isOn { return }
+    if let at = (values["stamp"] as? NSNumber)?.doubleValue {
+      if at < stamp { return }
+      stamp = at
+    }
     if let text = values["speed"] as? String { speed = text }
     if let text = values["speedUnit"] as? String { speedUnit = text }
     if let text = values["seconds"] as? String { seconds = text }
     if let text = values["forces"] as? String { forces = text }
+    if let states = values["dots"] as? String, let names = values["dotNames"] as? String {
+      dots = zip(names.split(separator: ","), states.split(separator: ",")).map { Dot(id: String($0), state: Int($1) ?? 0) }
+    }
     guard let next = values["mode"] as? String else { return }
     waiting = false
     hint = values["hint"] as? String
@@ -72,7 +94,10 @@ final class Phone: NSObject, ObservableObject {
     label = values["label"] as? String ?? ""
     detail = values["detail"] as? String ?? ""
     isOn = values["on"] as? Bool ?? false
-    if !isOn { (speed, seconds, forces) = ("", "", "") }
+    if !isOn {
+      (speed, seconds, forces) = ("", "", "")
+      dots = []
+    }
     button = values["button"] as? String ?? button
     goals = values["goals"] as? [String] ?? []
     goal = values["goal"] as? Int ?? 0

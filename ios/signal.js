@@ -5,16 +5,16 @@ import { AccessibilityInfo, Animated, AppState, Easing, Platform, StyleSheet, Vi
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { BAND, GLASS, useTheme } from './anzeige';
+import { displayRadius, halfLength, halfPath } from './rand';
 import { t } from './sprache';
 
 export const SIGNALS = [
-  ['line', 'Pulsierende Linie'], ['sweep', 'Lauflicht'], ['speed', 'Geschwindigkeitslinie'], ['middle', 'Geschwindigkeitslinie aus der Mitte'], ['leds', 'Schaltblitz'],
-  ['glow', 'Leuchtrand'], ['grow', 'Wachsender Rand'], ['sides', 'Seitenbalken'], ['haze', 'Farbschein'], ['off', 'Keine'],
+  ['glow', 'Leuchtrand'], ['line', 'Pulsierende Linie'], ['sweep', 'Lauflicht'], ['speed', 'Geschwindigkeitslinie'], ['middle', 'Geschwindigkeitslinie aus der Mitte'], ['leds', 'Schaltblitz'],
+  ['grow', 'Wachsender Rand'], ['sides', 'Seitenbalken'], ['haze', 'Farbverlauf'], ['off', 'Keine'],
 ];
 
 export const PREVIEW = 5000; // ms
 const NATIVE = Platform.OS !== 'web';
-const CORNER = 55;
 
 /** Läuft endlos von 0 bis 1. Mit „Bewegung reduzieren“ steht der Wert still auf rest. back = true pendelt hin und zurück. */
 function useLoop(duration, { back = false, rest = 1 } = {}) {
@@ -199,14 +199,27 @@ function Haze({ signal }) {
   );
 }
 
+/** Rahmen entlang des Displays. layers = [[Breite, Deckkraft], …], die äußere Hälfte jeder Linie liegt außerhalb. */
+export function Edge({ color, layers, label, style }) {
+  const [{ width, height }, setSize] = useState({ width: 0, height: 0 });
+  const paths = width > 0 ? [true, false].map((right) => halfPath(width, height, displayRadius(), right)) : [];
+  return (
+    <Animated.View pointerEvents="none" accessible accessibilityLabel={label} style={[StyleSheet.absoluteFill, { zIndex: 10 }, style]} onLayout={(e) => setSize(e.nativeEvent.layout)}>
+      {width > 0 && (
+        <Svg width={width} height={height}>
+          {layers.map(([w, opacity]) => <Path key={w} d={paths.join('')} fill="none" stroke={color} strokeWidth={w} strokeOpacity={opacity} />)}
+        </Svg>
+      )}
+    </Animated.View>
+  );
+}
+
+const SHINE = [[54, 0.07], [44, 0.08], [35, 0.09], [27, 0.11], [20, 0.13], [13, 0.18], [6, 1]];
+
 function Glow({ signal }) {
   const { color } = useSignal(signal);
   const opacity = useLoop(1100, { back: true }).interpolate({ inputRange: [0, 1], outputRange: [0.35, 1] });
-  return (
-    <Animated.View
-      pointerEvents="none" accessible accessibilityLabel={t('Messung ist an')}
-      style={[StyleSheet.absoluteFill, styles.frame, { borderColor: color, boxShadow: `inset 0px 0px 26px 2px ${color}`, opacity }]} />
-  );
+  return <Edge color={color} layers={SHINE} label={t('Messung ist an')} style={{ opacity }} />;
 }
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
@@ -216,17 +229,15 @@ function Grow({ signal }) {
   const { color, share } = useSignal(signal);
   const [{ width, height }, setSize] = useState({ width: 0, height: 0 });
   const shown = useSmooth(share, false);
-  const half = width / 2;
-  const r = Math.min(CORNER, half);
-  const length = Math.max(1, 2 * (half - r) + (height - 2 * r) + Math.PI * r);
-  const side = (dir, x) => `M${half} ${height}H${x - dir * r}A${r} ${r} 0 0 ${dir > 0 ? 0 : 1} ${x} ${height - r}V${r}A${r} ${r} 0 0 ${dir > 0 ? 0 : 1} ${x - dir * r} 0H${half}`;
+  const radius = displayRadius();
+  const length = width > 0 ? halfLength(width, height, radius) : 1;
   return (
     <View
       pointerEvents="none" style={[StyleSheet.absoluteFill, { zIndex: 10 }]} onLayout={(e) => setSize(e.nativeEvent.layout)}
       accessible accessibilityLabel={t('Messung ist an')}>
       {width > 0 && (
         <Svg width={width} height={height}>
-          {[side(1, width), side(-1, 0)].map((d) => [[30, 0.12], [18, 0.22], [8, 1]].map(([w, opacity]) => (
+          {[true, false].map((right) => halfPath(width, height, radius, right)).map((d) => [[30, 0.12], [18, 0.22], [8, 1]].map(([w, opacity]) => (
             <AnimatedPath
               key={`${d}${w}`} d={d} fill="none" stroke={color} strokeWidth={w} strokeOpacity={opacity} strokeDasharray={[length, length]}
               strokeDashoffset={shown.interpolate({ inputRange: [0, 1], outputRange: [length * 0.98, 0] })} />
@@ -243,5 +254,4 @@ const styles = StyleSheet.create({
   led: { flex: 1, height: 8, borderRadius: 4 },
   side: { position: 'absolute', width: 7, borderRadius: 3.5, overflow: 'hidden' },
   line: { height: 4, borderRadius: 2 },
-  frame: { borderWidth: 3, borderRadius: CORNER, zIndex: 10 },
 });
