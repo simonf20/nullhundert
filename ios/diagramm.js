@@ -249,9 +249,19 @@ export function PlainChart({ data: raw, step, zero, player, width }) {
   const kind = (key) => kindFor(key, extras);
   const kinds = [...Object.keys(KINDS).filter((key) => data[key]), ...extras];
   if (!width) return null;
+  const spot = Math.max(0, Math.min(raw.speed.length - 1, Math.round(at)));
   return (
     <View style={{ gap: 6 }}>
-      <Plot high={150} kind={kind} width={width} step={step} zero={zero} way={null} marker={Math.max(0, Math.min(raw.speed.length - 1, Math.round(at)))} mark={null} series={mixed.map((key) => ({ key, values: data[key] }))} />
+      {/* Eine Zeile mit den Werten im Diagramm, bei mehr als vier die zuletzt gewählten */}
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        {mixed.slice(-4).map((key) => (
+          <Pressable key={key} disabled={key !== 'power'} onPress={turnPower} accessible style={{ flex: 1, maxWidth: '33%' }}>
+            <Text numberOfLines={1} style={{ color: kind(key).color[dark ? 1 : 0], fontSize: 11, fontWeight: '600' }}>{t(kind(key).brief ?? kind(key).name)}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={[tabular, { color: C.ink, fontSize: 16, fontWeight: '600' }]}>{sign(data[key][spot], kind(key).digits)}<Text style={{ color: C.soft, fontSize: 11, fontWeight: '400' }}> {kind(key).unit()}</Text></Text>
+          </Pressable>
+        ))}
+      </View>
+      <Plot high={150} kind={kind} width={width} step={step} zero={zero} way={null} marker={spot} mark={null} series={mixed.map((key) => ({ key, values: data[key] }))} />
       <FoldRow />
       {!closed && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         {kinds.map((key) => {

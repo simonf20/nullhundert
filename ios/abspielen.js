@@ -1,6 +1,6 @@
 // Eine Fahrt abspielen: Karte, Diagramm und Messwerte teilen sich dieselbe Stelle.
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Animated, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, PanResponder, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, tabular, useTheme } from './anzeige';
 import { PlainChart, Slider, kindFor, sign } from './diagramm';
@@ -114,13 +114,16 @@ export function MiniMap({ track: whole, player, height, onOpen, children }) {
 
 /**
  * Schublade am unteren Rand: head bleibt immer stehen, darunter liegen Seiten nebeneinander, pages = [[Name, Inhalt], …], first = Seite am Anfang.
- * onHeight meldet einmal, wie hoch die Seiten am Anfang sind. Nach unten wischen klappt die Seiten ein, nach oben wieder aus, zur Seite blättert. Alles läuft über eine eigene Geste, sonst zöge iOS das ganze Blatt weg.
+ * style = Fläche der Schublade, onWidth meldet ihre Breite, onHeight einmal, wie hoch die Seiten am Anfang sind. Nach unten wischen klappt die Seiten ein, nach oben wieder aus, zur Seite blättert. Alles läuft über eine eigene Geste, sonst zöge iOS das ganze Blatt weg.
+ * Die Schublade behält dabei ihre Höhe und schiebt sich nur aus dem Bild, das übernimmt iOS selbst. Änderte sie ihre Höhe, ordnete React Native bei jedem Bild alles neu an, und die Karte dahinter flackerte.
  */
 const GRAB = 21; // Griff samt Rand
 const LAP = 26; // so weit reicht die Karte hinter die runden Ecken
 const ABOVE = SWITCHER + 22; // Umschalter mit Abstand zu den Seiten darunter
 
-function Drawer({ head, pages, first, onHeight }) {
+const NATIVE = Platform.OS !== 'web';
+
+function Drawer({ head, pages, first, onHeight, onWidth, style }) {
   const { C } = useTheme();
   const [width, setWidth] = useState(0);
   const [page, setPage] = useState(first);
@@ -132,11 +135,11 @@ function Drawer({ head, pages, first, onHeight }) {
   now.current = { width, page, out, high: (tall[page] ?? 150) + ABOVE, last: pages.length - 1 };
   const go = (n) => {
     setPage(n);
-    Animated.spring(at, { toValue: n, speed: 18, bounciness: 3, useNativeDriver: false }).start();
+    Animated.spring(at, { toValue: n, speed: 18, bounciness: 3, useNativeDriver: NATIVE }).start();
   };
   const fold = (on) => {
     setOut(on);
-    Animated.spring(open, { toValue: on ? 1 : 0, speed: 18, bounciness: 0, useNativeDriver: false }).start();
+    Animated.spring(open, { toValue: on ? 1 : 0, speed: 18, bounciness: 0, useNativeDriver: NATIVE }).start();
   };
   const latest = useRef({});
   latest.current = { go, fold };
@@ -165,14 +168,25 @@ function Drawer({ head, pages, first, onHeight }) {
   useEffect(() => {
     if (start) onHeight(start);
   }, [start > 0]);
-  const height = known ? Animated.multiply(open, at.interpolate({ inputRange: spots, outputRange: spots.map((i) => tall[i] + ABOVE), extrapolate: 'clamp' })) : undefined;
+  // Erst eine Bewegung übergibt die Werte an iOS. Ohne sie liefe das erste Ziehen noch über React Native.
+  useEffect(() => {
+    for (const [value, toValue] of [[open, 1], [at, first]]) Animated.timing(value, { toValue, duration: 1, useNativeDriver: NATIVE }).start();
+  }, []);
+  const highest = known ? Math.max(...spots.map((i) => tall[i])) + ABOVE : undefined;
+  const shift = known ? Animated.subtract(highest, Animated.multiply(open, at.interpolate({ inputRange: spots, outputRange: spots.map((i) => tall[i] + ABOVE), extrapolate: 'clamp' }))) : 0;
   return (
+    <Animated.View style={[style, { transform: [{ translateY: shift }] }]}>
     <Grip>
       {(hold) => (
-        <View {...pan.panHandlers} onTouchStart={() => hold(true)} onTouchEnd={() => hold(false)} onTouchCancel={() => hold(false)} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+        <View
+          {...pan.panHandlers} onTouchStart={() => hold(true)} onTouchEnd={() => hold(false)} onTouchCancel={() => hold(false)}
+          onLayout={(e) => {
+            setWidth(e.nativeEvent.layout.width);
+            onWidth(e.nativeEvent.layout.width);
+          }}>
           <Pressable accessibilityRole="button" accessibilityLabel={t(out ? 'Werte einklappen' : 'Werte ausklappen')} hitSlop={8} onPress={() => fold(!out)} style={styles.grab}><View style={{ width: 38, height: 5, borderRadius: 3, backgroundColor: C.ghost }} /></Pressable>
           {head}
-          <Animated.View style={{ height, overflow: 'hidden', opacity: open }} accessibilityElementsHidden={!out}>
+          <Animated.View pointerEvents={out ? 'auto' : 'none'} style={{ height: highest, overflow: 'hidden', opacity: open }} accessibilityElementsHidden={!out}>
             <View style={{ height: ABOVE, paddingTop: 4 }}><Switcher names={pages.map(([name]) => t(name))} at={page} onChange={go} /></View>
             {width > 0 && (
               <Animated.View style={{ flexDirection: 'row', alignItems: 'flex-start', transform: [{ translateX: Animated.multiply(at, -width) }] }}>
@@ -190,6 +204,7 @@ function Drawer({ head, pages, first, onHeight }) {
         </View>
       )}
     </Grip>
+    </Animated.View>
   );
 }
 
@@ -225,9 +240,8 @@ export function ReplayMap({ data, step, track: whole, zero = 0, speeds, places }
         setArea((old) => (old && old.width === wide && old.height === height ? old : { width: wide, height }));
       }}>
       {size && <View style={{ position: 'absolute', top: 0, left: 0, width: size.width, height: size.height }}><TrackMap track={track} interactive size={size} car={placeAt(track, at * step)} /></View>}
-      <View style={[styles.panel, { backgroundColor: C.card, paddingBottom: Math.max(16, bottom) }]} onLayout={(e) => setWidth(e.nativeEvent.layout.width - 32)}>
-        <Drawer
-          first={1} onHeight={setPages}
+      <Drawer
+          first={1} onHeight={setPages} onWidth={setWidth} style={[styles.panel, { backgroundColor: C.card, paddingBottom: Math.max(16, bottom) }]}
           head={(
             <View style={{ gap: 4 }} onLayout={(e) => setHead(Math.round(e.nativeEvent.layout.height) + GRAB + Math.max(16, bottom))}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -254,14 +268,13 @@ export function ReplayMap({ data, step, track: whole, zero = 0, speeds, places }
             )],
             ...(places ? [['Start/Ende', <Places key="places" places={places} />]] : []),
           ]} />
-      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   mini: { borderRadius: 22, borderCurve: 'continuous', overflow: 'hidden' },
-  corner: { position: 'absolute', right: 12, bottom: 12 },
+  corner: { position: 'absolute', left: 12, top: 12 },
   round: { alignItems: 'center', justifyContent: 'center' },
   rate: { minWidth: 44, height: 32, borderRadius: 16, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center' },
   grab: { alignSelf: 'center', paddingTop: 8, paddingBottom: 8, paddingHorizontal: 20 },

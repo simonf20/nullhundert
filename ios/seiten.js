@@ -3,7 +3,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaProvider, initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  Avatar, BAND, Chips, Curve, DESIGNS, DialCard, FORCES, GLASS, GlassButton, GroundPicker, Icon, LinkRow, LiveView, Rule, SourceBar, STATUS_LOOKS, StateCard, SWITCHERS, THIN, Veil, SwipeCard, SwipeRow, SwitchRow, Tiles, ForceCard, ValuesCard, bothSides, columnsFor, forceTiles, obdPeakTiles, obdTiles,
+  Avatar, BAND, Chips, Curve, DESIGNS, DialCard, FORCES, GLASS, GlassButton, GroundPicker, Icon, LinkRow, LiveView, Rule, SourceBar, STATUS_LOOKS, StateCard, SWITCHERS, THIN, Veil, SwipeCard, SwipeRow, SwitchRow, Tiles, ForceCard, ValuesCard, columnsFor, forceTiles, obdPeakTiles, obdTiles,
   tabular, useLive, useTheme,
 } from './anzeige';
 import { activeCar, carName, carOf, current, runsOf, specText, toPs } from './garage';
@@ -106,9 +106,9 @@ export function PowerCard({ run, runs, cfg, onLoad }) {
         <Rule style={{ marginTop: 9, marginBottom: 7 }} />
         <Pressable accessibilityRole="button" onPress={turnPower}>
           <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.power, { color: C.ink }]}>{both[0](kw)}<Text style={{ fontSize: 14, fontWeight: '400', letterSpacing: 0, color: C.soft }}> ({both[1](kw)})</Text></Text>
-          <Text style={s.text}>{both[0](low, high)} <Text style={{ color: C.soft, fontSize: 12 }}>({both[1](low, high)})</Text></Text>
+          <Text style={s.text}>{both[0](low, high)} <Text style={{ color: C.soft, fontSize: 10.5 }}>({both[1](low, high)})</Text></Text>
         </Pressable>
-        <Text style={s.soft}>{[text(paired ? 'Bei Volllast, Mittelwert aus Hin- und Rückfahrt.' : 'Bei Volllast.'), hint].filter(Boolean).join(' ')}</Text>
+        <Text style={[s.soft, { marginTop: 10 }]}>{[text(paired ? 'Bei Volllast, Mittelwert aus Hin- und Rückfahrt.' : 'Bei Volllast.'), hint].filter(Boolean).join(' ')}</Text>
       </View>
       <LinkRow label={text('Beladung und Temperatur')} onPress={() => onLoad(run)} />
     </View>
@@ -145,10 +145,16 @@ function Big({ value, unit }) {
 /** Seiten zum Wischen: Zeiten, Wege, höchste Werte der Fahrdynamik und Fahrzeugdaten. Leere Seiten fehlen. runs und drives sind schon ausgesucht, forces und obdValues die gewünschten Messwerte. act(id) liefert, was beim Antippen passiert. */
 function ValueCard({ runs, drives, cfg, times, names, act = () => null, mark = '', forces = Object.keys(FORCES), obdValues }) {
   const max = maximaOf(runs, drives, cfg);
+  // Querbeschleunigung: Antippen zeigt nacheinander den höchsten Betrag, links und rechts
+  const [sideAt, setSideAt] = useState(0);
+  const across = () => {
+    if (!(Math.max(max.left, max.right) > max.side - 0.005) || !(max.side > 0)) return null;
+    return { value: decimal([max.side, max.left, max.right][sideAt], 2), sub: text(['höchster Wert', 'links', 'rechts'][sideAt]), turns: { at: sideAt, count: 3, next: () => setSideAt((sideAt + 1) % 3) } };
+  };
   const ways = cfg.splits.filter((x) => !x.meters).map((x) => [x, Math.min(...runs.map((r) => wayOf(r, x, cfg)).filter((w) => w !== null))]).filter(([, w]) => Number.isFinite(w));
   const force = (key) => (
     key === 'speed' ? { label: text('Max. Geschwindigkeit'), value: Math.floor(toUnit(max.speed)), unit: unitName() }
-      : { label: text('Max. {x}', { x: text(FORCES[key]) }), value: max[key] > 0 ? decimal(max[key], 2) : '–', unit: max[key] > 0 ? 'g' : '', ...(key === 'side' && Math.max(max.left, max.right) > max.side - 0.005 && { sub: bothSides(max.left, max.right) }) });
+      : { label: text('Max. {x}', { x: text(FORCES[key]) }), value: max[key] > 0 ? decimal(max[key], 2) : '–', unit: max[key] > 0 ? 'g' : '', ...(key === 'side' && across()) });
   const pages = [
     [names[0], times],
     [names[1], ways.map(([x, w]) => ({ label: x.label, value: decimal(w, 1), unit: 'm', id: `w${x.key}`, ...act(`w${x.key}`) }))],
@@ -644,7 +650,7 @@ function Steps({ run, cfg }) {
       <View style={styles.step}>
         <Text style={[s.soft, tabular]}>{label}</Text>
         <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={[s.soft, tabular, { flex: 1, textAlign: 'right', fontSize: 9.5 }]}>{gain}</Text>
-        <Text style={[s.text, tabular, styles.stepValue]}>{value}</Text>
+        <Text style={[s.text, tabular]}>{value}</Text>
       </View>
       <Rule />
     </View>
@@ -1044,7 +1050,7 @@ export function SettingsPage({ toDevices, cfg, onChange, off, onDemo, onConfig, 
 }
 
 const styles = StyleSheet.create({
-  page: { paddingHorizontal: 16, paddingTop: 8, gap: 12 },
+  page: { paddingHorizontal: 16, paddingTop: 12, gap: 12 },
   bigRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   big: { fontSize: 88, fontWeight: '700', letterSpacing: -3.5, flexShrink: 1, ...tabular },
   runTime: { fontSize: 30, marginTop: -2, fontWeight: '700', letterSpacing: -0.8, ...tabular },
@@ -1053,7 +1059,6 @@ const styles = StyleSheet.create({
   hint: { paddingHorizontal: 4, fontSize: 13 },
   group: { marginTop: 20 },
   step: { flexDirection: 'row', alignItems: 'baseline', gap: 5, paddingVertical: 11 },
-  stepValue: { minWidth: 46, textAlign: 'right' },
   bar: { height: 8, borderRadius: 4, overflow: 'hidden', marginVertical: 4 },
   origin: { flexDirection: 'row', alignItems: 'center', gap: 4, borderTopWidth: THIN, paddingTop: 10 },
   rolled: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 6, paddingVertical: 11 },

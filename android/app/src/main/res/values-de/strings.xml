@@ -677,7 +677,6 @@
     <string name="learn_source">Quelle Gyrosensor: %1$s</string>
     <string name="inner_sensor">intern Android</string>
     <string name="racebox">RaceBox</string>
-    <string name="phone">Smartphone</string>
     <string name="status_turns">Automatischer Statuslauf</string>
     <string name="status_turns_detail">GPS, Genauigkeit und Satelliten wechseln alle 5 Sekunden. Während der Messung wird vorrangig die Genauigkeit angezeigt. Ohne Automatik erfolgt der Wechsel durch Antippen.</string>
     <string name="say_spot_last">Zuletzt hier: %1$s</string>
@@ -698,6 +697,9 @@
     <string name="distance_of">Distanz %1$s</string>
     <string name="obd_peaks">Fahrzeugdaten (max.)</string>
     <string name="gross_value">inkl. Reibung %1$s</string>
+    <string name="side_most">höchster Wert</string>
+    <string name="side_left">links</string>
+    <string name="side_right">rechts</string>
     <string name="both_sides">li. %1$s · re. %2$s</string>
     <string name="dashed_best">Gestrichelt: bisherige Bestfahrt, %1$s</string>
     <string name="fold">Werte einklappen</string>

@@ -154,8 +154,7 @@ fun TrackMap(track: List<TrackPoint>, modifier: Modifier, large: Boolean, covere
     }
     Text(
         "© OpenStreetMap, OpenMapTiles, OpenFreeMap",
-        // Auf der kleinen Karte sitzt rechts der Knopf zum Abspielen
-        Modifier.align(if (large) Alignment.BottomEnd else Alignment.TopStart).offset { IntOffset(0, -covered()) }.padding(6.dp).background(Color(0xB3FFFFFF), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 1.dp),
+        Modifier.align(Alignment.BottomEnd).offset { IntOffset(0, -covered()) }.padding(6.dp).background(Color(0xB3FFFFFF), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 1.dp),
         Color(0xFF33353A), style = MaterialTheme.typography.labelSmall
     )
 }

@@ -387,7 +387,20 @@ fun PlainChart(data: Channels, zero: Float, player: Player) = Column(verticalArr
     var mixed by rememberSaveable { mutableStateOf(listOf(Kind.SPEED)) }
     val series = remember(data, dark, Units.mph, Units.kw) { Kind.all(data).map { it to Series(it.values, if (dark) it.dark else it.light, it) } }
     val shown = series.filter { it.first.key in mixed }.map { it.second }
-    Canvas(Modifier.fillMaxWidth().height(150.dp)) { plot(shown, zero, data.step, player.at.roundToInt().coerceIn(0, data.speed.size - 1), null, palette, colors.primary) }
+    val spot = player.at.roundToInt().coerceIn(0, data.speed.size - 1)
+    // Eine Zeile mit den Werten im Diagramm, bei mehr als vier die zuletzt gewählten
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        val row = mixed.takeLast(4).mapNotNull { key -> series.find { it.first.key == key } }
+        for ((kind, one) in row) Column(Modifier.weight(1f).then(if (kind.key == ObdValue.POWER.key) Modifier.clickable(role = Role.Button, onClick = Units::turnPower) else Modifier)) {
+            Text(stringResource(kind.brief), color = one.color, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium)
+            Row {
+                Text(signed(kind.values[spot], kind.digits), Modifier.alignByBaseline(), maxLines = 1, softWrap = false, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium.digits())
+                Text(" ${kind.unit}", Modifier.alignByBaseline(), colors.onSurfaceVariant, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelSmall)
+            }
+        }
+        repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+    }
+    Canvas(Modifier.fillMaxWidth().height(150.dp)) { plot(shown, zero, data.step, spot, null, palette, colors.primary) }
     var closed by remember { mutableStateOf(Runs.chartsClosed) }
     FoldRow(closed) {
         closed = it

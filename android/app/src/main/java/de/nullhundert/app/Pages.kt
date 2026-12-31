@@ -209,7 +209,7 @@ fun Page(padding: PaddingValues, bottom: Int = 24, form: Boolean = false, conten
             (if (form) Modifier.consumeWindowInsets(padding).imePadding() else Modifier)
                 .verticalScroll(rememberScrollState(), enabled = !hold.value)
                 .padding(padding)
-                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottom.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = bottom.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             content = content
         )
