@@ -358,7 +358,7 @@ export const isElectric = (run, car) => car?.fuel === 'E' && !!current(car).kg &
 /** Ob sich der Lauf auswerten lässt. car = Auto des Laufs. */
 export const hasEngine = (run, car) => ((run.obd?.rpm?.length ?? 0) > 5 || isElectric(run, car)) && !Object.keys(run.timings).some((key) => key.split('-').map(Number).reduce((a, b) => b < a));
 
-/** kg = Gewicht mit Fahrer, fuel = Kraftstoff des Autos, codes = gespeicherte Fehler oder undefined, gears = gelernte Verhältnisse des Autos (gaenge.js). ccm = Hubraum, dann zieht die App die eigene Reibung des Motors vom gemeldeten Drehmoment ab. */
+/** kg = Gewicht mit Fahrer, fuel = Kraftstoff des Autos, codes = gespeicherte Fehler oder undefined, gears = gelernte Verhältnisse des Autos (gaenge.js). ccm = Hubraum, dann zieht die App die eigene Reibung des Motors vom gemeldeten Drehmoment ab. Negativ rechnet sie sie dazu. */
 export function analyse(raw, { kg = null, fuel = null, codes, gears = [], ccm = null } = {}) {
   const run = { ...raw, obd: { ...raw.obd } };
   if (ccm && raw.obd.torque) run.obd.torque = raw.obd.torque.map(([t, nm]) => [t, withoutFriction({ torque: nm }, ccm, valueAt(raw.obd.rpm, t)).torque]);

@@ -3,7 +3,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaProvider, initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  Avatar, BAND, Chips, Curve, DESIGNS, DialCard, FORCES, GLASS, GlassButton, GroundPicker, Icon, LinkRow, LiveView, Rule, SourceBar, StateCard, SWITCHERS, THIN, Veil, SwipeCard, SwipeRow, SwitchRow, Tiles, ValuesCard, columnsFor, forceTiles, obdPeakTiles, obdTiles,
+  Avatar, BAND, Chips, Curve, DESIGNS, DialCard, FORCES, GLASS, GlassButton, GroundPicker, Icon, LinkRow, LiveView, Rule, SourceBar, StateCard, SWITCHERS, THIN, Veil, SwipeCard, SwipeRow, SwitchRow, Tiles, ForceCard, ValuesCard, bothSides, columnsFor, forceTiles, obdPeakTiles, obdTiles,
   tabular, useLive, useTheme,
 } from './anzeige';
 import { activeCar, carName, carOf, current, runsOf, specText, toPs } from './garage';
@@ -23,6 +23,7 @@ import { usePro } from './pro';
 import { Hiding } from './rollen';
 import { SWITCHER, Switcher } from './umschalter';
 import { UNITS, fromUnit, shown, toUnit, unitName } from './einheit';
+import { forcesFromWay } from './gkarte';
 import {
   FOOT, bestRun, bestValues, byDay, clock, comparison, counted, date, gap, headline, headlineSide, headlineSpan, headlineUnit, headlineValue, inRuns, isBest, isBestAnywhere, marksOf, maximaOf, moment, problem, reach, sec, steps, timingFor, timings, topStep, rolloutOf, usesRollout, wayOf,
 } from './laeufe';
@@ -79,8 +80,8 @@ function Weather({ run }) {
 /** Stationen heißen beim DWD teils „KOESCHING“. */
 const placeName = (name) => (name === name.toUpperCase() ? name.toLowerCase().replace(/(^|[\s/(-])\p{L}/gu, (c) => c.toUpperCase()) : name);
 
-/** PS auf 5 gerundet, genauer ist die Schätzung nicht. */
-const roundPs = (kw) => Math.round(toPs(kw) / 5) * 5;
+/** Auf 5 gerundet, genauer ist die Schätzung nicht. */
+const round5 = (x) => Math.round(x / 5) * 5;
 
 /** Geschätzte Motorleistung eines Laufs mit Bereich, oder der Grund, warum es keine gibt. */
 export function PowerCard({ run, runs, cfg, onLoad }) {
@@ -101,9 +102,10 @@ export function PowerCard({ run, runs, cfg, onLoad }) {
       <View style={{ paddingTop: 16, paddingBottom: 14, gap: 3 }}>
         <Text style={s.strong}>{text('Geschätzte Motorleistung')}</Text>
         <Rule style={{ marginTop: 9, marginBottom: 7 }} />
-        <Text style={[styles.power, { color: C.ink }]}>{roundPs(kw)} PS</Text>
-        <Text style={s.text}>{roundPs(low)}–{roundPs(high)} PS</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.power, { color: C.ink }]}>{round5(toPs(kw))} PS<Text style={{ fontSize: 22, color: C.soft }}> ({round5(kw)} kW)</Text></Text>
+        <Text style={s.text}>{round5(toPs(low))}–{round5(toPs(high))} PS <Text style={{ color: C.soft }}>({round5(low)}–{round5(high)} kW)</Text></Text>
         <Text style={s.soft}>{[text(paired ? 'Bei Vollgas, aus Hin- und Rückfahrt.' : 'Bei Vollgas.'), hint].filter(Boolean).join(' ')}</Text>
+        <Text style={[s.soft, { fontSize: 13, marginTop: 4 }]}>{text('Berechnet aus den Fahrzeugdaten in der Garage und der gemessenen Beschleunigung.')}</Text>
       </View>
       <LinkRow label={text('Beladung und Temperatur')} onPress={() => onLoad(run)} />
     </View>
@@ -139,16 +141,16 @@ function Big({ value, unit }) {
 
 /** Seiten zum Wischen: Zeiten, Wege, höchste Werte der Fahrdynamik und Fahrzeugdaten. Leere Seiten fehlen. runs und drives sind schon ausgesucht, forces und obdValues die gewünschten Messwerte. act(id) liefert, was beim Antippen passiert. */
 function ValueCard({ runs, drives, cfg, times, names, act = () => null, mark = '', forces = Object.keys(FORCES), obdValues }) {
-  const max = maximaOf(runs, drives);
+  const max = maximaOf(runs, drives, cfg);
   const ways = cfg.splits.filter((x) => !x.meters).map((x) => [x, Math.min(...runs.map((r) => wayOf(r, x, cfg)).filter((w) => w !== null))]).filter(([, w]) => Number.isFinite(w));
   const force = (key) => (
     key === 'speed' ? { label: text('Max. Geschwindigkeit'), value: Math.floor(toUnit(max.speed)), unit: unitName() }
-      : { label: text('Max. {x}', { x: text(FORCES[key]) }), value: max[key] > 0 ? decimal(max[key], 2) : '–', unit: max[key] > 0 ? 'g' : '' });
+      : { label: text('Max. {x}', { x: text(FORCES[key]) }), value: max[key] > 0 ? decimal(max[key], 2) : '–', unit: max[key] > 0 ? 'g' : '', ...(key === 'side' && Math.max(max.left, max.right) > max.side - 0.005 && { sub: bothSides(max.left, max.right) }) });
   const pages = [
     [names[0], times],
     [names[1], ways.map(([x, w]) => ({ label: x.label, value: decimal(w, 1), unit: 'm', id: `w${x.key}`, ...act(`w${x.key}`) }))],
     ['Fahrdynamik', Object.keys(FORCES).filter((key) => forces.includes(key)).map((key) => ({ id: key, ...force(key), ...(max[key] > 0 && act(key)) }))],
-    ['Fahrzeugdaten', obdPeakTiles(Object.fromEntries(Object.entries(max.obd).filter(([key]) => !obdValues || obdValues.includes(key))), max.low).map((item) => ({ ...item, ...act(item.id) }))],
+    ['Fahrzeugdaten', obdPeakTiles(Object.fromEntries(Object.entries(max.obd).filter(([key]) => !obdValues || obdValues.includes(key))), max.low, max.gross).map((item) => ({ ...item, ...act(item.id) }))],
   ].filter(([, items]) => items.length);
   if (!pages.length) return null;
   const picked = pages.flatMap(([, items]) => items).find((x) => x.from);
@@ -194,7 +196,7 @@ function BestCard({ runs: allRuns, drives: allDrives, cfg, onOpen, onOpenDrive }
   const sourceOf = (id) => {
     const split = cfg.splits.find((x) => id === `t${x.key}` || id === `w${x.key}`);
     if (split) return id[0] === 't' ? bestRun(split, runs, cfg) : highest(runs.filter((r) => wayOf(r, split, cfg) !== null), (r) => -wayOf(r, split, cfg));
-    const own = (x) => (x.meters === undefined ? maximaOf([x], []) : maximaOf([], [x]));
+    const own = (x) => (x.meters === undefined ? maximaOf([x], [], cfg) : maximaOf([], [x], cfg));
     return highest([...runs, ...drives], (x) => (id in FORCES ? own(x)[id] : own(x).obd[id] ?? -Infinity));
   };
   const act = (id) => {
@@ -211,6 +213,28 @@ function placeOf(id, run) {
   const { speed, g, obd } = channels(run, 0, true);
   const list = { speed, gas: g, brake: g.map((v) => -v) }[id] ?? obd[id];
   return { id, at: list.indexOf(Math.max(...list)), key: { gas: 'g', brake: 'g' }[id] ?? id };
+}
+
+/** Stern neben dem Titel einer Fahrt. fav = { name } oder undefined, onChange meldet das Neue. */
+function FavoriteStar({ fav, onChange }) {
+  const { C } = useTheme();
+  return (
+    <Pressable accessibilityRole="button" accessibilityState={{ selected: !!fav }} accessibilityLabel={text(fav ? 'Favorit entfernen' : 'Als Favorit markieren')} hitSlop={12} onPress={() => onChange(fav ? undefined : { name: '' })}>
+      <Icon name="star" color={fav ? C.within : C.soft} filled={!!fav} size={26} />
+    </Pressable>
+  );
+}
+
+/** Feld für den Namen eines Favoriten. Gesichert wird beim Verlassen. */
+function FavoriteName({ fav, onChange }) {
+  const { C, s } = useTheme();
+  const [name, setName] = useState(fav.name);
+  const save = () => name.trim() !== fav.name && onChange({ name: name.trim() });
+  return (
+    <TextInput
+      accessibilityLabel={text('Name des Favoriten')} value={name} onChangeText={setName} onBlur={save} onSubmitEditing={save} maxLength={40} returnKeyType="done"
+      placeholder={text('Name, etwa „Stage 1, trocken“')} placeholderTextColor={C.soft} style={[s.text, { minHeight: 42, marginTop: 8, paddingHorizontal: 12, borderRadius: 12, backgroundColor: C.inner, color: C.ink }]} />
+  );
 }
 
 /** Werte eines Laufs. Zeit und Weg bestimmen den Abschnitt im Diagramm darunter, Höchstwerte die Stelle. Die Querbeschleunigung hat dort keine Kurve. */
@@ -267,7 +291,7 @@ export function MeasurePage({ texts, obd, onCalibrate, idle, off, running, live,
   // Während des Laufs zählt nur, was gerade passiert
   const tiles = {
     main: <><StateCard {...mainCard({ texts, off, running, finished, runs, cfg })} goal={cfg.main} live={off ? null : live} />{spotCard}</>,
-    sources: <SourceBar live={live} look={cfg.statusLook} turning={cfg.statusTurns} idle={idle} obd={obd} onCalibrate={onCalibrate} />,
+    sources: <SourceBar live={live} look={cfg.statusLook} turning={cfg.statusTurns} measuring={!off} idle={idle} obd={obd} onCalibrate={onCalibrate} />,
     live: !off && <LiveView live={live} forces={cfg.forces} circle={seen('circle')} />,
     last: !running && (run ? (
       <Pressable accessibilityRole="button" accessibilityLabel={text('Letzte Fahrt, Einzelheiten öffnen')} onPress={() => onOpen(run)} style={s.card}>
@@ -329,12 +353,12 @@ export function SpeedPage(props) {
   return <SafeAreaProvider style={{ flex: 1 }}><Speed {...props} /></SafeAreaProvider>;
 }
 
-function Speed({ live: source, max, demo, cfg, obd, onCalibrate, onReset }) {
+function Speed({ live: source, max, demo, measuring, cfg, obd, onCalibrate, onReset }) {
   const { s } = useTheme();
   // Mit eigenem Provider sind das Titelleiste und Reiterleiste. iOS rückt den Inhalt selbst dazwischen.
   const { top, bottom } = useSafeAreaInsets();
   const live = useLive(source);
-  const extra = obdTiles(live, max.obd ?? {}, max.low ?? {});
+  const extra = obdTiles(live, max.obd ?? {}, max.low ?? {}, max.gross ?? {});
   const forces = forceTiles(live, max, cfg.forces);
   const shown = tilesOf(cfg, 'speed').filter((key) => !cfg.hidden.includes(key) && (key !== 'values' || forces.length + extra.length > 0));
   // Der Tacho nimmt, was die übrigen Kacheln frei lassen
@@ -349,7 +373,7 @@ function Speed({ live: source, max, demo, cfg, obd, onCalibrate, onReset }) {
   const dial = room && rest ? Math.max(236, Math.min(room - top - Math.max(bottom, TABS) - FIRST - rest, 440)) : 236;
   const tiles = {
     dial: <DialCard live={live} max={max} height={dial} />,
-    sourcesLive: <SourceBar live={source} look={cfg.statusLook} turning={cfg.statusTurns} obd={obd} onCalibrate={onCalibrate} />,
+    sourcesLive: <SourceBar live={source} look={cfg.statusLook} turning={cfg.statusTurns} measuring={measuring} obd={obd} onCalibrate={onCalibrate} />,
     values: <ValuesCard live={live} forces={forces} extra={extra} />,
   };
   // Rollt nur, wenn auf kleinen iPhones viele Fahrzeugdaten gewählt sind
@@ -403,11 +427,11 @@ export function EnginePage({ view, onView, onTool, compare, locked, onPro, ...pr
   return (
     <>
       <Page key={view} tab extra={SWITCHER + BELOW} onScroll={onScroll} scrollEventThrottle={16}>
-        {locked && <ProCard title={text('Deine Fahrten auswerten')} text={text('Analyse, Vergleich und Werkzeuge gehören zu Nullhundert PRO. Mit einer Demo kannst du dir alles ansehen.')} onOpen={onPro} />}
+        {locked && <ProCard title={text('Deine Fahrten auswerten')} text={text('Analyse, Vergleich und Tools gehören zu Nullhundert PRO. Mit einer Demo kannst du dir alles ansehen.')} onOpen={onPro} />}
         {view === 'tools' ? <ToolList onOpen={onTool} /> : view === 'compare' ? <CompareView {...compare} runs={props.runs} cfg={props.cfg} onDemo={props.onDemo} /> : <EngineView {...props} />}
       </Page>
       <SafeAreaProvider style={styles.fixed} pointerEvents="box-none">
-        <Fixed hidden={hidden}><Switcher names={[text('Fahrt'), text('Vergleich'), text('Werkzeuge')]} at={ENGINE_VIEWS.indexOf(view)} onChange={(i) => show(ENGINE_VIEWS[i])} /></Fixed>
+        <Fixed hidden={hidden}><Switcher names={[text('Fahrt'), text('Vergleich'), text('Tools')]} at={ENGINE_VIEWS.indexOf(view)} onChange={(i) => show(ENGINE_VIEWS[i])} /></Fixed>
       </SafeAreaProvider>
     </>
   );
@@ -433,9 +457,10 @@ function DriveRow({ drive, first, cfg, avatar, onPress, onDelete }) {
           <View style={{ flex: 1 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Icon name="route" color={C.blue} size={18} />
-              <Text style={s.strong}>{text('Aufzeichnung')}</Text>
+              {drive.fav && <Icon name="star" filled color={C.within} size={17} />}
+              <Text numberOfLines={1} style={[s.strong, { flexShrink: 1 }]}>{drive.fav?.name || text('Aufzeichnung')}</Text>
             </View>
-            <Text numberOfLines={1} style={[s.soft, { fontSize: 15 }]}>{span(drive)}{drive.demo ? `, ${text('Demo')}` : ''}</Text>
+            <Text numberOfLines={1} style={[s.soft, { fontSize: 15 }]}>{drive.fav?.name ? `${text('Aufzeichnung')}, ` : ''}{span(drive)}{drive.demo ? `, ${text('Demo')}` : ''}</Text>
           </View>
           <Text style={s.number}>{distanceText(drive.meters)}</Text>
         </Pressable>
@@ -451,7 +476,7 @@ const duration = (seconds) => {
 };
 
 /** Blatt mit einer ganzen Fahrt. */
-export function DriveDetails({ drive, runs, cfg: settings, onMap, onOpen, onDelete, onCar }) {
+export function DriveDetails({ drive, runs, cfg: settings, onFavorite, onMap, onOpen, onDelete, onCar }) {
   const { C, s } = useTheme();
   const cfg = inRuns(settings);
   const [points, setPoints] = useState(null);
@@ -464,6 +489,7 @@ export function DriveDetails({ drive, runs, cfg: settings, onMap, onOpen, onDele
   }, [drive.time]);
   const data = useMemo(() => (points?.length > 1 ? driveChannels(points, drive.obd) : null), [points]);
   const player = useMemo(() => data && new Player(data.speed.length, data.step, DRIVE_SPEEDS), [data]);
+  const forces = useMemo(() => forcesFromWay(points ?? []), [points]);
   const { seconds, meters, climb } = drive;
   const car = carOf(drive, cfg);
   const inside = runs.filter((r) => !r.demo === !drive.demo && r.time >= drive.time && r.time <= endOf(drive) + 2000);
@@ -477,7 +503,11 @@ export function DriveDetails({ drive, runs, cfg: settings, onMap, onOpen, onDele
   return (
     <Page>
       <View style={s.card}>
-        <Text style={s.strong}>{text('Aufzeichnung')}, {span(drive)}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Text style={[s.strong, { flex: 1 }]}>{text('Aufzeichnung')}, {span(drive)}</Text>
+          <FavoriteStar fav={drive.fav} onChange={(fav) => onFavorite(drive, fav)} />
+        </View>
+        {drive.fav && <FavoriteName key={drive.time} fav={drive.fav} onChange={(fav) => onFavorite(drive, fav)} />}
         <Big value={big} unit={unit} />
         {data && <Rule style={{ marginTop: 8 }} />}
         {data && <Charts data={data} step={data.step} player={player} />}
@@ -486,6 +516,7 @@ export function DriveDetails({ drive, runs, cfg: settings, onMap, onOpen, onDele
         <MiniMap track={points} player={player} height={220} onOpen={() => onMap({ track: points, data, step: data.step, speeds: DRIVE_SPEEDS, places: [['Start', ...points[0].slice(1, 3)], ['Ende', ...points[points.length - 1].slice(1, 3)]] })} />
       )}
       <BestCard runs={inside} drives={[drive]} cfg={cfg} onOpen={onOpen} />
+      <ForceCard points={forces} />
       {inside.length > 0 && (
         <View style={s.list}>
           {inside.map((r, i) => (
@@ -515,26 +546,28 @@ export function DriveDetails({ drive, runs, cfg: settings, onMap, onOpen, onDele
 
 export function RunsPage({ runs: all, drives: allDrives, cfg: settings, onOpen, onDelete, onOpenDrive, onDeleteDrive, onImport }) {
   const { C, s } = useTheme();
-  const [everything, setEverything] = useState(false);
+  const [group, setGroup] = useState('own'); // eigene, alle oder Favoriten
+  const everything = group !== 'own';
+  const fits = (x) => group !== 'fav' || !!x.fav;
   const { range } = settings;
   const cfg = inRuns(settings);
-  const mine = everything ? all : runsOf(all, cfg);
+  const mine = (everything ? all : runsOf(all, cfg)).filter(fits);
   // Mit festem Bereich nur Läufe, die ihn enthalten. Fahrten haben keinen Bereich und stehen nur bei „Min–Max“.
   const runs = range ? mine.filter((r) => timingFor(r, range, cfg)) : mine;
-  const drives = range ? [] : allDrives;
+  const drives = (range ? [] : allDrives).filter(fits);
   // Fahrten und Läufe zusammen, neueste zuerst. Ein Lauf steht über der Fahrt, zu der er gehört.
   const entries = [...runs, ...(everything ? drives : runsOf(drives, cfg)).map((d) => ({ ...d, drive: d }))]
     .sort((a, b) => endOf(b) - endOf(a) || (a.drive ? 1 : 0) - (b.drive ? 1 : 0));
   return (
     <Page tab>
       <View style={{ marginBottom: BELOW - 12 }}>
-        <Chips value={everything} onChange={setEverything} choices={[[false, text(activeCar(cfg) ? 'Dieses Auto' : 'Gast')], [true, text('Alle Fahrten')]]} />
+        <Chips value={group} onChange={setGroup} choices={[['own', text(activeCar(cfg) ? 'Dieses Auto' : 'Gast')], ['all', text('Alle Fahrten')], ['fav', text('Favoriten')]]} />
       </View>
-      <BestCard runs={mine} drives={everything ? allDrives : runsOf(allDrives, cfg)} cfg={cfg} onOpen={onOpen} onOpenDrive={onOpenDrive} />
+      <BestCard runs={mine} drives={(everything ? allDrives : runsOf(allDrives, cfg)).filter(fits)} cfg={cfg} onOpen={onOpen} onOpenDrive={onOpenDrive} />
       {!entries.length && (
         <View style={s.card}>
           <Text style={s.soft}>
-            {mine.length ? text('Keine Fahrt enthält {x}.', { x: range.title }) : text('Noch keine Fahrten. Starte auf der Seite „Messen“.')}
+            {mine.length && range ? text('Keine Fahrt enthält {x}.', { x: range.title }) : group === 'fav' ? text('Noch keine Favoriten. Öffne eine Fahrt und tippe auf den Stern.') : text('Noch keine Fahrten. Starte auf der Seite „Messen“.')}
           </Text>
         </View>
       )}
@@ -556,8 +589,11 @@ export function RunsPage({ runs: all, drives: allDrives, cfg: settings, onOpen, 
                       <View accessible accessibilityLabel={r.car ? carName(carOf(r, cfg)) : text('Gast')}><Avatar car={carOf(r, cfg)} size={34} /></View>
                     )}
                     <View style={{ flex: 1 }}>
-                      <Text style={s.strong}>{range ? range.label : `${reach(r)} ${unitName()}`}</Text>
-                      <Text numberOfLines={1} style={[s.soft, { fontSize: 15 }]}>{text('{x} Uhr', { x: clock(r) })}{r.demo ? `, ${text('Demo')}` : ''}</Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        {r.fav && <Icon name="star" filled color={C.within} size={17} />}
+                        <Text numberOfLines={1} style={[s.strong, { flexShrink: 1 }]}>{r.fav?.name || (range ? range.label : `${reach(r)} ${unitName()}`)}</Text>
+                      </View>
+                      <Text numberOfLines={1} style={[s.soft, { fontSize: 15 }]}>{r.fav?.name ? `${range ? range.label : `${reach(r)} ${unitName()}`}, ` : ''}{text('{x} Uhr', { x: clock(r) })}{r.demo ? `, ${text('Demo')}` : ''}</Text>
                     </View>
                     {(range ? isBest(r, all, cfg) : isBestAnywhere(r, all, cfg)) && <Text style={{ color: C.good, fontSize: 15, fontWeight: '600' }}>{text('Bestwert')}</Text>}
                     {problem(r) && <Text style={[s.soft, { fontSize: 15 }]}>{text('Ungültig')}</Text>}
@@ -623,11 +659,13 @@ function Steps({ run, cfg }) {
       </View>
     );
   };
-  const line = (label, value) => (
+  const line = (label, value, second) => (
     <View key={label} accessible>
-      <View style={{ flexDirection: 'row', alignItems: 'baseline', paddingVertical: 11 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 11 }}>
         <Text style={[s.soft, { flex: 1 }]}>{label}</Text>
         <Text style={[s.text, tabular]}>{value}</Text>
+        <View style={{ width: 1, height: 18, marginHorizontal: 12, backgroundColor: C.line }} />
+        <Text style={[s.text, tabular, { minWidth: 78, textAlign: 'right' }]}>{second}</Text>
       </View>
       <Rule />
     </View>
@@ -638,12 +676,12 @@ function Steps({ run, cfg }) {
   return (
     <SwipeCard
       pages={[
-        [text('Zeiten in 10er-Schritten'), page(times, rolled(name, sec(whole - rollout)), 's')],
-        [text('Wege in 10er-Schritten'), page(list.map(([label, , meters], i) => cell(label, i ? `+${decimal(ways[i], 1)}` : '', decimal(meters, 1))), rolled(name, decimal(way - FOOT, 1)), 'm')],
+        [text('Zeiten Detail'), page(times, rolled(name, sec(whole - rollout)), 's')],
+        [text('Wege Detail'), page(list.map(([label, , meters], i) => cell(label, i ? `+${decimal(ways[i], 1)}` : '', decimal(meters, 1))), rolled(name, decimal(way - FOOT, 1)), 'm')],
         ...(marks.length ? [[text('Nach Strecke'), (
           <View key="marks" style={{ paddingHorizontal: 6 }}>
             <Rule style={{ marginTop: 3, marginBottom: 6 }} />
-            {marks.map((x) => line(x.name, `${sec(x.seconds)} s, ${shown(x.kmh)} ${unitName()}`))}
+            {marks.map((x) => line(x.name, `${sec(x.seconds)} s`, `${shown(x.kmh)} ${unitName()}`))}
             <View style={{ alignSelf: 'flex-end' }}>{rolled(mark.name, `${sec(mark.seconds - rollout)} s`)}</View>
           </View>
         )]] : []),
@@ -653,12 +691,13 @@ function Steps({ run, cfg }) {
 }
 
 /** Blatt mit den Einzelheiten eines Laufs. */
-export function RunDetails({ run, runs, cfg: settings, onDelete, onCar, onLoad, onMap, onEngine, onSpot }) {
+export function RunDetails({ run, runs, cfg: settings, onFavorite, onDelete, onCar, onLoad, onMap, onEngine, onSpot }) {
   const { C, s } = useTheme();
   const [picked, setPicked] = useState(null); // angetippter Abschnitt, er bestimmt die große Zahl und den Ausschnitt im Diagramm
   const [jump, setJump] = useState(null); // angetippter Höchstwert, siehe placeOf
   const player = useMemo(() => new Player(finer(run, run.curve.length - 1) + 1, stepOf(run), RUN_SPEEDS), [run]);
   const course = useMemo(() => run.track && courseOf(run.track, channels(run, 0, true).way, stepOf(run)), [run]);
+  const forces = useMemo(() => run.forces ?? (run.track ? forcesFromWay(run.track.map(([t, lat, lon]) => [t, lat, lon, run.curve[Math.max(0, Math.min(run.curve.length - 1, Math.round(t / CURVE_STEP)))]])) : []), [run]);
   const cfg = picked ? { ...settings, main: picked } : inRuns(settings);
   const shownKey = headline(run, cfg).key;
   const car = carOf(run, cfg);
@@ -680,7 +719,10 @@ export function RunDetails({ run, runs, cfg: settings, onDelete, onCar, onLoad, 
       <View style={s.card}>
         <View style={{ flexDirection: 'row', gap: 12 }}>
           <View style={{ flex: 1, gap: 2 }}>
-            <Text style={[s.strong, { fontSize: 22 }]}>{headline(run, cfg).title}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Text style={[s.strong, { fontSize: 22, flexShrink: 1 }]}>{headline(run, cfg).title}</Text>
+              <FavoriteStar fav={run.fav} onChange={(fav) => onFavorite(run, fav)} />
+            </View>
             <Comparison run={run} runs={runs} cfg={cfg} />
           </View>
           <View style={{ alignItems: 'flex-end' }}>
@@ -688,6 +730,7 @@ export function RunDetails({ run, runs, cfg: settings, onDelete, onCar, onLoad, 
             {headlineSide(run, cfg) && <Text style={[s.soft, tabular, { fontSize: 15, fontWeight: '600' }]}>{headlineSide(run, cfg).join(' ')}</Text>}
           </View>
         </View>
+        {run.fav && <FavoriteName key={run.time} fav={run.fav} onChange={(fav) => onFavorite(run, fav)} />}
         <Weather run={run} />
         <Rule style={{ marginTop: 14 }} />
         <RunCharts key={`${run.time} ${shownKey} ${!!picked} ${jump?.id}`} run={run} runs={runs} cfg={cfg} only={!!picked} jump={jump} player={player} />
@@ -704,6 +747,7 @@ export function RunDetails({ run, runs, cfg: settings, onDelete, onCar, onLoad, 
       <Quality run={run} cfg={cfg} />
       {onEngine && <View style={s.list}><LinkRow first label={text('Analyse öffnen')} onPress={onEngine} /></View>}
       <Steps run={run} cfg={cfg} />
+      <ForceCard points={forces} estimated={!run.forces} />
       <PowerCard run={run} runs={runs} cfg={cfg} onLoad={onLoad} />
       {(car || cfg.cars.length > 0) && (
         <View style={s.list}>
@@ -855,14 +899,14 @@ export function LookSettings({ cfg, onChange, onSignal }) {
       <GroundPicker value={cfg.ground} onChange={(ground) => onChange({ ground })} />
       <Chips value={cfg.groundWhole} onChange={(groundWhole) => onChange({ groundWhole })} choices={[[false, text('Nur Kopf')], [true, text('Ganze Seite')]]} />
 
-      <Text accessibilityRole="header" style={s.heading}>{text('Umschalter')}</Text>
+      <Text accessibilityRole="header" style={s.heading}>{text('Switch')}</Text>
       <Chips value={cfg.switcher} onChange={(switcher) => onChange({ switcher })} choices={SWITCHERS.map(([key, name]) => [key, text(name)])} />
 
-      <Text accessibilityRole="header" style={s.heading}>{text('Kopf')}</Text>
+      <Text accessibilityRole="header" style={s.heading}>{text('App Head')}</Text>
       <Chips value={cfg.clearTop} onChange={(clearTop) => onChange({ clearTop })} choices={[[false, text('Deckend')], [true, text('Durchsichtig')]]} />
       <Text style={[s.soft, styles.hint]}>{text('Durchsichtig: Beim Rollen siehst du den Inhalt hinter Titel und Knöpfen.')}</Text>
 
-      <Text accessibilityRole="header" style={s.heading}>{text('Knopf für Ziel und Filter')}</Text>
+      <Text accessibilityRole="header" style={s.heading}>{text('Filter Button')}</Text>
       <Chips value={cfg.symbols} onChange={(symbols) => onChange({ symbols })} choices={[[false, text('Mit Text')], [true, text('Nur Symbol')]]} />
       <Text style={[s.soft, styles.hint]}>{text('Der Knopf neben dem Zahnrad: mit dem gewählten Wert oder nur als Symbol, etwa die Rennflagge.')}</Text>
 

@@ -1,8 +1,8 @@
 // Rahmen der App aus Bausteinen von iOS selbst: Reiterleiste, Titelleisten, Knöpfe, Menü und Blätter.
 // So sieht er immer aus wie im installierten System, ab iOS 26 aus Glas.
 import { useRef, useState } from 'react';
-import { ActionSheetIOS, StyleSheet, View } from 'react-native';
-import { ScreenStack, ScreenStackHeaderLeftView, ScreenStackItem, Tabs } from 'react-native-screens';
+import { ActionSheetIOS, StyleSheet, Text, View } from 'react-native';
+import { ScreenStack, ScreenStackHeaderCenterView, ScreenStackHeaderLeftView, ScreenStackItem, Tabs } from 'react-native-screens';
 import { GLASS, Head, Layer, PageTitle, useTheme } from './anzeige';
 import { SignalFrame, SignalLine } from './signal';
 import { t } from './sprache';
@@ -44,8 +44,17 @@ const pageHeader = (colors, title, profile) => ({
   ),
 });
 
-/** Blätter haben einen schlichten Kopf. */
-const sheetHeader = (colors, title) => ({ ...bar(colors), title, titleColor: colors.ink });
+/** Blätter haben einen schlichten Kopf, im dunklen Design grau durchscheinend. over = Titel über einer Karte: Schrift in der Gegenfarbe auf einer Kapsel, sonst ginge sie auf der Karte unter. */
+const sheetHeader = (colors, title, dark, over) => ({
+  ...bar(colors), ...(dark && !over && { backgroundColor: `${colors.bar}CC`, blurEffect: 'systemThinMaterialDark' }), title: over ? '' : title, titleColor: colors.ink,
+  ...(over && {
+    children: (
+      <ScreenStackHeaderCenterView>
+        <View style={[styles.over, { backgroundColor: dark ? '#F2F2F7E6' : '#1C1C1ECC' }]}><Text accessibilityRole="header" style={{ color: dark ? '#111113' : '#FFFFFF', fontSize: 17, fontWeight: '600' }}>{title}</Text></View>
+      </ScreenStackHeaderCenterView>
+    ),
+  }),
+});
 
 function Item({ id, colors, config, children, ...rest }) {
   return (
@@ -58,13 +67,13 @@ function Item({ id, colors, config, children, ...rest }) {
 }
 
 /** Blatt eine Ebene über den Seiten. Seine Farben sind etwas heller, dahinter bleibt der Hintergrund der Seite zu sehen. */
-function Sheet({ id, title, onClose, action, content, band, signal }) {
-  const { C } = useTheme();
+function Sheet({ id, title, over, onClose, action, content, band, signal }) {
+  const { C, dark } = useTheme();
   return (
     <Item
       id={id} colors={C} stackPresentation="pageSheet" onDismissed={onClose} {...HARD}
       config={{
-        ...sheetHeader(C, title),
+        ...sheetHeader(C, title, dark, over),
         headerLeftBarButtonItems: [{ type: 'button', icon: symbol('xmark'), accessibilityLabel: t('Schließen'), onPress: onClose }],
         headerRightBarButtonItems: action && [{
           type: 'button', icon: symbol(action.symbol), accessibilityLabel: action.label, onPress: action.onPress,
@@ -138,4 +147,5 @@ export function Rahmen({ symbols, pages, sheets, signal, colors, onReady, onSele
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  over: { borderRadius: 18, paddingHorizontal: 16, paddingVertical: 7 },
 });

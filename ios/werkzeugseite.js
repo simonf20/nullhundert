@@ -120,6 +120,7 @@ export function LevelTool({ cfg }) {
 }
 
 const roundPs = (kw) => Math.round(toPs(kw) / 5) * 5;
+const round5 = (kw) => Math.round(kw / 5) * 5;
 
 /** Leistung aus einem gespeicherten Lauf oder einer eingetippten Zeit. runs = Läufe des Profils, card(run) zeichnet die Schätzung eines Laufs. */
 export function PowerTool({ cfg, runs, card }) {
@@ -158,7 +159,7 @@ export function PowerTool({ cfg, runs, card }) {
             <Input label={t('Gewicht mit Fahrer')} unit="kg" value={kg} onChange={setKg} placeholder="1500" />
           </View>
           <Chips value={drive} onChange={(d) => setDrive(d === drive ? null : d)} choices={DRIVES.map(([key, name]) => [key, t(name)])} />
-          {found && <Result title={t('Geschätzte Motorleistung')} value={roundPs(found.kw)} unit="PS" detail={`${roundPs(found.low)}–${roundPs(found.high)} PS`} />}
+          {found && <Result title={t('Geschätzte Motorleistung')} value={roundPs(found.kw)} unit="PS" detail={`${round5(found.kw)} kW, ${roundPs(found.low)}–${roundPs(found.high)} PS (${round5(found.low)}–${round5(found.high)} kW)`} />}
           {ready && !found && <Hint>{t('Diese Zeit passt zu keinem Auto mit diesem Gewicht.')}</Hint>}
           {split?.from < 80 && <Hint>{t('Aus dem Stand entscheidet auch der Grip. Mit 100 - 200 wird es deutlich genauer.')}</Hint>}
           <Hint>{t('Das Gewicht steht im Fahrzeugschein im Feld G, der Fahrer ist dort schon dabei. Gerechnet wird mit einer ebenen Strecke.')}</Hint>

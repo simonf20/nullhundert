@@ -23,10 +23,10 @@ import { decimal, t, unitText } from './sprache';
 /** Höhe des Streifens unter der Titelleiste, in dem die Messanzeige läuft. Die Kacheln beginnen erst darunter. */
 export const BAND = 14;
 
-// Blätter liegen eine Ebene höher. Im dunklen Design sind ihre Kacheln darum heller, der Hintergrund bleibt schwarz, im hellen leicht grau mit weißen Kacheln.
-const SHEET = { ground: '#000000', card: '#2C2C2E', inner: '#3A3A3C', line: '#404043', track: '#48484A' };
+// Blätter haben im dunklen Design dieselben Farben wie die Seiten. bar ist ihr Kopf, im hellen Design sind sie leicht grau mit weißen Kacheln.
+const SHEET = { ground: '#000000', card: '#1C1C1E', inner: '#2C2C2E', line: '#38383A', track: '#3A3A3C', bar: '#1C1C1E' };
 // In Variante 2 ist der Hintergrund das Grau und die Kachel dunkler
-const SHEET2 = { ...SHEET, ground: '#1C1C1E', card: '#000000', inner: '#1C1C1E' };
+const SHEET2 = { ...SHEET, ground: '#1C1C1E', card: '#000000', inner: '#1C1C1E', bar: '#2C2C2E' };
 const SHEET_LIGHT = '#F4F4F8';
 export const THIN = StyleSheet.hairlineWidth * 2; // alle Trennlinien
 /** Mischt zu einer Farbe wie #1E1F21 einen Anteil Weiß. */
@@ -84,8 +84,8 @@ function themeFor(dark, second, chosen, up, whole) {
     const tint = (steps) => (own ? Object.fromEntries(Object.entries(steps).map(([name, share]) => [name, lighter(own, share)])) : null);
     if (!up) themes.set(key, theme(own ? { ...base, ground: own, ...(dark ? tiles : null) } : base));
     else if (!dark) themes.set(key, theme({ ...base, ground: own ? lighter(own, 0.25) : second ? SHEET_LIGHT : base.ground }));
-    else if (second) themes.set(key, theme({ ...base, ...SHEET2, ...tint({ ground: 0.14, card: 0.05, inner: 0.14, line: 0.25, track: 0.31 }) }));
-    else themes.set(key, theme({ ...base, ...SHEET, ...tint({ ground: 0, card: 0.18, inner: 0.25, line: 0.31, track: 0.31 }) }));
+    else if (second) themes.set(key, theme({ ...base, ...SHEET2, ...tint({ ground: 0.14, card: 0.05, inner: 0.14, line: 0.25, track: 0.31, bar: 0.18 }) }));
+    else themes.set(key, theme({ ...base, ...SHEET, ...tint({ ground: 0, card: 0.11, inner: 0.18, line: 0.25, track: 0.25, bar: 0.11 }) }));
   }
   return themes.get(key);
 }
@@ -125,6 +125,7 @@ export function useTheme() {
 }
 
 const ICONS = {
+  star: 'M13 3.5l2.9 6.1 6.6.9-4.8 4.6 1.2 6.6-5.9-3.2-5.9 3.2 1.2-6.6L3.5 10.5l6.6-.9z',
   measure: 'M4.5 15a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0-17 0M13 15v-4.5M10.5 3h5M13 3v3.5',
   check: 'M5 13.5l5.5 5.5l11-12',
   speed: 'M5 20a10 10 0 1 1 16 0M13 14l4-5',
@@ -139,11 +140,11 @@ const ICONS = {
   car: 'M4 17.5v-4.5l2.4-5.5h13.2L22 13v4.5zM4 13h18M7 17.5v2.5M19 17.5v2.5',
   guest: 'M13 12.5a4.2 4.2 0 1 0 0-8.4a4.2 4.2 0 0 0 0 8.4M5 21.5c.8-4 3.8-6 8-6s7.2 2 8 6',
 };
-export function Icon({ name, color, size = 26 }) {
+export function Icon({ name, color, size = 26, filled }) {
   if (SystemIcon && SystemIcon.has(name)) return <SystemIcon name={name} color={color} size={size} />;
   return (
     <Svg width={size} height={size} viewBox="0 0 26 26">
-      <Path d={ICONS[name]} fill="none" stroke={color} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
+      <Path d={ICONS[name]} fill={filled ? color : 'none'} stroke={color} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
   );
 }
@@ -228,8 +229,8 @@ export function Rule({ style }) {
   return <View style={[{ height: THIN, backgroundColor: C.line }, style]} />;
 }
 
-/** Kleine Kachel mit einem Wert, auf Wunsch mit dem Maximum oder einem Zusatz (sub) darunter. Mit onPress lässt sie sich auswählen. */
-export function Tile({ label, value, unit, min, max, sub, selected, onPress, big, size = big ? 25 : 20, inner }) {
+/** Kleine Kachel mit einem Wert, auf Wunsch mit dem Maximum oder einem Zusatz (sub) darunter und noch einem (more). Mit onPress lässt sie sich auswählen. */
+export function Tile({ label, value, unit, min, max, sub, more, selected, onPress, big, size = big ? 25 : 20, inner }) {
   const small = big ? 14 : 12;
   const { C, s } = useTheme();
   const below = sub ?? (max === undefined ? undefined : [min !== undefined && t('min. {x}', { x: min }), t('max. {x}', { x: max })].filter(Boolean).join(' · '));
@@ -246,6 +247,7 @@ export function Tile({ label, value, unit, min, max, sub, selected, onPress, big
         {value}{unit ? <Text style={{ fontSize: big ? 14 : 13, fontWeight: '400', color: C.soft }}> {unit}</Text> : null}
       </Text>
       {below !== undefined && <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[tabular, { color: C.soft, fontSize: inner ? small : 15 }]}>{below}</Text>}
+      {more !== undefined && <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[tabular, { color: C.soft, fontSize: inner ? small : 15 }]}>{more}</Text>}
     </Frame>
   );
 }
@@ -267,9 +269,12 @@ export function Tiles({ items, columns = 2, ...rest }) {
 }
 
 /** Fahrwerte vom Handy oder dem GPS-Gerät, die sich zeigen oder ausblenden lassen. */
-export const FORCES = { speed: 'Geschwindigkeit', gas: 'Beschleunigung längs', brake: 'Verzögerung längs', side: 'Querbeschleunigung' };
+export const FORCES = { speed: 'Geschwindigkeit', gas: 'Beschleunigung längs', brake: 'Verzögerung längs', side: 'Beschleunigung quer' };
 
-/** Die gewünschten Fahrwerte: groß der aktuelle Wert, darunter das Maximum aus max = { speed in km/h, gas, brake, side, left, right }. Quer ist nach rechts positiv, das Minimum gehört also zur Linkskurve. */
+/** Höchste Querbeschleunigung je Richtung, etwa „li. 0,68 · re. 0,65“. undefined ohne Werte. */
+export const bothSides = (left, right) => (Math.max(left, right) > 0.005 ? t('li. {x} · re. {y}', { x: gText(left), y: gText(right) }) : undefined);
+
+/** Die gewünschten Fahrwerte: groß der aktuelle Wert, darunter das Maximum aus max = { speed in km/h, gas, brake, side, left, right }. Quer zählt der Betrag, darunter stehen beide Richtungen. */
 export function forceTiles(live, max, keys) {
   // Der Sensor ist schneller als das GPS, von dem die Maxima kommen. Darum liegt das Maximum nie unter dem aktuellen Wert.
   const force = (key, now) => {
@@ -278,9 +283,7 @@ export function forceTiles(live, max, keys) {
   };
   const across = () => {
     const [left, right] = [Math.max(max.left ?? 0, live.aligned ? -live.right : 0), Math.max(max.right ?? 0, live.aligned ? live.right : 0)];
-    const text = (v, sign) => (v > 0.005 ? `${sign}${gText(v)}` : '–');
-    const now = live.aligned ? live.right : 0;
-    return { label: t(FORCES.side), value: live.aligned ? text(Math.abs(now), now < 0 ? '−' : '').replace('–', gText(0)) : '–', unit: 'g', min: text(left, '−'), max: text(right, '') };
+    return { label: t(FORCES.side), value: live.aligned ? gText(Math.abs(live.right)) : '–', unit: 'g', sub: bothSides(left, right) ?? t('max. {x}', { x: '–' }) };
   };
   const speed = Math.max(max.speed, live.gps ? live.kmh : 0);
   const tiles = {
@@ -293,15 +296,16 @@ export function forceTiles(live, max, keys) {
 const higher = (a, b) => (a === undefined || b > a ? b : a);
 /** Fahrzeugdaten des OBD-Adapters, leer ohne. Was gerade fehlt, steht als Strich. */
 const lower = (a, b) => (a === undefined || b < a ? b : a);
-export const obdTiles = ({ obd }, max = obd?.max ?? {}, min = obd?.min ?? {}) => (obd?.keys ?? []).map((key) => {
+export const obdTiles = ({ obd }, max = obd?.max ?? {}, min = obd?.min ?? {}, gross = obd?.gross ?? {}) => (obd?.keys ?? []).map((key) => {
   const { name, unit, digits } = VALUES[key];
   const text = (v) => (v === undefined ? '–' : decimal(v, digits).replace('-', '−'));
-  return { label: t(name), value: text(obd.now[key]), unit: unitText(unit), max: text(higher(max[key], obd.max[key])), ...(LOW_VALUES.includes(key) ? { min: text(lower(min[key], obd.min?.[key])) } : null) };
+  const full = higher(gross[key], obd.gross?.[key] ?? -Infinity);
+  return { label: t(name), value: text(obd.now[key]), unit: unitText(unit), max: text(higher(max[key], obd.max[key])), ...(full > 0 ? { more: t('ohne Abzug {x}', { x: text(full) }) } : null), ...(LOW_VALUES.includes(key) ? { min: text(lower(min[key], obd.min?.[key])) } : null) };
 });
 
-/** Höchste Fahrzeugdaten eines Laufs oder einer Fahrt, bei manchen mit dem niedrigsten Wert darunter. */
-export const obdPeakTiles = (high, low = {}) => Object.entries(high).map(([key, v]) => (
-  { id: key, label: t(VALUES[key].name), value: decimal(v, VALUES[key].digits).replace('-', '−'), unit: unitText(VALUES[key].unit), ...(low[key] === undefined ? null : { sub: t('min. {x}', { x: decimal(low[key], VALUES[key].digits).replace('-', '−') }) }) }
+/** Höchste Fahrzeugdaten eines Laufs oder einer Fahrt, bei manchen mit dem niedrigsten Wert darunter, Drehmoment und Leistung mit dem Wert samt der Reibung im Motor. */
+export const obdPeakTiles = (high, low = {}, gross = {}) => Object.entries(high).map(([key, v]) => (
+  { id: key, label: t(VALUES[key].name), value: decimal(v, VALUES[key].digits).replace('-', '−'), unit: unitText(VALUES[key].unit), ...(low[key] === undefined ? null : { sub: t('min. {x}', { x: decimal(low[key], VALUES[key].digits).replace('-', '−') }) }), ...(gross[key] > 0 ? { sub: t('ohne Abzug {x}', { x: decimal(gross[key], VALUES[key].digits) }) } : null) }
 ));
 
 /** Zwei oder vier Kacheln stehen zu zweit, eine allein, sonst zu dritt. */
@@ -640,7 +644,10 @@ const RECENT = 10 * 60000; // So lange bleibt ein verlorener OBD-Adapter rot
 /** Wie der Status aussieht: als Zeile ohne Kachel, in einer oder in drei Kacheln */
 export const STATUS_LOOKS = [['none', 'Ohne Kachel'], ['one', 'Eine Kachel'], ['three', 'Drei Kacheln']];
 
-const TURN = 3000; // ms, so lange steht jede Angabe im Statuslauf
+const TURN = 5000; // ms, so lange steht jede Angabe im Statuslauf
+const BRIEF = [8000, 2000]; // ms, während der Messung: Abweichung, dann kurz die Satelliten
+/** Kurzer Name des OBD-Adapters für die Statuszeile */
+const shortName = (name) => name.split(/[\s_]+/).slice(0, 2).join(' ').slice(0, 14);
 
 /** Text, der beim Wechsel kurz einblendet. */
 function Turning({ text, style }) {
@@ -654,60 +661,53 @@ function Turning({ text, style }) {
 }
 
 /**
- * Status auf „Messen“ und „Live“: GPS, Kalibrierung und OBD, je mit einem Punkt, mittig in ihrem Drittel. look = Schlüssel aus STATUS_LOOKS.
- * Mit turning laufen dahinter Quelle, Abweichung, Satelliten und der Name des Adapters durch, sonst wechselt sie ein Tipp. Das iPhone selbst nennt die Anzeige nicht als Quelle.
- * In drei Kacheln bleiben die Namen stehen, und die Angaben wechseln in der Zeile darunter.
+ * Status auf „Messen“ und „Live“. Oben stehen immer GPS, Kalibrierung und OBD mit ihrem Punkt, klein darunter die Einzelheiten. look = Schlüssel aus STATUS_LOOKS.
+ * Vor der Messung wechseln unter GPS Abweichung, Satelliten und der Name eines externen Geräts, sonst steht dort nur, was verbunden ist: RaceBox und OBD-Adapter.
+ * Während der Messung (measuring) zählt nur das GPS: Dort bleibt die Abweichung stehen, die Satelliten kommen kurz dazwischen. Ohne turning wechselt ein Tipp.
  * idle = Es ist kein Sensor an, etwa ohne Erlaubnis für den Standort. obd = { on, lost, name, onOpen }, lost = wann die Verbindung abbrach. onCalibrate richtet den Sensor neu aus.
  */
-export function SourceBar({ live: source, look, turning, idle, obd, onCalibrate }) {
+export function SourceBar({ live: source, look, turning, measuring, idle, obd, onCalibrate }) {
   const { C, s } = useTheme();
   const { status, boxed, aligned } = useLive(source);
   const { on, good, accuracy, satellites } = status;
-  const [taps, setTaps] = useState([0, 0]); // Tipps auf GPS und OBD
+  const [taps, setTaps] = useState(0);
   const asleep = idle && !on;
   const three = look === 'three';
   const lost = obd.lost && Date.now() - obd.lost < RECENT;
   // iOS nennt die Satelliten nur für ein externes GPS
-  const [kind, spread, count] = on ? [GPS_KINDS[status.source]?.label, accuracy !== undefined && `±${decimal(accuracy, 1)} m`, satellites !== undefined && t('{x} Satelliten', { x: satellites })] : [];
-  const gps = ['GPS', kind, spread, count].filter(Boolean);
-  const calibration = [t('Kalibrierung'), ...(boxed ? ['RaceBox'] : [])];
-  const adapter = ['OBD', obd.on && obd.name].filter(Boolean);
-  // Zweite Zeile der drei Kacheln. Fehlt eine Angabe, steht dort, was los ist oder was ein Tipp macht.
-  const below = {
-    gps: [spread, count, kind].filter(Boolean), calibration: asleep ? [] : [aligned ? (boxed ? 'RaceBox' : 'iPhone') : t('Noch offen')],
-    adapter: [obd.on ? obd.name || t('Verbunden') : lost ? t('Getrennt') : t('Verbinden')],
-  };
-  if (!below.gps.length) below.gps = [on ? t('Sucht') : t('Kein Signal')];
-  const turn = turning ? Math.floor(Date.now() / TURN) : 0;
-  const item = (steps, step, color, more) => {
-    const dot = <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: color }} />;
-    if (!three) return <View style={styles.sourceName}>{dot}<Turning text={steps[step % steps.length]} style={[s.soft, tabular, { fontSize: 13, flexShrink: 1 }]} /></View>;
-    return (
-      <View style={[styles.source, { backgroundColor: C.card }]}>
-        <View style={styles.sourceName}>{dot}<Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.2} style={[s.soft, { color: C.ink, fontSize: 14, flexShrink: 1 }]}>{steps[0]}</Text></View>
-        <Turning text={more.length ? more[step % more.length] : '–'} style={[s.soft, tabular, { fontSize: 12, textAlign: 'center' }]} />
+  const spread = on && accuracy !== undefined && `±${decimal(accuracy, 1)} m`;
+  const count = on && satellites !== undefined && t('{x} Satelliten', { x: satellites });
+  const gps = [spread, count, on && !measuring && GPS_KINDS[status.source]?.label].filter(Boolean);
+  const time = Date.now();
+  const at = !turning ? taps : measuring ? (time % (BRIEF[0] + BRIEF[1]) < BRIEF[0] ? 0 : 1) : Math.floor(time / TURN);
+  const adapter = obd.on && obd.name ? shortName(obd.name) : null;
+  const item = (name, color, below) => (
+    <View style={[styles.source, three && { backgroundColor: C.card, borderRadius: 18, borderCurve: 'continuous', paddingVertical: 8 }]}>
+      <View style={styles.sourceName}>
+        <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: color }} />
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.2} style={[s.soft, { color: C.ink, fontSize: 14, flexShrink: 1 }]}>{name}</Text>
       </View>
-    );
-  };
-  const hitSlop = three ? 0 : { top: 12, bottom: 12 };
+      {below && <Turning text={below} style={[s.soft, tabular, { fontSize: 12, textAlign: 'center' }]} />}
+    </View>
+  );
   return (
-    <View style={[styles.sources, three ? { gap: 8, paddingHorizontal: 0 } : look === 'one' && { backgroundColor: C.card, borderRadius: 20, borderCurve: 'continuous', paddingVertical: 13, paddingHorizontal: 16 }]}>
+    <View style={[styles.sources, three ? { gap: 8, paddingHorizontal: 0 } : look === 'one' && { backgroundColor: C.card, borderRadius: 20, borderCurve: 'continuous', paddingVertical: 8, paddingHorizontal: 12 }]}>
       <Pressable
-        accessibilityRole="button" accessibilityLabel={`${gps.join(', ')}, ${t(good ? 'gut' : on ? 'ungenau' : 'kein Signal')}`} hitSlop={hitSlop} disabled={!on}
-        onPress={() => setTaps(([a, b]) => [a + 1, b])} style={styles.third}>
-        {item(gps, turn + taps[0], good ? C.live : asleep ? C.off : C.lost, below.gps)}
+        accessibilityRole="button" accessibilityLabel={`${['GPS', ...gps].join(', ')}, ${t(good ? 'gut' : on ? 'ungenau' : 'kein Signal')}`} disabled={gps.length < 2}
+        onPress={() => setTaps(taps + 1)} style={styles.third}>
+        {item('GPS', good ? C.live : asleep ? C.off : C.lost, gps.length ? gps[at % gps.length] : null)}
       </Pressable>
       <Pressable
-        accessibilityRole="button" accessibilityLabel={`${calibration.join(', ')}, ${t(aligned ? 'Ja' : 'Nein')}`} hitSlop={hitSlop} disabled={asleep} style={styles.third}
+        accessibilityRole="button" accessibilityLabel={[t('Kalibrierung'), boxed && 'RaceBox', t(aligned ? 'Ja' : 'Nein')].filter(Boolean).join(', ')} disabled={asleep} style={styles.third}
         onPress={() => Alert.alert(t('Kalibrieren?'), `${t('Quelle: {x}', { x: boxed ? 'RaceBox' : 'iPhone' })}\n\n${t(boxed ? 'Im Stand auf ebener Fläche. Die RaceBox liegt fest und zeigt nach vorn. Beim nächsten Beschleunigen wird die Richtung genauer.' : 'Im Stand auf ebener Fläche. Das Handy steckt fest in der Halterung mit dem Display zu dir oder liegt flach mit der Oberkante nach vorn. Beim nächsten Beschleunigen wird die Richtung genauer.')}`, [
           { text: t('Abbrechen'), style: 'cancel' }, { text: t('Kalibrieren'), onPress: onCalibrate },
         ])}>
-        {item(calibration, turn, aligned ? C.live : asleep ? C.off : C.lost, below.calibration)}
+        {item(t('Kalibrierung'), aligned ? C.live : asleep ? C.off : C.lost, boxed && !measuring ? 'RaceBox Gyro' : null)}
       </Pressable>
       <Pressable
-        accessibilityRole="button" accessibilityLabel={[t(obd.on ? 'OBD verbunden' : 'OBD nicht verbunden'), ...adapter.slice(1)].join(', ')} accessibilityHint={obd.on ? undefined : t('Öffnet die Geräte')} hitSlop={hitSlop}
-        onPress={() => (obd.on ? setTaps(([a, b]) => [a, b + 1]) : obd.onOpen())} style={styles.third}>
-        {item(adapter, turn + taps[1], obd.on ? C.live : lost ? C.lost : C.off, below.adapter)}
+        accessibilityRole="button" accessibilityLabel={[t(obd.on ? 'OBD verbunden' : 'OBD nicht verbunden'), adapter].filter(Boolean).join(', ')} accessibilityHint={t('Öffnet die Geräte')}
+        onPress={obd.onOpen} style={styles.third}>
+        {item('OBD', obd.on ? C.live : lost ? C.lost : C.off, measuring ? null : adapter)}
       </Pressable>
     </View>
   );
@@ -892,6 +892,22 @@ function GDial({ live, max, width, height }) {
   );
 }
 
+/** Karte mit den höchsten G-Kräften einer Fahrt je Richtung, points wie in GMap. estimated = aus dem GPS berechnet */
+export function ForceCard({ points, estimated }) {
+  const { s } = useTheme();
+  const [width, setWidth] = useState(0);
+  const live = useMemo(() => ({ map: points, aligned: false, forward: 0, right: 0 }), [points]);
+  if (!points.length) return null;
+  return (
+    <View style={s.card}>
+      <Text accessibilityRole="header" style={s.strong}>{t('G-Kräfte')}</Text>
+      <Rule style={{ marginTop: 10, marginBottom: 12 }} />
+      <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>{width > 0 && <GDial live={live} max={{}} width={width} height={290} />}</View>
+      {estimated && <Text style={[s.soft, { fontSize: 13, marginTop: 10 }]}>{t('Aus dem GPS-Weg geschätzt. Neue Messungen zeigen hier die Werte vom Sensor.')}</Text>}
+    </View>
+  );
+}
+
 /** Zurückgelegte Strecke, darunter das Höhenprofil über der Strecke. */
 function TripView({ trip, width, height }) {
   const { C, s } = useTheme();
@@ -997,10 +1013,10 @@ const styles = StyleSheet.create({
   stateNumber: { fontSize: 88, fontWeight: '700', letterSpacing: -3.5, flexShrink: 1, ...tabular },
   headRoom: { position: 'absolute', top: 0, left: 0, right: 0, height: 220 }, // reicht für die Titelleiste
   tile: { flex: 1, borderRadius: 16, borderCurve: 'continuous', paddingHorizontal: 10, paddingVertical: 9, gap: 1 },
-  source: { borderRadius: 18, borderCurve: 'continuous', paddingHorizontal: 8, paddingVertical: 8, gap: 1, minHeight: 52, justifyContent: 'center' },
+  source: { paddingHorizontal: 6, gap: 1, minHeight: 38, justifyContent: 'center' },
   third: { flex: 1 },
   sourceName: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
-  sources: { flexDirection: 'row', paddingHorizontal: 8 },
+  sources: { flexDirection: 'row', alignItems: 'stretch', paddingHorizontal: 8 },
   tileBig: { paddingHorizontal: 12, paddingVertical: 10, gap: 2 },
   swipeHead: { flexDirection: 'row', alignItems: 'center', paddingLeft: 20, paddingRight: 14 },
   speedNumber: { fontWeight: '700', textAlign: 'center', ...tabular },

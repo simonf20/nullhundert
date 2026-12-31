@@ -48,7 +48,6 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--blue); outl
 @media (prefers-color-scheme: dark) { .player #play { color: #000; } }
 .player output { text-align: right; min-width: 76px; font-weight: 600; line-height: 1.2; }
 .player output small { display: block; font-weight: 400; color: var(--soft); }
-a { color: var(--blue); }
 .print main { max-width: none; padding: 0; display: block; }
 .print body { background: #fff; font-size: 12px; }
 .print section { border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin-bottom: 9px; }
@@ -77,9 +76,38 @@ a { color: var(--blue); }
 // Eine Fahrt aus Nullhundert zum Weitergeben: als Seite zum Ausprobieren oder, mit print, als Vorlage für das PDF.
 // Beide Apps füllen dieselbe Vorlage. Sie lädt nichts aus dem Netz.
 var D = "__DATEN__";
+// Aus dem Link: vorn die Angaben als Base64, danach Weg, Ort und Verläufe als Unterschiede, siehe linkOf in bericht.js und Report.kt
+if (D === 0) D = (function () {
+  try {
+    var letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+    var parts = location.hash.slice(1).split('.');
+    var bits = parts[0].replace(/-/g, '+').replace(/_/g, '/');
+    var info = JSON.parse(decodeURIComponent(escape(atob(bits + '==='.slice((bits.length + 3) % 4)))));
+    var unpack = function (text, factor) {
+      var list = [], sum = 0, value = 0, size = 1;
+      for (var i = 0; i < text.length; i++) {
+        var part = letters.indexOf(text[i]);
+        value += (part % 32) * size; size *= 32;
+        if (part >= 32) continue;
+        sum += (value % 2 ? -1 : 1) * Math.floor(value / 2);
+        list.push(sum / factor); value = 0; size = 1;
+      }
+      return list;
+    };
+    info.way = unpack(parts[1], 1);
+    var lats = unpack(parts[2], 1e5), lons = unpack(parts[3], 1e5);
+    info.track = lats.length ? lats.map(function (v, i) { return [v, lons[i]]; }) : null;
+    info.series.forEach(function (s, i) { s.data = unpack(parts[4 + i], Math.pow(10, s.digits)); });
+    return info;
+  } catch (e) { return null; }
+})();
 (function () {
   var page = document.getElementById('seite');
   var svgns = 'http://www.w3.org/2000/svg';
+  if (!D) {
+    page.appendChild(document.createElement('section')).textContent = 'Der Link ist unvollständig. Bitte noch einmal teilen lassen. / This link is incomplete, please ask for it again.';
+    return;
+  }
   if (D.print) document.documentElement.className = 'print';
   document.title = D.title + ' ' + D.value + ' ' + D.unit;
   function el(tag, props, children) {
@@ -256,8 +284,7 @@ var D = "__DATEN__";
   }
 
   if (D.open) card(D.open.title, [
-    el('div', { 'class': 'soft', text: D.open.text }),
-    el('p', { style: 'margin:8px 0 0' }, [el('a', { href: D.open.link, text: D.open.link.replace('https://', '') })])
+    el('div', { 'class': 'soft', text: D.open.text })
   ]);
 })();
 </script>

@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex">
+<title>Nullhundert</title>
+<style>
+:root { --ground: #f2f2f7; --card: #fff; --inner: #f2f2f7; --ink: #000; --soft: #5b5b62; --line: #d9d9de; --blue: #0060df; }
+@media (prefers-color-scheme: dark) {
+  :root:not(.print) { --ground: #000; --card: #1c1c1e; --inner: #2c2c2e; --ink: #fff; --soft: #a5a5ad; --line: #38383a; --blue: #4c9bff; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--ground); color: var(--ink); font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums; -webkit-text-size-adjust: 100%; }
+main { max-width: 760px; margin: 0 auto; padding: 16px 16px 40px; display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+section { background: var(--card); border-radius: 22px; padding: 16px 18px; min-width: 0; }
+h1, h2 { margin: 0; font-size: 17px; font-weight: 600; }
+.soft { color: var(--soft); font-size: 15px; }
+.top { background: linear-gradient(135deg, #1a72ea, #004fc0); color: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.top .soft { color: #fff; }
+.top .big { font-size: 60px; font-weight: 700; letter-spacing: -2px; line-height: 1.1; }
+.top .big small { font-size: 20px; letter-spacing: 0; margin-left: 4px; }
+.top .big span { font-size: 24px; letter-spacing: 0; margin-left: 18px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 8px; margin-top: 12px; }
+.tile { background: var(--inner); border-radius: 14px; padding: 8px 12px; }
+.tile b { display: block; font-size: 20px; font-weight: 600; }
+.tile b small { font-size: 14px; font-weight: 400; color: var(--soft); }
+.tile, .tile .soft { font-size: 13px; }
+table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+th { text-align: right; font-weight: 400; color: var(--soft); font-size: 13px; padding: 4px 0; }
+td { text-align: right; padding: 7px 0 7px 10px; border-top: 1px solid var(--line); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; color: var(--soft); padding-left: 0; white-space: normal; }
+.foot { text-align: right; font-size: 13px; padding-top: 7px; border-top: 1px solid var(--line); }
+.plot { margin-top: 14px; }
+.plot header { display: flex; align-items: baseline; gap: 8px; }
+.plot i { width: 10px; height: 10px; border-radius: 5px; align-self: center; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.plot b { margin-left: auto; font-weight: 600; }
+.plot b small { font-weight: 400; color: var(--soft); }
+svg { display: block; width: 100%; touch-action: pan-y; }
+svg text { fill: var(--soft); font-size: 12px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+button { font: inherit; font-size: 15px; border: 1.5px solid transparent; border-radius: 22px; min-height: 40px; padding: 0 14px; background: var(--inner); color: var(--ink); cursor: pointer; }
+button[aria-pressed=true] { border-color: var(--blue); color: var(--blue); }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.player { position: sticky; bottom: 10px; display: flex; align-items: center; gap: 12px; padding: 10px 14px; box-shadow: 0 4px 24px rgba(0, 0, 0, .18); z-index: 2; }
+.player input { flex: 1; min-width: 0; accent-color: var(--blue); height: 32px; }
+.player #play { background: var(--blue); color: #fff; min-width: 46px; height: 46px; border-radius: 23px; padding: 0; font-size: 18px; }
+@media (prefers-color-scheme: dark) { .player #play { color: #000; } }
+.player output { text-align: right; min-width: 76px; font-weight: 600; line-height: 1.2; }
+.player output small { display: block; font-weight: 400; color: var(--soft); }
+.print main { max-width: none; padding: 0; display: block; }
+.print body { background: #fff; font-size: 12px; }
+.print section { border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin-bottom: 9px; }
+.print section, .print .plot, .print tr { break-inside: avoid; }
+.print section.long { break-inside: auto; }
+.print h2 { break-after: avoid; }
+.print .top { border: 0; }
+.print .top .big { font-size: 40px; }
+.print h1, .print h2 { font-size: 14px; }
+.print .soft { font-size: 12px; }
+.print .tiles { grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 8px; }
+.print .tile { padding: 5px 9px; border-radius: 8px; font-size: 11px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.print .tile .soft { font-size: 11px; }
+.print .tile b { font-size: 15px; }
+.print .tile b small { font-size: 11px; }
+.print td { padding-top: 3px; padding-bottom: 3px; }
+/* Safari teilt ein Raster mitten im Diagramm auf zwei Seiten, einzelne Blöcke nicht */
+.print .plots { font-size: 0; }
+.print .plot { display: inline-block; width: 48.5%; margin-top: 12px; font-size: 12px; vertical-align: top; }
+.print .plot:nth-child(odd) { margin-right: 3%; }
+</style>
+</head>
+<body>
+<main id="seite"></main>
+<script>
+// Eine Fahrt aus Nullhundert zum Weitergeben: als Seite zum Ausprobieren oder, mit print, als Vorlage für das PDF.
+// Beide Apps füllen dieselbe Vorlage. Sie lädt nichts aus dem Netz.
+var D = 0;
+// Aus dem Link: vorn die Angaben als Base64, danach Weg, Ort und Verläufe als Unterschiede, siehe linkOf in bericht.js und Report.kt
+if (D === 0) D = (function () {
+  try {
+    var letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+    var parts = location.hash.slice(1).split('.');
+    var bits = parts[0].replace(/-/g, '+').replace(/_/g, '/');
+    var info = JSON.parse(decodeURIComponent(escape(atob(bits + '==='.slice((bits.length + 3) % 4)))));
+    var unpack = function (text, factor) {
+      var list = [], sum = 0, value = 0, size = 1;
+      for (var i = 0; i < text.length; i++) {
+        var part = letters.indexOf(text[i]);
+        value += (part % 32) * size; size *= 32;
+        if (part >= 32) continue;
+        sum += (value % 2 ? -1 : 1) * Math.floor(value / 2);
+        list.push(sum / factor); value = 0; size = 1;
+      }
+      return list;
+    };
+    info.way = unpack(parts[1], 1);
+    var lats = unpack(parts[2], 1e5), lons = unpack(parts[3], 1e5);
+    info.track = lats.length ? lats.map(function (v, i) { return [v, lons[i]]; }) : null;
+    info.series.forEach(function (s, i) { s.data = unpack(parts[4 + i], Math.pow(10, s.digits)); });
+    return info;
+  } catch (e) { return null; }
+})();
+(function () {
+  var page = document.getElementById('seite');
+  var svgns = 'http://www.w3.org/2000/svg';
+  if (!D) {
+    page.appendChild(document.createElement('section')).textContent = 'Der Link ist unvollständig. Bitte noch einmal teilen lassen. / This link is incomplete, please ask for it again.';
+    return;
+  }
+  if (D.print) document.documentElement.className = 'print';
+  document.title = D.title + ' ' + D.value + ' ' + D.unit;
+  function el(tag, props, children) {
+    var e = document.createElement(tag);
+    for (var k in props || {}) { if (k === 'text') e.textContent = props[k]; else e.setAttribute(k, props[k]); }
+    (children || []).forEach(function (c) { if (c) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+    return e;
+  }
+  function draw(tag, props, text) {
+    var e = document.createElementNS(svgns, tag);
+    for (var k in props) e.setAttribute(k, props[k]);
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+  function num(v, digits) {
+    var s = Math.abs(v).toFixed(digits);
+    var minus = v < 0 && +s !== 0 ? '\u2212' : '';
+    return minus + (D.comma ? s.replace('.', ',') : s);
+  }
+  function card(title, children, cls) { return page.appendChild(el('section', cls ? { 'class': cls } : {}, [title && el('h2', { text: title })].concat(children))); }
+
+  page.appendChild(el('section', { 'class': 'top' }, [
+    el('h1', { text: D.title }),
+    el('div', { 'class': 'big' }, [D.value, el('small', { text: D.unit }), D.side && el('span', { text: D.side })]),
+    el('div', { 'class': 'soft', text: [D.time, D.car].filter(Boolean).join(' \u00b7 ') }),
+    D.note && el('div', { 'class': 'soft', text: D.note })
+  ]));
+
+  function tiles(c) {
+    card(c.title, [el('div', { 'class': 'tiles' }, c.items.map(function (x) {
+      return el('div', { 'class': 'tile' }, [el('span', { 'class': 'soft', text: x[0] }), el('b', {}, [x[1] + ' ', el('small', { text: x[2] })])]);
+    }))]);
+  }
+  D.cards.slice(0, D.lead).forEach(tiles); // Zeiten und Wege zuerst, Höchstwerte nach den Verläufen
+
+  // --- Verläufe: je Wert ein eigenes Diagramm mit eigener Achse, alle mit demselben Strich ---
+  var count = D.series.length ? D.series[0].data.length : 0;
+  var at = D.marker || 0;
+  var plots = [];
+  var move = [];
+  var W = D.print ? 460 : Math.max(320, Math.min(720, window.innerWidth - 68)), H = 150, L = 46, R = 8, T = 10, B = 24;
+  function scale(low, high, parts) {
+    if (high - low < 1e-6) high = low + 1;
+    var raw = (high - low) / parts, p = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10));
+    var step = [1, 2, 2.5, 5, 10].map(function (f) { return f * p; }).filter(function (s) { return s >= raw * 0.999; })[0];
+    var marks = [];
+    for (var v = Math.ceil(low / step - 1e-6) * step; v <= high + step * 1e-6; v += step) marks.push(Math.round(v / step) * step);
+    return { step: step, marks: marks };
+  }
+  function places(step) { return step >= 1 || step === 0 ? (step % 1 ? 1 : 0) : Math.min(3, Math.ceil(-Math.log(step) / Math.LN10 - 1e-9) + (/^2.5|^0.*25$/.test(String(step)) ? 1 : 0)); }
+  function plot(s) {
+    var low = Math.min.apply(null, s.data), high = Math.max.apply(null, s.data);
+    if (low >= 0 && low < high * 0.6) low = 0;
+    var steps = scale(low, high, 3), st = steps.step;
+    low = Math.floor(low / st + 1e-6) * st; high = Math.max(low + st, Math.ceil(high / st - 1e-6) * st);
+    var x = function (i) { return L + (W - L - R) * i / Math.max(1, count - 1); };
+    var y = function (v) { return T + (H - T - B) * (1 - (v - low) / (high - low)); };
+    var svg = draw('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': s.name });
+    scale(low, high, 3).marks.forEach(function (v) {
+      svg.appendChild(draw('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: 'var(--line)' }));
+      svg.appendChild(draw('text', { x: L - 6, y: y(v) + 4, 'text-anchor': 'end' }, num(v, places(st))));
+    });
+    var t0 = -D.zero * D.step, t1 = (count - 1 - D.zero) * D.step, time = scale(t0, t1, W / 90);
+    time.marks.forEach(function (v) {
+      svg.appendChild(draw('text', { x: x(v / D.step + D.zero), y: H - 6, 'text-anchor': 'middle' }, num(v, places(time.step)) + (v === time.marks[time.marks.length - 1] ? ' s' : '')));
+    });
+    var skip = Math.max(1, Math.floor(count / 900)), d = '';
+    for (var i = 0; i < count; i += skip) d += (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(s.data[i]).toFixed(1);
+    var dark = !D.print && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches;
+    var color = dark ? s.dark : s.light;
+    svg.appendChild(draw('path', { d: d, fill: 'none', stroke: color, 'stroke-width': 2.5, 'stroke-linejoin': 'round' }));
+    var value = el('b');
+    if (!D.print) {
+      var line = svg.appendChild(draw('line', { y1: T, y2: H - B, stroke: 'var(--ink)', 'stroke-width': 1.5 }));
+      var dot = svg.appendChild(draw('circle', { r: 5, fill: 'var(--card)', stroke: color, 'stroke-width': 3 }));
+      move.push(function () {
+        line.setAttribute('x1', x(at)); line.setAttribute('x2', x(at));
+        dot.setAttribute('cx', x(at)); dot.setAttribute('cy', y(s.data[at]));
+        value.textContent = num(s.data[at], s.digits) + ' ';
+        value.appendChild(el('small', { text: s.unit }));
+      });
+      var drag = function (e) {
+        if (e.type === 'pointermove' && !e.buttons) return;
+        var box = svg.getBoundingClientRect();
+        go(((e.clientX - box.left) / box.width * W - L) / (W - L - R) * (count - 1));
+      };
+      svg.addEventListener('pointerdown', drag);
+      svg.addEventListener('pointermove', drag);
+    } else {
+      value.textContent = 'max. ' + num(Math.max.apply(null, s.data), s.digits) + ' ';
+      value.appendChild(el('small', { text: s.unit }));
+    }
+    var box = el('div', { 'class': 'plot' }, [el('header', {}, [el('i', { style: 'background:' + color }), el('span', { text: s.name }), value]), svg]);
+    plots.push(box);
+    return box;
+  }
+  var player = null;
+  function go(i) {
+    at = Math.max(0, Math.min(count - 1, Math.round(i)));
+    move.forEach(function (f) { f(); });
+  }
+  if (count > 1) {
+    var chips = el('div', { 'class': 'chips' });
+    var boxes = el('div', { 'class': 'plots' }, D.series.map(plot));
+    if (!D.print && D.series.length > 1) D.series.forEach(function (s, i) {
+      var on = i < 3;
+      var b = chips.appendChild(el('button', { type: 'button', 'aria-pressed': on, text: s.name }));
+      plots[i].hidden = !on;
+      b.onclick = function () { on = !on; b.setAttribute('aria-pressed', on); plots[i].hidden = !on; };
+    });
+    card(D.words.curves, D.print ? [boxes] : [boxes, chips], 'long');
+  }
+
+  // --- Weg, gezeichnet ohne Karte. Farbe = Geschwindigkeit ---
+  if (D.track && D.track.length > 1) {
+    var lats = D.track.map(function (p) { return p[0]; }), lons = D.track.map(function (p) { return p[1]; });
+    var shrink = Math.cos(lats[0] * Math.PI / 180);
+    var w0 = Math.min.apply(null, lons), n0 = Math.max.apply(null, lats);
+    var wide = Math.max((Math.max.apply(null, lons) - w0) * shrink, 1e-6), tall = Math.max(n0 - Math.min.apply(null, lats), 1e-6);
+    var mw = 640, mh = Math.max(110, Math.min(D.print ? 200 : 360, mw * tall / wide)), pad = 24;
+    var f = Math.min((mw - 2 * pad) / wide, (mh - 2 * pad) / tall);
+    var px = function (p) { return [mw / 2 + ((p[1] - w0) * shrink - wide / 2) * f, mh / 2 + (n0 - p[0] - tall / 2) * f]; };
+    var map = draw('svg', { viewBox: '0 0 ' + mw + ' ' + mh, role: 'img', 'aria-label': D.words.way });
+    var fast = Math.max.apply(null, D.series[0].data), jump = Math.max(1, Math.floor(count / 160));
+    for (var i = 0; i < count - 1; i += jump) {
+      var a = px(D.track[i]), b = px(D.track[Math.min(count - 1, i + jump)]), share = D.series[0].data[i] / Math.max(1, fast);
+      map.appendChild(draw('line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], stroke: 'hsl(' + Math.round(210 - 205 * share) + ',85%,45%)', 'stroke-width': 7, 'stroke-linecap': 'round' }));
+    }
+    var s0 = px(D.track[0]), s1 = px(D.track[count - 1]);
+    map.appendChild(draw('circle', { cx: s0[0], cy: s0[1], r: 8, fill: '#1b7a35' }));
+    map.appendChild(draw('circle', { cx: s1[0], cy: s1[1], r: 8, fill: '#c4231c' }));
+    if (!D.print) {
+      var car = map.appendChild(draw('circle', { r: 11, fill: 'var(--blue)', stroke: '#fff', 'stroke-width': 3 }));
+      move.push(function () { var p = px(D.track[at]); car.setAttribute('cx', p[0]); car.setAttribute('cy', p[1]); });
+    }
+    card(D.words.way, [el('div', { 'class': 'soft', text: D.words.slow }), map]);
+  }
+
+  D.cards.slice(D.lead).forEach(tiles);
+  D.tables.forEach(function (t) {
+    card(t.title, [el('table', {}, [
+      t.head ? el('thead', {}, [el('tr', {}, t.head.map(function (h) { return el('th', { text: h }); }))]) : null,
+      el('tbody', {}, t.rows.map(function (r) { return el('tr', {}, r.map(function (c) { return el('td', { text: c }); })); }))
+    ]), t.foot ? el('div', { 'class': 'soft foot', text: t.foot }) : null], 'long');
+  });
+
+  if (count > 1 && !D.print) {
+    var play = el('button', { id: 'play', type: 'button', 'aria-label': D.words.play, text: '\u25B6\uFE0E' });
+    var slider = el('input', { type: 'range', min: 0, max: count - 1, step: 1, 'aria-label': D.words.time });
+    var out = el('output');
+    var timer = null;
+    var stop = function () { cancelAnimationFrame(timer); timer = null; play.textContent = '\u25B6\uFE0E'; play.setAttribute('aria-label', D.words.play); };
+    play.onclick = function () {
+      if (timer) return stop();
+      if (at >= count - 1) go(0);
+      var begin = performance.now(), from = at;
+      play.textContent = '\u275A\u275A'; play.setAttribute('aria-label', D.words.pause);
+      var tick = function (now) {
+        go(from + (now - begin) / 1000 / D.step * (D.speed || 1));
+        if (at >= count - 1) return stop();
+        timer = requestAnimationFrame(tick);
+      };
+      timer = requestAnimationFrame(tick);
+    };
+    slider.oninput = function () { if (timer) stop(); go(+slider.value); };
+    move.push(function () {
+      slider.value = at;
+      out.textContent = num((at - D.zero) * D.step, 1) + ' s';
+      if (D.way) out.appendChild(el('small', { text: num(D.way[at], 0) + ' m' }));
+    });
+    player = el('section', { 'class': 'player' }, [play, slider, out]);
+    page.appendChild(player);
+    go(at);
+  }
+
+  if (D.open) card(D.open.title, [
+    el('div', { 'class': 'soft', text: D.open.text })
+  ]);
+})();
+</script>
+</body>
+</html>

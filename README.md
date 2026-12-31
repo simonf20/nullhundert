@@ -59,7 +59,7 @@ Beide Apps rechnen gleich. Wer hier etwas ändert, ändert es auf beiden Seiten:
 | `modules/uhr`, `targets/uhr` (Apple Watch) | `WatchLink.kt`, `wear/` (Wear OS) |
 | `geraete.js`, `verbindung.js`, `modules/funk` | `Devices.kt`, `Radio.kt` |
 | `pro.js`, `kaufseite.js`, `modules/kauf` | `Pro.kt`, `ProPages.kt` |
-| `teilen.js`, `bericht.js`, `berichtseite.js` | `Sharing.kt`, `Report.kt`, `assets/bericht.html` |
+| `teilen.js`, `bericht.js`, `berichtseite.js` | `Sharing.kt`, `Report.kt`, `assets/bericht.html`, daraus auch `seite/fahrt.html` |
 
 Texte der iPhone-App: im Code deutsch, englisch in `sprache.js`, Abfragen von iOS in `sprachen/`.
 Texte der Android-App: englisch in `res/values/strings.xml`, deutsch in `res/values-de/strings.xml`.

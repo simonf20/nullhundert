@@ -9,11 +9,11 @@ const PRIVACY = 'https://simonf20.github.io/nullhundert/datenschutz.html';
 const TERMS = 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
 
 const PARTS = [
-  ['car', 'CarPlay und Apple Watch', 'Starten, Ziel wechseln und Ergebnis im Auto und am Handgelenk'],
-  ['route', 'RaceBox, dragy und OBD-Adapter', 'Genauere Zeiten mit bis zu 25 Hz und Werte aus dem Auto'],
-  ['engine', 'Analyse', 'Leistungskurve, Zustand, Vergleich zweier Fahrten und Werkzeuge'],
-  ['speed', 'Schaltempfehlung', 'Zeigt und hört man, wenn der nächste Gang mehr Zug bringt'],
-  ['play', 'Fahrt auf der großen Karte abspielen', 'Mit allen Messwerten an jeder Stelle'],
+  ['car', 'CarPlay und Apple Watch', 'Messung starten und stoppen, Messziel wechseln und Ergebnisse im Auto und am Handgelenk'],
+  ['route', 'Support von externen GPS- und OBD-Geräten', 'RaceBox- und dragy-Integration für 25 Hz GPS, OBD2 (ELM327 BLE) für Diagnosemesswerte aus dem Fahrzeug'],
+  ['engine', 'Analyse', 'Leistungskurve, Fahrzeugzustand, Vergleich zweier Fahrten und Berechnungstools'],
+  ['speed', 'Schaltempfehlung', 'Optischer und akustischer Hinweis für empfohlenen Gangwechsel'],
+  ['play', 'Replay der Fahrt in der Karte', 'Mit synchronisierten Messwerten'],
   ['runs', 'Teilen', 'PDF, interaktive Seite, CSV und GPX'],
 ];
 
@@ -94,7 +94,7 @@ export function ProPage({ onDone }) {
 
       {tester && (
         <>
-          <View style={s.list}><SwitchRow first label={t('App ohne Pro ansehen')} value={plain} onChange={setPlain} /></View>
+          <View style={s.list}><SwitchRow first label={t('App ohne PRO ansehen')} value={plain} onChange={setPlain} /></View>
           <Text style={[s.soft, styles.hint]}>{t('Du hast eine Testversion, darin ist Pro frei. Käufe kosten hier nichts.')}</Text>
         </>
       )}

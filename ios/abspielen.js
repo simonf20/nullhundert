@@ -7,6 +7,7 @@ import { PlainChart, Slider, kindFor, sign } from './diagramm';
 import { toUnit } from './einheit';
 import { Grip } from './griff';
 import { TrackMap } from './karte';
+import { SWITCHER, Switcher } from './umschalter';
 import { Places } from './orte';
 import { decimal, t } from './sprache';
 import { placeAt, wayBetween } from './verlauf';
@@ -115,6 +116,8 @@ export function MiniMap({ track: whole, player, height, onOpen, children }) {
  * Schublade am unteren Rand: head bleibt immer stehen, darunter liegen Seiten nebeneinander, pages = [[Name, Inhalt], …], first = Seite am Anfang.
  * Nach unten wischen klappt die Seiten ein, nach oben wieder aus, zur Seite blättert. Alles läuft über eine eigene Geste, sonst zöge iOS das ganze Blatt weg.
  */
+const ABOVE = SWITCHER + 22; // Umschalter mit Abstand zu den Seiten darunter
+
 function Drawer({ head, pages, first }) {
   const { C } = useTheme();
   const [width, setWidth] = useState(0);
@@ -124,7 +127,7 @@ function Drawer({ head, pages, first }) {
   const at = useRef(new Animated.Value(first)).current;
   const open = useRef(new Animated.Value(1)).current;
   const now = useRef({});
-  now.current = { width, page, out, high: tall[page] ?? 150, last: pages.length - 1 };
+  now.current = { width, page, out, high: (tall[page] ?? 150) + ABOVE, last: pages.length - 1 };
   const go = (n) => {
     setPage(n);
     Animated.spring(at, { toValue: n, speed: 18, bounciness: 3, useNativeDriver: false }).start();
@@ -156,7 +159,7 @@ function Drawer({ head, pages, first }) {
   }, []);
   const spots = pages.map((_, i) => i);
   const known = width > 0 && spots.every((i) => tall[i] > 0);
-  const height = known ? Animated.multiply(open, at.interpolate({ inputRange: spots, outputRange: spots.map((i) => tall[i]), extrapolate: 'clamp' })) : undefined;
+  const height = known ? Animated.multiply(open, at.interpolate({ inputRange: spots, outputRange: spots.map((i) => tall[i] + ABOVE), extrapolate: 'clamp' })) : undefined;
   return (
     <Grip>
       {(hold) => (
@@ -164,6 +167,7 @@ function Drawer({ head, pages, first }) {
           <Pressable accessibilityRole="button" accessibilityLabel={t(out ? 'Werte einklappen' : 'Werte ausklappen')} hitSlop={8} onPress={() => fold(!out)} style={styles.grab}><View style={{ width: 38, height: 5, borderRadius: 3, backgroundColor: C.ghost }} /></Pressable>
           {head}
           <Animated.View style={{ height, overflow: 'hidden', opacity: open }} accessibilityElementsHidden={!out}>
+            <View style={{ height: ABOVE, paddingTop: 4 }}><Switcher names={pages.map(([name]) => t(name))} at={page} onChange={go} /></View>
             {width > 0 && (
               <Animated.View style={{ flexDirection: 'row', alignItems: 'flex-start', transform: [{ translateX: Animated.multiply(at, -width) }] }}>
                 {pages.map(([name, content], i) => (
@@ -171,13 +175,6 @@ function Drawer({ head, pages, first }) {
                     const { height: h } = e.nativeEvent.layout;
                     setTall((old) => (Math.abs((old[i] ?? 0) - h) < 1 ? old : { ...old, [i]: h }));
                   }}>
-                    <View style={styles.tabs}>
-                      {pages.map(([other], n) => (
-                        <Pressable key={other} accessibilityRole="tab" accessibilityState={{ selected: n === page }} hitSlop={8} onPress={() => go(n)}>
-                          <Text style={{ color: n === i ? C.ink : C.soft, fontSize: 14, fontWeight: n === i ? '700' : '500' }}>{t(other)}</Text>
-                        </Pressable>
-                      ))}
-                    </View>
                     {content}
                   </View>
                 ))}
@@ -243,7 +240,7 @@ export function ReplayMap({ data, step, track: whole, zero = 0, speeds, places }
                 ))}
               </View>
             )],
-            ...(places ? [['Start und Ende', <Places key="places" places={places} />]] : []),
+            ...(places ? [['Start/Ende', <Places key="places" places={places} />]] : []),
           ]} />
       </View>
     </View>
@@ -252,11 +249,10 @@ export function ReplayMap({ data, step, track: whole, zero = 0, speeds, places }
 
 const styles = StyleSheet.create({
   mini: { borderRadius: 22, borderCurve: 'continuous', overflow: 'hidden' },
-  corner: { position: 'absolute', left: 12, bottom: 12 },
+  corner: { position: 'absolute', right: 12, bottom: 12 },
   round: { alignItems: 'center', justifyContent: 'center' },
   rate: { minWidth: 44, height: 32, borderRadius: 16, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center' },
   grab: { alignSelf: 'center', paddingTop: 8, paddingBottom: 8, paddingHorizontal: 20 },
-  tabs: { flexDirection: 'row', justifyContent: 'center', gap: 22, paddingTop: 4, paddingBottom: 12 },
   panel: { marginTop: -26, paddingHorizontal: 16, borderTopLeftRadius: 26, borderTopRightRadius: 26, borderCurve: 'continuous' },
   values: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 10 },
 });
