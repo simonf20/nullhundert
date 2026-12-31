@@ -113,7 +113,7 @@ class UiState(
     val drives: List<Drive>,
     val signal: Signal,
     /** Fahrwerte beim Messen und ausgeblendete Kacheln */
-    val forces: Set<Force>,
+    val forces: List<Force>,
     val hidden: Set<Tile>,
     val design: Design,
     val voice: Boolean,
@@ -146,7 +146,7 @@ class UiState(
     val measured: List<ObdValue>,
     val recordAll: Boolean,
     val obdValues: List<ObdValue>,
-    val seenForces: Set<Force>,
+    val seenForces: List<Force>,
     /** Tempo vom OBD-Adapter statt vom Handy-GPS */
     val obdSpeed: Boolean,
     /** Funde der Suche */
@@ -289,14 +289,12 @@ class Origin(val time: Long, val onShow: (() -> Unit)?)
 /** Höchstens zwei Kacheln stehen nebeneinander. */
 fun columnsFor(count: Int) = if (count == 1) 1 else 2
 
-/** Höchste Querbeschleunigung je Richtung, etwa „li. 0,68 · re. 0,65“, null ohne Werte */
-@Composable
-fun bothSides(left: Double, right: Double) =
-    if (max(left, right) > 0.005) stringResource(R.string.both_sides, Garage.decimal(left, 2), Garage.decimal(right, 2)) else null
+/** Was die Kachel „Beschleunigung quer“ zeigt: 0 = beide Richtungen, 1 = nur links, 2 = nur rechts */
+private var sideAt by mutableIntStateOf(0)
 
-/** Die gewünschten Fahrwerte: groß der aktuelle Wert, darunter das Maximum. */
+/** Die gewünschten Fahrwerte in ihrer Reihenfolge: groß der aktuelle Wert, darunter das Maximum. */
 @Composable
-fun forceFacts(live: Live?, max: Maxima, wanted: Set<Force>): List<Fact> {
+fun forceFacts(live: Live?, max: Maxima, wanted: List<Force>): List<Fact> {
     val known = live?.aligned == true
 
     // Der Sensor ist schneller als das GPS, von dem die Maxima kommen. Darum liegt das Maximum nie unter dem aktuellen Wert.
@@ -310,7 +308,7 @@ fun forceFacts(live: Live?, max: Maxima, wanted: Set<Force>): List<Fact> {
     }
     val kmh = live?.takeIf { it.gps }?.kmh
     val speed = max(max.speed, kmh ?: 0.0)
-    return Force.entries.filter { it in wanted }.map {
+    return wanted.map {
         when (it) {
             Force.SPEED -> Fact(
                 stringResource(it.title), if (kmh != null) "${Units.shown(kmh)} ${Units.name}" else "–",
@@ -318,12 +316,16 @@ fun forceFacts(live: Live?, max: Maxima, wanted: Set<Force>): List<Fact> {
             )
             Force.GAS -> fact(it, live?.forward ?: 0.0, max.gas)
             Force.BRAKE -> fact(it, -(live?.forward ?: 0.0), max.brake)
-            // Es zählt der Betrag, darunter stehen beide Richtungen
+            // Es zählt der Betrag. Antippen wechselt zu links und rechts.
             Force.SIDE -> {
-                val now = if (known) live.right else 0.0
+                val right = if (known) live.right else 0.0
+                val now = listOf(abs(right), max(0.0, -right), max(0.0, right))[sideAt]
+                val high = max(listOf(maxOf(max.side, max.left, max.right), max.left, max.right)[sideAt], now)
+                val most = stringResource(R.string.max_value, if (high > 0.005) Garage.decimal(high, 2) else "–")
                 Fact(
-                    stringResource(it.title), if (!known) "–" else "${Garage.decimal(abs(now), 2)} g",
-                    stringResource(R.string.max_value, bothSides(max(max.left, -now), max(max.right, now)) ?: "–")
+                    stringResource(it.title), if (!known) "–" else "${Garage.decimal(now, 2)} g",
+                    if (sideAt == 0) most else stringResource(if (sideAt == 1) R.string.side_left else R.string.side_right) + ", " + most,
+                    turns = Turns(sideAt, 3) { sideAt = (sideAt + 1) % 3 }
                 )
             }
         }
@@ -337,11 +339,18 @@ fun obdFacts(view: ObdView, max: Map<ObdValue, Double> = view.max, min: Map<ObdV
     val most = listOfNotNull(max[key], view.max[key]).maxOrNull()
     val least = if (key in ObdValue.LOW) stringResource(R.string.min_value, key.text(listOfNotNull(min[key], view.min[key]).minOrNull())) + " · " else ""
     val whole = full != null && Units.friction
+    // Beim angelernten Gaspedal der Pedalweg, nach dem Antippen der Wert vom Auto
+    val taught = view.taught.takeIf { key == ObdValue.PEDAL }
+    fun share(v: Double?) = if (taught != null && v != null && !Units.direct) PedalTeacher.share(taught, v) else v
     Fact(
-        stringResource(key.title), "${key.text(if (whole) view.full[key] ?: view.now[key] else view.now[key])} ${key.unit}", least + stringResource(R.string.max_value, key.text(if (whole) full else most)),
-        more = full?.let { frictionLine() }, turns = Units.turnsOf(key, full != null)
+        stringResource(key.title), "${key.text(share(if (whole) view.full[key] ?: view.now[key] else view.now[key]))} ${key.unit}", least + stringResource(R.string.max_value, key.text(share(if (whole) full else most))),
+        more = if (taught != null) pedalLine() else full?.let { frictionLine() }, turns = Units.turnsOf(key, full != null, taught != null)
     )
 }
+
+/** Ob die Kachel den Pedalweg oder den Wert vom Auto zeigt */
+@Composable
+fun pedalLine() = stringResource(if (Units.direct) R.string.pedal_direct else R.string.pedal_travel)
 
 /** Ob Drehmoment und Leistung die Reibung im Motor enthalten */
 @Composable
@@ -372,19 +381,31 @@ fun Tiles(facts: List<Fact>, columns: Int = 2, inner: Boolean = true, big: Boole
                             fact.label, maxLines = 1, softWrap = false, style = small.copy(color = if (fact.picked) colors.primary else colors.onSurfaceVariant),
                             autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = small.fontSize, stepSize = 0.5.sp)
                         )
-                        // Die Punkte stehen neben dem Wert, damit der Name Platz hat
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        // Die Punkte stehen unten rechts in der letzten Zeile, damit Name und Wert Platz haben
+                        val lines = listOfNotNull(fact.sub, fact.more)
+
+                        @Composable
+                        fun line(last: Boolean, content: @Composable (Modifier) -> Unit) = if (turns == null || !last) content(Modifier) else {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                content(Modifier.weight(1f))
+                                repeat(turns.count) { Box(Modifier.size(5.dp).background(if (it == turns.at) colors.primary else colors.outlineVariant, CircleShape)) }
+                            }
+                        }
+                        line(lines.isEmpty()) {
                             BasicText(
-                                fact.value, Modifier.weight(1f), maxLines = 1, softWrap = false,
+                                fact.value, it, maxLines = 1, softWrap = false,
                                 style = MaterialTheme.typography.titleLarge.digits().copy(fontWeight = FontWeight.SemiBold, color = colors.onSurface),
                                 autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = if (big) 24.sp else if (inner) 20.sp else 24.sp, stepSize = 1.sp)
                             )
-                            if (turns != null) repeat(turns.count) { Box(Modifier.size(5.dp).background(if (it == turns.at) colors.primary else colors.outlineVariant, CircleShape)) }
                         }
-                        for (line in listOfNotNull(fact.sub, fact.more)) BasicText(
-                            line, maxLines = 1, softWrap = false, style = small.digits().copy(color = colors.onSurfaceVariant),
-                            autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = small.fontSize, stepSize = 0.5.sp)
-                        )
+                        lines.forEachIndexed { i, text ->
+                            line(i == lines.lastIndex) {
+                                BasicText(
+                                    text, it, maxLines = 1, softWrap = false, style = small.digits().copy(color = colors.onSurfaceVariant),
+                                    autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = small.fontSize, stepSize = 0.5.sp)
+                                )
+                            }
+                        }
                     }
                 }
                 repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
@@ -560,7 +581,8 @@ class SettingsActions(
     val carStart: () -> Unit,
     /** true = externes GPS, false = OBD-Adapter */
     val addDevice: (Boolean) -> Unit,
-    val removeDevice: (Device) -> Unit,
+    /** Seite eines verbundenen Geräts, true = externes GPS */
+    val openDevice: (Boolean) -> Unit,
     val obdSpeed: (Boolean) -> Unit,
     val newSplit: () -> Unit
 )
@@ -591,13 +613,13 @@ private fun AllSettings(state: UiState, actions: SettingsActions, target: String
 
     Heading(stringResource(R.string.set_measure))
     Group {
-        OpenItem(stringResource(R.string.set_goal), state.main.title, 0, 4) { actions.configure("goal") }
+        OpenItem(stringResource(R.string.values_during), valueNames(state.forces, state.measured), 0, 4) { actions.configure("measured") }
+        OpenItem(stringResource(R.string.set_goal), state.main.title, 1, 4) { actions.configure("goal") }
         val sense = stringResource(state.launch.title)
         OpenItem(
             stringResource(R.string.set_start),
-            if (state.idleMinutes == 0) stringResource(R.string.set_start_never, sense) else stringResource(R.string.set_start_detail, sense, state.idleMinutes), 1, 4
+            if (state.idleMinutes == 0) stringResource(R.string.set_start_never, sense) else stringResource(R.string.set_start_detail, sense, state.idleMinutes), 2, 4
         ) { actions.configure("start") }
-        OpenItem(stringResource(R.string.values), valueNames(state.forces, state.measured), 2, 4) { actions.configure("measured") }
         SwitchItem(stringResource(R.string.voice), stringResource(R.string.voice_detail), state.voice, 3, 4, actions.voice)
     }
 

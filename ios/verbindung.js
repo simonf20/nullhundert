@@ -72,6 +72,10 @@ class ObdLink {
     return this.elm?.clear() ?? Promise.resolve(null);
   }
 
+  get pace() {
+    return this.elm?.pace ?? null;
+  }
+
   end() {
     this.elm?.close();
     this.elm = null;
@@ -148,6 +152,11 @@ export class Devices {
   /** Fehlerspeicher auslesen oder löschen, siehe Elm. null ohne verbundenes Auto. */
   readCodes() {
     return this.links.obd?.link?.readCodes() ?? Promise.resolve(null);
+  }
+
+  /** Dauer und Größe einer Abfrage, siehe Elm. null ohne verbundenes Auto. */
+  pace() {
+    return this.links.obd?.link?.pace ?? null;
   }
 
   clearCodes() {

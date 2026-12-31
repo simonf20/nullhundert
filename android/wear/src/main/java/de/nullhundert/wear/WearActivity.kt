@@ -145,7 +145,7 @@ private fun Measure(phone: Phone, onGoals: () -> Unit) {
             // Vor der Fahrt zählt, ob alles bereit ist
             if (card.mode in listOf("wait", "ready") && now.lights.isNotEmpty()) Row(Modifier.padding(top = 2.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                 for ((name, state) in now.lights) Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(6.dp).background(if (state > 0) Color(0xFF1FE066) else if (state < 0) Color(0xFFFF3B30) else Color(0xFF5C5C62), CircleShape))
+                    Box(Modifier.size(6.dp).background(if (state > 1) Color(0xFFFF9F0A) else if (state > 0) Color(0xFF1FE066) else if (state < 0) Color(0xFFFF3B30) else Color(0xFF5C5C62), CircleShape))
                     Text(name, color = Color.White, maxLines = 1, style = style(11, FontWeight.Medium))
                 }
             }

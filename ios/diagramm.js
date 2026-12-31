@@ -148,7 +148,7 @@ export function RunCharts({ run, runs, cfg, only: part, jump, player }) {
   return <Charts player={player} offset={from} data={seen} step={step} zero={zero - from} start={(jump?.at ?? finish) - from} picked={[...new Set(['speed', jump?.key ?? 'speed'])]} ghosts={{ speed: ghost.map(([i, v, m]) => [i - from, v, m]) }} ghostName={other && t('Bisherige Bestfahrt, {x}', { x: date(other) })} axis byDistance={!!headline(run, cfg).meters} />;
 }
 
-const only = (obd, keys) => obd && Object.fromEntries(Object.entries(obd).filter(([key]) => keys.includes(key)));
+const only = (obd, keys) => obd && Object.fromEntries(keys.filter((key) => obd[key]).map((key) => [key, obd[key]]));
 
 /** Fahrzeugdaten mit der Leistung in der gewählten Einheit */
 const inPower = (obd) => (obd?.power ? { ...obd, power: obd.power.map(toPower) } : obd);

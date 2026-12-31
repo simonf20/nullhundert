@@ -48,7 +48,7 @@ object LivePainter {
         for (light in lights) {
             val r = s * 0.02f
             val y = s * 0.93f
-            val tone = if (light.state > 0) 0xFF1FE066.toInt() else if (light.state < 0) 0xFFFF3B30.toInt() else colors.ghost
+            val tone = if (light.state > 1) 0xFFFF9F0A.toInt() else if (light.state > 0) 0xFF1FE066.toInt() else if (light.state < 0) 0xFFFF3B30.toInt() else colors.ghost
             canvas.drawCircle(x + r, y - s * 0.02f, r * 1.45f, fill(0x66000000))
             canvas.drawCircle(x + r, y - s * 0.02f, r, fill(tone))
             canvas.drawText(light.name, x + r * 3.4f, y, label)

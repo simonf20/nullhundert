@@ -45,6 +45,8 @@ data class RunInfo(
     val forces: List<GPoint> = emptyList(),
     /** Name als Favorit, leer ohne Namen, null = kein Favorit */
     val favorite: String? = null,
+    /** Gemessene Abtastrate des GPS in Hz, null bei Läufen von vor 1.28.4 */
+    val gpsRate: Double? = null,
 ) {
     /** Höchste Fahrzeugdaten des Laufs. */
     val obdPeaks get() = obd.mapValues { (_, points) -> points.maxOf { it.value } }
@@ -63,7 +65,7 @@ data class RunInfo(
         })
         .put("heights", jsonRows(heights.map { listOf(it.t, it.height) }))
         .put("track", jsonRows(track.map { listOf(it.t, it.lat, it.lon) })).put("gps", gps?.key).put("obd", obdJson()).put("side", side).put("boxed", boxed).put("net", net)
-        .put("left", left).put("right", right).put("forces", jsonRows(forces.map { listOf(rounded(it.right, 3), rounded(it.forward, 3)) })).put("fav", favorite)
+        .put("left", left).put("right", right).put("forces", jsonRows(forces.map { listOf(rounded(it.right, 3), rounded(it.forward, 3)) })).put("fav", favorite).put("gpsRate", gpsRate)
 
     companion object {
         fun parse(o: JSONObject) = RunInfo(
@@ -86,7 +88,7 @@ data class RunInfo(
             }.orEmpty(),
             o.number("side") ?: 0.0, o.optBoolean("boxed"), o.optBoolean("net"),
             o.number("left") ?: 0.0, o.number("right") ?: 0.0, o.optJSONArray("forces")?.rows().orEmpty().map { GPoint(it.getDouble(0), it.getDouble(1)) },
-            if (o.has("fav")) o.getString("fav") else null
+            if (o.has("fav")) o.getString("fav") else null, o.number("gpsRate")
         )
     }
 }
@@ -456,20 +458,24 @@ object Runs {
     var relearn: (() -> Unit)? = null
 
     /** Fahrwerte, die nach der Fahrt zu sehen sind. Bis 1.17 gab es nur eine Auswahl für beides. */
-    var seenForces: Set<Force>
-        get() = prefs.getStringSet("seenForces", null)?.let { names -> Force.entries.filter { it.name in names }.toSet() } ?: forces
+    var seenForces: List<Force>
+        get() = forcesOf("seenForces") ?: forces
         set(value) {
-            prefs.edit().putStringSet("seenForces", value.map { it.name }.toSet()).apply()
+            prefs.edit().putString("seenForcesOrder", value.joinToString(",") { it.name }).apply()
             notifyListeners()
         }
 
     /** Gezeigte Fahrwerte beim Messen. */
-    var forces: Set<Force>
-        get() = prefs.getStringSet("forces", null)?.let { names -> Force.entries.filter { it.name in names }.toSet() } ?: Force.entries.toSet()
+    var forces: List<Force>
+        get() = forcesOf("forces") ?: Force.entries
         set(value) {
-            prefs.edit().putStringSet("forces", value.map { it.name }.toSet()).apply()
+            prefs.edit().putString("forcesOrder", value.joinToString(",") { it.name }).apply()
             notifyListeners()
         }
+
+    /** Auswahl in ihrer Reihenfolge. Bis 1.28.3 stand sie ohne Reihenfolge da. null = nie gewählt */
+    private fun forcesOf(key: String) = prefs.getString(key + "Order", null)?.split(",")?.mapNotNull { name -> Force.entries.find { it.name == name } }
+        ?: prefs.getStringSet(key, null)?.let { names -> Force.entries.filter { it.name in names } }
 
     /** Ausgeblendete Kacheln. */
     var hidden: Set<Tile>
@@ -574,6 +580,11 @@ object Runs {
             notifyListeners()
         }
 
+    /** Dauer in ms und Größe einer Abfrage, zuletzt am Adapter gemessen, null ohne */
+    var obdLap: Pair<Double, Int>?
+        get() = prefs.getFloat("obdLap", 0f).takeIf { it > 0 }?.let { it.toDouble() to prefs.getInt("obdBatch", 1) }
+        set(value) = prefs.edit().putFloat("obdLap", value?.first?.toFloat() ?: 0f).putInt("obdBatch", value?.second ?: 1).apply()
+
     /** Fahrzeugdaten, die nach der Fahrt zu sehen sind, in der Reihenfolge der Auswahl. */
     var obdValues: List<ObdValue>
         get() = prefs.getString("obdValues", null)?.split(",")?.mapNotNull(ObdValue::of) ?: ObdValue.SEEN
@@ -592,7 +603,7 @@ object Runs {
     }
 
     /** Kacheln gibt es nur, solange der Adapter wirklich Werte liefert. */
-    fun obdView() = log.view(if (log.active) shownValues() else emptyList(), (live?.time ?: viewer?.time) ?: 0.0)
+    fun obdView() = log.view(if (log.active) shownValues() else emptyList(), (live?.time ?: viewer?.time) ?: 0.0, CarData.taughtNow)
 
     /** Misst nur für die Seite „Live“, ohne Messung. */
     var viewer: LiveTracker? = null
@@ -657,7 +668,10 @@ object Runs {
 
     /** Merkt sich ein Gerät, je Platz eines. */
     fun saveDevice(device: Device) {
-        if (device.kind != null) ownGps = device else ownObd = device
+        if (device.kind != null) ownGps = device else {
+            if (device.address != ownObd?.address) obdLap = null
+            ownObd = device
+        }
         storeDevices()
     }
 
@@ -1070,6 +1084,11 @@ object Runs {
             // Mit schnellen Adaptern zählte die App Gänge doppelt, darum lernt sie sie einmal neu
             prefs.edit().remove("learned").apply()
         }
+        if (!prefs.getBoolean("ordered", false)) {
+            // Seit 1.28.4 lassen sich die Messwerte ordnen, vorher galt die Reihenfolge ab Werk
+            fun sorted(key: String) = prefs.getString(key, null)?.split(",")?.let { names -> ObdValue.entries.filter { it.key in names }.joinToString(",") { it.key } }
+            prefs.edit().putBoolean("ordered", true).putString("measured", sorted("measured")).putString("obdValues", sorted("obdValues")).apply()
+        }
         if (!prefs.getBoolean("has60", false)) {
             // Einmalig beim Update auf 1.28.2 ergänzen
             saveSplits(splits + Split(0, 200) + Split(60, 100), prefs.getString("main", null)?.let { Split.parse(it) } ?: main)
@@ -1124,7 +1143,8 @@ object Runs {
             car, guest, PowerEstimate.roadOf(recording, result.timings.keys.any { it.brakes }), freshLoad, demo = demo,
             heights = Track.heightsOf(recording, result.begin, count), track = Track.trackOf(recording, result.begin, count),
             gps = recording.fixes.lastOrNull()?.source, obd = log.during(result.begin, (count - 1) * 0.1),
-            side = sides.side, boxed = boxed, net = (car?.ccm ?: 0) > 0 || (!demo && obd?.net == true), left = sides.left, right = sides.right, forces = forces
+            side = sides.side, boxed = boxed, net = (car?.ccm ?: 0) > 0 || (!demo && obd?.net == true), left = sides.left, right = sides.right, forces = forces,
+            gpsRate = live?.current()?.status?.rate?.let { rounded(it, 1) }
         )
         val run = SavedRun(now, result, info)
         writeRaw(run, recording)

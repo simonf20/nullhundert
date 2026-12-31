@@ -136,8 +136,9 @@ fun LivePage(state: UiState, padding: PaddingValues, onReset: () -> Unit, onCali
         }
     }
 
-private val LIVE_GREEN = Color(0xFF00B341)
+internal val LIVE_GREEN = Color(0xFF00B341)
 private val LOST_RED = Color(0xFFFF1A12)
+internal val AMBER = Color(0xFFFF9500)
 private const val RECENT = 10 * 60_000L // So lange bleibt ein verlorener OBD-Adapter rot
 
 private const val TURN = 5000L // ms, so lange steht jede Angabe im Statuslauf
@@ -148,8 +149,8 @@ private fun shortName(name: String) = name.split(' ', '_').take(2).joinToString(
 
 /**
  * Status auf „Messen“ und „Live“: GPS, Kalibrierung und OBD in einer Zeile. Der Punkt bleibt stehen, der Text daneben wechselt.
- * Vor der Messung lösen sich GPS, Abweichung und Satelliten ab, im selben Takt Kalibrierung und RaceBox Gyro sowie OBD und der Name des Adapters. Was nicht bekannt ist, fällt weg.
- * Während der Messung bleibt die Abweichung stehen, die Satelliten kommen kurz dazwischen, die beiden anderen zeigen nur ihren Namen. Ohne Statuslauf wechselt ein Tipp auf GPS.
+ * Vor der Messung lösen sich GPS, Abweichung und Satelliten ab, dazu die gemessene Abtastrate, im selben Takt Kalibrierung und RaceBox Gyro sowie OBD, Abtastrate und Name des Adapters. Ist das Gaspedal noch nicht angelernt, ist der Punkt orange und der Hinweis läuft mit. Was nicht bekannt ist, fällt weg.
+ * Während der Messung bleibt die Abweichung stehen, die Satelliten kommen kurz dazwischen, daneben stehen Kalibrierung und OBD mit seiner Abtastrate. Ohne Statuslauf wechselt ein Tipp auf GPS.
  * Ohne live ist kein Sensor an, etwa ohne Erlaubnis für den Standort. onCalibrate richtet den Sensor neu aus, onObd öffnet die Geräte.
  */
 @Composable
@@ -170,7 +171,10 @@ private fun SourceBar(state: UiState, live: Live?, onCalibrate: () -> Unit, onOb
     val count = satellites?.let { stringResource(R.string.sats, it) }
     val gpsName = gps.source?.label?.takeIf { gps.on }?.let { "$it GPS" } ?: "GPS"
     val details = listOfNotNull(spread, count)
-    val gpsSteps = if (measuring && details.isNotEmpty()) details else listOf(gpsName) + details
+    val gpsSteps = if (measuring && details.isNotEmpty()) details else listOf(gpsName) + details + listOfNotNull(gps.rate?.takeIf { gps.on }?.let(Takt::gps))
+    val pace = if (obd) Radio.obdRate?.let(Takt::hz) else null
+    val untaught = obd && CarData.needsPedal
+    val teach = stringResource(R.string.pedal_teach)
     val adapter = if (!obd) null else if (state.demo) stringResource(R.string.demo) else state.devices.find { it.first.kind == null }?.first?.name?.let(::shortName)
 
     var turn by remember { mutableIntStateOf(0) }
@@ -211,7 +215,10 @@ private fun SourceBar(state: UiState, live: Live?, onCalibrate: () -> Unit, onOb
     ) {
         item(gpsSteps, color(gps.good, live == null), (listOf(gpsName) + if (gps.on) details else listOf(noSignal)).joinToString(), gpsSteps.size > 1, null) { turn++ }
         item(listOfNotNull(calibration, "RaceBox Gyro".takeIf { box && !measuring }), color(aligned, live == null), listOfNotNull(calibration, "RaceBox".takeIf { box }, answer).joinToString(), live != null, stringResource(R.string.learn_yes), onCalibrate)
-        item(listOfNotNull("OBD", adapter.takeIf { !measuring }), color(obd, !lost), listOfNotNull(link, adapter).joinToString(), true, stringResource(R.string.open_devices), onObd)
+        item(
+            if (measuring) listOf(listOfNotNull("OBD", pace).joinToString(" ")) else listOfNotNull("OBD", teach.takeIf { untaught }, pace, adapter),
+            if (untaught) AMBER else color(obd, !lost), listOfNotNull(link, adapter, pace, teach.takeIf { untaught }).joinToString(), true, stringResource(R.string.open_devices), onObd
+        )
     }
 }
 
@@ -445,7 +452,7 @@ private fun Dial(highest: Double, live: Live?) {
 
 /** Messwerte während der Messung mit den Maxima seit dem Beginn des Laufs */
 @Composable
-private fun LiveCard(wanted: Set<Force>) {
+private fun LiveCard(wanted: List<Force>) {
     val now = rememberLive { Runs.live?.current() } ?: return
     val extra = obdFacts(rememberLive(Runs::obdView))
     val forces = forceFacts(now, Maxima(now.peakSpeed, now.peakForward, now.peakBrake, now.peakSide, left = now.peakLeft, right = now.peakRight), wanted)
@@ -480,8 +487,8 @@ private fun StateCard(card: CardState, state: UiState, title: String, value: Str
                     moveTo(8f, 116f)
                     cubicTo(30f, 72f, 72f, 44f, 156f, 28f)
                 }
-                translate(size.width - 144 * density, size.height - 120 * density) {
-                    scale(density, Offset.Zero) {
+                translate(size.width - 114 * density, size.height - 98 * density) {
+                    scale(density * 0.82f, Offset.Zero) {
                         val area = Path().apply { addPath(path); lineTo(156f, 120f); lineTo(6f, 120f); close() }
                         drawPath(area, Brush.verticalGradient(listOf(look.curve.copy(alpha = 0.32f), look.curve.copy(alpha = 0f)), 28f, 120f))
                         drawPath(path, look.curve, style = Stroke(7f, cap = StrokeCap.Round))
@@ -583,10 +590,12 @@ private fun LastRun(run: SavedRun, state: UiState, onOpen: (SavedRun) -> Unit) =
 @Composable
 private fun ValueCard(
     runs: List<SavedRun>, drives: List<Drive>, splits: List<Split>, times: List<Fact>, timesName: Int, waysName: Int, mark: String = "",
-    forces: Set<Force> = Force.entries.toSet(), obdValues: List<ObdValue> = ObdValue.entries,
+    forces: List<Force> = Force.entries, obdValues: List<ObdValue> = ObdValue.entries,
     act: (String) -> Choice? = { null }
 ) {
     val top = Maxima.of(runs, drives)
+    val learned = Runs.learned
+    val taught = remember(learned, runs, drives) { runs.firstOrNull()?.let(CarData::taught) ?: drives.firstOrNull()?.let { CarData.taught(it.owner) } }
     val ways = splits.filter { !it.isWay }.mapNotNull { split -> runs.mapNotNull { it.way(split) }.minOrNull()?.let { way ->
             Fact(split.label, "${Garage.decimal(way, 1)} m").with(act("w${split.key}"))
         }
@@ -601,7 +610,7 @@ private fun ValueCard(
     val pages = listOf(
         timesName to times,
         waysName to ways,
-        R.string.dynamics to Force.entries.filter { it in forces }.map {
+        R.string.dynamics to forces.map {
             when (it) {
                 Force.SPEED -> Fact(stringResource(R.string.top_speed), "${Units.toUnit(top.speed).toInt()} ${Units.name}")
                 Force.GAS -> Fact(stringResource(R.string.max_value, stringResource(it.title)).replaceFirstChar(Char::uppercase), force(top.gas))
@@ -609,11 +618,13 @@ private fun ValueCard(
                 Force.SIDE -> Fact(stringResource(R.string.max_value, stringResource(it.title)).replaceFirstChar(Char::uppercase), force(listOf(top.side, top.left, top.right)[sideAt]), sideName, turns = sideTurns)
             }.with(if (top.of(it.name)?.let { v -> v > 0 } == true) act(it.name) else null)
         },
-        R.string.obd_peaks to top.obd.filterKeys { it in obdValues }.map { (key, value) -> 
+        R.string.obd_peaks to obdValues.mapNotNull { key -> top.obd[key]?.let { key to it } }.map { (key, value) ->
             val gross = top.gross[key]
+            val travel = taught.takeIf { key == ObdValue.PEDAL }
             Fact(
-                stringResource(key.title), "${key.text(if (gross != null && Units.friction) gross else value)} ${key.unit}", gross?.let { frictionLine() } ?: top.low[key]?.let { stringResource(R.string.min_value, key.text(it)) },
-                turns = Units.turnsOf(key, gross != null)
+                stringResource(key.title), "${key.text(if (travel != null && !Units.direct) PedalTeacher.share(travel, value) else if (gross != null && Units.friction) gross else value)} ${key.unit}",
+                travel?.let { pedalLine() } ?: gross?.let { frictionLine() } ?: top.low[key]?.let { stringResource(R.string.min_value, key.text(it)) },
+                turns = Units.turnsOf(key, gross != null, travel != null)
             ).with(act(key.key))
         }
     ).filter { it.second.isNotEmpty() }

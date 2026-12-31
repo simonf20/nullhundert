@@ -37,9 +37,40 @@ object CarData {
     /** Kleinste und größte Pedalstellung, die das Auto des Laufs je gemeldet hat */
     fun pedal(run: SavedRun): List<Double> = pedalOf(stored().optJSONObject(if (run.info.demo) DEMO else run.owner)) + listOfNotNull(Runs.highest.obd[ObdValue.PEDAL].takeIf { !run.info.demo && run.owner == owner })
 
+    private fun taughtOf(o: JSONObject?) = o?.optJSONArray("taught")?.let { it.getDouble(0) to it.getDouble(1) }
+
+    /** Angelernte Stellungen des Gaspedals: losgelassen und durchgetreten, siehe PedalTeacher. null ohne. */
+    fun taught(run: SavedRun) = taughtOf(stored().optJSONObject(if (run.info.demo) DEMO else run.owner))
+    fun taught(owner: String) = taughtOf(stored().optJSONObject(owner))
+
+    /** Wert eines Laufs, beim angelernten Gaspedal als Pedalweg */
+    fun travel(run: SavedRun, key: ObdValue, value: Double) = if (key == ObdValue.PEDAL) taught(run)?.let { PedalTeacher.share(it, value) } ?: value else value
+
+    /** Stellungen für das gewählte Auto */
+    val taughtNow: Pair<Double, Double>?
+        get() {
+            val key = Runs.learned + owner
+            if (taughtSeen?.first != key) taughtSeen = key to taught(owner)
+            return taughtSeen?.second
+        }
+    private var taughtSeen: Pair<String, Pair<Double, Double>?>? = null
+
+    /** Ob beim verbundenen Auto noch das Pedal fehlt. Nennt es keins, gibt es nichts anzulernen. */
+    val needsPedal get() = !Runs.demo && Runs.obd?.offers?.contains(ObdValue.PEDAL) == true && taughtNow == null
+
+    fun saveTaught(range: Pair<Double, Double>) {
+        val all = stored()
+        val entry = all.optJSONObject(owner) ?: JSONObject()
+        val both = JSONArray(listOf(range.first, range.second))
+        Runs.learned = all.put(owner, entry.put("taught", both).put("pedal", both)).toString()
+        Runs.log.pedal = range
+        Runs.devicesChanged()
+    }
+
     /** Ob das gewählte Auto schon einmal gezeigt hat, wo der Anschlag des Pedals liegt */
     val knowsPedal: Boolean
         get() {
+            if (taughtNow != null) return true
             val key = Runs.learned + owner
             if (pedalSeen?.first != key) pedalSeen = key to pedalOf(stored().optJSONObject(owner))
             return Motor.pedalKnown(pedalSeen?.second.orEmpty() + listOfNotNull(Runs.highest.obd[ObdValue.PEDAL]))
@@ -57,6 +88,7 @@ object CarData {
     }
 
     fun remember() {
+        Radio.lap?.let { Runs.obdLap = it }
         val table = box.table
         val pedal = Runs.log.pedal
         if (table.isEmpty() && pedal == null) return
@@ -65,7 +97,7 @@ object CarData {
             .put("speed", JSONObject().put("factor", fit.factor).put("delay", fit.delay))
         if (pedal != null) entry.put("pedal", JSONArray(listOf(pedal.first, pedal.second)))
         val all = stored()
-        entry.put("shift", all.optJSONObject(owner)?.optJSONObject("shift"))
+        entry.put("shift", all.optJSONObject(owner)?.optJSONObject("shift")).put("taught", all.optJSONObject(owner)?.optJSONArray("taught"))
         Runs.learned = all.put(owner, entry).toString()
     }
 
@@ -96,7 +128,7 @@ object CarData {
         val key = Runs.learned + owner
         if (table?.first != key) table = key to tableOf(owner)
         val now = live.current()
-        return ShiftCoach.advice(table?.second?.points, now.kmh, now.forward, box.gear, Runs.log.fresh(ObdValue.PEDAL, t))
+        return ShiftCoach.advice(table?.second?.points, now.kmh, now.forward, box.gear, Runs.log.fresh(ObdValue.PEDAL, t)?.let { v -> taughtNow?.let { PedalTeacher.share(it, v) } ?: v })
     }
 
     fun forget(which: (String) -> Boolean) {
@@ -106,11 +138,18 @@ object CarData {
     }
 
     /** Was der Adapter abfragt: das Angehakte, beim Messen auf Wunsch alles für die Motoranalyse. Der Gang braucht Drehzahl und Tempo. */
-    fun asked(measuring: Boolean): List<ObdValue> {
-        val shown = Runs.shownValues(isDemo = false)
+    fun asked(measuring: Boolean, shown: List<ObdValue> = Runs.shownValues(isDemo = false)): List<ObdValue> {
         return (shown + (if (measuring && Runs.recordAll) ObdValue.ANALYSIS else emptyList()) + (if (ObdValue.GEAR in shown) listOf(ObdValue.RPM, ObdValue.CAR) else emptyList()) +
             (if (Runs.obdSpeed) listOf(ObdValue.CAR) else emptyList()) + (if (Runs.shiftOn) listOf(ObdValue.RPM, ObdValue.CAR, ObdValue.PEDAL) else emptyList()) +
             (if (knowsPedal) emptyList() else listOf(ObdValue.PEDAL))).distinct()
+    }
+
+    /** Welche Abtastrate mit der jetzigen Auswahl während der Messung zu erwarten ist, siehe Takt.expected */
+    fun expected(): Takt.Rates? {
+        val offers = Runs.obd?.offers
+        val keys = asked(true, ObdValue.fitting(Runs.obd, Runs.car).let { known -> Runs.measured.filter { it in known } }).filter { offers == null || it in offers }
+        val (lap, batch) = Radio.lap ?: Runs.obdLap ?: return Takt.expected(keys)
+        return Takt.expected(keys, lap, batch)
     }
 
     /** Ergänzt den Gang und merkt sich die Werte. Liefert das Tempo als Messwert, wenn es vom Adapter kommen soll. */

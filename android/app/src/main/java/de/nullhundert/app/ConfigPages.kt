@@ -79,9 +79,9 @@ fun UiState.tilesOf(page: Int) = tiles.filter { it.page == page }
 
 /** Namen der gewählten Werte in einer Zeile */
 @Composable
-fun valueNames(forces: Set<Force>, keys: List<ObdValue>): String {
+fun valueNames(forces: List<Force>, keys: List<ObdValue>): String {
     val none = stringResource(R.string.none)
-    return (Force.entries.filter { it in forces }.map { it.title } + keys.map { it.title }).map { stringResource(it) }.joinToString().ifEmpty { none }
+    return (forces.map { it.title } + keys.map { it.title }).map { stringResource(it) }.joinToString().ifEmpty { none }
 }
 
 /** Zeilen für die Einstellungen: Seite, Name und was gerade gilt */
@@ -89,7 +89,7 @@ fun valueNames(forces: Set<Force>, keys: List<ObdValue>): String {
 fun configRows(state: UiState): List<Triple<String, Int, String>> {
     val hidden = Tile.entries.filter { it in state.hidden }.map { stringResource(it.title) }.distinct()
     return listOf(
-        Triple("values", R.string.values, valueNames(state.seenForces, state.obdValues)),
+        Triple("values", R.string.values_after, valueNames(state.seenForces, state.obdValues)),
         Triple("tiles", R.string.tiles, if (hidden.isEmpty()) stringResource(R.string.tiles_all) else stringResource(R.string.tiles_some, hidden.joinToString()))
     )
 }
@@ -102,44 +102,72 @@ private fun CheckItem(text: String, detail: String?, on: Boolean, index: Int, co
     trailingContent = if (on) { { Icon(painterResource(R.drawable.check), null) } } else null
 ) { Text(text) }
 
-/** Zwei Listen zum Anhaken: Fahrdynamik und Fahrzeugdaten. */
+/** Gewählte Werte zum Verschieben und Abwählen, darunter die übrigen zum Dazunehmen. names = Name und Einheit */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ValueLists(
-    forces: Set<Force>, keys: List<ObdValue>, chosen: List<ObdValue>, onForces: (Set<Force>) -> Unit, onKeys: (List<ObdValue>) -> Unit, hint: @Composable () -> Unit = {}
-) {
-    Heading(stringResource(R.string.dynamics))
-    Group {
-        Force.entries.forEachIndexed { i, force ->
-            CheckItem(stringResource(force.title), null, force in forces, i, Force.entries.size) { onForces(if (it) forces + force else forces - force) }
-        }
-    }
-    Heading(stringResource(R.string.obd_data))
-    hint()
-    Group {
-        val all = chosen.containsAll(keys)
-        SegmentedListItem(
-            onClick = { onKeys(if (all) emptyList() else keys) }, shapes = ListItemDefaults.segmentedShapes(0, keys.size + 1), colors = listColors()
-        ) { Text(stringResource(if (all) R.string.select_none else R.string.select_all), color = MaterialTheme.colorScheme.primary) }
-        keys.forEachIndexed { i, key ->
-            CheckItem(stringResource(key.title), key.unit, key in chosen, i + 1, keys.size + 1) { onKeys(if (it) chosen + key else chosen - key) }
+private fun <T : Any> PickList(all: List<T>, chosen: List<T>, quick: Boolean, names: @Composable (T) -> Pair<String, String?>, onChange: (List<T>) -> Unit) {
+    val list = chosen.filter { it in all }
+    val rest = all - list.toSet()
+    // Was das Auto gerade nicht liefert, bleibt gemerkt
+    fun change(next: List<T>) = onChange(next + chosen.filter { it !in all })
+    if (list.isNotEmpty()) DragList(list, all.filter { it in list }, { names(it).first }, { true }, { item, _ -> change(list - item) }, ::change)
+    if (rest.isNotEmpty() || quick) Group {
+        val first = if (quick) 1 else 0
+        if (quick) SegmentedListItem(
+            onClick = { change(if (rest.isEmpty()) emptyList() else list + rest) }, shapes = ListItemDefaults.segmentedShapes(0, rest.size + 1), colors = listColors()
+        ) { Text(stringResource(if (rest.isEmpty()) R.string.select_none else R.string.select_all), color = MaterialTheme.colorScheme.primary) }
+        rest.forEachIndexed { i, item ->
+            val (name, unit) = names(item)
+            CheckItem(name, unit, false, i + first, rest.size + first) { change(list + item) }
         }
     }
 }
 
+/** Zwei Listen: Fahrdynamik und Fahrzeugdaten. onForces und onKeys bekommen die neue Auswahl samt Reihenfolge. */
+@Composable
+private fun ValueLists(
+    forces: List<Force>, keys: List<ObdValue>, chosen: List<ObdValue>, onForces: (List<Force>) -> Unit, onKeys: (List<ObdValue>) -> Unit, hint: @Composable () -> Unit = {}
+) {
+    Heading(stringResource(R.string.dynamics))
+    PickList(Force.entries, forces, false, { stringResource(it.title) to null }, onForces)
+    Heading(stringResource(R.string.obd_data_via))
+    hint()
+    PickList(keys, chosen, true, { stringResource(it.title) to it.unit }, onKeys)
+}
+
+/** Kopf der beiden Seiten: wofür die Auswahl gilt */
+@Composable
+private fun Scope(title: Int, text: Int) = InfoCard {
+    Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
+    Soft(stringResource(text), Modifier.padding(top = 4.dp))
+}
+
 /** „Messung – Messwerte“: was der Adapter abfragt und was auf „Messen“ und „Live“ steht. Kennt die App das Auto schon, stehen nur die Fahrzeugdaten da, die es liefert. */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MeasuredPage(state: UiState, padding: PaddingValues) = Page(padding) {
-    Soft(stringResource(R.string.measured_hint), Modifier.padding(horizontal = 4.dp))
+    Scope(R.string.scope_during, R.string.measured_hint)
     val adapter = state.devices.find { it.first.kind == null }?.first
     val keys = ObdValue.fitting(adapter, state.car)
-    ValueLists(state.forces, keys, state.measured.filter { it in keys }, { Runs.forces = it }, { Runs.measured = it }) {
-        SwitchItem(stringResource(R.string.record_all), stringResource(if (state.recordAll) R.string.record_all_on else R.string.record_all_off), state.recordAll, 0, 1) { Runs.recordAll = it }
+    val rate = remember(state) { CarData.expected() }
+    ValueLists(state.forces, keys, state.measured, { Runs.forces = it }, { Runs.measured = it }) {
+        val count = if (rate == null) 1 else 2
+        Group {
+            SwitchItem(stringResource(R.string.record_all), null, state.recordAll, 0, count) { Runs.recordAll = it }
+            if (rate != null) SegmentedListItem(
+                shapes = ListItemDefaults.segmentedShapes(1, count), colors = listColors(),
+                trailingContent = { Text(stringResource(R.string.about, Takt.hz(rate.main)), style = MaterialTheme.typography.bodyLarge.digits()) }
+            ) { Text(stringResource(R.string.obd_rate_guess)) }
+        }
+        val hints = listOfNotNull(
+            stringResource(if (state.recordAll) R.string.record_all_on else R.string.record_all_off),
+            rate?.takeIf { it.rpm > it.main * 1.2 }?.let { stringResource(R.string.obd_rate_core, Takt.hz(it.rpm)) }
+        )
+        Soft(hints.joinToString(" "), Modifier.padding(horizontal = 4.dp))
     }
     val hints = listOfNotNull(
         if (adapter == null) stringResource(R.string.obd_later) else null,
-        stringResource(R.string.obd_most, keys.filter { it.pace == Pace.FAST && it != ObdValue.POWER && it != ObdValue.GEAR }.map { stringResource(it.title) }.joinToString()),
-        stringResource(if (adapter?.offers != null) R.string.obd_offers else R.string.obd_unknown)
+        stringResource(if (adapter?.offers != null) R.string.obd_offers else R.string.obd_unknown), stringResource(R.string.tiles_hint)
     )
     Soft(hints.joinToString(" "), Modifier.padding(horizontal = 4.dp))
 }
@@ -147,24 +175,31 @@ fun MeasuredPage(state: UiState, padding: PaddingValues) = Page(padding) {
 /** „Anzeige – Messwerte“: was nach der Fahrt zu sehen ist. */
 @Composable
 fun ValuesPage(state: UiState, padding: PaddingValues) = Page(padding) {
-    Soft(stringResource(R.string.seen_hint), Modifier.padding(horizontal = 4.dp))
+    Scope(R.string.scope_after, R.string.seen_hint)
     ValueLists(state.seenForces, ObdValue.entries, state.obdValues, { Runs.seenForces = it }, { Runs.obdValues = it })
+    Soft(stringResource(R.string.tiles_hint), Modifier.padding(horizontal = 4.dp))
 }
 
 private val ROW = 60.dp // Höhe einer Zeile zum Verschieben
 
 /** Die Kacheln einer Seite zum Ausblenden und Verschieben am Griff rechts. */
 @Composable
-private fun TileList(page: Int, state: UiState) {
-    val saved = state.tilesOf(page)
+private fun TileList(page: Int, state: UiState) = DragList(
+    state.tilesOf(page), Tile.entries.filter { it.page == page }, { stringResource(it.title) }, { it !in state.hidden },
+    { tile, on -> Runs.hidden = if (on) state.hidden - tile else state.hidden + tile }
+) { order -> Runs.tiles = order + Runs.tiles.filter { it.page != page } }
+
+/** Zeilen mit Schalter, die sich am Griff rechts verschieben lassen. saved = Reihenfolge, rows = dieselben in fester Folge, onOrder bekommt die neue Reihenfolge. */
+@Composable
+private fun <T : Any> DragList(saved: List<T>, rows: List<T>, names: @Composable (T) -> String, isOn: (T) -> Boolean, onSwitch: (T, Boolean) -> Unit, onOrder: (List<T>) -> Unit) {
     var order by remember(saved) { mutableStateOf(saved) }
-    var dragged by remember { mutableStateOf<Tile?>(null) }
+    var dragged by remember { mutableStateOf<T?>(null) }
     var top by remember { mutableFloatStateOf(0f) }
     val row = with(LocalDensity.current) { ROW.toPx() }
     val colors = MaterialTheme.colorScheme
     val up = stringResource(R.string.move_up)
     val down = stringResource(R.string.move_down)
-    fun move(tile: Tile, place: Int) {
+    fun move(tile: T, place: Int) {
         order = order.toMutableList().apply {
             remove(tile)
             add(place, tile)
@@ -172,16 +207,16 @@ private fun TileList(page: Int, state: UiState) {
     }
     fun drop() {
         dragged = null
-        Runs.tiles = order + Runs.tiles.filter { it.page != page }
+        if (order != saved) onOrder(order)
     }
     Box(Modifier.fillMaxWidth().height(ROW * saved.size).clip(CardShape).background(colors.surfaceBright)) {
         // Immer in derselben Folge gezeichnet, sonst bricht das Ziehen ab
-        for (tile in Tile.entries.filter { it.page == page }) key(tile) {
+        for (tile in rows) key(tile) {
             val index = order.indexOf(tile)
             val place by animateFloatAsState(index * row, label = "tile")
             val held = dragged == tile
-            val name = stringResource(tile.title)
-            val on = tile !in state.hidden
+            val name = names(tile)
+            val on = isOn(tile)
             Row(
                 Modifier.fillMaxWidth().height(ROW).zIndex(if (held) 1f else 0f).offset { IntOffset(0, (if (held) top else place).roundToInt()) }
                     .then(if (held) Modifier.shadow(6.dp) else Modifier).background(colors.surfaceBright).padding(start = 20.dp),
@@ -194,7 +229,7 @@ private fun TileList(page: Int, state: UiState) {
                     if (rest != null) withStyle(SpanStyle(colors.onSurfaceVariant, 13.sp)) { append(" ($rest") }
                 }
                 Text(whole, Modifier.weight(1f), if (on) colors.onSurface else colors.onSurfaceVariant, maxLines = 2, style = MaterialTheme.typography.bodyLarge)
-                Switch(on, { Runs.hidden = if (it) state.hidden - tile else state.hidden + tile }, Modifier.semantics { contentDescription = name })
+                Switch(on, { onSwitch(tile, it) }, Modifier.semantics { contentDescription = name })
                 Column(
                     Modifier.width(52.dp).fillMaxHeight().semantics {
                         contentDescription = name

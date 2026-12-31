@@ -7,14 +7,16 @@ import {
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Polyline, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { photoUri } from './bilder';
-import { fromUnit, obdShown, obdUnit, shown, toUnit, turnsOf, unitName, withFriction } from './einheit';
+import { directPedal, fromUnit, obdShown, obdUnit, shown, toUnit, turnsOf, unitName, withFriction } from './einheit';
 import { COLORS } from './garage';
 import { NO_MAX } from './hoechstwerte';
 import { LOW_VALUES, VALUES } from './obd';
 import { curveMarks, sec } from './laeufe';
 import { GPS_KINDS } from './geraete';
 import { SystemIcon } from './symbol';
+import { pedalShare } from './pedal';
 import { distanceText } from './strecke';
+import { gpsHz, hz } from './takt';
 import { outline, reach } from './gkarte';
 import { Grip } from './griff';
 import { Switcher } from './umschalter';
@@ -239,6 +241,17 @@ export function Tile({ label, value, unit, min, max, sub, more, selected, onPres
     if (selected) turns.next();
   };
   const Frame = onPress ? Pressable : View;
+  // Die Punkte stehen unten rechts in der letzten Zeile, so hat die Zahl die ganze Breite
+  const last = more !== undefined ? 'more' : below !== undefined ? 'below' : 'value';
+  const line = (key, content) => (turns && key === last ? (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}>
+      <View style={{ flex: 1 }}>{content}</View>
+      <View style={{ flexDirection: 'row', gap: 3, paddingBottom: 5 }}>
+        {Array.from({ length: turns.count }, (_, i) => <View key={i} style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: i === turns.at ? C.blue : C.ghost }} />)}
+      </View>
+    </View>
+  ) : content);
+  const note = (text) => <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[tabular, { color: C.soft, fontSize: inner ? small : 15 }]}>{text}</Text>;
   return (
     <Frame
       {...(choose ? { onPress, accessibilityRole: 'radio', accessibilityState: { selected: !!selected } } : onPress ? { onPress, accessibilityRole: 'button' } : null)}
@@ -247,15 +260,13 @@ export function Tile({ label, value, unit, min, max, sub, more, selected, onPres
         big && styles.tileBig, choose && { borderWidth: 2, borderColor: selected ? C.blue : 'transparent', paddingHorizontal: 8, paddingVertical: 7 },
       ]}>
       <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[s.soft, { fontSize: inner ? small : 15 }, selected && { color: C.blue, fontWeight: '600' }]}>{label}</Text>
-      {/* Die Punkte stehen neben dem Wert, damit der Name Platz hat */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        <Text numberOfLines={1} adjustsFontSizeToFit style={{ flex: 1, color: C.ink, fontSize: size, fontWeight: '600', ...tabular }}>
+      {line('value', (
+        <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: C.ink, fontSize: size, fontWeight: '600', ...tabular }}>
           {value}{unit ? <Text style={{ fontSize: big ? 14 : 13, fontWeight: '400', color: C.soft }}> {unit}</Text> : null}
         </Text>
-        {turns && Array.from({ length: turns.count }, (_, i) => <View key={i} style={{ width: 5, height: 5, borderRadius: 3, marginLeft: i ? -2 : 0, backgroundColor: i === turns.at ? C.blue : C.ghost }} />)}
-      </View>
-      {below !== undefined && <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[tabular, { color: C.soft, fontSize: inner ? small : 15 }]}>{below}</Text>}
-      {more !== undefined && <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[tabular, { color: C.soft, fontSize: inner ? small : 15 }]}>{more}</Text>}
+      ))}
+      {below !== undefined && line('below', note(below))}
+      {more !== undefined && line('more', note(more))}
     </Frame>
   );
 }
@@ -279,10 +290,8 @@ export function Tiles({ items, columns = 2, ...rest }) {
 /** Fahrwerte vom Handy oder dem GPS-Gerät, die sich zeigen oder ausblenden lassen. */
 export const FORCES = { speed: 'Geschwindigkeit', gas: 'Beschleunigung längs', brake: 'Verzögerung längs', side: 'Beschleunigung quer' };
 
-/** Höchste Querbeschleunigung je Richtung, etwa „li. 0,68 · re. 0,65“. undefined ohne Werte. */
-export const bothSides = (left, right) => (Math.max(left, right) > 0.005 ? t('li. {x} · re. {y}', { x: gText(left), y: gText(right) }) : undefined);
-
-/** Die gewünschten Fahrwerte: groß der aktuelle Wert, darunter das Maximum aus max = { speed in km/h, gas, brake, side, left, right }. Quer zählt der Betrag, darunter stehen beide Richtungen. */
+let sideAt = 0; // was die Kachel „Beschleunigung quer“ zeigt: beide Richtungen, nur links oder nur rechts
+/** Die gewünschten Fahrwerte in der Reihenfolge von keys: groß der aktuelle Wert, darunter das Maximum aus max = { speed in km/h, gas, brake, side, left, right }. Quer zählt der Betrag, Antippen wechselt zu links und rechts. */
 export function forceTiles(live, max, keys) {
   // Der Sensor ist schneller als das GPS, von dem die Maxima kommen. Darum liegt das Maximum nie unter dem aktuellen Wert.
   const force = (key, now) => {
@@ -290,15 +299,20 @@ export function forceTiles(live, max, keys) {
     return { label: t(FORCES[key]), value: live.aligned ? gText(Math.max(0, now)) : '–', unit: 'g', max: high > 0.005 ? gText(high) : '–' };
   };
   const across = () => {
-    const [left, right] = [Math.max(max.left ?? 0, live.aligned ? -live.right : 0), Math.max(max.right ?? 0, live.aligned ? live.right : 0)];
-    return { label: t(FORCES.side), value: live.aligned ? gText(Math.abs(live.right)) : '–', unit: 'g', sub: t('max. {x}', { x: bothSides(left, right) ?? '–' }) };
+    const now = [Math.abs(live.right), Math.max(0, -live.right), Math.max(0, live.right)][sideAt];
+    const high = Math.max([Math.max(max.side ?? 0, max.left ?? 0, max.right ?? 0), max.left ?? 0, max.right ?? 0][sideAt], live.aligned ? now : 0);
+    const most = t('max. {x}', { x: high > 0.005 ? gText(high) : '–' });
+    return {
+      label: t(FORCES.side), value: live.aligned ? gText(now) : '–', unit: 'g', sub: sideAt ? `${t(sideAt === 1 ? 'links' : 'rechts')}, ${most}` : most,
+      turns: { at: sideAt, count: 3, next: () => { sideAt = (sideAt + 1) % 3; } }, // Die Seite liest ohnehin laufend neu
+    };
   };
   const speed = Math.max(max.speed, live.gps ? live.kmh : 0);
   const tiles = {
     speed: { label: t(FORCES.speed), value: live.gps ? shown(live.kmh) : '–', unit: unitName(), max: speed > 0 ? shown(speed) : '–' },
     gas: force('gas', live.forward), brake: force('brake', -live.forward), side: across(),
   };
-  return Object.keys(tiles).filter((key) => keys.includes(key)).map((key) => tiles[key]);
+  return keys.filter((key) => tiles[key]).map((key) => tiles[key]);
 }
 
 const higher = (a, b) => (a === undefined || b > a ? b : a);
@@ -306,18 +320,23 @@ const higher = (a, b) => (a === undefined || b > a ? b : a);
 const lower = (a, b) => (a === undefined || b < a ? b : a);
 export const obdTiles = ({ obd }, max = obd?.max ?? {}, min = obd?.min ?? {}, gross = obd?.gross ?? {}) => (obd?.keys ?? []).map((key) => {
   const { name, unit, digits } = VALUES[key];
-  const text = (v) => (v === undefined ? '–' : decimal(obdShown(key, v), digits).replace('-', '−'));
+  // Beim angelernten Gaspedal der Pedalweg, nach dem Antippen der Wert vom Auto
+  const taught = key === 'pedal' ? obd.taught : null;
+  const share = (v) => (taught && v !== undefined && !directPedal() ? pedalShare(taught, v) : v);
+  const text = (v) => (v === undefined ? '–' : decimal(obdShown(key, share(v)), digits).replace('-', '−'));
   const full = higher(gross[key], obd.gross?.[key] ?? -Infinity);
   const whole = full > 0 && withFriction();
-  return { label: t(name), value: text(whole ? obd.full?.[key] ?? obd.now[key] : obd.now[key]), unit: obdUnit(key, unitText(unit)), max: text(whole ? full : higher(max[key], obd.max[key])), more: frictionLine(full), turns: turnsOf(key, full > 0), ...(LOW_VALUES.includes(key) ? { min: text(lower(min[key], obd.min?.[key])) } : null) };
+  return { label: t(name), value: text(whole ? obd.full?.[key] ?? obd.now[key] : obd.now[key]), unit: obdUnit(key, unitText(unit)), max: text(whole ? full : higher(max[key], obd.max[key])), more: taught ? pedalLine() : frictionLine(full), turns: turnsOf(key, full > 0, taught), ...(LOW_VALUES.includes(key) ? { min: text(lower(min[key], obd.min?.[key])) } : null) };
 });
+
+const pedalLine = () => t(directPedal() ? 'Wert über OBD' : 'Pedalweg');
 
 /** Ob der Wert die Reibung im Motor enthält. gross = Wert samt Reibung, ohne ihn gibt es keine Wahl. */
 const frictionLine = (gross) => (gross > 0 ? t(withFriction() ? 'inkl. Reibung' : 'abzgl. Reibung') : undefined);
 
 /** Höchste Fahrzeugdaten eines Laufs oder einer Fahrt, bei manchen mit dem niedrigsten Wert darunter. Drehmoment und Leistung lassen sich umschalten, siehe turnsOf. */
-export const obdPeakTiles = (high, low = {}, gross = {}) => Object.entries(high).map(([key, v]) => (
-  { id: key, label: t(VALUES[key].name), value: decimal(obdShown(key, gross[key] > 0 && withFriction() ? gross[key] : v), VALUES[key].digits).replace('-', '−'), unit: obdUnit(key, unitText(VALUES[key].unit)), turns: turnsOf(key, gross[key] > 0), ...(low[key] === undefined ? null : { sub: t('min. {x}', { x: decimal(low[key], VALUES[key].digits).replace('-', '−') }) }), ...(gross[key] > 0 ? { sub: frictionLine(gross[key]) } : null) }
+export const obdPeakTiles = (high, low = {}, gross = {}, taught = null) => Object.entries(high).map(([key, v]) => (
+  { id: key, label: t(VALUES[key].name), value: decimal(obdShown(key, key === 'pedal' && taught && !directPedal() ? pedalShare(taught, v) : gross[key] > 0 && withFriction() ? gross[key] : v), VALUES[key].digits).replace('-', '−'), unit: obdUnit(key, unitText(VALUES[key].unit)), turns: turnsOf(key, gross[key] > 0, taught), ...(low[key] === undefined ? null : { sub: t('min. {x}', { x: decimal(low[key], VALUES[key].digits).replace('-', '−') }) }), ...(gross[key] > 0 ? { sub: frictionLine(gross[key]) } : null), ...(key === 'pedal' && taught ? { sub: pedalLine() } : null) }
 ));
 
 /** Zwei oder vier Kacheln stehen zu zweit, eine allein, sonst zu dritt. */
@@ -335,11 +354,16 @@ export function LinkRow({ label, onPress, first, danger }) {
   );
 }
 
-export function SwitchRow({ label, value, onChange, first }) {
+export function SwitchRow({ label, detail, value, onChange, first }) {
   const { C, s } = useTheme();
   return (
     <View style={[s.row, { minHeight: 56 }, !first && s.divider]}>
-      <Text style={[s.text, { flex: 1 }]}>{label}</Text>
+      {detail ? (
+        <View style={{ flex: 1, paddingVertical: 10 }}>
+          <Text style={s.text}>{label}</Text>
+          <Text style={[s.soft, { fontSize: 15 }]}>{detail}</Text>
+        </View>
+      ) : <Text style={[s.text, { flex: 1 }]}>{label}</Text>}
       <Switch
         accessibilityLabel={label} value={value} onValueChange={onChange} style={{ alignSelf: 'center' } /* React Native setzt sonst flex-start */}
         trackColor={{ true: C.button, false: C.off }} />
@@ -579,7 +603,7 @@ export function StateCard({ side, goal, state, title, label, detail, value, unit
         </Svg>}
       </View>
       {!live && !side && (
-        <Svg width={150} height={120} viewBox="0 0 150 120" style={styles.stateCurve}>
+        <Svg width={132} height={106} viewBox="0 0 150 120" style={styles.stateCurve}>
           <Defs>
             <LinearGradient id="logo" x1="0" y1="0" x2="0" y2="1">
               <Stop offset="0.2" stopColor={curve} stopOpacity={0.32} />
@@ -674,14 +698,14 @@ function Turning({ text, style }) {
 
 /**
  * Status auf „Messen“ und „Live“: GPS, Kalibrierung und OBD in einer Zeile. Der Punkt bleibt stehen, der Text daneben wechselt. look = Schlüssel aus STATUS_LOOKS.
- * Vor der Messung lösen sich GPS, Abweichung und Satelliten ab, im selben Takt Kalibrierung und RaceBox Gyro sowie OBD und der Name des Adapters. Was nicht bekannt ist, fällt weg.
- * Während der Messung (measuring) bleibt die Abweichung stehen, die Satelliten kommen kurz dazwischen, die beiden anderen zeigen nur ihren Namen. Ohne turning wechselt ein Tipp auf GPS.
- * idle = Es ist kein Sensor an, etwa ohne Erlaubnis für den Standort. obd = { on, lost, name, onOpen }, lost = wann die Verbindung abbrach. onCalibrate richtet den Sensor neu aus.
+ * Vor der Messung lösen sich GPS, Abweichung, Satelliten und Abtastrate ab, im selben Takt Kalibrierung und RaceBox Gyro sowie OBD, seine Abtastrate und der Name des Adapters. Was nicht bekannt ist, fällt weg.
+ * Während der Messung (measuring) bleibt die Abweichung stehen, die Satelliten kommen kurz dazwischen, bei OBD steht dauerhaft die Abtastrate. Ohne turning wechselt ein Tipp auf GPS.
+ * idle = Es ist kein Sensor an, etwa ohne Erlaubnis für den Standort. obd = { on, untaught, lost, name, rate(), onOpen }, untaught = das Gaspedal ist noch nicht angelernt, dann orange, lost = wann die Verbindung abbrach. onCalibrate richtet den Sensor neu aus.
  */
 export function SourceBar({ live: source, look, turning, measuring, idle, obd, onCalibrate }) {
   const { C, s } = useTheme();
   const { status, boxed, aligned } = useLive(source);
-  const { on, good, accuracy, satellites } = status;
+  const { on, good, accuracy, satellites, rate } = status;
   const [taps, setTaps] = useState(0);
   const asleep = idle && !on;
   const three = look === 'three';
@@ -691,10 +715,11 @@ export function SourceBar({ live: source, look, turning, measuring, idle, obd, o
   const count = on && satellites !== undefined && t('{x} Satelliten', { x: satellites });
   const kind = on && GPS_KINDS[status.source]?.label;
   const gps = [spread, count].filter(Boolean);
-  const steps = measuring && gps.length ? gps : [kind ? `${kind} GPS` : 'GPS', ...gps];
+  const steps = measuring && gps.length ? gps : [kind ? `${kind} GPS` : 'GPS', ...gps, on && rate && gpsHz(rate)].filter(Boolean);
   const time = Date.now();
   const at = !turning ? taps : measuring ? (time % (BRIEF[0] + BRIEF[1]) < BRIEF[0] ? 0 : 1) : Math.floor(time / TURN);
   const adapter = obd.on && obd.name ? shortName(obd.name) : null;
+  const pace = obd.on ? obd.rate() : null;
   const pick = (...list) => { const known = list.filter(Boolean); return known[at % known.length]; };
   const item = (name, color) => (
     <View style={[styles.source, three && { backgroundColor: C.card, borderRadius: 18, borderCurve: 'continuous', paddingVertical: 8 }]}>
@@ -719,9 +744,9 @@ export function SourceBar({ live: source, look, turning, measuring, idle, obd, o
         {item(measuring ? t('Kalibrierung') : pick(t('Kalibrierung'), boxed && 'RaceBox Gyro'), aligned ? C.live : asleep ? C.off : C.lost)}
       </Pressable>
       <Pressable
-        accessibilityRole="button" accessibilityLabel={[t(obd.on ? 'OBD verbunden' : 'OBD nicht verbunden'), adapter].filter(Boolean).join(', ')} accessibilityHint={t('Öffnet die Geräte')}
+        accessibilityRole="button" accessibilityLabel={[t(obd.on ? 'OBD verbunden' : 'OBD nicht verbunden'), adapter, pace && hz(pace), obd.on && obd.untaught && t('Gaspedal anlernen')].filter(Boolean).join(', ')} accessibilityHint={t('Öffnet die Geräte')}
         onPress={obd.onOpen} style={styles.third}>
-        {item(measuring ? 'OBD' : pick('OBD', adapter), obd.on ? C.live : lost ? C.lost : C.off)}
+        {item(measuring ? (pace ? `OBD ${hz(pace)}` : 'OBD') : pick('OBD', obd.on && obd.untaught && t('Gaspedal anlernen'), pace && hz(pace), adapter), obd.on ? (obd.untaught ? C.within : C.live) : lost ? C.lost : C.off)}
       </Pressable>
     </View>
   );

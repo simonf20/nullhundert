@@ -86,12 +86,6 @@ object Track {
         return list
     }
 
-    /** Wie oft pro Sekunde der OBD-Adapter Werte geliefert hat, gemessen an der Drehzahl. null ohne genügend Werte. */
-    fun obdRate(run: SavedRun): Double? {
-        val gaps = run.info.obd[ObdValue.RPM].orEmpty().zipWithNext { a, b -> b.t - a.t }.filter { it > 0 }.sorted()
-        return if (gaps.size < 5) null else 1 / gaps[gaps.size / 2]
-    }
-
     /** Abstand der Werte in den Diagrammen. Fahrten seit 1.18 haben dafür eine feinere Kurve. */
     fun stepOf(run: SavedRun) = if (run.result.fine.isEmpty()) STEP else RunAnalyzer.FINE
 
@@ -118,7 +112,9 @@ object Track {
             resample(heights, curve.size, step, { it.t }, { it.height }).map { it - level }
         }
         // Fahrzeugdaten kommen mehrmals pro Sekunde und werden aufs Raster gebracht
-        val obd = Motor.withGears(run, CarData.gears(run)).filterValues { it.isNotEmpty() }.mapValues { (_, points) -> resample(points, curve.size, step, { it.t }, { it.value }) }
+        // Das Gaspedal als Pedalweg, sobald es angelernt ist
+        val taught = CarData.taught(run)
+        val obd = Motor.withGears(run, CarData.gears(run)).mapValues { (key, points) -> if (key == ObdValue.PEDAL && taught != null) Motor.taught(points, taught) else points }.filterValues { it.isNotEmpty() }.mapValues { (_, points) -> resample(points, curve.size, step, { it.t }, { it.value }) }
         return Channels(step, curve.map { it.toDouble() }, g, height, way.map { it - way[from] }, obd)
     }
 
