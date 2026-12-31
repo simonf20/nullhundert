@@ -262,7 +262,8 @@ class Elm(
 
     /** Letzte Einzelwerte */
     private val known = HashMap<Int, Double>()
-    private var batch = 1
+    var batch = 1
+        private set
     private var can = false
 
     /** Auftrag zwischen zwei Runden, etwa Fehler auslesen. drop meldet, dass die Verbindung abgerissen ist. */
