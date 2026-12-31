@@ -251,7 +251,7 @@ class LiveTracker {
         if (!calm(s)) return
         val known = if (keeps) Runs.savedAxes(boxed) else null
         if (known != null && angle(known.first, slow) < 10) align(slow, known.second)
-        else if (speed < MOVING && (keeps || !boxed)) {
+        else if ((speed < MOVING || !keeps) && (keeps || !boxed)) { // Manche Demo beginnt in Fahrt
             val asked = wanted
             // RaceBox: x zeigt nach vorn. Handy in der Halterung: Der Rücken zeigt nach vorn, flach liegend die Oberkante.
             val front = if (boxed) Vec(1.0, 0.0, 0.0) else if (kotlin.math.abs(slow.z) < 0.8 * slow.length) Vec(0.0, 0.0, -1.0) else Vec(0.0, 1.0, 0.0)
@@ -259,9 +259,10 @@ class LiveTracker {
         }
     }
 
-    /** Ob das Gerät seit 1,5 s ruhig liegt. Etwas Zittern in der Hand ist erlaubt. */
+    /** Ob das Gerät seit 1,5 s ruhig liegt. Etwas Zittern in der Hand ist erlaubt. Gleichmäßiges Bremsen oder Beschleunigen sieht für den Sensor auch ruhig aus, das verrät das GPS. */
     private fun calm(s: Imu): Boolean {
-        val calm = (smooth - slow).length < 0.5 && kotlin.math.abs(slow.length - G) < 0.6
+        val pulls = base?.let { s.t - it.t < 3 && kotlin.math.abs(it.rate) > 1 } == true
+        val calm = !pulls && (smooth - slow).length < 0.5 && kotlin.math.abs(slow.length - G) < 0.6
         if (!calm) calmSince = Double.NaN else if (calmSince.isNaN()) calmSince = s.t
         return calm && s.t - calmSince >= 1.5
     }

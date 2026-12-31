@@ -110,7 +110,7 @@ export class LiveTracker {
     if (!this.calm(s)) return;
     const known = this.keeps && this.saved[this.boxed ? 'box' : 'phone'];
     if (known && angle(known.rest, this.slow) < 10) this.axes = axesOf(this.slow, known.ahead);
-    else if (this.speed < MOVING && (this.keeps || !this.boxed)) {
+    else if ((this.speed < MOVING || !this.keeps) && (this.keeps || !this.boxed)) { // Manche Demo beginnt in Fahrt
       // RaceBox: x zeigt nach vorn. Handy in der Halterung: Der Rücken zeigt nach vorn, flach liegend die Oberkante.
       const front = this.boxed ? { x: 1, y: 0, z: 0 } : Math.abs(this.slow.z) < 0.8 * len(this.slow) ? { x: 0, y: 0, z: -1 } : { x: 0, y: 1, z: 0 };
       this.axes = axesOf(this.slow, front);
@@ -121,9 +121,10 @@ export class LiveTracker {
     this.wanted = false;
   }
 
-  /** Ob das Gerät seit 1,5 s ruhig liegt. Etwas Zittern in der Hand ist erlaubt. */
+  /** Ob das Gerät seit 1,5 s ruhig liegt. Etwas Zittern in der Hand ist erlaubt. Gleichmäßiges Bremsen oder Beschleunigen sieht für den Sensor auch ruhig aus, das verrät das GPS. */
   calm(s) {
-    const calm = len(sub(this.smooth, this.slow)) < 0.5 && Math.abs(len(this.slow) - G) < 0.6;
+    const pulls = this.base && s.t - this.base.t < 3 && Math.abs(this.base.rate) > 1;
+    const calm = !pulls && len(sub(this.smooth, this.slow)) < 0.5 && Math.abs(len(this.slow) - G) < 0.6;
     if (!calm) this.calmSince = null;
     else if (this.calmSince === null) this.calmSince = s.t;
     return calm && s.t - this.calmSince >= 1.5;
