@@ -1,4 +1,4 @@
-// Wie oft GPS und OBD-Adapter Werte liefern, gleich wie Pace.kt in der Android-App.
+// Wie oft GPS und OBD-Adapter Werte liefern, gleich wie Takt.kt in der Android-App.
 import { FAST_VALUES, VALUES } from './obd';
 import { decimal } from './sprache';
 

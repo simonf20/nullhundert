@@ -48,8 +48,9 @@ object Radio {
 
     var listener: Listener? = null
 
-    /** Lernt gerade das Gaspedal an, dann bekommt nur er die Fahrzeugdaten. */
+    /** Lernt gerade das Gaspedal an, dann bekommt nur er die Fahrzeugdaten. Läuft eine Messung, etwa in Android Auto gestartet, geht sie vor. */
     var teacher: PedalTeacher? = null
+        get() = field.takeIf { Runs.phase == Phase.OFF }
 
     /** Wie oft die Geräte Werte liefern */
     val obdBeat = ObdBeat()

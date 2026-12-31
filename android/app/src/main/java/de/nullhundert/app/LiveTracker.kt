@@ -175,13 +175,14 @@ class LiveTracker {
         beat = other.beat
         reset()
         if (!same) return
+        boxed = box
+        // Auch die alte Ausgleichsgerade zählt dann nicht mehr, sonst gälte die alte Richtung gleich wieder
+        if (renew && stands) return
         w = sums[0]
         wa = sums[1]
         waa = sums[2]
         wm = means[0]
         wam = means[1]
-        boxed = box
-        if (renew && stands) return
         rest = axes[0]
         forward = axes[1]
         right = axes[2]

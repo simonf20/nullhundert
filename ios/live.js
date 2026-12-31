@@ -68,7 +68,10 @@ export class LiveTracker {
     const { w, wa, waa, wm, wam, axes, boxed, speed } = this;
     const same = Date.now() - this.seen < 60000;
     this.reset();
-    if (same) Object.assign(this, { w, wa, waa, wm, wam, axes: renew && speed < MOVING ? null : axes, boxed });
+    if (!same) return;
+    this.boxed = boxed;
+    // Auch die alte Ausgleichsgerade zählt dann nicht mehr, sonst gälte die alte Richtung gleich wieder
+    if (!(renew && speed < MOVING)) Object.assign(this, { w, wa, waa, wm, wam, axes });
   }
 
   resetPeaks() {

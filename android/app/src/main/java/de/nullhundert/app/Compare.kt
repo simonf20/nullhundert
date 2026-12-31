@@ -222,7 +222,7 @@ fun CompareView(state: UiState, a: SavedRun?, b: SavedRun?, onPick: (Int, SavedR
     // Drehmoment und Leistung folgen dem Schalter in der Leistungskurve
     fun Maxima.whole(key: ObdValue) = if (state.grossCurve) gross[key] else null
     fun Maxima.top(key: ObdValue) = if (key == ObdValue.TORQUE || key == ObdValue.POWER) whole(key) ?: obd[key] else null
-    fun general(run: SavedRun, key: ObdValue) = run.info.obd.getValue(key).map { CarData.travel(run, key, it.value) }.let { if (key in AVERAGED) it.average() else it.max() }
+    fun general(run: SavedRun, key: ObdValue) = CarData.travel(run, key).let { if (key in AVERAGED) it.average() else it.max() }
     // Bei Drehmoment und Leistung steht dabei, ob die Reibung im Motor abgezogen ist
     val texts = stringResource(R.string.less_friction) to stringResource(R.string.with_friction)
     fun kind(key: ObdValue): String {
