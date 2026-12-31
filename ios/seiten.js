@@ -954,7 +954,7 @@ export function DemoSettings({ cfg, onChange, onStart }) {
         {DEMOS.map(([kind, name], i) => <CheckRow key={kind} role="radio" first={!i} label={text(name)} on={demo.kind === kind} onPress={() => set({ kind })} />)}
       </View>
       <Text accessibilityRole="header" style={s.heading}>GPS</Text>
-      <Chips value={demo.gps} onChange={(gps) => set({ gps })} choices={[[null, text('intern iPhone')], ['racebox', 'RaceBox'], ['dragy', 'dragy']]} />
+      <Chips value={demo.gps} onChange={(gps) => set({ gps })} choices={[[null, text('intern')], ['racebox', 'RaceBox'], ['dragy', 'dragy']]} />
       <Text accessibilityRole="header" style={s.heading}>{text('Fahrzeugdaten')}</Text>
       <View style={s.list}><SwitchRow first label={text('OBD-Adapter')} value={demo.obd} onChange={(obd) => set({ obd })} /></View>
       <View style={{ marginTop: 8 }}><GlassButton primary label={text('Demo starten')} onPress={onStart} /></View>

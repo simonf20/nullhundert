@@ -48,8 +48,10 @@ export function makeDistance(meters) {
 }
 export const DEFAULT_DISTANCES = [MILE / 8, MILE / 4].map(makeDistance);
 
-const SPEEDS = [[0, 50], [0, 100], [80, 120], [0, 200], [100, 200], [100, 0]].map(([from, to]) => makeSplit(from, to));
+const SPEEDS = [[0, 50], [0, 100], [0, 200], [60, 100], [80, 120], [100, 200], [100, 0]].map(([from, to]) => makeSplit(from, to));
 export const DEFAULT_SPLITS = [...SPEEDS.filter((s) => !s.brakes), ...DEFAULT_DISTANCES, ...SPEEDS.filter((s) => s.brakes)];
+/** Seit 1.28.2 in jeder Liste, auch in bestehenden */
+export const NEW_SPLITS = [makeSplit(0, 200), makeSplit(60, 100)];
 
 /** Was die Messung selbst auswertet: nur Tempo. Daran erkennt sie einen Lauf, darum gehört immer eine Zeit ab 0 dazu. */
 export function measured(splits) {

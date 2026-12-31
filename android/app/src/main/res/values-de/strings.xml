@@ -216,6 +216,7 @@
     <string name="reset_text">Höchstwerte und Strecke werden zurückgesetzt. Gespeicherte Fahrten bleiben erhalten.</string>
     <string name="demo">Demo</string>
     <string name="demo_play">Demo starten</string>
+    <string name="demo_inner">intern</string>
     <string name="demo_scene">Fahrszenario</string>
     <string name="demo_launch">Aus dem Stand</string>
     <string name="demo_back">Aus dem Stand, Gegenrichtung</string>
