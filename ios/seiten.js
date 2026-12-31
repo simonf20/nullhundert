@@ -105,7 +105,6 @@ export function PowerCard({ run, runs, cfg, onLoad }) {
         <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.power, { color: C.ink }]}>{round5(toPs(kw))} PS<Text style={{ fontSize: 14, fontWeight: '400', letterSpacing: 0, color: C.soft }}> ({round5(kw)} kW)</Text></Text>
         <Text style={s.text}>{round5(toPs(low))}–{round5(toPs(high))} PS <Text style={{ color: C.soft, fontSize: 12 }}>({round5(low)}–{round5(high)} kW)</Text></Text>
         <Text style={s.soft}>{[text(paired ? 'Bei Vollgas, aus Hin- und Rückfahrt.' : 'Bei Vollgas.'), hint].filter(Boolean).join(' ')}</Text>
-        <Text style={[s.soft, { fontSize: 13, marginTop: 4 }]}>{text('Berechnet aus den Fahrzeugdaten in der Garage und der gemessenen Beschleunigung.')}</Text>
       </View>
       <LinkRow label={text('Beladung und Temperatur')} onPress={() => onLoad(run)} />
     </View>
@@ -215,13 +214,29 @@ function placeOf(id, run) {
   return { id, at: list.indexOf(Math.max(...list)), key: { gas: 'g', brake: 'g' }[id] ?? id };
 }
 
-/** Stern neben dem Titel einer Fahrt. fav = { name } oder undefined, onChange meldet das Neue. */
-function FavoriteStar({ fav, onChange }) {
-  const { C } = useTheme();
+/** Zeile über den Kacheln eines Favoriten: Stern und Name */
+function FavoriteLine({ fav }) {
+  const { C, s } = useTheme();
+  if (!fav) return null;
   return (
-    <Pressable accessibilityRole="button" accessibilityState={{ selected: !!fav }} accessibilityLabel={text(fav ? 'Favorit entfernen' : 'Als Favorit markieren')} hitSlop={12} onPress={() => onChange(fav ? undefined : { name: '' })}>
-      <Icon name="star" color={fav ? C.within : C.soft} filled={!!fav} size={26} />
-    </Pressable>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4 }}>
+      <Icon name="star" color={C.within} filled size={20} />
+      <Text numberOfLines={1} style={[s.strong, { flexShrink: 1 }]}>{fav.name || text('Favorit')}</Text>
+    </View>
+  );
+}
+
+/** Knopf am Ende der Seite, der eine Fahrt zum Favoriten macht. fav = { name } oder undefined, onChange meldet das Neue. */
+function FavoriteCard({ fav, onChange }) {
+  const { C, s } = useTheme();
+  return (
+    <View style={s.list}>
+      <Pressable accessibilityRole="button" onPress={() => onChange(fav ? undefined : { name: '' })} style={[s.row, { gap: 10 }]}>
+        <Icon name="star" color={fav ? C.within : C.blue} filled={!!fav} size={22} />
+        <Text style={[s.text, { flex: 1, color: C.blue }]}>{text(fav ? 'Favorit entfernen' : 'Als Favorit markieren')}</Text>
+      </Pressable>
+      {fav && <FavoriteName fav={fav} onChange={onChange} />}
+    </View>
   );
 }
 
@@ -233,7 +248,7 @@ function FavoriteName({ fav, onChange }) {
   return (
     <TextInput
       accessibilityLabel={text('Name des Favoriten')} value={name} onChangeText={setName} onBlur={save} onSubmitEditing={save} maxLength={40} returnKeyType="done"
-      placeholder={text('Name, etwa „Stage 1, trocken“')} placeholderTextColor={C.soft} style={[s.text, { minHeight: 42, marginTop: 8, paddingHorizontal: 12, borderRadius: 12, backgroundColor: C.inner, color: C.ink }]} />
+      placeholder={text('Name, etwa „Stage 1, trocken“')} placeholderTextColor={C.soft} style={[s.text, { minHeight: 42, marginBottom: 14, paddingHorizontal: 12, borderRadius: 12, backgroundColor: C.inner, color: C.ink }]} />
   );
 }
 
@@ -501,13 +516,10 @@ export function DriveDetails({ drive, runs, cfg: settings, onFavorite, onMap, on
   );
   const [big, unit] = distanceText(meters).split(' ');
   return (
-    <Page>
+    <Page automaticallyAdjustKeyboardInsets>
+      <FavoriteLine fav={drive.fav} />
       <View style={s.card}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Text style={[s.strong, { flex: 1 }]}>{text('Aufzeichnung')}, {span(drive)}</Text>
-          <FavoriteStar fav={drive.fav} onChange={(fav) => onFavorite(drive, fav)} />
-        </View>
-        {drive.fav && <FavoriteName key={drive.time} fav={drive.fav} onChange={(fav) => onFavorite(drive, fav)} />}
+        <Text style={s.strong}>{text('Aufzeichnung')}, {span(drive)}</Text>
         <Big value={big} unit={unit} />
         {data && <Rule style={{ marginTop: 8 }} />}
         {data && <Charts data={data} step={data.step} player={player} />}
@@ -539,6 +551,7 @@ export function DriveDetails({ drive, runs, cfg: settings, onFavorite, onMap, on
           {cfg.cars.length > 0 && <LinkRow first={!car} label={text(car ? 'Auto neu zuordnen' : 'Auto zuordnen')} onPress={() => onCar(drive)} />}
         </View>
       )}
+      <FavoriteCard key={drive.time} fav={drive.fav} onChange={(fav) => onFavorite(drive, fav)} />
       <View style={s.list}><LinkRow first danger label={text('Diese Aufzeichnung löschen')} onPress={() => onDelete(drive)} /></View>
     </Page>
   );
@@ -567,7 +580,7 @@ export function RunsPage({ runs: all, drives: allDrives, cfg: settings, onOpen, 
       {!entries.length && (
         <View style={s.card}>
           <Text style={s.soft}>
-            {mine.length && range ? text('Keine Fahrt enthält {x}.', { x: range.title }) : group === 'fav' ? text('Noch keine Favoriten. Öffne eine Fahrt und tippe auf den Stern.') : text('Noch keine Fahrten. Starte auf der Seite „Messen“.')}
+            {mine.length && range ? text('Keine Fahrt enthält {x}.', { x: range.title }) : group === 'fav' ? text('Noch keine Favoriten. Öffne eine Fahrt und tippe ganz unten auf den Stern.') : text('Noch keine Fahrten. Starte auf der Seite „Messen“.')}
           </Text>
         </View>
       )}
@@ -702,7 +715,8 @@ export function RunDetails({ run, runs, cfg: settings, onFavorite, onDelete, onC
   const shownKey = headline(run, cfg).key;
   const car = carOf(run, cfg);
   return (
-    <Page>
+    <Page automaticallyAdjustKeyboardInsets>
+      <FavoriteLine fav={run.fav} />
       <RunValues run={run} cfg={cfg} picked={picked} jump={jump}
         onPick={(x) => {
           setPicked((old) => (old?.key === x.key ? null : x));
@@ -712,17 +726,13 @@ export function RunDetails({ run, runs, cfg: settings, onFavorite, onDelete, onC
           setPicked(null);
           setJump(place);
         }} />
-      {timings(run, cfg).length > 0 && <Text style={[s.soft, styles.hint]}>{text('Zeit oder Weg antippen zeigt nur diesen Abschnitt im Diagramm, ein Höchstwert springt an seine Stelle.')}</Text>}
       {timings(run, cfg).some(([x]) => usesRollout(x, cfg)) && (
         <Text style={[s.soft, styles.hint]}>{text('Zeiten ab 0 mit 1-ft-Rollout')}</Text>
       )}
       <View style={s.card}>
         <View style={{ flexDirection: 'row', gap: 12 }}>
           <View style={{ flex: 1, gap: 2 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Text style={[s.strong, { fontSize: 22, flexShrink: 1 }]}>{headline(run, cfg).title}</Text>
-              <FavoriteStar fav={run.fav} onChange={(fav) => onFavorite(run, fav)} />
-            </View>
+            <Text style={[s.strong, { fontSize: 22 }]}>{headline(run, cfg).title}</Text>
             <Comparison run={run} runs={runs} cfg={cfg} />
           </View>
           <View style={{ alignItems: 'flex-end' }}>
@@ -730,7 +740,6 @@ export function RunDetails({ run, runs, cfg: settings, onFavorite, onDelete, onC
             {headlineSide(run, cfg) && <Text style={[s.soft, tabular, { fontSize: 15, fontWeight: '600' }]}>{headlineSide(run, cfg).join(' ')}</Text>}
           </View>
         </View>
-        {run.fav && <FavoriteName key={run.time} fav={run.fav} onChange={(fav) => onFavorite(run, fav)} />}
         <Weather run={run} />
         <Rule style={{ marginTop: 14 }} />
         <RunCharts key={`${run.time} ${shownKey} ${!!picked} ${jump?.id}`} run={run} runs={runs} cfg={cfg} only={!!picked} jump={jump} player={player} />
@@ -761,6 +770,7 @@ export function RunDetails({ run, runs, cfg: settings, onFavorite, onDelete, onC
           {cfg.cars.length > 0 && <LinkRow first={!car} label={text(car ? 'Auto neu zuordnen' : 'Auto zuordnen')} onPress={() => onCar(run)} />}
         </View>
       )}
+      <FavoriteCard key={run.time} fav={run.fav} onChange={(fav) => onFavorite(run, fav)} />
       <View style={s.list}><LinkRow first danger label={text('Diese Fahrt löschen')} onPress={() => onDelete(run)} /></View>
     </Page>
   );
@@ -1021,7 +1031,7 @@ export function SettingsPage({ toDevices, cfg, onChange, off, onDemo, onConfig, 
 }
 
 const styles = StyleSheet.create({
-  page: { paddingHorizontal: 16, paddingTop: 8, gap: 12 },
+  page: { paddingHorizontal: 16, paddingTop: 18, gap: 12 },
   bigRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   big: { fontSize: 88, fontWeight: '700', letterSpacing: -3.5, flexShrink: 1, ...tabular },
   runTime: { fontSize: 30, marginTop: -2, fontWeight: '700', letterSpacing: -0.8, ...tabular },

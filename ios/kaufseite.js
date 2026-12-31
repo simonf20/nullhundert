@@ -129,7 +129,7 @@ export function ProCard({ title, text, onOpen }) {
 }
 
 const styles = StyleSheet.create({
-  page: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 20, gap: 12 },
+  page: { paddingHorizontal: 16, paddingTop: 18, paddingBottom: 20, gap: 12 },
   hint: { paddingHorizontal: 4, fontSize: 13 },
   offer: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 68, borderRadius: 22, borderCurve: 'continuous', borderWidth: 1.5, paddingHorizontal: 18, paddingVertical: 12 },
 });

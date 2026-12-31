@@ -18,7 +18,7 @@ const symbol = (name) => ({ type: 'sfSymbol', name });
 const bar = (colors) => ({ hideShadow: true, translucent: true, ...(GLASS ? { backgroundColor: 'transparent' } : { backgroundColor: `${colors.ground}B3`, blurEffect: 'regular' }) });
 const edge = (top) => (GLASS ? { scrollEdgeEffects: { top, bottom: 'automatic', left: 'automatic', right: 'automatic' } } : null);
 const SOFT = edge('soft');
-const HARD = edge('hard'); // in Blättern, sonst ist der Titel über der Karte kaum zu lesen
+const NONE = edge('hidden'); // Blätter haben ihren eigenen durchscheinenden Kopf
 
 let openList = null;
 /** Meldet an, wie eine lange Auswahl als Blatt aufgeht: open({ title, options }). */
@@ -44,9 +44,9 @@ const pageHeader = (colors, title, profile) => ({
   ),
 });
 
-/** Blätter haben einen schlichten Kopf, im dunklen Design grau durchscheinend. over = Titel über einer Karte: Schrift auf einer Kapsel in der Farbe des Designs, sonst ginge sie auf der Karte unter. */
+/** Blätter haben einen schlichten Kopf, leicht durchscheinend, damit der Inhalt sichtbar darunter durchrollt. over = Titel über einer Karte: Schrift auf einer Kapsel in der Farbe des Designs, sonst ginge sie auf der Karte unter. */
 const sheetHeader = (colors, title, dark, over) => ({
-  ...bar(colors), ...(dark && !over && { backgroundColor: `${colors.bar}CC`, blurEffect: 'systemThinMaterialDark' }), title: over ? '' : title, titleColor: colors.ink,
+  ...bar(colors), ...(!over && { backgroundColor: `${colors.bar}80`, blurEffect: dark ? 'systemUltraThinMaterialDark' : 'systemUltraThinMaterialLight' }), title: over ? '' : title, titleColor: colors.ink,
   ...(over && {
     children: (
       <ScreenStackHeaderCenterView>
@@ -71,7 +71,7 @@ function Sheet({ id, title, over, onClose, action, content, band, signal }) {
   const { C, dark } = useTheme();
   return (
     <Item
-      id={id} colors={C} stackPresentation="pageSheet" onDismissed={onClose} {...HARD}
+      id={id} colors={C} stackPresentation="pageSheet" onDismissed={onClose} {...NONE}
       config={{
         ...sheetHeader(C, title, dark, over),
         headerLeftBarButtonItems: [{ type: 'button', icon: symbol('xmark'), accessibilityLabel: t('Schließen'), onPress: onClose }],
