@@ -1,0 +1,9 @@
+name: Abdruck
+on: { push: { branches: ['ansehen'] } }
+jobs:
+  abdruck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/cache/restore@v4
+        with: { path: ~/.android/debug.keystore, key: testschluessel }
+      - run: keytool -list -v -keystore ~/.android/debug.keystore -storepass android | grep "SHA1:"
