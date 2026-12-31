@@ -42,8 +42,8 @@ export function qualityRows(run, cfg) {
     [t('Wertung'), reason ? t('Ungültig') : t('Gültig'), reason ? 'bad' : 'good'],
     side && [t(split.meters ? 'Geschwindigkeit nach {x}' : 'Distanz {x}', { x: split.label }), side.join(' ')],
     // Die Quellen stehen nur da, wenn nicht beide das iPhone sind
-    (run.gps || run.boxed) && [t('GPS Quelle'), run.gps === 'obd' ? 'iPhone + OBD' : GPS_KINDS[run.gps]?.label ?? 'iPhone'],
-    (run.gps || run.boxed) && [t('Gyro Quelle'), run.boxed ? 'RaceBox' : 'iPhone'],
+    (run.gps || run.boxed) && [t('GPS Quelle'), run.gps === 'obd' ? 'iPhone + OBD' : GPS_KINDS[run.gps]?.label ?? t('intern iPhone')],
+    (run.gps || run.boxed) && [t('Gyro Quelle'), run.boxed ? 'RaceBox' : t('intern iPhone')],
     [t('Positionsgenauigkeit'), `±${run.gps ? decimal(accuracy, 1) : Math.round(accuracy)} m`],
     [t('Steigung'), grade === null ? t('unbekannt') : `${signed(grade * 100, 1)} % ±${decimal(gradeSigma * 100, 1)}`],
     level && [t('Korrigierte Zeit'), `${sec(level.seconds)} s ±${sec(level.sigma)}`],
