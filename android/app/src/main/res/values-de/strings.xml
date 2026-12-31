@@ -961,7 +961,6 @@
     <string name="pro_engine_title">Fahrten auswerten</string>
     <string name="pro_engine_text">Analyse, Vergleich und Tools sind Bestandteil von Nullhundert PRO. Eine Demo zeigt den vollen Funktionsumfang.</string>
     <string name="pro_see">Nullhundert PRO anzeigen</string>
-    <string name="sources_tile">Statusbar (GPS, Kalibrierung, OBD)</string>
     <string name="calibration">Kalibrierung</string>
     <string name="open_drive">Fahrt öffnen</string>
     <string name="yes">Ja</string>

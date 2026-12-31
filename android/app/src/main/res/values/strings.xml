@@ -963,7 +963,6 @@
     <string name="pro_engine_title">Evaluate runs</string>
     <string name="pro_engine_text">Analysis, comparison and tools are part of Nullhundert PRO. A demo shows the full range of functions.</string>
     <string name="pro_see">Show Nullhundert PRO</string>
-    <string name="sources_tile">Status bar (GPS, calibration, OBD)</string>
     <string name="calibration">Calibration</string>
     <string name="open_drive">Open drive</string>
     <string name="yes">Yes</string>

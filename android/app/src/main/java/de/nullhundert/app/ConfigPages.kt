@@ -64,9 +64,9 @@ enum class Force(@param:StringRes val title: Int) {
 
 /** Kacheln je Seite in der Reihenfolge ab Werk */
 enum class Tile(@param:StringRes val title: Int, @param:StringRes val page: Int) {
-    SOURCES(R.string.sources_tile, R.string.car_tab_measure), MAIN(R.string.main_tile, R.string.car_tab_measure), LIVE(R.string.live_values, R.string.car_tab_measure),
+    SOURCES(R.string.status, R.string.car_tab_measure), MAIN(R.string.main_tile, R.string.car_tab_measure), LIVE(R.string.live_values, R.string.car_tab_measure),
     LAST(R.string.last_run_tile, R.string.car_tab_measure), BEST(R.string.best_values, R.string.car_tab_measure),
-    SOURCES_LIVE(R.string.sources_tile, R.string.live), DIAL(R.string.main_tile, R.string.live), VALUES(R.string.values, R.string.live)
+    SOURCES_LIVE(R.string.status, R.string.live), DIAL(R.string.main_tile, R.string.live), VALUES(R.string.values, R.string.live)
 }
 
 /** Wie der Status aussieht: als Zeile ohne Kachel, in einer oder in drei Kacheln */
