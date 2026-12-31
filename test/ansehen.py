@@ -126,7 +126,7 @@ try:
     pic('c06'); G.state.update(lehre=0,ped=14)
     time.sleep(4); drive(); time.sleep(4); pic('c07_lauf')
     S('cmd media_session dispatch pause'); time.sleep(3); pic('c08_pause'); S('cmd media_session dispatch play'); time.sleep(3); pic('c09_weiter')
-    tap('Messung beenden',scroll=2); time.sleep(2); pic('c10_ende'); tap('Fahrten',last=True); time.sleep(1); pic('c11_fahrten'); erste(); time.sleep(1); pic('c12_fahrt')
+    S('input tap 540 2055'); time.sleep(2); pic('c10_ende'); S('input tap 943 2247'); time.sleep(2); pic('c11_fahrten'); erste(); time.sleep(1); pic('c12_fahrt')
     for k in range(6): runter(); pic(f'c13_fahrt{k}')
     names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
     for x in names:
