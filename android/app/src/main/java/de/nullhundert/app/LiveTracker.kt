@@ -33,7 +33,7 @@ class Live(
     val peakRight: Double = 0.0,
 )
 
-/** good heißt genau genug zum Messen, source ist ein externes GPS, rate seine gemessene Abtastrate in Hz. */
+/** good heißt genau genug zum Messen, source ist ein externes GPS oder OBD, wenn das Tempo vom Adapter kommt, rate seine gemessene Abtastrate in Hz. */
 class GpsStatus(val on: Boolean = false, val good: Boolean = false, val source: GpsKind? = null, val accuracy: Double? = null, val rate: Double? = null)
 
 private const val HOLD = 30_000L // ms, so lange gilt im Stand der letzte GPS-Wert
@@ -50,7 +50,7 @@ class GpsSignal {
 
     fun note(fix: Fix, now: Long = System.currentTimeMillis()) {
         val fine = fix.accuracy == null || fix.accuracy <= SavedRun.MAX_ACCURACY
-        val from = fix.source.takeIf { it != GpsKind.OBD }
+        val from = fix.source
         val fresh = !status(now).on
         val old = accuracy
         accuracy = if (fresh || old == null || fix.accuracy == null || from != source) fix.accuracy else old * 0.7 + fix.accuracy * 0.3

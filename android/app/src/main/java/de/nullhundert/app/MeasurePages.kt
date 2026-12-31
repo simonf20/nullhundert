@@ -144,7 +144,7 @@ internal val AMBER = Color(0xFFFF9500)
 private const val RECENT = 10 * 60_000L // So lange bleibt ein verlorener OBD-Adapter rot
 
 private const val TURN = 5000L // ms, so lange steht jede Angabe im Statuslauf
-private val BRIEF = longArrayOf(8000, 2000) // ms, während der Messung: Abweichung, dann kurz die Satelliten
+private val BRIEF = longArrayOf(8000, 2000) // ms, während der Messung: Abweichung, dann kurz die Quelle
 
 /** Kurzer Name des OBD-Adapters für die Statuszeile */
 private fun shortName(name: String) = name.split(' ', '_').take(2).joinToString(" ").take(14)
@@ -152,7 +152,7 @@ private fun shortName(name: String) = name.split(' ', '_').take(2).joinToString(
 /**
  * Status auf „Messen“ und „Live“: GPS, Kalibrierung und OBD in einer Zeile. Der Punkt bleibt stehen, der Text daneben wechselt.
  * Vor der Messung lösen sich GPS, Abweichung und Satelliten ab, dazu die gemessene Abtastrate, im selben Takt Kalibrierung und RaceBox Gyro sowie OBD, Abtastrate und Name des Adapters. Ist das Gaspedal noch nicht angelernt, ist der Punkt orange und der Hinweis läuft mit. Was nicht bekannt ist, fällt weg.
- * Während der Messung bleibt die Abweichung stehen, die Satelliten kommen kurz dazwischen, daneben stehen Kalibrierung und OBD mit seiner Abtastrate. Ohne Statuslauf wechselt ein Tipp auf GPS.
+ * Während der Messung bleibt die Abweichung stehen, die Quelle samt Abtastrate kommt kurz dazwischen, daneben stehen Kalibrierung und OBD mit seiner Abtastrate. Ohne Statuslauf wechselt ein Tipp auf GPS.
  * Ohne live ist kein Sensor an, etwa ohne Erlaubnis für den Standort. onCalibrate richtet den Sensor neu aus, onObd öffnet die Geräte.
  */
 @Composable
@@ -163,7 +163,7 @@ private fun SourceBar(state: UiState, live: Live?, onCalibrate: () -> Unit, onOb
     val satellites = when {
         !gps.on -> null
         state.demo -> 17
-        gps.source != null -> state.devices.find { it.first.kind != null }?.second?.satellites
+        gps.source != null && gps.source != GpsKind.OBD -> state.devices.find { it.first.kind != null }?.second?.satellites
         else -> MotionSensors.used?.takeIf { it > 0 }
     }
     val obd = if (state.demo) Runs.demoObd else state.devices.any { it.first.kind == null && it.second.state == LinkState.ON }
@@ -171,9 +171,12 @@ private fun SourceBar(state: UiState, live: Live?, onCalibrate: () -> Unit, onOb
     val measuring = state.phase != Phase.OFF
     val spread = gps.accuracy?.takeIf { gps.on }?.let { "±${Garage.decimal(it, 1)} m" }
     val count = satellites?.let { stringResource(R.string.sats, it) }
-    val gpsName = gps.source?.label?.takeIf { gps.on }?.let { "$it GPS" } ?: "GPS"
+    // Kommt das Tempo vom OBD-Adapter, liefert das Handy-GPS nur noch Ort und Abgleich
+    val gpsName = gps.source?.takeIf { gps.on }?.let { if (it == GpsKind.OBD) "OBD GPS" else "${it.label} GPS" } ?: "GPS"
     val details = listOfNotNull(spread, count)
-    val gpsSteps = if (measuring && details.isNotEmpty()) details else listOf(gpsName) + details + listOfNotNull(gps.rate?.takeIf { gps.on }?.let(Takt::gps))
+    // Während der Messung steht kurz die Quelle samt Abtastrate da. Beim Tempo vom Adapter gehört die Rate zu OBD und steht dort.
+    val gpsFrom = gps.rate?.takeIf { gps.on && gps.source != GpsKind.OBD }?.let { "${gps.source?.label ?: "GPS"} ${Takt.gps(it)}" } ?: gpsName
+    val gpsSteps = if (measuring) listOfNotNull(spread, gpsFrom) else listOf(gpsName) + details + listOfNotNull(gps.rate?.takeIf { gps.on }?.let(Takt::gps))
     val pace = if (obd) Radio.obdRate?.let(Takt::hz) else null
     val untaught = obd && CarData.needsPedal
     val teach = stringResource(R.string.pedal_teach)
