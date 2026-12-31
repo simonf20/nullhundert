@@ -693,7 +693,7 @@ function Turning({ text, style }) {
     show.setValue(0.15);
     Animated.timing(show, { toValue: 1, duration: 260, useNativeDriver: true }).start();
   }, [word]);
-  return <Animated.Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.2} style={[style, { opacity: show }]}>{text}</Animated.Text>;
+  return <Animated.Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} maxFontSizeMultiplier={1.2} style={[style, { opacity: show }]}>{text}</Animated.Text>;
 }
 
 /**
@@ -726,10 +726,10 @@ export function SourceBar({ live: source, look, turning, measuring, idle, obd, o
   const pace = obd.on ? obd.rate() : null;
   const pick = (...list) => { const known = list.filter(Boolean); return known[at % known.length]; };
   const item = (name, color) => (
-    <View style={[styles.source, three && { backgroundColor: C.card, borderRadius: 18, borderCurve: 'continuous', paddingVertical: 8 }]}>
+    <View style={[styles.source, three && { backgroundColor: C.card, borderRadius: 18, borderCurve: 'continuous', paddingVertical: 8, paddingHorizontal: 5 }]}>
       <View style={styles.sourceName}>
         <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: color }} />
-        <Turning text={name} style={[s.soft, tabular, { color: C.ink, fontSize: 14, flexShrink: 1 }]} />
+        <Turning text={name} style={[s.soft, tabular, { color: C.ink, fontSize: 13, flexShrink: 1 }]} />
       </View>
     </View>
   );
@@ -741,7 +741,7 @@ export function SourceBar({ live: source, look, turning, measuring, idle, obd, o
         {item(pick(...steps), good ? C.live : on ? C.within : asleep ? C.off : C.lost)}
       </Pressable>
       <Pressable
-        accessibilityRole="button" accessibilityLabel={[t('Kalibrierung'), boxed && 'RaceBox', t(aligned ? 'Ja' : settling ? 'läuft' : 'Nein')].filter(Boolean).join(', ')} disabled={asleep} style={styles.third}
+        accessibilityRole="button" accessibilityLabel={[t('Kalibrierung'), boxed && 'RaceBox', t(aligned ? 'Ja' : settling ? 'läuft' : 'Nein')].filter(Boolean).join(', ')} disabled={asleep} style={three ? styles.third : styles.narrow}
         onPress={() => Alert.alert(t('Kalibrieren?'), `${t('Gyrosensor: {x}', { x: boxed ? 'RaceBox' : t('intern iPhone') })}\n\n${t(boxed ? 'Voraussetzung: Stillstand auf ebener Fläche, RaceBox fest montiert und in Fahrtrichtung ausgerichtet. Beim nächsten Beschleunigen wird die Ausrichtung verfeinert.' : 'Voraussetzung: Stillstand auf ebener Fläche, Smartphone in der Halterung mit Display zum Fahrer oder flach liegend mit der Oberkante in Fahrtrichtung. Beim nächsten Beschleunigen wird die Ausrichtung verfeinert.')}`, [
           { text: t('Abbrechen'), style: 'cancel' }, { text: t('Kalibrieren'), onPress: onCalibrate },
         ])}>
@@ -1050,8 +1050,9 @@ const styles = StyleSheet.create({
   stateNumber: { fontSize: 88, fontWeight: '700', letterSpacing: -3.5, flexShrink: 1, ...tabular },
   headRoom: { position: 'absolute', top: 0, left: 0, right: 0, height: 220 }, // reicht für die Titelleiste
   tile: { flex: 1, borderRadius: 16, borderCurve: 'continuous', paddingHorizontal: 10, paddingVertical: 9, gap: 1 },
-  source: { paddingHorizontal: 6, gap: 1, minHeight: 30, justifyContent: 'center' },
+  source: { paddingHorizontal: 3, gap: 1, minHeight: 30, justifyContent: 'center' },
   third: { flex: 1 },
+  narrow: { flex: 0.8 }, // „Kalibrierung“ ist kürzer als die Angaben daneben
   sourceName: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
   sources: { flexDirection: 'row', alignItems: 'stretch', paddingHorizontal: 8 },
   tileBig: { paddingHorizontal: 12, paddingVertical: 10, gap: 2 },
