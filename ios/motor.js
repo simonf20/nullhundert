@@ -285,32 +285,47 @@ function detailsOf(run, parts, fuel) {
   const [air, fill, load, plate] = [full('maf'), full('fill'), full('load'), full('throttle')];
   const [intake, coolant, oil, exhaust, front, rear] = ['intake', 'coolant', 'oil', 'exhaust', 'catFront', 'catRear'].map((key) => range(obd[key]));
   const row = (on, item) => (on ? [item()] : []);
+  const wish = shortfall(obd.torqueGoal, obd.torque, run, parts);
+  const volt = range(obd.volt);
+  const mixture = [
+    ...row(mix, () => ['Lambda, Mittel', mix.mean, '', 2]), ...row(mix, () => ['Lambda, max.', mix.max, '', 2]), ...row(goal, () => ['Lambda (Soll)', goal.mean, '', 2]),
+    ...row(short || long, () => ['Korrektur gesamt', (short?.mean ?? 0) + (long?.mean ?? 0), '%', 1]),
+  ];
+  const supply = [
+    ...row(rail, () => ['Kraftstoffdruck, min.', rail.min, 'bar', 0]), ...row(rail, () => ['Kraftstoffdruck, max.', rail.max, 'bar', 0]), ...row(burn, () => ['Verbrauch, max.', burn.max, 'l/h', 0]),
+    ...row(obd.fuel?.length > 1, () => ['Verbrauch der Fahrt', amountOf(obd.fuel), 'ml', 0]), ...row(inject, () => ['Einspritzbeginn', inject.mean, '°', 0]),
+  ];
+  const fumes = [
+    ...row(exhaust, () => ['Abgas, max.', exhaust.max, '°C', 0]), ...row(front, () => ['Kat vorn, max.', front.max, '°C', 0]), ...row(rear, () => ['Kat hinten, max.', rear.max, '°C', 0]),
+  ];
   return [
     ['Ladedruck', [
       ...row(boost, () => ['Höchster Druck', boost.max, 'bar', 2]), ...row(boost, () => ['bei Drehzahl', turn(boost.rpm), 'U/min', 0]),
       ...row(boost?.build != null, () => ['Aufbau bis 90 %', boost.build, 's', 1]), ...row(boost?.build != null, () => ['Volles Drehmoment ab', turn(boost.buildRpm), 'U/min', 0]),
       ...row(boost && push?.goal > 0.2, () => ['Vorgabe', push.goal, 'bar', 2]), ...row(boost && push?.goal > 0.2, () => ['Abweichung', -push.gap, 'bar', 2]),
     ]],
+    ['Drehmoment gegen Vorgabe', wish?.goal > 0 ? [['Ist, Mittel', wish.goal - wish.gap, 'Nm', 0], ['Vorgabe', wish.goal, 'Nm', 0], ['Abweichung', -wish.gap, 'Nm', 0], ['Abweichung', (-100 * wish.gap) / wish.goal, '%', 1]] : []],
     ['Zündung und Klopfen', [
       ...row(retard, () => ['Stärkste Rücknahme', retard.drop, '°', 1]), ...row(retard?.drop >= RETARD && retard.rpm, () => ['bei Drehzahl', turn(retard.rpm), 'U/min', 0]),
       ...row(retard, () => ['Rücknahmen ab 4°', retard.count, '', 0]), ...row(timing, () => ['Zündwinkel, Mittel', timing.mean, '°', 1]), ...row(timing, () => ['Zündwinkel, min.', timing.min, '°', 1]),
     ]],
-    ['Gemisch und Kraftstoff', [
-      ...row(mix, () => ['Lambda, Mittel', mix.mean, '', 2]), ...row(mix, () => ['Lambda, max.', mix.max, '', 2]), ...row(goal, () => ['Lambda (Soll)', goal.mean, '', 2]),
-      ...row(rail, () => ['Kraftstoffdruck, min.', rail.min, 'bar', 0]), ...row(rail, () => ['Kraftstoffdruck, max.', rail.max, 'bar', 0]), ...row(burn, () => ['Verbrauch, max.', burn.max, 'l/h', 0]),
-      ...row(short || long, () => ['Korrektur gesamt', (short?.mean ?? 0) + (long?.mean ?? 0), '%', 1]), ...row(inject, () => ['Einspritzbeginn', inject.mean, '°', 0]),
-    ]],
+    // Allein lohnt ein einzelner Wert keine Seite
+    ...(mixture.length > 1 && supply.length > 1 ? [['Gemisch', mixture], ['Kraftstoff', supply]] : [['Gemisch und Kraftstoff', [...mixture, ...supply]]]),
     ['Luft und Last', [
       ...row(air, () => ['Luftmasse, max.', air.max, 'g/s', 0]), ...row(fill, () => ['Füllung, max.', fill.max, '%', 0]), ...row(load, () => ['Motorlast, max.', load.max, '%', 0]),
       ...row(plate, () => ['Drosselklappe, min.', plate.min, '%', 0]),
     ]],
     ['Temperaturen', [
       ...row(intake, () => ['Ansaugluft am Start', intake.first, '°C', 0]), ...row(intake, () => ['Ansaugluft, Anstieg', intake.max - intake.first, '°C', 0]),
-      ...row(coolant, () => ['Kühlwasser, max.', coolant.max, '°C', 0]), ...row(oil, () => ['Öl, max.', oil.max, '°C', 0]), ...row(exhaust, () => ['Abgas, max.', exhaust.max, '°C', 0]),
-      ...row(front || rear, () => ['Katalysator, max.', Math.max(front?.max ?? 0, rear?.max ?? 0), '°C', 0]),
+      ...row(coolant, () => ['Kühlwasser, max.', coolant.max, '°C', 0]), ...row(oil, () => ['Öl, max.', oil.max, '°C', 0]), ...(fumes.length > 1 ? [] : fumes),
     ]],
+    ['Abgas', fumes],
+    ['Bordspannung', volt ? [['Spannung, min.', volt.min, 'V', 1], ['Spannung, max.', volt.max, 'V', 1]] : []],
   ].filter(([, items]) => items.length > 1);
 }
+
+/** Verbrauchte Menge in ml aus dem Verbrauch in l/h */
+const amountOf = (rows) => rows.slice(1).reduce((all, [t, v], i) => all + (((v + rows[i][1]) / 2) * (t - rows[i][0])) / 3.6, 0);
 
 /** Hinweise zum Zustand: [{ key, state: 'good' | 'watch' | 'bad', value, extra }]. Nur was sich messen ließ. */
 function checksOf(run, parts, fuel, codes) {

@@ -2,7 +2,7 @@
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { FORCES, Icon, LinkRow, Rule, tabular, useTheme } from './anzeige';
-import { PairCharts } from './diagramm';
+import { Mark, PairCharts, RunChips } from './diagramm';
 import { obdShown, obdUnit, powerName, toPower, toUnit, turnPower, unitName } from './einheit';
 import { carOf, toPs } from './garage';
 import { date, marksOf, maximaOf, rolloutOf, steps, timingFor, wayOf } from './laeufe';
@@ -18,13 +18,6 @@ const number = (v, digits = 0) => decimal(v, digits).replace('-', '−');
 const WORSE = ['#B35A00', '#FF9F0A'];
 /** Bei diesen Werten sagt das Mittel mehr als der höchste. */
 const AVERAGED = ['timing', 'mix', 'lambda', 'trimShort', 'trimLong', 'volt', 'tank', 'ethanol', 'battery', 'outside'];
-
-/** Strich wie in den Diagrammen */
-const Mark = ({ dashed, color }) => (
-  <View style={{ width: 22, flexDirection: 'row', gap: 3 }}>
-    {(dashed ? [6, 6, 4] : [22]).map((width, i) => <View key={i} style={{ width, height: 3, borderRadius: 2, backgroundColor: color }} />)}
-  </View>
-);
 
 /** Karte mit den Werten beider Fahrten. rows = [[Name, erste, zweite, Einheit, Nachkommastellen, mehr ist besser oder null, ab diesem Unterschied zählt es]]. unit = Einheit der Spalten, eine andere steht in Klammern hinter dem Namen. */
 function Table({ title, rows, note, unit: common }) {
@@ -50,7 +43,7 @@ function Table({ title, rows, note, unit: common }) {
         const gap = level ? '±0' : `${difference > 0 ? '+' : ''}${number(difference, digits)}`;
         return (
           <Pressable key={`${label}${i}`} accessible disabled={unit !== powerName()} onPress={turnPower} style={[styles.line, styles.row, i > 0 && s.divider]}>
-            <Text numberOfLines={2} style={[s.soft, styles.name, { fontSize: 13 }]}>{label}{unit && unit !== common ? <Text style={{ fontSize: 11 }}> [{unit.replace('/', '\u2060/\u2060')}]</Text> : null}</Text>
+            <Text numberOfLines={3} style={[s.soft, styles.name, { fontSize: 13 }]}>{label}{unit && unit !== common ? <Text style={{ fontSize: 11 }}> [{unit.replace('/', '\u2060/\u2060')}]</Text> : null}</Text>
             {[number(x, digits), number(y, digits), gap].map((value, n) => (
               <Text
                 key={n} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}
@@ -66,8 +59,8 @@ function Table({ title, rows, note, unit: common }) {
   );
 }
 
-/** pair = [erste, zweite Fahrt], about(run) = Kurztext, onPick(0 oder 1) öffnet die Auswahl, onSpot merkt den Startpunkt der ersten, onNet(an) zieht in der Leistungskurve die Reibung ab. spot = gemerkter Startpunkt */
-export function CompareView({ pair: [a, b], about, onPick, onSwap, onSpot, onShare, onNet, spot, runs, cfg, onDemo }) {
+/** pair = [erste, zweite Fahrt], about(run) = Kurztext, onPick(0 oder 1) öffnet die Auswahl, onNet(an) zieht in der Leistungskurve die Reibung ab */
+export function CompareView({ pair: [a, b], about, onPick, onSwap, onShare, onNet, runs, cfg, onDemo }) {
   const { C, s } = useTheme();
   const both = a && b;
   const motor = both && [a, b].every((r) => hasEngine(r, carOf(r, cfg)));
@@ -98,7 +91,7 @@ export function CompareView({ pair: [a, b], about, onPick, onSwap, onSpot, onSha
   const downs = cfg.splits.filter((x) => x.brakes);
   const roll = (r) => (cfg.rollout ? rolloutOf(r) : 0);
   const marks = [a, b].map((r) => new Map(marksOf(r, cfg).map((x) => [x.name, { seconds: x.seconds - roll(r), kmh: x.kmh }])));
-  const tens = [a, b].map((r) => new Map(steps(r).map(([label, seconds]) => [label, seconds - roll(r)])));
+  const tens = [a, b].map((r) => new Map(steps(r).map(([label, seconds, meters]) => [label, { seconds: seconds - roll(r), meters }])));
   const high = [a, b].map((r) => maximaOf([r], [], cfg));
   const driven = (r) => {
     const found = estimate(r, runs, cfg);
@@ -115,9 +108,15 @@ export function CompareView({ pair: [a, b], about, onPick, onSwap, onSpot, onSha
       return mean ? list.reduce((sum, v) => sum + v, 0) / list.length : Math.max(...list);
     };
     const top = (r, n) => (['torque', 'power'].includes(key) ? high[n].obd[key] : of(r)); // ohne die Reibung im Motor
-    return [t(mean ? '{x}, Mittel' : '{x}, max.', { x: t(name) }), obdShown(key, top(a, 0)), obdShown(key, top(b, 1)), obdUnit(key, unitText(unit)), digits, null];
+    // Bei Drehmoment und Leistung steht dabei, ob die Reibung im Motor abgezogen ist
+    const net = [a, b].map((r) => !!(r.net || carOf(r, cfg)?.ccm));
+    const kind = ['torque', 'power'].includes(key) && net[0] === net[1] ? `, ${t(net[0] ? 'abzgl. Reibung' : 'inkl. Reibung')}` : '';
+    return [t(mean ? '{x}, Mittel' : '{x}, max.', { x: t(name) }) + kind, obdShown(key, top(a, 0)), obdShown(key, top(b, 1)), obdUnit(key, unitText(unit)), digits, null];
   };
   const [fa, fb] = motor ? [headFigures(a, ia), headFigures(b, ib)] : [{}, {}];
+  // Angaben des Fahrzeugs je nach Schalter in der Leistungskurve mit oder ohne Reibung, aus der Fahrt immer ohne
+  const loss = [ia, ib].map((x) => (x?.measured ? (x.friction === 'without' ? 'abzgl. Reibung' : 'inkl. Reibung') : null));
+  const reported = (name) => (loss[0] && loss[0] === loss[1] ? `${t('{x} über OBD', { x: t(name) })}, ${t(loss[0])}` : t(name));
   const shifts = motor ? ia.shifts.map((x) => [x, ib.shifts.find((y) => y.from === x.from && y.to === x.to)]).filter(([, y]) => y) : [];
   return (
     <>
@@ -133,22 +132,10 @@ export function CompareView({ pair: [a, b], about, onPick, onSwap, onSpot, onSha
               : t('Abstand der Startpunkte: {x}. Bei identischem Startpunkt ist der Vergleich genauer.', { x: place.meters >= 1000 ? `${decimal(place.meters / 1000, 1)} km` : `${place.meters} m` })}
         </Text>
       )}
-      {onSpot && (
-        <View style={s.list}><LinkRow first label={t(spot?.time === a.time ? 'Startpunkt gespeichert' : 'Startpunkt von Fahrt 1 verwenden')} onPress={() => onSpot(a)} /></View>
-      )}
-
+      {motor && ia.torque.length > 0 && ib.torque.length > 0 && !ia.electric === !ib.electric && <PowerCurve info={ia} other={ib} front={front} onFront={setFront} onNet={onNet} />}
       <View style={s.card}>
         <Text accessibilityRole="header" style={[s.strong, { marginBottom: 10 }]}>{t('Verlauf')}</Text>
-        <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', gap: 6, marginHorizontal: -6 }}>
-          {[a, b].map((r, n) => (
-            <Pressable
-              key={n} accessibilityRole="radio" accessibilityState={{ selected: front === n }} hitSlop={6} onPress={() => setFront(n)}
-              style={[styles.legend, front === n && { backgroundColor: C.inner }]}>
-              <Mark dashed={n > 0} color={front === n ? C.blue : C.soft} />
-              <Text style={[s.soft, { fontSize: 14 }, front === n && { color: C.ink, fontWeight: '600' }]}>{t('Fahrt {x}', { x: n + 1 })}</Text>
-            </Pressable>
-          ))}
-        </View>
+        <RunChips front={front} onFront={setFront} />
         <PairCharts key={`${a.time} ${b.time}`} run={a} other={b} front={front} cfg={cfg} keys={wanted} />
       </View>
 
@@ -162,7 +149,8 @@ export function CompareView({ pair: [a, b], about, onPick, onSwap, onSpot, onSha
           const y = marks[1].get(name);
           return y ? [[name, x.seconds, y.seconds, 's', 2, false, 0.05], [t('Geschw. dort'), toUnit(x.kmh), toUnit(y.kmh), unitName(), 1, true, 0.5]] : [];
         })} />
-      <Table title={t('Zwischenzeiten')} unit="s" rows={[...tens[0]].map(([label, x]) => [`${label} ${unitName()}`, x, tens[1].get(label), 's', 2, false, 0.05])} />
+      <Table title={t('Zwischenzeiten')} unit="s" rows={[...tens[0]].map(([label, x]) => [`${label} ${unitName()}`, x.seconds, tens[1].get(label)?.seconds, 's', 2, false, 0.05])} />
+      <Table title={t('Teildistanzen')} unit="m" rows={[...tens[0]].map(([label, x]) => [`${label} ${unitName()}`, x.meters, tens[1].get(label)?.meters, 'm', 1, false, 0.5])} />
       <Table
         title={t('Höchstwerte')}
         rows={[
@@ -172,13 +160,12 @@ export function CompareView({ pair: [a, b], about, onPick, onSwap, onSpot, onSha
       <Table
         title={t('Motor')} note={changed ? t('Nach Änderung der Motorsoftware kann das übertragene Drehmoment abweichen. „Leistung aus der Fahrt“ ist davon unabhängig.') : null}
         rows={[
-          [t('Leistung aus der Fahrt'), power(driven(a)), power(driven(b)), powerName(), 0, true, 10], [t('Leistung'), power(fa.ps), power(fb.ps), powerName(), 0, true, 5],
-          [t(ia?.electric ? 'Drehmoment am Rad' : 'Drehmoment'), fa.nm, fb.nm, 'Nm', 0, true, 8], [t('Ladedruck'), fa.boost, fb.boost, 'bar', 2, null],
+          [`${t('Leistung aus der Fahrt')}, ${t('abzgl. Reibung')}`, power(driven(a)), power(driven(b)), powerName(), 0, true, 10], [reported('Leistung'), power(fa.ps), power(fb.ps), powerName(), 0, true, 5],
+          [ia?.electric ? t('Drehmoment am Rad') : reported('Drehmoment'), fa.nm, fb.nm, 'Nm', 0, true, 8], [t('Ladedruck'), fa.boost, fb.boost, 'bar', 2, null],
           [t('Druckaufbau'), fa.build, fb.build, 's', 1, false, 0.15], [t('Ansaugluft am Start'), fa.intake, fb.intake, '°C', 0, null], [t('Schaltdauer'), ia?.shiftTime, ib?.shiftTime, 's', 2, false, 0.05],
         ]} />
       <Table title={t('Schaltpunkte')} unit={unitText('U/min')} rows={shifts.map(([x, y]) => [shiftName(x), x.rpm, y.rpm, unitText('U/min'), 0, null])} />
       <Text style={[s.soft, styles.hint]}>{t('Grün: besser als Fahrt 2. Orange: schlechter. Grau: keine relevante Abweichung.')}</Text>
-      {motor && ia.torque.length > 0 && ib.torque.length > 0 && !ia.electric === !ib.electric && <PowerCurve info={ia} other={ib} onNet={onNet} />}
       <View style={s.list}><LinkRow first label={t('Mit KI analysieren')} onPress={() => onShare([ia, ib])} /></View>
       <Text style={[s.soft, styles.hint]}>{t('Übergibt Fragestellung und Messwerte beider Fahrten als Text, z. B. an die Claude-App. Die Übertragung erfolgt erst nach Auswahl der App.')}</Text>
     </>
@@ -187,7 +174,6 @@ export function CompareView({ pair: [a, b], about, onPick, onSwap, onSpot, onSha
 
 const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  legend: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 34, paddingHorizontal: 12, borderRadius: 17 },
   row: { minHeight: 38, paddingVertical: 5 },
   name: { flex: 2.5 },
   cell: { flex: 1, textAlign: 'right' },

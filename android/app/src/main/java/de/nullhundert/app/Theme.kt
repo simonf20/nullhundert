@@ -110,7 +110,7 @@ enum class Ground(@param:StringRes val title: Int, private val light: Long?, pri
 }
 
 /** Farbe der Umschalter: Grau, Blau (die Hauptfarbe) oder passend zum gewählten Hintergrund */
-enum class Switcher(@param:StringRes val title: Int) { GRAY(R.string.ground_gray), BLUE(R.string.ground_blue), GROUND(R.string.ground) }
+enum class Switcher(@param:StringRes val title: Int) { BLUE(R.string.ground_blue), GRAY(R.string.ground_gray), GROUND(R.string.ground) }
 
 /** Fläche und Schrift des Gewählten in Umschaltern */
 val LocalPicked = staticCompositionLocalOf { Color.Blue to Color.White }

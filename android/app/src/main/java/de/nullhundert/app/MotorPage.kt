@@ -275,8 +275,10 @@ private fun spanOf(info: EngineInfo, other: EngineInfo?): Pair<Int, Int> {
 
 /** Diagramm mit Griff: Darüber stehen die Werte an seiner Drehzahl, mit Vergleichsfahrt auch deren Unterschied. */
 @Composable
-private fun PowerChart(info: EngineInfo, other: EngineInfo?, start: Int) {
-    var at by remember(info.torque) { mutableIntStateOf(start) }
+private fun PowerChart(info: EngineInfo, other: EngineInfo?, start: Int, dashed: Boolean) {
+    // Beim Umschalten im Vergleich bleibt der Griff stehen
+    var picked by remember(if (other == null) info.torque else Unit) { mutableIntStateOf(start) }
+    val at = picked.coerceIn(info.torque.first().rpm, info.torque.last().rpm)
     val (from, to) = spanOf(info, other)
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
     val dark = isSystemInDarkTheme()
@@ -298,26 +300,26 @@ private fun PowerChart(info: EngineInfo, other: EngineInfo?, start: Int) {
         }
     }
     Spacer(Modifier.height(6.dp))
-    PowerPlot(info, other, at.toDouble())
+    PowerPlot(info, other, at.toDouble(), dashed)
     val label = stringResource(if (info.electric) R.string.speed else R.string.obd_rpm)
     val step = info.axis.step
     Slider(
-        at.toFloat(), { at = ((it / step).roundToInt() * step).coerceIn(info.torque.first().rpm, info.torque.last().rpm) },
+        at.toFloat(), { picked = ((it / step).roundToInt() * step).coerceIn(info.torque.first().rpm, info.torque.last().rpm) },
         Modifier.fillMaxWidth().padding(horizontal = 40.dp).holdsPage().semantics { contentDescription = label }, valueRange = from.toFloat()..to.toFloat()
     )
 }
 
-/** Leistung und Drehmoment über der Drehzahl, gestrichelt der Vergleichslauf. at = Drehzahl, an der der Griff steht. */
+/** Leistung und Drehmoment über der Drehzahl. other = die nicht hervorgehobene Fahrt im Vergleich, dashed: Hervorgehoben ist die zweite, sie ist immer gestrichelt. at = Drehzahl, an der der Griff steht. */
 @Composable
-private fun PowerPlot(info: EngineInfo, other: EngineInfo?, at: Double) {
+private fun PowerPlot(info: EngineInfo, other: EngineInfo?, at: Double, dashed: Boolean) {
     val dark = isSystemInDarkTheme()
     val colors = listOf(TORQUE, POWER).map { if (dark) it.second else it.first }
     val palette = cardPalette()
     val description = stringResource(if (info.electric) R.string.power_plot_speed else R.string.power_plot)
-    Canvas(Modifier.fillMaxWidth().height(230.dp).semantics { contentDescription = description }) { plot(info, other, at, colors, palette) }
+    Canvas(Modifier.fillMaxWidth().height(230.dp).semantics { contentDescription = description }) { plot(info, other, at, dashed, colors, palette) }
 }
 
-private fun DrawScope.plot(info: EngineInfo, other: EngineInfo?, at: Double, colors: List<Color>, palette: Palette) {
+private fun DrawScope.plot(info: EngineInfo, other: EngineInfo?, at: Double, dashed: Boolean, colors: List<Color>, palette: Palette) {
     val all = listOf(info.torque + other?.torque.orEmpty(), info.power + other?.power.orEmpty())
     val (from, to) = spanOf(info, other)
     val scales = all.map { rows -> Scale(rows.map { it.value }, 0.0, 100.0) }
@@ -345,11 +347,11 @@ private fun DrawScope.plot(info: EngineInfo, other: EngineInfo?, at: Double, col
         drawLine(Color(palette.line), Offset(x(rpm), 14 * density), Offset(x(rpm), bottom), density)
         write("$rpm", x(rpm), size.height - 6 * density, palette.soft, Paint.Align.CENTER)
     }
-    fun line(rows: List<RpmPoint>, i: Int, dashed: Boolean) {
+    fun line(rows: List<RpmPoint>, i: Int, back: Boolean) {
         val path = Path()
         rows.forEachIndexed { n, p -> if (n == 0) path.moveTo(x(p.rpm), y(p.value, scales[i])) else path.lineTo(x(p.rpm), y(p.value, scales[i])) }
-        val effect = if (dashed) PathEffect.dashPathEffect(floatArrayOf(4 * density, 5 * density)) else null
-        drawPath(path, colors[i], if (dashed) 0.7f else 1f, Stroke((if (dashed) 2 else 3) * density, cap = StrokeCap.Round, join = StrokeJoin.Round, pathEffect = effect))
+        val effect = if (dashed != back) PathEffect.dashPathEffect(floatArrayOf(5 * density, 6 * density)) else null
+        drawPath(path, colors[i], if (back) 0.4f else 1f, Stroke((if (back) 2 else 3) * density, cap = StrokeCap.Round, join = StrokeJoin.Round, pathEffect = effect))
     }
     if (other != null) {
         line(other.torque, 0, true)
@@ -379,9 +381,9 @@ private fun RowScope.Legend(name: String, value: String, at: String, color: Pair
     }
 }
 
-/** heat und onNet gibt es nur bei einer einzelnen Fahrt, other ist die zweite im Vergleich. */
+/** run und raw sind die gezeigte, im Vergleich die hervorgehobene Fahrt, second ist dann die andere. front = 0 oder 1 sagt, welche hervorgehoben ist, onFront wählt sie. heat gibt es nur bei einer einzelnen Fahrt. */
 @Composable
-internal fun PowerCurve(run: SavedRun, raw: EngineInfo, second: EngineInfo? = null, heat: HeatEffect? = null, grossCurve: Boolean = Runs.grossCurve) = InfoCard {
+internal fun PowerCurve(run: SavedRun, raw: EngineInfo, second: EngineInfo? = null, heat: HeatEffect? = null, grossCurve: Boolean = Runs.grossCurve, front: Int = 0, onFront: ((Int) -> Unit)? = null) = InfoCard {
     val info = raw.inUnit()
     val other = second?.inUnit()
     Title(stringResource(R.string.power_curve))
@@ -393,7 +395,7 @@ internal fun PowerCurve(run: SavedRun, raw: EngineInfo, second: EngineInfo? = nu
         return@InfoCard
     }
     Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        HorizontalDivider()
+        if (onFront != null) RunChips(front, onFront) else HorizontalDivider()
         // Höchste Werte ohne und mit Reibung, sie stehen unabhängig vom Schalter da
         val ccm = if (info.measured) run.car?.ccm ?: 0 else 0
         fun peaks(more: Int) = info.torque.map { it.rpm to it.value + more * Obd.friction(ccm, it.rpm.toDouble()) }.let { rows -> rows.maxOf { it.second } to Units.toPower(rows.maxOf { (rpm, nm) -> nm * rpm / 7023.5 }) }
@@ -405,12 +407,11 @@ internal fun PowerCurve(run: SavedRun, raw: EngineInfo, second: EngineInfo? = nu
             Legend(stringResource(if (info.electric) R.string.wheel_torque else R.string.torque), "${number(net.first)} Nm", stringResource(R.string.at_rpm, span, unit), TORQUE, more = gross?.let { stringResource(R.string.gross_value, "${number(it.first)} Nm") })
             Legend(stringResource(R.string.obd_power), "${number(net.second)} ${Units.powerName}", stringResource(R.string.at_rpm, "${power.rpm}", unit), POWER, right = true, more = gross?.let { stringResource(R.string.gross_value, "${number(it.second)} ${Units.powerName}") })
         }
-        PowerChart(info, other, power.rpm)
+        PowerChart(info, other, power.rpm, front == 1)
         if (info.pedal != null || !info.full) Soft(
             listOfNotNull(
                 info.pedal?.let { stringResource(R.string.power_pedal, number(it)) },
                 if (!info.full) stringResource(R.string.power_partial) else if ((info.pedal ?: 100.0) < 92) stringResource(R.string.power_counts) else null,
-                other?.pedal?.let { stringResource(R.string.power_pedal_second, number(it)) }
             ).joinToString(" ")
         )
         val known = (run.car?.ccm ?: 0) > 0
@@ -421,7 +422,6 @@ internal fun PowerCurve(run: SavedRun, raw: EngineInfo, second: EngineInfo? = nu
                     if (info.electric) R.string.power_electric else if (!info.measured) R.string.power_from_weight
                     else if (without) R.string.power_less_friction else R.string.power_reported
                 ),
-                if (other != null) stringResource(R.string.power_dashed) else null,
                 if (heat != null && heat.per10 < -1) stringResource(R.string.power_heat, number(Units.toPower(-heat.per10)), heat.count, Units.powerName) else null,
                 if (info.measured && !run.info.net && !known) stringResource(R.string.friction_needs_ccm) else null
             ).joinToString(" ")
@@ -578,14 +578,41 @@ private fun GaugeBar(at: Float, best: Float?, color: Color) {
     }
 }
 
-/** Einzelheiten zum Wischen: Ladedruck, Zündung und Klopfen, Gemisch, Luft und Temperaturen. */
+/** Welche Hinweise zu welcher Seite gehören */
+private val TOPICS = mapOf(
+    R.string.obd_boost to setOf(CheckKey.BOOST_GOAL), R.string.check_torque_goal to setOf(CheckKey.TORQUE_GOAL), R.string.detail_knock to setOf(CheckKey.RETARD),
+    R.string.detail_mixture to setOf(CheckKey.MIX, CheckKey.MIX_GOAL, CheckKey.TRIM, CheckKey.TRIM_FULL), R.string.detail_supply to setOf(CheckKey.RAIL),
+    R.string.detail_mix to setOf(CheckKey.MIX, CheckKey.MIX_GOAL, CheckKey.TRIM, CheckKey.TRIM_FULL, CheckKey.RAIL), R.string.detail_air to setOf(CheckKey.THROTTLE),
+    R.string.detail_heat to setOf(CheckKey.INTAKE, CheckKey.COOLANT, CheckKey.OIL), R.string.check_exhaust to setOf(CheckKey.EXHAUST, CheckKey.CAT), R.string.obd_volt to setOf(CheckKey.VOLT)
+)
+
+/** Bewertung einer Seite: Auffälliges mit Text, sonst ein kurzes „Unauffällig“. */
 @Composable
-private fun Details(details: List<DetailGroup>) {
+private fun Verdict(checks: List<Check>) {
+    if (checks.isEmpty()) return
+    val context = LocalContext.current
+    val odd = checks.filter { it.state != CheckState.GOOD }
+    @Composable
+    fun line(state: CheckState, name: String, words: String?) = Row(Modifier.padding(horizontal = 6.dp).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.padding(top = 6.dp).size(10.dp).background(stateColor(state), CircleShape))
+        Text(buildAnnotatedString {
+            withStyle(SpanStyle(MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)) { append(name) }
+            if (words != null) append(": $words")
+        }, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+    }
+    if (odd.isEmpty()) line(CheckState.GOOD, stringResource(R.string.state_good), null)
+    for (check in odd) line(check.state, stringResource(title(check.key)), checkText(context, check))
+}
+
+/** Einzelheiten zum Wischen, von Ladedruck bis Bordspannung. Es gibt nur Seiten, zu denen das Auto Werte gemeldet hat. */
+@Composable
+private fun Details(details: List<DetailGroup>, checks: List<Check>) {
     if (details.isEmpty()) return
     SwipeCard(details.map { group ->
         stringResource(group.title) to @Composable {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Tiles(group.items.map { Fact(stringResource(it.name), "${number(it.value, it.digits)} ${it.unit}") })
+                Verdict(checks.filter { it.key in TOPICS[group.title].orEmpty() })
                 if (group.title == R.string.detail_knock) Soft(stringResource(R.string.knock_hint), Modifier.padding(horizontal = 6.dp))
             }
         }
@@ -681,7 +708,7 @@ fun MotorPage(
     PowerCurve(run, info, null, heat, state.grossCurve)
     Shifts(info)
     ShiftSwitch(run, info, state, onShiftTry, onPro)
-    Details(info.details)
+    Details(info.details, info.checks)
     Values(run, state.obdValues)
     val context = LocalContext.current
     LinkItem(stringResource(R.string.ai_share)) { onShare(promptFor(context, run, info)) }

@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Polyline, Text as SvgText } from 'react-native-svg';
 import { Rule, Chips, Icon, LinkRow, SwipeCard, SwitchRow, Tiles, tabular, useTheme } from './anzeige';
-import { EngineCharts, Slider, scaleOf, sign } from './diagramm';
+import { EngineCharts, RunChips, Slider, scaleOf, sign } from './diagramm';
 import { powerName, shown, toPower, toUnit, turnPower, unitName } from './einheit';
 import { carOf, current, ownerOf } from './garage';
 import { date, headline, headlineUnit, headlineValue } from './laeufe';
@@ -61,8 +61,8 @@ function spanOf(info, other) {
   return [info.electric ? 0 : Math.floor(Math.min(...all) / round) * round, Math.ceil(Math.max(...all) / round) * round];
 }
 
-/** Leistung und Drehmoment über der Drehzahl, gestrichelt der Vergleichslauf. at = Drehzahl, an der der Griff steht. */
-function PowerPlot({ info, other, width, at }) {
+/** Leistung und Drehmoment über der Drehzahl. other = die nicht hervorgehobene Fahrt im Vergleich, dashed: Hervorgehoben ist die zweite, sie ist immer gestrichelt. at = Drehzahl, an der der Griff steht. */
+function PowerPlot({ info, other, dashed, width, at }) {
   const { C, dark } = useTheme();
   const color = (key) => COLORS[key][dark ? 1 : 0];
   const all = (key) => [...info[key], ...(other?.[key] ?? [])];
@@ -71,10 +71,10 @@ function PowerPlot({ info, other, width, at }) {
   const right = scaleOf(all('power').map((p) => p[1]), [0, 100]);
   const x = (rpm) => SIDE + ((width - 2 * SIDE) * (rpm - from)) / (to - from);
   const y = (v, scale) => HEIGHT - 26 - ((HEIGHT - 40) * (v - scale.min)) / (scale.max - scale.min);
-  const line = (rows, scale, key, dashed) => (
+  const line = (rows, scale, key, back) => (
     <Polyline
-      key={`${key}${dashed}`} points={rows.map(([rpm, v]) => `${x(rpm)},${y(v, scale)}`).join(' ')} fill="none" stroke={color(key)} strokeWidth={dashed ? 2 : 3}
-      strokeOpacity={dashed ? 0.7 : 1} strokeDasharray={dashed ? '4 5' : undefined} strokeLinejoin="round" strokeLinecap="round" />
+      key={`${key}${back}`} points={rows.map(([rpm, v]) => `${x(rpm)},${y(v, scale)}`).join(' ')} fill="none" stroke={color(key)} strokeWidth={back ? 2 : 3}
+      strokeOpacity={back ? 0.4 : 1} strokeDasharray={!!dashed !== back ? '5 6' : undefined} strokeLinejoin="round" strokeLinecap="round" />
   );
   const { wide, ticks: apart } = axisOf(info);
   const step = apart[to - from > wide ? 1 : 0];
@@ -116,7 +116,7 @@ function Legend({ name, value, color, right, onPress }) {
 }
 
 /** Diagramm mit Griff: Darüber stehen die Werte an seiner Drehzahl, mit Vergleichsfahrt auch deren Unterschied. */
-function PowerChart({ info, other }) {
+function PowerChart({ info, other, dashed }) {
   const { C, s, dark } = useTheme();
   const [width, setWidth] = useState(0);
   const [picked, setPicked] = useState(info.peakPower[0]);
@@ -143,7 +143,7 @@ function PowerChart({ info, other }) {
         {value('power', powerName())}
       </View>
       <View style={{ height: 14 }} />
-      <PowerPlot info={info} other={other} width={width} at={at} />
+      <PowerPlot info={info} other={other} dashed={dashed} width={width} at={at} />
       {width > 0 && (
         <Slider
           width={width} left={SIDE} right={SIDE} share={(at - from) / (to - from)} onShare={(share) => setPicked(inside(from + share * (to - from)))}
@@ -156,10 +156,11 @@ function PowerChart({ info, other }) {
 /** Höchste Leistung, nur wenn sie bei Vollgas gemessen ist. Sonst taugt sie nicht für den Vergleich mit anderen Fahrten. */
 const fullPower = (info) => (info.full === false ? undefined : info.peakPower?.[1]);
 
-export function PowerCurve({ info: raw, other: second, heat, onNet }) {
+/** Mit other der Vergleich zweier Fahrten: front = 0 oder 1 hebt eine hervor, ihre Werte stehen da, onFront wählt sie. */
+export function PowerCurve({ info: first, other: second, front = 0, onFront, heat, onNet }) {
   const { s, dark } = useTheme();
-  const info = inUnit(raw);
-  const other = second && inUnit(second);
+  const info = inUnit(front ? second : first);
+  const other = second && inUnit(front ? first : second);
   if (!info.torque.length) {
     return <View style={s.card}><Text style={s.strong}>{t('Leistungskurve')}</Text><Text style={s.soft}>{t(info.electric ? 'Geschwindigkeit und Dauer der Fahrt sind dafür zu gering.' : info.weightless ? 'Das Fahrzeug überträgt kein Drehmoment. Mit hinterlegtem Gewicht (Garage) wird es geschätzt.' : 'Zu wenige Fahrzeugdaten für die Auswertung.')}</Text></View>;
   }
@@ -168,19 +169,19 @@ export function PowerCurve({ info: raw, other: second, heat, onNet }) {
   return (
     <View style={[s.card, { gap: 12 }]}>
       <Text accessibilityRole="header" style={s.strong}>{t('Leistungskurve')}</Text>
-      <Rule />
+      {onFront ? <RunChips front={front} onFront={onFront} /> : <Rule />}
       <View style={{ flexDirection: 'row', gap: 12 }}>
         <Legend name={t(info.electric ? 'Drehmoment am Rad' : 'Drehmoment')} color={COLORS.torque[dark ? 1 : 0]} value={[`${number(info.net?.torque ?? peakTorque[1])} Nm`, at(...plateau), info.gross && t('inkl. Reibung {x}', { x: `${number(info.gross.torque)} Nm` })]} />
         <Legend right onPress={turnPower} name={t('Leistung')} color={COLORS.power[dark ? 1 : 0]} value={[`${number(info.net?.power ?? peakPower[1])} ${powerName()}`, at(peakPower[0], peakPower[0]), info.gross && t('inkl. Reibung {x}', { x: `${number(info.gross.power)} ${powerName()}` })]} />
       </View>
-      <PowerChart info={info} other={other} />
+      <PowerChart info={info} other={other} dashed={front === 1} />
       {(info.pedal != null || info.full === false) && (
         <Text style={[s.soft, { fontSize: 15 }]}>
-          {[info.pedal != null && t('Maximales Gaspedal: {x} %.', { x: number(info.pedal) }), info.full === false ? t('Bei Volllast sind höhere Werte möglich.') : info.pedal < 92 && t('Dies wird als Volllast gewertet.'), other?.pedal != null && t('Fahrt 2: {x} %.', { x: number(other.pedal) })].filter(Boolean).join(' ')}
+          {[info.pedal != null && t('Maximale Gaspedalstellung: {x} %.', { x: number(info.pedal) }), info.full === false ? t('Bei Volllast sind höhere Werte möglich.') : info.pedal < 92 && t('Dies wird als Volllast gewertet.')].filter(Boolean).join(' ')}
         </Text>
       )}
       <Text style={[s.soft, { fontSize: 15 }]}>
-        {[t(info.measured ? (info.friction === 'without' ? 'Angabe des Steuergeräts abzüglich der geschätzten Motorreibung.' : 'Angabe des Steuergeräts einschließlich Motorreibung, daher tendenziell zu hoch.') : info.electric ? 'Berechnet aus Beschleunigung und Gewicht, aufgetragen über der Geschwindigkeit. Bei fester Übersetzung entspricht der Verlauf des Raddrehmoments dem des Motordrehmoments.' : 'Geschätzt aus Beschleunigung und Gewicht.'), other && t('Gestrichelt Fahrt 2.'),
+        {[t(info.measured ? (info.friction === 'without' ? 'Angabe des Steuergeräts abzüglich der geschätzten Motorreibung.' : 'Angabe des Steuergeräts einschließlich Motorreibung, daher tendenziell zu hoch.') : info.electric ? 'Berechnet aus Beschleunigung und Gewicht, aufgetragen über der Geschwindigkeit. Bei fester Übersetzung entspricht der Verlauf des Raddrehmoments dem des Motordrehmoments.' : 'Geschätzt aus Beschleunigung und Gewicht.'),
           heat && heat.per10 < -1 && t('Leistungsverlust je 10 °C höherer Ansauglufttemperatur: ca. {x} {u} (aus {y} Fahrten).', { x: number(toPower(-heat.per10)), u: powerName(), y: heat.count })].filter(Boolean).join(' ')}
       </Text>
       {info.friction === 'unknown' && <Text style={[s.soft, { fontSize: 15 }]}>{t('Mit hinterlegtem Hubraum (Garage) wird sie abgezogen.')}</Text>}
@@ -289,8 +290,28 @@ function ShiftCoach({ shift, cfg, info }) {
   );
 }
 
-/** Einzelheiten zum Wischen: Ladedruck, Zündung und Klopfen, Gemisch, Luft und Temperaturen. */
-function Details({ details }) {
+// Welche Hinweise zu welcher Seite gehören
+const TOPICS = {
+  'Ladedruck': ['boostGoal'], 'Drehmoment gegen Vorgabe': ['torqueGoal'], 'Zündung und Klopfen': ['retard'], 'Gemisch': ['mix', 'mixGoal', 'trim', 'trimFull'], 'Kraftstoff': ['rail'],
+  'Gemisch und Kraftstoff': ['mix', 'mixGoal', 'trim', 'trimFull', 'rail'], 'Luft und Last': ['throttle'], 'Temperaturen': ['intake', 'coolant', 'oil'], 'Abgas': ['exhaust', 'cat'], 'Bordspannung': ['volt'],
+};
+
+/** Bewertung einer Seite: Auffälliges mit Text, sonst ein kurzes „Unauffällig“. */
+function Verdict({ checks }) {
+  const { C, s } = useTheme();
+  if (!checks.length) return null;
+  const odd = checks.filter((c) => c.state !== 'good');
+  const row = (key, state, name, words) => (
+    <View key={key} accessible style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 6 }}>
+      <View style={[styles.dot, { backgroundColor: C[DOTS[state]] }]} />
+      <Text style={[s.soft, { flex: 1, fontSize: 15 }]}><Text style={{ color: C.ink, fontWeight: '600' }}>{name}</Text>{words && `: ${words}`}</Text>
+    </View>
+  );
+  return odd.length ? odd.map((c) => row(c.key, c.state, checkTitle(c), checkText(c))) : row('good', 'good', t('Unauffällig'));
+}
+
+/** Einzelheiten zum Wischen, von Ladedruck bis Bordspannung. Es gibt nur Seiten, zu denen das Auto Werte gemeldet hat. */
+function Details({ details, checks }) {
   const { s } = useTheme();
   if (!details.length) return null;
   return (
@@ -298,6 +319,7 @@ function Details({ details }) {
       pages={details.map(([name, items]) => [t(name), (
         <View key={name} style={{ gap: 8 }}>
           <Tiles inner columns={2} items={items.map(([label, value, unit, digits], i) => ({ id: `${i}${label}`, label: t(label), value: number(value, digits), unit: unitText(unit) }))} />
+          <Verdict checks={checks.filter((c) => TOPICS[name].includes(c.key))} />
           {name === 'Zündung und Klopfen' && <Text style={[s.soft, styles.hint, { paddingHorizontal: 6 }]}>{t('Das Signal des Klopfsensors ist über OBD nicht verfügbar. Eine kurzzeitige Zündwinkelrücknahme bei Volllast weist meist auf klopfende Verbrennung hin, z. B. durch hohe Temperatur oder geringe Oktanzahl.')}</Text>}
         </View>
       )])} />
@@ -367,7 +389,7 @@ export function EngineView({ run, runs, cfg, codes, onOpen, onShare, onDemo, onC
       <PowerCurve info={info} heat={heat} onNet={onNet} />
       <Shifts info={info} />
       <ShiftCoach shift={shift && shift(run, info)} cfg={cfg} info={info} />
-      <Details details={info.details} />
+      <Details details={info.details} checks={info.checks} />
       <Values run={run} wanted={cfg.obdValues} />
       <View style={s.list}><LinkRow first label={t('Mit KI analysieren')} onPress={() => onShare(info)} /></View>
       <Text style={[s.soft, styles.hint]}>{t('Übergibt Fragestellung und Messwerte als Text, z. B. an die Claude-App. Die Übertragung erfolgt erst nach Auswahl der App.')}</Text>

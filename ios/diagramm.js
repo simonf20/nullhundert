@@ -157,6 +157,30 @@ const inPower = (obd) => (obd?.power ? { ...obd, power: obd.power.map(toPower) }
 export const ghostOf = ({ step: own, obd, height, way, speed, g }, start, zero, step) => Object.fromEntries(
   Object.entries({ speed: speed.map(toUnit), g, way, ...(height && { height }), ...inPower(obd) }).map(([key, list]) => [key, list.map((v, i) => [((i - start) * own) / step + zero, v, way[i]])]));
 
+/** Strich wie in den Diagrammen */
+export const Mark = ({ dashed, color }) => (
+  <View style={{ width: 22, flexDirection: 'row', gap: 3 }}>
+    {(dashed ? [6, 6, 4] : [22]).map((width, i) => <View key={i} style={{ width, height: 3, borderRadius: 2, backgroundColor: color }} />)}
+  </View>
+);
+
+/** Legende im Vergleich: Antippen hebt eine der beiden Fahrten hervor. front = 0 oder 1 */
+export function RunChips({ front, onFront }) {
+  const { C, s } = useTheme();
+  return (
+    <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', gap: 6, marginHorizontal: -6 }}>
+      {[0, 1].map((n) => (
+        <Pressable
+          key={n} accessibilityRole="radio" accessibilityState={{ selected: front === n }} hitSlop={6} onPress={() => onFront(n)}
+          style={[styles.legend, front === n && { backgroundColor: C.inner }]}>
+          <Mark dashed={n > 0} color={front === n ? C.blue : C.soft} />
+          <Text style={[s.soft, { fontSize: 14 }, front === n && { color: C.ink, fontWeight: '600' }]}>{t('Fahrt {x}', { x: n + 1 })}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
 /** Zwei Fahrten in einem Diagramm, die zweite gestrichelt. front = 0 oder 1 hebt eine hervor, ihre Werte stehen darüber. Beide beginnen am Anfang ihres Abschnitts bei 0. */
 export function PairCharts({ run, other, cfg, keys, front }) {
   const [zero, finish] = headlineSpan(run, cfg);
@@ -413,6 +437,7 @@ export function Charts({ data: raw, step, zero = 0, start = 0, ghosts, ghostName
 }
 
 const styles = StyleSheet.create({
+  legend: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 34, paddingHorizontal: 12, borderRadius: 17 },
   values: { gap: 4, marginBottom: 12, marginHorizontal: -8 },
   cells: { flexDirection: 'row', gap: 4 },
   cell: { flex: 1, borderRadius: 12, borderCurve: 'continuous', paddingHorizontal: 8, paddingVertical: 5 },

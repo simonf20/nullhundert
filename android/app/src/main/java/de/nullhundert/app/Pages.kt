@@ -408,10 +408,11 @@ fun SwipeCard(pages: List<Pair<String, @Composable () -> Unit>>, height: Dp? = n
             )
             if (pages.size > 1) pages.forEachIndexed { i, (name) ->
                 Box(
-                    Modifier.size(20.dp, 28.dp).clickable(onClickLabel = name) { scope.launch { pager.animateScrollToPage(i) } }
+                    // Viele Punkte rücken zusammen, damit der Titel Platz hat
+                    Modifier.size(if (pages.size > 6) 12.dp else 20.dp, 28.dp).clickable(onClickLabel = name) { scope.launch { pager.animateScrollToPage(i) } }
                         .semantics { contentDescription = name },
                     contentAlignment = Alignment.Center
-                ) { Box(Modifier.size(8.dp).background(if (i == at) colors.primary else colors.outlineVariant, CircleShape)) }
+                ) { Box(Modifier.size(if (pages.size > 6) 7.dp else 8.dp).background(if (i == at) colors.primary else colors.outlineVariant, CircleShape)) }
             }
         }
         // Beim Wischen wächst oder schrumpft die Karte von einer Seite zur nächsten

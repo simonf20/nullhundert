@@ -752,6 +752,7 @@ export function SwipeCard({ pages, fill, style, footer }) {
   // Beim Wischen wächst oder schrumpft die Karte von einer Seite zur nächsten
   const [tall, setTall] = useState({}); // Höhe je Seite
   const scroll = useRef(new Animated.Value(0)).current;
+  const many = pages.length > 6; // dann rücken die Punkte zusammen, damit der Titel Platz hat
   // Eine noch nicht gemessene Seite zählt so hoch wie die sichtbare. Nie bestimmt die höchste Seite die Karte.
   const heights = pages.map((_, i) => tall[i] ?? tall[at]);
   const known = !fill && size.width > 0 && tall[at] > 0;
@@ -764,8 +765,8 @@ export function SwipeCard({ pages, fill, style, footer }) {
         {pages.length > 1 && pages.map(([name], i) => (
           <Pressable
             key={name} accessibilityRole="button" accessibilityLabel={name} accessibilityState={{ selected: i === at }} hitSlop={{ top: 12, bottom: 12 }}
-            onPress={() => pager.current?.scrollTo({ x: i * size.width, animated: true })} style={{ padding: 6 }}>
-            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: i === at ? C.blue : C.line }} />
+            onPress={() => pager.current?.scrollTo({ x: i * size.width, animated: true })} style={{ paddingVertical: 6, paddingHorizontal: many ? 2.5 : 6 }}>
+            <View style={{ width: many ? 7 : 8, height: many ? 7 : 8, borderRadius: 4, backgroundColor: i === at ? C.blue : C.line }} />
           </Pressable>
         ))}
       </View>
