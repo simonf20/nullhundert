@@ -98,6 +98,43 @@ class GMap {
 
         private const val CORE = 0.07 // g, so weit reicht die Fläche rundum mindestens. Sonst wäre sie nach reinem Gasgeben nur ein Strich.
 
+        private const val G = 9.81
+
+        /** Karte eines Laufs aus den Rohdaten des Sensors. rest, ahead und side sind die Achsen aus LiveTracker. */
+        fun of(samples: List<Imu>, rest: Vec, ahead: Vec, side: Vec, from: Double, to: Double): List<GPoint> {
+            val map = GMap()
+            var mean: Vec? = null
+            var before = 0.0
+            for (s in samples) {
+                if (s.t < from - 0.5 || s.t > to) continue
+                val v = Vec(s.x, s.y, s.z)
+                val old = mean
+                val now = if (old == null) v else old + (v - old) * (1 - kotlin.math.exp(-(s.t - before).coerceIn(0.0, 0.1) / 0.15))
+                mean = now
+                before = s.t
+                if (s.t < from) continue
+                val d = now - rest
+                if (abs(d dot rest) / rest.length < 0.4 * G) map.put(GPoint((d dot side) / G, (d dot ahead) / G))
+            }
+            map.sort()
+            return map.points
+        }
+
+        /** Dasselbe geschätzt aus dem GPS, für ältere Läufe und ganze Aufzeichnungen. kmh = Tempo an jedem Punkt */
+        fun of(way: List<TrackPoint>, kmh: List<Double>): List<GPoint> {
+            val map = GMap()
+            fun course(a: TrackPoint, b: TrackPoint) = atan2((b.lon - a.lon) * cos(Math.toRadians(a.lat)), b.lat - a.lat)
+            for (i in 2 until way.size - 2) {
+                val (a, b, c) = Triple(way[i - 2], way[i], way[i + 2])
+                val seconds = c.t - a.t
+                if (seconds <= 0 || seconds > 6 || minOf(kmh[i - 2], kmh[i], kmh[i + 2]) < 20) continue
+                val turn = (course(b, c) - course(a, b) + 3 * PI) % (2 * PI) - PI
+                map.put(GPoint(kmh[i] / 3.6 * (turn / (seconds / 2)) / G, (kmh[i + 2] - kmh[i - 2]) / 3.6 / seconds / G))
+            }
+            map.sort()
+            return map.points
+        }
+
         /** Umriss um alle Punkte und die Mitte, ohne Dellen und gegen den Uhrzeigersinn */
         private fun hull(points: List<GPoint>): List<GPoint> {
             val ring = List(16) { GPoint(CORE * cos(it * PI / 8), CORE * sin(it * PI / 8)) }

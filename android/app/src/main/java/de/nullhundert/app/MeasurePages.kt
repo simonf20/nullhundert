@@ -15,10 +15,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -76,6 +78,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -97,7 +100,7 @@ import kotlinx.coroutines.delay
 fun LivePage(state: UiState, padding: PaddingValues, onReset: () -> Unit, onCalibrate: () -> Unit, onObd: () -> Unit, read: () -> Live?) =
     BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
         val live = rememberLive(read)
-        val extra = obdFacts(rememberLive(Runs::obdView), state.highest.obd, state.highest.low)
+        val extra = obdFacts(rememberLive(Runs::obdView), state.highest.obd, state.highest.low, state.highest.gross)
         val forces = forceFacts(live, state.highest, state.forces)
         val shown = state.tilesOf(R.string.live).filter { it !in state.hidden && (it != Tile.VALUES || forces.size + extra.size > 0) }
         // Der Tacho nimmt, was die übrigen Kacheln frei lassen. Gerollt wird nur auf kleinen Handys mit vielen Fahrzeugdaten.
@@ -137,13 +140,17 @@ private val LIVE_GREEN = Color(0xFF00B341)
 private val LOST_RED = Color(0xFFFF1A12)
 private const val RECENT = 10 * 60_000L // So lange bleibt ein verlorener OBD-Adapter rot
 
-private const val TURN = 3000L // ms, so lange steht jede Angabe im Statuslauf
+private const val TURN = 5000L // ms, so lange steht jede Angabe im Statuslauf
+private val BRIEF = longArrayOf(8000, 2000) // ms, während der Messung: Abweichung, dann kurz die Satelliten
+
+/** Kurzer Name des OBD-Adapters für die Statuszeile */
+private fun shortName(name: String) = name.split(' ', '_').take(2).joinToString(" ").take(14)
 
 /**
- * Status auf „Messen“ und „Live“: GPS, Kalibrierung und OBD, je mit einem Punkt, mittig in ihrem Drittel. Im Statuslauf folgen darauf Quelle, Abweichung,
- * Satelliten und der Name des Adapters, sonst wechselt sie ein Tipp. Das Handy selbst nennt die Anzeige nicht als Quelle.
- * In drei Kacheln bleiben die Namen stehen, und die Angaben wechseln in der Zeile darunter.
- * Ohne live ist kein Sensor an, etwa ohne Erlaubnis für den Standort. onCalibrate richtet den Sensor neu aus, ohne Verbindung öffnet onObd die Geräte.
+ * Status auf „Messen“ und „Live“. Oben stehen immer GPS, Kalibrierung und OBD mit ihrem Punkt, klein darunter die Einzelheiten.
+ * Vor der Messung wechseln unter GPS Abweichung, Satelliten und der Name eines externen Geräts, sonst steht dort nur, was verbunden ist: RaceBox und OBD-Adapter.
+ * Während der Messung zählt nur das GPS: Dort bleibt die Abweichung stehen, die Satelliten kommen kurz dazwischen. Ohne Statuslauf wechselt ein Tipp.
+ * Ohne live ist kein Sensor an, etwa ohne Erlaubnis für den Standort. onCalibrate richtet den Sensor neu aus, onObd öffnet die Geräte.
  */
 @Composable
 private fun SourceBar(state: UiState, live: Live?, onCalibrate: () -> Unit, onObd: () -> Unit) {
@@ -158,66 +165,52 @@ private fun SourceBar(state: UiState, live: Live?, onCalibrate: () -> Unit, onOb
     }
     val obd = state.demo || state.devices.any { it.first.kind == null && it.second.state == LinkState.ON }
     val lost = Radio.obdLost > 0 && SystemClock.elapsedRealtime() - Radio.obdLost < RECENT
+    val measuring = state.phase != Phase.OFF
     val spread = gps.accuracy?.takeIf { gps.on }?.let { "±${Garage.decimal(it, 1)} m" }
     val count = satellites?.let { stringResource(R.string.sats, it) }
-    val gpsSteps = listOfNotNull("GPS", gps.source?.label, spread, count)
-    val calibrationSteps = listOfNotNull(stringResource(R.string.calibration), "RaceBox".takeIf { live?.boxed == true })
-    val obdSteps = listOfNotNull("OBD", if (!obd) null else if (state.demo) stringResource(R.string.demo) else state.devices.find { it.first.kind == null }?.first?.name)
-
-    // Zweite Zeile der drei Kacheln. Fehlt eine Angabe, steht dort, was los ist oder was ein Tipp macht.
-    val gpsBelow = listOfNotNull(spread, count, gps.source?.label).ifEmpty { listOf(stringResource(if (gps.on) R.string.status_searching else R.string.status_no_signal)) }
-    val calibrationBelow = listOf(if (live == null) "–" else stringResource(if (!aligned) R.string.status_open else if (live.boxed) R.string.racebox else R.string.phone))
-    val obdBelow = obdSteps.drop(1).ifEmpty { listOf(stringResource(if (obd) R.string.status_linked else if (lost) R.string.status_lost else R.string.device_connect)) }
+    val gpsSteps = listOfNotNull(spread, count, gps.source?.label?.takeIf { gps.on && !measuring })
+    val adapter = if (!obd) null else if (state.demo) stringResource(R.string.demo) else state.devices.find { it.first.kind == null }?.first?.name?.let(::shortName)
 
     var turn by remember { mutableIntStateOf(0) }
-    LaunchedEffect(state.statusTurns) {
+    LaunchedEffect(state.statusTurns, measuring) {
         turn = 0
         while (state.statusTurns) {
-            delay(TURN)
+            delay(if (measuring) BRIEF[turn % 2] else TURN)
             turn++
         }
     }
-    var gpsTaps by rememberSaveable { mutableIntStateOf(0) }
-    var obdTaps by rememberSaveable { mutableIntStateOf(0) }
     val colors = MaterialTheme.colorScheme
     fun color(on: Boolean, off: Boolean) = if (on) LIVE_GREEN else if (off) colors.outlineVariant else LOST_RED
 
     @Composable
-    fun RowScope.item(names: List<String>, below: List<String>, step: Int, color: Color, spoken: String, enabled: Boolean, hint: String?, onClick: () -> Unit) {
-        val steps = if (three) below else names
-        val at = step % steps.size
-        Column(
-            Modifier.weight(1f).then(if (three) Modifier.clip(RoundedCornerShape(18.dp)).background(colors.surfaceBright) else Modifier)
-                .clickable(enabled = enabled, onClickLabel = hint, role = Role.Button, onClick = onClick).semantics { contentDescription = spoken }
-                .then(if (three) Modifier.heightIn(min = 54.dp).padding(horizontal = 8.dp, vertical = 8.dp) else Modifier),
-            Arrangement.Center, Alignment.CenterHorizontally
-        ) {
-            @Composable
-            fun Changing() = Crossfade(at, label = "Status") { shown ->
-                Text(
-                    steps.getOrElse(shown) { steps[0] }, Modifier.clearAndSetSemantics { }, colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodySmall.digits().copy(fontSize = if (three) 12.sp else 13.sp)
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(6.dp).background(color, CircleShape))
-                if (three) Text(names[0], Modifier.clearAndSetSemantics { }, colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp))
-                else Changing()
-            }
-            if (three) Changing()
+    fun RowScope.item(name: String, below: String?, color: Color, spoken: String, enabled: Boolean, hint: String?, onClick: () -> Unit) = Column(
+        Modifier.weight(1f).fillMaxHeight().then(if (three) Modifier.clip(RoundedCornerShape(18.dp)).background(colors.surfaceBright) else Modifier.clip(RoundedCornerShape(12.dp)))
+            .clickable(enabled = enabled, onClickLabel = hint, role = Role.Button, onClick = onClick).semantics { contentDescription = spoken }
+            .heightIn(min = if (three) 54.dp else 40.dp).padding(horizontal = 6.dp, vertical = if (three) 8.dp else 2.dp),
+        Arrangement.Center, Alignment.CenterHorizontally
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(6.dp).background(color, CircleShape))
+            Text(name, Modifier.clearAndSetSemantics { }, colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp))
+        }
+        // Eine neue Zahl allein blendet nicht
+        if (below != null) Crossfade(below, label = "Status") { text ->
+            Text(text, Modifier.clearAndSetSemantics { }, colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall.digits().copy(fontSize = 12.sp))
         }
     }
     val noSignal = stringResource(R.string.source_none)
     val answer = stringResource(if (aligned) R.string.yes else R.string.no)
     val link = stringResource(if (obd) R.string.obd_connected else R.string.obd_missing)
+    val calibration = stringResource(R.string.calibration)
+    val box = live?.boxed == true
     Row(
-        if (state.statusLook == StatusLook.ONE) Modifier.fillMaxWidth().background(colors.surfaceBright, RoundedCornerShape(20.dp)).padding(horizontal = 16.dp, vertical = 12.dp)
-        else Modifier.fillMaxWidth().padding(horizontal = if (three) 0.dp else 8.dp),
+        (if (state.statusLook == StatusLook.ONE) Modifier.fillMaxWidth().background(colors.surfaceBright, RoundedCornerShape(20.dp)).padding(horizontal = 12.dp, vertical = 8.dp)
+        else Modifier.fillMaxWidth().padding(horizontal = if (three) 0.dp else 8.dp)).height(IntrinsicSize.Min),
         if (three) Arrangement.spacedBy(8.dp) else Arrangement.Start
     ) {
-        item(gpsSteps, gpsBelow, turn + gpsTaps, color(gps.good, live == null), if (gps.on) gpsSteps.joinToString() else "GPS, $noSignal", gps.on, null) { gpsTaps++ }
-        item(calibrationSteps, calibrationBelow, turn, color(aligned, live == null), (calibrationSteps + answer).joinToString(), live != null, stringResource(R.string.learn_yes), onCalibrate)
-        item(obdSteps, obdBelow, turn + obdTaps, color(obd, !lost), (listOf(link) + obdSteps.drop(1)).joinToString(), true, if (obd) null else stringResource(R.string.open_devices)) { if (obd) obdTaps++ else onObd() }
+        item("GPS", gpsSteps.getOrNull(turn % max(1, gpsSteps.size)), color(gps.good, live == null), (listOf("GPS") + if (gps.on) gpsSteps else listOf(noSignal)).joinToString(), gpsSteps.size > 1, null) { turn++ }
+        item(calibration, if (box && !measuring) "RaceBox Gyro" else null, color(aligned, live == null), listOfNotNull(calibration, "RaceBox".takeIf { box }, answer).joinToString(), live != null, stringResource(R.string.learn_yes), onCalibrate)
+        item("OBD", if (measuring) null else adapter, color(obd, !lost), listOfNotNull(link, adapter).joinToString(), true, stringResource(R.string.open_devices), onObd)
     }
 }
 
@@ -294,8 +287,8 @@ private fun MaxText(value: String, modifier: Modifier, align: Alignment.Horizont
 
 /** Großer G-Kreis, außen die Höchstwerte in der Richtung, in die der Punkt dann zeigt. Erst nach dem ersten Beschleunigen ist die Fahrtrichtung bekannt. */
 @Composable
-private fun GDial(live: Live?, highest: Maxima) = BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-    if (live?.aligned != true) {
+private fun GDial(live: Live?, highest: Maxima, still: Boolean = false) = BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    if (live == null || !still && !live.aligned) {
         Text(
             stringResource(R.string.live_learning), Modifier.padding(horizontal = 16.dp), MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium
@@ -329,6 +322,19 @@ private fun GDial(live: Live?, highest: Maxima) = BoxWithConstraints(Modifier.fi
             MaxText(high(max(highest.left, live.map.reach { -it.right }), -live.right), Modifier.width(side).padding(start = 8.dp))
         }
         line(high(max(highest.gas, live.map.reach { it.forward }), live.forward))
+    }
+}
+
+/** Karte mit den höchsten G-Kräften einer Fahrt je Richtung. estimated = aus dem GPS berechnet */
+@Composable
+fun ForceCard(points: List<GPoint>, estimated: Boolean) {
+    if (points.isEmpty()) return
+    val live = remember(points) { Live(0.0, false, 0.0, 0.0, 0.0, 0.0, 0.0, map = points) }
+    InfoCard {
+        Text(stringResource(R.string.g_forces), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+        HorizontalDivider(Modifier.padding(top = 10.dp, bottom = 12.dp))
+        Box(Modifier.fillMaxWidth().height(290.dp)) { GDial(live, Maxima(), still = true) }
+        if (estimated) Text(stringResource(R.string.forces_estimated), Modifier.padding(top = 10.dp), MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -613,10 +619,10 @@ private fun ValueCard(
                 Force.SPEED -> Fact(stringResource(R.string.top_speed), "${Units.toUnit(top.speed).toInt()} ${Units.name}")
                 Force.GAS -> Fact(stringResource(R.string.max_value, stringResource(it.title)).replaceFirstChar(Char::uppercase), force(top.gas))
                 Force.BRAKE -> Fact(stringResource(R.string.max_value, stringResource(it.title)).replaceFirstChar(Char::uppercase), force(top.brake))
-                Force.SIDE -> Fact(stringResource(R.string.max_value, stringResource(it.title)).replaceFirstChar(Char::uppercase), force(top.side))
+                Force.SIDE -> Fact(stringResource(R.string.max_value, stringResource(it.title)).replaceFirstChar(Char::uppercase), force(top.side), if (max(top.left, top.right) > top.side - 0.005) bothSides(top.left, top.right) else null)
             }.with(if (top.of(it.name)?.let { v -> v > 0 } == true) act(it.name) else null)
         },
-        R.string.obd_data to top.obd.filterKeys { it in obdValues }.map { (key, value) -> Fact(stringResource(key.title), "${key.text(value)} ${key.unit}", top.low[key]?.let { stringResource(R.string.min_value, key.text(it)) }).with(act(key.key)) }
+        R.string.obd_data to top.obd.filterKeys { it in obdValues }.map { (key, value) -> Fact(stringResource(key.title), "${key.text(value)} ${key.unit}", top.gross[key]?.let { stringResource(R.string.gross_value, key.text(it)) } ?: top.low[key]?.let { stringResource(R.string.min_value, key.text(it)) }).with(act(key.key)) }
     ).filter { it.second.isNotEmpty() }
     if (pages.isEmpty()) return
     val picked = pages.flatMap { it.second }.find { it.origin != null }
@@ -647,7 +653,7 @@ private fun OriginRow(fact: Fact, origin: Origin) = Column(Modifier.padding(star
 /** Was beim Antippen einer Kachel passiert. */
 private class Choice(val picked: Boolean, val origin: Origin? = null, val onPick: () -> Unit)
 
-private fun Fact.with(choice: Choice?) = if (choice == null) this else Fact(label, value, sub, choice.picked, choice.origin, choice.onPick)
+private fun Fact.with(choice: Choice?) = if (choice == null) this else Fact(label, value, sub, choice.picked, choice.origin, choice.onPick, more)
 
 /** Wert zu einem Namen aus Force oder dem Schlüssel eines Fahrzeugwerts. */
 private fun Maxima.of(id: String): Double? = when (id) {
@@ -671,7 +677,7 @@ fun BestCard(allRuns: List<SavedRun>, allDrives: List<Drive>, state: UiState, on
     fun sourceOf(id: String): Any? {
         state.splits.find { id == "t${it.key}" }?.let { return Runs.bestRun(it, runs) }
         state.splits.find { id == "w${it.key}" }?.let { split -> return runs.filter { it.way(split) != null }.minByOrNull { it.way(split) ?: 0.0 } }
-        val all = runs.map { it to Maxima.of(listOf(it), emptyList()).of(id) } + drives.map { it to it.max.of(id) }
+        val all = runs.map { it to Maxima.of(listOf(it), emptyList()).of(id) } + drives.map { it to Maxima.of(emptyList(), listOf(it)).of(id) }
         return all.filter { it.second != null }.maxByOrNull { it.second ?: 0.0 }?.first
     }
     var chosen by remember { mutableStateOf("") }

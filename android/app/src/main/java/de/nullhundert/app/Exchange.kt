@@ -193,10 +193,12 @@ object Exchange {
             time(o), o.need("seconds", 0.0, 1e7), o.need("meters", 0.0, 1e8),
             Maxima(
                 max.need("speed", 0.0, 1000.0), max.need("gas", 0.0, 10.0), max.need("brake", 0.0, 10.0), max.need("side", 0.0, 10.0),
-                Maxima.obdOf(max).onEach { valid(it.value, -1e5, 1e5) }
+                Maxima.obdOf(max).onEach { valid(it.value, -1e5, 1e5) }, max.optDouble("left", 0.0), max.optDouble("right", 0.0),
+                Maxima.obdOf(max, "low").onEach { valid(it.value, -1e5, 1e5) }, Maxima.obdOf(max, "gross").onEach { valid(it.value, 0.0, 1e5) }
             ),
             o.need("climb", 0.0, 1e5), o.opt("altitude", -1000.0, 10_000.0), o.optJSONObject("car")?.let(::car), guest(o), o.optBoolean("demo"),
-            List(keys?.length() ?: 0) { ObdValue.of(keys!!.getString(it)) ?: fail() }
+            List(keys?.length() ?: 0) { ObdValue.of(keys!!.getString(it)) ?: fail() },
+            if (o.has("fav")) o.getString("fav").take(60) else null
         )
     }
 

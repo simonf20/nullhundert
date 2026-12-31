@@ -162,7 +162,7 @@ class MeasureService : MediaBrowserService() {
 
     private fun onObd(t: Double, values: Map<ObdValue, Double>) {
         val fix = CarData.take(t, values)
-        recorder?.onObd(CarData.latest, Runs.shownValues())
+        recorder?.onObd(CarData.latest, Runs.shownValues(), CarData.gross)
         if (fix != null) measurer.onFix(fix)
     }
 
@@ -537,7 +537,7 @@ class MeasureService : MediaBrowserService() {
     }
 
     private fun onRun(result: RunResult, recording: Recording) {
-        val run = Runs.add(result, recording)
+        val run = Runs.add(result, recording, live.forces(recording.samples, result.begin, result.begin + (result.curve.size - 1) * 0.1))
         show(run)
         if (Runs.voice) announcer?.announce(run)
         WeatherLoader.update()

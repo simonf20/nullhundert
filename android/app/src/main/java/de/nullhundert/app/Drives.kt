@@ -20,6 +20,8 @@ data class DrivePoint(
 data class Drive(
     val time: Long, val seconds: Double, val meters: Double, val max: Maxima, val climb: Double, val altitude: Double?,
     val car: Car? = null, val guest: Long = 0, val demo: Boolean = false, val obd: List<ObdValue> = emptyList(),
+    /** Name als Favorit, leer ohne Namen, null = kein Favorit */
+    val favorite: String? = null,
 ) {
     val end get() = time + (seconds * 1000).toLong()
     /** Mit dem Foto und den Werten von heute, der Umbau bleibt der von damals. */
@@ -28,7 +30,7 @@ data class Drive(
 
     /** Gleiches Format wie auf dem iPhone, auch für den Export. */
     fun toJson(): JSONObject = JSONObject().put("time", time).put("seconds", seconds).put("meters", meters).put("max", max.toJson())
-        .put("climb", climb).put("altitude", altitude).put("car", car?.let(Exchange::carJson)).put("guest", guest).put("demo", demo)
+        .put("climb", climb).put("altitude", altitude).put("car", car?.let(Exchange::carJson)).put("guest", guest).put("demo", demo).put("fav", favorite)
         .put("obd", if (obd.isEmpty()) null else JSONArray(obd.map { it.key }))
 }
 
@@ -54,10 +56,10 @@ class DriveRecorder(private val clock: () -> Long) {
     private val obd = LinkedHashMap<ObdValue, Double>()
 
     /** keys = Werte, die angezeigt werden. Nur sie kommen in die Fahrt. */
-    fun onObd(all: Map<ObdValue, Double>, keys: List<ObdValue>) {
+    fun onObd(all: Map<ObdValue, Double>, keys: List<ObdValue>, gross: Map<ObdValue, Double> = emptyMap()) {
         val values = all.filterKeys { it in keys }
         obd += values
-        max = max.withObd(values, values.filterKeys { it in ObdValue.LOW })
+        max = max.withObd(values, values.filterKeys { it in ObdValue.LOW }, gross.filterKeys { it in keys })
     }
 
     fun onAir(value: Air) {

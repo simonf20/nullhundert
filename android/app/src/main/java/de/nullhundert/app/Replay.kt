@@ -173,14 +173,9 @@ fun ReplayPage(data: Channels, whole: List<TrackPoint>, zero: Float, speeds: Lis
                 val pager = rememberPagerState(1) { 3 }
                 val scope = rememberCoroutineScope()
                 Column {
-                    Row(Modifier.fillMaxWidth(), Arrangement.Center) {
-                        listOf(R.string.chart, R.string.values_word, R.string.places).forEachIndexed { i, name ->
-                            val on = pager.currentPage == i
-                            Text(
-                                stringResource(name),
-                                Modifier.clip(CircleShape).selectable(on, role = Role.Tab) { scope.launch { pager.animateScrollToPage(i) } }.padding(horizontal = 12.dp, vertical = 8.dp),
-                                if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = if (on) FontWeight.Bold else null, style = MaterialTheme.typography.bodyMedium
-                            )
+                    Box(Modifier.padding(top = 4.dp, bottom = 18.dp)) {
+                        Choice(listOf(0, 1, 2), pager.targetPage, { scope.launch { pager.animateScrollToPage(it) } }, MaterialTheme.colorScheme.surfaceContainerHigh) {
+                            stringResource(listOf(R.string.chart, R.string.values_word, R.string.places)[it])
                         }
                     }
                     HorizontalPager(pager, Modifier.animateContentSize(), pageSpacing = 16.dp, verticalAlignment = Alignment.Top) { page ->

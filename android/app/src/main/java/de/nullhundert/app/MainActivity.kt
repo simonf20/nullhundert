@@ -243,7 +243,7 @@ class MainActivity : ComponentActivity() {
             Runs.demo, Runs.accuracy, Runs.gpsSource, listOfNotNull(Runs.gps, Runs.obd).map { it to Radio.status(it) }, Runs.measured, Runs.recordAll, Runs.obdValues, Runs.seenForces, Runs.obdSpeed,
             Radio.found.orEmpty(),
             if (!Radio.exists) Bluetooth.MISSING else if (!Radio.allowed) Bluetooth.DENIED else if (!Radio.isOn) Bluetooth.OFF else Bluetooth.ON,
-            MeasureService.canStartInCar(this), Runs.netTorque, Runs.shiftOn, Runs.shiftTone, Runs.shiftKind,
+            MeasureService.canStartInCar(this), Runs.grossCurve, Runs.shiftOn, Runs.shiftTone, Runs.shiftKind,
             Runs.clearTop, Runs.stay, Runs.spot, Runs.tiles, Runs.statusLook, Runs.statusTurns
         )
         keepScreenOn()
@@ -376,6 +376,7 @@ class MainActivity : ComponentActivity() {
     private var preparing by mutableStateOf<ShareKind?>(null)
 
     private fun share(run: SavedRun, kind: ShareKind) {
+        if (kind == ShareKind.LINK) return shareText("${run.about(Runs.rangeFocus).headlineText}, ${run.date()}\n" + Report(Language.wrap(this)).let { it.link(it.of(run)) })
         if (kind == ShareKind.SAVE_CSV || kind == ShareKind.SAVE_GPX) return save(run, kind == ShareKind.SAVE_GPX)
         val title = "${run.about(Runs.rangeFocus).headlineText}, ${run.date()}"
         share("nullhundert_", run.time, kind, title) { report ->
@@ -388,6 +389,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun share(drive: Drive, kind: ShareKind) {
+        if (kind == ShareKind.LINK) return shareText("${getString(R.string.drive_title)} ${date(drive.time)}\n" + Report(Language.wrap(this)).let { it.link(it.of(drive, Runs.drivePoints(drive.time))) })
         if (kind == ShareKind.SAVE_CSV || kind == ShareKind.SAVE_GPX) return save(drive, kind == ShareKind.SAVE_GPX)
         val title = "${getString(R.string.drive_title)} ${date(drive.time)}"
         share("nullhundert_fahrt_", drive.time, kind, title) { report ->
@@ -667,6 +669,13 @@ class MainActivity : ComponentActivity() {
                 if (!Radio.allowed) radioPermission.launch(Radio.permissions)
             }
             onDispose { if (Radio.found != null) Radio.search(false) }
+        }
+        // Nach einer Pause beginnt „Live“ von vorn
+        LaunchedEffect(state.phase, tab) {
+            while (true) {
+                Runs.freshLive()
+                delay(60_000)
+            }
         }
         val ground = MaterialTheme.colorScheme.surfaceContainer
         val scroll = key(page) { TopAppBarDefaults.exitUntilCollapsedScrollBehavior() }

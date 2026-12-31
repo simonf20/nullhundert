@@ -406,6 +406,11 @@ class LiveTracker {
         if (align(center - raw * (wa / w), raw)) keep()
     }
 
+    /** Karte der G-Kräfte eines Laufs, leer ohne bekannte Fahrtrichtung */
+    fun forces(samples: List<Imu>, from: Double, to: Double): List<GPoint> {
+        return GMap.of(samples, rest ?: return emptyList(), forward ?: return emptyList(), right ?: return emptyList(), from, to)
+    }
+
     /** Zeit des letzten Sensorwerts. */
     val time get() = last?.t ?: 0.0
 

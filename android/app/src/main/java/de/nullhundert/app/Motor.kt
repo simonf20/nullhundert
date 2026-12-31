@@ -85,6 +85,9 @@ object Motor {
     private fun median(list: List<Double>) = list.sorted()[list.size / 2]
 
     /** Wert einer Reihe zur Zeit t, null außerhalb. */
+    /** Wert einer Reihe zu einer Zeit, null ohne Werte */
+    fun valueAt(rows: List<ObdPoint>, t: Double) = rows.at(t)
+
     private fun List<ObdPoint>?.at(t: Double): Double? {
         if (isNullOrEmpty() || t < first().t || t > last().t) return null
         if (size == 1) return first().value
@@ -463,7 +466,7 @@ object Motor {
         return EngineInfo(0.0, emptyList(), torque, power, if (wide.isEmpty()) null else wide.min() to wide.max(), false, emptyList(), null, null, checks, electric = true)
     }
 
-    /** kg = Gewicht mit Fahrer, codes = gespeicherte Fehler, null = unbekannt, gears = gelernte Verhältnisse des Autos. Mit ccm zieht die App die eigene Reibung des Motors vom gemeldeten Drehmoment ab. */
+    /** kg = Gewicht mit Fahrer, codes = gespeicherte Fehler, null = unbekannt, gears = gelernte Verhältnisse des Autos. Mit ccm zieht die App die eigene Reibung des Motors vom gemeldeten Drehmoment ab, negativ rechnet sie sie dazu. */
     fun analyse(
         curve: List<Float>, obd: Map<ObdValue, List<ObdPoint>>, kg: Double? = null, fuel: String? = null, codes: List<String>? = null,
         gears: List<GearRatio> = emptyList(), ccm: Int = 0
@@ -471,7 +474,7 @@ object Motor {
         val rpms = obd[ObdValue.RPM]
         val torques = obd[ObdValue.TORQUE]
         var values = obd
-        if (ccm > 0 && torques != null) values = values + (ObdValue.TORQUE to torques.map { p ->
+        if (ccm != 0 && torques != null) values = values + (ObdValue.TORQUE to torques.map { p ->
             ObdPoint(p.t, Obd.withoutFriction(mapOf(ObdValue.TORQUE to p.value), ccm, rpms.at(p.t)).getValue(ObdValue.TORQUE))
         })
         obd[ObdValue.PEDAL]?.let { values = values + (ObdValue.PEDAL to pedalOf(it)) }

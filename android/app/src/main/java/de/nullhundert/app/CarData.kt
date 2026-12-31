@@ -14,6 +14,11 @@ object CarData {
 
     /** Letzte Runde vom Adapter, mit dem Gang ergänzt. */
     var latest: Map<ObdValue, Double> = emptyMap()
+
+    /** Drehmoment und Leistung der letzten Antwort samt der Reibung im Motor */
+    var gross: Map<ObdValue, Double> = emptyMap()
+        private set
+
         private set
 
     private val owner get() = if (Runs.demo) DEMO else SavedRun.ownerOf(Runs.car, Runs.guest)
@@ -93,14 +98,14 @@ object CarData {
 
     /** Ergänzt den Gang und merkt sich die Werte. Liefert das Tempo als Messwert, wenn es vom Adapter kommen soll. */
     fun take(t: Double, raw: Map<ObdValue, Double>): Fix? {
-        // Auf Wunsch ohne die eigene Reibung des Motors. Manche Autos nennen das Drehmoment schon so.
-        val gross = Runs.netTorque && (Runs.demo || Runs.obd?.net != true)
-        val values = if (gross) Obd.withoutFriction(raw, Runs.car?.ccm ?: 0, raw[ObdValue.RPM] ?: Runs.log.fresh(ObdValue.RPM, t)) else raw
+        // Ohne die eigene Reibung des Motors. Manche Autos nennen das Drehmoment schon so.
+        val (values, full) = Obd.bothWays(raw, Runs.car?.ccm ?: 0, raw[ObdValue.RPM] ?: Runs.log.fresh(ObdValue.RPM, t), !Runs.demo && Runs.obd?.net == true)
+        gross = full
         val rpm = values[ObdValue.RPM]
         val kmh = values[ObdValue.CAR]
         val gear = if (rpm != null && kmh != null) box.add(t, rpm, kmh) else null
         latest = if (gear != null) values + (ObdValue.GEAR to gear.toDouble()) else values
-        Runs.log.add(t, latest)
+        Runs.log.add(t, latest, full)
         val fix = if (kmh != null) speed.onObd(t, kmh) else null
         return fix.takeIf { Runs.obdSpeed }
     }

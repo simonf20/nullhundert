@@ -152,8 +152,8 @@ class UiState(
     val found: List<Found>,
     val bluetooth: Bluetooth,
     val carStart: Boolean,
-    /** Leistung ohne die Reibung im Motor */
-    val netTorque: Boolean,
+    /** Leistungskurve samt der Reibung im Motor */
+    val grossCurve: Boolean,
     val shiftOn: Boolean,
     val shiftTone: Boolean,
     val shiftKind: ShiftKind,
@@ -271,10 +271,10 @@ fun Comparison(run: SavedRun) {
     )
 }
 
-/** Ein Wert in einer kleinen Kachel. sub steht klein darunter, etwa das Maximum. Mit onPick lässt sie sich auswählen. */
+/** Ein Wert in einer kleinen Kachel. sub steht klein darunter, etwa das Maximum, more in einer weiteren Zeile. Mit onPick lässt sie sich auswählen. */
 class Fact(
     val label: String, val value: String, val sub: String? = null, val picked: Boolean = false, val origin: Origin? = null,
-    val onPick: (() -> Unit)? = null
+    val onPick: (() -> Unit)? = null, val more: String? = null
 )
 
 /** Fahrt, aus der ein Bestwert stammt. onShow öffnet sie. */
@@ -282,6 +282,11 @@ class Origin(val time: Long, val onShow: (() -> Unit)?)
 
 /** Höchstens zwei Kacheln stehen nebeneinander. */
 fun columnsFor(count: Int) = if (count == 1) 1 else 2
+
+/** Höchste Querbeschleunigung je Richtung, etwa „li. 0,68 · re. 0,65“, null ohne Werte */
+@Composable
+fun bothSides(left: Double, right: Double) =
+    if (max(left, right) > 0.005) stringResource(R.string.both_sides, Garage.decimal(left, 2), Garage.decimal(right, 2)) else null
 
 /** Die gewünschten Fahrwerte: groß der aktuelle Wert, darunter das Maximum. */
 @Composable
@@ -307,13 +312,12 @@ fun forceFacts(live: Live?, max: Maxima, wanted: Set<Force>): List<Fact> {
             )
             Force.GAS -> fact(it, live?.forward ?: 0.0, max.gas)
             Force.BRAKE -> fact(it, -(live?.forward ?: 0.0), max.brake)
-            // Nach rechts positiv, das Minimum gehört also zur Linkskurve
+            // Es zählt der Betrag, darunter stehen beide Richtungen
             Force.SIDE -> {
                 val now = if (known) live.right else 0.0
-                fun text(v: Double, sign: String) = if (v > 0.005) sign + Garage.decimal(v, 2) else "–"
                 Fact(
-                    stringResource(it.title), if (!known) "–" else (if (now < -0.005) "−" else "") + "${Garage.decimal(abs(now), 2)} g",
-                    stringResource(R.string.min_value, text(max(max.left, -now), "−")) + " · " + stringResource(R.string.max_value, text(max(max.right, now), ""))
+                    stringResource(it.title), if (!known) "–" else "${Garage.decimal(abs(now), 2)} g",
+                    bothSides(max(max.left, -now), max(max.right, now)) ?: stringResource(R.string.max_value, "–")
                 )
             }
         }
@@ -322,10 +326,11 @@ fun forceFacts(live: Live?, max: Maxima, wanted: Set<Force>): List<Fact> {
 
 /** Fahrzeugdaten des OBD-Adapters, leer ohne. Was gerade fehlt, steht als Strich. */
 @Composable
-fun obdFacts(view: ObdView, max: Map<ObdValue, Double> = view.max, min: Map<ObdValue, Double> = view.min): List<Fact> = view.keys.map { key ->
+fun obdFacts(view: ObdView, max: Map<ObdValue, Double> = view.max, min: Map<ObdValue, Double> = view.min, gross: Map<ObdValue, Double> = view.gross): List<Fact> = view.keys.map { key ->
+    val full = listOfNotNull(gross[key], view.gross[key]).maxOrNull()?.takeIf { it > 0 }
     val most = listOfNotNull(max[key], view.max[key]).maxOrNull()
     val least = if (key in ObdValue.LOW) stringResource(R.string.min_value, key.text(listOfNotNull(min[key], view.min[key]).minOrNull())) + " · " else ""
-    Fact(stringResource(key.title), "${key.text(view.now[key])} ${key.unit}", least + stringResource(R.string.max_value, key.text(most)))
+    Fact(stringResource(key.title), "${key.text(view.now[key])} ${key.unit}", least + stringResource(R.string.max_value, key.text(most)), more = full?.let { stringResource(R.string.gross_value, key.text(it)) })
 }
 
 /** Kacheln in gleich breiten Spalten. inner = true in einer Karte, sonst stehen sie für sich auf der Seite. */
@@ -355,8 +360,8 @@ fun Tiles(facts: List<Fact>, columns: Int = 2, inner: Boolean = true, big: Boole
                             style = MaterialTheme.typography.titleLarge.digits().copy(fontWeight = FontWeight.SemiBold, color = colors.onSurface),
                             autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = if (big) 24.sp else if (inner) 20.sp else 24.sp, stepSize = 1.sp)
                         )
-                        if (fact.sub != null) BasicText(
-                            fact.sub, maxLines = 1, softWrap = false, style = small.digits().copy(color = colors.onSurfaceVariant),
+                        for (line in listOfNotNull(fact.sub, fact.more)) BasicText(
+                            line, maxLines = 1, softWrap = false, style = small.digits().copy(color = colors.onSurfaceVariant),
                             autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = small.fontSize, stepSize = 0.5.sp)
                         )
                     }
@@ -461,10 +466,10 @@ fun SwitchItem(text: String, detail: String?, checked: Boolean, index: Int, coun
         trailingContent = { Switch(checked, null) }
     ) { Text(text) }
 
-/** Verbundene Knöpfe, von denen genau einer gewählt ist. Antippen oder mit dem Finger darüberziehen. */
+/** Verbundene Knöpfe, von denen genau einer gewählt ist. Antippen oder mit dem Finger darüberziehen. back = Farbe der übrigen, in einer Karte etwas dunkler als sie */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun <T> Choice(items: List<T>, chosen: T, onChoose: (T) -> Unit, label: @Composable (T) -> String) {
+fun <T> Choice(items: List<T>, chosen: T, onChoose: (T) -> Unit, back: Color = MaterialTheme.colorScheme.surfaceBright, label: @Composable (T) -> String) {
     var over by remember { mutableIntStateOf(-1) } // Knopf unter dem Finger beim Ziehen
     val choose by rememberUpdatedState(onChoose)
     val list by rememberUpdatedState(items)
@@ -494,8 +499,8 @@ fun <T> Choice(items: List<T>, chosen: T, onChoose: (T) -> Unit, label: @Composa
                     items.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                     else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                 },
-                colors = LocalPicked.current.let { (back, ink) ->
-                    ToggleButtonDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceBright, checkedContainerColor = back, checkedContentColor = ink)
+                colors = LocalPicked.current.let { (picked, ink) ->
+                    ToggleButtonDefaults.colors(containerColor = back, checkedContainerColor = picked, checkedContentColor = ink)
                 },
                 contentPadding = PaddingValues(0.dp)
             ) { Text(label(item), maxLines = 1) }
