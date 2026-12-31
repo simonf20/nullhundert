@@ -986,7 +986,12 @@ object Runs {
     /** Farben des Hintergrundbilds statt unseres Blaus. */
     var wallpaper: Boolean
         get() = prefs.getBoolean("wallpaper", false)
-        set(value) = prefs.edit().putBoolean("wallpaper", value).apply()
+        set(value) = prefs.edit().putBoolean("wallpaper", value).apply { if (value) putBoolean("apple", false) }.apply()
+
+    /** Farben der iPhone-App, schließt die Farben vom Hintergrundbild aus */
+    var apple: Boolean
+        get() = prefs.getBoolean("apple", false)
+        set(value) = prefs.edit().putBoolean("apple", value).apply { if (value) putBoolean("wallpaper", false) }.apply()
 
     /** Minuten im Stand bis zum automatischen Ende, 0 = nie. */
     var idleMinutes: Int

@@ -22,6 +22,12 @@ final class Phone: NSObject, ObservableObject {
   @Published private(set) var speedUnit = "km/h"
   @Published private(set) var seconds = ""
   @Published private(set) var forces = ""
+  /// GPS, Kalibrierung und OBD während der Messung: Name und 1 = grün, -1 = rot, 0 = nicht vorhanden
+  @Published private(set) var dots: [Dot] = []
+  struct Dot: Identifiable, Equatable {
+    let id: String
+    let state: Int
+  }
   /// Hinweis statt des Knopfs, wenn das iPhone nicht mitspielt
   @Published private(set) var hint: String?
   @Published private(set) var waiting = false
@@ -63,6 +69,9 @@ final class Phone: NSObject, ObservableObject {
     if let text = values["speedUnit"] as? String { speedUnit = text }
     if let text = values["seconds"] as? String { seconds = text }
     if let text = values["forces"] as? String { forces = text }
+    if let states = values["dots"] as? String, let names = values["dotNames"] as? String {
+      dots = zip(names.split(separator: ","), states.split(separator: ",")).map { Dot(id: String($0), state: Int($1) ?? 0) }
+    }
     guard let next = values["mode"] as? String else { return }
     waiting = false
     hint = values["hint"] as? String
@@ -72,7 +81,10 @@ final class Phone: NSObject, ObservableObject {
     label = values["label"] as? String ?? ""
     detail = values["detail"] as? String ?? ""
     isOn = values["on"] as? Bool ?? false
-    if !isOn { (speed, seconds, forces) = ("", "", "") }
+    if !isOn {
+      (speed, seconds, forces) = ("", "", "")
+      dots = []
+    }
     button = values["button"] as? String ?? button
     goals = values["goals"] as? [String] ?? []
     goal = values["goal"] as? Int ?? 0

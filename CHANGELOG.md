@@ -2,6 +2,18 @@
 
 ## 1.28
 
+### Android 1.28.3
+
+- Optik: „Farbschema iPhone“ übernimmt Flächen und Akzentfarben der iPhone-App, hell und dunkel. Das bisherige Schema bleibt voreingestellt
+- Smartwatch und Android Auto zeigen vor der Fahrt, ob GPS, Kalibrierung und OBD bereit sind
+- Android Auto: Bilder mit denselben Farbverläufen wie die Hauptkarte in der App
+
+### iPhone 1.28.3
+
+- CarPlay (Live-Aktivität) und Apple Watch zeigen vor der Fahrt, ob GPS, Kalibrierung und OBD bereit sind
+- Live-Aktivität in der Farbe des Zustands: grün bereit, orange im Lauf, blau fertig, gold Bestwert
+- Apple Watch: Karte mit denselben Farbverläufen und derselben Schrift wie in der App
+
 ### Android 1.28.2
 
 - Transparente Kopfleiste: Hinter dem Titel liegt ein weicher Verlauf, damit er über dem Inhalt lesbar bleibt

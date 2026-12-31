@@ -22,7 +22,7 @@ import { usePro, withoutPro } from './pro';
 import { SharePage } from './teilen';
 import { DriveRecorder, dropPoints, loadPoints, savePoints } from './fahrt';
 import {
-  MAX_ACCURACY, bestRun, clock, comparison, counted, date, headline, headlineText, headlineSide, headlineUnit, headlineValue, inRuns, parseSplit, peaks, sortSplits, spoken, spokenResult, summary, thin, timingFor, lastTimes,
+  MAX_ACCURACY, bestRun, clock, comparison, counted, date, isBest, headline, headlineText, headlineSide, headlineUnit, headlineValue, inRuns, parseSplit, peaks, sortSplits, spoken, spokenResult, summary, thin, timingFor, lastTimes,
 } from './laeufe';
 import { ReplayMap } from './abspielen';
 import { startDemo } from './demo';
@@ -679,6 +679,13 @@ function Main() {
   useEffect(() => {
     if (loaded) remote.current?.publishTimes(pro ? lastTimes(runsOf(runs, settings), settings) : { title: 'Nullhundert PRO', date: noPro, rows: [] });
   }, [loaded, runs, settings, pro]);
+  /** Status für CarPlay und Apple Watch: 1 = grün, -1 = rot, 0 = nicht vorhanden. Reihenfolge GPS, Kalibrierung, OBD */
+  const dotsNow = useRef(null);
+  dotsNow.current = () => {
+    const { status: gps, aligned } = tracker.current();
+    return [gps.on && gps.good ? 1 : -1, aligned ? 1 : -1, onObd.on ? 1 : onObd.lost && Date.now() - onObd.lost < 600000 ? -1 : 0];
+  };
+  const dotNames = ['GPS', t('Kalib.'), 'OBD'];
   const nearNow = useRef('');
   nearNow.current = nearText;
   useEffect(() => {
@@ -688,6 +695,7 @@ function Main() {
       const { kmh, gps } = now;
       const byWay = settings.main.meters && watch.active;
       remote.current?.live({
+        dots: dotsNow.current().join(), dotNames: dotNames.join(),
         // Bei einer Strecke als Ziel zählt zuerst der Weg
         speed: byWay ? `${Math.round(watch.meters)}` : gps ? `${shown(kmh)}` : '–', speedUnit: byWay ? 'm' : unitName(), forces: nearNow.current ? nearNow.current : byWay ? `${shown(kmh)} ${unitName()}` : gps ? gLine(now) : '', seconds: watch.seconds === null ? '' : `${decimal(Math.floor(watch.seconds * 10) / 10, 1)} s`,
       });
@@ -699,7 +707,7 @@ function Main() {
   useEffect(() => {
     if (!carplay) return;
     try {
-      if (off && ready) return carplay.show({ curve: [], fresh: false, goal: 0, active: true, label: main.label, title: t('Bereitschaft'), detail: t('Starten über das Widget'), short: t('Bereitschaft') });
+      if (off && ready) return carplay.show({ mode: 'ready', curve: [], fresh: false, goal: 0, active: true, label: main.label, title: t('Bereitschaft'), detail: t('Starten über das Widget'), short: t('Bereitschaft') });
       if (off || (!pro && !demo.current)) return carplay.hide(); // Die Demo zeigt auch, was zu Pro gehört
       const split = result ? headline(result, settings) : main;
       const { label } = split;
@@ -709,7 +717,7 @@ function Main() {
       // Bei Zielen aus der Fahrt sieht man sonst nicht, worauf die App wartet
       const state = running && (timing || !main.from) ? t('{x} läuft', { x: main.label }) : texts.canGo && !running ? t('Bereit für {x}', { x: main.label }) : texts.title;
       const last = runs.find((r) => r.time >= startedAt.current);
-      const look = { curve, fresh: !!result || running, goal: split.brakes ? split.from : split.to, active: texts.canGo };
+      const look = { mode: result ? (isBest(result, runs, settings) ? 'best' : 'done') : running ? 'running' : texts.canGo ? 'ready' : 'wait', ...(!result && !running && { dots: dotsNow.current().map((x, i) => [dotNames[i], x]) }), curve, fresh: !!result || running, goal: split.brakes ? split.from : split.to, active: texts.canGo };
       if (result) {
         carplay.show({
           ...look,

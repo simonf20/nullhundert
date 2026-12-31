@@ -166,7 +166,9 @@ class UiState(
     /** Kacheln in der gewählten Reihenfolge und wie der Status aussieht */
     val tiles: List<Tile>,
     val statusLook: StatusLook,
-    val statusTurns: Boolean
+    val statusTurns: Boolean,
+    /** Farben der iPhone-App */
+    val apple: Boolean
 )
 
 val IDLE_CHOICES = listOf(2, 5, 10, 20, 30, 0)
@@ -534,6 +536,7 @@ class SettingsActions(
     val stopOnDisconnect: (Boolean) -> Unit,
     val idleMinutes: (Int) -> Unit,
     val wallpaper: (Boolean) -> Unit,
+    val apple: (Boolean) -> Unit,
     val swapped: (Boolean) -> Unit,
     val ground: (Ground) -> Unit,
     val groundWhole: (Boolean) -> Unit,
@@ -695,8 +698,10 @@ private fun LookSettings(state: UiState, actions: SettingsActions) {
         }
     }
     Choice(listOf(false, true), state.groundWhole, actions.groundWhole) { stringResource(if (it) R.string.ground_whole else R.string.ground_head) }
-    if (canUseWallpaperColors) {
-        SwitchItem(stringResource(R.string.wallpaper), stringResource(R.string.wallpaper_detail), state.wallpaper, 0, 1, actions.wallpaper)
+    Group {
+        val count = if (canUseWallpaperColors) 2 else 1
+        SwitchItem(stringResource(R.string.apple_colors), stringResource(R.string.apple_colors_detail), state.apple, 0, count, actions.apple)
+        if (canUseWallpaperColors) SwitchItem(stringResource(R.string.wallpaper), stringResource(R.string.wallpaper_detail), state.wallpaper, 1, count, actions.wallpaper)
     }
     Heading(stringResource(R.string.switcher))
     Choice(Switcher.entries, state.switcher, actions.switcher) { stringResource(it.title) }

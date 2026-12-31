@@ -61,6 +61,22 @@ private val Dark = darkColorScheme(
     surfaceContainerHighest = Color(0xFF313134)
 )
 
+// Auf Wunsch genau die Farben der iPhone-App, siehe LIGHT, WHITE und DARK in anzeige.js
+private val AppleLight = Light.copy(
+    primary = Color(0xFF0060DF), primaryContainer = Color(0xFF0060DF), onPrimaryContainer = Color.White, secondaryContainer = Color(0xFFDADAE0), onSecondaryContainer = Color(0xFF111113),
+    background = Color.White, onBackground = Color(0xFF111113), surface = Color.White, onSurface = Color(0xFF111113), onSurfaceVariant = Color(0xFF66666B),
+    outline = Color(0xFFA9A9B0), outlineVariant = Color(0xFFCCCCD4), error = Color(0xFFC4281C),
+    surfaceBright = Color(0xFFEEEEF3), surfaceDim = Color(0xFFDADAE0), surfaceContainerLow = Color(0xFFF4F4F8), surfaceContainer = Color.White, surfaceContainerHigh = Color.White, surfaceContainerHighest = Color(0xFFE4E4EA)
+)
+private val AppleDark = Dark.copy(
+    primary = Color(0xFF4C9BFF), onPrimary = Color(0xFF00142E), primaryContainer = Color(0xFF0060DF), onPrimaryContainer = Color.White, secondaryContainer = Color(0xFF3A3A3C), onSecondaryContainer = Color.White,
+    background = Color.Black, onBackground = Color.White, surface = Color.Black, onSurface = Color.White, onSurfaceVariant = Color(0xFFA5A5AD),
+    outline = Color(0xFF77777F), outlineVariant = Color(0xFF38383A), error = Color(0xFFFF6961),
+    surfaceDim = Color.Black, surfaceContainerLowest = Color.Black, surfaceContainerLow = Color(0xFF1C1C1E), surfaceContainerHighest = Color(0xFF3A3A3C)
+)
+/** Ob gerade die Farben der iPhone-App gelten */
+val LocalApple = staticCompositionLocalOf { false }
+
 @OptIn(ExperimentalTextApi::class)
 private val GoogleSans = FontFamily(
     listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold).map {
@@ -115,13 +131,14 @@ enum class Switcher(@param:StringRes val title: Int) { BLUE(R.string.ground_blue
 /** Fläche und Schrift des Gewählten in Umschaltern */
 val LocalPicked = staticCompositionLocalOf { Color.Blue to Color.White }
 
-/** Material 3 Expressive in unserem Blau, auf Wunsch in den Farben des Hintergrundbilds. swapped ist Variante 2: Hintergrund und Kacheln tauschen die Farbe. whole färbt die ganze Seite, sonst nur den Kopf. */
+/** Material 3 Expressive in unserem Blau, auf Wunsch in den Farben des Hintergrundbilds oder, mit apple, in denen der iPhone-App. swapped ist Variante 2: Hintergrund und Kacheln tauschen die Farbe. whole färbt die ganze Seite, sonst nur den Kopf. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun NullhundertTheme(wallpaper: Boolean, swapped: Boolean, ground: Ground, whole: Boolean, switcher: Switcher, content: @Composable () -> Unit) {
+fun NullhundertTheme(apple: Boolean, wallpaper: Boolean, swapped: Boolean, ground: Ground, whole: Boolean, switcher: Switcher, content: @Composable () -> Unit) {
     val dark = isSystemInDarkTheme()
     val context = LocalContext.current
     val colors = when {
+        apple -> if (dark) AppleDark else AppleLight
         wallpaper && Build.VERSION.SDK_INT >= 31 ->
             if (dark) dynamicDarkColorScheme(context).let { it.copy(surfaceContainer = Color.Black, surfaceBright = it.surfaceContainer) } else dynamicLightColorScheme(context)
         dark -> Dark
@@ -136,10 +153,10 @@ fun NullhundertTheme(wallpaper: Boolean, swapped: Boolean, ground: Ground, whole
     val gray = Color(if (dark) 0xFF55555B else 0xFF5C5D64) to Color.White
     val picked = when (switcher) {
         Switcher.GRAY -> gray
-        Switcher.BLUE -> colors.primary to colors.onPrimary
+        Switcher.BLUE -> if (apple) Color(0xFF0060DF) to Color.White else colors.primary to colors.onPrimary
         Switcher.GROUND -> ground.picked(dark)?.let { it to Color.White } ?: gray
     }
-    CompositionLocalProvider(LocalPicked provides picked) {
+    CompositionLocalProvider(LocalPicked provides picked, LocalApple provides apple) {
         MaterialExpressiveTheme(colorScheme = colors, motionScheme = MotionScheme.expressive(), typography = Type, content = content)
     }
 }
@@ -167,7 +184,7 @@ fun stateLook(state: CardState, wallpaper: Boolean): StateLook = when (state) {
 
 /** Grün für „bereit“ und Bestwerte. */
 val goodColor: Color
-    @Composable get() = if (isSystemInDarkTheme()) Color(0xFF7BDB8E) else Color(0xFF1B7A35)
+    @Composable get() = if (!isSystemInDarkTheme()) Color(0xFF1B7A35) else if (LocalApple.current) Color(0xFF32D76B) else Color(0xFF7BDB8E)
 
 /** Farbe der Messanzeige: rot außerhalb des Messbereichs, orange darin, grün mit erreichtem Ziel. */
 @Composable

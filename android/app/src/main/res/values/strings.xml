@@ -480,6 +480,9 @@
     <string name="comparison">Comparison</string>
     <string name="power_driven">Power from the drive</string>
     <string name="difference">Change</string>
+    <string name="apple_colors">iPhone color scheme</string>
+    <string name="apple_colors_detail">Surfaces and accents as in the iPhone app</string>
+    <string name="calibration_short">Calib.</string>
     <string name="wallpaper">Colors from your wallpaper</string>
     <string name="wallpaper_detail">Replaces the default blue</string>
     <string name="speed_brief">Speed</string>
