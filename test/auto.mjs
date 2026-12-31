@@ -4,7 +4,7 @@ let s = fs.readFileSync('App.js', 'utf8');
 const put = (a, b) => { if (!s.includes(a)) throw new Error(a); s = s.replace(a, b); };
 put('  const { main, splits } = settings;\n', `  const auto = useRef({});
 
-  auto.current = { begin, setDraft, setSettings, setSearch, setConfig, setSetup, setOpened, setView, setTool, stop, setMap, setRuns, editCar: (car) => setForm(toForm(car)), setGuide, setSharing, setPaywall, setForm, setOptions, jump: (k) => jump.current?.(k) };
+  auto.current = { setDevice, setTeach, begin, setDraft, setSettings, setSearch, setConfig, setSetup, setOpened, setView, setTool, stop, setMap, setRuns, editCar: (car) => setForm(toForm(car)), setGuide, setSharing, setPaywall, setForm, setOptions, jump: (k) => jump.current?.(k) };
   useEffect(() => {
     if (!loaded) return;
     // Erst wenn der Simulator flüssig läuft, dann ein Schritt nach dem anderen
@@ -27,6 +27,13 @@ put('  const { main, splits } = settings;\n', `  const auto = useRef({});
     step(8, () => rollSheet(1500));
     step(8, (a) => { a.setOpened(null); a.jump('speed'); });
     step(8, (a) => { a.setSetup(true); });
+    step(8, () => rollSheet(500));
+    step(8, (a) => { look(a, { devices: { obd: { id: 'x', name: 'VEEPEAK', offers: ['rpm', 'car', 'torque', 'boost', 'pedal'] } } }); a.setConfig('measured'); });
+    step(8, () => rollSheet(700));
+    step(8, (a) => { a.setConfig(null); });
+    step(8, (a) => { a.setDevice('obd'); });
+    step(8, (a) => { a.setTeach(true); });
+    step(8, (a) => { a.setTeach(false); a.setDevice(null); });
     step(8, (a) => { a.setConfig('look'); });
     step(8, (a) => { a.setConfig(null); a.setSetup(false); look(a, { design: 'light' }); a.jump('runs'); });
     warm();
@@ -59,7 +66,7 @@ p = p.replace('    WCSession.default.activate()\n', `    WCSession.default.activ
     let steps: [[String: Any]] = [
       ["mode": "off", "title": "Messung ist aus", "value": "4,03", "label": "Bisherige Bestzeit, 0–100", "on": false, "button": "Starten"],
       ["mode": "wait", "title": "Kurz stehen bleiben", "value": "4,03", "label": "Bisherige Bestzeit, 0–100", "detail": "Der Sensor stellt sich ein, Handy nicht bewegen", "speed": "0", "speedUnit": "km/h", "dots": "1,-1,0", "dotNames": "GPS,Kalib.,OBD"],
-      ["mode": "ready", "title": "Bereit", "label": "Bisherige Bestzeit, 0–100", "detail": "Losfahren startet die Zeit", "speed": "0", "speedUnit": "km/h", "dots": "1,1,1", "dotNames": "GPS,Kalib.,OBD"],
+      ["mode": "ready", "title": "Bereit", "label": "Bisherige Bestzeit, 0–100", "detail": "Losfahren startet die Zeit", "speed": "0", "speedUnit": "km/h", "dots": "1,1,2", "dotNames": "GPS,Kalib.,OBD"],
       ["mode": "running", "title": "Messung läuft", "label": "Bisherige Bestzeit: 4,03 s", "speed": "74", "speedUnit": "km/h", "seconds": "2,4 s", "forces": "Längs 0,82 g, quer 0,04 g"],
       ["mode": "best", "title": "Neuer Bestwert", "value": "3,97", "label": "0–100 km/h", "detail": "0,06 s besser als bisher"],
       ["mode": "off", "title": "Messung ist aus", "value": "3,97", "label": "Bisherige Bestzeit, 0–100", "on": false, "button": "Starten", "hint": "Nullhundert auf dem iPhone öffnen"],
