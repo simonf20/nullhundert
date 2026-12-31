@@ -3,7 +3,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaProvider, initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  Avatar, BAND, Chips, Curve, DESIGNS, DialCard, FORCES, GLASS, GlassButton, GroundPicker, Icon, LinkRow, LiveView, Rule, SourceBar, StateCard, SWITCHERS, THIN, Veil, SwipeCard, SwipeRow, SwitchRow, Tiles, ForceCard, ValuesCard, bothSides, columnsFor, forceTiles, obdPeakTiles, obdTiles,
+  Avatar, BAND, Chips, Curve, DESIGNS, DialCard, FORCES, GLASS, GlassButton, GroundPicker, Icon, LinkRow, LiveView, Rule, SourceBar, STATUS_LOOKS, StateCard, SWITCHERS, THIN, Veil, SwipeCard, SwipeRow, SwitchRow, Tiles, ForceCard, ValuesCard, bothSides, columnsFor, forceTiles, obdPeakTiles, obdTiles,
   tabular, useLive, useTheme,
 } from './anzeige';
 import { activeCar, carName, carOf, current, runsOf, specText, toPs } from './garage';
@@ -911,20 +911,25 @@ export function LookSettings({ cfg, onChange, onSignal }) {
 
       <Text accessibilityRole="header" style={s.heading}>{text('Hintergrund')}</Text>
       <GroundPicker value={cfg.ground} onChange={(ground) => onChange({ ground })} />
-      <Chips value={cfg.groundWhole} onChange={(groundWhole) => onChange({ groundWhole })} choices={[[false, text('Nur Kopf')], [true, text('Ganze Seite')]]} />
+      <Chips value={cfg.groundWhole} onChange={(groundWhole) => onChange({ groundWhole })} choices={[[false, text('Kopfleiste')], [true, text('Ganze Seite')]]} />
 
-      <Text accessibilityRole="header" style={s.heading}>{text('Switch')}</Text>
+      <Text accessibilityRole="header" style={s.heading}>{text('Switch Elemente')}</Text>
       <Chips value={cfg.switcher} onChange={(switcher) => onChange({ switcher })} choices={SWITCHERS.map(([key, name]) => [key, text(name)])} />
 
-      <Text accessibilityRole="header" style={s.heading}>{text('App Head')}</Text>
-      <Chips value={cfg.clearTop} onChange={(clearTop) => onChange({ clearTop })} choices={[[false, text('Deckend')], [true, text('Transparent')]]} />
+      <Text accessibilityRole="header" style={s.heading}>{text('Kopfleiste')}</Text>
+      <Chips value={cfg.clearTop} onChange={(clearTop) => onChange({ clearTop })} choices={[[true, text('Transparent')], [false, text('Deckend')]]} />
       <Text style={[s.soft, styles.hint]}>{text('Transparent: Beim Scrollen bleibt der Inhalt hinter Titel und Schaltflächen sichtbar.')}</Text>
 
       <Text accessibilityRole="header" style={s.heading}>{text('Filter Button')}</Text>
-      <Chips value={cfg.symbols} onChange={(symbols) => onChange({ symbols })} choices={[[false, text('Mit Text')], [true, text('Nur Symbol')]]} />
+      <Chips value={cfg.symbols} onChange={(symbols) => onChange({ symbols })} choices={[[true, text('Nur Symbol')], [false, text('Mit Text')]]} />
       <Text style={[s.soft, styles.hint]}>{text('Schaltfläche neben den Einstellungen: Anzeige des gewählten Werts oder nur als Symbol.')}</Text>
 
-      <Text accessibilityRole="header" style={s.heading}>{text('Anzeige beim Messen')}</Text>
+      <Text accessibilityRole="header" style={s.heading}>{text('Statusbar')}</Text>
+      <Chips value={cfg.statusLook} onChange={(statusLook) => onChange({ statusLook })} choices={STATUS_LOOKS.map(([key, name]) => [key, text(name)])} />
+      <View style={s.list}><SwitchRow first label={text('Automatischer Statuslauf')} value={cfg.statusTurns} onChange={(statusTurns) => onChange({ statusTurns })} /></View>
+      <Text style={[s.soft, styles.hint]}>{text('GPS, Genauigkeit und Satelliten werden abwechselnd angezeigt. Ohne Automatik erfolgt der Wechsel durch Antippen.')}</Text>
+
+      <Text accessibilityRole="header" style={s.heading}>{text('Visualisierung Messmodus')}</Text>
       <SignalPicker cfg={cfg} onPick={onSignal} />
     </Page>
   );

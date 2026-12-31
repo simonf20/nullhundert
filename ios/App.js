@@ -31,7 +31,7 @@ import { NO_MAX, merge, raise, raiseObd, sidesOf } from './hoechstwerte';
 import { News } from './neues';
 import { Welcome } from './willkommen';
 import { CodesTool, LevelTool, PowerTool, TOOLS } from './werkzeugseite';
-import { MeasuredPicker, OptionList, TilePicker, ValuePicker, isTile, oldHidden } from './konfiguration';
+import { MeasuredPicker, OptionList, TilePicker, ValuePicker, isTile, newOrder, oldHidden } from './konfiguration';
 import { roadOf } from './leistung';
 import { Trip } from './strecke';
 import { LiveTracker } from './live';
@@ -183,17 +183,18 @@ function Main() {
     axes: {}, // Kalibrierung je Sensor, siehe LiveTracker
     learned: {}, // je Profil gelernt: { gears: [[Verhältnis, Anzahl]], speed: { factor, delay } }
     forces: Object.keys(FORCES), // Fahrwerte beim Messen
+    looks: 2, // Stand der Voreinstellungen für die Optik, siehe Laden
     hidden: [], // ausgeblendete Kacheln
     order: {}, // Reihenfolge der Kacheln je Seite, siehe tilesOf
     statusTurns: true, // Status zeigt nacheinander Quelle, Abweichung und Satelliten
-    statusLook: 'none', // Aussehen des Status, siehe STATUS_LOOKS
+    statusLook: 'one', // Aussehen des Status, siehe STATUS_LOOKS
     launch: 'normal', // Empfindlichkeit beim Anfahren, siehe LAUNCH
     design: 'auto', // hell, dunkel oder wie das iPhone
-    symbols: false, // Auswahl oben nur als Symbol statt mit Text
+    symbols: true, // Auswahl oben nur als Symbol statt mit Text
     switcher: 'gray', // Farbe der Umschalter, siehe SWITCHERS
     swapped: false, // Variante 2: Hintergrund und Kacheln getauscht
     ground: '', // Hintergrund aus GROUNDS, leer = Standard
-    clearTop: false, // Beim Rollen scheint der Inhalt hinter Titel und Knöpfen durch
+    clearTop: true, // Beim Rollen scheint der Inhalt hinter Titel und Knöpfen durch
     groundWhole: false, // färbt die ganze Seite statt nur den Kopf
     signal: 'glow', // Anzeige auf jeder Seite, solange gemessen wird
     maxima: {}, // Höchstwerte je Profil
@@ -483,6 +484,7 @@ function Main() {
         const stored = await AsyncStorage.getItem('nullhundert');
         if (!stored) setGuide(true); // allererster Start
         const saved = JSON.parse(stored ?? '{}');
+        const fresh = !(saved.looks >= 2); // Vor 1.28.2 waren andere Werte voreingestellt und standen auch ohne eigene Wahl im Speicher
         tracker.saved = saved.axes ?? {};
         if (Array.isArray(saved.runs)) setRuns((list) => [...list, ...saved.runs]);
         setSettings((s) => ({
@@ -513,14 +515,14 @@ function Main() {
           forces: Array.isArray(saved.forces) ? saved.forces.filter((key) => FORCES[key]) : s.forces,
           // Den G-Kreis kann man seit 1.12 ausblenden, und so fängt er auch an
           hidden: Array.isArray(saved.hidden) ? oldHidden(saved.hidden, saved.order).filter(isTile) : s.hidden,
-          order: saved.order ?? s.order, statusTurns: saved.statusTurns !== false, statusLook: STATUS_LOOKS.some(([key]) => key === saved.statusLook) ? saved.statusLook : s.statusLook,
+          order: saved.order ? newOrder(saved.order) : s.order, statusTurns: saved.statusTurns !== false, statusLook: STATUS_LOOKS.some(([key]) => key === saved.statusLook) && !(fresh && saved.statusLook === 'none') ? saved.statusLook : s.statusLook,
           launch: LAUNCH[saved.launch] ? saved.launch : s.launch,
           design: DESIGNS.some(([key]) => key === saved.design) ? saved.design : s.design,
           switcher: SWITCHERS.some(([key]) => key === saved.switcher) ? saved.switcher : saved.blueSwitch === true ? 'blue' : s.switcher, // blueSwitch gab es bis 1.23
           swapped: saved.swapped === true,
-          symbols: saved.symbols === true,
+          symbols: fresh || saved.symbols === true,
           ground: GROUNDS.some(([key]) => key === saved.ground) ? saved.ground : s.ground,
-          groundWhole: saved.groundWhole === true, clearTop: saved.clearTop === true,
+          groundWhole: saved.groundWhole === true, clearTop: fresh || saved.clearTop === true,
           // Bis 1.11 war „Pulsierende Linie“ die Voreinstellung und stand auch ohne eigene Wahl im Speicher
           signal: SIGNALS.some(([key]) => key === saved.signal) && !(saved.signal === 'line' && !saved.design) ? saved.signal : s.signal,
           maxima: saved.maxima ?? s.maxima,

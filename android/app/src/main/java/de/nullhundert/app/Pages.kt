@@ -696,11 +696,14 @@ private fun LookSettings(state: UiState, actions: SettingsActions) {
     Heading(stringResource(R.string.switcher))
     Choice(Switcher.entries, state.switcher, actions.switcher) { stringResource(it.title) }
     Heading(stringResource(R.string.top_bar))
-    Choice(listOf(false, true), state.clearTop, actions.clearTop) { stringResource(if (it) R.string.top_clear else R.string.top_solid) }
+    Choice(listOf(true, false), state.clearTop, actions.clearTop) { stringResource(if (it) R.string.top_clear else R.string.top_solid) }
     Soft(stringResource(R.string.top_hint), Modifier.padding(horizontal = 4.dp))
     Heading(stringResource(R.string.top_menu))
-    Choice(listOf(false, true), state.symbols, actions.symbols) { stringResource(if (it) R.string.menu_symbol else R.string.menu_text) }
+    Choice(listOf(true, false), state.symbols, actions.symbols) { stringResource(if (it) R.string.menu_symbol else R.string.menu_text) }
     Soft(stringResource(R.string.menu_hint), Modifier.padding(horizontal = 4.dp))
+    Heading(stringResource(R.string.status))
+    Choice(StatusLook.entries, state.statusLook, { Runs.statusLook = it }) { stringResource(it.title) }
+    SwitchItem(stringResource(R.string.status_turns), stringResource(R.string.status_turns_detail), state.statusTurns, 0, 1) { Runs.statusTurns = it }
     Heading(stringResource(R.string.signal_heading))
     SignalPicker(state, actions.signal)
 }

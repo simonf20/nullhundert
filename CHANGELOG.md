@@ -2,6 +2,19 @@
 
 ## 1.28
 
+### Android 1.28.2
+
+- Optik: „Kopfleiste“, „Switch Elemente“ und „Visualisierung Messmodus“ statt „App Head“, „Switch“ und „Anzeige beim Messen“. „Statusbar“ steht jetzt hier statt bei den Kacheln
+- Voreinstellungen: Kopfleiste transparent, Filter Button nur als Symbol, Statusbar in einer Kachel und ganz oben auf „Messen“ und „Live“. Der voreingestellte Wert steht in der Optik immer zuerst
+- Leuchtrand, Wachsender Rand und Schaltempfehlung am Rand folgen den runden Ecken des jeweiligen Displays. Der Radius kommt vom System, je Ecke einzeln
+
+### iPhone 1.28.2
+
+- Optik: „Kopfleiste“, „Switch Elemente“ und „Visualisierung Messmodus“ statt „App Head“, „Switch“ und „Anzeige beim Messen“. „Statusbar“ steht jetzt hier statt bei den Kacheln
+- Voreinstellungen: Kopfleiste transparent, Filter Button nur als Symbol, Statusbar in einer Kachel und ganz oben auf „Messen“ und „Live“. Der voreingestellte Wert steht in der Optik immer zuerst
+- Leuchtrand, Wachsender Rand und Schaltempfehlung am Rand folgen den runden Ecken des jeweiligen Displays, mit dem weichen Verlauf von Apple. Der Radius kommt aus der Größe des Displays, iOS nennt ihn nicht
+- Bestehende Einstellungen: Alte Voreinstellungen wechseln einmal auf die neuen
+
 ### Android 1.28.1
 
 - Beschleunigung quer: „max.“ steht auch beim Messen dabei. In den Fahrtdetails stehen immer beide Richtungen, bei Fahrten von vor 1.27 ist die Richtung aus dem GPS geschätzt

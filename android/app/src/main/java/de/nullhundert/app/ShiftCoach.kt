@@ -80,7 +80,7 @@ fun ShiftHint(kind: ShiftKind, since: Long) {
     val label = stringResource(R.string.shift_into, advice.next)
     val named = Modifier.semantics { contentDescription = label }
     when (kind) {
-        ShiftKind.EDGE -> Box(named.fillMaxSize().alpha(if (lit) 1f else 0.15f).border(12.dp, blue, RoundedCornerShape(40.dp)))
+        ShiftKind.EDGE -> Box(named.fillMaxSize().alpha(if (lit) 1f else 0.15f).border(12.dp, blue, displayCorners().let { (a, b, c, d) -> RoundedCornerShape(a, b, c, d) }))
         ShiftKind.BAR -> Box(Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, bottom = 176.dp), Alignment.BottomCenter) {
             Box(named.fillMaxWidth().height(20.dp).background(MaterialTheme.colorScheme.surfaceBright, CircleShape).border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape).padding(2.dp), Alignment.Center) {
                 Box(Modifier.fillMaxWidth(advice.share.toFloat()).fillMaxHeight().alpha(if (advice.now && !lit) 0.25f else 1f).background(blue, CircleShape))

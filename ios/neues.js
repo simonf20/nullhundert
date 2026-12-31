@@ -17,6 +17,8 @@ const NEWS = [
     'Vergleich: Antippen der Legende hebt eine Fahrt hervor und zeigt ihre Werte mit Differenz',
     'Leistungskurve im Vergleich: Reibung wahlweise abziehen',
     'Kalibrierung: bleibt auch auf kurvigen Strecken genau',
+    'Leuchtrand und Wachsender Rand folgen den runden Ecken des Displays',
+    'Optik: Statusbar einstellbar, Kopfleiste ab Werk transparent',
   ]],
   ['1.27', [
     'Tempo: bleibt beim GPS. Bewegst du nur das Handy, läuft es nicht mehr davon',

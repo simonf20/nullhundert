@@ -1,5 +1,7 @@
 package de.nullhundert.app
 
+import android.os.Build
+import android.view.RoundedCorner
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -20,6 +22,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -27,6 +31,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -37,8 +42,8 @@ import kotlin.math.roundToInt
 
 /** Zeigt auf jeder Seite, dass gemessen wird. Rot heißt außerhalb des Messbereichs, orange darin, grün Ziel erreicht. */
 enum class Signal(@param:StringRes val title: Int, val spot: Spot = Spot.BAND) {
-    LINE(R.string.signal_line), SWEEP(R.string.signal_sweep), SPEED(R.string.signal_speed), MIDDLE(R.string.signal_middle), LEDS(R.string.signal_leds),
-    GLOW(R.string.signal_glow, Spot.FRAME), GROW(R.string.signal_grow, Spot.FRAME), SIDES(R.string.signal_sides, Spot.FRAME),
+    GLOW(R.string.signal_glow, Spot.FRAME), LINE(R.string.signal_line), SWEEP(R.string.signal_sweep), SPEED(R.string.signal_speed), MIDDLE(R.string.signal_middle), LEDS(R.string.signal_leds),
+    GROW(R.string.signal_grow, Spot.FRAME), SIDES(R.string.signal_sides, Spot.FRAME),
     HAZE(R.string.signal_haze, Spot.FRAME), OFF(R.string.none, Spot.NONE);
 
     /** Im Streifen unter der Titelleiste oder über dem ganzen Bildschirm */
@@ -196,7 +201,24 @@ private fun Haze(color: Color, modifier: Modifier) {
     }
 }
 
-private const val CORNER = 40 // dp
+/** Eckenradien des Displays in Pixeln: oben links, oben rechts, unten rechts, unten links */
+@Composable
+fun displayCorners(): List<Float> {
+    val view = LocalView.current
+    if (Build.VERSION.SDK_INT >= 31) {
+        val insets = view.rootWindowInsets
+        return listOf(RoundedCorner.POSITION_TOP_LEFT, RoundedCorner.POSITION_TOP_RIGHT, RoundedCorner.POSITION_BOTTOM_RIGHT, RoundedCorner.POSITION_BOTTOM_LEFT).map {
+            insets?.getRoundedCorner(it)?.radius?.toFloat() ?: 0f
+        }
+    }
+    // Vorher steht der Radius nur in den Werten des Herstellers
+    val resources = view.resources
+    fun size(name: String) = resources.getIdentifier(name, "dimen", "android").takeIf { it != 0 }?.let(resources::getDimensionPixelSize)?.takeIf { it > 0 }?.toFloat()
+    val all = size("rounded_corner_radius") ?: 0f
+    val top = size("rounded_corner_radius_top") ?: all
+    val bottom = size("rounded_corner_radius_bottom") ?: all
+    return listOf(top, top, bottom, bottom)
+}
 
 /** Der Bildschirmrand leuchtet, ganz oder so weit, wie das Tempo reicht. */
 @Composable
@@ -216,12 +238,14 @@ fun SignalFrame(signal: Signal, goal: Split, since: Long) {
 
 @Composable
 private fun Glow(color: Color, modifier: Modifier) {
+    val corners = displayCorners()
     val pulse by loop(1100, back = true)
     Canvas(modifier) {
         val strength = 0.35f + 0.65f * pulse
-        val corner = CornerRadius(CORNER * density)
-        for (width in listOf(6f, 14f, 24f, 36f, 50f)) drawRoundRect(color, cornerRadius = corner, style = Stroke(width * density), alpha = 0.13f * strength)
-        drawRoundRect(color, cornerRadius = corner, style = Stroke(6 * density), alpha = strength)
+        val (a, b, c, d) = corners.map { CornerRadius(it) }
+        val edge = Path().apply { addRoundRect(RoundRect(Rect(Offset.Zero, size), a, b, c, d)) }
+        for (width in listOf(6f, 14f, 24f, 36f, 50f)) drawPath(edge, color, 0.13f * strength, Stroke(width * density))
+        drawPath(edge, color, strength, Stroke(6 * density))
     }
 }
 
@@ -229,18 +253,22 @@ private fun Glow(color: Color, modifier: Modifier) {
 @Composable
 private fun Grow(color: Color, share: Float, modifier: Modifier) {
     val measure = remember { PathMeasure() }
+    val corners = displayCorners()
     Canvas(modifier) {
         val middle = size.width / 2
-        val r = min(CORNER * density, middle)
         for (right in listOf(true, false)) {
             val x = if (right) size.width else 0f
-            val inner = if (right) x - r else x + r
+            val top = min(corners[if (right) 1 else 0], middle)
+            val low = min(corners[if (right) 2 else 3], middle)
+            fun inner(r: Float) = if (right) x - r else x + r
+            fun corner(r: Float, y: Float) = Rect(Offset(inner(r), y), r)
+            val turn = if (right) -90f else 90f
             val whole = Path().apply {
                 moveTo(middle, size.height)
-                lineTo(inner, size.height)
-                quadraticTo(x, size.height, x, size.height - r)
-                lineTo(x, r)
-                quadraticTo(x, 0f, inner, 0f)
+                lineTo(inner(low), size.height)
+                if (low > 0) arcTo(corner(low, size.height - low), 90f, turn, false)
+                lineTo(x, top)
+                if (top > 0) arcTo(corner(top, top), if (right) 0f else 180f, turn, false)
                 lineTo(middle, 0f)
             }
             measure.setPath(whole, false)
