@@ -38,7 +38,7 @@
     <string name="say_eighth">Achtelmeile</string>
     <string name="say_meter">Meter</string>
     <string name="speed_after">Geschwindigkeit nach %1$s</string>
-    <string name="by_way">Nach Strecke</string>
+    <string name="by_way">Distanzmarken</string>
     <string name="way_from_stand">Strecke ab dem Stand (%1$s)</string>
     <string name="way_error">Die Strecke muss zwischen %1$s und %2$s liegen.</string>
     <string name="way_hint">Gemessen werden Zeit und Endgeschwindigkeit.</string>
@@ -114,7 +114,7 @@
 
     <string name="speed">Geschwindigkeit</string>
     <string name="rollout">1-ft-Rollout</string>
-    <string name="rollout_detail">Zeiten ab 0 werden erst ab 30 cm Fahrweg gemessen.</string>
+    <string name="rollout_detail">Zeiten ab 0 werden erst ab 30 cm Fahrstrecke gemessen.</string>
     <string name="rollout_used">Zeiten ab 0 mit 1-ft-Rollout</string>
 
     <string name="garage">Garage</string>
@@ -263,8 +263,8 @@
     <string name="g_force">g-Kraft</string>
     <string name="way">Strecke</string>
     <string name="moment">Zeitpunkt</string>
-    <string name="steps">Zeiten Detail</string>
-    <string name="step_ways">Wege Detail</string>
+    <string name="steps">Zwischenzeiten</string>
+    <string name="step_ways">Teilstrecken</string>
     <string name="slope">Steigung</string>
     <string name="altitude">Höhe (ü.d.M.)</string>
     <string name="drive_title">Aufzeichnung</string>
@@ -356,7 +356,7 @@
     <string name="g_forces">G-Kräfte</string>
     <string name="best_times">Bestzeiten</string>
     <string name="dynamics">Fahrdynamik</string>
-    <string name="shortest_ways">Kürzeste Wege</string>
+    <string name="shortest_ways">Kürzeste Strecken</string>
     <string name="signal_middle">Geschwindigkeitslinie aus der Mitte</string>
     <string name="signal_leds">Schaltblitz</string>
     <string name="signal_sides">Seitenbalken</string>
@@ -371,7 +371,7 @@
     <string name="watch_open_phone">Nullhundert auf dem Smartphone öffnen</string>
     <string name="watch_goal">Ziel</string>
     <string name="times">Zeiten</string>
-    <string name="ways">Wege</string>
+    <string name="ways">Strecken</string>
     <string name="values">Messwerte</string>
     <string name="live_values">Live-Werte</string>
     <string name="last_run_tile">Letzte Fahrt</string>
@@ -653,7 +653,7 @@
     <string name="gps_source">GPS Quelle</string>
     <string name="gyro_source">Gyro Quelle</string>
     <string name="place_accuracy">Positionsgenauigkeit</string>
-    <string name="rollout_small">1 ft: mit 1-ft-Rollout, Zeitmessung ab 30 cm Fahrweg.</string>
+    <string name="rollout_small">1 ft: mit 1-ft-Rollout, Zeitmessung ab 30 cm Fahrstrecke.</string>
     <string name="source_none">kein Signal</string>
     <string name="obd_connected">OBD verbunden</string>
     <string name="obd_missing">OBD nicht verbunden</string>
@@ -918,7 +918,7 @@
     <string name="report_way_hint">Farbskala nach Geschwindigkeit. Grüner Punkt: Start, roter Punkt: Ende.</string>
     <string name="report_made">Gemessen mit Nullhundert</string>
     <string name="report_made_text">Die App misst Beschleunigung und Bremsweg mit iPhone oder Android-Smartphone.</string>
-    <string name="report_steps">Zeiten und Wege Detail</string>
+    <string name="report_steps">Zwischenzeiten und Teilstrecken</string>
     <string name="report_details">Einzelheiten</string>
     <string name="pro_name">Nullhundert PRO</string>
     <string name="pro_unlock">In der Smartphone-App freischalten</string>

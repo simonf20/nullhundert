@@ -208,7 +208,7 @@ function BestCard({ runs: allRuns, drives: allDrives, cfg, onOpen, onOpenDrive }
     return { selected: chosen === id, onPress: () => setChosen(chosen === id ? null : id), ...(source && { from: source, onShow: show && (() => show(source)) }) };
   };
   const times = [...bestValues(runs, cfg).filter(([x]) => !x.brakes).map(([x, t]) => ({ id: `t${x.key}`, label: x.label, value: sec(t.seconds), unit: 's', ...speedAt(x, t), ...act(`t${x.key}`) }))];
-  return <ValueCard runs={runs} drives={drives} cfg={cfg} times={times} act={act} names={['Bestzeiten', 'Kürzeste Wege']} forces={cfg.seenForces} obdValues={cfg.obdValues} mark={demo ? ` (${text('Demo')})` : ''} />;
+  return <ValueCard runs={runs} drives={drives} cfg={cfg} times={times} act={act} names={['Bestzeiten', 'Kürzeste Strecken']} forces={cfg.seenForces} obdValues={cfg.obdValues} mark={demo ? ` (${text('Demo')})` : ''} />;
 }
 
 /** Stelle im Lauf, an der ein Höchstwert steht, als { id, at, key }: at auf dem Raster der Kurve, key die Größe im Diagramm. */
@@ -267,7 +267,7 @@ function RunValues({ run, cfg, picked, onPick, jump, onJump }) {
   const times = [...timings(run, cfg).map(([x, t]) => ({
     label: x.label, value: sec(t.seconds), unit: 's', sub: t.sigma === undefined ? undefined : `±${sec(t.sigma * 2)} s`, ...speedAt(x, t), ...pick(x),
   }))];
-  return <ValueCard runs={[run]} drives={[]} cfg={cfg} times={times} act={act} names={['Zeiten', 'Wege']} forces={cfg.seenForces} obdValues={cfg.obdValues} />;
+  return <ValueCard runs={[run]} drives={[]} cfg={cfg} times={times} act={act} names={['Zeiten', 'Strecken']} forces={cfg.seenForces} obdValues={cfg.obdValues} />;
 }
 
 /**
@@ -693,9 +693,9 @@ function Steps({ run, cfg }) {
   return (
     <SwipeCard
       pages={[
-        [text('Zeiten Detail'), page(times, rolled(name, sec(whole - rollout)), 's')],
-        [text('Wege Detail'), page(list.map(([label, , meters], i) => cell(label, i ? `+${decimal(ways[i], 1)}` : '', decimal(meters, 1))), rolled(name, decimal(way - FOOT, 1)), 'm')],
-        ...(marks.length ? [[text('Nach Strecke'), (
+        [text('Zwischenzeiten'), page(times, rolled(name, sec(whole - rollout)), 's')],
+        [text('Teilstrecken'), page(list.map(([label, , meters], i) => cell(label, i ? `+${decimal(ways[i], 1)}` : '', decimal(meters, 1))), rolled(name, decimal(way - FOOT, 1)), 'm')],
+        ...(marks.length ? [[text('Distanzmarken'), (
           <View key="marks" style={{ paddingHorizontal: 6 }}>
             <Rule style={{ marginTop: 3, marginBottom: 6 }} />
             {marks.map((x) => line(x.name, `${sec(x.seconds)} s`, `${shown(x.kmh)} ${unitName()}`))}
@@ -703,7 +703,7 @@ function Steps({ run, cfg }) {
           </View>
         )]] : []),
       ]}
-      footer={<Text style={[s.soft, styles.hint, { paddingHorizontal: 0 }]}>{text('1 ft: mit 1-ft-Rollout, Zeitmessung ab 30 cm Fahrweg.')}</Text>} />
+      footer={<Text style={[s.soft, styles.hint, { paddingHorizontal: 0 }]}>{text('1 ft: mit 1-ft-Rollout, Zeitmessung ab 30 cm Fahrstrecke.')}</Text>} />
   );
 }
 
@@ -889,7 +889,7 @@ export function StartSettings({ cfg, onChange }) {
       <View style={s.list}>
         <SwitchRow first label={text('1-ft-Rollout')} value={cfg.rollout} onChange={(rollout) => onChange({ rollout })} />
       </View>
-      <Text style={[s.soft, styles.hint]}>{text('Zeiten ab 0 werden erst ab 30 cm Fahrweg gemessen.')}</Text>
+      <Text style={[s.soft, styles.hint]}>{text('Zeiten ab 0 werden erst ab 30 cm Fahrstrecke gemessen.')}</Text>
 
       <Text accessibilityRole="header" style={s.heading}>{text('Im Stand beenden nach Minuten')}</Text>
       <Chips
