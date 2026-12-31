@@ -38,7 +38,7 @@ def run(ago,k,v0=165):
 br=[110-i*3.3 for i in range(34)]+[0,0]
 runs=[run(36e5,3.55),run(40e5,3.7),f"{int(now-42e5)}|110.0|S100_0:2.9:0.05:41.8|{','.join(f'{x:.1f}' for x in br)}|NaN",run(90e6,3.8),run(200e6,4.0),run(5e6,5.2)+'|{"demo":true,"guest":0}']
 runs=[re.sub(r'^(\d+)\.0',r'\1',r) for r in runs]
-xml='<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n<map><string name="language">de</string><string name="list">'+escape('\n'.join(runs)).replace('\n','&#10;')+'</string></map>'
+xml='<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n<map><string name="language">de</string><string name="list">'+escape('\n'.join(runs)).replace('\n','&#10;')+'</string><string name="cars">'+escape('[{"id":"rs3","make":"Audi","model":"RS3","ccm":2480,"fuel":"B","drive":"A","width":185,"height":144,"stock":{"kw":294,"nm":500,"kg":1575}}]')+'</string><string name="car">rs3</string></map>'
 def seed(): S(f'run-as {A} sh -c "mkdir -p shared_prefs && cat > shared_prefs/runs.xml"',xml.encode())
 S(f'am start -W -n {A}/.MainActivity'); time.sleep(6); pic('00_a'); tap('Next',scroll=0); pic('00_b'); tap('Next',scroll=0); tap('Next',scroll=0); pic('00_c'); tap('Let',scroll=0); pic('00_d')
 S(f'am start -W -n {A}/.MainActivity'); time.sleep(3); S(f'am force-stop {A}'); seed()
@@ -112,17 +112,14 @@ try:
         S('input keyevent BACK'); time.sleep(1.5)
     wisch=lambda: (S('input swipe 850 900 200 900 200'),time.sleep(1))
     reiter=lambda x: (S(f'input tap {x} 2230'),time.sleep(1.5))
-    reiter(400); pic('a0')
-    demo('Kurvige Strecke',2); reiter(400)
-    for i in range(3): pic(f'b{i}'); time.sleep(4)
-    time.sleep(25); reiter(896); pic('c0'); erste()
-    for i in range(3): pic(f'c{i+1}'); runter()
-    back(); demo('Aus dem Stand',45); reiter(896); erste(); hoch(); tap('Als Favorit markieren',desc=True,scroll=3); pic('d0')
-    for i in range(6): S('input swipe 540 1700 540 700 400'); time.sleep(1); pic(f'd{i+1}')
-    hoch(); hoch(); tap('Karte',desc=True,scroll=4); time.sleep(4); pic('e0'); back(); back(); reiter(896); pic('e1'); tap('Favoriten',scroll=0); pic('e2')
-    reiter(660)
-    for i in range(3): pic(f'f{i}'); S('input swipe 540 1700 540 700 400'); time.sleep(1)
-    hoch(); hoch(); tap('Vergleich',scroll=0); S('input swipe 540 1700 540 900 400'); time.sleep(1); pic('f3'); tap('Fahrt 2',last=True,scroll=0); pic('f4')
+    demo('Aus dem Stand',45)
+    reiter(400); pic('a0'); runter(); pic('a1')
+    reiter(896); erste()
+    for i in range(3): S('input swipe 540 1700 540 700 400'); time.sleep(1)
+    tap('G-Kräfte',scroll=4); pic('c0'); S('input swipe 540 1700 540 900 400'); time.sleep(1); pic('c1'); hoch(); hoch(); tap('Teilen',desc=True,scroll=0); pic('c2'); back(); back()
+    reiter(660); tap('Fahrt',scroll=0); S('input swipe 540 1700 540 900 400'); time.sleep(1); pic('f0'); tap('Reibung',scroll=2); time.sleep(1); pic('f1')
+    hoch(); hoch(); tap('Vergleich',scroll=0); S('input swipe 540 1700 540 900 400'); time.sleep(1); S('input tap 838 697'); time.sleep(1); pic('f2')
+    hoch(); zahnrad(); tap('Android Auto',scroll=6); pic('g0')
     names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
     for x in names:
         t=S(f'run-as {A} cat files/{x}.txt')
