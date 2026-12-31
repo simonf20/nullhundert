@@ -71,7 +71,7 @@ class Report(private val context: Context) {
     private fun peaks(max: Maxima): List<JSONObject> {
         val forces = listOf(Force.SPEED to max.speed, Force.GAS to max.gas, Force.BRAKE to max.brake, Force.SIDE to max.side).filter { (key, value) -> key in Runs.seenForces && value > 0 }
             .map { (key, value) -> if (key == Force.SPEED) listOf(text(key.title), "${Units.toUnit(value).toInt()}", Units.name) else listOf(text(key.title), Garage.decimal(value, 2), "g") }
-        val obd = Runs.obdValues.mapNotNull { key -> max.obd[key]?.let { listOf(text(key.title), Garage.decimal(it, key.digits).replace('-', '−'), key.unit) } }
+        val obd = Runs.obdValues.mapNotNull { key -> max.obd[key]?.let { listOf(text(key.title), Garage.decimal(key.shown(it), key.digits).replace('-', '−'), key.unit) } }
         return listOfNotNull(card(R.string.report_peaks, forces), card(R.string.report_obd, obd))
     }
 
@@ -98,7 +98,9 @@ class Report(private val context: Context) {
     private fun hex(color: Int) = String.format(Locale.ROOT, "#%06x", color and 0xFFFFFF)
 
     /** Inhalt der Fahrtdetails */
-    fun of(opened: SavedRun): JSONObject {
+    fun of(opened: SavedRun) = Units.asMain { runOf(opened) }
+
+    private fun runOf(opened: SavedRun): JSONObject {
         val run = opened.about(Runs.rangeFocus)
         val (from, to) = run.span()
         val data = Track.channels(run, from, detail = true)
@@ -137,7 +139,9 @@ class Report(private val context: Context) {
     }
 
     /** Dasselbe für eine ganze Aufzeichnung */
-    fun of(drive: Drive, points: List<DrivePoint>): JSONObject {
+    fun of(drive: Drive, points: List<DrivePoint>) = Units.asMain { driveOf(drive, points) }
+
+    private fun driveOf(drive: Drive, points: List<DrivePoint>): JSONObject {
         val data = DriveRecorder.channels(points, drive.obd, 1200)
         val (value, unit) = distanceText(drive.meters).split(' ')
         val whole = points.track()

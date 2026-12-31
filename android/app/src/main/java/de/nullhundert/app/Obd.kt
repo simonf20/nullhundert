@@ -103,9 +103,15 @@ enum class ObdValue(
     ETHANOL("ethanol", R.string.obd_ethanol, "%", 0, 0.0, 100.0, Pace.SLOW, Way(listOf(0x52))),
     BATTERY("battery", R.string.obd_battery, "%", 0, 0.0, 100.0, Pace.SLOW, Way(listOf(0x5B)));
 
-    val unit get() = if (this == RPM && Language.locale.language != "de") "rpm" else sign
+    val unit get() = if (this == POWER) Units.powerName else plainUnit
 
-    fun text(value: Double?) = value?.let { Garage.decimal(it, digits).replace('-', '−') } ?: "–"
+    /** Einheit der gespeicherten Werte, bei der Leistung immer PS */
+    val plainUnit get() = if (this == RPM && Language.locale.language != "de") "rpm" else sign
+
+    /** Wert in der gewählten Einheit */
+    fun shown(value: Double) = if (this == POWER) Units.toPower(value) else value
+
+    fun text(value: Double?) = value?.let { Garage.decimal(shown(it), digits).replace('-', '−') } ?: "–"
 
     /** Der erste Weg, für den das Auto alles liefert, null ohne einen. */
     fun way(pids: Set<Int>) = ways.find { pids.containsAll(it.parts) }
@@ -427,7 +433,7 @@ class Elm(
 class ObdPoint(val t: Double, val value: Double)
 
 /** Für die Kacheln: aktuelle Werte und Maxima der gewünschten keys. */
-class ObdView(val keys: List<ObdValue>, val now: Map<ObdValue, Double>, val max: Map<ObdValue, Double>, val min: Map<ObdValue, Double> = emptyMap(), val gross: Map<ObdValue, Double> = emptyMap())
+class ObdView(val keys: List<ObdValue>, val now: Map<ObdValue, Double>, val max: Map<ObdValue, Double>, val min: Map<ObdValue, Double> = emptyMap(), val gross: Map<ObdValue, Double> = emptyMap(), val full: Map<ObdValue, Double> = emptyMap())
 
 /** Verlauf der letzten Minuten, dazu aktueller Wert und Maximum seit dem Beginn des Laufs. */
 class ObdLog {
@@ -442,6 +448,7 @@ class ObdLog {
     /** nur ObdValue.LOW */
     val min = HashMap<ObdValue, Double>()
     private var heard = 0L // Uhrzeit der letzten Werte in ms
+    private var full: Map<ObdValue, Double> = emptyMap() // wie gross, nur jetzt gerade
 
     /** Ob der Adapter gerade Werte liefert. Nur ausgewählt oder verbunden zu sein reicht nicht. */
     val active get() = System.currentTimeMillis() - heard < QUIET
@@ -457,6 +464,7 @@ class ObdLog {
     }
 
     fun add(t: Double, values: Map<ObdValue, Double>, full: Map<ObdValue, Double> = emptyMap()) {
+        this.full = full
         for ((key, value) in full) gross[key] = max(gross[key] ?: 0.0, value)
         heard = System.currentTimeMillis()
         rows.addLast(t to values)
@@ -481,7 +489,7 @@ class ObdLog {
     fun fresh(key: ObdValue, t: Double, age: Double = 1.0) = now[key]?.takeIf { t - (at[key] ?: 0.0) < age }
 
     /** t ist die Zeit des Sensors. */
-    fun view(keys: List<ObdValue>, t: Double) = ObdView(keys, now.filter { t - (at[it.key] ?: 0.0) < 5 }, max.toMap(), min.toMap(), gross.toMap())
+    fun view(keys: List<ObdValue>, t: Double) = ObdView(keys, now.filter { t - (at[it.key] ?: 0.0) < 5 }, max.toMap(), min.toMap(), gross.toMap(), full)
 
     /** Werte eines Laufs, leer ohne Daten. */
     fun during(begin: Double, seconds: Double): Map<ObdValue, List<ObdPoint>> {

@@ -1,14 +1,17 @@
 package de.nullhundert.app
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -29,10 +32,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
@@ -97,7 +102,7 @@ private fun Table(title: String, rows: List<Versus>, note: String? = null, unit:
             val level = abs(difference) < 0.5 / step
             val counts = row.more != null && !level && abs(difference) >= row.least
             val gap = if (level) "±0" else (if (difference > 0) "+" else "") + number(difference, row.digits)
-            Row(Modifier.padding(vertical = 8.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            Row((if (row.unit == Units.powerName) Modifier.clickable(role = Role.Button, onClick = Units::turnPower) else Modifier).padding(vertical = 8.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                 Text(buildAnnotatedString {
                     append(row.name)
                     if (row.unit.isNotEmpty() && row.unit != unit) withStyle(SpanStyle(fontSize = 11.sp)) { append(" [${row.unit.replace("/", "\u2060/\u2060")}]") }
@@ -163,15 +168,18 @@ fun CompareView(state: UiState, a: SavedRun?, b: SavedRun?, onPick: (Int, SavedR
     val wanted = state.obdValues.filter { it in a.info.obd && it in b.info.obd }
     InfoCard {
         Text(stringResource(R.string.courses), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-        var seen by rememberSaveable { mutableIntStateOf(0) } // Fahrten im Diagramm: 0 = beide
-        Box(Modifier.padding(top = 10.dp)) { Choice(listOf(0, 1, 2), seen, { seen = it }, MaterialTheme.colorScheme.surfaceContainerHigh) { if (it == 0) stringResource(R.string.both_runs) else stringResource(R.string.run_number, it) } }
-        Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(16.dp)) {
-            for (n in 1..2) if (seen == 0 || seen == n) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Mark(n > 1 && seen == 0, MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(stringResource(R.string.run_number, n), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+        var front by rememberSaveable { mutableIntStateOf(0) } // hervorgehobene Fahrt
+        val colors = MaterialTheme.colorScheme
+        Row(Modifier.padding(top = 8.dp).offset(x = (-8).dp), Arrangement.spacedBy(6.dp)) {
+            for (n in 0..1) Row(
+                Modifier.height(36.dp).clip(CircleShape).background(if (front == n) colors.surfaceContainerHigh else Color.Transparent).selectable(front == n, role = Role.RadioButton) { front = n }.padding(horizontal = 12.dp),
+                Arrangement.spacedBy(8.dp), Alignment.CenterVertically
+            ) {
+                Mark(n > 0, if (front == n) colors.primary else colors.onSurfaceVariant)
+                Text(stringResource(R.string.run_number, n + 1), color = if (front == n) colors.onSurface else colors.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
             }
         }
-        key(seen) { PairCharts(if (seen == 2) b else a, if (seen == 2) a else b, wanted, seen != 0) }
+        PairCharts(a, b, wanted, front)
     }
 
     val twin = b.about(a.headline)
@@ -210,7 +218,7 @@ fun CompareView(state: UiState, a: SavedRun?, b: SavedRun?, onPick: (Int, SavedR
             }
             Versus(stringResource(force.title), of(high[0]), of(high[1]), if (force == Force.SPEED) Units.name else "g", if (force == Force.SPEED) 0 else 2, null)
         } + wanted.filter { it != ObdValue.GEAR && it != ObdValue.CAR }.map {
-            Versus(stringResource(if (it in AVERAGED) R.string.value_mean else R.string.value_max, stringResource(it.title)), high[0].top(it) ?: general(a, it), high[1].top(it) ?: general(b, it), it.unit, it.digits, null)
+            Versus(stringResource(if (it in AVERAGED) R.string.value_mean else R.string.value_max, stringResource(it.title)), it.shown(high[0].top(it) ?: general(a, it)), it.shown(high[1].top(it) ?: general(b, it)), it.unit, it.digits, null)
         }
     )
 
@@ -219,8 +227,8 @@ fun CompareView(state: UiState, a: SavedRun?, b: SavedRun?, onPick: (Int, SavedR
     val y = remember(b.time, state.cars, state.grossCurve, Runs.learned) { if (motor) engineOf(b) else null }
     Table(
         stringResource(R.string.engine_word), listOf(
-            Versus(stringResource(R.string.power_driven), driven(a), driven(twin), "PS", 0, true, 10.0),
-            Versus(stringResource(R.string.obd_power), x?.peakPower?.value, y?.peakPower?.value, "PS", 0, true, 5.0),
+            Versus(stringResource(R.string.power_driven), driven(a)?.let(Units::toPower), driven(twin)?.let(Units::toPower), Units.powerName, 0, true, 10.0),
+            Versus(stringResource(R.string.obd_power), x?.peakPower?.value?.let(Units::toPower), y?.peakPower?.value?.let(Units::toPower), Units.powerName, 0, true, 5.0),
             Versus(stringResource(if (x?.electric == true) R.string.wheel_torque else R.string.torque), x?.peakTorque?.value, y?.peakTorque?.value, "Nm", 0, true, 8.0),
             Versus(stringResource(R.string.obd_boost), x?.boost?.max, y?.boost?.max, "bar", 2, null),
             Versus(stringResource(R.string.boost_time), x?.boost?.build, y?.boost?.build, "s", 1, false, 0.15),
@@ -232,9 +240,11 @@ fun CompareView(state: UiState, a: SavedRun?, b: SavedRun?, onPick: (Int, SavedR
         Table(stringResource(R.string.shift_points), x.shifts.mapNotNull { one ->
             y.shifts.find { it.from == one.from && it.to == one.to }?.let { Versus("${one.from ?: "?"} → ${one.to ?: "?"}", one.rpm, it.rpm, ObdValue.RPM.unit, 0, null) }
         }, unit = ObdValue.RPM.unit)
-        if (x.torque.isNotEmpty() && y.torque.isNotEmpty() && x.electric == y.electric) PowerCurve(a, x, y)
     }
     Soft(stringResource(R.string.compare_colors), Modifier.padding(horizontal = 4.dp))
+    if (x != null && y != null) {
+        if (x.torque.isNotEmpty() && y.torque.isNotEmpty() && x.electric == y.electric) PowerCurve(a, x, y, grossCurve = state.grossCurve)
+    }
     val context = LocalContext.current
     LinkItem(stringResource(R.string.ai_share)) { onShare(promptForPair(context, listOf(a, b), listOf(x, y))) }
     Soft(stringResource(R.string.ai_hint_pair), Modifier.padding(horizontal = 4.dp))

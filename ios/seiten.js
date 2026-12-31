@@ -22,7 +22,7 @@ import { distanceText } from './strecke';
 import { usePro } from './pro';
 import { Hiding } from './rollen';
 import { SWITCHER, Switcher } from './umschalter';
-import { UNITS, fromUnit, shown, toUnit, unitName } from './einheit';
+import { POWERS, UNITS, fromUnit, inKw, shown, toUnit, turnPower, unitName } from './einheit';
 import { forcesFromWay } from './gkarte';
 import {
   FOOT, bestRun, bestValues, byDay, clock, comparison, counted, date, gap, headline, headlineSide, headlineSpan, headlineUnit, headlineValue, inRuns, isBest, isBestAnywhere, marksOf, maximaOf, moment, problem, reach, sec, steps, timingFor, timings, topStep, rolloutOf, usesRollout, wayOf,
@@ -97,13 +97,17 @@ export function PowerCard({ run, runs, cfg, onLoad }) {
     );
   }
   const { kw, low, high, hint, paired } = result;
+  const both = [(...x) => `${x.map((v) => round5(toPs(v))).join('–')} PS`, (...x) => `${x.map(round5).join('–')} kW`];
+  if (inKw()) both.reverse();
   return (
     <View style={s.list}>
       <View style={{ paddingTop: 16, paddingBottom: 14, gap: 3 }}>
         <Text style={s.strong}>{text('Geschätzte Motorleistung')}</Text>
         <Rule style={{ marginTop: 9, marginBottom: 7 }} />
-        <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.power, { color: C.ink }]}>{round5(toPs(kw))} PS<Text style={{ fontSize: 14, fontWeight: '400', letterSpacing: 0, color: C.soft }}> ({round5(kw)} kW)</Text></Text>
-        <Text style={s.text}>{round5(toPs(low))}–{round5(toPs(high))} PS <Text style={{ color: C.soft, fontSize: 12 }}>({round5(low)}–{round5(high)} kW)</Text></Text>
+        <Pressable accessibilityRole="button" onPress={turnPower}>
+          <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.power, { color: C.ink }]}>{both[0](kw)}<Text style={{ fontSize: 14, fontWeight: '400', letterSpacing: 0, color: C.soft }}> ({both[1](kw)})</Text></Text>
+          <Text style={s.text}>{both[0](low, high)} <Text style={{ color: C.soft, fontSize: 12 }}>({both[1](low, high)})</Text></Text>
+        </Pressable>
         <Text style={s.soft}>{[text(paired ? 'Bei Volllast, Mittelwert aus Hin- und Rückfahrt.' : 'Bei Volllast.'), hint].filter(Boolean).join(' ')}</Text>
       </View>
       <LinkRow label={text('Beladung und Temperatur')} onPress={() => onLoad(run)} />
@@ -443,7 +447,7 @@ export function EnginePage({ view, onView, onTool, compare, locked, onPro, ...pr
     <>
       <Page key={view} tab extra={SWITCHER + BELOW} onScroll={onScroll} scrollEventThrottle={16}>
         {locked && <ProCard title={text('Fahrten auswerten')} text={text('Analyse, Vergleich und Tools sind Bestandteil von Nullhundert PRO. Eine Demo zeigt den vollen Funktionsumfang.')} onOpen={onPro} />}
-        {view === 'tools' ? <ToolList onOpen={onTool} /> : view === 'compare' ? <CompareView {...compare} runs={props.runs} cfg={props.cfg} onDemo={props.onDemo} /> : <EngineView {...props} />}
+        {view === 'tools' ? <ToolList onOpen={onTool} /> : view === 'compare' ? <CompareView {...compare} runs={props.runs} cfg={props.cfg} onDemo={props.onDemo} onNet={props.onNet} /> : <EngineView {...props} />}
       </Page>
       <SafeAreaProvider style={styles.fixed} pointerEvents="box-none">
         <Fixed hidden={hidden}><Switcher names={[text('Fahrt'), text('Vergleich'), text('Tools')]} at={ENGINE_VIEWS.indexOf(view)} onChange={(i) => show(ENGINE_VIEWS[i])} /></Fixed>
@@ -574,7 +578,7 @@ export function RunsPage({ runs: all, drives: allDrives, cfg: settings, onOpen, 
   return (
     <Page tab>
       <View style={{ marginBottom: BELOW - 12 }}>
-        <Chips value={group} onChange={setGroup} choices={[['own', text(activeCar(cfg) ? 'Dieses Fahrzeug' : 'Gast')], ['all', text('Alle Fahrten')], ['fav', text('Favoriten')]]} />
+        <Chips value={group} onChange={setGroup} choices={[['own', text(activeCar(cfg) ? 'Fahrzeug' : 'Gast')], ['all', text('Alle Fahrten')], ['fav', text('Favoriten')]]} />
       </View>
       <BestCard runs={mine} drives={(everything ? allDrives : runsOf(allDrives, cfg)).filter(fits)} cfg={cfg} onOpen={onOpen} onOpenDrive={onOpenDrive} />
       {!entries.length && (
@@ -926,7 +930,7 @@ export function LookSettings({ cfg, onChange, onSignal }) {
   );
 }
 
-/** Blatt „Sprache und Einheit“ */
+/** Blatt „Sprache und Einheiten“ */
 export function LanguageSettings({ cfg, onChange }) {
   const { s } = useTheme();
   return (
@@ -936,8 +940,12 @@ export function LanguageSettings({ cfg, onChange }) {
         value={cfg.language} onChange={(language) => onChange({ language })}
         choices={LANGUAGES.map(([key, name]) => [key, key === 'auto' ? text(name) : name])} />
 
-      <Text accessibilityRole="header" style={s.heading}>{text('Einheit')}</Text>
+      <Text accessibilityRole="header" style={s.heading}>{text('Geschwindigkeit')}</Text>
       <Chips choices={UNITS} value={cfg.unit} onChange={(unit) => onChange({ unit })} />
+
+      <Text accessibilityRole="header" style={s.heading}>{text('Leistung')}</Text>
+      <Chips choices={POWERS} value={cfg.power} onChange={(power) => onChange({ power })} />
+      <Text style={[s.soft, styles.hint]}>{text('Antippen eines Leistungswerts wechselt vorübergehend zur anderen Einheit.')}</Text>
     </Page>
   );
 }
@@ -1003,7 +1011,7 @@ export function SettingsPage({ toDevices, cfg, onChange, off, onDemo, onConfig, 
       <View style={s.list}>
         {configRows(cfg).map(([key, name, detail], i) => <OpenRow key={key} first={!i} label={text(name)} detail={detail} onPress={() => onConfig(key)} />)}
         <OpenRow label={text('Optik')} detail={`${nameOf(DESIGNS, cfg.design)}, ${text(SIGNALS.find(([key]) => key === cfg.signal)[1])}`} onPress={() => onConfig('look')} />
-        <OpenRow label={text('Sprache und Einheit')} detail={`${nameOf(LANGUAGES, cfg.language)}, ${unitName()}`} onPress={() => onConfig('language')} />
+        <OpenRow label={text('Sprache und Einheiten')} detail={`${nameOf(LANGUAGES, cfg.language)}, ${unitName()}, ${cfg.power}`} onPress={() => onConfig('language')} />
       </View>
 
       <View style={{ gap: 12 }} onLayout={toDevices ? (e) => list.current?.scrollTo({ y: Math.max(0, e.nativeEvent.layout.y - 80), animated: false }) : undefined}>

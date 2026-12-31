@@ -2,6 +2,7 @@ package de.nullhundert.app
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,6 +44,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -134,7 +136,7 @@ private fun splitPick(state: UiState): Split? {
 }
 
 @Composable
-private fun ResultCard(title: String, value: String, unit: String, detail: String?) = InfoCard(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
+private fun ResultCard(title: String, value: String, unit: String, detail: String?, onClick: (() -> Unit)? = null) = InfoCard((if (onClick == null) Modifier else Modifier.clip(CardShape).clickable(onClick = onClick)).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
     Text(title, style = MaterialTheme.typography.titleMedium)
     Row {
         Text(value, Modifier.alignByBaseline(), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.displayMedium.digits())
@@ -209,7 +211,11 @@ fun PowerPage(state: UiState, padding: PaddingValues, onLoad: (SavedRun) -> Unit
     if (split != null && seconds != null && kg != null) {
         val power = remember(split, seconds, kg, drive) { Tools.power(split, seconds, kg, drive, car?.fuel == "E") }
         if (power == null) Hint(stringResource(R.string.from_time_wrong)) else {
-            ResultCard(stringResource(R.string.power_estimated), "${roundPs(power.kw)}", "PS", "${round5(power.kw)} kW, ${roundPs(power.low)}–${roundPs(power.high)} PS (${round5(power.low)}–${round5(power.high)} kW)")
+            val (first, second) = powerTexts()
+            ResultCard(
+                stringResource(R.string.power_estimated), "${if (Units.kw) round5(power.kw) else roundPs(power.kw)}", Units.powerName,
+                "${second(power.kw, power.kw)}, ${first(power.low, power.high)} (${second(power.low, power.high)})", Units::turnPower
+            )
         }
     }
     if (split != null && split.from < 80) Hint(stringResource(R.string.from_time_grip))

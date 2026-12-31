@@ -239,7 +239,7 @@ class MainActivity : ComponentActivity() {
         state = UiState(
             Runs.shownPhase, Runs.all, Runs.own, Runs.cars, Runs.car, Runs.highest,
             Runs.splits, Runs.main, Runs.range, Runs.finished, Runs.shownDrives, Runs.signal, Runs.forces, Runs.hidden, Runs.design, Runs.voice, Runs.carLive, Runs.stopOnDisconnect, Runs.idleMinutes,
-            Runs.wallpaper, Runs.swapped, Runs.ground, Runs.groundWhole, Runs.symbols, Runs.switcher, Runs.language, Runs.mph, Runs.rollout, Runs.launch,
+            Runs.wallpaper, Runs.swapped, Runs.ground, Runs.groundWhole, Runs.symbols, Runs.switcher, Runs.language, Runs.mph, Runs.kw, Runs.rollout, Runs.launch,
             Runs.demo, Runs.accuracy, Runs.gpsSource, listOfNotNull(Runs.gps, Runs.obd).map { it to Radio.status(it) }, Runs.measured, Runs.recordAll, Runs.obdValues, Runs.seenForces, Runs.obdSpeed,
             Radio.found.orEmpty(),
             if (!Radio.exists) Bluetooth.MISSING else if (!Radio.allowed) Bluetooth.DENIED else if (!Radio.isOn) Bluetooth.OFF else Bluetooth.ON,
@@ -899,6 +899,7 @@ class MainActivity : ComponentActivity() {
                                     },
                                     language = ::chooseLanguage,
                                     mph = { on -> change { Runs.mph = on } },
+                                    kw = { on -> change { Runs.kw = on } },
                                     rollout = { on -> change { Runs.rollout = on } },
                                     launch = { change { Runs.launch = it } },
                                     design = ::chooseDesign,

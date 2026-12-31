@@ -1,9 +1,9 @@
 // Zwei Fahrten nebeneinander: Zeiten, Höchstwerte, Motor und alle Kurven. Die zweite Fahrt ist überall gestrichelt.
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Chips, FORCES, Icon, LinkRow, Rule, tabular, useTheme } from './anzeige';
+import { FORCES, Icon, LinkRow, Rule, tabular, useTheme } from './anzeige';
 import { PairCharts } from './diagramm';
-import { toUnit, unitName } from './einheit';
+import { obdShown, obdUnit, powerName, toPower, toUnit, turnPower, unitName } from './einheit';
 import { carOf, toPs } from './garage';
 import { date, marksOf, maximaOf, rolloutOf, steps, timingFor, wayOf } from './laeufe';
 import { estimate } from './leistung';
@@ -49,7 +49,7 @@ function Table({ title, rows, note, unit: common }) {
         const counts = more !== null && !level && Math.abs(difference) >= least;
         const gap = level ? '±0' : `${difference > 0 ? '+' : ''}${number(difference, digits)}`;
         return (
-          <View key={`${label}${i}`} accessible style={[styles.line, styles.row, i > 0 && s.divider]}>
+          <Pressable key={`${label}${i}`} accessible disabled={unit !== powerName()} onPress={turnPower} style={[styles.line, styles.row, i > 0 && s.divider]}>
             <Text numberOfLines={2} style={[s.soft, styles.name, { fontSize: 13 }]}>{label}{unit && unit !== common ? <Text style={{ fontSize: 11 }}> [{unit.replace('/', '\u2060/\u2060')}]</Text> : null}</Text>
             {[number(x, digits), number(y, digits), gap].map((value, n) => (
               <Text
@@ -58,7 +58,7 @@ function Table({ title, rows, note, unit: common }) {
                 {value}
               </Text>
             ))}
-          </View>
+          </Pressable>
         );
       })}
       {note && <Text style={[s.soft, { fontSize: 13, marginTop: 8 }]}>{note}</Text>}
@@ -66,14 +66,14 @@ function Table({ title, rows, note, unit: common }) {
   );
 }
 
-/** pair = [erste, zweite Fahrt], about(run) = Kurztext, onPick(0 oder 1) öffnet die Auswahl, onSpot merkt den Startpunkt der ersten. spot = gemerkter Startpunkt */
-export function CompareView({ pair: [a, b], about, onPick, onSwap, onSpot, onShare, spot, runs, cfg, onDemo }) {
+/** pair = [erste, zweite Fahrt], about(run) = Kurztext, onPick(0 oder 1) öffnet die Auswahl, onSpot merkt den Startpunkt der ersten, onNet(an) zieht in der Leistungskurve die Reibung ab. spot = gemerkter Startpunkt */
+export function CompareView({ pair: [a, b], about, onPick, onSwap, onSpot, onShare, onNet, spot, runs, cfg, onDemo }) {
   const { C, s } = useTheme();
   const both = a && b;
   const motor = both && [a, b].every((r) => hasEngine(r, carOf(r, cfg)));
   const [ia, ib] = useMemo(() => (motor ? [engineOf(a, cfg), engineOf(b, cfg)] : [null, null]), [a, b, cfg.learned, cfg.cars, cfg.grossCurve]);
   const place = useMemo(() => both && apart(a, b), [a, b]);
-  const [seen, setSeen] = useState('both'); // Fahrten im Diagramm: beide, 1 oder 2
+  const [front, setFront] = useState(0); // hervorgehobene Fahrt im Diagramm
   if (!both) {
     return (
       <>
@@ -104,6 +104,7 @@ export function CompareView({ pair: [a, b], about, onPick, onSwap, onSpot, onSha
     const found = estimate(r, runs, cfg);
     return found?.kw ? toPs(found.kw) : null;
   };
+  const power = (ps) => (ps == null ? ps : toPower(ps));
   // Fahrzeugdaten nur, soweit sie unter „Anzeige“ gewählt sind
   const wanted = cfg.obdValues.filter((key) => a.obd?.[key] && b.obd?.[key]);
   const general = (key) => {
@@ -114,7 +115,7 @@ export function CompareView({ pair: [a, b], about, onPick, onSwap, onSpot, onSha
       return mean ? list.reduce((sum, v) => sum + v, 0) / list.length : Math.max(...list);
     };
     const top = (r, n) => (['torque', 'power'].includes(key) ? high[n].obd[key] : of(r)); // ohne die Reibung im Motor
-    return [t(mean ? '{x}, Mittel' : '{x}, max.', { x: t(name) }), top(a, 0), top(b, 1), unitText(unit), digits, null];
+    return [t(mean ? '{x}, Mittel' : '{x}, max.', { x: t(name) }), obdShown(key, top(a, 0)), obdShown(key, top(b, 1)), obdUnit(key, unitText(unit)), digits, null];
   };
   const [fa, fb] = motor ? [headFigures(a, ia), headFigures(b, ib)] : [{}, {}];
   const shifts = motor ? ia.shifts.map((x) => [x, ib.shifts.find((y) => y.from === x.from && y.to === x.to)]).filter(([, y]) => y) : [];
@@ -133,16 +134,22 @@ export function CompareView({ pair: [a, b], about, onPick, onSwap, onSpot, onSha
         </Text>
       )}
       {onSpot && (
-        <View style={s.list}><LinkRow first label={t(spot?.time === a.time ? 'Startpunkt gespeichert' : 'Nächste Messung am Startpunkt von Fahrt 1')} onPress={() => onSpot(a)} /></View>
+        <View style={s.list}><LinkRow first label={t(spot?.time === a.time ? 'Startpunkt gespeichert' : 'Startpunkt von Fahrt 1 verwenden')} onPress={() => onSpot(a)} /></View>
       )}
 
       <View style={s.card}>
         <Text accessibilityRole="header" style={[s.strong, { marginBottom: 10 }]}>{t('Verlauf')}</Text>
-        <Chips value={seen} onChange={setSeen} choices={[['both', t('Beide')], ['1', t('Fahrt {x}', { x: 1 })], ['2', t('Fahrt {x}', { x: 2 })]]} />
-        <View style={{ flexDirection: 'row', gap: 16, marginTop: 6 }}>
-          {[a, b].map((r, n) => (seen === 'both' || seen === `${n + 1}`) && <View key={r.time} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Mark dashed={n > 0 && seen === 'both'} color={C.soft} /><Text style={[s.soft, { fontSize: 13 }]}>{t('Fahrt {x}', { x: n + 1 })}</Text></View>)}
+        <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', gap: 6, marginHorizontal: -6 }}>
+          {[a, b].map((r, n) => (
+            <Pressable
+              key={n} accessibilityRole="radio" accessibilityState={{ selected: front === n }} hitSlop={6} onPress={() => setFront(n)}
+              style={[styles.legend, front === n && { backgroundColor: C.inner }]}>
+              <Mark dashed={n > 0} color={front === n ? C.blue : C.soft} />
+              <Text style={[s.soft, { fontSize: 14 }, front === n && { color: C.ink, fontWeight: '600' }]}>{t('Fahrt {x}', { x: n + 1 })}</Text>
+            </Pressable>
+          ))}
         </View>
-        <PairCharts key={`${a.time} ${b.time} ${seen}`} run={seen === '2' ? b : a} other={seen === '2' ? a : b} alone={seen !== 'both'} cfg={cfg} keys={wanted} />
+        <PairCharts key={`${a.time} ${b.time}`} run={a} other={b} front={front} cfg={cfg} keys={wanted} />
       </View>
 
       <Table
@@ -165,14 +172,14 @@ export function CompareView({ pair: [a, b], about, onPick, onSwap, onSpot, onSha
       <Table
         title={t('Motor')} note={changed ? t('Nach Änderung der Motorsoftware kann das übertragene Drehmoment abweichen. „Leistung aus der Fahrt“ ist davon unabhängig.') : null}
         rows={[
-          [t('Leistung aus der Fahrt'), driven(a), driven(b), 'PS', 0, true, 10], [t('Leistung'), fa.ps, fb.ps, 'PS', 0, true, 5],
+          [t('Leistung aus der Fahrt'), power(driven(a)), power(driven(b)), powerName(), 0, true, 10], [t('Leistung'), power(fa.ps), power(fb.ps), powerName(), 0, true, 5],
           [t(ia?.electric ? 'Drehmoment am Rad' : 'Drehmoment'), fa.nm, fb.nm, 'Nm', 0, true, 8], [t('Ladedruck'), fa.boost, fb.boost, 'bar', 2, null],
           [t('Druckaufbau'), fa.build, fb.build, 's', 1, false, 0.15], [t('Ansaugluft am Start'), fa.intake, fb.intake, '°C', 0, null], [t('Schaltdauer'), ia?.shiftTime, ib?.shiftTime, 's', 2, false, 0.05],
         ]} />
       <Table title={t('Schaltpunkte')} unit={unitText('U/min')} rows={shifts.map(([x, y]) => [shiftName(x), x.rpm, y.rpm, unitText('U/min'), 0, null])} />
-      {motor && ia.torque.length > 0 && ib.torque.length > 0 && !ia.electric === !ib.electric && <PowerCurve info={ia} other={ib} />}
       <Text style={[s.soft, styles.hint]}>{t('Grün: besser als Fahrt 2. Orange: schlechter. Grau: keine relevante Abweichung.')}</Text>
-      <View style={s.list}><LinkRow first label={t('KI-Auswertung')} onPress={() => onShare([ia, ib])} /></View>
+      {motor && ia.torque.length > 0 && ib.torque.length > 0 && !ia.electric === !ib.electric && <PowerCurve info={ia} other={ib} onNet={onNet} />}
+      <View style={s.list}><LinkRow first label={t('Mit KI analysieren')} onPress={() => onShare([ia, ib])} /></View>
       <Text style={[s.soft, styles.hint]}>{t('Übergibt Fragestellung und Messwerte beider Fahrten als Text, z. B. an die Claude-App. Die Übertragung erfolgt erst nach Auswahl der App.')}</Text>
     </>
   );
@@ -180,6 +187,7 @@ export function CompareView({ pair: [a, b], about, onPick, onSwap, onSpot, onSha
 
 const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  legend: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 34, paddingHorizontal: 12, borderRadius: 17 },
   row: { minHeight: 38, paddingVertical: 5 },
   name: { flex: 2.5 },
   cell: { flex: 1, textAlign: 'right' },

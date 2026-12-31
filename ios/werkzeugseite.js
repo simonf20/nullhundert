@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Chips, Icon, LinkRow, tabular, useTheme } from './anzeige';
 import { DRIVES, activeCar, current, parse, toPs } from './garage';
+import { inKw, powerName, turnPower } from './einheit';
 import { stateText } from './geraeteseiten';
 import { date, headline, headlineUnit, headlineValue, sec } from './laeufe';
 import { codeParts } from './motortext';
@@ -62,14 +63,14 @@ function Pick({ label, value, first, onPress }) {
   );
 }
 
-function Result({ title, value, unit, detail }) {
+function Result({ title, value, unit, detail, onPress }) {
   const { C, s } = useTheme();
   return (
-    <View accessible accessibilityLiveRegion="polite" style={[s.card, { gap: 3 }]}>
+    <Pressable disabled={!onPress} onPress={onPress} accessible accessibilityLiveRegion="polite" style={[s.card, { gap: 3 }]}>
       <Text style={s.strong}>{title}</Text>
       <Text style={[styles.result, tabular, { color: C.ink }]}>{value}<Text style={{ fontSize: 22 }}> {unit}</Text></Text>
       {detail && <Text style={s.text}>{detail}</Text>}
-    </View>
+    </Pressable>
   );
 }
 
@@ -139,6 +140,8 @@ export function PowerTool({ cfg, runs, card }) {
   const input = split && { from: split.from, to: split.to, seconds: parse(seconds), kg: parse(kg), drive, electric: car?.fuel === 'E' };
   const ready = split && inRange(input.seconds, 0.5, 200) && inRange(input.kg, 100, 10000);
   const found = ready ? powerFromTime(input) : null;
+  const both = found && [`${roundPs(found.low)}–${roundPs(found.high)} PS`, `${round5(found.low)}–${round5(found.high)} kW`];
+  if (both && inKw()) both.reverse();
   return (
     <>
       <Chips value={typed} onChange={setTyped} choices={[[false, t('Aus einer Fahrt')], [true, t('Aus einer Zeit')]]} />
@@ -159,7 +162,7 @@ export function PowerTool({ cfg, runs, card }) {
             <Input label={t('Gewicht mit Fahrer')} unit="kg" value={kg} onChange={setKg} placeholder="1500" />
           </View>
           <Chips value={drive} onChange={(d) => setDrive(d === drive ? null : d)} choices={DRIVES.map(([key, name]) => [key, t(name)])} />
-          {found && <Result title={t('Geschätzte Motorleistung')} value={roundPs(found.kw)} unit="PS" detail={`${round5(found.kw)} kW, ${roundPs(found.low)}–${roundPs(found.high)} PS (${round5(found.low)}–${round5(found.high)} kW)`} />}
+          {found && <Result title={t('Geschätzte Motorleistung')} value={(inKw() ? round5 : roundPs)(found.kw)} unit={powerName()} onPress={turnPower} detail={`${inKw() ? `${roundPs(found.kw)} PS` : `${round5(found.kw)} kW`}, ${both[0]} (${both[1]})`} />}
           {ready && !found && <Hint>{t('Die Zeit ist für dieses Fahrzeuggewicht nicht plausibel.')}</Hint>}
           {split?.from < 80 && <Hint>{t('Aus dem Stand entscheidet auch der Grip. Mit 100 - 200 wird es deutlich genauer.')}</Hint>}
           <Hint>{t('Fahrzeuggewicht laut Zulassungsbescheinigung Teil I, Feld G (einschließlich Fahrer). Die Berechnung setzt eine ebene Strecke voraus.')}</Hint>

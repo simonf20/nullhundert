@@ -115,7 +115,6 @@
     <string name="say_best">New best.</string>
 
     <string name="speed">Speed</string>
-    <string name="unit">Unit</string>
     <string name="rollout">1 ft rollout</string>
     <string name="rollout_detail">Times from 0 are measured only after 30 cm of travel.</string>
     <string name="rollout_used">Times from 0 with 1 ft rollout</string>
@@ -206,7 +205,7 @@
     <string name="weather_station">%1$s (%2$s station, DWD)</string>
     <string name="weather_hint">Weather data: DWD. The location rounded to 10 km is sent to Bright Sky for this.</string>
     <string name="all_runs">All runs</string>
-    <string name="this_car">This car</string>
+    <string name="this_car">Vehicle</string>
     <string name="top_speed">Max. speed</string>
     <string name="guest">Guest</string>
     <string name="who_drives">Select vehicle</string>
@@ -310,7 +309,7 @@
     <string name="set_help">Help</string>
     <string name="set_goal">Goal and ranges</string>
     <string name="set_start">Start and stop</string>
-    <string name="set_language">Language and unit</string>
+    <string name="set_language">Language and units</string>
     <string name="switcher">Switch</string>
     <string name="set_look">Appearance</string>
     <string name="set_start_detail">%1$s, stops after %2$d min parked</string>
@@ -399,8 +398,8 @@
     <string name="obd_mix">Lambda</string>
     <string name="obd_trim_short">Short fuel trim</string>
     <string name="obd_trim_long">Long fuel trim</string>
-    <string name="obd_cat_front">Before cat</string>
-    <string name="obd_cat_rear">After cat</string>
+    <string name="obd_cat_front">Cat front</string>
+    <string name="obd_cat_rear">Cat rear</string>
     <string name="obd_speed">Speed from OBD</string>
     <string name="obd_speed_detail">Replaces the phone GPS speed while the adapter is connected. Higher rate, available without GPS reception, calibrated against GPS. External GPS takes priority.</string>
     <string name="code_p0299">boost too low</string>
@@ -453,7 +452,7 @@
     <string name="power_reported">As reported by the engine control unit including engine friction, therefore tends to read high.</string>
     <string name="power_from_weight">Estimated from acceleration and weight.</string>
     <string name="power_dashed">Dashed: run 2.</string>
-    <string name="power_heat">Power loss per 10 °C higher intake air temperature: approx. %1$s PS (from %2$d runs).</string>
+    <string name="power_heat">Power loss per 10 °C higher intake air temperature: approx. %1$s %3$s (from %2$d runs).</string>
     <string name="condition">Condition</string>
     <string name="condition_none">Not enough vehicle data for this evaluation.</string>
     <string name="state_good">Looks fine</string>
@@ -495,7 +494,7 @@
     <string name="motor_demo">Show demo</string>
     <string name="motor_open">Open analysis</string>
     <string name="motor_hint">Evaluation of measured values, not a diagnosis. In case of warning lights or unusual noises consult a workshop.</string>
-    <string name="ai_share">AI evaluation</string>
+    <string name="ai_share">Analyse with AI</string>
     <string name="ai_hint">Passes question and values on as text, e.g. to the Claude app. Data is transferred only after an app is chosen.</string>
     <string name="change_engine">Run %1$s, change</string>
     <string name="place_start">Start</string>
@@ -695,9 +694,11 @@
     <string name="favorite_remove">Remove favourite</string>
     <string name="favorite_name">Label of the favourite</string>
     <string name="favorite_hint">Label, e.g. “Stage 1, dry”</string>
-    <string name="both_runs">Both</string>
     <string name="forces_estimated">Calculated from GPS data. New runs use sensor values.</string>
-    <string name="gross_value">gross %1$s</string>
+    <string name="with_friction">incl. friction</string>
+    <string name="less_friction">less friction</string>
+    <string name="power_tap">Tapping a power value temporarily switches to the other unit.</string>
+    <string name="gross_value">incl. friction %1$s</string>
     <string name="both_sides">L %1$s · R %2$s</string>
     <string name="dashed_best">Dashed: previous best run, %1$s</string>
     <string name="fold">Collapse values</string>
@@ -710,7 +711,7 @@
     <string name="spot_forget">Delete starting point</string>
     <string name="spot_kept_text">Goal: %1$s. Starting point saved. After starting the measurement the remaining distance is shown and announced.</string>
     <string name="spot_same">same starting point</string>
-    <string name="spot_first">Start the next run where run 1 started</string>
+    <string name="spot_first">Use starting point of run 1</string>
     <string name="spot_kept">Starting point saved</string>
     <string name="compare_title">Compare two runs</string>
     <string name="compare_two">Requires at least two measured runs.</string>
@@ -765,6 +766,10 @@
         <item>Interactive link: much shorter so that messengers no longer cut it off</item>
         <item>Sharing: now grouped into report, exchange with Nullhundert and raw data</item>
         <item>Quick guide revised, with correct spacing below the header</item>
+        <item>Power in PS or kW: selectable in the settings, tapping a value switches the unit</item>
+        <item>Tiles for power and torque: tapping switches between values with and without friction</item>
+        <item>Comparison: tapping the legend highlights a run and shows its values with the difference</item>
+        <item>Power curve in the comparison: friction can be subtracted optionally</item>
     </string-array>
     <string-array name="news_1_27">
         <item>Speed: stays with the GPS. Moving just the phone no longer makes it run away</item>

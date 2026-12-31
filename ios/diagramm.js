@@ -5,7 +5,7 @@ import Svg, { Circle, Line, Path, Polyline, Rect, Text as SvgText } from 'react-
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Player, usePlayer } from './abspielen';
 import { Icon, Rule, Shade, tabular, useTheme } from './anzeige';
-import { toUnit, unitName } from './einheit';
+import { inKw, obdUnit, toPower, toUnit, turnPower, unitName } from './einheit';
 import { Grip } from './griff';
 import { curveMarks, date, headline, headlineSpan } from './laeufe';
 import { VALUES } from './obd';
@@ -34,7 +34,7 @@ function obdColor(key, keys) {
   const free = [...Object.keys(OBD_COLORS).filter((k) => !keys.includes(k)).map((k) => OBD_COLORS[k]), ...MORE_COLORS];
   return free[Math.max(0, keys.filter((k) => !OBD_COLORS[k]).indexOf(key)) % free.length];
 }
-export const kindFor = (key, keys) => KINDS[key] ?? { ...VALUES[key], unit: () => unitText(VALUES[key].unit), color: obdColor(key, keys) };
+export const kindFor = (key, keys) => KINDS[key] ?? { ...VALUES[key], unit: () => obdUnit(key, unitText(VALUES[key].unit)), color: obdColor(key, keys) };
 
 /** Runde Teilung für eine Achse mit etwa vier Strichen. */
 export function scaleOf(values, [low, high]) {
@@ -61,8 +61,8 @@ function timeText(seconds, long, digits) {
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
 }
 
-/** series = [{ key, values, ghost, own }]. ghost = [[Stelle, Wert, Meter], …] ist die gestrichelte Vergleichskurve, mit own in der Farbe der Größe. Die erste Größe steht an der linken Achse, die zweite an der rechten. mark ist die Stelle der Differenzmarke oder null. */
-function Plot({ series, width, zero, step, marker, mark, kind, way, high: HEIGHT = TALL }) {
+/** series = [{ key, values, ghost, own }]. ghost = [[Stelle, Wert, Meter], …] ist die gestrichelte Vergleichskurve, mit own in der Farbe der Größe. Die erste Größe steht an der linken Achse, die zweite an der rechten. mark ist die Stelle der Differenzmarke oder null. front = 1 hebt die eigenen Vergleichskurven hervor. */
+function Plot({ series, front = 0, width, zero, step, marker, mark, kind, way, here, high: HEIGHT = TALL }) {
   const { C, dark } = useTheme();
   const count = series[0]?.values.length ?? 0;
   const at = (share) => LEFT + (width - LEFT - RIGHT) * share;
@@ -105,23 +105,23 @@ function Plot({ series, width, zero, step, marker, mark, kind, way, high: HEIGHT
       {drawn.map(({ key, ghost, own, color, y, scale }) => ghost?.length > 1 && (
         <Polyline
           key={`g${key}`} points={ghost.map(([i, v, m]) => [way ? (m - way[0]) / Math.max(1, meters) : i / Math.max(1, count - 1), v]).filter(([share, v]) => share >= 0 && share <= 1 && v <= scale.max).map(([share, v]) => `${at(share)},${y(v)}`).join(' ')}
-          fill="none" stroke={own ? color : C.ghost} strokeOpacity={own ? 0.75 : 1} strokeWidth={2} strokeDasharray="4 5" />
+          fill="none" stroke={own ? color : C.ghost} strokeOpacity={!own || front ? 1 : 0.5} strokeWidth={own && front ? 3 : 2} strokeDasharray={own && front ? '7 5' : '4 5'} />
       ))}
       {/* Fläche nur bei einer einzelnen Größe, sonst verdecken sie sich */}
       {drawn.length === 1 && first.scale.min === 0 && <Shade id={`plot-${first.key}`} color={first.color} />}
-      {drawn.length === 1 && first.scale.min === 0 && (
+      {drawn.length === 1 && !front && first.scale.min === 0 && (
         <Path d={`M${x(0)} ${bottom}L${first.values.map((v, i) => `${x(i)} ${first.y(v)}`).join('L')}L${x(count - 1)} ${bottom}z`} fill={`url(#plot-${first.key})`} />
       )}
       {drawn.map(({ key, values, y, color }) => (
         <Polyline
-          key={key} points={values.map((v, i) => `${x(i)},${y(v)}`).join(' ')} fill="none" stroke={color} strokeWidth={3} strokeLinejoin="round"
+          key={key} points={values.map((v, i) => `${x(i)},${y(v)}`).join(' ')} fill="none" stroke={color} strokeWidth={front ? 2 : 3} strokeOpacity={front ? 0.5 : 1} strokeLinejoin="round"
           strokeLinecap="round" />
       ))}
       {mark !== null && <Line x1={x(mark)} x2={x(mark)} y1={TOP} y2={bottom} stroke={C.blue} strokeWidth={2} strokeDasharray="5 4" />}
-      {mark !== null && drawn.map(({ key, values, y }) => <Circle key={key} cx={x(mark)} cy={y(values[mark])} r={4} fill={C.blue} />)}
+      {mark !== null && !front && drawn.map(({ key, values, y }) => <Circle key={key} cx={x(mark)} cy={y(values[mark])} r={4} fill={C.blue} />)}
       <Line x1={x(marker)} x2={x(marker)} y1={TOP} y2={bottom} stroke={C.ink} strokeWidth={1.5} />
       {drawn.map(({ key, values, y, color }) => (
-        <Circle key={key} cx={x(marker)} cy={y(values[marker])} r={5.5} fill={C.card} stroke={color} strokeWidth={3} />
+        <Circle key={key} cx={x(marker)} cy={y(here?.(key) ?? values[marker])} r={5.5} fill={C.card} stroke={color} strokeWidth={3} />
       ))}
     </Svg>
   );
@@ -150,19 +150,22 @@ export function RunCharts({ run, runs, cfg, only: part, jump, player }) {
 
 const only = (obd, keys) => obd && Object.fromEntries(Object.entries(obd).filter(([key]) => keys.includes(key)));
 
+/** Fahrzeugdaten mit der Leistung in der gewählten Einheit */
+const inPower = (obd) => (obd?.power ? { ...obd, power: obd.power.map(toPower) } : obd);
+
 /** Alle Größen einer zweiten Fahrt als [[Stelle, Wert, Meter], …] im Raster der ersten. start und zero sind die Stellen, an denen beide beginnen, step ist der Abstand der ersten. */
 export const ghostOf = ({ step: own, obd, height, way, speed, g }, start, zero, step) => Object.fromEntries(
-  Object.entries({ speed: speed.map(toUnit), g, way, ...(height && { height }), ...obd }).map(([key, list]) => [key, list.map((v, i) => [((i - start) * own) / step + zero, v, way[i]])]));
+  Object.entries({ speed: speed.map(toUnit), g, way, ...(height && { height }), ...inPower(obd) }).map(([key, list]) => [key, list.map((v, i) => [((i - start) * own) / step + zero, v, way[i]])]));
 
-/** Zwei Fahrten in einem Diagramm, die zweite gestrichelt. Mit alone nur die erste. Beide beginnen am Anfang ihres Abschnitts bei 0. */
-export function PairCharts({ run, other, cfg, keys, alone }) {
+/** Zwei Fahrten in einem Diagramm, die zweite gestrichelt. front = 0 oder 1 hebt eine hervor, ihre Werte stehen darüber. Beide beginnen am Anfang ihres Abschnitts bei 0. */
+export function PairCharts({ run, other, cfg, keys, front }) {
   const [zero, finish] = headlineSpan(run, cfg);
   const step = stepOf(run);
   const [data, ghosts] = useMemo(() => {
     const [mine, theirs] = [run, other].map((r) => channels({ ...r, obd: only(r.obd, keys) }, headlineSpan(r, cfg)[0], true));
     return [mine, ghostOf(theirs, finer(other, headlineSpan(other, cfg)[0]), finer(run, zero), step)];
-  }, [run, other, zero, keys.join()]);
-  return <Charts data={data} step={step} zero={finer(run, zero)} start={finer(run, finish)} ghosts={alone ? undefined : ghosts} pair={!alone} axis byDistance={!!headline(run, cfg).meters} />;
+  }, [run, other, zero, keys.join(), inKw()]);
+  return <Charts data={data} step={step} zero={finer(run, zero)} start={finer(run, finish)} ghosts={ghosts} pair front={front} axis byDistance={!!headline(run, cfg).meters} />;
 }
 
 /** Fahrzeugdaten eines Laufs mit Tempo, für die Motoranalyse. */
@@ -217,7 +220,7 @@ export function PlainChart({ data: raw, step, zero, player, width }) {
   const { at } = usePlayer(player);
   const [mixed, setMixed] = useState(['speed']);
   const closed = useClosed();
-  const data = useMemo(() => ({ ...raw, ...raw.obd, speed: raw.speed.map(toUnit) }), [raw]);
+  const data = useMemo(() => ({ ...raw, ...inPower(raw.obd), speed: raw.speed.map(toUnit) }), [raw, inKw()]);
   const extras = Object.keys(raw.obd ?? {});
   const kind = (key) => kindFor(key, extras);
   const kinds = [...Object.keys(KINDS).filter((key) => data[key]), ...extras];
@@ -278,8 +281,8 @@ function FoldRow() {
   );
 }
 
-/** player = Stelle, die sich das Diagramm mit der Karte teilt, offset = um so viele Werte beginnt das Diagramm später. data = { speed in km/h, g, height, way } im Abstand step (Sekunden), height darf null sein. start ist die erste Stelle des Griffs, picked die Vorauswahl. ghosts = Vergleichskurven je Größe, mit pair gehören sie zu einer zweiten Fahrt, deren Werte dann auch darüber stehen. axis erlaubt die Strecke als untere Achse, byDistance beginnt damit. */
-export function Charts({ data: raw, step, zero = 0, start = 0, ghosts, ghostName, pair, picked = ['speed'], axis, byDistance, player: shared, offset = 0 }) {
+/** player = Stelle, die sich das Diagramm mit der Karte teilt, offset = um so viele Werte beginnt das Diagramm später. data = { speed in km/h, g, height, way } im Abstand step (Sekunden), height darf null sein. start ist die erste Stelle des Griffs, picked die Vorauswahl. ghosts = Vergleichskurven je Größe, mit pair gehören sie zu einer zweiten Fahrt. front = 0 oder 1 ist dann die hervorgehobene, darüber stehen ihre Werte und der Unterschied zur anderen. axis erlaubt die Strecke als untere Achse, byDistance beginnt damit. */
+export function Charts({ data: raw, step, zero = 0, start = 0, ghosts, ghostName, pair, front = 0, picked = ['speed'], axis, byDistance, player: shared, offset = 0 }) {
   const { C, dark } = useTheme();
   const [width, setWidth] = useState(0);
   const [mixed, setMixed] = useState(picked);
@@ -294,23 +297,26 @@ export function Charts({ data: raw, step, zero = 0, start = 0, ghosts, ghostName
   const [byWay, setByWay] = useState(!!byDistance);
   const way = axis && byWay ? raw.way : null;
   const mark = marked === null ? null : Math.min(marked, count - 1);
-  const data = useMemo(() => ({ ...raw, ...raw.obd, speed: raw.speed.map(toUnit) }), [raw]);
+  const data = useMemo(() => ({ ...raw, ...inPower(raw.obd), speed: raw.speed.map(toUnit) }), [raw, inKw()]);
   const extras = Object.keys(raw.obd ?? {});
   const kinds = [...Object.keys(KINDS).filter((key) => data[key]), ...extras];
   const kind = (key) => kindFor(key, extras);
   const closed = useClosed();
   /** Wert der zweiten Fahrt zur selben Zeit oder nach derselben Strecke. */
-  const twin = (key) => {
+  const twin = (key, spot = marker) => {
     const list = pair && ghosts[key];
     if (!list) return null;
-    const goal = way ? way[marker] : marker;
+    const goal = way ? way[spot] : spot;
     const n = list.findIndex((p) => p[way ? 2 : 0] >= goal);
     return n < 0 || (n === 0 && list[0][way ? 2 : 0] > goal + 1) ? null : list[n][1];
   };
   const valueCell = (key) => {
     const { name, brief, digits, unit, color } = kind(key);
-    const now = data[key][marker];
-    return cell(t(brief ?? name), sign(now, digits), unit(), color[dark ? 1 : 0], mark === null ? null : change(now - data[key][mark], digits), kinds.length > 1 && mixed.includes(key), pair && (twin(key) === null ? '–' : sign(twin(key), digits)));
+    const back = pair && front === 1; // Die zweite Fahrt steht vorn
+    const [now, rest] = back ? [twin(key), data[key][marker]] : [data[key][marker], twin(key)];
+    const before = mark === null ? null : back ? twin(key, mark) : data[key][mark];
+    const both = now !== null && rest !== null;
+    return cell(t(brief ?? name), now === null ? '–' : sign(now, digits), unit(), color[dark ? 1 : 0], now === null || before === null ? null : change(now - before, digits), kinds.length > 1 && mixed.includes(key), pair && (both ? change(now - rest, digits) : '–'), key === 'power');
   };
   const long = (count - 1) * step > LONG;
 
@@ -328,8 +334,8 @@ export function Charts({ data: raw, step, zero = 0, start = 0, ghosts, ghostName
     : long ? `${marker < mark ? '−' : '+'}${timeText(Math.abs(marker - mark) * step, true, 1)}` : `${change((marker - mark) * step, 1)} s`;
 
   /** on = Die Größe steht gerade im Diagramm, dann liegt sie auf einer Fläche in ihrer Farbe. */
-  const cell = (label, value, unit, color, difference, on, second) => (
-    <View key={label} accessible accessibilityLabel={`${label} ${value} ${unit}`} style={[styles.cell, on && { backgroundColor: `${color}${dark ? '33' : '1F'}` }]}>
+  const cell = (label, value, unit, color, difference, on, second, turns) => (
+    <Pressable key={label} disabled={!turns} onPress={turnPower} accessible accessibilityLabel={`${label} ${value} ${unit}`} style={[styles.cell, on && { backgroundColor: `${color}${dark ? '33' : '1F'}` }]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
         {color && <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color }} />}
         <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ flex: 1, fontSize: 12, color: on ? C.ink : C.soft }}>{label}</Text>
@@ -337,9 +343,9 @@ export function Charts({ data: raw, step, zero = 0, start = 0, ghosts, ghostName
       <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: C.ink, fontSize: 17, fontWeight: '600', ...tabular }}>
         {value}<Text style={{ fontSize: 12, fontWeight: '400', color: C.soft }}> {unit}</Text>
       </Text>
-      {second && <Text numberOfLines={1} style={{ color: C.soft, fontSize: 13, fontWeight: '500', ...tabular }}>┄ {second}</Text>}
+      {second && <Text numberOfLines={1} style={{ color: C.soft, fontSize: 13, fontWeight: '500', ...tabular }}>Δ {second}</Text>}
       {difference && <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: C.blue, fontSize: 13, fontWeight: '600', ...tabular }}>{difference}</Text>}
-    </View>
+    </Pressable>
   );
   return (
     <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ marginTop: 14 }}>
@@ -367,7 +373,7 @@ export function Charts({ data: raw, step, zero = 0, start = 0, ghosts, ghostName
       </View>
       {width > 0 && (
         <Plot
-          kind={kind} width={width} step={step} zero={zero} way={way} marker={marker} mark={mark}
+          kind={kind} width={width} step={step} zero={zero} way={way} marker={marker} mark={mark} front={pair ? front : 0} here={(key) => (pair && front ? twin(key) : null)}
           series={mixed.filter((key) => data[key]).map((key) => ({ key, values: data[key], ghost: ghosts?.[key], own: pair && !!ghosts[key] }))} />
       )}
       {ghostName && mixed.includes('speed') && <Text style={{ color: C.soft, fontSize: 13, marginTop: 4 }}>┄ {ghostName}</Text>}

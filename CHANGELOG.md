@@ -6,12 +6,20 @@
 
 - Texte: durchgehend sachlich und fachlich formuliert, ohne direkte Anrede, etwa „Volllast“ statt „Vollgas“ und „Fahrzeug“ statt „Auto“
 - Interaktiver Link: Angaben und Verläufe sind mit einem gemeinsamen Wörterbuch gepackt (woerter.txt). Der Link hat höchstens 1900 statt rund 7000 Zeichen, je nach Umfang mit weniger Stützstellen. Lücken in den Messwerten machen ihn nicht mehr unlesbar. Links aus 1.27 zeigt die Seite nicht mehr an
+- „Kat vorn“ und „Kat hinten“ heißen wieder so
+- Leistung in PS oder kW, Wahl unter „Sprache und Einheiten“. Antippen eines Leistungswerts wechselt vorübergehend überall die Einheit
+- Kacheln für Leistung und Drehmoment: Antippen wechselt Einheit und Reibung, Punkte zeigen die Auswahl. In den Fahrtdetails wählt der erste Tipp weiterhin die Stelle im Diagramm, die weiteren wechseln die Darstellung
+- Vergleich: Im Verlauf stehen immer beide Fahrten, die Legende hebt eine hervor. Darüber stehen ihre Werte und der Unterschied zur anderen. „Reibung abziehen“ gibt es auch hier, die Erklärung der Farben steht unter den Tabellen
 - Teilen: Gruppen „Bericht“, „Austausch mit Nullhundert“ und „Rohdaten“, Beschreibungen höchstens zwei Zeilen
 
 ### iPhone 1.28.0
 
 - Texte: durchgehend sachlich und fachlich formuliert, ohne direkte Anrede, etwa „Volllast“ statt „Vollgas“ und „Fahrzeug“ statt „Auto“
 - Interaktiver Link: Angaben und Verläufe sind mit einem gemeinsamen Wörterbuch gepackt (woerter.txt). Der Link hat höchstens 1900 statt rund 7000 Zeichen, je nach Umfang mit weniger Stützstellen. Lücken in den Messwerten machen ihn nicht mehr unlesbar. Links aus 1.27 zeigt die Seite nicht mehr an
+- „Kat vorn“ und „Kat hinten“ heißen wieder so
+- Leistung in PS oder kW, Wahl unter „Sprache und Einheiten“. Antippen eines Leistungswerts wechselt vorübergehend überall die Einheit
+- Kacheln für Leistung und Drehmoment: Antippen wechselt Einheit und Reibung, Punkte zeigen die Auswahl. In den Fahrtdetails wählt der erste Tipp weiterhin die Stelle im Diagramm, die weiteren wechseln die Darstellung
+- Vergleich: Im Verlauf stehen immer beide Fahrten, die Legende hebt eine hervor. Darüber stehen ihre Werte und der Unterschied zur anderen. „Reibung abziehen“ gibt es auch hier, die Erklärung der Farben steht unter den Tabellen
 - Teilen: Gruppen „Bericht“, „Austausch mit Nullhundert“ und „Rohdaten“, Beschreibungen höchstens zwei Zeilen
 - Kurzanleitung in den Einstellungen: Titel und Abstand zum Kopf
 

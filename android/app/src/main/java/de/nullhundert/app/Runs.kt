@@ -710,6 +710,15 @@ object Runs {
             notifyListeners()
         }
 
+    /** Leistung zuerst in kW statt PS. */
+    var kw: Boolean
+        get() = Units.mainKw
+        set(value) {
+            Units.mainKw = value
+            prefs.edit().putBoolean("kw", value).apply()
+            notifyListeners()
+        }
+
     /** Zeiten ab 0 beginnen erst nach dem ersten Fuß Weg. */
     var launch: Launch
         get() = Launch.entries.find { it.name == prefs.getString("launch", null) } ?: Launch.NORMAL
@@ -1011,6 +1020,7 @@ object Runs {
         prefs = context.applicationContext.getSharedPreferences("runs", Context.MODE_PRIVATE)
         firstStart = prefs.all.isEmpty()
         Units.mph = prefs.getBoolean("mph", false)
+        Units.mainKw = prefs.getBoolean("kw", false)
         prefs.getString("splits", null)?.let { saved -> splits = saved.split(",").map { Split.parse(it) } }
         if (!prefs.getBoolean("hasBraking", false)) {
             // Einmalig beim Update auf 1.2 ergänzen

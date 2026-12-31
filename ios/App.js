@@ -10,7 +10,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { DESIGNS, FORCES, GROUNDS, gText, setDesign, setFlat, useTheme, STATUS_LOOKS, SWITCHERS } from './anzeige';
 import { CarSpeed } from './autotempo';
 import { dropPhoto, keepPhoto } from './bilder';
-import { setUnit, shown, unitName } from './einheit';
+import { setPower, setUnit, shown, unitName, usePower } from './einheit';
 import { GearBox } from './gaenge';
 import { COLORS, activeCar, carName, carOf, ownerOf, readForm, readLoad, runsOf, stamp, toForm, toLoadForm } from './garage';
 import { CarForm, CarPicker, LoadForm, pickerTitle, startPicker } from './garageseiten';
@@ -167,7 +167,7 @@ function Main() {
   const [paywall, setPaywall] = useState(false); // Blatt „Nullhundert PRO“ offen
   const [sharing, setSharing] = useState(null); // { time, drive }, solange das Blatt „Teilen“ offen ist
   const [stored, setSettings] = useState({
-    splits: DEFAULT_SPLITS, main: makeSplit(0, 100), range: null, voice: true, idleMinutes: 10, carLive: true, stay: true /* mit CarPlay nach dem Verlassen startklar */, language: 'auto', unit: 'kmh', rollout: false,
+    splits: DEFAULT_SPLITS, main: makeSplit(0, 100), range: null, voice: true, idleMinutes: 10, carLive: true, stay: true /* mit CarPlay nach dem Verlassen startklar */, language: 'auto', unit: 'kmh', power: 'PS', rollout: false,
     cars: [], car: null, // Garage und Nummer des ausgewählten Autos, null = Gast
     guest: null, // seit wann der aktuelle Gast fährt
     spot: null, // gemerkter Startpunkt, siehe startpunkt.js
@@ -205,6 +205,8 @@ function Main() {
   // Vor allen Texten dieses Durchlaufs
   setLanguage(settings.language, locales[0]?.languageCode);
   setUnit(settings.unit);
+  setPower(settings.power);
+  usePower();
   const [tab, setTab] = useState('measure');
   const [inFront, setInFront] = useState(true);
   const [loaded, setLoaded] = useState(false);
@@ -494,7 +496,7 @@ function Main() {
           carLive: saved.launch ? saved.carLive ?? s.carLive : s.carLive,
           stay: !!(saved.stay ?? saved.standby ?? s.stay), // früher Minuten
           language: saved.language ?? s.language,
-          unit: saved.unit ?? s.unit,
+          unit: saved.unit ?? s.unit, power: saved.power === 'kW' ? 'kW' : 'PS',
           rollout: saved.rollout ?? s.rollout,
           cars: Array.isArray(saved.cars) ? saved.cars : s.cars,
           car: saved.car ?? s.car,
@@ -1308,7 +1310,7 @@ function Main() {
       start: ['Start und Ende', <StartSettings cfg={settings} onChange={change} />],
       carplay: ['CarPlay', <CarSettings cfg={settings} onChange={change} />],
       look: ['Optik', <LookSettings cfg={settings} onChange={change} onSignal={pick} />],
-      language: ['Sprache und Einheit', <LanguageSettings cfg={settings} onChange={change} />],
+      language: ['Sprache und Einheiten', <LanguageSettings cfg={settings} onChange={change} />],
       measured: ['Messwerte', <MeasuredPicker cfg={settings} onChange={change} />],
       values: ['Messwerte', <ValuePicker cfg={settings} onChange={change} />],
       tiles: ['Kacheln', <TilePicker cfg={settings} onChange={change} />],

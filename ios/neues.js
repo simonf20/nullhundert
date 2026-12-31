@@ -12,6 +12,10 @@ const NEWS = [
     'Interaktiver Link: deutlich kürzer, damit Messenger ihn nicht mehr abschneiden',
     'Teilen: neu gegliedert in Bericht, Austausch mit Nullhundert und Rohdaten',
     'Kurzanleitung überarbeitet, mit korrektem Abstand zum Kopf',
+    'Leistung in PS oder kW: in den Einstellungen wählbar, Antippen eines Werts wechselt die Einheit',
+    'Kacheln für Leistung und Drehmoment: Antippen wechselt zwischen Werten mit und ohne Reibung',
+    'Vergleich: Antippen der Legende hebt eine Fahrt hervor und zeigt ihre Werte mit Differenz',
+    'Leistungskurve im Vergleich: Reibung wahlweise abziehen',
   ]],
   ['1.27', [
     'Tempo: bleibt beim GPS. Bewegst du nur das Handy, läuft es nicht mehr davon',
