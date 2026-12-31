@@ -45,9 +45,9 @@ class MeasureService : MediaBrowserService() {
         override fun run() {
             if (!waiting) return
             val now = SystemClock.elapsedRealtime()
-            // Mit Android Auto gilt es die ganze Fahrt, sonst die gewählte Zeit
+            // Nur mit Android Auto, eine kurze Unterbrechung ist erlaubt
             if (linked) usedAt = now
-            if (now - usedAt > Runs.stay * 60_000L) {
+            if (now - usedAt > GAP) {
                 endWaiting()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
@@ -94,7 +94,6 @@ class MeasureService : MediaBrowserService() {
     private val carLink by lazy {
         CarLink(this) { on ->
             linked = on
-            if (on) Runs.carSeen = true
             autoStop.linkChanged(on, SystemClock.elapsedRealtime())
             checkAutoStop()
         }
@@ -681,7 +680,6 @@ class MeasureService : MediaBrowserService() {
     }
 
     override fun onGetRoot(clientPackageName: String, clientUid: Int, rootHints: Bundle?): BrowserRoot {
-        if (clientPackageName == "com.google.android.projection.gearhead") Runs.carSeen = true
         return BrowserRoot(ROOT, null)
     }
 
@@ -850,8 +848,13 @@ class MeasureService : MediaBrowserService() {
                 (Build.VERSION.SDK_INT < 29 || granted(BACKGROUND_LOCATION))
         }
 
-        /** Startklar bleibt nur, wer Geräte oder Android Auto nutzt. */
-        private fun wantsReady(context: Context) = Runs.stay > 0 && (Runs.gps != null || Runs.obd != null || Runs.carSeen) &&
+        private const val GAP = 120_000L // ms, so lange darf Android Auto kurz weg sein
+
+        /** Kennt die Verbindung schon, bevor die App verlassen wird */
+        private var link: CarLink? = null
+
+        /** Startklar bleibt die App nur, solange Android Auto verbunden ist. */
+        private fun wantsReady(context: Context) = Runs.stay && (link?.linked == true || instance?.linked == true) &&
             context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
         /** Beim Verlassen der App. Android zählt sie da noch als sichtbar, darum darf der Dienst starten und den Standort nutzen. */
@@ -867,6 +870,7 @@ class MeasureService : MediaBrowserService() {
 
         fun comeBack(context: Context) {
             hidden = false
+            if (link == null) link = CarLink(context.applicationContext).also { it.start() }
             if (instance?.waiting == true) context.startService(Intent(context, MeasureService::class.java).setAction(ACTION_REST))
         }
 

@@ -642,9 +642,8 @@
     <string name="top_solid">Frosted</string>
     <string name="top_clear">See-through</string>
     <string name="top_hint">See-through: while scrolling, you see the content behind the title and buttons.</string>
-    <string name="stay_off">Off</string>
-    <string name="stay_heading">Ready after locking</string>
-    <string name="stay_hint">For this long after locking or leaving the app, devices stay connected and you can start measuring in the car, on the watch or from the notification. With Android Auto connected, this lasts the whole drive. It uses some battery.</string>
+    <string name="stay_heading">Stay ready with Android Auto</string>
+    <string name="stay_hint">While Android Auto is connected, devices stay connected even after locking or leaving the app, and you can start in the car, on the watch or from the notification. Without Android Auto, only a measurement you have already started keeps running.</string>
     <string name="ready_title">Ready</string>
     <string name="ready_text">Start in the car, on the watch or here</string>
     <string name="ready_end">End</string>
@@ -772,6 +771,7 @@
         <item>Share as an interactive link that opens on any phone or computer</item>
         <item>Comparison: run 1, run 2 or both in the chart</item>
         <item>“Live” starts afresh after a 10 minute break</item>
+        <item>The app only stays ready while CarPlay or Android Auto is connected</item>
     </string-array>
     <string-array name="news_1_26">
         <item>Status: centred. With three tiles, the accuracy, the sensor and the adapter appear below GPS, calibration and OBD</item>

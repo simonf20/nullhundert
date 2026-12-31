@@ -14,10 +14,14 @@ import android.util.Log
  * Meldet, ob das Handy mit Android Auto verbunden ist.
  * Gleiche Schnittstelle wie CarConnection aus Googles Car App Library, nur ohne die Bibliothek.
  */
-class CarLink(private val context: Context, private val onChange: (Boolean) -> Unit) {
+class CarLink(private val context: Context, private val onChange: (Boolean) -> Unit = {}) {
 
     private val main = Handler(Looper.getMainLooper())
     private var active = false
+
+    /** Letzter bekannter Stand */
+    var linked = false
+        private set
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = query()
@@ -44,8 +48,13 @@ class CarLink(private val context: Context, private val onChange: (Boolean) -> U
     /** Die Abfrage geht an Android Auto und kann dauern, darum nicht auf dem Main-Thread. */
     private fun query() {
         Thread {
-            val linked = readState() == PROJECTION
-            main.post { if (active) onChange(linked) }
+            val now = readState() == PROJECTION
+            main.post {
+                if (active) {
+                    linked = now
+                    onChange(now)
+                }
+            }
         }.start()
     }
 

@@ -640,9 +640,8 @@
     <string name="top_solid">Milchglas</string>
     <string name="top_clear">Durchsichtig</string>
     <string name="top_hint">Durchsichtig: Beim Rollen siehst du den Inhalt hinter Titel und Knöpfen.</string>
-    <string name="stay_off">Aus</string>
-    <string name="stay_heading">Startklar nach dem Sperren</string>
-    <string name="stay_hint">So lange bleiben verbundene Geräte nach dem Sperren oder Verlassen der App verbunden, und die Messung startet im Auto, auf der Uhr oder über die Benachrichtigung. Ist Android Auto verbunden, gilt das während der ganzen Fahrt. Das braucht etwas Akku.</string>
+    <string name="stay_heading">Mit Android Auto startklar bleiben</string>
+    <string name="stay_hint">Solange Android Auto verbunden ist, bleiben Geräte auch nach dem Sperren oder Verlassen der App verbunden, und die Messung startet im Auto, auf der Uhr oder über die Benachrichtigung. Ohne Android Auto läuft nur eine schon gestartete Messung weiter.</string>
     <string name="ready_title">Startklar</string>
     <string name="ready_text">Starten im Auto, auf der Uhr oder hier</string>
     <string name="ready_end">Beenden</string>
@@ -770,6 +769,7 @@
         <item>Teilen als interaktiver Link, der sich auf jedem Handy und Computer öffnet</item>
         <item>Vergleich: Fahrt 1, Fahrt 2 oder beide im Diagramm</item>
         <item>„Live“ beginnt nach einer Pause von 10 Minuten von vorn</item>
+        <item>Startklar bleibt die App nur noch, solange CarPlay oder Android Auto verbunden ist</item>
     </string-array>
     <string-array name="news_1_26">
         <item>Status: mittig ausgerichtet. In drei Kacheln steht unter GPS, Kalibrierung und OBD die Abweichung, der Sensor und der Adapter</item>

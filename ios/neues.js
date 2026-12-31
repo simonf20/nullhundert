@@ -17,6 +17,7 @@ const NEWS = [
     'Teilen als interaktiver Link, der sich auf jedem Handy und Computer öffnet',
     'Vergleich: Fahrt 1, Fahrt 2 oder beide im Diagramm',
     '„Live“ beginnt nach einer Pause von 10 Minuten von vorn',
+    'Startklar bleibt die App nur noch, solange CarPlay oder Android Auto verbunden ist',
   ]],
   ['1.26', [
     'Status: mittig ausgerichtet. In drei Kacheln steht unter GPS, Kalibrierung und OBD die Abweichung, der Sensor und der Adapter',
