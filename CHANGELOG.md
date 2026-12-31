@@ -2,6 +2,14 @@
 
 ## 1.27
 
+### Android 1.27.1
+
+- Statuszeile: wieder nur eine Zeile. Vor der Messung lösen sich GPS, Abweichung und Satelliten alle 5 Sekunden ab, im selben Takt Kalibrierung und RaceBox Gyro sowie OBD und der Name des Adapters. Während der Messung steht die Abweichung, alle 8 Sekunden kurz die Satelliten
+
+### iPhone 1.27.1
+
+- Statuszeile: wieder nur eine Zeile. Vor der Messung lösen sich GPS, Abweichung und Satelliten alle 5 Sekunden ab, im selben Takt Kalibrierung und RaceBox Gyro sowie OBD und der Name des Adapters. Während der Messung steht die Abweichung, alle 8 Sekunden kurz die Satelliten
+
 ### Android 1.27.0
 
 - Tempo: Es kommt vom GPS. Der Sensor füllt nur ab 9 km/h die Zeit bis zum nächsten Wert und darf sich nur begrenzt davon entfernen. Vorher lief es davon, wenn das GPS kein Tempo kannte und jemand das Handy bewegte

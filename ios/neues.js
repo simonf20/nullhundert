@@ -10,7 +10,7 @@ const NEWS = [
   ['1.27', [
     'Tempo: bleibt beim GPS. Bewegst du nur das Handy, läuft es nicht mehr davon',
     'Kalibrierung: geschieht von selbst, sobald das Handy ruhig liegt',
-    'Statuszeile: GPS, Kalibrierung und OBD stehen fest, darunter Abweichung, Satelliten und verbundene Geräte',
+    'Statuszeile: eine Zeile, in der sich GPS, Abweichung und Satelliten ablösen, ebenso OBD und der Name des Adapters',
     'Favoriten: Fahrten mit dem Stern markieren und benennen',
     'Leistung und Drehmoment ohne Reibung im Motor, klein darunter ohne Abzug',
     'G-Kräfte in den Fahrtdetails, geschätzte Motorleistung auch in kW',

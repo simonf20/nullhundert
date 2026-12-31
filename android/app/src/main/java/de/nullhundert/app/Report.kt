@@ -174,7 +174,7 @@ class Report(private val context: Context) {
         fun thin(list: JSONArray, factor: Double, value: (Int) -> Double = list::getDouble) = pack(List(n) { (value((it * apart).roundToInt()) * factor).roundToLong() })
         val track = report.optJSONArray("track")
         val parts = listOf(thin(report.getJSONArray("way"), 1.0)) +
-            (0..1).map { k -> if (track == null) "" else thin(track, 1e5) { track.getJSONArray(it).getDouble(k) } } +
+            (0..1).map { k -> if (track == null) "" else thin(track, 1e6) { track.getJSONArray(it).getDouble(k) } } +
             all.map { thin(it.getJSONArray("data"), 10.0.pow(it.getInt("digits"))) }
         val info = JSONObject(report.toString()).apply {
             remove("way")

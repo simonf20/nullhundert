@@ -95,7 +95,7 @@ if (D === 0) D = (function () {
       return list;
     };
     info.way = unpack(parts[1], 1);
-    var lats = unpack(parts[2], 1e5), lons = unpack(parts[3], 1e5);
+    var lats = unpack(parts[2], 1e6), lons = unpack(parts[3], 1e6);
     info.track = lats.length ? lats.map(function (v, i) { return [v, lons[i]]; }) : null;
     info.series.forEach(function (s, i) { s.data = unpack(parts[4 + i], Math.pow(10, s.digits)); });
     return info;
