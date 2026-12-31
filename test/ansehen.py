@@ -118,9 +118,19 @@ try:
     G.start(); time.sleep(4); pic('b00_messen'); zahnrad(); time.sleep(1); pic('b01_einst')
     hoch(); tap('Externes GPS',scroll=5); time.sleep(6); tap('RaceBox',scroll=1); time.sleep(3)
     tap('OBD-Adapter',scroll=5); time.sleep(6); tap('VEEPEAK',scroll=1); time.sleep(14); back(); tap('Messen',last=True)
-    for k in range(20): pic(f'b09_status{k:02}'); time.sleep(1)
-    tap('Messung starten',scroll=0)
-    for k in range(12): pic(f'b26_start{k:02}'); time.sleep(.6)
+    pic('c00_messen'); zahnrad(); tap('OBD-Adapter',scroll=5); time.sleep(1); pic('c01_geraet'); G.state.update(lehre=1,ped=14)
+    tap('Gaspedal',scroll=2); time.sleep(5); pic('c02_pedal'); G.state.update(ped=38); time.sleep(3); pic('c03_pedal')
+    print(S(f'am start-foreground-service -n {A}/.MeasureService -a {A}.START')); S(f'run-as {A} am start-foreground-service -n {A}/.MeasureService -a {A}.START')
+    time.sleep(6); pic('c04_waehrend'); S('input keyevent HOME'); time.sleep(1); S(f'am start -W -n {A}/.MainActivity'); time.sleep(1); pic('c05_zurueck')
+    for _ in range(5):
+        if [x for x in nodes() if x[0]=='Messen']: break
+        back()
+    pic('c06'); G.state.update(lehre=0,ped=14)
+    if [x for x in nodes() if x[0].startswith('Messung starten')]: tap('Messung starten',scroll=0)
+    time.sleep(4); drive(); time.sleep(4); pic('c07_lauf')
+    S('cmd media_session dispatch pause'); time.sleep(3); pic('c08_pause'); S('cmd media_session dispatch play'); time.sleep(3); pic('c09_weiter')
+    tap('Messung beenden',scroll=2); time.sleep(2); pic('c10_ende'); tap('Fahrten',last=True); time.sleep(1); pic('c11_fahrten'); erste(); time.sleep(1); pic('c12_fahrt')
+    for k in range(6): runter(); pic(f'c13_fahrt{k}')
     names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
     for x in names:
         t=S(f'run-as {A} cat files/{x}.txt')
