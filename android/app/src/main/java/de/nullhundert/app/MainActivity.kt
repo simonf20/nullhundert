@@ -441,7 +441,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun shareText(text: String) =
-        startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
+        java.io.File(filesDir, "link.txt").writeText(text).also { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null)) }
 
     private fun chooseFile() = try {
         openFile.launch(arrayOf("*/*"))

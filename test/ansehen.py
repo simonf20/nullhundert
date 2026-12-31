@@ -112,14 +112,10 @@ try:
         S('input keyevent BACK'); time.sleep(1.5)
     wisch=lambda: (S('input swipe 850 900 200 900 200'),time.sleep(1))
     reiter=lambda x: (S(f'input tap {x} 2230'),time.sleep(1.5))
-    demo('Aus dem Stand',45)
-    reiter(400); pic('a0'); runter(); pic('a1')
-    reiter(896); erste()
-    for i in range(3): S('input swipe 540 1700 540 700 400'); time.sleep(1)
-    tap('G-Kräfte',scroll=4); pic('c0'); S('input swipe 540 1700 540 900 400'); time.sleep(1); pic('c1'); hoch(); hoch(); tap('Teilen',desc=True,scroll=0); pic('c2'); back(); back()
-    reiter(660); tap('Fahrt',scroll=0); S('input swipe 540 1700 540 900 400'); time.sleep(1); pic('f0'); tap('Reibung',scroll=2); time.sleep(1); pic('f1')
-    hoch(); hoch(); tap('Vergleich',scroll=0); S('input swipe 540 1700 540 900 400'); time.sleep(1); S('input tap 838 697'); time.sleep(1); pic('f2')
-    hoch(); zahnrad(); tap('Android Auto',scroll=6); pic('g0')
+    demo('Aus dem Stand',45); reiter(896); erste(); tap('Teilen',desc=True,scroll=0); tap('Interaktiver',scroll=0); time.sleep(2); pic('a0')
+    open('test/out/link.txt','w').write(S(f'run-as {A} cat files/link.txt')); back()
+    S(f'am force-stop {A}'); S(f'am start -W -n {A}/.MainActivity'); time.sleep(4); reiter(896); erste(); tap('Karte',desc=True,scroll=0); S('input swipe 540 1700 540 700 400'); S('input swipe 540 1700 540 700 400'); time.sleep(3); pic('a1'); S('input swipe 540 1700 540 1100 400'); time.sleep(3); pic('a2')
+    S('input keyevent 3'); time.sleep(4); print('DIENST',S(f'dumpsys activity services {A}')[:600])
     names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
     for x in names:
         t=S(f'run-as {A} cat files/{x}.txt')
