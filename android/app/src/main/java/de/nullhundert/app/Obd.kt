@@ -145,9 +145,19 @@ object Obd {
     /** Drehmoment und Leistung ohne die Reibung. Nur positive Werte ändern sich. */
     fun withoutFriction(values: Map<ObdValue, Double>, ccm: Int, rpm: Double?): Map<ObdValue, Double> {
         val torque = values[ObdValue.TORQUE] ?: return values
-        if (ccm <= 0 || rpm == null || rpm <= 0 || torque <= 0) return values
+        if (ccm == 0 || rpm == null || rpm <= 0 || torque <= 0) return values
         val net = max(0.0, torque - friction(ccm, rpm))
         return values + (ObdValue.TORQUE to net) + (if (ObdValue.POWER in values) mapOf(ObdValue.POWER to net * rpm / 7023.5) else emptyMap())
+    }
+
+    /** Drehmoment und Leistung ohne und mit Reibung. own = Das Auto hat sie schon abgezogen. Ohne Hubraum fehlt der zweite Teil. */
+    fun bothWays(values: Map<ObdValue, Double>, ccm: Int, rpm: Double?, own: Boolean): Pair<Map<ObdValue, Double>, Map<ObdValue, Double>> {
+        val torque = values[ObdValue.TORQUE]
+        if (ccm <= 0 || rpm == null || rpm <= 0 || torque == null || torque <= 0) return values to emptyMap()
+        val other = if (own) values + (ObdValue.TORQUE to torque + friction(ccm, rpm)) + (if (ObdValue.POWER in values) mapOf(ObdValue.POWER to (torque + friction(ccm, rpm)) * rpm / 7023.5) else emptyMap())
+        else withoutFriction(values, ccm, rpm)
+        val (net, gross) = if (own) values to other else other to values
+        return net to gross.filterKeys { it == ObdValue.TORQUE || it == ObdValue.POWER }
     }
 
     /** Bluetooth-Merkmale gängiger Adapter: Antworten und Befehle. Der Veepeak nutzt das erste Paar. */
@@ -417,7 +427,7 @@ class Elm(
 class ObdPoint(val t: Double, val value: Double)
 
 /** Für die Kacheln: aktuelle Werte und Maxima der gewünschten keys. */
-class ObdView(val keys: List<ObdValue>, val now: Map<ObdValue, Double>, val max: Map<ObdValue, Double>, val min: Map<ObdValue, Double> = emptyMap())
+class ObdView(val keys: List<ObdValue>, val now: Map<ObdValue, Double>, val max: Map<ObdValue, Double>, val min: Map<ObdValue, Double> = emptyMap(), val gross: Map<ObdValue, Double> = emptyMap())
 
 /** Verlauf der letzten Minuten, dazu aktueller Wert und Maximum seit dem Beginn des Laufs. */
 class ObdLog {
@@ -425,6 +435,9 @@ class ObdLog {
     private val now = HashMap<ObdValue, Double>()
     private val at = HashMap<ObdValue, Double>()
     val max = HashMap<ObdValue, Double>()
+
+    /** Höchstes Drehmoment und höchste Leistung samt der Reibung im Motor */
+    val gross = HashMap<ObdValue, Double>()
 
     /** nur ObdValue.LOW */
     val min = HashMap<ObdValue, Double>()
@@ -438,11 +451,13 @@ class ObdLog {
         now.clear()
         at.clear()
         max.clear()
+        gross.clear()
         min.clear()
         heard = 0L
     }
 
-    fun add(t: Double, values: Map<ObdValue, Double>) {
+    fun add(t: Double, values: Map<ObdValue, Double>, full: Map<ObdValue, Double> = emptyMap()) {
+        for ((key, value) in full) gross[key] = max(gross[key] ?: 0.0, value)
         heard = System.currentTimeMillis()
         rows.addLast(t to values)
         while (rows.first().first < t - KEEP) rows.removeFirst()
@@ -457,6 +472,7 @@ class ObdLog {
     fun resetPeaks() {
         max.clear()
         max.putAll(now)
+        gross.clear()
         min.clear()
         min.putAll(now.filterKeys { it in ObdValue.LOW })
     }
@@ -465,7 +481,7 @@ class ObdLog {
     fun fresh(key: ObdValue, t: Double, age: Double = 1.0) = now[key]?.takeIf { t - (at[key] ?: 0.0) < age }
 
     /** t ist die Zeit des Sensors. */
-    fun view(keys: List<ObdValue>, t: Double) = ObdView(keys, now.filter { t - (at[it.key] ?: 0.0) < 5 }, max.toMap(), min.toMap())
+    fun view(keys: List<ObdValue>, t: Double) = ObdView(keys, now.filter { t - (at[it.key] ?: 0.0) < 5 }, max.toMap(), min.toMap(), gross.toMap())
 
     /** Werte eines Laufs, leer ohne Daten. */
     fun during(begin: Double, seconds: Double): Map<ObdValue, List<ObdPoint>> {

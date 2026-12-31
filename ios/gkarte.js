@@ -67,6 +67,43 @@ export class GMap {
   }
 }
 
+const G = 9.81;
+/** Karte eines Laufs aus den Rohdaten des Sensors, null ohne bekannte Fahrtrichtung. axes wie in live.js */
+export function forcesOf(samples, axes, from, to) {
+  if (!axes) return null;
+  const map = new GMap();
+  const { rest, ahead, side } = axes;
+  const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+  let mean = null;
+  let before = null;
+  for (const s of samples) {
+    if (s.t < from - 0.5 || s.t > to) continue;
+    const part = before === null ? 1 : 1 - Math.exp(-Math.min(0.1, Math.max(0, s.t - before)) / 0.15);
+    before = s.t;
+    mean = mean ? { x: mean.x + (s.x - mean.x) * part, y: mean.y + (s.y - mean.y) * part, z: mean.z + (s.z - mean.z) * part } : s;
+    if (s.t < from) continue;
+    const d = { x: mean.x - rest.x, y: mean.y - rest.y, z: mean.z - rest.z };
+    if (Math.abs(dot(d, rest)) / Math.sqrt(dot(rest, rest)) < 0.4 * G) map.put(dot(d, side) / G, dot(d, ahead) / G);
+  }
+  map.sort();
+  return map.points.map((p) => p.map((v) => Math.round(v * 1000) / 1000));
+}
+
+/** Dasselbe geschätzt aus dem GPS, für ältere Läufe und ganze Aufzeichnungen. rows = [[Sekunden, Breite, Länge, km/h], …] */
+export function forcesFromWay(rows) {
+  const map = new GMap();
+  const course = (a, b) => Math.atan2((b[2] - a[2]) * Math.cos((a[1] * Math.PI) / 180), b[1] - a[1]);
+  for (let i = 2; i < rows.length - 2; i++) {
+    const [a, b, c] = [rows[i - 2], rows[i], rows[i + 2]];
+    const seconds = c[0] - a[0];
+    if (seconds <= 0 || seconds > 6 || Math.min(a[3], b[3], c[3]) < 20) continue;
+    const turn = ((course(b, c) - course(a, b) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
+    map.put((b[3] / 3.6) * (turn / (seconds / 2)) / G, (c[3] - a[3]) / 3.6 / seconds / G);
+  }
+  map.sort();
+  return map.points;
+}
+
 /** Höchstwerte der Karte je Richtung in g */
 export const reach = (points) => ({
   gas: Math.max(0, ...points.map((p) => p[1])), brake: Math.max(0, ...points.map((p) => -p[1])),

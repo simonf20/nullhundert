@@ -31,10 +31,12 @@ export class DriveRecorder {
     this.obd = {};
     this.high = {};
     this.lowest = {};
+    this.gross = {};
   }
 
   /** keys = Werte, die angezeigt werden. Nur sie kommen in die Fahrt. */
-  onObd(values, keys) {
+  onObd(values, keys, gross) {
+    for (const [key, v] of Object.entries(gross ?? {})) if (keys.includes(key)) this.gross[key] = Math.max(this.gross[key] ?? 0, v);
     for (const [key, v] of Object.entries(values)) {
       if (!keys.includes(key)) continue;
       if (!this.keys.includes(key)) this.keys.push(key);
@@ -88,7 +90,7 @@ export class DriveRecorder {
   summary(least = MIN_METERS) {
     if (this.meters < least || this.points.length < 5) return null;
     return {
-      time: this.time, seconds: this.points[this.points.length - 1][0], meters: Math.round(this.meters), max: this.keys.length ? { ...this.max, obd: { ...this.high }, low: { ...this.lowest } } : this.max, climb: Math.round(this.climb),
+      time: this.time, seconds: this.points[this.points.length - 1][0], meters: Math.round(this.meters), max: this.keys.length ? { ...this.max, obd: { ...this.high }, low: { ...this.lowest }, ...(Object.keys(this.gross).length ? { gross: { ...this.gross } } : null) } : this.max, climb: Math.round(this.climb),
       altitude: this.ground === null ? null : Math.round(this.ground),
       ...(this.keys.length ? { obd: [...this.keys] } : null),
     };

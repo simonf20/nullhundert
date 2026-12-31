@@ -38,6 +38,13 @@ data class RunInfo(
     val boxed: Boolean = false,
     /** Drehmoment schon ohne die Reibung im Motor */
     val net: Boolean = false,
+    /** Höchste Querkraft in der Links- und Rechtskurve in g, 0 bei Läufen von vor 1.27 */
+    val left: Double = 0.0,
+    val right: Double = 0.0,
+    /** Karte der G-Kräfte vom Sensor, leer bei Läufen von vor 1.27 */
+    val forces: List<GPoint> = emptyList(),
+    /** Name als Favorit, leer ohne Namen, null = kein Favorit */
+    val favorite: String? = null,
 ) {
     /** Höchste Fahrzeugdaten des Laufs. */
     val obdPeaks get() = obd.mapValues { (_, points) -> points.maxOf { it.value } }
@@ -56,6 +63,7 @@ data class RunInfo(
         })
         .put("heights", jsonRows(heights.map { listOf(it.t, it.height) }))
         .put("track", jsonRows(track.map { listOf(it.t, it.lat, it.lon) })).put("gps", gps?.key).put("obd", obdJson()).put("side", side).put("boxed", boxed).put("net", net)
+        .put("left", left).put("right", right).put("forces", jsonRows(forces.map { listOf(rounded(it.right, 3), rounded(it.forward, 3)) })).put("fav", favorite)
 
     companion object {
         fun parse(o: JSONObject) = RunInfo(
@@ -76,7 +84,9 @@ data class RunInfo(
             o.optJSONObject("obd")?.let { obd ->
                 ObdValue.entries.filter { obd.has(it.key) }.associateWith { key -> obd.getJSONArray(key.key).rows().map { ObdPoint(it.getDouble(0), it.getDouble(1)) } }
             }.orEmpty(),
-            o.number("side") ?: 0.0, o.optBoolean("boxed"), o.optBoolean("net")
+            o.number("side") ?: 0.0, o.optBoolean("boxed"), o.optBoolean("net"),
+            o.number("left") ?: 0.0, o.number("right") ?: 0.0, o.optJSONArray("forces")?.rows().orEmpty().map { GPoint(it.getDouble(0), it.getDouble(1)) },
+            if (o.has("fav")) o.getString("fav") else null
         )
     }
 }
@@ -125,6 +135,9 @@ class SavedRun(val time: Long, val result: RunResult, val info: RunInfo = RunInf
         }
 
     private val focus get() = asked ?: Runs.main
+
+    /** Stern und Name eines Favoriten für Auswahllisten, sonst leer */
+    val starred get() = info.favorite?.let { if (it.isEmpty()) "★ " else "★ $it: " }.orEmpty()
 
     /** Derselbe Lauf, aber mit diesem Abschnitt als Hauptzahl. Ohne Angabe zählt das Ziel von „Messen“. */
     fun about(split: Split) = SavedRun(time, result, info, split)
@@ -577,11 +590,14 @@ object Runs {
         get() = Pro.on && prefs.getBoolean("obdSpeed", false)
         set(value) = prefs.edit().putBoolean("obdSpeed", value).apply()
 
-    /** Die eigene Reibung des Motors vom gemeldeten Drehmoment abziehen. */
-    var netTorque: Boolean
-        get() = prefs.getBoolean("netTorque", false)
+    /** Vor 1.27 ließ sich die Reibung schon beim Aufzeichnen abziehen. Zählt nur noch für alte Höchstwerte. */
+    val oldNet get() = prefs.getBoolean("netTorque", false) || obd?.net == true
+
+    /** Leistungskurve samt der Reibung im Motor */
+    var grossCurve: Boolean
+        get() = prefs.getBoolean("grossCurve", false)
         set(value) {
-            prefs.edit().putBoolean("netTorque", value).apply()
+            prefs.edit().putBoolean("grossCurve", value).apply()
             notifyListeners()
         }
 
@@ -732,7 +748,7 @@ object Runs {
 
     /** Höchstwerte des gewählten Profils. Solange es keine gibt, gelten die aus seinen Läufen. */
     val highest: Maxima
-        get() = demoMaxima ?: maxima[SavedRun.ownerOf(car, guest)] ?: Maxima.of(own.filter { !it.info.demo })
+        get() = demoMaxima ?: maxima[SavedRun.ownerOf(car, guest)]?.split(car?.ccm ?: 0, oldNet) ?: Maxima.of(own.filter { !it.info.demo })
 
     /** Höchstwerte der laufenden Demo, die echten bleiben unberührt. null ohne Demo. */
     private var demoMaxima: Maxima? = null
@@ -799,7 +815,20 @@ object Runs {
         val before = lastFix
         lastFix = fix
         // Fahrzeugdaten kommen viel öfter, einmal pro GPS-Wert reicht zum Speichern
-        saveHighest((if (before != null) highest.with(before, fix) else highest).withObd(log.max, log.min))
+        saveHighest((if (before != null) highest.with(before, fix) else highest).withObd(log.max, log.min, log.gross))
+        if (!demo && !fix.guess && fix.speed > 2.5 && System.currentTimeMillis() - drove > 30_000) drove = System.currentTimeMillis()
+    }
+
+    /** Wann das Auto zuletzt fuhr, für „Live“. 0 = schon zurückgesetzt */
+    private var drove: Long
+        get() = prefs.getLong("drove", 1)
+        set(value) = prefs.edit().putLong("drove", value).apply()
+
+    /** Nach einer Pause gehören die Werte auf „Live“ zur vorigen Fahrt und fallen weg. Fahrten und Bestwerte bleiben. */
+    fun freshLive() {
+        if (demo || drove == 0L || System.currentTimeMillis() - drove < PAUSE) return
+        drove = 0
+        resetHighest()
     }
 
     fun resetHighest() {
@@ -1039,15 +1068,16 @@ object Runs {
         }
     }
 
-    fun add(result: RunResult, recording: Recording): SavedRun {
+    /** forces = Karte der G-Kräfte vom Sensor */
+    fun add(result: RunResult, recording: Recording, forces: List<GPoint> = emptyList()): SavedRun {
         val now = System.currentTimeMillis()
         val count = result.curve.size
+        val sides = recording.fixes.whole().zipWithNext().fold(Maxima()) { max, (a, b) -> max.with(a, b) }
         val info = RunInfo(
             car, guest, PowerEstimate.roadOf(recording, result.timings.keys.any { it.brakes }), freshLoad, demo = demo,
             heights = Track.heightsOf(recording, result.begin, count), track = Track.trackOf(recording, result.begin, count),
             gps = recording.fixes.lastOrNull()?.source, obd = log.during(result.begin, (count - 1) * 0.1),
-            side = recording.fixes.whole().zipWithNext().fold(Maxima()) { max, (a, b) -> max.with(a, b) }.side, boxed = boxed,
-            net = (netTorque && (car?.ccm ?: 0) > 0) || (!demo && obd?.net == true)
+            side = sides.side, boxed = boxed, net = (car?.ccm ?: 0) > 0 || (!demo && obd?.net == true), left = sides.left, right = sides.right, forces = forces
         )
         val run = SavedRun(now, result, info)
         writeRaw(run, recording)
@@ -1056,12 +1086,18 @@ object Runs {
         val before = finished?.takeIf { now - it.time < SHOW_RESULT && it.headline == main }
         if (before == null || run.headline == main) finishedTime = now
         val list = listOf(run) + all
-        // Demos verdrängen keine echten Läufe
-        val kept = list.filter { !it.info.demo }.take(MAX) + list.filter { it.info.demo }.take(MAX_DEMOS)
+        // Demos verdrängen keine echten Läufe, Favoriten bleiben immer
+        val rest = list.filter { it.info.favorite == null }
+        val kept = (list - rest.toSet() + rest.filter { !it.info.demo }.take(MAX) + rest.filter { it.info.demo }.take(MAX_DEMOS)).toSet()
         (list - kept.toSet()).forEach { rawFile(it)?.delete() }
         store(list.filter { it in kept })
         return run
     }
+
+    /** name = null nimmt den Stern weg, leer ist ein Favorit ohne Namen */
+    fun favor(run: SavedRun, name: String?) = store(all.map { if (it.time == run.time) SavedRun(it.time, it.result, it.info.copy(favorite = name)) else it })
+
+    fun favor(drive: Drive, name: String?) = storeDrives(drives.map { if (it.time == drive.time) it.copy(favorite = name) else it })
 
     fun remove(run: SavedRun) {
         rawFile(run)?.delete()
@@ -1099,6 +1135,7 @@ object Runs {
 
     // --- Fahrten ---
 
+    private const val PAUSE = 10 * 60_000L // ms ohne Fahrt, dann beginnt „Live“ von vorn
     private const val MAX_DRIVES = 40
     private const val MAX_DEMO_DRIVES = 3
     private lateinit var driveFolder: File
@@ -1139,7 +1176,8 @@ object Runs {
             return
         }
         val list = (listOf(drive) + drives.filter { it.time != drive.time }).sortedByDescending { it.time }
-        val kept = list.filter { !it.demo }.take(MAX_DRIVES) + list.filter { it.demo }.take(MAX_DEMO_DRIVES)
+        val rest = list.filter { it.favorite == null }
+        val kept = list - rest.toSet() + rest.filter { !it.demo }.take(MAX_DRIVES) + rest.filter { it.demo }.take(MAX_DEMO_DRIVES)
         (list - kept.toSet()).forEach { driveFile(it.time).delete() }
         storeDrives(list.filter { it in kept })
     }

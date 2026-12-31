@@ -7,7 +7,7 @@ import { Player, usePlayer } from './abspielen';
 import { Icon, Rule, Shade, tabular, useTheme } from './anzeige';
 import { toUnit, unitName } from './einheit';
 import { Grip } from './griff';
-import { curveMarks, headline, headlineSpan } from './laeufe';
+import { curveMarks, date, headline, headlineSpan } from './laeufe';
 import { VALUES } from './obd';
 import { decimal, t, unitText } from './sprache';
 import { channels, finer, stepOf } from './verlauf';
@@ -145,7 +145,7 @@ export function RunCharts({ run, runs, cfg, only: part, jump, player }) {
   }, [data, from, to]);
   // Ein angetippter Abschnitt oder Höchstwert setzt den Griff an seine Stelle
   useEffect(() => player?.seek(jump?.at ?? finish), []);
-  return <Charts player={player} offset={from} data={seen} step={step} zero={zero - from} start={(jump?.at ?? finish) - from} picked={[...new Set(['speed', jump?.key ?? 'speed'])]} ghosts={{ speed: ghost.map(([i, v, m]) => [i - from, v, m]) }} axis byDistance={!!headline(run, cfg).meters} />;
+  return <Charts player={player} offset={from} data={seen} step={step} zero={zero - from} start={(jump?.at ?? finish) - from} picked={[...new Set(['speed', jump?.key ?? 'speed'])]} ghosts={{ speed: ghost.map(([i, v, m]) => [i - from, v, m]) }} ghostName={other && t('Gestrichelt: deine bisher beste Fahrt, {x}', { x: date(other) })} axis byDistance={!!headline(run, cfg).meters} />;
 }
 
 const only = (obd, keys) => obd && Object.fromEntries(Object.entries(obd).filter(([key]) => keys.includes(key)));
@@ -154,15 +154,15 @@ const only = (obd, keys) => obd && Object.fromEntries(Object.entries(obd).filter
 export const ghostOf = ({ step: own, obd, height, way, speed, g }, start, zero, step) => Object.fromEntries(
   Object.entries({ speed: speed.map(toUnit), g, way, ...(height && { height }), ...obd }).map(([key, list]) => [key, list.map((v, i) => [((i - start) * own) / step + zero, v, way[i]])]));
 
-/** Zwei Fahrten in einem Diagramm, die zweite gestrichelt. Beide beginnen am Anfang ihres Abschnitts bei 0. */
-export function PairCharts({ run, other, cfg, keys }) {
+/** Zwei Fahrten in einem Diagramm, die zweite gestrichelt. Mit alone nur die erste. Beide beginnen am Anfang ihres Abschnitts bei 0. */
+export function PairCharts({ run, other, cfg, keys, alone }) {
   const [zero, finish] = headlineSpan(run, cfg);
   const step = stepOf(run);
   const [data, ghosts] = useMemo(() => {
     const [mine, theirs] = [run, other].map((r) => channels({ ...r, obd: only(r.obd, keys) }, headlineSpan(r, cfg)[0], true));
     return [mine, ghostOf(theirs, finer(other, headlineSpan(other, cfg)[0]), finer(run, zero), step)];
   }, [run, other, zero, keys.join()]);
-  return <Charts data={data} step={step} zero={finer(run, zero)} start={finer(run, finish)} ghosts={ghosts} pair axis byDistance={!!headline(run, cfg).meters} />;
+  return <Charts data={data} step={step} zero={finer(run, zero)} start={finer(run, finish)} ghosts={alone ? undefined : ghosts} pair={!alone} axis byDistance={!!headline(run, cfg).meters} />;
 }
 
 /** Fahrzeugdaten eines Laufs mit Tempo, für die Motoranalyse. */
@@ -258,7 +258,7 @@ const onFold = (f) => {
 };
 
 /** player = Stelle, die sich das Diagramm mit der Karte teilt, offset = um so viele Werte beginnt das Diagramm später. data = { speed in km/h, g, height, way } im Abstand step (Sekunden), height darf null sein. start ist die erste Stelle des Griffs, picked die Vorauswahl. ghosts = Vergleichskurven je Größe, mit pair gehören sie zu einer zweiten Fahrt, deren Werte dann auch darüber stehen. axis erlaubt die Strecke als untere Achse, byDistance beginnt damit. */
-export function Charts({ data: raw, step, zero = 0, start = 0, ghosts, pair, picked = ['speed'], axis, byDistance, player: shared, offset = 0 }) {
+export function Charts({ data: raw, step, zero = 0, start = 0, ghosts, ghostName, pair, picked = ['speed'], axis, byDistance, player: shared, offset = 0 }) {
   const { C, dark } = useTheme();
   const [width, setWidth] = useState(0);
   const [mixed, setMixed] = useState(picked);
@@ -349,6 +349,7 @@ export function Charts({ data: raw, step, zero = 0, start = 0, ghosts, pair, pic
           kind={kind} width={width} step={step} zero={zero} way={way} marker={marker} mark={mark}
           series={mixed.filter((key) => data[key]).map((key) => ({ key, values: data[key], ghost: ghosts?.[key], own: pair && !!ghosts[key] }))} />
       )}
+      {ghostName && mixed.includes('speed') && <Text style={{ color: C.soft, fontSize: 13, marginTop: 4 }}>┄ {ghostName}</Text>}
       {/* Der Griff sitzt genau unter dem Strich im Diagramm */}
       <Slider width={width} left={LEFT} right={RIGHT} share={share} onShare={onShare} onStep={(by) => setMarker(marker + Math.round((0.5 / step) * by) || marker + by)} text={place} />
       {axis && (

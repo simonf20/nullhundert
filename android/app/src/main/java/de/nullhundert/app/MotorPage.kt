@@ -83,8 +83,11 @@ private val rpmUnit get() = ObdValue.RPM.unit
 fun engineOf(run: SavedRun, codes: List<String>? = null): EngineInfo {
     run.car?.takeIf { Motor.isElectric(run) }?.let { return Motor.analyseElectric(run, it, codes) }
     val kg = run.car?.current?.kg?.let { it + 75 * ((run.info.load?.people ?: 1) - 1) + (run.info.load?.extra ?: 0.0) }
-    val ccm = if (Runs.netTorque && !run.info.net) run.car?.ccm ?: 0 else 0
-    return Motor.analyse(run.result.curve, run.info.obd, kg, run.car?.fuel, codes, CarData.gears(run), ccm)
+    // Gemeldet ist das Drehmoment je nach Auto und Alter der Fahrt mit oder ohne die Reibung im Motor
+    val ccm = run.car?.ccm ?: 0
+    return Motor.analyse(
+        run.result.curve, run.info.obd, kg, run.car?.fuel, codes, CarData.gears(run), if (Runs.grossCurve) (if (run.info.net) -ccm else 0) else if (run.info.net) 0 else ccm
+    )
 }
 
 @StringRes
@@ -375,7 +378,7 @@ private fun RowScope.Legend(name: String, value: String, at: String, color: Pair
 
 /** heat und onNet gibt es nur bei einer einzelnen Fahrt, other ist die zweite im Vergleich. */
 @Composable
-internal fun PowerCurve(run: SavedRun, raw: EngineInfo, second: EngineInfo? = null, heat: HeatEffect? = null, netTorque: Boolean = Runs.netTorque) = InfoCard {
+internal fun PowerCurve(run: SavedRun, raw: EngineInfo, second: EngineInfo? = null, heat: HeatEffect? = null, grossCurve: Boolean = Runs.grossCurve) = InfoCard {
     val info = raw.inUnit()
     val other = second?.inUnit()
     Title(stringResource(R.string.power_curve))
@@ -388,11 +391,16 @@ internal fun PowerCurve(run: SavedRun, raw: EngineInfo, second: EngineInfo? = nu
     }
     Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         HorizontalDivider()
+        // Höchste Werte ohne und mit Reibung, sie stehen unabhängig vom Schalter da
+        val ccm = if (info.measured) run.car?.ccm ?: 0 else 0
+        fun peaks(more: Int) = info.torque.map { it.rpm to it.value + more * Obd.friction(ccm, it.rpm.toDouble()) }.let { rows -> rows.maxOf { it.second } to rows.maxOf { (rpm, nm) -> nm * rpm / 7023.5 } }
+        val net = if (ccm > 0) peaks(if (grossCurve) -1 else 0) else torque.value to power.value
+        val gross = if (ccm > 0) peaks(if (grossCurve) 0 else 1) else null
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val span = if (plateau.first == plateau.second) "${plateau.first}" else "${plateau.first}–${plateau.second}"
             val unit = info.axis.unit
-            Legend(stringResource(if (info.electric) R.string.wheel_torque else R.string.torque), "${number(torque.value)} Nm", stringResource(R.string.at_rpm, span, unit), TORQUE)
-            Legend(stringResource(R.string.obd_power), "${number(power.value)} PS", stringResource(R.string.at_rpm, "${power.rpm}", unit), POWER, right = true)
+            Legend(stringResource(if (info.electric) R.string.wheel_torque else R.string.torque), "${number(net.first)} Nm", stringResource(R.string.at_rpm, span, unit), TORQUE, more = gross?.let { stringResource(R.string.gross_value, "${number(it.first)} Nm") })
+            Legend(stringResource(R.string.obd_power), "${number(net.second)} PS", stringResource(R.string.at_rpm, "${power.rpm}", unit), POWER, right = true, more = gross?.let { stringResource(R.string.gross_value, "${number(it.second)} PS") })
         }
         PowerChart(info, other, power.rpm)
         if (info.pedal != null || !info.full) Soft(
@@ -403,19 +411,19 @@ internal fun PowerCurve(run: SavedRun, raw: EngineInfo, second: EngineInfo? = nu
             ).joinToString(" ")
         )
         val known = (run.car?.ccm ?: 0) > 0
-        val net = netTorque && known
+        val without = if (known) !grossCurve else run.info.net
         Soft(
             listOfNotNull(
                 stringResource(
-                    if (info.electric) R.string.power_electric else if (!info.measured) R.string.power_from_weight else if (run.info.net) R.string.power_net
-                    else if (net) R.string.power_less_friction else R.string.power_reported
+                    if (info.electric) R.string.power_electric else if (!info.measured) R.string.power_from_weight
+                    else if (without) R.string.power_less_friction else R.string.power_reported
                 ),
                 if (other != null) stringResource(R.string.power_dashed) else null,
                 if (heat != null && heat.per10 < -1) stringResource(R.string.power_heat, number(-heat.per10), heat.count) else null,
                 if (info.measured && !run.info.net && !known) stringResource(R.string.friction_needs_ccm) else null
             ).joinToString(" ")
         )
-        if (other == null && info.measured && !run.info.net && known) SwitchLine(stringResource(R.string.friction_switch), net) { Runs.netTorque = it }
+        if (other == null && info.measured && known) SwitchLine(stringResource(R.string.friction_switch), without) { Runs.grossCurve = !it }
     }
 }
 
@@ -648,9 +656,9 @@ fun MotorPage(
         return@Page
     }
     val learned = Runs.learned
-    val info = remember(run.time, adapter?.codes, learned, state.cars, state.netTorque) { engineOf(run, if (run.info.demo) emptyList() else adapter?.codes) }
+    val info = remember(run.time, adapter?.codes, learned, state.cars, state.grossCurve) { engineOf(run, if (run.info.demo) emptyList() else adapter?.codes) }
     // Fahrten mit demselben Umbau, für den Einfluss der Wärme und den Vergleich mit früher
-    val alike = remember(run.time, runs.size, state.netTorque) {
+    val alike = remember(run.time, runs.size, state.grossCurve) {
         runs.filter { it.info.demo == run.info.demo && it.info.car?.mod == run.info.car?.mod }.take(12).mapNotNull { each -> engineOf(each).fullPower?.let { each to it } }
     }
     val heat = remember(alike) { Motor.heatEffect(alike.mapNotNull { (each, ps) -> each.info.obd[ObdValue.INTAKE]?.let { it.first().value to ps } }) }
@@ -667,7 +675,7 @@ fun MotorPage(
     }
     val checks = info.checks + listOfNotNull(trend)
     if (!info.electric || checks.isNotEmpty()) Health(checks)
-    PowerCurve(run, info, null, heat, state.netTorque)
+    PowerCurve(run, info, null, heat, state.grossCurve)
     Shifts(info)
     ShiftSwitch(run, info, state, onShiftTry, onPro)
     Details(info.details)

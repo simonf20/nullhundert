@@ -1,10 +1,10 @@
 // Auswertung und Texte zu gespeicherten Läufen, gleich wie Runs.kt und CsvExport.kt in der Android-App.
 // cfg = { splits, main, rollout }: gewünschte Abschnitte, der Abschnitt, um den es gerade geht, und ob der erste Fuß bei Zeiten ab 0 wegfällt.
-import { LOW_VALUES } from './obd';
+import { LOW_VALUES, VALUES, frictionOf, splitMax } from './obd';
 import { fromUnit, shown, unitName } from './einheit';
-import { carName, current, ownerOf } from './garage';
+import { carName, carOf, current, ownerOf } from './garage';
 import { CURVE_STEP, ONE_FOOT, makeDistance, makeSplit } from './messung';
-import { QUARTER_MILE, distanceTime } from './motor';
+import { QUARTER_MILE, distanceTime, valueAt } from './motor';
 import { decimal, longDate, shortDate, t as text } from './sprache';
 
 export const sec = (v) => decimal(v, 2);
@@ -280,13 +280,36 @@ export function wayOf(run, split, cfg) {
   return meters;
 }
 
-/** Höchstwerte aus Läufen und Fahrten. Läufe von vor 1.11 kennen keine Querkraft. */
-export function maximaOf(runs, drives) {
-  const max = { ...peaks(runs), side: Math.max(0, ...runs.map((r) => r.side ?? 0)), obd: {}, low: {} };
-  for (const { max: m } of drives) for (const key of ['speed', 'gas', 'brake', 'side']) max[key] = Math.max(max[key], m[key]);
-  for (const obd of [...runs.map(obdPeaks), ...drives.map((d) => d.max.obd ?? {})]) {
-    for (const [key, v] of Object.entries(obd)) max.obd[key] = Math.max(max.obd[key] ?? -Infinity, v);
+/** Höchstes Drehmoment und höchste Leistung eines Laufs ohne und mit Reibung: { net, gross }, je { torque, power }. ccm = Hubraum */
+export function enginePeaks({ obd, net: own }, ccm) {
+  const found = { net: {}, gross: {} };
+  for (const key of ['torque', 'power']) {
+    for (const [t, v] of obd?.[key] ?? []) {
+      const rpm = ccm && obd.rpm?.length ? valueAt(obd.rpm, t) : null;
+      const loss = rpm ? (frictionOf(ccm, rpm) * (key === 'power' ? rpm / 7023.5 : 1)) : 0;
+      const both = own ? [v, v + loss] : [Math.max(0, v - loss), v];
+      found.net[key] = Math.max(found.net[key] ?? 0, both[0]);
+      if (loss) found.gross[key] = Math.max(found.gross[key] ?? 0, both[1]);
+    }
   }
+  return found;
+}
+
+/** Höchstwerte aus Läufen und Fahrten. Läufe von vor 1.11 kennen keine Querkraft, vor 1.27 fehlt ihre Richtung. cfg kennt die heutigen Werte der Autos. */
+export function maximaOf(runs, drives, cfg) {
+  const ccm = (x) => (cfg ? carOf(x, cfg) : x.car)?.ccm;
+  const max = { ...peaks(runs), side: 0, left: 0, right: 0, obd: {}, low: {}, gross: {} };
+  for (const run of runs) for (const key of ['side', 'left', 'right']) max[key] = Math.max(max[key], run[key] ?? 0);
+  const engines = [...runs.map((r) => enginePeaks(r, ccm(r))), ...drives.map((d) => splitMax(d.max, ccm(d), cfg?.netTorque)).map(({ obd = {}, gross = {} }) => ({ net: { torque: obd.torque, power: obd.power }, gross }))];
+  for (const { max: m } of drives) for (const key of ['speed', 'gas', 'brake', 'side', 'left', 'right']) max[key] = Math.max(max[key], m[key] ?? 0);
+  for (const obd of [...runs.map(obdPeaks), ...drives.map((d) => d.max.obd ?? {})]) {
+    for (const [key, v] of Object.entries(obd)) if (key !== 'torque' && key !== 'power') max.obd[key] = Math.max(max.obd[key] ?? -Infinity, v);
+  }
+  for (const { net, gross } of engines) {
+    for (const [key, v] of Object.entries(net)) if (v !== undefined) max.obd[key] = Math.max(max.obd[key] ?? 0, v);
+    for (const [key, v] of Object.entries(gross)) max.gross[key] = Math.max(max.gross[key] ?? 0, v);
+  }
+  max.obd = Object.fromEntries(Object.keys(VALUES).filter((key) => max.obd[key] !== undefined).map((key) => [key, max.obd[key]]));
   for (const low of [...runs.map(obdLows), ...drives.map((d) => d.max.low ?? {})]) {
     for (const [key, v] of Object.entries(low)) max.low[key] = Math.min(max.low[key] ?? Infinity, v);
   }

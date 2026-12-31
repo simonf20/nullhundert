@@ -1,11 +1,15 @@
 package de.nullhundert.app
 
 import android.content.Context
+import android.util.Base64
 import androidx.compose.ui.graphics.toArgb
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -39,8 +43,9 @@ fun qualityRows(context: Context, run: SavedRun): List<Pair<String, String>> {
 class Report(private val context: Context) {
 
     companion object {
-        /** Hier steht, woher man die App bekommt. */
-        const val HOME = "https://github.com/simonf20/nullhundert"
+        private const val VIEWER = "https://simonf20.github.io/nullhundert/fahrt.html" // seite/fahrt.html
+        private const val LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+        private const val MOST = 100 // Werte je Verlauf, dazu höchstens zwölf Verläufe, so bleibt der Link kurz genug für jeden Messenger
     }
 
     private fun text(id: Int, vararg args: Any) = context.getString(id, *args)
@@ -48,7 +53,7 @@ class Report(private val context: Context) {
     /** Text zur Datei für andere, die Nullhundert haben oder ausprobieren wollen */
     fun message(what: String): String {
         val steps = listOf(R.string.share_step_get, R.string.share_step_save, R.string.share_step_open).mapIndexed { i, id -> "${i + 1}. ${text(id)}" }
-        return "$what\n\n${text(R.string.share_how)}\n${steps.joinToString("\n")}\n\n$HOME"
+        return "$what\n\n${text(R.string.share_how)}\n${steps.joinToString("\n")}"
     }
 
     private fun rounded(value: Double, digits: Int): Double = String.format(Locale.ROOT, "%.${digits}f", value).toDouble()
@@ -74,7 +79,7 @@ class Report(private val context: Context) {
             "words", JSONObject().put("curves", text(R.string.report_curves)).put("way", text(R.string.report_way)).put("slow", text(R.string.report_way_hint))
                 .put("play", text(R.string.replay_play)).put("pause", text(R.string.replay_pause)).put("time", text(R.string.moment))
         )
-        .put("open", JSONObject().put("title", text(R.string.report_made)).put("text", text(R.string.report_made_text)).put("link", HOME))
+        .put("open", JSONObject().put("title", text(R.string.report_made)).put("text", text(R.string.report_made_text)))
 
     private fun JSONObject.curves(data: Channels, track: List<TrackPoint>) = apply {
         val kinds = Kind.all(data.only { it in Runs.obdValues }).filter { it.key != "way" }
@@ -139,9 +144,46 @@ class Report(private val context: Context) {
             listOf(text(R.string.climb), "${drive.climb.roundToInt()} m")
         )
         return frame(text(R.string.drive_title), value, unit, shortMoment(drive.time), drive.vehicle)
-            .put("lead", 0).put("cards", JSONArray(peaks(drive.max))).put("tables", JSONArray(listOfNotNull(table(R.string.report_details, null, rows))))
+            .put("lead", 0).put("cards", JSONArray(peaks(Maxima.of(emptyList(), listOf(drive))))).put("tables", JSONArray(listOfNotNull(table(R.string.report_details, null, rows))))
             .put("zero", 0).put("marker", 0).put("speed", max(1, (data.speed.size * data.step / 60).roundToInt()))
             .curves(data, data.speed.indices.map { i -> Track.placeAt(whole, i * data.step).let { TrackPoint(i * data.step, it.lat, it.lon) } })
+    }
+
+    /** Ganze Zahlen als Unterschiede, je 5 Bit ein Zeichen. Gelesen wird das in bericht.html. */
+    private fun pack(list: List<Long>): String {
+        val text = StringBuilder()
+        var before = 0L
+        for (v in list) {
+            var rest = abs(v - before) * 2 + if (v < before) 1 else 0
+            before = v
+            do {
+                val part = (rest % 32).toInt()
+                rest /= 32
+                text.append(LETTERS[part + if (rest > 0) 32 else 0])
+            } while (rest > 0)
+        }
+        return text.toString()
+    }
+
+    /** Link, der die ganze Fahrt in sich trägt, gleich wie linkOf in bericht.js. Der Teil nach dem # bleibt im Browser und geht an keinen Server. */
+    fun link(report: JSONObject): String {
+        val all = report.getJSONArray("series").let { list -> List(min(12, list.length())) { list.getJSONObject(it) } }
+        val count = all[0].getJSONArray("data").length()
+        val n = min(MOST, count)
+        val apart = (count - 1.0) / max(1, n - 1)
+        fun thin(list: JSONArray, factor: Double, value: (Int) -> Double = list::getDouble) = pack(List(n) { (value((it * apart).roundToInt()) * factor).roundToLong() })
+        val track = report.optJSONArray("track")
+        val parts = listOf(thin(report.getJSONArray("way"), 1.0)) +
+            (0..1).map { k -> if (track == null) "" else thin(track, 1e5) { track.getJSONArray(it).getDouble(k) } } +
+            all.map { thin(it.getJSONArray("data"), 10.0.pow(it.getInt("digits"))) }
+        val info = JSONObject(report.toString()).apply {
+            remove("way")
+            remove("track")
+            put("step", getDouble("step") * apart).put("zero", getDouble("zero") / apart).put("marker", (getDouble("marker") / apart).roundToInt())
+            put("series", JSONArray(all.map { one -> JSONObject(one.toString()).apply { remove("data") } }))
+        }
+        val head = Base64.encodeToString(info.toString().toByteArray(), Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
+        return "$VIEWER#$head.${parts.joinToString(".")}"
     }
 
     /** Fertige Seite. print = schlicht und ohne Knöpfe, für das PDF */

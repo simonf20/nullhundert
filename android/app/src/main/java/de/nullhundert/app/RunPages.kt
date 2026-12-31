@@ -28,15 +28,18 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -56,6 +59,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -72,19 +76,21 @@ import kotlinx.coroutines.withContext
 fun RunsPage(
     state: UiState, padding: PaddingValues, onOpen: (SavedRun) -> Unit, onOpenDrive: (Drive) -> Unit, onImport: () -> Unit
 ) = Page(padding) {
-    var everything by rememberSaveable { mutableStateOf(false) }
-    val mine = if (everything) state.runs else state.own
+    var group by rememberSaveable { mutableIntStateOf(0) } // 0 = dieses Auto, 1 = alle, 2 = Favoriten
+    val everything = group > 0
+    val mine = (if (everything) state.runs else state.own).filter { group < 2 || it.info.favorite != null }
     val range = state.range
     // Mit festem Bereich nur Läufe, die ihn enthalten. Fahrten haben keinen Bereich und stehen nur bei „Min–Max“.
     val runs = if (range != null) mine.filter { it.has(range) }.map { it.about(range) } else mine
     val owner = SavedRun.ownerOf(state.car, Runs.guest)
-    val drives = if (range != null) emptyList() else if (everything) state.drives else state.drives.filter { it.owner == owner }
-    Choice(listOf(false, true), everything, { everything = it }) {
-        stringResource(if (it) R.string.all_runs else if (state.car != null) R.string.this_car else R.string.guest)
+    val allDrives = state.drives.filter { (everything || it.owner == owner) && (group < 2 || it.favorite != null) }
+    val drives = if (range != null) emptyList() else allDrives
+    Choice(listOf(0, 1, 2), group, { group = it }) {
+        stringResource(if (it == 2) R.string.favorites else if (it == 1) R.string.all_runs else if (state.car != null) R.string.this_car else R.string.guest)
     }
-    BestCard(mine, if (everything) state.drives else state.drives.filter { it.owner == owner }, state, onOpen, onOpenDrive)
+    BestCard(mine, allDrives, state, onOpen, onOpenDrive)
     if (runs.isEmpty() && drives.isEmpty()) InfoCard {
-        Soft(if (mine.isEmpty() || range == null) stringResource(R.string.runs_empty) else stringResource(R.string.range_none, range.title))
+        Soft(if (mine.isEmpty() || range == null) stringResource(if (group == 2) R.string.favorites_empty else R.string.runs_empty) else stringResource(R.string.range_none, range.title))
     }
     // Fahrten und Läufe zusammen, neueste zuerst. Ein Lauf steht über der Fahrt, zu der er gehört.
     val entries = (runs.map { Entry(it.time, run = it) } + drives.map { Entry(it.end, drive = it) }).sortedByDescending { it.end }
@@ -117,7 +123,7 @@ private fun Owner(car: Car?) {
 private fun RunRow(run: SavedRun, range: Split?, shapes: ListItemShapes, showOwner: Boolean, onClick: () -> Unit) = SegmentedListItem(
     onClick = onClick, shapes = shapes, colors = listColors(),
     leadingContent = if (!showOwner) null else { { Owner(run.car) } },
-    supportingContent = { Text(stringResource(R.string.clock, format("HH:mm", run.time)) + if (run.info.demo) ", ${stringResource(R.string.demo)}" else "") },
+    supportingContent = { Text((if (run.info.favorite.isNullOrEmpty()) "" else (range?.label ?: "${run.reach} ${Units.name}") + ", ") + stringResource(R.string.clock, format("HH:mm", run.time)) + if (run.info.demo) ", ${stringResource(R.string.demo)}" else "") },
     trailingContent = {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (!run.valid) {
@@ -137,7 +143,16 @@ private fun RunRow(run: SavedRun, range: Split?, shapes: ListItemShapes, showOwn
             }
         }
     }
-) { Text(range?.label ?: "${run.reach} ${Units.name}", fontWeight = FontWeight.SemiBold) }
+) { Starred(run.info.favorite, run.info.favorite?.ifEmpty { null } ?: range?.label ?: "${run.reach} ${Units.name}") }
+
+/** Name in der Liste, bei Favoriten mit Stern davor */
+@Composable
+private fun Starred(favorite: String?, name: String) = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    if (favorite != null) Icon(painterResource(R.drawable.star_full), null, Modifier.size(18.dp), StarColor)
+    Text(name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
+
+private val StarColor = Color(0xFFF28A00)
 
 fun distanceText(meters: Double) =
     if (meters < 1000) "${meters.roundToInt()} m" else "${Garage.decimal(Units.toUnit(meters / 1000), 1)} ${if (Units.mph) "mi" else "km"}"
@@ -162,8 +177,30 @@ private fun DriveRow(drive: Drive, shapes: ListItemShapes, showOwner: Boolean, o
 ) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Icon(painterResource(R.drawable.route), null, Modifier.size(18.dp), MaterialTheme.colorScheme.primary)
-        Text(stringResource(R.string.drive_title), fontWeight = FontWeight.SemiBold)
+        Starred(drive.favorite, drive.favorite?.ifEmpty { null } ?: stringResource(R.string.drive_title))
     }
+}
+
+/** Stern neben dem Titel einer Fahrt */
+@Composable
+private fun StarButton(favorite: String?, onChange: (String?) -> Unit) = IconButton({ onChange(if (favorite == null) "" else null) }) {
+    Icon(
+        painterResource(if (favorite == null) R.drawable.star else R.drawable.star_full), stringResource(if (favorite == null) R.string.favorite_add else R.string.favorite_remove),
+        tint = if (favorite == null) MaterialTheme.colorScheme.onSurfaceVariant else StarColor
+    )
+}
+
+/** Feld für den Namen eines Favoriten, gesichert wird bei jeder Eingabe. */
+@Composable
+private fun FavoriteName(time: Long, name: String, onChange: (String) -> Unit) {
+    var text by rememberSaveable(time) { mutableStateOf(name) }
+    OutlinedTextField(
+        text, {
+            text = it.take(40)
+            onChange(text.trim())
+        },
+        Modifier.fillMaxWidth().padding(vertical = 6.dp), label = { Text(stringResource(R.string.favorite_name)) }, placeholder = { Text(stringResource(R.string.favorite_hint)) }, singleLine = true
+    )
 }
 
 /** Zeilen mit Name und Wert. */
@@ -210,7 +247,11 @@ fun DrivePage(
     val player = remember(data) { data?.let { Player(it.speed.size, it.step, Player.DRIVE) } }
     val (meters, unit) = distanceText(drive.meters).split(' ')
     InfoCard {
-        Text("${stringResource(R.string.drive_title)}, ${clockSpan(drive)}", style = MaterialTheme.typography.titleMedium)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("${stringResource(R.string.drive_title)}, ${clockSpan(drive)}", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            StarButton(drive.favorite) { Runs.favor(drive, it) }
+        }
+        drive.favorite?.let { name -> FavoriteName(drive.time, name) { Runs.favor(drive, it) } }
         Hero(meters, unit)
         if (data != null) {
             HorizontalDivider(Modifier.padding(top = 6.dp, bottom = 4.dp))
@@ -222,6 +263,7 @@ fun DrivePage(
     }
     val inside = state.runs.filter { it.info.demo == drive.demo && it.time >= drive.time && it.time <= drive.end + 2000 }
     BestCard(inside, listOf(drive), state, onOpen)
+    ForceCard(remember(points) { points.orEmpty().let { all -> GMap.of(all.track(), all.map { it.kmh }) } }, false)
     if (inside.isNotEmpty()) RunLinks(inside.map { it.about(Runs.rangeFocus) }, onOpen)
     Facts(
         listOf(
@@ -262,7 +304,7 @@ private fun MapCard(whole: List<TrackPoint>, player: Player, onOpen: () -> Unit,
         TrackMap(track, Modifier.fillMaxSize(), large = false) { Track.placeAt(track, player.at * player.step) }
         // Fängt alle Berührungen ab, damit die Seite über der Karte rollt
         Box(Modifier.fillMaxSize().clickable(onClickLabel = hint, onClick = onOpen).semantics { contentDescription = hint })
-        Box(Modifier.align(Alignment.BottomStart).padding(8.dp)) { PlayButton(player) }
+        Box(Modifier.align(Alignment.BottomEnd).padding(8.dp)) { PlayButton(player) }
         }
         if (below != null) Row(Modifier.fillMaxWidth().clickable(onClick = below.second).padding(horizontal = 20.dp, vertical = 16.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Text(stringResource(below.first), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyLarge)
@@ -348,7 +390,7 @@ private fun Steps(run: SavedRun) {
                 HorizontalDivider(Modifier.padding(top = 4.dp, bottom = 6.dp))
                 marks.forEachIndexed { i, (name, end) ->
                     if (i > 0) HorizontalDivider()
-                    StepRow(name, "${SavedRun.seconds(end.seconds)} s, ${Units.shown(end.kmh)} ${Units.name}")
+                    StepRow(name, "${SavedRun.seconds(end.seconds)} s", "${Units.shown(end.kmh)} ${Units.name}")
                 }
                 val (mark, end) = run.topMark(marks)
                 HorizontalDivider()
@@ -411,9 +453,11 @@ private fun RolledRow(name: String, value: String, modifier: Modifier = Modifier
 }
 
 @Composable
-private fun StepRow(label: String, value: String) = Row(Modifier.padding(vertical = 10.dp)) {
-    Soft(label, Modifier.weight(1f).alignByBaseline())
-    Text(value, Modifier.alignByBaseline(), style = MaterialTheme.typography.bodyLarge.digits())
+private fun StepRow(label: String, value: String, second: String) = Row(Modifier.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Soft(label, Modifier.weight(1f))
+    Text(value, style = MaterialTheme.typography.bodyLarge.digits())
+    VerticalDivider(Modifier.padding(horizontal = 12.dp).height(18.dp))
+    Text(second, Modifier.widthIn(min = 84.dp), textAlign = TextAlign.End, style = MaterialTheme.typography.bodyLarge.digits())
 }
 
 @Composable
@@ -455,7 +499,10 @@ fun RunPage(
     InfoCard {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
-                Text(run.headline.title, style = MaterialTheme.typography.titleLarge)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(run.headline.title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleLarge)
+                    StarButton(opened.info.favorite) { Runs.favor(opened, it) }
+                }
                 Comparison(run)
             }
             Column(horizontalAlignment = Alignment.End) {
@@ -465,6 +512,7 @@ fun RunPage(
                 }
             }
         }
+        opened.info.favorite?.let { name -> FavoriteName(opened.time, name) { Runs.favor(opened, it) } }
         run.info.weather?.let { Soft(weatherText(it), Modifier.padding(top = 10.dp)) }
         HorizontalDivider(Modifier.padding(top = 14.dp, bottom = 4.dp))
         RunCharts(run, state.obdValues, picked != null, jump, player)
@@ -474,6 +522,10 @@ fun RunPage(
     if (run.rated) Quality(run)
     if (onEngine != null) LinkItem(stringResource(R.string.motor_open), onEngine)
     Steps(run)
+    val forces = remember(opened.time) {
+        opened.info.forces.ifEmpty { opened.info.track.let { way -> GMap.of(way, way.map { opened.result.curve[(it.t * 10).roundToInt().coerceIn(0, opened.result.curve.size - 1)].toDouble() }) } }
+    }
+    ForceCard(forces, opened.info.forces.isEmpty())
     PowerEstimate.of(run, state.runs)?.let { PowerCard(it, onLoad) }
     CarCard(state, run.car, onCar)
 }
@@ -498,6 +550,7 @@ private fun weatherText(weather: Weather): String {
 
 /** Auf 5 gerundet, genauer ist die Schätzung nicht. */
 internal fun roundPs(kw: Double) = (Garage.toPs(kw) / 5).roundToInt() * 5
+internal fun round5(kw: Double) = (kw / 5).roundToInt() * 5
 
 /** Geschätzte Motorleistung mit Bereich, oder der Grund, warum es keine gibt. */
 @Composable
@@ -508,9 +561,17 @@ internal fun PowerCard(power: Power, onLoad: () -> Unit) = InfoCard {
         return@InfoCard
     }
     HorizontalDivider(Modifier.padding(top = 10.dp, bottom = 8.dp))
-    Text("${roundPs(power.kw)} PS", style = MaterialTheme.typography.headlineSmall.digits(), fontWeight = FontWeight.Bold)
-    Text("${roundPs(power.low)}–${roundPs(power.high)} PS", style = MaterialTheme.typography.bodyLarge)
+    val soft = SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(buildAnnotatedString {
+        append("${roundPs(power.kw)} PS")
+        withStyle(soft.copy(fontSize = 18.sp)) { append(" (${round5(power.kw)} kW)") }
+    }, style = MaterialTheme.typography.headlineSmall.digits(), fontWeight = FontWeight.Bold)
+    Text(buildAnnotatedString {
+        append("${roundPs(power.low)}–${roundPs(power.high)} PS ")
+        withStyle(soft) { append("(${round5(power.low)}–${round5(power.high)} kW)") }
+    }, style = MaterialTheme.typography.bodyLarge)
     val basis = stringResource(if (power.paired) R.string.power_both else R.string.power_full)
     Soft(listOfNotNull(basis, power.hint?.let { stringResource(it) }).joinToString(" "), Modifier.padding(top = 4.dp))
+    Text(stringResource(R.string.power_source), Modifier.padding(top = 4.dp), MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
     TextButton(onLoad, Modifier.offset(x = (-12).dp)) { Text(stringResource(R.string.load_open)) }
 }

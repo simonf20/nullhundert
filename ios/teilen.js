@@ -5,11 +5,12 @@ import { Icon, useTheme } from './anzeige';
 import { t } from './sprache';
 
 const GROUPS = [
-  ['Dokument', [
+  ['Zum Ansehen', [
+    ['link', 'Interaktiver Link', 'Öffnet sich auf jedem Handy und Computer im Browser, mit Verläufen zum Antippen und Abspielen'],
     ['pdf', 'PDF', 'Alle Zeiten, Werte und Verläufe zum Lesen und Drucken'],
-    ['html', 'Interaktive Seite', 'Öffnet sich im Browser, mit Verläufen zum Antippen und Abspielen'],
+    ['html', 'Interaktive Seite als Datei', 'Für den Webbrowser am Computer. Am Handy zeigt die Vorschau oft nur eine leere Seite, nimm dort den Link'],
   ]],
-  ['Für App-Import', [['send', 'Fahrt mit Anleitung senden', 'Datei, dazu Link zur App und kurze Anleitung zum Einlesen']]],
+  ['An andere mit der App Nullhundert', [['send', 'Fahrt zum Einlesen senden', 'Als Datei mit kurzer Anleitung. In der App stehen dann alle Werte wie bei dir']]],
   ['Daten', [
     ['csv', 'CSV', 'Alle Messwerte, für Excel oder zum Einlesen in Nullhundert'],
     ['gpx', 'GPX', 'Der gefahrene Weg für Karten-Apps'],
@@ -43,7 +44,7 @@ export function SharePage({ hasTrack, onShare }) {
           </View>
         </View>
       ))}
-      <Text style={[s.soft, styles.hint]}>{t('Alle Dateien enthalten den Ort der Fahrt.')}</Text>
+      <Text style={[s.soft, styles.hint]}>{t('Alle Dateien und der Link enthalten den Ort der Fahrt. Beim Link stecken die Werte im Link selbst, es wird nichts hochgeladen.')}</Text>
     </ScrollView>
   );
 }

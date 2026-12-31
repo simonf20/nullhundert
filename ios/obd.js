@@ -115,6 +115,33 @@ export function withoutFriction(values, ccm, rpm) {
   return { ...values, torque, ...(values.power === undefined ? null : { power: (torque * rpm) / 7023.5 }) };
 }
 
+/** Drehmoment und Leistung ohne und mit Reibung: { net, gross }. own = Das Auto hat sie schon abgezogen. Ohne Hubraum fehlt gross. */
+export function bothWays(values, ccm, rpm, own) {
+  if (!ccm || !rpm || !(values.torque > 0)) return { net: values, gross: null };
+  const other = withoutFriction(values, own ? -ccm : ccm, rpm);
+  const [net, full] = own ? [values, other] : [other, values];
+  return { net, gross: { torque: full.torque, ...(full.power === undefined ? null : { power: full.power }) } };
+}
+
+/**
+ * Höchstwerte von vor 1.27 ohne eigene Angabe mit Reibung: max = { obd, gross, … }. Die Drehzahl am höchsten Punkt fehlt, darum zählt eine übliche.
+ * own = Die Werte sind schon ohne Reibung.
+ */
+export function splitMax(max, ccm, own) {
+  if (max.gross || !ccm || !(max.obd?.torque > 0 || max.obd?.power > 0)) return max;
+  const top = max.obd.rpm ?? 6000;
+  const gross = {};
+  const net = {};
+  for (const [key, rpm] of [['torque', 0.55 * top], ['power', 0.92 * top]]) {
+    const v = max.obd[key];
+    if (!(v > 0)) continue;
+    const loss = key === 'torque' ? frictionOf(ccm, rpm) : (frictionOf(ccm, rpm) * rpm) / 7023.5;
+    net[key] = own ? v : Math.max(0, v - loss);
+    gross[key] = own ? v + loss : v;
+  }
+  return { ...max, obd: { ...max.obd, ...net }, gross };
+}
+
 /**
  * Fehlercodes aus der Antwort auf „03“, „07“ oder „0A“, etwa ['P0299']. head ist der Anfang der Antwort („43“, „47“, „4A“).
  * can = nach dem Anfang steht erst die Anzahl. null, wenn das Auto nicht geantwortet hat.
@@ -376,6 +403,7 @@ export class ObdLog {
     this.now = {};
     this.at = {};
     this.max = {};
+    this.gross = {}; // höchstes Drehmoment und höchste Leistung mit Reibung
     this.min = {}; // nur LOW_VALUES
     this.t = 0;
     this.heard = 0; // Uhrzeit der letzten Werte, in ms
@@ -386,8 +414,9 @@ export class ObdLog {
     return Date.now() - this.heard < QUIET;
   }
 
-  add(t, values) {
+  add(t, values, gross) {
     this.t = t;
+    for (const [key, v] of Object.entries(gross ?? {})) this.gross[key] = Math.max(this.gross[key] ?? 0, v);
     this.heard = Date.now();
     this.rows.push([t, values]);
     if (this.rows[0][0] < t - KEEP - 10) this.rows = this.rows.filter(([x]) => x >= t - KEEP);
@@ -401,12 +430,13 @@ export class ObdLog {
 
   resetPeaks() {
     this.max = { ...this.now };
+    this.gross = {};
     this.min = Object.fromEntries(Object.entries(this.now).filter(([key]) => LOW_VALUES.includes(key)));
   }
 
   /** Für die Kacheln: aktuelle Werte und Maxima der gewünschten keys. t ist die Zeit des Sensors. */
   view(keys, t) {
-    return { keys, now: Object.fromEntries(keys.filter((k) => t - this.at[k] < 5).map((k) => [k, this.now[k]])), max: { ...this.max }, min: { ...this.min } };
+    return { keys, now: Object.fromEntries(keys.filter((k) => t - this.at[k] < 5).map((k) => [k, this.now[k]])), max: { ...this.max }, min: { ...this.min }, gross: { ...this.gross } };
   }
 
   /** Werte eines Laufs als { rpm: [[Sekunden ab dem Anfang der Kurve, Wert], …] }, undefined ohne Daten. */

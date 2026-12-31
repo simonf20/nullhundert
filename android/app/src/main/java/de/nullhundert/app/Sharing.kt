@@ -35,8 +35,9 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.suspendCancellableCoroutine
 
-/** Als was sich eine Fahrt teilen lässt. SEND ist die CSV mit Link und Anleitung, die letzten beiden speichern nur auf dem Handy. */
+/** Als was sich eine Fahrt teilen lässt. LINK trägt die Fahrt in sich, SEND ist die CSV mit Anleitung, die letzten beiden speichern nur auf dem Handy. */
 enum class ShareKind(val title: Int, val detail: Int, val ending: String, val type: String) {
+    LINK(R.string.share_link, R.string.share_link_detail, "", ""),
     PDF(R.string.share_pdf, R.string.share_pdf_detail, "pdf", "application/pdf"),
     PAGE(R.string.share_page, R.string.share_page_detail, "html", "text/html"),
     SEND(R.string.share_send, R.string.share_send_detail, "csv", "text/csv"),
@@ -51,7 +52,7 @@ enum class ShareKind(val title: Int, val detail: Int, val ending: String, val ty
 @Composable
 fun SharePage(padding: PaddingValues, hasTrack: Boolean, busy: ShareKind?, onShare: (ShareKind) -> Unit) = Page(padding) {
     listOf(
-        R.string.share_view to listOf(ShareKind.PDF, ShareKind.PAGE), R.string.share_app to listOf(ShareKind.SEND),
+        R.string.share_view to listOf(ShareKind.LINK, ShareKind.PDF, ShareKind.PAGE), R.string.share_app to listOf(ShareKind.SEND),
         R.string.share_data to listOf(ShareKind.CSV, ShareKind.GPX), R.string.share_save to listOf(ShareKind.SAVE_CSV, ShareKind.SAVE_GPX)
     ).forEach { (title, kinds) ->
         Heading(stringResource(title))

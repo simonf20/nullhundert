@@ -10,6 +10,7 @@ import { date, headline, headlineUnit, headlineValue } from './laeufe';
 import { analyse, analyseElectric, hasEngine, heatEffect, isElectric, trendCheck, valueAt } from './motor';
 import { checkText, checkTitle, shiftName } from './motortext';
 import { freeKinds, shiftKind } from './schalten';
+import { frictionOf } from './obd';
 import { decimal, t, unitText } from './sprache';
 
 const number = (v, digits = 0) => decimal(v, digits).replace('-', '−');
@@ -20,7 +21,17 @@ export function engineOf(run, cfg, codes) {
   const car = carOf(run, cfg);
   if (isElectric(run, car)) return analyseElectric(run, car, codes);
   const kg = car && current(car).kg ? current(car).kg + 75 * ((run.load?.people ?? 1) - 1) + (run.load?.extra ?? 0) : null;
-  return analyse(run, { kg, fuel: car?.fuel ?? null, codes, ccm: cfg.netTorque && !run.net ? car?.ccm : null, gears: cfg.learned[run.demo ? 'demo' : ownerOf(run)]?.gears });
+  // Gemeldet ist das Drehmoment je nach Auto und Alter der Fahrt mit oder ohne die Reibung im Motor
+  const ccm = car?.ccm ?? 0;
+  const info = analyse(run, { kg, fuel: car?.fuel ?? null, codes, ccm: cfg.grossCurve ? (run.net ? -ccm : 0) : run.net ? 0 : ccm, gears: cfg.learned[run.demo ? 'demo' : ownerOf(run)]?.gears });
+  if (!info.measured || !info.torque.length) return info;
+  if (!ccm) return { ...info, friction: run.net ? 'without' : 'unknown' };
+  // Höchste Werte nach beiden Rechnungen, sie stehen unabhängig vom Schalter da
+  const peaks = (more) => {
+    const rows = info.torque.map(([rpm, nm]) => [rpm, nm + more * frictionOf(ccm, rpm)]);
+    return { torque: Math.max(...rows.map((p) => p[1])), power: Math.max(...rows.map(([rpm, nm]) => (nm * rpm) / 7023.5)) };
+  };
+  return { ...info, friction: cfg.grossCurve ? 'with' : 'without', net: peaks(cfg.grossCurve ? -1 : 0), gross: peaks(cfg.grossCurve ? 0 : 1) };
 }
 
 const COLORS = { torque: ['#B35A00', '#FF9F0A'], power: ['#0060DF', '#4C9BFF'] };
@@ -88,16 +99,15 @@ function PowerPlot({ info, other, width, at }) {
   );
 }
 
+/** value = [Wert, Drehzahl, Zusatz] */
 function Legend({ name, value, color, right }) {
   const { C, s } = useTheme();
   return (
-    // right: Der Block steht rechts, seine Zeilen beginnen trotzdem alle an derselben Stelle
-    <View style={{ flex: 1, alignItems: right ? 'flex-end' : 'flex-start' }}>
-      <View style={{ gap: 1, maxWidth: '100%' }}>
+    <View style={{ flex: 1, gap: 1, alignItems: right ? 'flex-end' : 'flex-start' }}>
       <Text style={{ color, fontSize: 15, fontWeight: '600' }}>{name}</Text>
       <Text numberOfLines={1} adjustsFontSizeToFit style={[tabular, { color: C.ink, fontSize: 20, fontWeight: '600' }]}>{value[0]}</Text>
       <Text style={[s.soft, { fontSize: 15 }]}>{value[1]}</Text>
-      </View>
+      {value[2] && <Text numberOfLines={1} adjustsFontSizeToFit style={[s.soft, tabular, { fontSize: 13 }]}>{value[2]}</Text>}
     </View>
   );
 }
@@ -143,7 +153,7 @@ function PowerChart({ info, other }) {
 /** Höchste Leistung, nur wenn sie bei Vollgas gemessen ist. Sonst taugt sie nicht für den Vergleich mit anderen Fahrten. */
 const fullPower = (info) => (info.full === false ? undefined : info.peakPower?.[1]);
 
-export function PowerCurve({ info: raw, other: second, heat, net, onNet }) {
+export function PowerCurve({ info: raw, other: second, heat, onNet }) {
   const { s, dark } = useTheme();
   const info = raw.torque.length ? inUnit(raw) : raw;
   const other = second && inUnit(second);
@@ -157,8 +167,8 @@ export function PowerCurve({ info: raw, other: second, heat, net, onNet }) {
       <Text accessibilityRole="header" style={s.strong}>{t('Leistungskurve')}</Text>
       <Rule />
       <View style={{ flexDirection: 'row', gap: 12 }}>
-        <Legend name={t(info.electric ? 'Drehmoment am Rad' : 'Drehmoment')} color={COLORS.torque[dark ? 1 : 0]} value={[`${number(peakTorque[1])} Nm`, at(...plateau)]} />
-        <Legend right name={t('Leistung')} color={COLORS.power[dark ? 1 : 0]} value={[`${number(peakPower[1])} PS`, at(peakPower[0], peakPower[0])]} />
+        <Legend name={t(info.electric ? 'Drehmoment am Rad' : 'Drehmoment')} color={COLORS.torque[dark ? 1 : 0]} value={[`${number(info.net?.torque ?? peakTorque[1])} Nm`, at(...plateau), info.gross && t('ohne Abzug {x}', { x: `${number(info.gross.torque)} Nm` })]} />
+        <Legend right name={t('Leistung')} color={COLORS.power[dark ? 1 : 0]} value={[`${number(info.net?.power ?? peakPower[1])} PS`, at(peakPower[0], peakPower[0]), info.gross && t('ohne Abzug {x}', { x: `${number(info.gross.power)} PS` })]} />
       </View>
       <PowerChart info={info} other={other} />
       {(info.pedal != null || info.full === false) && (
@@ -167,11 +177,11 @@ export function PowerCurve({ info: raw, other: second, heat, net, onNet }) {
         </Text>
       )}
       <Text style={[s.soft, { fontSize: 15 }]}>
-        {[t(info.measured ? (net === undefined ? 'So meldet es das Steuergerät, die Reibung des Motors ist schon abgezogen.' : net ? 'Vom Steuergerät, abzüglich der geschätzten Reibung im Motor.' : 'So meldet es das Steuergerät, samt der Reibung im Motor. Darum wirkt es oft zu hoch.') : info.electric ? 'Geschätzt aus Beschleunigung und Gewicht, über der Geschwindigkeit. Dein Auto hat nur einen Gang und meldet keine Drehzahl, darum hat das Drehmoment am Rad dieselbe Form wie am Motor.' : 'Geschätzt aus Beschleunigung und Gewicht.'), other && t('Gestrichelt Fahrt 2.'),
+        {[t(info.measured ? (info.friction === 'without' ? 'Vom Steuergerät, abzüglich der geschätzten Reibung im Motor.' : 'So meldet es das Steuergerät, samt der Reibung im Motor. Darum wirkt es oft zu hoch.') : info.electric ? 'Geschätzt aus Beschleunigung und Gewicht, über der Geschwindigkeit. Dein Auto hat nur einen Gang und meldet keine Drehzahl, darum hat das Drehmoment am Rad dieselbe Form wie am Motor.' : 'Geschätzt aus Beschleunigung und Gewicht.'), other && t('Gestrichelt Fahrt 2.'),
           heat && heat.per10 < -1 && t('Je 10 °C wärmerer Ansaugluft fehlen etwa {x} PS (aus {y} Fahrten).', { x: number(-heat.per10), y: heat.count })].filter(Boolean).join(' ')}
       </Text>
-      {info.measured && net === false && !onNet && <Text style={[s.soft, { fontSize: 15 }]}>{t('Mit dem Hubraum in der Garage kann die App sie abziehen.')}</Text>}
-      {info.measured && net !== undefined && onNet && <SwitchRow label={t('Reibung abziehen')} value={net} onChange={onNet} />}
+      {info.friction === 'unknown' && <Text style={[s.soft, { fontSize: 15 }]}>{t('Mit dem Hubraum in der Garage kann die App sie abziehen.')}</Text>}
+      {info.gross && onNet && <SwitchRow label={t('Reibung abziehen')} value={info.friction === 'without'} onChange={onNet} />}
     </View>
   );
 }
@@ -319,10 +329,10 @@ export { hasEngine };
 /** run ist schon ausgesucht, null ohne passende Läufe. runs = alle Läufe des Profils. */
 export function EngineView({ run, runs, cfg, codes, onOpen, onShare, onDemo, onConnect, onNet, shift }) {
   const { C, s } = useTheme();
-  const info = useMemo(() => run && engineOf(run, cfg, run.demo ? [] : codes), [run, codes, cfg.learned, cfg.cars, cfg.netTorque]);
+  const info = useMemo(() => run && engineOf(run, cfg, run.demo ? [] : codes), [run, codes, cfg.learned, cfg.cars, cfg.grossCurve]);
   // Fahrten mit demselben Umbau, für den Einfluss der Wärme und den Vergleich mit früher
   const alike = useMemo(() => runs.filter((r) => run && hasEngine(r, carOf(r, cfg)) && !r.demo === !run.demo && stateName(r) === stateName(run)).slice(0, 12)
-    .map((r) => ({ time: r.time, intake: r.obd?.intake?.[0][1], ps: fullPower(engineOf(r, cfg)) })).filter((e) => e.ps), [runs, run, cfg.netTorque]);
+    .map((r) => ({ time: r.time, intake: r.obd?.intake?.[0][1], ps: fullPower(engineOf(r, cfg)) })).filter((e) => e.ps), [runs, run, cfg.grossCurve]);
   const heat = useMemo(() => heatEffect(alike.filter((e) => e.intake !== undefined)), [alike]);
   const trend = run && trendCheck(fullPower(info), alike.filter((e) => e.time < run.time).map((e) => e.ps));
   if (!run) {
@@ -351,7 +361,7 @@ export function EngineView({ run, runs, cfg, codes, onOpen, onShare, onDemo, onC
         <Icon name="next" color={C.soft} size={20} />
       </Pressable>
       {(!info.electric || info.checks.length > 0 || trend) && <Health checks={trend ? [...info.checks, trend] : info.checks} />}
-      <PowerCurve info={info} heat={heat} net={run.net ? undefined : !!cfg.netTorque && !!carOf(run, cfg)?.ccm} onNet={carOf(run, cfg)?.ccm ? onNet : null} />
+      <PowerCurve info={info} heat={heat} onNet={onNet} />
       <Shifts info={info} />
       <ShiftCoach shift={shift && shift(run, info)} cfg={cfg} info={info} />
       <Details details={info.details} />

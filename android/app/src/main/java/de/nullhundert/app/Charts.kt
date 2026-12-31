@@ -193,14 +193,14 @@ fun RunCharts(run: SavedRun, wanted: List<ObdValue>, part: Boolean, jump: Jump?,
         LaunchedEffect(Unit) { player?.seek(jump?.at ?: finish) }
         Charts(
             seen, zero - from, (jump?.at ?: finish) - from, mapOf(Kind.SPEED to ghost.map { GhostPoint(it.x - from, it.value, it.way) }), listOfNotNull("speed", jump?.key).distinct(),
-            axis = true, byDistance = run.headline.isWay, shared = player, offset = from
+            axis = true, byDistance = run.headline.isWay, shared = player, offset = from, ghostName = best?.let { stringResource(R.string.dashed_best, it.date()) }
         )
     }
 }
 
-/** Zwei Fahrten in einem Diagramm, die zweite gestrichelt. Beide beginnen am Anfang ihres Abschnitts bei 0. */
+/** Zwei Fahrten in einem Diagramm, die zweite gestrichelt. Beide beginnen am Anfang ihres Abschnitts bei 0. Mit alone nur die erste. */
 @Composable
-fun PairCharts(run: SavedRun, other: SavedRun, wanted: List<ObdValue>) {
+fun PairCharts(run: SavedRun, other: SavedRun, wanted: List<ObdValue>, alone: Boolean = false) {
     val (start, stop) = run.span()
     val from = other.span().first
     val zero = Track.finer(run, start)
@@ -208,7 +208,7 @@ fun PairCharts(run: SavedRun, other: SavedRun, wanted: List<ObdValue>) {
     val ghosts = remember(run.time, other.time, start, wanted, Units.mph) {
         ghostsOf(Track.channels(other, from, detail = true).only { it in wanted }, Track.finer(other, from), zero, data.step)
     }
-    Charts(data, zero, Track.finer(run, stop), ghosts, axis = true, byDistance = run.headline.isWay, pair = true)
+    Charts(data, zero, Track.finer(run, stop), if (alone) emptyMap() else ghosts, axis = true, byDistance = run.headline.isWay, pair = !alone)
 }
 
 private fun Channels.cut(from: Int, to: Int) = Channels(
@@ -234,7 +234,7 @@ fun EngineCharts(run: SavedRun, keys: List<ObdValue>) {
 @Composable
 fun Charts(
     data: Channels, zero: Float = 0f, start: Float = 0f, ghosts: Map<String, List<GhostPoint>> = emptyMap(), picked: List<String> = listOf("speed"), basic: List<String> = listOf("speed", "g", "height", "way"),
-    axis: Boolean = false, byDistance: Boolean = false, shared: Player? = null, offset: Int = 0, pair: Boolean = false
+    axis: Boolean = false, byDistance: Boolean = false, shared: Player? = null, offset: Int = 0, pair: Boolean = false, ghostName: String? = null
 ) {
     val count = data.speed.size
     val dark = isSystemInDarkTheme()
@@ -300,6 +300,7 @@ fun Charts(
         // Sind die gewählten Größen nicht dabei, etwa bei einem anderen Lauf, steht das Tempo da
         val shown = series.filter { it.first.key in mixed }.ifEmpty { series.take(1) }.map { it.second }
         Canvas(Modifier.fillMaxWidth().padding(top = 10.dp).height(210.dp)) { plot(shown, zero, data.step, marker, mark, palette, colors.primary, way) }
+        if (ghostName != null && Kind.SPEED in mixed) Text("┄ $ghostName", Modifier.padding(top = 4.dp), colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         val label = stringResource(R.string.moment)
         Slider(
             if (way == null) handle else shareOf(way, marker.toFloat()), {

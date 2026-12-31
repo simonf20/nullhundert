@@ -1,7 +1,7 @@
 // Zwei Fahrten nebeneinander: Zeiten, Höchstwerte, Motor und alle Kurven. Die zweite Fahrt ist überall gestrichelt.
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { FORCES, Icon, LinkRow, Rule, tabular, useTheme } from './anzeige';
+import { Chips, FORCES, Icon, LinkRow, Rule, tabular, useTheme } from './anzeige';
 import { PairCharts } from './diagramm';
 import { toUnit, unitName } from './einheit';
 import { carOf, toPs } from './garage';
@@ -71,8 +71,9 @@ export function CompareView({ pair: [a, b], about, onPick, onSwap, onSpot, onSha
   const { C, s } = useTheme();
   const both = a && b;
   const motor = both && [a, b].every((r) => hasEngine(r, carOf(r, cfg)));
-  const [ia, ib] = useMemo(() => (motor ? [engineOf(a, cfg), engineOf(b, cfg)] : [null, null]), [a, b, cfg.learned, cfg.cars, cfg.netTorque]);
+  const [ia, ib] = useMemo(() => (motor ? [engineOf(a, cfg), engineOf(b, cfg)] : [null, null]), [a, b, cfg.learned, cfg.cars, cfg.grossCurve]);
   const place = useMemo(() => both && apart(a, b), [a, b]);
+  const [seen, setSeen] = useState('both'); // Fahrten im Diagramm: beide, 1 oder 2
   if (!both) {
     return (
       <>
@@ -98,7 +99,7 @@ export function CompareView({ pair: [a, b], about, onPick, onSwap, onSpot, onSha
   const roll = (r) => (cfg.rollout ? rolloutOf(r) : 0);
   const marks = [a, b].map((r) => new Map(marksOf(r, cfg).map((x) => [x.name, { seconds: x.seconds - roll(r), kmh: x.kmh }])));
   const tens = [a, b].map((r) => new Map(steps(r).map(([label, seconds]) => [label, seconds - roll(r)])));
-  const high = [a, b].map((r) => maximaOf([r], []));
+  const high = [a, b].map((r) => maximaOf([r], [], cfg));
   const driven = (r) => {
     const found = estimate(r, runs, cfg);
     return found?.kw ? toPs(found.kw) : null;
@@ -112,7 +113,8 @@ export function CompareView({ pair: [a, b], about, onPick, onSwap, onSpot, onSha
       const list = r.obd[key].map((p) => p[1]);
       return mean ? list.reduce((sum, v) => sum + v, 0) / list.length : Math.max(...list);
     };
-    return [t(mean ? '{x}, Mittel' : '{x}, max.', { x: t(name) }), of(a), of(b), unitText(unit), digits, null];
+    const top = (r, n) => (['torque', 'power'].includes(key) ? high[n].obd[key] : of(r)); // ohne die Reibung im Motor
+    return [t(mean ? '{x}, Mittel' : '{x}, max.', { x: t(name) }), top(a, 0), top(b, 1), unitText(unit), digits, null];
   };
   const [fa, fb] = motor ? [headFigures(a, ia), headFigures(b, ib)] : [{}, {}];
   const shifts = motor ? ia.shifts.map((x) => [x, ib.shifts.find((y) => y.from === x.from && y.to === x.to)]).filter(([, y]) => y) : [];
@@ -135,11 +137,12 @@ export function CompareView({ pair: [a, b], about, onPick, onSwap, onSpot, onSha
       )}
 
       <View style={s.card}>
-        <Text accessibilityRole="header" style={s.strong}>{t('Verlauf')}</Text>
+        <Text accessibilityRole="header" style={[s.strong, { marginBottom: 10 }]}>{t('Verlauf')}</Text>
+        <Chips value={seen} onChange={setSeen} choices={[['both', t('Beide')], ['1', t('Fahrt {x}', { x: 1 })], ['2', t('Fahrt {x}', { x: 2 })]]} />
         <View style={{ flexDirection: 'row', gap: 16, marginTop: 6 }}>
-          {[a, b].map((r, n) => <View key={r.time} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Mark dashed={n > 0} color={C.soft} /><Text style={[s.soft, { fontSize: 13 }]}>{t('Fahrt {x}', { x: n + 1 })}</Text></View>)}
+          {[a, b].map((r, n) => (seen === 'both' || seen === `${n + 1}`) && <View key={r.time} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Mark dashed={n > 0 && seen === 'both'} color={C.soft} /><Text style={[s.soft, { fontSize: 13 }]}>{t('Fahrt {x}', { x: n + 1 })}</Text></View>)}
         </View>
-        <PairCharts key={`${a.time} ${b.time}`} run={a} other={b} cfg={cfg} keys={wanted} />
+        <PairCharts key={`${a.time} ${b.time} ${seen}`} run={seen === '2' ? b : a} other={seen === '2' ? a : b} alone={seen !== 'both'} cfg={cfg} keys={wanted} />
       </View>
 
       <Table
@@ -152,7 +155,7 @@ export function CompareView({ pair: [a, b], about, onPick, onSwap, onSpot, onSha
           const y = marks[1].get(name);
           return y ? [[name, x.seconds, y.seconds, 's', 2, false, 0.05], [t('Geschw. dort'), toUnit(x.kmh), toUnit(y.kmh), unitName(), 1, true, 0.5]] : [];
         })} />
-      <Table title={t('Zeiten in 10er-Schritten')} unit="s" rows={[...tens[0]].map(([label, x]) => [`${label} ${unitName()}`, x, tens[1].get(label), 's', 2, false, 0.05])} />
+      <Table title={t('Zeiten Detail')} unit="s" rows={[...tens[0]].map(([label, x]) => [`${label} ${unitName()}`, x, tens[1].get(label), 's', 2, false, 0.05])} />
       <Table
         title={t('Höchstwerte')}
         rows={[
