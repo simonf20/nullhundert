@@ -218,7 +218,7 @@
     <string name="reset_text">Peak values and distance are reset. Saved runs are kept.</string>
     <string name="demo">Demo</string>
     <string name="demo_play">Start demo</string>
-    <string name="demo_which">Select demo</string>
+    <string name="demo_scene">Driving scenario</string>
     <string name="demo_launch">From a standstill</string>
     <string name="demo_back">From a standstill, opposite direction</string>
     <string name="demo_rolling">Rolling start</string>
@@ -363,8 +363,6 @@
     <string name="signal_leds">Shift light</string>
     <string name="signal_sides">Side bars</string>
     <string name="signal_haze">Colour gradient</string>
-    <string name="demo_racebox">Standing start with RaceBox</string>
-    <string name="demo_dragy">Standing start with dragy</string>
     <string name="car_tab_best">Best</string>
     <string name="car_on">On, tap to switch</string>
     <string name="car_off">Off, tap to switch</string>
@@ -782,6 +780,7 @@
         <item>Calibration: stays accurate on winding roads</item>
         <item>Comparison: power curve on top, highlight run 1 or 2, new table “Partial distances”</item>
         <item>Analysis: more areas to swipe through, with an assessment on each page</item>
+        <item>Demo: combine driving scenario, GPS device and OBD adapter freely</item>
         <item>Glowing edge and growing edge follow the rounded corners of the display</item>
         <item>Appearance: status bar settings, top app bar transparent by default</item>
     </string-array>
@@ -942,10 +941,10 @@
     <string name="pro_row_have">Unlocked</string>
     <string name="pro_row_test">Unlocked, test version</string>
     <string name="pro_car">Android Auto and Wear OS</string>
-    <string name="pro_car_detail">Start and stop measuring, change the goal and see results in the car and on your wrist</string>
+    <string name="pro_car_detail">In the vehicle and on Wear OS: start &amp; stop measuring, change the goal, results</string>
     <string name="pro_devices">External GPS and OBD devices</string>
-    <string name="pro_devices_detail">RaceBox and dragy integration for 25 Hz GPS, OBD2 (ELM327 BLE) for diagnostic values from the car</string>
-    <string name="pro_engine_detail">Power curve, vehicle condition, comparison of two runs and calculation tools</string>
+    <string name="pro_devices_detail">Connection of RaceBox or dragy for 25 Hz GPS, OBD2 (ELM327 BLE) for diagnostic values from the car</string>
+    <string name="pro_engine_detail">Power curve, engine condition, comparison of two runs, calculation tools</string>
     <string name="pro_shift">Shift advice</string>
     <string name="pro_shift_detail">Visual and acoustic hint for the recommended gear change</string>
     <string name="pro_map">Replay of the run on the map</string>

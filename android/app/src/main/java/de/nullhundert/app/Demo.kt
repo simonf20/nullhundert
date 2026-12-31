@@ -8,7 +8,7 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /** Simulierte Fahrten durch dieselbe Messlogik, um alles im Stand zu prüfen. Gleich wie demo.js in der iPhone-App. */
-enum class DemoKind { LAUNCH, QUARTER, BACK, ROLLING, BRAKE, CURVES, POOR_GPS, RACEBOX, DRAGY }
+enum class DemoKind { LAUNCH, QUARTER, BACK, ROLLING, BRAKE, CURVES, POOR_GPS }
 
 /**
  * Neue Funktionen der App sollen auch hier zu sehen sein: Die Demo liefert alles, was Sensor, GPS und Barometer liefern.
@@ -16,6 +16,8 @@ enum class DemoKind { LAUNCH, QUARTER, BACK, ROLLING, BRAKE, CURVES, POOR_GPS, R
  */
 class Demo(
     private val kind: DemoKind, private val main: Split, private val car: Car?, load: Load?,
+    /** Externes GPS, null = Sensor im Handy */
+    private val device: GpsKind? = null, private val withObd: Boolean = true,
     private val onImu: (Imu) -> Unit, private val onFix: (Fix) -> Unit, private val onAir: (Air) -> Unit,
     private val onObd: (Double, Map<ObdValue, Double>) -> Unit = { _, _ -> }, private val onSensor: (Boolean) -> Unit = {},
 ) {
@@ -41,7 +43,6 @@ class Demo(
     private var step = 0
 
     /** RaceBox und dragy: Die Demo packt ihre Werte wie das Gerät in Bluetooth-Stücke und liest sie wieder aus. */
-    private val device = GpsKind.entries.find { it.name == kind.name }
     private val stream = device?.let { GpsStream(it, onFix, onImu) }
 
     /** Bei der RaceBox kommt auch die Beschleunigung vom Gerät. */
@@ -50,7 +51,7 @@ class Demo(
 
     init {
         when (kind) {
-            DemoKind.LAUNCH, DemoKind.BACK, DemoKind.POOR_GPS, DemoKind.RACEBOX, DemoKind.DRAGY -> {
+            DemoKind.LAUNCH, DemoKind.BACK, DemoKind.POOR_GPS -> {
                 from = 0.0
                 to = min(215.0, max(if (rises) main.to else 0.0, 100.0) * 1.06)
                 speed = 0.0
@@ -90,7 +91,7 @@ class Demo(
     /** m/s², null heißt fertig. */
     private fun acceleration(t: Double): Double? = when (kind) {
         DemoKind.LAUNCH -> if (main.isWay) stretch(t, main.meters) else launch(t)
-        DemoKind.BACK, DemoKind.POOR_GPS, DemoKind.RACEBOX, DemoKind.DRAGY -> launch(t)
+        DemoKind.BACK, DemoKind.POOR_GPS -> launch(t)
         DemoKind.QUARTER -> stretch(t, Motor.QUARTER_MILE)
         DemoKind.ROLLING -> drive(t, CRUISE, 50.0, 0.3) ?: if (speed > from / 3.6) -1.5 else null
         DemoKind.BRAKE -> if (t < CRUISE) 0.0 else if (speed > to / 3.6) -min(1.0, (t - CRUISE) / 0.2) * 1.02 * G else null
@@ -135,10 +136,10 @@ class Demo(
             if (step == 0 && boxed) onSensor(true)
             val force = Vec(side + noise(0.1), a + G * grade + noise(0.1), G + noise(0.1))
             if (boxed) sum += force else onImu(Imu(t, force.x, force.y, force.z))
-            if (step % 10 == 0) onObd(t, engine.next(t, speed, a))
+            if (withObd && step % 10 == 0) onObd(t, engine.next(t, speed, a))
             if (device != null && step % (100 / device.rate) == 0) {
                 val fix = Fix(
-                    t, max(0.0, speed + if (speed > 0) noise(0.03) else 0.0), 0.05, 370 + height, 0.7, course, accuracy = 0.4, position = Place(lat, lon)
+                    t, max(0.0, speed + if (speed > 0) noise(0.03) else 0.0), 0.05, 370 + height, 0.7, course, accuracy = if (kind == DemoKind.POOR_GPS && t > STAND + 1) 23.0 else 0.4, position = Place(lat, lon)
                 )
                 val arrived = t + Random.nextDouble(0.03, 0.06)
                 val mean = sum * (if (step == 0) 1.0 else device.rate / 100.0)

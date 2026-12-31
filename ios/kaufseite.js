@@ -9,9 +9,9 @@ const PRIVACY = 'https://simonf20.github.io/nullhundert/datenschutz.html';
 const TERMS = 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
 
 const PARTS = [
-  ['car', 'CarPlay und Apple Watch', 'Messung starten und stoppen, Messziel wechseln und Ergebnisse im Fahrzeug und am Handgelenk'],
-  ['route', 'Externe GPS- und OBD-Geräte', 'Integration RaceBox und dragy für 25 Hz GPS, OBD2 (ELM327 BLE) für Diagnosemesswerte aus dem Fahrzeug'],
-  ['engine', 'Analyse', 'Leistungskurve, Fahrzeugzustand, Vergleich zweier Fahrten und Berechnungstools'],
+  ['car', 'CarPlay und Apple Watch', 'Im Fahrzeug und auf Apple Watch: Messung starten & stoppen, Messziel wechseln, Ergebnisse'],
+  ['route', 'Externe GPS- und OBD-Geräte', 'Verbindung von RaceBox oder dragy für 25 Hz GPS, OBD2 (ELM327 BLE) für Diagnosemesswerte aus dem Fahrzeug'],
+  ['engine', 'Analyse', 'Leistungskurve, Motorzustand, Vergleich zweier Fahrten, Berechnungstools'],
   ['speed', 'Schaltempfehlung', 'Optischer und akustischer Hinweis für empfohlenen Gangwechsel'],
   ['play', 'Replay der Fahrt in der Karte', 'Mit synchronisierten Messwerten'],
   ['runs', 'Teilen', 'PDF, interaktive Seite, CSV und GPX'],

@@ -25,7 +25,7 @@ import {
   MAX_ACCURACY, bestRun, clock, comparison, counted, date, headline, headlineText, headlineSide, headlineUnit, headlineValue, inRuns, parseSplit, peaks, sortSplits, spoken, spokenResult, summary, thin, timingFor, lastTimes,
 } from './laeufe';
 import { ReplayMap } from './abspielen';
-import { DEMOS, startDemo } from './demo';
+import { startDemo } from './demo';
 import { AWAKE, Remote, hasPartner } from './fern';
 import { NO_MAX, merge, raise, raiseObd, sidesOf } from './hoechstwerte';
 import { News } from './neues';
@@ -42,7 +42,7 @@ import { promptFor, promptForPair } from './motortext';
 import { GMap, GMaps, forcesOf } from './gkarte';
 import { Rahmen, choose, setLongList } from './rahmen';
 import {
-  CarSettings, DriveDetails, EnginePage, GoalSettings, LanguageSettings, LookSettings, MeasurePage, NewSplit, Page, PowerCard, RunDetails, RunsPage, SettingsPage, SpeedPage, StartSettings, driveTitle, mainCard,
+  CarSettings, DriveDetails, EnginePage, GoalSettings, LanguageSettings, DemoSettings, LookSettings, MeasurePage, NewSplit, Page, PowerCard, RunDetails, RunsPage, SettingsPage, SpeedPage, StartSettings, driveTitle, mainCard,
   readSplit,
 } from './seiten';
 import { ANALYSIS, DEFAULT_VALUES, SEEN_VALUES, ObdLog, VALUES, bothWays, fitting, splitMax } from './obd';
@@ -183,6 +183,7 @@ function Main() {
     axes: {}, // Kalibrierung je Sensor, siehe LiveTracker
     learned: {}, // je Profil gelernt: { gears: [[Verhältnis, Anzahl]], speed: { factor, delay } }
     forces: Object.keys(FORCES), // Fahrwerte beim Messen
+    demo: { kind: 'launch', gps: null, obd: true }, // zuletzt gewählte Demo, siehe startDemo
     looks: 2, // Stand der Voreinstellungen für die Optik, siehe Laden
     hidden: [], // ausgeblendete Kacheln
     order: {}, // Reihenfolge der Kacheln je Seite, siehe tilesOf
@@ -488,7 +489,7 @@ function Main() {
         tracker.saved = saved.axes ?? {};
         if (Array.isArray(saved.runs)) setRuns((list) => [...list, ...saved.runs]);
         setSettings((s) => ({
-          looks: s.looks,
+          looks: s.looks, demo: saved.demo ?? s.demo,
           // Seit 1.16 gibt es Strecken als Ziel. Wer vorher eigene Abschnitte hatte, bekommt sie einmal dazu.
           splits: Array.isArray(saved.splits) && saved.splits.length ? sortSplits([...saved.splits.map(parseSplit), ...(saved.distances ? [] : DEFAULT_DISTANCES)]) : s.splits,
           main: saved.main ? parseSplit(saved.main) : s.main,
@@ -768,19 +769,19 @@ function Main() {
     deactivateKeepAwake('messung').catch(() => {});
   }
 
-  /** kind ist eine Demo aus DEMOS, ohne kind wird echt gemessen. */
-  function begin(kind) {
+  /** setup ist eine Demo, siehe startDemo. Ohne wird echt gemessen. */
+  function begin(setup) {
     if (release.current) return;
     if (inFront) carplay?.renew();
-    demo.current = !!kind;
+    demo.current = !!setup;
     recall();
     lastFix.current = null;
     startedAt.current = Date.now();
     setDemoMax(NO_MAX);
     lastUse.current = Date.now();
-    tracker.keeps = !kind;
-    if (kind) tracker.signal = { at: 0 };
-    if (kind) tracker.reset(); else tracker.restart();
+    tracker.keeps = !setup;
+    if (setup) tracker.signal = { at: 0 };
+    if (setup) tracker.reset(); else tracker.restart();
     boxedNow.current = tracker.boxed;
     setBoxed(tracker.boxed);
     trips.demo.reset();
@@ -798,7 +799,7 @@ function Main() {
     savedDrive.current = Date.now();
     const { main: goal, lastLoad } = settings;
     const load = freshLoad(lastLoad);
-    release.current = kind ? startDemo(kind, { main: goal, car: activeCar(settings), load }, target, stop) : startSensors(target, () => {
+    release.current = setup ? startDemo(setup, { main: goal, car: activeCar(settings), load }, target, stop) : startSensors(target, () => {
       stop();
       Alert.alert(t('GPS nicht verfügbar'), t('Ortungsdienste aktivieren und Messung erneut starten.'));
     }, true, tracker.boxed);
@@ -1025,7 +1026,7 @@ function Main() {
   };
   // Verbunden heißt: Das Auto antwortet. Die Demo bringt ihr eigenes mit.
   const onObd = {
-    on: (!off && demo.current) || status.obd?.state === 'on', lost: status.lost,
+    on: !off && demo.current ? settings.demo.obd : status.obd?.state === 'on', lost: status.lost,
     name: !off && demo.current ? t('Demo') : devices.obd?.name,
     onOpen: () => (devices.obd ? setSetup('devices') : withPro(() => setSearch('obd'))()),
   };
@@ -1100,14 +1101,13 @@ function Main() {
     title: t('Fahrt auswerten'), icon: 'clock.arrow.circlepath', label: clock(engineRun), hint: t('Fahrt {x}, ändern', { x: date(engineRun) }),
     items: engineRuns.slice(0, 20).map((r) => ({ title: `${date(r)}: ${about(r)}`, selected: r.time === engineRun.time, onPress: () => setEngine(r.time) })),
   } : undefined;
-  const playDemo = () => choose(t('Demo auswählen'), DEMOS.map(([kind, name]) => ({
-    title: t(name),
-    onPress() {
-      setSetup(false);
-      jump.current?.(kind === 'curves' ? 'speed' : 'measure');
-      begin(kind);
-    },
-  })));
+  const openDemo = () => setConfig('demo');
+  const playDemo = () => {
+    setConfig(null);
+    setSetup(false);
+    jump.current?.(settings.demo.kind === 'curves' ? 'speed' : 'measure');
+    begin(settings.demo);
+  };
   const shownDrives = settings.drives.filter((d) => d.time !== recorder.current?.time);
   /** Schaltempfehlung zur Fahrt auf der Seite „Analyse“ */
   const shiftFor = (r, info) => {
@@ -1170,7 +1170,7 @@ function Main() {
           view={view} onView={setView} onTool={withPro(setTool)} compare={compare} locked={!pro} onPro={() => setPaywall(true)}
           run={engineRun} runs={seenRuns} cfg={{ ...settings, main: inRuns(settings).main }} codes={settings.devices.obd?.codes} onOpen={open}
           onShare={(info) => shareText(promptFor(engineRun, info, carOf(engineRun, settings), inRuns(settings)))}
-          onDemo={playDemo} onConnect={withPro(() => setSearch('obd'))}
+          onDemo={openDemo} onConnect={withPro(() => setSearch('obd'))}
           onNet={(on) => change({ grossCurve: !on })} shift={shiftFor} />
       ),
     },
@@ -1219,7 +1219,7 @@ function Main() {
             onAdd: withPro(setSearch),
             onRemove: (slot) => setSettings((s) => ({ ...s, devices: { ...s.devices, [slot]: undefined } })),
           }}
-          onDemo={playDemo} />
+          onDemo={openDemo} />
       ),
     });
   }
@@ -1316,6 +1316,7 @@ function Main() {
       language: ['Sprache und Einheiten', <LanguageSettings cfg={settings} onChange={change} />],
       measured: ['Messwerte', <MeasuredPicker cfg={settings} onChange={change} />],
       values: ['Messwerte', <ValuePicker cfg={settings} onChange={change} />],
+      demo: ['Demo', <DemoSettings cfg={settings} onChange={change} onStart={playDemo} />],
       tiles: ['Kacheln', <TilePicker cfg={settings} onChange={change} />],
       news: ['Neu in dieser Version', <Page><News /></Page>],
     }[config];

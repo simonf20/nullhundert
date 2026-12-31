@@ -19,6 +19,7 @@ const NEWS = [
     'Kalibrierung: bleibt auch auf kurvigen Strecken genau',
     'Vergleich: Leistungskurve oben, Fahrt 1 oder 2 hervorheben, neue Tabelle „Teildistanzen“',
     'Analyse: mehr Bereiche zum Wischen, mit Bewertung auf jeder Seite',
+    'Demo: Fahrszenario, GPS-Gerät und OBD-Adapter frei kombinierbar',
     'Leuchtrand und Wachsender Rand folgen den runden Ecken des Displays',
     'Optik: Statusbar einstellbar, Kopfleiste ab Werk transparent',
   ]],

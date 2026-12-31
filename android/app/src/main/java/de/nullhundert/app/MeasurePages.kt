@@ -163,7 +163,7 @@ private fun SourceBar(state: UiState, live: Live?, onCalibrate: () -> Unit, onOb
         gps.source != null -> state.devices.find { it.first.kind != null }?.second?.satellites
         else -> MotionSensors.used?.takeIf { it > 0 }
     }
-    val obd = state.demo || state.devices.any { it.first.kind == null && it.second.state == LinkState.ON }
+    val obd = if (state.demo) Runs.demoObd else state.devices.any { it.first.kind == null && it.second.state == LinkState.ON }
     val lost = Radio.obdLost > 0 && SystemClock.elapsedRealtime() - Radio.obdLost < RECENT
     val measuring = state.phase != Phase.OFF
     val spread = gps.accuracy?.takeIf { gps.on }?.let { "±${Garage.decimal(it, 1)} m" }

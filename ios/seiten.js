@@ -23,6 +23,7 @@ import { usePro } from './pro';
 import { Hiding } from './rollen';
 import { SWITCHER, Switcher } from './umschalter';
 import { POWERS, UNITS, fromUnit, inKw, shown, toUnit, turnPower, unitName } from './einheit';
+import { DEMOS } from './demo';
 import { forcesFromWay, forcesOfRun } from './gkarte';
 import {
   FOOT, bestRun, bestValues, byDay, clock, comparison, counted, date, gap, headline, headlineSide, headlineSpan, headlineUnit, headlineValue, inRuns, isBest, isBestAnywhere, marksOf, maximaOf, moment, problem, reach, sec, steps, timingFor, timings, topStep, rolloutOf, usesRollout, wayOf,
@@ -30,7 +31,7 @@ import {
 import { driveChannels, loadPoints } from './fahrt';
 import { LockProvider } from './griff';
 import { estimate } from './leistung';
-import { SignalPicker, configRows, tilesOf, valueNames } from './konfiguration';
+import { CheckRow, SignalPicker, configRows, tilesOf, valueNames } from './konfiguration';
 import { CURVE_STEP, WAY_UNITS, makeDistance, makeSplit } from './messung';
 import { SIGNALS } from './signal';
 import { LANGUAGES, decimal, t as text } from './sprache';
@@ -937,6 +938,26 @@ export function LookSettings({ cfg, onChange, onSignal }) {
 
       <Text accessibilityRole="header" style={s.heading}>{text('Visualisierung Messmodus')}</Text>
       <SignalPicker cfg={cfg} onPick={onSignal} />
+    </Page>
+  );
+}
+
+/** Blatt „Demo“: Fahrt und Geräte wählen. RaceBox und dragy schließen sich aus, der OBD-Adapter geht mit jedem GPS zusammen. */
+export function DemoSettings({ cfg, onChange, onStart }) {
+  const { s } = useTheme();
+  const { demo } = cfg;
+  const set = (next) => onChange({ demo: { ...demo, ...next } });
+  return (
+    <Page>
+      <Text accessibilityRole="header" style={[s.heading, { marginTop: 0 }]}>{text('Fahrszenario')}</Text>
+      <View style={s.list}>
+        {DEMOS.map(([kind, name], i) => <CheckRow key={kind} role="radio" first={!i} label={text(name)} on={demo.kind === kind} onPress={() => set({ kind })} />)}
+      </View>
+      <Text accessibilityRole="header" style={s.heading}>GPS</Text>
+      <Chips value={demo.gps} onChange={(gps) => set({ gps })} choices={[[null, text('intern iPhone')], ['racebox', 'RaceBox'], ['dragy', 'dragy']]} />
+      <Text accessibilityRole="header" style={s.heading}>{text('Fahrzeugdaten')}</Text>
+      <View style={s.list}><SwitchRow first label={text('OBD-Adapter')} value={demo.obd} onChange={(obd) => set({ obd })} /></View>
+      <View style={{ marginTop: 8 }}><GlassButton primary label={text('Demo starten')} onPress={onStart} /></View>
     </Page>
   );
 }

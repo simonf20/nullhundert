@@ -801,7 +801,7 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
                             "speed" -> LivePage(state, padding, { dialog = "maxima" }, { dialog = "learn" }, openObd) { (Runs.live ?: speed).current() }
-                            "motor" -> MotorPage(state, padding, engineRun, { openedTime = it.time }, ::shareText, { dialog = "demo" }, { withPro { sub = "obd" } }, view, { shiftPreview = System.currentTimeMillis() }, { withPro { sub = it } }, { paywall = true }) {
+                            "motor" -> MotorPage(state, padding, engineRun, { openedTime = it.time }, ::shareText, { sub = "demo" }, { withPro { sub = "obd" } }, view, { shiftPreview = System.currentTimeMillis() }, { withPro { sub = it } }, { paywall = true }) {
                                 val (a, b) = pairOf(state, engineRun, firstRun, secondRun)
                                 fun pick(first: SavedRun?, second: SavedRun?) {
                                     firstRun = first?.time ?: 0L
@@ -810,7 +810,7 @@ class MainActivity : ComponentActivity() {
                                 CompareView(state, a, b, { n, run ->
                                     // Wer die andere Fahrt wählt, tauscht beide
                                     if (n == 0) pick(run, if (run.time == b?.time) a else b) else pick(if (run.time == a?.time) b else a, run)
-                                }, { pick(b, a) }, ::shareText) { dialog = "demo" }
+                                }, { pick(b, a) }, ::shareText) { sub = "demo" }
                             }
                             "runs" -> RunsPage(state, padding, { openedTime = it.time }, { openedDrive = it.time }, ::chooseFile)
                             "run" -> opened?.let { run ->
@@ -877,6 +877,13 @@ class MainActivity : ComponentActivity() {
                                 sub = ""
                             }
                             "tiles" -> TilesPage(state, padding)
+                            "demo" -> DemoPage(padding) {
+                                setup = false
+                                toDevices = false
+                                sub = ""
+                                tab = if (Runs.demoKind == DemoKind.CURVES) "speed" else "measure"
+                                start(Runs.demoKind)
+                            }
                             "load" -> load?.let { LoadPage(it, padding) { next -> editing.load = next } }
                             else -> SettingsPage(
                                 state, padding,
@@ -910,7 +917,7 @@ class MainActivity : ComponentActivity() {
                                             else -> sub = key
                                         }
                                     },
-                                    demo = { dialog = "demo" },
+                                    demo = { sub = "demo" },
                                     version = version,
                                     editCar = ::editCar,
                                     addCar = { editing.picker = Picker() },
@@ -944,17 +951,6 @@ class MainActivity : ComponentActivity() {
                     closeCar()
                 }
             }
-            "demo" -> Options(
-                stringResource(R.string.demo_which), "", R.string.cancel, close,
-                DEMOS.map { (kind, name) ->
-                    stringResource(name) to {
-                        setup = false
-                        toDevices = false
-                        tab = if (kind == DemoKind.CURVES) "speed" else "measure"
-                        start(kind)
-                    }
-                }
-            )
             "maxima" -> Question(
                 stringResource(R.string.reset_question), stringResource(R.string.reset_text), R.string.reset, close, Runs::resetHighest
             )
@@ -1222,14 +1218,9 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         val SUB_TITLES = mapOf(
-            "goal" to R.string.set_goal, "start" to R.string.set_start, "inCar" to R.string.in_car, "look" to R.string.set_look, "language" to R.string.set_language, "gps" to R.string.device_external, "obd" to R.string.device_obd, "measured" to R.string.values, "values" to R.string.values, "tiles" to R.string.tiles,
+            "goal" to R.string.set_goal, "start" to R.string.set_start, "inCar" to R.string.in_car, "look" to R.string.set_look, "language" to R.string.set_language, "gps" to R.string.device_external, "obd" to R.string.device_obd, "measured" to R.string.values, "values" to R.string.values, "tiles" to R.string.tiles, "demo" to R.string.demo,
             "level" to R.string.level_time, "power" to R.string.tool_power, "codes" to R.string.check_codes,
             "news" to R.string.news, "guide" to R.string.guide
-        )
-        val DEMOS = listOf(
-            DemoKind.LAUNCH to R.string.demo_launch, DemoKind.QUARTER to R.string.demo_quarter, DemoKind.BACK to R.string.demo_back, DemoKind.ROLLING to R.string.demo_rolling,
-            DemoKind.BRAKE to R.string.demo_brake, DemoKind.CURVES to R.string.demo_curves,
-            DemoKind.POOR_GPS to R.string.demo_poor, DemoKind.RACEBOX to R.string.demo_racebox, DemoKind.DRAGY to R.string.demo_dragy
         )
         const val MAX_FILE = 60_000_000 // Bytes
         const val MIN_SPAN = 10 // in der gewählten Einheit
