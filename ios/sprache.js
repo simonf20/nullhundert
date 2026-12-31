@@ -963,7 +963,6 @@ const EN = {
   'Vergleich: mit einer KI besprechen und Fahrten in einer übersichtlichen Liste wählen': 'Comparison: discuss with an AI and pick runs from a clear list',
   'Variante 1 und 2 des Designs gelten jetzt auch in Einstellungen und Fahrtdetails': 'Design variants 1 and 2 now also apply to settings and run details',
   'Hauptkachel': 'Main tile',
-  'Statusbar (GPS, Kalibrierung, OBD)': 'Status bar (GPS, calibration, OBD)',
   'Statusbar': 'Status bar',
   'Ohne Kachel': 'No tile',
   'Eine Kachel': 'One tile',

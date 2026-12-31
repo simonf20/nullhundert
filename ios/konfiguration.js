@@ -10,8 +10,8 @@ import { t, unitText } from './sprache';
 
 /** Kacheln je Seite in der Reihenfolge ab Werk. */
 const TILES = {
-  measure: ['Messen', [['sources', 'Statusbar (GPS, Kalibrierung, OBD)'], ['main', 'Hauptkachel'], ['live', 'Live-Werte'], ['last', 'Letzte Fahrt'], ['best', 'Bestwerte']]],
-  speed: ['Live', [['sourcesLive', 'Statusbar (GPS, Kalibrierung, OBD)'], ['dial', 'Hauptkachel'], ['values', 'Messwerte']]],
+  measure: ['Messen', [['sources', 'Statusbar'], ['main', 'Hauptkachel'], ['live', 'Live-Werte'], ['last', 'Letzte Fahrt'], ['best', 'Bestwerte']]],
+  speed: ['Live', [['sourcesLive', 'Statusbar'], ['dial', 'Hauptkachel'], ['values', 'Messwerte']]],
 };
 const TILE_NAMES = Object.fromEntries(Object.values(TILES).flatMap(([, tiles]) => tiles));
 export const isTile = (key) => key in TILE_NAMES;

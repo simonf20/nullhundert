@@ -2,7 +2,7 @@
 // So sieht er immer aus wie im installierten System, ab iOS 26 aus Glas.
 import { useRef, useState } from 'react';
 import { ActionSheetIOS, StyleSheet, Text, View } from 'react-native';
-import { ScreenStack, ScreenStackHeaderCenterView, ScreenStackHeaderLeftView, ScreenStackItem, Tabs } from 'react-native-screens';
+import { FullWindowOverlay, ScreenStack, ScreenStackHeaderCenterView, ScreenStackHeaderLeftView, ScreenStackItem, Tabs } from 'react-native-screens';
 import { GLASS, Head, Layer, PageTitle, useTheme } from './anzeige';
 import { SignalFrame, SignalLine } from './signal';
 import { t } from './sprache';
@@ -82,6 +82,8 @@ function Sheet({ id, title, over, onClose, action, content, band, signal }) {
       }}>
       {content}
       {band && <SignalLine signal={signal} />}
+      {/* Das Blatt verdeckt den Rahmen der App. Die Probe liegt darum über allem, Berührungen gehen hindurch. */}
+      {band && signal?.preview && <FullWindowOverlay unstable_accessibilityContainerViewIsModal={false}><SignalFrame signal={signal} /></FullWindowOverlay>}
     </Item>
   );
 }
