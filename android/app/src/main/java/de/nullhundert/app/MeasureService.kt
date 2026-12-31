@@ -160,6 +160,7 @@ class MeasureService : MediaBrowserService() {
     }
 
     private fun onObd(t: Double, values: Map<ObdValue, Double>) {
+        if (demo != null) Radio.countObd(values)
         val fix = CarData.take(t, values)
         recorder?.onObd(CarData.latest, Runs.shownValues(), CarData.gross)
         if (fix != null) measurer.onFix(fix)
@@ -477,7 +478,7 @@ class MeasureService : MediaBrowserService() {
             live.keeps = demo == null
             live.draws = true
             if (demo != null) live.reset() else {
-                live.restart(Runs.lastTracker ?: live)
+                live.restart(Runs.lastTracker ?: live, renew = true)
                 Runs.lastTracker = live
             }
             if (demo != null) {
@@ -634,7 +635,7 @@ class MeasureService : MediaBrowserService() {
             title = getString(R.string.pro_name)
             detail = getString(R.string.pro_unlock)
         } else if (!started && (waiting || (!carStartFailed && canStartInCar(this)))) {
-            title = getString(R.string.phase_off)
+            title = getString(R.string.app_name)
             detail = getString(R.string.car_play_starts)
         } else if (!started) {
             title = getString(R.string.car_start_on_phone)
@@ -803,8 +804,8 @@ class MeasureService : MediaBrowserService() {
         }
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_measure)
-            .setContentTitle(getString(if (ready) R.string.ready_title else R.string.phase_running))
-            .setContentText(getString(if (ready) R.string.ready_text else R.string.app_name))
+            .setContentTitle(getString(if (ready) R.string.app_name else R.string.phase_running))
+            .setContentText(getString(if (ready) R.string.ready_text else if (live.onBox) R.string.still_box else R.string.still_phone))
             .setContentIntent(open)
             .apply {
                 if (ready) {

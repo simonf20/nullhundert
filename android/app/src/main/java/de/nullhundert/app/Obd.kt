@@ -120,6 +120,9 @@ enum class ObdValue(
 
     fun text(value: Double?) = value?.let { Garage.decimal(shown(it), digits).replace('-', '−') } ?: "–"
 
+    /** Üblicher Weg, für die Schätzung der Abtastrate. Kaum ein Auto nennt den Gang selbst. */
+    val usual get() = if (this == GEAR) ways[1] else ways[0]
+
     /** Der erste Weg, für den das Auto alles liefert, null ohne einen. */
     fun way(pids: Set<Int>) = ways.find { pids.containsAll(it.parts) }
     fun isOffered(pids: Set<Int>) = way(pids) != null
@@ -356,6 +359,10 @@ class Elm(
 
     private var alive = true
 
+    /** Dauer einer Abfrage im Mittel in ms, 0 = noch nicht gemessen */
+    var lap = 0.0
+        private set
+
     private fun tell(there: Boolean) {
         if (there == alive) return
         alive = there
@@ -406,7 +413,9 @@ class Elm(
             }
             var heard = false
             for (part in (round - core.toSet()).chunked(size).ifEmpty { listOf(emptyList()) }) {
+                val asked = now()
                 val found = Obd.readPids(Obd.answerBytes(ask("01" + (core + part).joinToString("", transform = ::hex))))
+                if (found.isNotEmpty()) (now() - asked).toDouble().let { lap = if (lap == 0.0) it else lap * 0.9 + it * 0.1 }
                 known += found
                 if (found.isNotEmpty()) heard = true
                 report(ways, found.keys)
@@ -440,7 +449,7 @@ class Elm(
 class ObdPoint(val t: Double, val value: Double)
 
 /** Für die Kacheln: aktuelle Werte und Maxima der gewünschten keys. */
-class ObdView(val keys: List<ObdValue>, val now: Map<ObdValue, Double>, val max: Map<ObdValue, Double>, val min: Map<ObdValue, Double> = emptyMap(), val gross: Map<ObdValue, Double> = emptyMap(), val full: Map<ObdValue, Double> = emptyMap())
+class ObdView(val keys: List<ObdValue>, val now: Map<ObdValue, Double>, val max: Map<ObdValue, Double>, val min: Map<ObdValue, Double> = emptyMap(), val gross: Map<ObdValue, Double> = emptyMap(), val full: Map<ObdValue, Double> = emptyMap(), val taught: Pair<Double, Double>? = null)
 
 /** Verlauf der letzten Minuten, dazu aktueller Wert und Maximum seit dem Beginn des Laufs. */
 class ObdLog {
@@ -499,7 +508,7 @@ class ObdLog {
     fun fresh(key: ObdValue, t: Double, age: Double = 1.0) = now[key]?.takeIf { t - (at[key] ?: 0.0) < age }
 
     /** t ist die Zeit des Sensors. */
-    fun view(keys: List<ObdValue>, t: Double) = ObdView(keys, now.filter { t - (at[it.key] ?: 0.0) < 5 }, max.toMap(), min.toMap(), gross.toMap(), full)
+    fun view(keys: List<ObdValue>, t: Double, taught: Pair<Double, Double>? = null) = ObdView(keys, now.filter { t - (at[it.key] ?: 0.0) < 5 }, max.toMap(), min.toMap(), gross.toMap(), full, taught)
 
     /** Werte eines Laufs, leer ohne Daten. */
     fun during(begin: Double, seconds: Double): Map<ObdValue, List<ObdPoint>> {

@@ -10,11 +10,11 @@
     <string name="phase_early_detail">Die Zeit beginnt bei %1$d %2$s</string>
     <string name="phase_braking_detail">Über %1$d %2$s beschleunigen, dann bremsen</string>
     <string name="phase_settling">Im Stillstand warten</string>
-    <string name="phase_settling_detail">Sensor wird initialisiert, Smartphone nicht bewegen</string>
+    <string name="phase_settling_detail">Smartphone nicht bewegen, Sensor wird initialisiert</string>
     <string name="phase_ready">Bereit</string>
     <string name="phase_ready_detail">Smartphone nicht bewegen, Zeitmessung startet beim Anfahren</string>
     <string name="phase_off_box">RaceBox fixieren und nach dem Start nicht mehr bewegen</string>
-    <string name="phase_settling_box">Sensor wird initialisiert, RaceBox nicht bewegen</string>
+    <string name="phase_settling_box">RaceBox nicht bewegen, Sensor wird initialisiert</string>
     <string name="phase_ready_box">RaceBox nicht bewegen, Zeitmessung startet beim Anfahren</string>
     <string name="device_satellites_force">Verbunden, %1$d Satelliten, misst auch die Beschleunigung</string>
     <string name="meters">Meter</string>
@@ -78,7 +78,7 @@
     <string name="next">Weiter</string>
     <string name="stop_on_disconnect">Beim Trennen von Android Auto beenden</string>
     <string name="idle_never">Nie</string>
-    <string name="car_play_starts">Start mit Play</string>
+    <string name="car_play_starts">Messung starten über Play, Smartphone oder Smartwatch</string>
     <string name="car_end_detail">GPS und Sensor ausschalten</string>
 
     <string name="new_best">Neuer Bestwert – %1$s besser</string>
@@ -315,8 +315,6 @@
     <string name="set_start_detail">%1$s, Ende nach %2$d min im Stand</string>
     <string name="set_start_never">%1$s, kein automatisches Ende</string>
     <string name="voice_detail">Sprachausgabe nach jeder Messung über Smartphone oder Fahrzeug</string>
-    <string name="devices_hint">Externes GPS erhöht die Messgenauigkeit. Ein OBD-Adapter liefert Fahrzeugdaten wie Drehmoment und Ladedruck. Beide sind parallel nutzbar.</string>
-    <string name="device_remove">%1$s entfernen</string>
     <string name="device_connect">Verbinden</string>
     <string name="device_off">Bluetooth ist aus</string>
     <string name="device_denied">Bluetooth-Zugriff nicht freigegeben</string>
@@ -334,7 +332,6 @@
     <string name="search_all">Alle Geräte in Reichweite. OBD-Adapter auswählen.</string>
     <string name="search_missing">OBD-Adapter nicht gefunden</string>
     <string name="obd_data">Fahrzeugdaten</string>
-    <string name="obd_most">%1$s werden mit höchster Abtastrate abgefragt, die übrigen Werte nachrangig.</string>
     <string name="obd_offers">Es werden nur vom Fahrzeug unterstützte Werte aufgeführt.</string>
     <string name="obd_unknown">Der Umfang ist fahrzeugabhängig. Nach der ersten Verbindung werden nur unterstützte Werte aufgeführt.</string>
     <string name="obd_rpm">Drehzahl</string>
@@ -385,7 +382,7 @@
     <string name="design_dark">Dunkel</string>
     <string name="device_external">Externes GPS</string>
     <string name="device_add_gps">RaceBox oder dragy für bis zu 25 Hz</string>
-    <string name="device_add_obd">Adapter verbinden</string>
+    <string name="device_add_obd">Fahrzeugdaten wie Drehmoment und Ladedruck</string>
     <string name="search_gps">Suche nach RaceBox und dragy. Gerät einschalten und in Reichweite bringen.</string>
     <string name="search_obd">Suche nach OBD-Adaptern. Adapter einstecken und Zündung einschalten.</string>
     <string name="motor">Analyse</string>
@@ -398,8 +395,8 @@
     <string name="obd_trim_long">Gemischkorrektur lang</string>
     <string name="obd_cat_front">Kat vorn</string>
     <string name="obd_cat_rear">Kat hinten</string>
-    <string name="obd_speed">Geschwindigkeit von OBD</string>
-    <string name="obd_speed_detail">Ersetzt bei verbundenem Adapter die Geschwindigkeit des Smartphone-GPS. Höhere Abtastrate, auch ohne GPS-Empfang verfügbar, Abgleich über GPS. Externes GPS hat Vorrang.</string>
+    <string name="obd_speed">Geschwindigkeit vom OBD-Adapter</string>
+    <string name="obd_speed_detail">Ersetzt das Smartphone-GPS. Externes GPS hat Vorrang.</string>
     <string name="code_p0299">Ladedruck zu niedrig</string>
     <string name="code_p0234">Ladedruck zu hoch</string>
     <string name="code_p0171">Gemisch zu mager</string>
@@ -441,7 +438,7 @@
     <string name="power_curve">Leistungskurve</string>
     <string name="power_missing">Zu wenige Fahrzeugdaten für die Auswertung.</string>
     <string name="power_missing_weight">Das Fahrzeug überträgt kein Drehmoment. Mit hinterlegtem Gewicht (Garage) wird es geschätzt.</string>
-    <string name="pedal_teach">Gaspedal anlernen: Zündung ein, Motor aus, „Live“ öffnen und das Pedal einmal ganz durchtreten. So erkennt die App Volllast zuverlässig.</string>
+    <string name="pedal_teach">Gaspedal anlernen</string>
     <string name="power_partial">Bei Volllast sind höhere Werte möglich.</string>
     <string name="power_pedal">Maximale Gaspedalstellung: %1$s %%.</string>
     <string name="power_counts">Dies wird als Volllast gewertet.</string>
@@ -479,7 +476,6 @@
     <string name="stock_word">Serie</string>
     <string name="comparison">Vergleich</string>
     <string name="power_driven">Geschätzte Leistung aus Beschleunigung</string>
-    <string name="difference">Differenz</string>
     <string name="apple_colors">Farbschema iPhone</string>
     <string name="apple_colors_detail">Flächen und Akzente wie in der iPhone-App</string>
     <string name="calibration_short">Kalib.</string>
@@ -659,16 +655,15 @@
     <string name="top_hint">Transparent: Beim Scrollen bleibt der Inhalt hinter Titel und Schaltflächen sichtbar.</string>
     <string name="stay_heading">Bereitschaft bei verbundenem Android Auto</string>
     <string name="stay_hint">Bei verbundenem Android Auto bleiben Geräte auch bei gesperrtem Smartphone verbunden, und die Messung ist im Fahrzeug, auf der Smartwatch oder über die Benachrichtigung startbar. Ohne Android Auto wird nur eine laufende Messung fortgesetzt.</string>
-    <string name="ready_title">Bereitschaft</string>
-    <string name="ready_text">Start im Fahrzeug, auf der Smartwatch oder hier</string>
+    <string name="ready_text">Messung starten über Android Auto, Smartphone oder Smartwatch</string>
     <string name="ready_end">Beenden</string>
     <string name="select_all">Alle auswählen</string>
     <string name="select_none">Keine auswählen</string>
-    <string name="measured_hint">Ausgewählte Werte werden erfasst und als Kacheln auf „Messen“ und „Live“ dargestellt. Die Darstellung nach der Fahrt wird unter „Anzeige“ festgelegt.</string>
-    <string name="record_all">Weitere Werte für die Analyse erfassen</string>
-    <string name="record_all_on">Nicht ausgewählte Werte werden für die Analyse mit erfasst, jedoch nicht als Kachel dargestellt.</string>
+    <string name="measured_hint">Diese Werte werden aufgezeichnet und in den Tabs „Messen“ und „Live“ als Kacheln angezeigt.</string>
+    <string name="record_all">Alle Werte für die Analyse erfassen</string>
+    <string name="record_all_on">Nicht ausgewählte Werte werden für die Analyse mit erfasst, jedoch nicht als Kachel im Tab „Messen“ und „Live“ angezeigt.</string>
     <string name="record_all_off">Nur ausgewählte Werte werden abgefragt, dafür mit höherer Abtastrate. Die Analyse ist dann eingeschränkt, z.\u00A0B. bei Zustand und Schaltpunkten.</string>
-    <string name="seen_hint">Gilt für Bestwerte, Fahrtdetails, Diagramme, Karte und Vergleich. Dargestellt werden nur aufgezeichnete Werte. Die Erfassung wird unter „Messung“ festgelegt.</string>
+    <string name="seen_hint">Diese Werte werden in Bestwerten, Fahrtdetails, Diagrammen, Karte und Vergleich angezeigt, sofern sie aufgezeichnet wurden. Was aufgezeichnet wird, legt „Messung“ fest.</string>
     <string name="gps_source">GPS Quelle</string>
     <string name="gyro_source">Gyro Quelle</string>
     <string name="place_accuracy">Positionsgenauigkeit</string>
@@ -721,7 +716,6 @@
     <string name="side_most">höchster Wert</string>
     <string name="side_left">links</string>
     <string name="side_right">rechts</string>
-    <string name="both_sides">li. %1$s · re. %2$s</string>
     <string name="dashed_best">Bisherige Bestfahrt, %1$s</string>
     <string name="fold">Werte einklappen</string>
     <string name="unfold">Werte ausklappen</string>
@@ -739,7 +733,6 @@
     <string name="compare_turned">Unterschiedliche Fahrtrichtungen: Steigung und Wind wirken sich verschieden aus.</string>
     <string name="compare_same">Gute Vergleichbarkeit: Abstand der Startpunkte %1$d m.</string>
     <string name="compare_apart">Abstand der Startpunkte: %1$s. Bei identischem Startpunkt ist der Vergleich genauer.</string>
-    <string name="compare_colors">Grün: besser als Fahrt 2. Orange: schlechter. Grau: keine relevante Abweichung.</string>
     <string name="run_number">Fahrt %1$d</string>
     <string name="speed_there">Geschw. dort</string>
     <string name="peaks">Höchstwerte</string>
@@ -790,6 +783,11 @@
     <string name="detail_oil">Öl, max.</string>
     <string name="detail_exhaust">Abgas, max.</string>
     <string-array name="news_1_28">
+        <item>Gaspedal anlernen: Die App erkennt den tatsächlichen Pedalweg und Volllast zuverlässig, zu finden unter Geräte, OBD-Adapter</item>
+        <item>Abtastrate von GPS und OBD: gemessen, in der Statusbar und in den Fahrtdetails</item>
+        <item>Messwerte: Reihenfolge frei wählbar, geschätzte OBD-Abtastrate je nach Auswahl</item>
+        <item>Geräte: eigene Seite für externes GPS und OBD-Adapter</item>
+        <item>Kalibrierung: beginnt bei jedem Messstart im Stand neu</item>
         <item>Alle Texte der App sachlicher und fachlicher formuliert</item>
         <item>Interaktiver Link: deutlich kürzer, damit Messenger ihn nicht mehr abschneiden</item>
         <item>Teilen: neu gegliedert in Bericht, Austausch mit Nullhundert und Rohdaten</item>
@@ -962,9 +960,9 @@
     <string name="pro_row_have">Freigeschaltet</string>
     <string name="pro_row_test">Freigeschaltet, Testversion</string>
     <string name="pro_car">Android Auto und Smartwatch</string>
-    <string name="pro_car_detail">Im Fahrzeug und auf der Smartwatch: Messung starten &amp; stoppen, Messziel wechseln, Ergebnisse</string>
+    <string name="pro_car_detail">Messung starten &amp; stoppen, Messziel wechseln, Ergebnisse</string>
     <string name="pro_devices">Externe GPS- und OBD-Geräte</string>
-    <string name="pro_devices_detail">Verbindung von RaceBox oder dragy für 25 Hz GPS, OBD2 (ELM327 BLE) für Diagnosemesswerte aus dem Fahrzeug</string>
+    <string name="pro_devices_detail">Verbindung von RaceBox oder dragy für 25Hz GPS, OBD2 (ELM327 BLE) für Diagnosemesswerte aus dem Fahrzeug</string>
     <string name="pro_engine_detail">Leistungskurve, Motorzustand, Vergleich zweier Fahrten, Berechnungstools</string>
     <string name="pro_shift">Schaltempfehlung</string>
     <string name="pro_shift_detail">Optischer und akustischer Hinweis für empfohlenen Gangwechsel</string>
@@ -1009,4 +1007,48 @@
     <string name="guide_level_text">Die Ausrichtung wird im Stillstand automatisch bestimmt und beim Beschleunigen verfeinert. Manuell erfolgt sie über „Kalibrierung“ in der Statuszeile.</string>
     <string name="guide_after">Auswertung</string>
     <string name="guide_after_text">„Fahrten“ enthält Zeiten und Diagramme, „Analyse“ den Vergleich zweier Fahrten und die Motordaten. Auswahl und Reihenfolge der Kacheln werden in den Einstellungen festgelegt.</string>
+    <string name="still_phone">Smartphone nicht bewegen</string>
+    <string name="still_box">RaceBox nicht bewegen</string>
+    <string name="values_during">Messwerte während der Fahrt</string>
+    <string name="values_after">Messwerte nach der Fahrt</string>
+    <string name="scope_during">Während der Fahrt</string>
+    <string name="scope_after">Nach der Fahrt</string>
+    <string name="obd_data_via">Fahrzeugdaten (über OBD)</string>
+    <string name="about">ca. %1$s</string>
+    <string name="gps_rate">GPS-Abtastrate</string>
+    <string name="obd_rate_rpm">OBD-Abtastrate Drehzahl</string>
+    <string name="obd_rate_guess">OBD-Abtastrate, geschätzt</string>
+    <string name="obd_rate_core">Drehzahl und Geschwindigkeit werden mit ca. %1$s abgefragt.</string>
+    <string name="device_untaught">Verbunden, Gaspedal noch nicht angelernt</string>
+    <string name="device_word">Gerät</string>
+    <string name="device_gps_hint">Externes GPS erhöht die Messgenauigkeit und ersetzt das GPS des Smartphones, solange es Werte liefert.</string>
+    <string name="device_obd_hint">Die Abtastrate hängt vom Adapter, vom Fahrzeug und von der Anzahl der Messwerte ab.</string>
+    <string name="device_drop">Gerät entfernen</string>
+    <string name="device_drop_ask">%1$s entfernen?</string>
+    <string name="device_drop_yes">Entfernen</string>
+    <string name="device_drop_hint">Eine erneute Verbindung ist jederzeit möglich.</string>
+    <string name="pedal_travel">Pedalweg</string>
+    <string name="pedal_direct">Wert über OBD</string>
+    <string name="pedal_curve">Kennlinie</string>
+    <string name="pedal_untaught">noch nicht angelernt</string>
+    <string name="pedal_none">nicht verfügbar</string>
+    <string name="pedal_start">Gaspedal-Kennlinie anlernen</string>
+    <string name="pedal_again">Gaspedal-Kennlinie neu anlernen</string>
+    <string name="pedal_hint" formatted="false">Viele Fahrzeuge melden auch bei voll durchgetretenem Pedal weniger als 100 %. Nach dem Anlernen zeigt die App den tatsächlichen Pedalweg und erkennt Volllast zuverlässig. Gilt für das ausgewählte Fahrzeug.</string>
+    <string name="pedal_none_hint">Dieses Fahrzeug überträgt keine Gaspedalstellung.</string>
+    <string name="pedal_step_park">Fahrzeug sicher abstellen. Zündung ein, Motor aus.</string>
+    <string name="pedal_step_rest">Pedal nicht berühren, bis die App weiterschaltet.</string>
+    <string name="pedal_step_press">Pedal langsam ganz durchtreten, bei Automatik über den Druckpunkt hinaus (Kickdown), dann loslassen.</string>
+    <string name="pedal_connect">Adapter verbinden und Zündung einschalten.</string>
+    <string name="pedal_engine">Motor läuft. Zum Anlernen Motor ausschalten.</string>
+    <string name="pedal_wait">Warte auf Werte vom Fahrzeug.</string>
+    <string name="pedal_rest">Pedal nicht berühren</string>
+    <string name="pedal_press">Jetzt ganz durchtreten und loslassen</string>
+    <string name="pedal_done">Gaspedal angelernt</string>
+    <string name="pedal_value">Wert vom Fahrzeug</string>
+    <string name="pedal_low">Losgelassen</string>
+    <string name="pedal_high">Durchgetreten</string>
+    <string name="pedal_saved" formatted="false">Dieser Bereich gilt ab jetzt als 0 bis 100 % Pedalweg, auch für gespeicherte Fahrten mit diesem Fahrzeug.</string>
+    <string name="pedal_close">Fertig</string>
+    <string name="pedal_repeat">Wiederholen</string>
 </resources>

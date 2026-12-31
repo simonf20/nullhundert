@@ -106,7 +106,7 @@ private fun Table(title: String, rows: List<Versus>, note: String? = null, unit:
         HorizontalDivider(Modifier.padding(top = 10.dp, bottom = 6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Spacer(Modifier.weight(2.7f))
-            for (name in listOf(stringResource(R.string.run_number, 1), stringResource(R.string.run_number, 2), stringResource(R.string.difference))) {
+            for (name in listOf(stringResource(R.string.run_number, 1), stringResource(R.string.run_number, 2), "Δ")) {
                 Text(if (unit.isEmpty()) name else "$name\n[$unit]", Modifier.weight(1f), soft, textAlign = TextAlign.End, maxLines = 2, style = MaterialTheme.typography.labelMedium)
             }
         }
@@ -222,7 +222,7 @@ fun CompareView(state: UiState, a: SavedRun?, b: SavedRun?, onPick: (Int, SavedR
     // Drehmoment und Leistung folgen dem Schalter in der Leistungskurve
     fun Maxima.whole(key: ObdValue) = if (state.grossCurve) gross[key] else null
     fun Maxima.top(key: ObdValue) = if (key == ObdValue.TORQUE || key == ObdValue.POWER) whole(key) ?: obd[key] else null
-    fun general(run: SavedRun, key: ObdValue) = run.info.obd.getValue(key).map { it.value }.let { if (key in AVERAGED) it.average() else it.max() }
+    fun general(run: SavedRun, key: ObdValue) = run.info.obd.getValue(key).map { CarData.travel(run, key, it.value) }.let { if (key in AVERAGED) it.average() else it.max() }
     // Bei Drehmoment und Leistung steht dabei, ob die Reibung im Motor abgezogen ist
     val texts = stringResource(R.string.less_friction) to stringResource(R.string.with_friction)
     fun kind(key: ObdValue): String {
@@ -232,7 +232,7 @@ fun CompareView(state: UiState, a: SavedRun?, b: SavedRun?, onPick: (Int, SavedR
     }
     Table(
         stringResource(R.string.peaks),
-        Force.entries.filter { it in state.seenForces }.map { force ->
+        state.seenForces.map { force ->
             fun of(m: Maxima) = when (force) {
                 Force.SPEED -> Units.toUnit(m.speed)
                 Force.GAS -> m.gas
@@ -266,7 +266,6 @@ fun CompareView(state: UiState, a: SavedRun?, b: SavedRun?, onPick: (Int, SavedR
             y.shifts.find { it.from == one.from && it.to == one.to }?.let { Versus("${one.from ?: "?"} → ${one.to ?: "?"}", one.rpm, it.rpm, ObdValue.RPM.unit, 0, null) }
         }, unit = ObdValue.RPM.unit)
     }
-    Soft(stringResource(R.string.compare_colors), Modifier.padding(horizontal = 4.dp))
     val context = LocalContext.current
     LinkItem(stringResource(R.string.ai_share)) { onShare(promptForPair(context, listOf(a, b), listOf(x, y))) }
     Soft(stringResource(R.string.ai_hint_pair), Modifier.padding(horizontal = 4.dp))

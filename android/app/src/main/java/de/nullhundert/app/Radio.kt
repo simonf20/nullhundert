@@ -48,6 +48,20 @@ object Radio {
 
     var listener: Listener? = null
 
+    /** Lernt gerade das Gaspedal an, dann bekommt nur er die Fahrzeugdaten. */
+    var teacher: PedalTeacher? = null
+
+    /** Wie oft die Geräte Werte liefern */
+    val obdBeat = ObdBeat()
+    private var gpsBeat = Beat()
+    private val clock get() = SystemClock.elapsedRealtimeNanos() / 1e9
+    val obdRate get() = obdBeat.rate(clock)
+    val gpsRate get() = gpsBeat.rate(clock)
+    fun countObd(values: Map<ObdValue, Double>) = obdBeat.add(clock, values)
+
+    /** Dauer in ms und Größe einer Abfrage, siehe Elm. null ohne verbundenes Auto. */
+    val lap: Pair<Double, Int>? get() = elm()?.takeIf { it.lap > 0 }?.let { it.lap to it.batch }
+
     /** Wann das externe GPS zuletzt etwas geliefert hat, in ms. So lange schweigt das GPS vom Handy. */
     private var fixAt = -EXTERNAL_HOLDS
     val hasFix get() = SystemClock.elapsedRealtime() - fixAt < EXTERNAL_HOLDS
@@ -198,6 +212,7 @@ object Radio {
         private fun openStream() = device.kind?.let { kind ->
             GpsStream(kind, {
                 fixAt = SystemClock.elapsedRealtime()
+                gpsBeat.add(it.t)
                 listener?.onFix(it)
             }, { listener?.onForce(it) }) { message, force -> tell(LinkStatus(LinkState.ON, message.satellites, message.fix != null, force)) }
         }
@@ -285,8 +300,14 @@ object Radio {
             subscribe(all.getValue(line.first))
             val out = all.getValue(line.second)
             val elm = Elm(
-                write = { send(out, it.toByteArray(Charsets.ISO_8859_1)) }, wanted = { CarData.asked(measuring) },
-                onValues = { listener?.onObd(SystemClock.elapsedRealtimeNanos() / 1e9, it) },
+                write = { send(out, it.toByteArray(Charsets.ISO_8859_1)) }, wanted = { if (teacher != null) listOf(ObdValue.PEDAL, ObdValue.RPM) else CarData.asked(measuring) },
+                onValues = {
+                    val pupil = teacher
+                    if (pupil != null) pupil.add(clock, it) else {
+                        countObd(it)
+                        listener?.onObd(clock, it)
+                    }
+                },
                 onReady = { offers, codes, net ->
                     Runs.saveOffers(offers, codes, net)
                     tell(LinkStatus(LinkState.ON))

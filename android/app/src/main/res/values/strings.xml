@@ -12,11 +12,11 @@
     <string name="phase_early_detail">The time starts at %1$d %2$s</string>
     <string name="phase_braking_detail">Accelerate above %1$d %2$s, then brake</string>
     <string name="phase_settling">Wait at standstill</string>
-    <string name="phase_settling_detail">Sensor initialising, do not move the phone</string>
+    <string name="phase_settling_detail">Do not move the phone, sensor initialising</string>
     <string name="phase_ready">Ready</string>
     <string name="phase_ready_detail">Do not move the phone, timing starts on launch</string>
     <string name="phase_off_box">Mount the RaceBox securely and do not move it after starting</string>
-    <string name="phase_settling_box">Sensor initialising, do not move the RaceBox</string>
+    <string name="phase_settling_box">Do not move the RaceBox, sensor initialising</string>
     <string name="phase_ready_box">Do not move the RaceBox, timing starts on launch</string>
     <string name="device_satellites_force">Connected, %1$d satellites, also measures acceleration</string>
     <string name="meters">Meters</string>
@@ -80,7 +80,7 @@
     <string name="next">Next</string>
     <string name="stop_on_disconnect">Stop when Android Auto disconnects</string>
     <string name="idle_never">Never</string>
-    <string name="car_play_starts">Start with Play</string>
+    <string name="car_play_starts">Start measuring with play, phone or smartwatch</string>
     <string name="car_end_detail">Turn off GPS and sensor</string>
 
     <string name="new_best">New best – %1$s better</string>
@@ -317,8 +317,6 @@
     <string name="set_start_detail">%1$s, stops after %2$d min parked</string>
     <string name="set_start_never">%1$s, no automatic stop</string>
     <string name="voice_detail">Voice output after each run via phone or vehicle</string>
-    <string name="devices_hint">External GPS increases accuracy. An OBD adapter provides vehicle data such as torque and boost pressure. Both can be used in parallel.</string>
-    <string name="device_remove">Remove %1$s</string>
     <string name="device_connect">Connect</string>
     <string name="device_off">Bluetooth is off</string>
     <string name="device_denied">Bluetooth access not permitted</string>
@@ -336,7 +334,6 @@
     <string name="search_all">All devices in range. Select the OBD adapter.</string>
     <string name="search_missing">OBD adapter not found</string>
     <string name="obd_data">Vehicle data</string>
-    <string name="obd_most">%1$s are polled at the highest rate, all other values with lower priority.</string>
     <string name="obd_offers">Only values supported by the vehicle are listed.</string>
     <string name="obd_unknown">Availability depends on the vehicle. After the first connection only supported values are listed.</string>
     <string name="obd_rpm">Engine speed</string>
@@ -387,7 +384,7 @@
     <string name="design_dark">Dark</string>
     <string name="device_external">External GPS</string>
     <string name="device_add_gps">RaceBox or dragy for up to 25 Hz</string>
-    <string name="device_add_obd">Connect adapter</string>
+    <string name="device_add_obd">Vehicle data such as torque and boost</string>
     <string name="search_gps">Searching for RaceBox and dragy. Switch the device on and keep it in range.</string>
     <string name="search_obd">Searching for OBD adapters. Plug in the adapter and switch the ignition on.</string>
     <string name="motor">Analysis</string>
@@ -400,8 +397,8 @@
     <string name="obd_trim_long">Long fuel trim</string>
     <string name="obd_cat_front">Cat front</string>
     <string name="obd_cat_rear">Cat rear</string>
-    <string name="obd_speed">Speed from OBD</string>
-    <string name="obd_speed_detail">Replaces the phone GPS speed while the adapter is connected. Higher rate, available without GPS reception, calibrated against GPS. External GPS takes priority.</string>
+    <string name="obd_speed">Speed from the OBD adapter</string>
+    <string name="obd_speed_detail">Replaces the phone GPS. External GPS takes precedence.</string>
     <string name="code_p0299">boost too low</string>
     <string name="code_p0234">boost too high</string>
     <string name="code_p0171">mixture too lean</string>
@@ -443,7 +440,7 @@
     <string name="power_curve">Power curve</string>
     <string name="power_missing">Not enough vehicle data for the evaluation.</string>
     <string name="power_missing_weight">The vehicle does not report torque. With the weight stored in the garage it is estimated.</string>
-    <string name="pedal_teach">Teach the accelerator: ignition on, engine off, open “Live” and press the pedal all the way down once. This lets the app detect full load reliably.</string>
+    <string name="pedal_teach">Teach accelerator</string>
     <string name="power_partial">Higher values are possible at full load.</string>
     <string name="power_pedal">Maximum pedal position: %1$s %%.</string>
     <string name="power_counts">This is treated as full load.</string>
@@ -481,7 +478,6 @@
     <string name="stock_word">Stock</string>
     <string name="comparison">Comparison</string>
     <string name="power_driven">Estimated power from acceleration</string>
-    <string name="difference">Change</string>
     <string name="apple_colors">iPhone color scheme</string>
     <string name="apple_colors_detail">Surfaces and accents as in the iPhone app</string>
     <string name="calibration_short">Calib.</string>
@@ -661,16 +657,15 @@
     <string name="top_hint">Transparent: content remains visible behind title and buttons while scrolling.</string>
     <string name="stay_heading">Standby with Android Auto connected</string>
     <string name="stay_hint">With Android Auto connected, devices stay connected even when the phone is locked, and measurements can be started in the vehicle, on the smartwatch or from the notification. Without Android Auto only a running measurement continues.</string>
-    <string name="ready_title">Standby</string>
-    <string name="ready_text">Start in the vehicle, on the smartwatch or here</string>
+    <string name="ready_text">Start measuring with Android Auto, phone or smartwatch</string>
     <string name="ready_end">End</string>
     <string name="select_all">Select all</string>
     <string name="select_none">Select none</string>
-    <string name="measured_hint">Selected values are recorded and shown as tiles on “Measure” and “Live”. What is shown after a run is set under “Display”.</string>
-    <string name="record_all">Record further values for the analysis</string>
-    <string name="record_all_on">Values not selected are still recorded for the analysis but not shown as tiles.</string>
+    <string name="measured_hint">These values are recorded and shown as tiles on the “Measure” and “Live” tabs.</string>
+    <string name="record_all">Record all values for the analysis</string>
+    <string name="record_all_on">Values not selected are also recorded for the analysis, but not shown as tiles on the “Measure” and “Live” tabs.</string>
     <string name="record_all_off">Only selected values are polled, at a higher rate. The analysis is then limited, for example condition and shift points.</string>
-    <string name="seen_hint">Applies to best values, run details, charts, map and comparison. Only recorded values are shown. What is recorded is set under “Measurement”.</string>
+    <string name="seen_hint">These values are shown in best values, run details, charts, map and comparison if they were recorded. What is recorded is set under “Measuring”.</string>
     <string name="gps_source">GPS source</string>
     <string name="gyro_source">Gyro source</string>
     <string name="place_accuracy">Position accuracy</string>
@@ -723,7 +718,6 @@
     <string name="side_most">highest value</string>
     <string name="side_left">left</string>
     <string name="side_right">right</string>
-    <string name="both_sides">L %1$s · R %2$s</string>
     <string name="dashed_best">Previous best run, %1$s</string>
     <string name="fold">Collapse values</string>
     <string name="unfold">Expand values</string>
@@ -741,7 +735,6 @@
     <string name="compare_turned">Different directions of travel: slope and wind affect the runs differently.</string>
     <string name="compare_same">Good comparability: starting points %1$d m apart.</string>
     <string name="compare_apart">Distance between starting points: %1$s. The comparison is more accurate from an identical starting point.</string>
-    <string name="compare_colors">Green: better than run 2. Orange: worse. Grey: no relevant difference.</string>
     <string name="run_number">Run %1$d</string>
     <string name="speed_there">Speed there</string>
     <string name="peaks">Peak values</string>
@@ -792,6 +785,11 @@
     <string name="detail_oil">Oil, max.</string>
     <string name="detail_exhaust">Exhaust, max.</string>
     <string-array name="news_1_28">
+        <item>Teach the accelerator: the app knows the actual pedal travel and detects full load reliably, found under Devices, OBD adapter</item>
+        <item>Sampling rate of GPS and OBD: measured, in the status bar and in the run details</item>
+        <item>Values: free order, estimated OBD sampling rate depending on the selection</item>
+        <item>Devices: a page of its own for external GPS and OBD adapter</item>
+        <item>Calibration: starts afresh at every start of measuring at standstill</item>
         <item>All texts in the app phrased more technically and precisely</item>
         <item>Interactive link: much shorter so that messengers no longer cut it off</item>
         <item>Sharing: now grouped into report, exchange with Nullhundert and raw data</item>
@@ -964,9 +962,9 @@
     <string name="pro_row_have">Unlocked</string>
     <string name="pro_row_test">Unlocked, test version</string>
     <string name="pro_car">Android Auto and smartwatch</string>
-    <string name="pro_car_detail">In the vehicle and on the smartwatch: start &amp; stop measuring, change the goal, results</string>
+    <string name="pro_car_detail">Start &amp; stop measuring, change the goal, results</string>
     <string name="pro_devices">External GPS and OBD devices</string>
-    <string name="pro_devices_detail">Connection of RaceBox or dragy for 25 Hz GPS, OBD2 (ELM327 BLE) for diagnostic values from the car</string>
+    <string name="pro_devices_detail">Connection of RaceBox or dragy for 25Hz GPS, OBD2 (ELM327 BLE) for diagnostic values from the car</string>
     <string name="pro_engine_detail">Power curve, engine condition, comparison of two runs, calculation tools</string>
     <string name="pro_shift">Shift advice</string>
     <string name="pro_shift_detail">Visual and acoustic hint for the recommended gear change</string>
@@ -1011,4 +1009,48 @@
     <string name="guide_level_text">The orientation is determined automatically at standstill and refined while accelerating. It can be started manually via “Calibration” in the status line.</string>
     <string name="guide_after">Evaluation</string>
     <string name="guide_after_text">“Runs” contains times and charts, “Analysis” the comparison of two runs and the engine data. Selection and order of the tiles are defined in the settings.</string>
+    <string name="still_phone">Do not move the phone</string>
+    <string name="still_box">Do not move the RaceBox</string>
+    <string name="values_during">Values during the run</string>
+    <string name="values_after">Values after the run</string>
+    <string name="scope_during">During the run</string>
+    <string name="scope_after">After the run</string>
+    <string name="obd_data_via">Vehicle data (via OBD)</string>
+    <string name="about">approx. %1$s</string>
+    <string name="gps_rate">GPS sampling rate</string>
+    <string name="obd_rate_rpm">OBD sampling rate, engine speed</string>
+    <string name="obd_rate_guess">OBD sampling rate, estimated</string>
+    <string name="obd_rate_core">Engine speed and vehicle speed are polled at approx. %1$s.</string>
+    <string name="device_untaught">Connected, accelerator not taught yet</string>
+    <string name="device_word">Device</string>
+    <string name="device_gps_hint">External GPS improves accuracy and replaces the phone GPS as long as it delivers values.</string>
+    <string name="device_obd_hint">The sampling rate depends on the adapter, the vehicle and the number of values.</string>
+    <string name="device_drop">Remove device</string>
+    <string name="device_drop_ask">Remove %1$s?</string>
+    <string name="device_drop_yes">Remove</string>
+    <string name="device_drop_hint">You can connect it again at any time.</string>
+    <string name="pedal_travel">Pedal travel</string>
+    <string name="pedal_direct">Value via OBD</string>
+    <string name="pedal_curve">Travel</string>
+    <string name="pedal_untaught">not taught yet</string>
+    <string name="pedal_none">not available</string>
+    <string name="pedal_start">Teach accelerator travel</string>
+    <string name="pedal_again">Teach accelerator travel again</string>
+    <string name="pedal_hint" formatted="false">Many vehicles report less than 100 % even with the pedal fully pressed. Once taught, the app shows the actual pedal travel and detects full load reliably. Applies to the selected vehicle.</string>
+    <string name="pedal_none_hint">This vehicle does not transmit the accelerator position.</string>
+    <string name="pedal_step_park">Park the vehicle safely. Ignition on, engine off.</string>
+    <string name="pedal_step_rest">Do not touch the pedal until the app moves on.</string>
+    <string name="pedal_step_press">Slowly press the pedal all the way, with an automatic past the pressure point (kickdown), then release.</string>
+    <string name="pedal_connect">Connect the adapter and switch the ignition on.</string>
+    <string name="pedal_engine">Engine is running. Switch it off to teach the pedal.</string>
+    <string name="pedal_wait">Waiting for values from the vehicle.</string>
+    <string name="pedal_rest">Do not touch the pedal</string>
+    <string name="pedal_press">Now press all the way and release</string>
+    <string name="pedal_done">Accelerator taught</string>
+    <string name="pedal_value">Value from the vehicle</string>
+    <string name="pedal_low">Released</string>
+    <string name="pedal_high">Fully pressed</string>
+    <string name="pedal_saved" formatted="false">From now on this range counts as 0 to 100 % pedal travel, also for saved runs with this vehicle.</string>
+    <string name="pedal_close">Done</string>
+    <string name="pedal_repeat">Repeat</string>
 </resources>

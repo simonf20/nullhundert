@@ -18,8 +18,8 @@ android {
         applicationId = "de.nullhundert.app"
         minSdk = 28
         targetSdk = 36
-        versionCode = 38
-        versionName = "1.28.3"
+        versionCode = 39
+        versionName = "1.28.4"
         // Schlüssel für Google Maps, kommt beim Bauen auf GitHub aus den Secrets. Ohne ihn zeigt die App die Karte von OpenStreetMap.
         val mapsKey = System.getenv("MAPS_API_KEY").orEmpty()
         manifestPlaceholders["mapsKey"] = mapsKey

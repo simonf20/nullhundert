@@ -89,7 +89,7 @@ fun engineOf(run: SavedRun, codes: List<String>? = null): EngineInfo {
     val ccm = run.car?.ccm ?: 0
     return Motor.analyse(
         run.result.curve, run.info.obd, kg, run.car?.fuel, codes, CarData.gears(run), if (Runs.grossCurve) (if (run.info.net) -ccm else 0) else if (run.info.net) 0 else ccm,
-        if (ccm > 0) (if (Runs.grossCurve) 0 else ccm) else if (run.info.net) null else 0, CarData.pedal(run), ccm, run.info.road?.pressure
+        if (ccm > 0) (if (Runs.grossCurve) 0 else ccm) else if (run.info.net) null else 0, CarData.pedal(run), ccm, run.info.road?.pressure, CarData.taught(run)
     )
 }
 
@@ -403,12 +403,8 @@ internal fun PowerCurve(run: SavedRun, raw: EngineInfo, second: EngineInfo? = nu
             Legend(stringResource(R.string.obd_power), "${number(power.value)} ${Units.powerName}", stringResource(R.string.at_rpm, "${power.rpm}", unit), POWER, right = true)
         }
         PowerChart(info, other, power.rpm, front == 1)
-        if (info.pedal != null || !info.full) Soft(
-            listOfNotNull(
-                info.pedal?.let { stringResource(R.string.power_pedal, number(it)) },
-                if (!info.full) stringResource(if (info.pedal != null && !run.info.demo && !Motor.pedalKnown(CarData.pedal(run))) R.string.pedal_teach else R.string.power_partial) else if ((info.pedal ?: 100.0) < 92) stringResource(R.string.power_counts) else null,
-            ).joinToString(" ")
-        )
+        info.pedal?.let { Soft(stringResource(R.string.power_pedal, number(it))) }
+        if (!info.full || (info.pedal ?: 100.0) < 92) Soft(stringResource(if (info.full) R.string.power_counts else R.string.power_partial))
         val known = (run.car?.ccm ?: 0) > 0
         val without = if (known) !grossCurve else run.info.net
         Soft(
@@ -627,13 +623,13 @@ private enum class ValueGroup(@param:StringRes val title: Int, val keys: List<Ob
 
 @Composable
 private fun Values(run: SavedRun, wanted: List<ObdValue>) {
-    val there = wanted.filter { it in run.info.obd }
+    val there = wanted.filter { it in run.info.obd } // in der gewählten Reihenfolge
     val groups = ValueGroup.entries.filter { group -> group.keys.any { it in there } }
     var picked by rememberSaveable { mutableStateOf(ValueGroup.DRIVE) }
     val group = if (picked in groups) picked else groups.firstOrNull() ?: return
     Heading(stringResource(R.string.courses))
     if (groups.size > 1) Choice(groups, group, { picked = it }) { stringResource(it.title) }
-    InfoCard { EngineCharts(run, group.keys.filter { it in there }) }
+    InfoCard { EngineCharts(run, there.filter { it in group.keys }) }
 }
 
 @Composable

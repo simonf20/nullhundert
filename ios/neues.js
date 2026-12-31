@@ -8,6 +8,11 @@ export const VERSION = app.expo.version;
 
 const NEWS = [
   ['1.28', [
+    'Gaspedal anlernen: Die App erkennt den tatsächlichen Pedalweg und Volllast zuverlässig, zu finden unter Geräte, OBD-Adapter',
+    'Abtastrate von GPS und OBD: gemessen, in der Statusbar und in den Fahrtdetails',
+    'Messwerte: Reihenfolge frei wählbar, geschätzte OBD-Abtastrate je nach Auswahl',
+    'Geräte: eigene Seite für externes GPS und OBD-Adapter',
+    'Kalibrierung: beginnt bei jedem Messstart im Stand neu',
     'Alle Texte der App sachlicher und fachlicher formuliert',
     'Interaktiver Link: deutlich kürzer, damit Messenger ihn nicht mehr abschneiden',
     'Teilen: neu gegliedert in Bericht, Austausch mit Nullhundert und Rohdaten',

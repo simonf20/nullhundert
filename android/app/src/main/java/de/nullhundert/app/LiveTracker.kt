@@ -33,8 +33,8 @@ class Live(
     val peakRight: Double = 0.0,
 )
 
-/** good heißt genau genug zum Messen, source ist ein externes GPS. */
-class GpsStatus(val on: Boolean = false, val good: Boolean = false, val source: GpsKind? = null, val accuracy: Double? = null)
+/** good heißt genau genug zum Messen, source ist ein externes GPS, rate seine gemessene Abtastrate in Hz. */
+class GpsStatus(val on: Boolean = false, val good: Boolean = false, val source: GpsKind? = null, val accuracy: Double? = null, val rate: Double? = null)
 
 private const val HOLD = 30_000L // ms, so lange gilt im Stand der letzte GPS-Wert
 
@@ -79,8 +79,8 @@ class GpsSignal {
     }
 
     /** Im Stand meldet sich das GPS seltener, dann gilt der letzte Wert länger. */
-    fun status(now: Long = System.currentTimeMillis()) =
-        if (at > 0 && now - at < if (still) HOLD else 6000) GpsStatus(true, good, source, accuracy) else GpsStatus()
+    fun status(now: Long = System.currentTimeMillis(), rate: Double? = null) =
+        if (at > 0 && now - at < if (still) HOLD else 6000) GpsStatus(true, good, source, accuracy, rate) else GpsStatus()
 }
 
 /**
@@ -101,6 +101,7 @@ class LiveTracker {
     private var offSince = Double.NaN
     private var boxed = false
     private var signal = GpsSignal()
+    private var beat = Beat() // wie oft das GPS Werte liefert
     private var seen = 0L // Uhrzeit des letzten GPS-Werts
     private var wanted = false // Von Hand gewünscht, dann bleibt auch die angenommene Richtung gespeichert
     private var missed = 0 // So oft passte der Sensor zuletzt nicht zum GPS
@@ -157,16 +158,19 @@ class LiveTracker {
     }
 
     /**
-     * Von vorn, etwa beim Start der Messung. War in other gerade noch GPS da, liegt das Handy noch gleich und die gelernte Fahrtrichtung gilt weiter.
+     * Von vorn. War in other gerade noch GPS da, liegt das Handy noch gleich und die gelernte Fahrtrichtung gilt weiter.
+     * Mit renew, also beim Start der Messung, bestimmt die App im Stand die Ruhelage immer neu. In Fahrt ginge das nicht, dort bleibt sie.
      * other ist, wer zuletzt gemessen hat: der Messdienst oder die Seite in der App.
      */
-    fun restart(other: LiveTracker) {
+    fun restart(other: LiveTracker, renew: Boolean = false) {
         val same = System.currentTimeMillis() - other.seen < 60_000
         signal = other.signal
         val sums = listOf(other.w, other.wa, other.waa)
         val means = listOf(other.wm, other.wam)
         val axes = listOf(other.rest, other.forward, other.right)
         val box = other.boxed
+        val stands = other.speed < MOVING
+        beat = other.beat
         reset()
         if (!same) return
         w = sums[0]
@@ -174,10 +178,11 @@ class LiveTracker {
         waa = sums[2]
         wm = means[0]
         wam = means[1]
+        boxed = box
+        if (renew && stands) return
         rest = axes[0]
         forward = axes[1]
         right = axes[2]
-        boxed = box
     }
 
     /** Die RaceBox misst die Beschleunigung. */
@@ -255,6 +260,12 @@ class LiveTracker {
             val asked = wanted
             // RaceBox: x zeigt nach vorn. Handy in der Halterung: Der Rücken zeigt nach vorn, flach liegend die Oberkante.
             val front = if (boxed) Vec(1.0, 0.0, 0.0) else if (kotlin.math.abs(slow.z) < 0.8 * slow.length) Vec(0.0, 0.0, -1.0) else Vec(0.0, 1.0, 0.0)
+            // Aus einer anderen Lage gelernt
+            w = 0.0
+            wa = 0.0
+            waa = 0.0
+            wm = Vec(0.0, 0.0, 0.0)
+            wam = Vec(0.0, 0.0, 0.0)
             if (align(slow, front) && asked) keep()
         }
     }
@@ -346,6 +357,7 @@ class LiveTracker {
     /** Zwischenwert eines externen GPS: Das Tempo ist damit immer frisch, gelernt wird weiter nur einmal pro Sekunde. */
     fun quick(fix: Fix) {
         if (fix.source == GpsKind.OBD) return
+        beat.add(fix.t)
         seen = System.currentTimeMillis()
         speed = if (fix.speed < 0.4) 0.0 else fix.speed
         base = Base(fix.t, fix.speed, base?.rate ?: 0.0)
@@ -356,6 +368,7 @@ class LiveTracker {
     fun onWeak(accuracy: Double?) = signal.note(Fix(time, 0.0, 3.0, accuracy = accuracy, guess = true))
 
     fun onFix(fix: Fix) {
+        beat.add(fix.t)
         signal.note(fix)
         map?.confirm(!fix.guess && fix.speed > DRIVING)
         val before = lastFix
@@ -423,12 +436,13 @@ class LiveTracker {
         val base = rest
         val ahead = forward
         val side = right
+        val status = signal.status(rate = beat.rate(if (last != null) time else fix?.t ?: 0.0))
         if (base == null || ahead == null || side == null) {
-            return Live(speed * 3.6, false, 0.0, 0.0, 0.0, 0.0, 0.0, gps, peakSpeed, fix?.source, fix?.accuracy, boxed, signal.status())
+            return Live(speed * 3.6, false, 0.0, 0.0, 0.0, 0.0, 0.0, gps, peakSpeed, fix?.source, fix?.accuracy, boxed, status)
         }
         val d = smooth - base
         return Live(
-            speed * 3.6, true, (d dot ahead) / G, (d dot side) / G, peakForward, peakBrake, peakSide, gps, peakSpeed, fix?.source, fix?.accuracy, boxed, signal.status(), Runs.gMap.points, peakLeft, peakRight
+            speed * 3.6, true, (d dot ahead) / G, (d dot side) / G, peakForward, peakBrake, peakSide, gps, peakSpeed, fix?.source, fix?.accuracy, boxed, status, Runs.gMap.points, peakLeft, peakRight
         )
     }
 

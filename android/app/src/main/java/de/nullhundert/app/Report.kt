@@ -23,6 +23,7 @@ fun qualityRows(context: Context, run: SavedRun): List<Pair<String, String>> {
         val sign = if (it < 0) "−" else "+"
         "$sign${Garage.decimal(abs(it) * 100, 1)} % ±${Garage.decimal(road.gradeSigma * 100, 1)}"
     }
+    val rates = Takt.of(run)
     val external = run.info.gps != null || run.info.boxed // Die Quellen stehen nur da, wenn nicht beide das Handy sind
     fun height(meters: Int) = "${if (meters < 0) "−" else ""}${abs(meters)}"
     return listOfNotNull(
@@ -32,7 +33,10 @@ fun qualityRows(context: Context, run: SavedRun): List<Pair<String, String>> {
         },
         (context.getString(R.string.gps_source) to (if (run.info.gps == GpsKind.OBD) "Android + OBD" else run.info.gps?.label ?: context.getString(R.string.inner_sensor))).takeIf { external },
         (context.getString(R.string.gyro_source) to (if (run.info.boxed) GpsKind.RACEBOX.label else context.getString(R.string.inner_sensor))).takeIf { external },
-        Track.obdRate(run)?.let { context.getString(R.string.obd_rate) to "${if (it < 10) Garage.decimal(it, 1) else "${it.roundToInt()}"} Hz" },
+        run.info.gpsRate?.let { context.getString(R.string.gps_rate) to Takt.gps(it) },
+        rates?.let { context.getString(R.string.obd_rate) to Takt.hz(it.main) },
+        // Die Drehzahl fährt in jeder Abfrage mit und kommt darum öfter
+        rates?.takeIf { it.rpm > it.main * 1.2 }?.let { context.getString(R.string.obd_rate_rpm) to Takt.hz(it.rpm) },
         context.getString(R.string.place_accuracy) to "±${road.accuracy?.let { if (run.info.gps != null) Garage.decimal(it, 1) else "${it.roundToInt()}" }} m",
         context.getString(R.string.slope) to (slope ?: context.getString(R.string.slope_unknown)),
         Tools.level(run)?.let { context.getString(R.string.level_time) to "${SavedRun.seconds(it.seconds)} s ±${SavedRun.seconds(it.sigma)}" },
@@ -69,10 +73,11 @@ class Report(private val context: Context) {
     }
 
     /** Höchstwerte, nur was in den Einstellungen gewählt ist */
-    private fun peaks(max: Maxima): List<JSONObject> {
-        val forces = listOf(Force.SPEED to max.speed, Force.GAS to max.gas, Force.BRAKE to max.brake, Force.SIDE to max.side).filter { (key, value) -> key in Runs.seenForces && value > 0 }
+    private fun peaks(max: Maxima, taught: Pair<Double, Double>?): List<JSONObject> {
+        val all = mapOf(Force.SPEED to max.speed, Force.GAS to max.gas, Force.BRAKE to max.brake, Force.SIDE to max.side)
+        val forces = Runs.seenForces.map { it to all.getValue(it) }.filter { it.second > 0 }
             .map { (key, value) -> if (key == Force.SPEED) listOf(text(key.title), "${Units.toUnit(value).toInt()}", Units.name) else listOf(text(key.title), Garage.decimal(value, 2), "g") }
-        val obd = Runs.obdValues.mapNotNull { key -> max.obd[key]?.let { listOf(text(key.title), Garage.decimal(key.shown(it), key.digits).replace('-', '−'), key.unit) } }
+        val obd = Runs.obdValues.mapNotNull { key -> max.obd[key]?.let { if (key == ObdValue.PEDAL && taught != null) PedalTeacher.share(taught, it) else it }?.let { listOf(text(key.title), Garage.decimal(key.shown(it), key.digits).replace('-', '−'), key.unit) } }
         return listOfNotNull(card(R.string.report_peaks, forces), card(R.string.report_obd, obd))
     }
 
@@ -86,7 +91,7 @@ class Report(private val context: Context) {
         .put("open", JSONObject().put("title", text(R.string.report_made)).put("text", text(R.string.report_made_text)))
 
     private fun JSONObject.curves(data: Channels, track: List<TrackPoint>) = apply {
-        val kinds = Kind.all(data.only { it in Runs.obdValues }).filter { it.key != "way" }
+        val kinds = Kind.all(data.only(Runs.obdValues)).filter { it.key != "way" }
         // Höhe zuletzt, wie auf dem iPhone
         val series = kinds.sortedBy { it.key == "height" }.map { kind ->
             JSONObject().put("name", text(kind.title)).put("unit", kind.unit).put("digits", kind.digits)
@@ -134,7 +139,7 @@ class Report(private val context: Context) {
         val time = (if (run.info.demo) "${text(R.string.demo)}, " else "") + run.date()
         return frame(run.headline.title, run.headlineValue, run.headlineUnit, time, run.car)
             .put("side", run.headlineSide?.let { "${it.first} ${it.second}" }.orEmpty()).put("note", note.joinToString())
-            .put("lead", lead.size).put("cards", JSONArray(lead + peaks(Maxima.of(listOf(run))))).put("tables", JSONArray(tables))
+            .put("lead", lead.size).put("cards", JSONArray(lead + peaks(Maxima.of(listOf(run)), CarData.taught(run)))).put("tables", JSONArray(tables))
             .put("zero", Track.finer(run, from).roundToInt()).put("marker", Track.finer(run, to).roundToInt())
             .curves(data, if (run.info.track.size > 1) Track.course(run.info.track, data.way, data.step) else emptyList())
     }
@@ -143,7 +148,7 @@ class Report(private val context: Context) {
     fun of(drive: Drive, points: List<DrivePoint>) = Units.asMain { driveOf(drive, points) }
 
     private fun driveOf(drive: Drive, points: List<DrivePoint>): JSONObject {
-        val data = DriveRecorder.channels(points, drive.obd, 1200)
+        val data = DriveRecorder.channels(points, drive.obd, 1200).travel(CarData.taught(drive.owner))
         val (value, unit) = distanceText(drive.meters).split(' ')
         val whole = points.track()
         val rows = listOf(
@@ -152,7 +157,7 @@ class Report(private val context: Context) {
             listOf(text(R.string.climb), "${drive.climb.roundToInt()} m")
         )
         return frame(text(R.string.drive_title), value, unit, shortMoment(drive.time), drive.vehicle)
-            .put("lead", 0).put("cards", JSONArray(peaks(Maxima.of(emptyList(), listOf(drive))))).put("tables", JSONArray(listOfNotNull(table(R.string.report_details, null, rows))))
+            .put("lead", 0).put("cards", JSONArray(peaks(Maxima.of(emptyList(), listOf(drive)), CarData.taught(drive.owner)))).put("tables", JSONArray(listOfNotNull(table(R.string.report_details, null, rows))))
             .put("zero", 0).put("marker", 0).put("speed", max(1, (data.speed.size * data.step / 60).roundToInt()))
             .curves(data, data.speed.indices.map { i -> Track.placeAt(whole, i * data.step).let { TrackPoint(i * data.step, it.lat, it.lon) } })
     }
