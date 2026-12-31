@@ -681,7 +681,7 @@ const RECENT = 10 * 60000; // So lange bleibt ein verlorener OBD-Adapter rot
 export const STATUS_LOOKS = [['one', 'Eine Kachel'], ['three', 'Drei Kacheln'], ['none', 'Ohne Kachel']];
 
 const TURN = 5000; // ms, so lange steht jede Angabe im Statuslauf
-const BRIEF = [8000, 2000]; // ms, während der Messung: Abweichung, dann kurz die Satelliten
+const BRIEF = [8000, 2000]; // ms, während der Messung: Abweichung, dann kurz die Quelle
 /** Kurzer Name des OBD-Adapters für die Statuszeile */
 const shortName = (name) => name.split(/[\s_]+/).slice(0, 2).join(' ').slice(0, 14);
 
@@ -699,7 +699,7 @@ function Turning({ text, style }) {
 /**
  * Status auf „Messen“ und „Live“: GPS, Kalibrierung und OBD in einer Zeile. Der Punkt bleibt stehen, der Text daneben wechselt. look = Schlüssel aus STATUS_LOOKS.
  * Vor der Messung lösen sich GPS, Abweichung, Satelliten und Abtastrate ab, im selben Takt Kalibrierung und RaceBox Gyro sowie OBD, seine Abtastrate und der Name des Adapters. Was nicht bekannt ist, fällt weg.
- * Während der Messung (measuring) bleibt die Abweichung stehen, die Satelliten kommen kurz dazwischen, bei OBD steht dauerhaft die Abtastrate. Ohne turning wechselt ein Tipp auf GPS.
+ * Während der Messung (measuring) bleibt die Abweichung stehen, die Quelle samt Abtastrate kommt kurz dazwischen, bei OBD steht dauerhaft die Abtastrate. Ohne turning wechselt ein Tipp auf GPS.
  * idle = Es ist kein Sensor an, etwa ohne Erlaubnis für den Standort. obd = { on, untaught, lost, name, rate(), onOpen }, untaught = das Gaspedal ist noch nicht angelernt, dann orange, lost = wann die Verbindung abbrach. onCalibrate richtet den Sensor neu aus.
  */
 export function SourceBar({ live: source, look, turning, measuring, idle, obd, onCalibrate }) {
@@ -716,7 +716,10 @@ export function SourceBar({ live: source, look, turning, measuring, idle, obd, o
   // Kommt das Tempo vom OBD-Adapter, liefert das Handy-GPS nur noch Ort und Abgleich
   const kind = on && (status.source === 'obd' ? 'OBD' : GPS_KINDS[status.source]?.label);
   const gps = [spread, count].filter(Boolean);
-  const steps = measuring && gps.length ? gps : [kind ? `${kind} GPS` : 'GPS', ...gps, on && rate && gpsHz(rate)].filter(Boolean);
+  const name = kind ? `${kind} GPS` : 'GPS';
+  // Während der Messung steht kurz die Quelle samt Abtastrate da. Beim Tempo vom Adapter gehört die Rate zu OBD und steht dort.
+  const from = on && rate && status.source !== 'obd' ? `${kind || 'GPS'} ${gpsHz(rate)}` : name;
+  const steps = measuring ? [spread, from].filter(Boolean) : [name, ...gps, on && rate && gpsHz(rate)].filter(Boolean);
   const time = Date.now();
   const at = !turning ? taps : measuring ? (time % (BRIEF[0] + BRIEF[1]) < BRIEF[0] ? 0 : 1) : Math.floor(time / TURN);
   const adapter = obd.on && obd.name ? shortName(obd.name) : null;
@@ -733,7 +736,7 @@ export function SourceBar({ live: source, look, turning, measuring, idle, obd, o
   return (
     <View style={[styles.sources, three ? { gap: 8, paddingHorizontal: 0 } : look === 'one' && { backgroundColor: C.card, borderRadius: 20, borderCurve: 'continuous', paddingVertical: 8, paddingHorizontal: 12 }]}>
       <Pressable
-        accessibilityRole="button" accessibilityLabel={`${[kind ? `${kind} GPS` : 'GPS', ...gps].join(', ')}, ${t(good ? 'gut' : on ? 'ungenau' : 'kein Signal')}`} disabled={steps.length < 2}
+        accessibilityRole="button" accessibilityLabel={`${[name, ...gps].join(', ')}, ${t(good ? 'gut' : on ? 'ungenau' : 'kein Signal')}`} disabled={steps.length < 2}
         onPress={() => setTaps(taps + 1)} style={styles.third}>
         {item(pick(...steps), good ? C.live : asleep ? C.off : C.lost)}
       </Pressable>
