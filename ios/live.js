@@ -68,7 +68,10 @@ export class LiveTracker {
     const { w, wa, waa, wm, wam, axes, boxed, speed } = this;
     const same = Date.now() - this.seen < 60000;
     this.reset();
-    if (same) Object.assign(this, { w, wa, waa, wm, wam, axes: renew && speed < MOVING ? null : axes, boxed });
+    if (!same) return;
+    this.boxed = boxed;
+    // Auch die alte Ausgleichsgerade zählt dann nicht mehr, sonst gälte die alte Richtung gleich wieder
+    if (!(renew && speed < MOVING)) Object.assign(this, { w, wa, waa, wm, wam, axes });
   }
 
   resetPeaks() {
@@ -287,7 +290,7 @@ export class LiveTracker {
   note(fix, now) {
     const s = this.signal;
     const fine = fix.accuracy === undefined || fix.accuracy <= EXACT;
-    const source = fix.source === 'obd' ? null : fix.source ?? null;
+    const source = fix.source ?? null;
     if (!this.status(now).on) this.signal = { at: now, still: fix.speed < 0.5, good: fine, source, accuracy: fix.accuracy, satellites: fix.satellites };
     else {
       s.satellites = fix.satellites;
@@ -315,12 +318,12 @@ export class LiveTracker {
     return on ? { on, good, source, accuracy, satellites } : { on: false, good: false, source: null };
   }
 
-  /** forward und right in g, right nach rechts positiv. aligned: Fahrtrichtung ist bekannt. */
+  /** forward und right in g, right nach rechts positiv. aligned: Fahrtrichtung ist bekannt. settling: Im Stand bestimmt die App sie gerade. */
   current() {
     // Ohne frisches GPS, etwa im Tunnel, ist das Tempo nicht verlässlich. Im Stand kommen die Werte seltener.
     const gps = !!this.lastFix && (this.last?.t ?? this.lastFix.t) - this.lastFix.t < (this.speed < 0.5 ? HOLD / 1000 : 4);
     const status = this.status();
-    const base = { status: status.on ? { ...status, rate: this.pace.rate(this.last?.t ?? this.lastFix?.t) } : status, source: this.lastFix?.source ?? null, accuracy: this.lastFix?.accuracy, boxed: this.boxed, kmh: this.speed * 3.6, gps, aligned: !!this.axes, forward: 0, right: 0 };
+    const base = { status: status.on ? { ...status, rate: this.pace.rate(this.last?.t ?? this.lastFix?.t) } : status, source: this.lastFix?.source ?? null, accuracy: this.lastFix?.accuracy, boxed: this.boxed, kmh: this.speed * 3.6, gps, aligned: !!this.axes, settling: !this.axes && !!this.last && this.speed < MOVING, forward: 0, right: 0 };
     if (this.axes) {
       const d = sub(this.smooth, this.axes.rest);
       base.forward = dot(d, this.axes.ahead) / G;

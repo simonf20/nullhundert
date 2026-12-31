@@ -91,21 +91,10 @@ function ValueLists({ forces, keys, chosen, onForces, onKeys, hint }) {
     <>
       <Text accessibilityRole="header" style={s.heading}>{t('Fahrdynamik')}</Text>
       <PickList all={Object.keys(FORCES)} chosen={forces} names={(key) => [t(FORCES[key])]} onChange={onForces} />
-      <Text accessibilityRole="header" style={s.heading}>{t('Fahrzeugdaten (über OBD)')}</Text>
+      <Text accessibilityRole="header" style={s.heading}>{t('Fahrzeugdaten (OBD)')}</Text>
       {hint}
       <PickList quick all={keys} chosen={chosen} names={(key) => [t(VALUES[key].name), unitText(VALUES[key].unit)]} onChange={onKeys} />
     </>
-  );
-}
-
-/** Kopf der beiden Blätter: wofür die Auswahl gilt */
-function Scope({ title, children }) {
-  const { s } = useTheme();
-  return (
-    <View style={[s.card, { gap: 4 }]}>
-      <Text style={s.strong}>{title}</Text>
-      <Text style={s.soft}>{children}</Text>
-    </View>
   );
 }
 
@@ -130,7 +119,7 @@ export function MeasuredPicker({ cfg, onChange, expect }) {
   const rate = expect(cfg);
   return (
     <DragSheet>
-      <Scope title={t('Während der Fahrt')}>{t('Diese Werte werden aufgezeichnet und in den Tabs „Messen“ und „Live“ als Kacheln angezeigt.')}</Scope>
+      <Text style={[s.soft, styles.hint]}>{t('Diese Werte werden aufgezeichnet und in den Tabs „Messen“ und „Live“ als Kacheln angezeigt.')}</Text>
       <ValueLists
         forces={cfg.forces} keys={keys} chosen={cfg.measured} onForces={(forces) => onChange({ forces })} onKeys={(measured) => onChange({ measured })}
         hint={(
@@ -166,7 +155,7 @@ export function ValuePicker({ cfg, onChange }) {
   const { s } = useTheme();
   return (
     <DragSheet>
-      <Scope title={t('Nach der Fahrt')}>{t('Diese Werte werden in Bestwerten, Fahrtdetails, Diagrammen, Karte und Vergleich angezeigt, sofern sie aufgezeichnet wurden. Was aufgezeichnet wird, legt „Messung“ fest.')}</Scope>
+      <Text style={[s.soft, styles.hint]}>{t('Diese Werte werden in Bestwerten, Fahrtdetails, Diagrammen, Karte und Vergleich angezeigt, sofern sie aufgezeichnet wurden.')}</Text>
       <ValueLists
         forces={cfg.seenForces} keys={Object.keys(VALUES)} chosen={cfg.obdValues} onForces={(seenForces) => onChange({ seenForces })} onKeys={(obdValues) => onChange({ obdValues })} />
       <Text style={[s.soft, styles.hint]}>{t('Reihenfolge über den Griff rechts ändern.')}</Text>

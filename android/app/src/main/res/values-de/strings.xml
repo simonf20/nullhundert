@@ -663,7 +663,7 @@
     <string name="record_all">Alle Werte für die Analyse erfassen</string>
     <string name="record_all_on">Nicht ausgewählte Werte werden für die Analyse mit erfasst, jedoch nicht als Kachel im Tab „Messen“ und „Live“ angezeigt.</string>
     <string name="record_all_off">Nur ausgewählte Werte werden abgefragt, dafür mit höherer Abtastrate. Die Analyse ist dann eingeschränkt, z.\u00A0B. bei Zustand und Schaltpunkten.</string>
-    <string name="seen_hint">Diese Werte werden in Bestwerten, Fahrtdetails, Diagrammen, Karte und Vergleich angezeigt, sofern sie aufgezeichnet wurden. Was aufgezeichnet wird, legt „Messung“ fest.</string>
+    <string name="seen_hint">Diese Werte werden in Bestwerten, Fahrtdetails, Diagrammen, Karte und Vergleich angezeigt, sofern sie aufgezeichnet wurden.</string>
     <string name="gps_source">GPS Quelle</string>
     <string name="gyro_source">Gyro Quelle</string>
     <string name="place_accuracy">Positionsgenauigkeit</string>
@@ -690,12 +690,13 @@
     <string name="spot_far">Startpunkt %1$s entfernt</string>
     <string name="say_spot_in">Noch %1$d Meter</string>
     <string name="say_spot_go">Jetzt</string>
-    <string name="sats">%1$d Satelliten</string>
+    <string name="sats">%1$d Sat.</string>
+    <string name="settling_word">läuft</string>
     <string name="learn_source">Gyrosensor: %1$s</string>
     <string name="inner_sensor">intern Android</string>
     <string name="racebox">RaceBox</string>
     <string name="status_turns">Automatischer Statuslauf</string>
-    <string name="status_turns_detail">GPS, Genauigkeit und Satelliten wechseln alle 5 Sekunden. Während der Messung wird vorrangig die Genauigkeit angezeigt. Ohne Automatik erfolgt der Wechsel durch Antippen.</string>
+    <string name="status_turns_detail">Bezeichnung, Gerät und Werte wechseln alle 5 Sekunden. Während der Messung stehen Abweichung und OBD-Abtastrate da. Ohne Automatik erfolgt der Wechsel durch Antippen von GPS.</string>
     <string name="say_spot_last">Zuletzt hier: %1$s</string>
     <string name="share_link">Interaktiver Link</string>
     <string name="share_link_detail">Interaktiver Bericht im Browser, ohne App und ohne Upload</string>
@@ -1011,9 +1012,7 @@
     <string name="still_box">RaceBox nicht bewegen</string>
     <string name="values_during">Messwerte während der Fahrt</string>
     <string name="values_after">Messwerte nach der Fahrt</string>
-    <string name="scope_during">Während der Fahrt</string>
-    <string name="scope_after">Nach der Fahrt</string>
-    <string name="obd_data_via">Fahrzeugdaten (über OBD)</string>
+    <string name="obd_data_via">Fahrzeugdaten (OBD)</string>
     <string name="about">ca. %1$s</string>
     <string name="gps_rate">GPS-Abtastrate</string>
     <string name="obd_rate_rpm">OBD-Abtastrate Drehzahl</string>
@@ -1040,6 +1039,7 @@
     <string name="pedal_step_park">Fahrzeug sicher abstellen. Zündung ein, Motor aus.</string>
     <string name="pedal_step_rest">Pedal nicht berühren, bis die App weiterschaltet.</string>
     <string name="pedal_step_press">Pedal langsam ganz durchtreten, bei Automatik über den Druckpunkt hinaus (Kickdown), dann loslassen.</string>
+    <string name="pedal_busy">Messung beenden, um das Gaspedal anzulernen.</string>
     <string name="pedal_connect">Adapter verbinden und Zündung einschalten.</string>
     <string name="pedal_engine">Motor läuft. Zum Anlernen Motor ausschalten.</string>
     <string name="pedal_wait">Warte auf Werte vom Fahrzeug.</string>

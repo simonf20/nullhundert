@@ -144,15 +144,16 @@ internal val AMBER = Color(0xFFFF9500)
 private const val RECENT = 10 * 60_000L // So lange bleibt ein verlorener OBD-Adapter rot
 
 private const val TURN = 5000L // ms, so lange steht jede Angabe im Statuslauf
-private val BRIEF = longArrayOf(8000, 2000) // ms, während der Messung: Abweichung, dann kurz die Satelliten
+private val BRIEF = longArrayOf(8000, 2000) // ms, während der Messung: wichtigster Wert, dann kurz die Quelle
 
 /** Kurzer Name des OBD-Adapters für die Statuszeile */
-private fun shortName(name: String) = name.split(' ', '_').take(2).joinToString(" ").take(14)
+private fun shortName(name: String) = name.split(' ', '_').first().take(9)
 
 /**
  * Status auf „Messen“ und „Live“: GPS, Kalibrierung und OBD in einer Zeile. Der Punkt bleibt stehen, der Text daneben wechselt.
- * Vor der Messung lösen sich GPS, Abweichung und Satelliten ab, dazu die gemessene Abtastrate, im selben Takt Kalibrierung und RaceBox Gyro sowie OBD, Abtastrate und Name des Adapters. Ist das Gaspedal noch nicht angelernt, ist der Punkt orange und der Hinweis läuft mit. Was nicht bekannt ist, fällt weg.
- * Während der Messung bleibt die Abweichung stehen, die Satelliten kommen kurz dazwischen, daneben stehen Kalibrierung und OBD mit seiner Abtastrate. Ohne Statuslauf wechselt ein Tipp auf GPS.
+ * Vor der Messung stehen zuerst alle drei Bezeichnungen da, danach im selben Takt je ein Wert: GPS mit Quelle, Abweichung, Satelliten und Abtastrate, Kalibrierung mit RaceBox, OBD mit Adapter und Abtastrate. Was nicht bekannt ist, fällt weg.
+ * Während der Messung steht der wichtigste Wert da, bei GPS die Abweichung, bei OBD die Abtastrate, kurz dazwischen die Quelle. Ohne Statuslauf wechselt ein Tipp auf GPS.
+ * Orange heißt: GPS zu ungenau, Kalibrierung läuft gerade oder Gaspedal nicht angelernt. Rot heißt: kein GPS, in Fahrt nicht kalibriert oder Adapter verloren.
  * Ohne live ist kein Sensor an, etwa ohne Erlaubnis für den Standort. onCalibrate richtet den Sensor neu aus, onObd öffnet die Geräte.
  */
 @Composable
@@ -163,7 +164,7 @@ private fun SourceBar(state: UiState, live: Live?, onCalibrate: () -> Unit, onOb
     val satellites = when {
         !gps.on -> null
         state.demo -> 17
-        gps.source != null -> state.devices.find { it.first.kind != null }?.second?.satellites
+        gps.source != null && gps.source != GpsKind.OBD -> state.devices.find { it.first.kind != null }?.second?.satellites
         else -> MotionSensors.used?.takeIf { it > 0 }
     }
     val obd = if (state.demo) Runs.demoObd else state.devices.any { it.first.kind == null && it.second.state == LinkState.ON }
@@ -171,13 +172,24 @@ private fun SourceBar(state: UiState, live: Live?, onCalibrate: () -> Unit, onOb
     val measuring = state.phase != Phase.OFF
     val spread = gps.accuracy?.takeIf { gps.on }?.let { "±${Garage.decimal(it, 1)} m" }
     val count = satellites?.let { stringResource(R.string.sats, it) }
-    val gpsName = gps.source?.label?.takeIf { gps.on }?.let { "$it GPS" } ?: "GPS"
+    // Woher das Tempo kommt: externes GPS oder OBD-Adapter, sonst das Handy selbst
+    val origin = gps.source?.takeIf { gps.on }?.let { if (it == GpsKind.OBD) "OBD" else it.label }
     val details = listOfNotNull(spread, count)
-    val gpsSteps = if (measuring && details.isNotEmpty()) details else listOf(gpsName) + details + listOfNotNull(gps.rate?.takeIf { gps.on }?.let(Takt::gps))
+    // Beim Tempo vom Adapter zählt dessen Abtastrate, sie steht bei OBD
+    val gpsRate = gps.rate?.takeIf { gps.on && gps.source != GpsKind.OBD }?.let(Takt::gps)
+    // Vorn steht immer die Bezeichnung oder während der Messung der wichtigste Wert, danach je ein Wert
+    val gpsSteps = if (measuring) listOfNotNull(spread, listOfNotNull(origin ?: "GPS", gpsRate).joinToString(" | ")) else listOfNotNull("GPS", origin, spread, count, gpsRate)
     val pace = if (obd) Radio.obdRate?.let(Takt::hz) else null
     val untaught = obd && CarData.needsPedal
     val teach = stringResource(R.string.pedal_teach)
     val adapter = if (!obd) null else if (state.demo) stringResource(R.string.demo) else state.devices.find { it.first.kind == null }?.first?.name?.let(::shortName)
+
+    val calibration = stringResource(R.string.calibration)
+    val box = live?.boxed == true
+    val levelSteps = listOfNotNull(calibration, "RaceBox".takeIf { box && !measuring })
+    val obdSteps = if (measuring) (if (pace != null) listOfNotNull(pace, adapter) else listOf("OBD")) else listOfNotNull("OBD", teach.takeIf { untaught }, adapter, pace)
+    // Alle drei beginnen gemeinsam. Wer weniger zu sagen hat, zeigt danach wieder das Erste.
+    val length = maxOf(gpsSteps.size, levelSteps.size, obdSteps.size)
 
     var turn by remember { mutableIntStateOf(0) }
     LaunchedEffect(state.statusTurns, measuring) {
@@ -191,16 +203,16 @@ private fun SourceBar(state: UiState, live: Live?, onCalibrate: () -> Unit, onOb
     fun color(on: Boolean, off: Boolean) = if (on) LIVE_GREEN else if (off) colors.outlineVariant else LOST_RED
 
     @Composable
-    fun RowScope.item(steps: List<String>, color: Color, spoken: String, enabled: Boolean, hint: String?, onClick: () -> Unit) = Column(
-        Modifier.weight(1f).fillMaxHeight().then(if (three) Modifier.clip(RoundedCornerShape(18.dp)).background(colors.surfaceBright) else Modifier.clip(RoundedCornerShape(12.dp)))
+    fun RowScope.item(steps: List<String>, color: Color, spoken: String, enabled: Boolean, hint: String?, width: Float = 1f, onClick: () -> Unit) = Column(
+        Modifier.weight(width).fillMaxHeight().then(if (three) Modifier.clip(RoundedCornerShape(18.dp)).background(colors.surfaceBright) else Modifier.clip(RoundedCornerShape(12.dp)))
             .clickable(enabled = enabled, onClickLabel = hint, role = Role.Button, onClick = onClick).semantics { contentDescription = spoken }
-            .heightIn(min = if (three) 44.dp else 32.dp).padding(horizontal = 6.dp, vertical = if (three) 8.dp else 2.dp),
+            .heightIn(min = if (three) 44.dp else 32.dp).padding(horizontal = 3.dp, vertical = if (three) 8.dp else 2.dp),
         Arrangement.Center, Alignment.CenterHorizontally
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(6.dp).background(color, CircleShape))
             // Eine neue Zahl allein blendet nicht
-            Crossfade(turn % steps.size, label = "Status") { at ->
+            Crossfade((turn % length).takeIf { it < steps.size } ?: 0, label = "Status") { at ->
                 BasicText(
                     steps.getOrElse(at) { steps[0] }, Modifier.clearAndSetSemantics { }, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.bodySmall.digits().copy(color = colors.onSurface, fontSize = 14.sp), autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 14.sp, stepSize = 0.5.sp)
@@ -209,20 +221,18 @@ private fun SourceBar(state: UiState, live: Live?, onCalibrate: () -> Unit, onOb
         }
     }
     val noSignal = stringResource(R.string.source_none)
-    val answer = stringResource(if (aligned) R.string.yes else R.string.no)
+    val answer = stringResource(if (aligned) R.string.yes else if (live?.settling == true) R.string.settling_word else R.string.no)
     val link = stringResource(if (obd) R.string.obd_connected else R.string.obd_missing)
-    val calibration = stringResource(R.string.calibration)
-    val box = live?.boxed == true
     Row(
         (if (state.statusLook == StatusLook.ONE) Modifier.fillMaxWidth().background(colors.surfaceBright, RoundedCornerShape(20.dp)).padding(horizontal = 12.dp, vertical = 8.dp)
         else Modifier.fillMaxWidth().padding(horizontal = if (three) 0.dp else 8.dp)).height(IntrinsicSize.Min),
         if (three) Arrangement.spacedBy(8.dp) else Arrangement.Start
     ) {
-        item(gpsSteps, color(gps.good, live == null), (listOf(gpsName) + if (gps.on) details else listOf(noSignal)).joinToString(), gpsSteps.size > 1, null) { turn++ }
-        item(listOfNotNull(calibration, "RaceBox Gyro".takeIf { box && !measuring }), color(aligned, live == null), listOfNotNull(calibration, "RaceBox".takeIf { box }, answer).joinToString(), live != null, stringResource(R.string.learn_yes), onCalibrate)
+        item(gpsSteps, if (gps.on && !gps.good) AMBER else color(gps.good, live == null), (listOfNotNull("GPS", origin) + if (gps.on) details else listOf(noSignal)).joinToString(), length > 1, null) { turn++ }
+        item(levelSteps, if (live?.settling == true) AMBER else color(aligned, live == null), listOfNotNull(calibration, "RaceBox".takeIf { box }, answer).joinToString(), live != null, stringResource(R.string.learn_yes), if (three) 1f else 0.8f, onCalibrate) // kürzer als die Angaben daneben
         item(
-            if (measuring) listOf(listOfNotNull("OBD", pace).joinToString(" ")) else listOfNotNull("OBD", teach.takeIf { untaught }, pace, adapter),
-            if (untaught) AMBER else color(obd, !lost), listOfNotNull(link, adapter, pace, teach.takeIf { untaught }).joinToString(), true, stringResource(R.string.open_devices), onObd
+            obdSteps,
+            if (untaught) AMBER else color(obd, !lost), listOfNotNull(link, adapter, pace, teach.takeIf { untaught }).joinToString(), true, stringResource(R.string.open_devices), onClick = onObd
         )
     }
 }
@@ -492,8 +502,8 @@ private fun StateCard(card: CardState, state: UiState, title: String, value: Str
                     moveTo(8f, 116f)
                     cubicTo(30f, 72f, 72f, 44f, 156f, 28f)
                 }
-                translate(size.width - 114 * density, size.height - 98 * density) {
-                    scale(density * 0.82f, Offset.Zero) {
+                translate(size.width - 144 * density, size.height - 120 * density) {
+                    scale(density, Offset.Zero) {
                         val area = Path().apply { addPath(path); lineTo(156f, 120f); lineTo(6f, 120f); close() }
                         drawPath(area, Brush.verticalGradient(listOf(look.curve.copy(alpha = 0.32f), look.curve.copy(alpha = 0f)), 28f, 120f))
                         drawPath(path, look.curve, style = Stroke(7f, cap = StrokeCap.Round))
@@ -531,7 +541,14 @@ private fun StateCard(card: CardState, state: UiState, title: String, value: Str
             }
             Text(label, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
             if (detail != null) {
-                Text(detail, Modifier.fillMaxWidth(if (measuring || side != null) 1f else 0.62f), style = MaterialTheme.typography.bodyMedium)
+                // Neben der Kurve steht der Hinweis kleiner
+                val beside = !measuring && side == null
+                // Ein feiner Strich hebt den Hinweis ab. Neben der Kurve ist er nur so breit wie der Text.
+                HorizontalDivider(Modifier.fillMaxWidth(if (beside) 0.6f else 1f).padding(top = 8.dp, bottom = 7.dp), color = ink.copy(alpha = 0.35f))
+                Text(
+                    detail, Modifier.fillMaxWidth(if (beside) 0.6f else 1f),
+                    style = if (beside) MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, lineHeight = 17.sp) else MaterialTheme.typography.bodyMedium
+                )
             }
         }
     }

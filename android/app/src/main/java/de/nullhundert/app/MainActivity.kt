@@ -1232,7 +1232,7 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         val SUB_TITLES = mapOf(
-            "goal" to R.string.set_goal, "start" to R.string.set_start, "inCar" to R.string.in_car, "look" to R.string.set_look, "language" to R.string.set_language, "gps" to R.string.device_external, "obd" to R.string.device_obd, "gpsDevice" to R.string.device_external, "obdDevice" to R.string.device_obd, "pedal" to R.string.pedal_teach, "measured" to R.string.values, "values" to R.string.values, "tiles" to R.string.tiles, "demo" to R.string.demo,
+            "goal" to R.string.set_goal, "start" to R.string.set_start, "inCar" to R.string.in_car, "look" to R.string.set_look, "language" to R.string.set_language, "gps" to R.string.device_external, "obd" to R.string.device_obd, "gpsDevice" to R.string.device_external, "obdDevice" to R.string.device_obd, "pedal" to R.string.pedal_teach, "measured" to R.string.values_during, "values" to R.string.values_after, "tiles" to R.string.tiles, "demo" to R.string.demo,
             "level" to R.string.level_time, "power" to R.string.tool_power, "codes" to R.string.check_codes,
             "news" to R.string.news, "guide" to R.string.guide
         )

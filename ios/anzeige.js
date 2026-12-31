@@ -603,7 +603,7 @@ export function StateCard({ side, goal, state, title, label, detail, value, unit
         </Svg>}
       </View>
       {!live && !side && (
-        <Svg width={132} height={106} viewBox="0 0 150 120" style={styles.stateCurve}>
+        <Svg width={150} height={120} viewBox="0 0 150 120" style={styles.stateCurve}>
           <Defs>
             <LinearGradient id="logo" x1="0" y1="0" x2="0" y2="1">
               <Stop offset="0.2" stopColor={curve} stopOpacity={0.32} />
@@ -627,7 +627,13 @@ export function StateCard({ side, goal, state, title, label, detail, value, unit
         </View>
       )}
       <Text style={[text, { fontSize: 17, fontWeight: '600' }]}>{label}</Text>
-      {detail ? <Text style={[text, { fontSize: 15, marginTop: 2, maxWidth: live || side ? '100%' : '65%' }]}>{detail}</Text> : null}
+      {/* Ein feiner Strich hebt den Hinweis ab. Neben der Kurve ist er nur so breit wie der Text. */}
+      {detail ? (
+        <View style={!live && !side && { width: '62%' }}>
+          <View style={[styles.rule, { backgroundColor: ink }]} />
+          <Text style={[text, live || side ? { fontSize: 15 } : { fontSize: 13, lineHeight: 17 }]}>{detail}</Text>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -681,9 +687,9 @@ const RECENT = 10 * 60000; // So lange bleibt ein verlorener OBD-Adapter rot
 export const STATUS_LOOKS = [['one', 'Eine Kachel'], ['three', 'Drei Kacheln'], ['none', 'Ohne Kachel']];
 
 const TURN = 5000; // ms, so lange steht jede Angabe im Statuslauf
-const BRIEF = [8000, 2000]; // ms, während der Messung: Abweichung, dann kurz die Satelliten
+const BRIEF = [8000, 2000]; // ms, während der Messung: wichtigster Wert, dann kurz die Quelle
 /** Kurzer Name des OBD-Adapters für die Statuszeile */
-const shortName = (name) => name.split(/[\s_]+/).slice(0, 2).join(' ').slice(0, 14);
+const shortName = (name) => name.split(/[\s_]+/)[0].slice(0, 9);
 
 /** Text, der beim Wechsel kurz einblendet. */
 function Turning({ text, style }) {
@@ -693,18 +699,19 @@ function Turning({ text, style }) {
     show.setValue(0.15);
     Animated.timing(show, { toValue: 1, duration: 260, useNativeDriver: true }).start();
   }, [word]);
-  return <Animated.Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.2} style={[style, { opacity: show }]}>{text}</Animated.Text>;
+  return <Animated.Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} maxFontSizeMultiplier={1.2} style={[style, { opacity: show }]}>{text}</Animated.Text>;
 }
 
 /**
  * Status auf „Messen“ und „Live“: GPS, Kalibrierung und OBD in einer Zeile. Der Punkt bleibt stehen, der Text daneben wechselt. look = Schlüssel aus STATUS_LOOKS.
- * Vor der Messung lösen sich GPS, Abweichung, Satelliten und Abtastrate ab, im selben Takt Kalibrierung und RaceBox Gyro sowie OBD, seine Abtastrate und der Name des Adapters. Was nicht bekannt ist, fällt weg.
- * Während der Messung (measuring) bleibt die Abweichung stehen, die Satelliten kommen kurz dazwischen, bei OBD steht dauerhaft die Abtastrate. Ohne turning wechselt ein Tipp auf GPS.
+ * Vor der Messung stehen zuerst alle drei Bezeichnungen da, danach im selben Takt je ein Wert: GPS mit Quelle, Abweichung, Satelliten und Abtastrate, Kalibrierung mit RaceBox, OBD mit Adapter und Abtastrate. Was nicht bekannt ist, fällt weg.
+ * Während der Messung steht der wichtigste Wert da, bei GPS die Abweichung, bei OBD die Abtastrate, kurz dazwischen die Quelle. Ohne turning wechselt ein Tipp auf GPS.
+ * Orange heißt: GPS zu ungenau, Kalibrierung läuft gerade oder Gaspedal nicht angelernt. Rot heißt: kein GPS, in Fahrt nicht kalibriert oder Adapter verloren.
  * idle = Es ist kein Sensor an, etwa ohne Erlaubnis für den Standort. obd = { on, untaught, lost, name, rate(), onOpen }, untaught = das Gaspedal ist noch nicht angelernt, dann orange, lost = wann die Verbindung abbrach. onCalibrate richtet den Sensor neu aus.
  */
 export function SourceBar({ live: source, look, turning, measuring, idle, obd, onCalibrate }) {
   const { C, s } = useTheme();
-  const { status, boxed, aligned } = useLive(source);
+  const { status, boxed, aligned, settling } = useLive(source);
   const { on, good, accuracy, satellites, rate } = status;
   const [taps, setTaps] = useState(0);
   const asleep = idle && !on;
@@ -712,17 +719,26 @@ export function SourceBar({ live: source, look, turning, measuring, idle, obd, o
   const lost = obd.lost && Date.now() - obd.lost < RECENT;
   // iOS nennt die Satelliten nur für ein externes GPS
   const spread = on && accuracy !== undefined && `±${decimal(accuracy, 1)} m`;
-  const count = on && satellites !== undefined && t('{x} Satelliten', { x: satellites });
-  const kind = on && GPS_KINDS[status.source]?.label;
-  const gps = [spread, count].filter(Boolean);
-  const steps = measuring && gps.length ? gps : [kind ? `${kind} GPS` : 'GPS', ...gps, on && rate && gpsHz(rate)].filter(Boolean);
-  const time = Date.now();
-  const at = !turning ? taps : measuring ? (time % (BRIEF[0] + BRIEF[1]) < BRIEF[0] ? 0 : 1) : Math.floor(time / TURN);
+  const count = on && satellites !== undefined && t('{x} Sat.', { x: satellites });
+  // Woher das Tempo kommt: externes GPS oder OBD-Adapter, sonst das iPhone selbst
+  const origin = on && (status.source === 'obd' ? 'OBD' : GPS_KINDS[status.source]?.label);
+  // Beim Tempo vom Adapter zählt dessen Abtastrate, sie steht bei OBD
+  const beat = on && rate && status.source !== 'obd' && gpsHz(rate);
   const adapter = obd.on && obd.name ? shortName(obd.name) : null;
   const pace = obd.on ? obd.rate() : null;
-  const pick = (...list) => { const known = list.filter(Boolean); return known[at % known.length]; };
+  const teach = obd.on && obd.untaught && t('Gaspedal anlernen');
+  const known = (...list) => list.filter(Boolean);
+  // Vorn steht immer die Bezeichnung oder während der Messung der wichtigste Wert, danach je ein Wert
+  const gpsSteps = measuring ? known(spread, known(origin || 'GPS', beat).join(' | ')) : known('GPS', origin, spread, count, beat);
+  const levelSteps = known(t('Kalibrierung'), !measuring && boxed && 'RaceBox');
+  const obdSteps = measuring && pace ? known(hz(pace), adapter) : measuring ? ['OBD'] : known('OBD', teach, adapter, pace && hz(pace));
+  const length = Math.max(gpsSteps.length, levelSteps.length, obdSteps.length);
+  const time = Date.now();
+  const at = (!turning ? taps : measuring ? (time % (BRIEF[0] + BRIEF[1]) < BRIEF[0] ? 0 : 1) : Math.floor(time / TURN)) % length;
+  // Alle drei beginnen gemeinsam. Wer weniger zu sagen hat, zeigt danach wieder das Erste.
+  const pick = (steps) => steps[at] ?? steps[0];
   const item = (name, color) => (
-    <View style={[styles.source, three && { backgroundColor: C.card, borderRadius: 18, borderCurve: 'continuous', paddingVertical: 8 }]}>
+    <View style={[styles.source, three && { backgroundColor: C.card, borderRadius: 18, borderCurve: 'continuous', paddingVertical: 8, paddingHorizontal: 5 }]}>
       <View style={styles.sourceName}>
         <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: color }} />
         <Turning text={name} style={[s.soft, tabular, { color: C.ink, fontSize: 14, flexShrink: 1 }]} />
@@ -732,21 +748,21 @@ export function SourceBar({ live: source, look, turning, measuring, idle, obd, o
   return (
     <View style={[styles.sources, three ? { gap: 8, paddingHorizontal: 0 } : look === 'one' && { backgroundColor: C.card, borderRadius: 20, borderCurve: 'continuous', paddingVertical: 8, paddingHorizontal: 12 }]}>
       <Pressable
-        accessibilityRole="button" accessibilityLabel={`${[kind ? `${kind} GPS` : 'GPS', ...gps].join(', ')}, ${t(good ? 'gut' : on ? 'ungenau' : 'kein Signal')}`} disabled={steps.length < 2}
+        accessibilityRole="button" accessibilityLabel={`${known('GPS', origin, spread, count).join(', ')}, ${t(good ? 'gut' : on ? 'ungenau' : 'kein Signal')}`} disabled={length < 2}
         onPress={() => setTaps(taps + 1)} style={styles.third}>
-        {item(pick(...steps), good ? C.live : asleep ? C.off : C.lost)}
+        {item(pick(gpsSteps), good ? C.live : on ? C.within : asleep ? C.off : C.lost)}
       </Pressable>
       <Pressable
-        accessibilityRole="button" accessibilityLabel={[t('Kalibrierung'), boxed && 'RaceBox', t(aligned ? 'Ja' : 'Nein')].filter(Boolean).join(', ')} disabled={asleep} style={styles.third}
+        accessibilityRole="button" accessibilityLabel={[t('Kalibrierung'), boxed && 'RaceBox', t(aligned ? 'Ja' : settling ? 'läuft' : 'Nein')].filter(Boolean).join(', ')} disabled={asleep} style={three ? styles.third : styles.narrow}
         onPress={() => Alert.alert(t('Kalibrieren?'), `${t('Gyrosensor: {x}', { x: boxed ? 'RaceBox' : t('intern iPhone') })}\n\n${t(boxed ? 'Voraussetzung: Stillstand auf ebener Fläche, RaceBox fest montiert und in Fahrtrichtung ausgerichtet. Beim nächsten Beschleunigen wird die Ausrichtung verfeinert.' : 'Voraussetzung: Stillstand auf ebener Fläche, Smartphone in der Halterung mit Display zum Fahrer oder flach liegend mit der Oberkante in Fahrtrichtung. Beim nächsten Beschleunigen wird die Ausrichtung verfeinert.')}`, [
           { text: t('Abbrechen'), style: 'cancel' }, { text: t('Kalibrieren'), onPress: onCalibrate },
         ])}>
-        {item(measuring ? t('Kalibrierung') : pick(t('Kalibrierung'), boxed && 'RaceBox Gyro'), aligned ? C.live : asleep ? C.off : C.lost)}
+        {item(pick(levelSteps), aligned ? C.live : asleep ? C.off : settling ? C.within : C.lost)}
       </Pressable>
       <Pressable
-        accessibilityRole="button" accessibilityLabel={[t(obd.on ? 'OBD verbunden' : 'OBD nicht verbunden'), adapter, pace && hz(pace), obd.on && obd.untaught && t('Gaspedal anlernen')].filter(Boolean).join(', ')} accessibilityHint={t('Öffnet die Geräte')}
+        accessibilityRole="button" accessibilityLabel={[t(obd.on ? 'OBD verbunden' : 'OBD nicht verbunden'), adapter, pace && hz(pace), teach].filter(Boolean).join(', ')} accessibilityHint={t('Öffnet die Geräte')}
         onPress={obd.onOpen} style={styles.third}>
-        {item(measuring ? (pace ? `OBD ${hz(pace)}` : 'OBD') : pick('OBD', obd.on && obd.untaught && t('Gaspedal anlernen'), pace && hz(pace), adapter), obd.on ? (obd.untaught ? C.within : C.live) : lost ? C.lost : C.off)}
+        {item(pick(obdSteps), obd.on ? (obd.untaught ? C.within : C.live) : lost ? C.lost : C.off)}
       </Pressable>
     </View>
   );
@@ -1037,6 +1053,7 @@ const styles = StyleSheet.create({
   ground: { width: 42, height: 42, borderRadius: 21, borderWidth: 2.5, padding: 2.5 },
   groundFill: { flex: 1, borderRadius: 20, borderWidth: 1 },
   state: { borderRadius: 30, borderCurve: 'continuous', padding: 20, minHeight: 190, overflow: 'hidden' },
+  rule: { height: 1, opacity: 0.35, marginTop: 8, marginBottom: 7 },
   stateCurve: { position: 'absolute', right: -6, bottom: 0 },
   numbers: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   big: { flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: 7 },
@@ -1046,8 +1063,9 @@ const styles = StyleSheet.create({
   stateNumber: { fontSize: 88, fontWeight: '700', letterSpacing: -3.5, flexShrink: 1, ...tabular },
   headRoom: { position: 'absolute', top: 0, left: 0, right: 0, height: 220 }, // reicht für die Titelleiste
   tile: { flex: 1, borderRadius: 16, borderCurve: 'continuous', paddingHorizontal: 10, paddingVertical: 9, gap: 1 },
-  source: { paddingHorizontal: 6, gap: 1, minHeight: 30, justifyContent: 'center' },
+  source: { paddingHorizontal: 3, gap: 1, minHeight: 30, justifyContent: 'center' },
   third: { flex: 1 },
+  narrow: { flex: 0.86 }, // „Kalibrierung“ ist kürzer als die Angaben daneben
   sourceName: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
   sources: { flexDirection: 'row', alignItems: 'stretch', paddingHorizontal: 8 },
   tileBig: { paddingHorizontal: 12, paddingVertical: 10, gap: 2 },

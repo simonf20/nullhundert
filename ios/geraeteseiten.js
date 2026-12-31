@@ -112,8 +112,8 @@ export function DevicePage({ slot, cfg, status, live, pace, onTeach, onRemove })
 
 const STEPS = ['Fahrzeug sicher abstellen. Zündung ein, Motor aus.', 'Pedal nicht berühren, bis die App weiterschaltet.', 'Pedal langsam ganz durchtreten, bei Automatik über den Druckpunkt hinaus (Kickdown), dann loslassen.'];
 
-/** Blatt zum Anlernen des Gaspedals. teacher bekommt die Werte vom Adapter, siehe PedalTeacher. onDone(range) sichert das Ergebnis. */
-export function PedalPage({ teacher, connected, onDone, onClose }) {
+/** Blatt zum Anlernen des Gaspedals. teacher bekommt die Werte vom Adapter, siehe PedalTeacher, aber nicht während einer Messung (busy). onDone(range) sichert das Ergebnis. */
+export function PedalPage({ teacher, busy, connected, onDone, onClose }) {
   const { C, s } = useTheme();
   const [, redraw] = useState(0);
   const saved = useRef(null);
@@ -130,8 +130,8 @@ export function PedalPage({ teacher, connected, onDone, onClose }) {
     return () => clearInterval(id);
   }, [teacher]);
   const { step, now, range, engine, top } = teacher;
-  const at = !connected || engine || now === null ? 0 : { rest: 1, press: 2, done: 3 }[step];
-  const hint = !connected ? 'Adapter verbinden und Zündung einschalten.' : engine ? 'Motor läuft. Zum Anlernen Motor ausschalten.' : now === null ? 'Warte auf Werte vom Fahrzeug.' : step === 'rest' ? 'Pedal nicht berühren' : step === 'press' ? 'Jetzt ganz durchtreten und loslassen' : 'Gaspedal angelernt';
+  const at = busy || !connected || engine || now === null ? 0 : { rest: 1, press: 2, done: 3 }[step];
+  const hint = busy ? 'Messung beenden, um das Gaspedal anzulernen.' : !connected ? 'Adapter verbinden und Zündung einschalten.' : engine ? 'Motor läuft. Zum Anlernen Motor ausschalten.' : now === null ? 'Warte auf Werte vom Fahrzeug.' : step === 'rest' ? 'Pedal nicht berühren' : step === 'press' ? 'Jetzt ganz durchtreten und loslassen' : 'Gaspedal angelernt';
   const value = now === null || !connected ? null : now;
   return (
     <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.page}>
@@ -146,7 +146,7 @@ export function PedalPage({ teacher, connected, onDone, onClose }) {
         ))}
       </View>
       <View style={[s.card, { gap: 10 }]}>
-        <Text accessibilityLiveRegion="polite" style={[s.strong, { color: engine || !connected ? C.within : step === 'done' ? C.good : C.ink }]}>{t(hint)}</Text>
+        <Text accessibilityLiveRegion="polite" style={[s.strong, { color: busy || engine || !connected ? C.within : step === 'done' ? C.good : C.ink }]}>{t(hint)}</Text>
         <Text style={[tabular, { color: C.ink, fontSize: 44, fontWeight: '700', letterSpacing: -1 }]}>{value === null ? '–' : decimal(value, 1)}<Text style={{ color: C.soft, fontSize: 20, letterSpacing: 0 }}> %</Text></Text>
         <View style={[styles.track, { backgroundColor: C.inner }]}>
           {top !== null && <View style={[styles.fill, { width: `${Math.min(100, top)}%`, backgroundColor: C.track }]} />}

@@ -5,29 +5,39 @@
 ### Android 1.28.4
 
 - Gaspedal anlernen: unter Einstellungen, Geräte, OBD-Adapter. Zündung ein, Motor aus, Pedal loslassen, ganz durchtreten (mit Kickdown), fertig. Danach zeigt die App den Pedalweg von 0 bis 100 %, auch bei gespeicherten Fahrten. Antippen der Kachel wechselt zum Wert über OBD
-- Status: Der Punkt bei OBD ist orange, bis das Gaspedal angelernt ist, dann grün. Im Wechsel stehen Hinweis, Abtastrate und Name des Adapters da, während der Messung bleibt die Abtastrate stehen. Ein Tipp öffnet die Seite des Adapters
+- Status: Der Punkt bei OBD ist orange, bis das Gaspedal angelernt ist, dann grün. Der Hinweis dazu läuft in der Statuszeile mit. Ein Tipp öffnet die Seite des Adapters
 - Abtastrate: Für GPS und OBD misst die App sie laufend, statt sie anzunehmen. Die Fahrtdetails nennen beide, die Drehzahl getrennt, wenn sie öfter kommt
+- Status: Zuerst stehen GPS, Kalibrierung und OBD da, danach im selben Takt je ein Wert: Quelle (RaceBox, dragy oder OBD), Abweichung, Satelliten und Abtastrate, daneben Adapter und OBD-Abtastrate. Während der Messung stehen die Abweichung und die OBD-Abtastrate da, kurz dazwischen die Quelle
+- Status: Orange auch bei GPS (Abweichung über 15 m) und Kalibrierung (läuft gerade im Stand). Rot heißt: kein GPS oder in Fahrt nicht kalibriert. Gilt auch im Fahrzeug und auf der Uhr
 - Kalibrierung: beginnt bei jedem Messstart im Stand neu. Bisher blieb sie gültig, wenn in der Minute davor GPS da war
+- Gaspedal anlernen: Startet währenddessen eine Messung, etwa im Fahrzeug, geht sie vor und bekommt die Fahrzeugdaten
+- Android Auto: Nach dem Beenden im Fahrzeug bleiben externes GPS und OBD-Adapter verbunden. Ohne GPS bleibt die letzte Geschwindigkeit nicht mehr stehen
+- Smartwatch: Nach dem Beenden bleiben keine laufenden Werte mehr stehen
 - Messwerte: Reihenfolge über den Griff rechts ändern, sie gilt für Kacheln, Diagramme, Bestwerte und Vergleich. Die Seite „Messwerte während der Fahrt“ steht oben unter „Messung“ und schätzt die OBD-Abtastrate mit der Auswahl
 - Geräte: Externes GPS und OBD-Adapter haben je eine eigene Seite. „Geschwindigkeit vom OBD-Adapter“ steht direkt darunter, die Erklärungen sind entfallen
 - Kachel „Beschleunigung quer“: Antippen wechselt zwischen höchstem Wert, links und rechts. Die Punkte umschaltbarer Kacheln stehen unten rechts
 - Leistungskurve: Maximale Gaspedalstellung, Volllast und Reibung stehen in eigenen Absätzen
 - Vergleich: „Δ“ statt „Differenz“, der Satz zu den Farben entfällt
-- Hauptkachel: Kurve kleiner und weiter rechts
+- Hauptkachel: Ein feiner Strich trennt die Hinweise ab. Neben der Kurve sind sie etwas kleiner
 - Android Auto und Benachrichtigung: „Smartphone nicht bewegen“ während der Messung, vor dem Start steht dort „Nullhundert“ und wie sich die Messung starten lässt
 
 ### iPhone 1.28.4
 
 - Gaspedal anlernen: unter Einstellungen, Geräte, OBD-Adapter. Zündung ein, Motor aus, Pedal loslassen, ganz durchtreten (mit Kickdown), fertig. Danach zeigt die App den Pedalweg von 0 bis 100 %, auch bei gespeicherten Fahrten. Antippen der Kachel wechselt zum Wert über OBD
-- Status: Der Punkt bei OBD ist orange, bis das Gaspedal angelernt ist, dann grün. Im Wechsel stehen Hinweis, Abtastrate und Name des Adapters da, während der Messung bleibt die Abtastrate stehen. Ein Tipp öffnet die Seite des Adapters
+- Status: Der Punkt bei OBD ist orange, bis das Gaspedal angelernt ist, dann grün. Der Hinweis dazu läuft in der Statuszeile mit. Ein Tipp öffnet die Seite des Adapters
 - Abtastrate: Für GPS und OBD misst die App sie laufend, statt sie anzunehmen. Die Fahrtdetails nennen beide, die Drehzahl getrennt, wenn sie öfter kommt
+- Status: Zuerst stehen GPS, Kalibrierung und OBD da, danach im selben Takt je ein Wert: Quelle (RaceBox, dragy oder OBD), Abweichung, Satelliten und Abtastrate, daneben Adapter und OBD-Abtastrate. Während der Messung stehen die Abweichung und die OBD-Abtastrate da, kurz dazwischen die Quelle
+- Status: Orange auch bei GPS (Abweichung über 15 m) und Kalibrierung (läuft gerade im Stand). Rot heißt: kein GPS oder in Fahrt nicht kalibriert. Gilt auch im Fahrzeug und auf der Uhr
 - Kalibrierung: beginnt bei jedem Messstart im Stand neu. Bisher blieb sie gültig, wenn in der Minute davor GPS da war
+- Gaspedal anlernen: Startet währenddessen eine Messung, etwa im Fahrzeug, geht sie vor und bekommt die Fahrzeugdaten
+- CarPlay: Ohne GPS, etwa im Tunnel, bleibt die letzte Geschwindigkeit nicht mehr stehen
+- Apple Watch und Widget: Die Demo ist auch ohne Pro zu sehen, wie in CarPlay
 - Messwerte: Reihenfolge über den Griff rechts ändern, sie gilt für Kacheln, Diagramme, Bestwerte und Vergleich. Die Seite „Messwerte während der Fahrt“ steht oben unter „Messung“ und schätzt die OBD-Abtastrate mit der Auswahl
 - Geräte: Externes GPS und OBD-Adapter haben je eine eigene Seite. „Geschwindigkeit vom OBD-Adapter“ steht direkt darunter, die Erklärungen sind entfallen
 - Kachel „Beschleunigung quer“: Antippen wechselt zwischen höchstem Wert, links und rechts. Die Punkte umschaltbarer Kacheln stehen unten rechts
 - Leistungskurve: Maximale Gaspedalstellung, Volllast und Reibung stehen in eigenen Absätzen
 - Vergleich: „Δ“ statt „Differenz“, der Satz zu den Farben entfällt
-- Hauptkachel: Kurve kleiner und weiter rechts
+- Hauptkachel: Ein feiner Strich trennt die Hinweise ab. Neben der Kurve sind sie etwas kleiner
 - CarPlay: Das Widget zeigt „Messung läuft“ und kleiner darunter „iPhone nicht bewegen“ oder „RaceBox nicht bewegen“
 - CarPlay: Die Live-Aktivität zeigt den Hinweistext größer und vollständig, Kurve und Statuszeile kleiner. Vor dem Start steht dort das Logo mit „Nullhundert“ und wie sich die Messung starten lässt
 

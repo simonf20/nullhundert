@@ -194,7 +194,7 @@ function Main() {
     looks: 4, // Stand der Voreinstellungen für die Optik, siehe Laden
     hidden: [], // ausgeblendete Kacheln
     order: {}, // Reihenfolge der Kacheln je Seite, siehe tilesOf
-    statusTurns: true, // Status zeigt nacheinander Quelle, Abweichung und Satelliten
+    statusTurns: true, // Status zeigt nacheinander Bezeichnung und Werte
     statusLook: 'one', // Aussehen des Status, siehe STATUS_LOOKS
     launch: 'normal', // Empfindlichkeit beim Anfahren, siehe LAUNCH
     design: 'auto', // hell, dunkel oder wie das iPhone
@@ -450,7 +450,10 @@ function Main() {
         // Auch ohne GPS regelmäßig prüfen, etwa in der Garage
         if (++count % 1000 === 0) checkIdle();
         if (count % 5 === 0) checkShift();
-        if (count % 100 === 0 && !tracker.current().gps) setAccuracy(null);
+        if (count % 100 === 0 && !tracker.current().gps) {
+          setAccuracy(null);
+          setSnapshot((old) => (old?.gps ? tracker.current() : old)); // sonst bliebe in CarPlay die letzte Geschwindigkeit stehen
+        }
       },
       onWeak: (fix) => tracker.note(fix, Date.now()),
       onAir(air) {
@@ -602,11 +605,12 @@ function Main() {
     onImu: deviceForce,
     onValues(values) {
       const at = Date.now() / 1000;
-      if (teaching.current) return teacher.add(at, values);
+      if (teaching.current && measurer.phase === 'OFF') return teacher.add(at, values);
       obdPace.add(at, values);
       return deviceValues(values);
     },
-    wanted: () => askedValues(now.current.settings, measurer.phase !== 'OFF', teaching.current),
+    // Läuft eine Messung, etwa in CarPlay gestartet, geht sie vor
+    wanted: () => askedValues(now.current.settings, measurer.phase !== 'OFF', teaching.current && measurer.phase === 'OFF'),
     onStatus(slot, next) {
       setStatus((old) => {
         if (slot !== 'obd') return { ...old, [slot]: next };
@@ -678,7 +682,7 @@ function Main() {
   const control = useRef(null);
   const noPro = t('Nullhundert PRO in der iPhone-App freischalten');
   control.current = async (command, index) => {
-    if (!pro) return publish(noPro);
+    if (!pro && !demo.current) return publish(noPro);
     if (command === 'goal' && splits[index]) return change({ main: splits[index] });
     if (command === 'stop' && !off) return stop();
     if (command !== 'start' || !off) return undefined;
@@ -687,7 +691,7 @@ function Main() {
     return publish(t('Nullhundert auf dem iPhone öffnen'));
   };
   const publish = (hint) => remote.current?.publish(withSide(mainCard({ texts, off, running, finished, runs: runsOf(runs, settings), cfg: settings })), {
-    locked: pro ? null : noPro, boxed: onDevice, on: !off, until: inFront || (ready && hasPartner()) ? Date.now() + AWAKE : ready ? partnerAt.current + GAP : 0, hint,
+    locked: pro || demo.current ? null : noPro, boxed: onDevice, on: !off, until: inFront || (ready && hasPartner()) ? Date.now() + AWAKE : ready ? partnerAt.current + GAP : 0, hint,
     goals: splits.map((x) => x.title), goal: splits.findIndex((x) => x.key === main.key),
     // Was das Widget zeigt, wenn die Messung aus ist, je Ziel
     idle: splits.map((x) => mainCard({ texts: { ...texts, title: t('Messung ist aus') }, off: true, runs: runsOf(runs, settings), cfg: { ...settings, main: x } })).map(({ value, unit, label }) => ({ value: value || '–', unit, label })),
@@ -716,14 +720,14 @@ function Main() {
   /** Status für CarPlay und Apple Watch: 1 = grün, 2 = orange, -1 = rot, 0 = nicht vorhanden. Reihenfolge GPS, Kalibrierung, OBD */
   const dotsNow = useRef(null);
   dotsNow.current = () => {
-    const { status: gps, aligned } = tracker.current();
-    return [gps.on && gps.good ? 1 : -1, aligned ? 1 : -1, onObd.on ? (onObd.untaught ? 2 : 1) : onObd.lost && Date.now() - onObd.lost < 600000 ? -1 : 0];
+    const { status: gps, aligned, settling } = tracker.current();
+    return [!gps.on ? -1 : gps.good ? 1 : 2, aligned ? 1 : settling ? 2 : -1, onObd.on ? (onObd.untaught ? 2 : 1) : onObd.lost && Date.now() - onObd.lost < 600000 ? -1 : 0];
   };
   const dotNames = ['GPS', t('Kalib.'), 'OBD'];
   const nearNow = useRef('');
   nearNow.current = nearText;
   useEffect(() => {
-    if (off || !pro) return undefined;
+    if (off || (!pro && !demo.current)) return undefined; // Die Demo zeigt auch, was zu Pro gehört
     const id = setInterval(() => {
       const now = tracker.current();
       const { kmh, gps } = now;
@@ -1300,7 +1304,7 @@ function Main() {
       teaching.current = false;
       setTeach(false);
     };
-    sheets.push({ key: 'pedal', title: t('Gaspedal anlernen'), onClose: close, content: <PedalPage teacher={teacher} connected={status.obd?.state === 'on'} onClose={close} onDone={saveTaught} /> });
+    sheets.push({ key: 'pedal', title: t('Gaspedal anlernen'), onClose: close, content: <PedalPage teacher={teacher} busy={!off} connected={status.obd?.state === 'on'} onClose={close} onDone={saveTaught} /> });
   }
   const drive = settings.drives.find((d) => d.time === openedDrive);
   if (drive) {
@@ -1393,8 +1397,8 @@ function Main() {
       carplay: ['CarPlay', <CarSettings cfg={settings} onChange={change} />],
       look: ['Optik', <LookSettings cfg={settings} onChange={change} onSignal={pick} />],
       language: ['Sprache und Einheiten', <LanguageSettings cfg={settings} onChange={change} />],
-      measured: ['Messwerte', <MeasuredPicker cfg={settings} onChange={change} expect={(cfg) => expectedRate(askedValues(cfg.devices.obd ? cfg : { ...cfg, devices: { ...cfg.devices, obd: {} } }, true).filter((key) => !cfg.devices.obd?.offers || cfg.devices.obd.offers.includes(key)), radio?.pace() ?? cfg.devices.obd?.pace)} />],
-      values: ['Messwerte', <ValuePicker cfg={settings} onChange={change} />],
+      measured: ['Messwerte während der Fahrt', <MeasuredPicker cfg={settings} onChange={change} expect={(cfg) => expectedRate(askedValues(cfg.devices.obd ? cfg : { ...cfg, devices: { ...cfg.devices, obd: {} } }, true).filter((key) => !cfg.devices.obd?.offers || cfg.devices.obd.offers.includes(key)), radio?.pace() ?? cfg.devices.obd?.pace)} />],
+      values: ['Messwerte nach der Fahrt', <ValuePicker cfg={settings} onChange={change} />],
       demo: ['Demo', <DemoSettings cfg={settings} onChange={change} onStart={playDemo} />],
       tiles: ['Kacheln', <TilePicker cfg={settings} onChange={change} />],
       news: ['Neu in dieser Version', <Page><News /></Page>],

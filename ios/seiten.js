@@ -941,7 +941,7 @@ export function LookSettings({ cfg, onChange, onSignal }) {
       <Text accessibilityRole="header" style={s.heading}>{text('Statusbar')}</Text>
       <Chips value={cfg.statusLook} onChange={(statusLook) => onChange({ statusLook })} choices={STATUS_LOOKS.map(([key, name]) => [key, text(name)])} />
       <View style={s.list}><SwitchRow first label={text('Automatischer Statuslauf')} value={cfg.statusTurns} onChange={(statusTurns) => onChange({ statusTurns })} /></View>
-      <Text style={[s.soft, styles.hint]}>{text('GPS, Genauigkeit und Satelliten werden abwechselnd angezeigt. Ohne Automatik erfolgt der Wechsel durch Antippen.')}</Text>
+      <Text style={[s.soft, styles.hint]}>{text('Bezeichnung, Gerät und Werte werden nacheinander angezeigt. Ohne Automatik erfolgt der Wechsel durch Antippen von GPS.')}</Text>
 
       <Text accessibilityRole="header" style={s.heading}>{text('Visualisierung Messmodus')}</Text>
       <SignalPicker cfg={cfg} onPick={onSignal} />

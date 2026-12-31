@@ -129,7 +129,10 @@ class MeasureService : MediaBrowserService() {
             showInCar()
         }
         // Ohne frisches GPS, etwa im Tunnel, gilt die letzte Genauigkeit nicht mehr
-        if (++samples % 100 == 0 && !live.current().gps) Runs.accuracy = null
+        if (++samples % 100 == 0 && !live.current().gps && Runs.accuracy != null) {
+            Runs.accuracy = null
+            showInCar()
+        }
         if (samples % 5 == 0) ShiftTone.update(live)
     }
 
@@ -414,6 +417,7 @@ class MeasureService : MediaBrowserService() {
     private fun endFromCar() {
         // Ist die App nicht zu sehen, wartet sie danach auf den nächsten Start
         val waits = started && hidden && wantsReady(this)
+        if (waits) Radio.ready(true) // sonst trennen sich die Geräte kurz und müssen sich neu verbinden
         stopMeasuring(waits)
         if (waits) {
             beginWaiting()
@@ -446,6 +450,7 @@ class MeasureService : MediaBrowserService() {
         val wasStarted = started
         if (started && !keep) stopForeground(STOP_FOREGROUND_REMOVE)
         started = false
+        if (wasStarted) CarData.remember() // solange der Adapter noch verbunden ist
         Radio.measure(false)
         if (awake.isHeld) awake.release()
         Runs.near = null
@@ -454,7 +459,6 @@ class MeasureService : MediaBrowserService() {
         handler.removeCallbacks(autoStopTick)
         if (wasStarted) notifyChildrenChanged(TAB_MEASURE)
         paused = false
-        if (wasStarted) CarData.remember()
         Runs.live = null
         shownRun = null
         Runs.demo = false
