@@ -5,9 +5,9 @@
 ### Android 1.28.4
 
 - Gaspedal anlernen: unter Einstellungen, Geräte, OBD-Adapter. Zündung ein, Motor aus, Pedal loslassen, ganz durchtreten (mit Kickdown), fertig. Danach zeigt die App den Pedalweg von 0 bis 100 %, auch bei gespeicherten Fahrten. Antippen der Kachel wechselt zum Wert über OBD
-- Status: Der Punkt bei OBD ist orange, bis das Gaspedal angelernt ist, dann grün. Im Wechsel stehen Hinweis und „VEEPEAK | 12 Hz“ da, während der Messung bleibt die Abtastrate stehen. Ein Tipp öffnet die Seite des Adapters
+- Status: Der Punkt bei OBD ist orange, bis das Gaspedal angelernt ist, dann grün. Der Hinweis dazu läuft in der Statuszeile mit. Ein Tipp öffnet die Seite des Adapters
 - Abtastrate: Für GPS und OBD misst die App sie laufend, statt sie anzunehmen. Die Fahrtdetails nennen beide, die Drehzahl getrennt, wenn sie öfter kommt
-- Status: Im Wechsel stehen die Quelle („GPS dragy“, „GPS RaceBox“, „GPS OBD“ bei Geschwindigkeit vom Adapter), Abweichung mit Abtastrate („±0,5 m | 25 Hz“) und Satelliten da. Während der Messung bleiben Abweichung und Abtastrate stehen, kurz dazwischen die Quelle
+- Status: Zuerst stehen GPS, Kalibrierung und OBD da, danach im selben Takt je ein Wert: Quelle (RaceBox, dragy oder OBD), Abweichung, Satelliten und Abtastrate, daneben Adapter und OBD-Abtastrate. Während der Messung stehen die Abweichung und die OBD-Abtastrate da, kurz dazwischen die Quelle
 - Status: Orange auch bei GPS (Abweichung über 15 m) und Kalibrierung (läuft gerade im Stand). Rot heißt: kein GPS oder in Fahrt nicht kalibriert. Gilt auch im Fahrzeug und auf der Uhr
 - Kalibrierung: beginnt bei jedem Messstart im Stand neu. Bisher blieb sie gültig, wenn in der Minute davor GPS da war
 - Messwerte: Reihenfolge über den Griff rechts ändern, sie gilt für Kacheln, Diagramme, Bestwerte und Vergleich. Die Seite „Messwerte während der Fahrt“ steht oben unter „Messung“ und schätzt die OBD-Abtastrate mit der Auswahl
@@ -21,9 +21,9 @@
 ### iPhone 1.28.4
 
 - Gaspedal anlernen: unter Einstellungen, Geräte, OBD-Adapter. Zündung ein, Motor aus, Pedal loslassen, ganz durchtreten (mit Kickdown), fertig. Danach zeigt die App den Pedalweg von 0 bis 100 %, auch bei gespeicherten Fahrten. Antippen der Kachel wechselt zum Wert über OBD
-- Status: Der Punkt bei OBD ist orange, bis das Gaspedal angelernt ist, dann grün. Im Wechsel stehen Hinweis und „VEEPEAK | 12 Hz“ da, während der Messung bleibt die Abtastrate stehen. Ein Tipp öffnet die Seite des Adapters
+- Status: Der Punkt bei OBD ist orange, bis das Gaspedal angelernt ist, dann grün. Der Hinweis dazu läuft in der Statuszeile mit. Ein Tipp öffnet die Seite des Adapters
 - Abtastrate: Für GPS und OBD misst die App sie laufend, statt sie anzunehmen. Die Fahrtdetails nennen beide, die Drehzahl getrennt, wenn sie öfter kommt
-- Status: Im Wechsel stehen die Quelle („GPS dragy“, „GPS RaceBox“, „GPS OBD“ bei Geschwindigkeit vom Adapter), Abweichung mit Abtastrate („±0,5 m | 25 Hz“) und Satelliten da. Während der Messung bleiben Abweichung und Abtastrate stehen, kurz dazwischen die Quelle
+- Status: Zuerst stehen GPS, Kalibrierung und OBD da, danach im selben Takt je ein Wert: Quelle (RaceBox, dragy oder OBD), Abweichung, Satelliten und Abtastrate, daneben Adapter und OBD-Abtastrate. Während der Messung stehen die Abweichung und die OBD-Abtastrate da, kurz dazwischen die Quelle
 - Status: Orange auch bei GPS (Abweichung über 15 m) und Kalibrierung (läuft gerade im Stand). Rot heißt: kein GPS oder in Fahrt nicht kalibriert. Gilt auch im Fahrzeug und auf der Uhr
 - Kalibrierung: beginnt bei jedem Messstart im Stand neu. Bisher blieb sie gültig, wenn in der Minute davor GPS da war
 - Messwerte: Reihenfolge über den Griff rechts ändern, sie gilt für Kacheln, Diagramme, Bestwerte und Vergleich. Die Seite „Messwerte während der Fahrt“ steht oben unter „Messung“ und schätzt die OBD-Abtastrate mit der Auswahl

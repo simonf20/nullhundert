@@ -144,15 +144,15 @@ internal val AMBER = Color(0xFFFF9500)
 private const val RECENT = 10 * 60_000L // So lange bleibt ein verlorener OBD-Adapter rot
 
 private const val TURN = 5000L // ms, so lange steht jede Angabe im Statuslauf
-private val BRIEF = longArrayOf(8000, 2000) // ms, während der Messung: Abweichung und Abtastrate, dann kurz die Quelle
+private val BRIEF = longArrayOf(8000, 2000) // ms, während der Messung: wichtigster Wert, dann kurz die Quelle
 
 /** Kurzer Name des OBD-Adapters für die Statuszeile */
 private fun shortName(name: String) = name.split(' ', '_').first().take(9)
 
 /**
  * Status auf „Messen“ und „Live“: GPS, Kalibrierung und OBD in einer Zeile. Der Punkt bleibt stehen, der Text daneben wechselt.
- * Vor der Messung wechseln im selben Takt: GPS mit Quelle, Abweichung mit Abtastrate und Satelliten, daneben Kalibrierung und RaceBox sowie OBD und Adapter mit Abtastrate. Was nicht bekannt ist, fällt weg.
- * Während der Messung stehen Abweichung und Abtastrate da, kurz dazwischen die Quelle, bei OBD dauerhaft die Abtastrate. Ohne Statuslauf wechselt ein Tipp auf GPS.
+ * Vor der Messung stehen zuerst alle drei Bezeichnungen da, danach im selben Takt je ein Wert: GPS mit Quelle, Abweichung, Satelliten und Abtastrate, Kalibrierung mit RaceBox, OBD mit Adapter und Abtastrate. Was nicht bekannt ist, fällt weg.
+ * Während der Messung steht der wichtigste Wert da, bei GPS die Abweichung, bei OBD die Abtastrate, kurz dazwischen die Quelle. Ohne Statuslauf wechselt ein Tipp auf GPS.
  * Orange heißt: GPS zu ungenau, Kalibrierung läuft gerade oder Gaspedal nicht angelernt. Rot heißt: kein GPS, in Fahrt nicht kalibriert oder Adapter verloren.
  * Ohne live ist kein Sensor an, etwa ohne Erlaubnis für den Standort. onCalibrate richtet den Sensor neu aus, onObd öffnet die Geräte.
  */
@@ -172,17 +172,24 @@ private fun SourceBar(state: UiState, live: Live?, onCalibrate: () -> Unit, onOb
     val measuring = state.phase != Phase.OFF
     val spread = gps.accuracy?.takeIf { gps.on }?.let { "±${Garage.decimal(it, 1)} m" }
     val count = satellites?.let { stringResource(R.string.sats, it) }
-    // Kommt das Tempo vom OBD-Adapter, liefert das Handy-GPS nur noch Ort und Abgleich
-    val gpsName = gps.source?.takeIf { gps.on }?.let { if (it == GpsKind.OBD) "GPS OBD" else "GPS ${it.label}" } ?: "GPS"
+    // Woher das Tempo kommt: externes GPS oder OBD-Adapter, sonst das Handy selbst
+    val origin = gps.source?.takeIf { gps.on }?.let { if (it == GpsKind.OBD) "OBD" else it.label }
     val details = listOfNotNull(spread, count)
     // Beim Tempo vom Adapter zählt dessen Abtastrate, sie steht bei OBD
     val gpsRate = gps.rate?.takeIf { gps.on && gps.source != GpsKind.OBD }?.let(Takt::gps)
-    val gpsFacts = listOfNotNull(spread, gpsRate).joinToString(" | ").ifEmpty { null }
-    val gpsSteps = if (measuring) listOfNotNull(gpsFacts, gpsName) else listOfNotNull(gpsName, gpsFacts, count)
+    // Vorn steht immer die Bezeichnung oder während der Messung der wichtigste Wert, danach je ein Wert
+    val gpsSteps = if (measuring) listOfNotNull(spread, listOfNotNull(origin ?: "GPS", gpsRate).joinToString(" | ")) else listOfNotNull("GPS", origin, spread, count, gpsRate)
     val pace = if (obd) Radio.obdRate?.let(Takt::hz) else null
     val untaught = obd && CarData.needsPedal
     val teach = stringResource(R.string.pedal_teach)
     val adapter = if (!obd) null else if (state.demo) stringResource(R.string.demo) else state.devices.find { it.first.kind == null }?.first?.name?.let(::shortName)
+
+    val calibration = stringResource(R.string.calibration)
+    val box = live?.boxed == true
+    val levelSteps = listOfNotNull(calibration, "RaceBox".takeIf { box && !measuring })
+    val obdSteps = if (measuring) (if (pace != null) listOfNotNull(pace, adapter) else listOf("OBD")) else listOfNotNull("OBD", teach.takeIf { untaught }, adapter, pace)
+    // Alle drei beginnen gemeinsam. Wer weniger zu sagen hat, zeigt danach wieder das Erste.
+    val length = maxOf(gpsSteps.size, levelSteps.size, obdSteps.size)
 
     var turn by remember { mutableIntStateOf(0) }
     LaunchedEffect(state.statusTurns, measuring) {
@@ -205,10 +212,10 @@ private fun SourceBar(state: UiState, live: Live?, onCalibrate: () -> Unit, onOb
         Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(6.dp).background(color, CircleShape))
             // Eine neue Zahl allein blendet nicht
-            Crossfade(turn % steps.size, label = "Status") { at ->
+            Crossfade((turn % length).takeIf { it < steps.size } ?: 0, label = "Status") { at ->
                 BasicText(
                     steps.getOrElse(at) { steps[0] }, Modifier.clearAndSetSemantics { }, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodySmall.digits().copy(color = colors.onSurface, fontSize = 13.sp), autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 13.sp, stepSize = 0.5.sp)
+                    style = MaterialTheme.typography.bodySmall.digits().copy(color = colors.onSurface, fontSize = 14.sp), autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 14.sp, stepSize = 0.5.sp)
                 )
             }
         }
@@ -216,17 +223,15 @@ private fun SourceBar(state: UiState, live: Live?, onCalibrate: () -> Unit, onOb
     val noSignal = stringResource(R.string.source_none)
     val answer = stringResource(if (aligned) R.string.yes else if (live?.settling == true) R.string.settling_word else R.string.no)
     val link = stringResource(if (obd) R.string.obd_connected else R.string.obd_missing)
-    val calibration = stringResource(R.string.calibration)
-    val box = live?.boxed == true
     Row(
         (if (state.statusLook == StatusLook.ONE) Modifier.fillMaxWidth().background(colors.surfaceBright, RoundedCornerShape(20.dp)).padding(horizontal = 12.dp, vertical = 8.dp)
         else Modifier.fillMaxWidth().padding(horizontal = if (three) 0.dp else 8.dp)).height(IntrinsicSize.Min),
         if (three) Arrangement.spacedBy(8.dp) else Arrangement.Start
     ) {
-        item(gpsSteps, if (gps.on && !gps.good) AMBER else color(gps.good, live == null), (listOf(gpsName) + if (gps.on) details else listOf(noSignal)).joinToString(), gpsSteps.size > 1, null) { turn++ }
-        item(listOfNotNull(calibration, "RaceBox".takeIf { box && !measuring }), if (live?.settling == true) AMBER else color(aligned, live == null), listOfNotNull(calibration, "RaceBox".takeIf { box }, answer).joinToString(), live != null, stringResource(R.string.learn_yes), if (three) 1f else 0.8f, onCalibrate) // kürzer als die Angaben daneben
+        item(gpsSteps, if (gps.on && !gps.good) AMBER else color(gps.good, live == null), (listOfNotNull("GPS", origin) + if (gps.on) details else listOf(noSignal)).joinToString(), length > 1, null) { turn++ }
+        item(levelSteps, if (live?.settling == true) AMBER else color(aligned, live == null), listOfNotNull(calibration, "RaceBox".takeIf { box }, answer).joinToString(), live != null, stringResource(R.string.learn_yes), if (three) 1f else 0.8f, onCalibrate) // kürzer als die Angaben daneben
         item(
-            if (measuring) listOf(listOfNotNull("OBD", pace).joinToString(" | ")) else listOfNotNull("OBD", teach.takeIf { untaught }, listOfNotNull(adapter, pace).joinToString(" | ").ifEmpty { null }),
+            obdSteps,
             if (untaught) AMBER else color(obd, !lost), listOfNotNull(link, adapter, pace, teach.takeIf { untaught }).joinToString(), true, stringResource(R.string.open_devices), onClick = onObd
         )
     }
