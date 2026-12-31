@@ -318,7 +318,7 @@ private fun MapCard(whole: List<TrackPoint>, player: Player, onOpen: () -> Unit,
         TrackMap(track, Modifier.fillMaxSize(), large = false) { Track.placeAt(track, player.at * player.step) }
         // Fängt alle Berührungen ab, damit die Seite über der Karte rollt
         Box(Modifier.fillMaxSize().clickable(onClickLabel = hint, onClick = onOpen).semantics { contentDescription = hint })
-        Box(Modifier.align(Alignment.BottomEnd).padding(8.dp)) { PlayButton(player) }
+        Box(Modifier.align(Alignment.TopStart).padding(8.dp)) { PlayButton(player) }
         }
         if (below != null) Row(Modifier.fillMaxWidth().clickable(onClick = below.second).padding(horizontal = 20.dp, vertical = 16.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Text(stringResource(below.first), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyLarge)
@@ -441,7 +441,7 @@ private fun StepTable(rows: List<Step>, name: String, rolled: String, unit: Stri
                             style = MaterialTheme.typography.labelSmall.digits().copy(fontSize = 9.5.sp)
                         )
                         Text(
-                            step.value, Modifier.widthIn(min = 52.dp).alignByBaseline(), textAlign = TextAlign.End, maxLines = 1, softWrap = false,
+                            step.value, Modifier.alignByBaseline(), maxLines = 1, softWrap = false,
                             style = MaterialTheme.typography.bodyLarge.digits()
                         )
                     }
@@ -584,10 +584,10 @@ internal fun PowerCard(power: Power, onLoad: () -> Unit) = InfoCard {
     }, style = MaterialTheme.typography.headlineSmall.digits(), fontWeight = FontWeight.Bold)
     Text(buildAnnotatedString {
         append(first(power.low, power.high) + " ")
-        withStyle(soft.copy(fontSize = 12.sp)) { append("(${second(power.low, power.high)})") }
+        withStyle(soft.copy(fontSize = 10.5.sp)) { append("(${second(power.low, power.high)})") }
     }, style = MaterialTheme.typography.bodyLarge)
     }
     val basis = stringResource(if (power.paired) R.string.power_both else R.string.power_full)
-    Soft(listOfNotNull(basis, power.hint?.let { stringResource(it) }).joinToString(" "), Modifier.padding(top = 4.dp))
+    Soft(listOfNotNull(basis, power.hint?.let { stringResource(it) }).joinToString(" "), Modifier.padding(top = 12.dp))
     TextButton(onLoad, Modifier.offset(x = (-12).dp)) { Text(stringResource(R.string.load_open)) }
 }

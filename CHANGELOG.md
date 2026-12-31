@@ -10,6 +10,9 @@
 - Analyse: Die Einzelheiten haben eigene Seiten für Drehmoment gegen Vorgabe, Kraftstoff, Abgas und Bordspannung, je nachdem, was das Fahrzeug meldet. Auf jeder Seite steht, ob etwas auffällig ist
 - „Drehmoment gegen Vorgabe“ rechnet Istwert und Vorgabe auf derselben Grundlage. Bisher war nur der Istwert ohne Reibung, das meldete fälschlich eine Begrenzung
 - Kalibrieren nennt die „Quelle Gyrosensor“: RaceBox oder „intern Android“
+- Fahrtdetails: „Max. Beschleunigung quer“ wechselt beim Antippen zwischen höchstem Wert, links und rechts. Abspielknopf und Geschwindigkeit sitzen auf der kleinen Karte oben links
+- Große Karte: Über dem Diagramm stehen in einer Zeile die Werte der gewählten Größen, höchstens vier
+- Unterseiten: Der Abstand vom Kopf zur ersten Kachel ist so groß wie der zwischen den Kacheln
 - Voreinstellungen: Kopfleiste transparent, Filter Button nur als Symbol, Statusbar in einer Kachel und ganz oben auf „Messen“ und „Live“. Der voreingestellte Wert steht in der Optik immer zuerst
 - Leuchtrand, Wachsender Rand und Schaltempfehlung am Rand folgen den runden Ecken des jeweiligen Displays. Der Radius kommt vom System, je Ecke einzeln
 
@@ -20,6 +23,10 @@
 - Analyse: Die Einzelheiten haben eigene Seiten für Drehmoment gegen Vorgabe, Kraftstoff, Abgas und Bordspannung, je nachdem, was das Fahrzeug meldet. Auf jeder Seite steht, ob etwas auffällig ist
 - „Drehmoment gegen Vorgabe“ rechnet Istwert und Vorgabe auf derselben Grundlage. Bisher war nur der Istwert ohne Reibung, das meldete fälschlich eine Begrenzung
 - Kalibrieren nennt die „Quelle Gyrosensor“: RaceBox oder „intern iPhone“
+- Fahrtdetails: „Max. Beschleunigung quer“ wechselt beim Antippen zwischen höchstem Wert, links und rechts. Abspielknopf und Geschwindigkeit sitzen auf der kleinen Karte oben links
+- Große Karte: Über dem Diagramm stehen in einer Zeile die Werte der gewählten Größen, höchstens vier
+- Große Karte: Beim Einklappen schiebt sich der untere Bereich aus dem Bild, statt seine Höhe zu ändern. Die Karte dahinter bleibt damit ruhig
+- Unterseiten: Der Abstand vom Kopf zur ersten Kachel ist so groß wie der zwischen den Kacheln
 - Voreinstellungen: Kopfleiste transparent, Filter Button nur als Symbol, Statusbar in einer Kachel und ganz oben auf „Messen“ und „Live“. Der voreingestellte Wert steht in der Optik immer zuerst
 - Leuchtrand, Wachsender Rand und Schaltempfehlung am Rand folgen den runden Ecken des jeweiligen Displays, mit dem weichen Verlauf von Apple. Der Radius kommt aus der Größe des Displays, iOS nennt ihn nicht
 - Bestehende Einstellungen: Alte Voreinstellungen wechseln einmal auf die neuen

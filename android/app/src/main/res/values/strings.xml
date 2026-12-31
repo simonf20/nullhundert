@@ -679,7 +679,6 @@
     <string name="learn_source">Gyro sensor source: %1$s</string>
     <string name="inner_sensor">internal Android</string>
     <string name="racebox">RaceBox</string>
-    <string name="phone">Phone</string>
     <string name="status_turns">Rotate the status</string>
     <string name="status_turns_detail">GPS, accuracy and satellites alternate every 5 seconds. While measuring, mainly the accuracy is shown. Without automatic rotation tap to switch.</string>
     <string name="say_spot_last">Last time here: %1$s</string>
@@ -700,6 +699,9 @@
     <string name="distance_of">Distance %1$s</string>
     <string name="obd_peaks">Vehicle data (max.)</string>
     <string name="gross_value">incl. friction %1$s</string>
+    <string name="side_most">highest value</string>
+    <string name="side_left">left</string>
+    <string name="side_right">right</string>
     <string name="both_sides">L %1$s · R %2$s</string>
     <string name="dashed_best">Dashed: previous best run, %1$s</string>
     <string name="fold">Collapse values</string>
