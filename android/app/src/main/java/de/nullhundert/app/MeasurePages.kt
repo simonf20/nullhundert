@@ -623,7 +623,7 @@ private fun ValueCard(
                 Force.SIDE -> Fact(stringResource(R.string.max_value, stringResource(it.title)).replaceFirstChar(Char::uppercase), force(top.side), if (max(top.left, top.right) > top.side - 0.005) bothSides(top.left, top.right) else null)
             }.with(if (top.of(it.name)?.let { v -> v > 0 } == true) act(it.name) else null)
         },
-        R.string.obd_data to top.obd.filterKeys { it in obdValues }.map { (key, value) -> 
+        R.string.obd_peaks to top.obd.filterKeys { it in obdValues }.map { (key, value) -> 
             val gross = top.gross[key]
             Fact(
                 stringResource(key.title), "${key.text(if (gross != null && Units.friction) gross else value)} ${key.unit}", gross?.let { frictionLine() } ?: top.low[key]?.let { stringResource(R.string.min_value, key.text(it)) },

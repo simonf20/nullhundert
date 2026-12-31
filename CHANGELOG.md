@@ -2,6 +2,18 @@
 
 ## 1.28
 
+### Android 1.28.1
+
+- Beschleunigung quer: „max.“ steht auch beim Messen dabei. In den Fahrtdetails stehen immer beide Richtungen, bei Fahrten von vor 1.27 ist die Richtung aus dem GPS geschätzt
+- Fahrzeugdaten: Der Titel nennt einmal, dass es Höchstwerte sind
+- Bezeichnungen: „Distanz“ steht für Messergebnisse (Beste Distanzen, Teildistanzen, Distanzmarken), „Strecke“ nur noch für den gefahrenen Weg
+
+### iPhone 1.28.1
+
+- Beschleunigung quer: „max.“ steht auch beim Messen dabei. In den Fahrtdetails stehen immer beide Richtungen, bei Fahrten von vor 1.27 ist die Richtung aus dem GPS geschätzt
+- Fahrzeugdaten: Der Titel nennt einmal, dass es Höchstwerte sind
+- Bezeichnungen: „Distanz“ steht für Messergebnisse (Beste Distanzen, Teildistanzen, Distanzmarken), „Strecke“ nur noch für den gefahrenen Weg
+
 ### Android 1.28.0
 
 - Texte: durchgehend sachlich und fachlich formuliert, ohne direkte Anrede, etwa „Volllast“ statt „Vollgas“ und „Fahrzeug“ statt „Auto“

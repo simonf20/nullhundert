@@ -358,7 +358,7 @@
     <string name="g_forces">G-forces</string>
     <string name="best_times">Best times</string>
     <string name="dynamics">Dynamics</string>
-    <string name="shortest_ways">Shortest distances</string>
+    <string name="shortest_ways">Best distances</string>
     <string name="signal_middle">Speed line from the center</string>
     <string name="signal_leds">Shift light</string>
     <string name="signal_sides">Side bars</string>
@@ -698,6 +698,9 @@
     <string name="with_friction">incl. friction</string>
     <string name="less_friction">less friction</string>
     <string name="power_tap">Tapping a power value temporarily switches to the other unit.</string>
+    <string name="distance">Distance</string>
+    <string name="distance_of">Distance %1$s</string>
+    <string name="obd_peaks">Vehicle data (max.)</string>
     <string name="gross_value">incl. friction %1$s</string>
     <string name="both_sides">L %1$s · R %2$s</string>
     <string name="dashed_best">Dashed: previous best run, %1$s</string>

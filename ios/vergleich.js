@@ -155,7 +155,7 @@ export function CompareView({ pair: [a, b], about, onPick, onSwap, onSpot, onSha
       <Table
         title={t('Zeiten')} note={cfg.rollout ? t('Zeiten ab 0 mit 1-ft-Rollout') : null}
         unit="s" rows={[...ups.map(split), ...downs.map((x) => [x.title, timingFor(a, x, cfg)?.meters, timingFor(b, x, cfg)?.meters, 'm', 1, false, 0.5])]} />
-      <Table title={t('Strecken')} unit="m" rows={ups.filter((x) => !x.meters).map((x) => [x.title, wayOf(a, x, cfg), wayOf(b, x, cfg), 'm', 1, false, 0.5])} />
+      <Table title={t('Distanzen')} unit="m" rows={ups.filter((x) => !x.meters).map((x) => [x.title, wayOf(a, x, cfg), wayOf(b, x, cfg), 'm', 1, false, 0.5])} />
       <Table
         title={t('Distanzmarken')} unit="s"
         rows={[...marks[0]].flatMap(([name, x]) => {

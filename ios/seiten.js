@@ -23,7 +23,7 @@ import { usePro } from './pro';
 import { Hiding } from './rollen';
 import { SWITCHER, Switcher } from './umschalter';
 import { POWERS, UNITS, fromUnit, inKw, shown, toUnit, turnPower, unitName } from './einheit';
-import { forcesFromWay } from './gkarte';
+import { forcesFromWay, forcesOfRun } from './gkarte';
 import {
   FOOT, bestRun, bestValues, byDay, clock, comparison, counted, date, gap, headline, headlineSide, headlineSpan, headlineUnit, headlineValue, inRuns, isBest, isBestAnywhere, marksOf, maximaOf, moment, problem, reach, sec, steps, timingFor, timings, topStep, rolloutOf, usesRollout, wayOf,
 } from './laeufe';
@@ -153,7 +153,7 @@ function ValueCard({ runs, drives, cfg, times, names, act = () => null, mark = '
     [names[0], times],
     [names[1], ways.map(([x, w]) => ({ label: x.label, value: decimal(w, 1), unit: 'm', id: `w${x.key}`, ...act(`w${x.key}`) }))],
     ['Fahrdynamik', Object.keys(FORCES).filter((key) => forces.includes(key)).map((key) => ({ id: key, ...force(key), ...(max[key] > 0 && act(key)) }))],
-    ['Fahrzeugdaten', obdPeakTiles(Object.fromEntries(Object.entries(max.obd).filter(([key]) => !obdValues || obdValues.includes(key))), max.low, max.gross).map((item) => ({ ...item, ...act(item.id) }))],
+    ['Fahrzeugdaten (max.)', obdPeakTiles(Object.fromEntries(Object.entries(max.obd).filter(([key]) => !obdValues || obdValues.includes(key))), max.low, max.gross).map((item) => ({ ...item, ...act(item.id) }))],
   ].filter(([, items]) => items.length);
   if (!pages.length) return null;
   const picked = pages.flatMap(([, items]) => items).find((x) => x.from);
@@ -208,7 +208,7 @@ function BestCard({ runs: allRuns, drives: allDrives, cfg, onOpen, onOpenDrive }
     return { selected: chosen === id, onPress: () => setChosen(chosen === id ? null : id), ...(source && { from: source, onShow: show && (() => show(source)) }) };
   };
   const times = [...bestValues(runs, cfg).filter(([x]) => !x.brakes).map(([x, t]) => ({ id: `t${x.key}`, label: x.label, value: sec(t.seconds), unit: 's', ...speedAt(x, t), ...act(`t${x.key}`) }))];
-  return <ValueCard runs={runs} drives={drives} cfg={cfg} times={times} act={act} names={['Bestzeiten', 'Kürzeste Strecken']} forces={cfg.seenForces} obdValues={cfg.obdValues} mark={demo ? ` (${text('Demo')})` : ''} />;
+  return <ValueCard runs={runs} drives={drives} cfg={cfg} times={times} act={act} names={['Bestzeiten', 'Beste Distanzen']} forces={cfg.seenForces} obdValues={cfg.obdValues} mark={demo ? ` (${text('Demo')})` : ''} />;
 }
 
 /** Stelle im Lauf, an der ein Höchstwert steht, als { id, at, key }: at auf dem Raster der Kurve, key die Größe im Diagramm. */
@@ -267,7 +267,7 @@ function RunValues({ run, cfg, picked, onPick, jump, onJump }) {
   const times = [...timings(run, cfg).map(([x, t]) => ({
     label: x.label, value: sec(t.seconds), unit: 's', sub: t.sigma === undefined ? undefined : `±${sec(t.sigma * 2)} s`, ...speedAt(x, t), ...pick(x),
   }))];
-  return <ValueCard runs={[run]} drives={[]} cfg={cfg} times={times} act={act} names={['Zeiten', 'Strecken']} forces={cfg.seenForces} obdValues={cfg.obdValues} />;
+  return <ValueCard runs={[run]} drives={[]} cfg={cfg} times={times} act={act} names={['Zeiten', 'Distanzen']} forces={cfg.seenForces} obdValues={cfg.obdValues} />;
 }
 
 /**
@@ -694,7 +694,7 @@ function Steps({ run, cfg }) {
     <SwipeCard
       pages={[
         [text('Zwischenzeiten'), page(times, rolled(name, sec(whole - rollout)), 's')],
-        [text('Teilstrecken'), page(list.map(([label, , meters], i) => cell(label, i ? `+${decimal(ways[i], 1)}` : '', decimal(meters, 1))), rolled(name, decimal(way - FOOT, 1)), 'm')],
+        [text('Teildistanzen'), page(list.map(([label, , meters], i) => cell(label, i ? `+${decimal(ways[i], 1)}` : '', decimal(meters, 1))), rolled(name, decimal(way - FOOT, 1)), 'm')],
         ...(marks.length ? [[text('Distanzmarken'), (
           <View key="marks" style={{ paddingHorizontal: 6 }}>
             <Rule style={{ marginTop: 3, marginBottom: 6 }} />
@@ -714,7 +714,7 @@ export function RunDetails({ run, runs, cfg: settings, onFavorite, onDelete, onC
   const [jump, setJump] = useState(null); // angetippter Höchstwert, siehe placeOf
   const player = useMemo(() => new Player(finer(run, run.curve.length - 1) + 1, stepOf(run), RUN_SPEEDS), [run]);
   const course = useMemo(() => run.track && courseOf(run.track, channels(run, 0, true).way, stepOf(run)), [run]);
-  const forces = useMemo(() => run.forces ?? (run.track ? forcesFromWay(run.track.map(([t, lat, lon]) => [t, lat, lon, run.curve[Math.max(0, Math.min(run.curve.length - 1, Math.round(t / CURVE_STEP)))]])) : []), [run]);
+  const forces = useMemo(() => forcesOfRun(run), [run]);
   const cfg = picked ? { ...settings, main: picked } : inRuns(settings);
   const shownKey = headline(run, cfg).key;
   const car = carOf(run, cfg);

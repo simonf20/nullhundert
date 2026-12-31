@@ -264,7 +264,7 @@
     <string name="way">Strecke</string>
     <string name="moment">Zeitpunkt</string>
     <string name="steps">Zwischenzeiten</string>
-    <string name="step_ways">Teilstrecken</string>
+    <string name="step_ways">Teildistanzen</string>
     <string name="slope">Steigung</string>
     <string name="altitude">Höhe (ü.d.M.)</string>
     <string name="drive_title">Aufzeichnung</string>
@@ -356,7 +356,7 @@
     <string name="g_forces">G-Kräfte</string>
     <string name="best_times">Bestzeiten</string>
     <string name="dynamics">Fahrdynamik</string>
-    <string name="shortest_ways">Kürzeste Strecken</string>
+    <string name="shortest_ways">Beste Distanzen</string>
     <string name="signal_middle">Geschwindigkeitslinie aus der Mitte</string>
     <string name="signal_leds">Schaltblitz</string>
     <string name="signal_sides">Seitenbalken</string>
@@ -371,7 +371,7 @@
     <string name="watch_open_phone">Nullhundert auf dem Smartphone öffnen</string>
     <string name="watch_goal">Ziel</string>
     <string name="times">Zeiten</string>
-    <string name="ways">Strecken</string>
+    <string name="ways">Distanzen</string>
     <string name="values">Messwerte</string>
     <string name="live_values">Live-Werte</string>
     <string name="last_run_tile">Letzte Fahrt</string>
@@ -696,6 +696,9 @@
     <string name="with_friction">inkl. Reibung</string>
     <string name="less_friction">abzgl. Reibung</string>
     <string name="power_tap">Antippen eines Leistungswerts wechselt vorübergehend zur anderen Einheit.</string>
+    <string name="distance">Distanz</string>
+    <string name="distance_of">Distanz %1$s</string>
+    <string name="obd_peaks">Fahrzeugdaten (max.)</string>
     <string name="gross_value">inkl. Reibung %1$s</string>
     <string name="both_sides">li. %1$s · re. %2$s</string>
     <string name="dashed_best">Gestrichelt: bisherige Bestfahrt, %1$s</string>
@@ -918,7 +921,7 @@
     <string name="report_way_hint">Farbskala nach Geschwindigkeit. Grüner Punkt: Start, roter Punkt: Ende.</string>
     <string name="report_made">Gemessen mit Nullhundert</string>
     <string name="report_made_text">Die App misst Beschleunigung und Bremsweg mit iPhone oder Android-Smartphone.</string>
-    <string name="report_steps">Zwischenzeiten und Teilstrecken</string>
+    <string name="report_steps">Zwischenzeiten und Teildistanzen</string>
     <string name="report_details">Einzelheiten</string>
     <string name="pro_name">Nullhundert PRO</string>
     <string name="pro_unlock">In der Smartphone-App freischalten</string>

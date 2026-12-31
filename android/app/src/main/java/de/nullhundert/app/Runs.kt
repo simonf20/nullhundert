@@ -136,6 +136,20 @@ class SavedRun(val time: Long, val result: RunResult, val info: RunInfo = RunInf
 
     private val focus get() = asked ?: Runs.main
 
+    /** Karte der G-Kräfte, bei älteren Läufen geschätzt aus dem GPS. Leer ohne Strecke. */
+    val forces: List<GPoint> by lazy {
+        info.forces.ifEmpty { GMap.of(info.track, info.track.map { result.curve[(it.t * 10).roundToInt().coerceIn(0, result.curve.size - 1)].toDouble() }) }
+    }
+
+    /** Höchste Querbeschleunigung nach links und rechts. Vor 1.27 fehlt die Richtung, dann kommt sie aus dem GPS, der höhere Wert bleibt der gemessene. */
+    val sides: Pair<Double, Double> by lazy {
+        if (info.left > 0 || info.right > 0 || info.side <= 0 || forces.isEmpty()) info.left to info.right else {
+            val left = forces.maxOf { -it.right }.coerceIn(0.0, info.side)
+            val right = forces.maxOf { it.right }.coerceIn(0.0, info.side)
+            if (left > right) info.side to right else left to info.side
+        }
+    }
+
     /** Stern und Name eines Favoriten für Auswahllisten, sonst leer */
     val starred get() = info.favorite?.let { if (it.isEmpty()) "★ " else "★ $it: " }.orEmpty()
 

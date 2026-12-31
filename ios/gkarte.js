@@ -1,5 +1,6 @@
 // Karte der G-Kräfte: der stärkste Wert in jeder Richtung, gleich wie GMap.kt in der Android-App.
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { CURVE_STEP } from './messung';
 
 const SECTORS = 24; // alle 15 Grad ein Punkt
 const LEAST = 0.05; // g, darunter ist es nur Zittern
@@ -109,6 +110,23 @@ export const reach = (points) => ({
   gas: Math.max(0, ...points.map((p) => p[1])), brake: Math.max(0, ...points.map((p) => -p[1])),
   right: Math.max(0, ...points.map((p) => p[0])), left: Math.max(0, ...points.map((p) => -p[0])),
 });
+
+const known = new WeakMap();
+/** Karte der G-Kräfte eines Laufs, bei älteren geschätzt aus dem GPS. Leer ohne Strecke. */
+export function forcesOfRun(run) {
+  if (run.forces) return run.forces;
+  if (!known.has(run)) known.set(run, run.track ? forcesFromWay(run.track.map(([t, lat, lon]) => [t, lat, lon, run.curve[Math.max(0, Math.min(run.curve.length - 1, Math.round(t / CURVE_STEP)))]])) : []);
+  return known.get(run);
+}
+
+/** Höchste Querbeschleunigung eines Laufs nach links und rechts. Vor 1.27 fehlt die Richtung, dann kommt sie aus dem GPS, der höhere Wert bleibt der gemessene. */
+export function sidesOfRun(run) {
+  if (run.left !== undefined || !(run.side > 0)) return { left: run.left ?? 0, right: run.right ?? 0 };
+  const points = forcesOfRun(run);
+  if (!points.length) return { left: 0, right: 0 };
+  const { left, right } = reach(points);
+  return left > right ? { left: run.side, right: Math.min(right, run.side) } : { left: Math.min(left, run.side), right: run.side };
+}
 
 const CORE = 0.07; // g, so weit reicht die Fläche rundum mindestens. Sonst wäre sie nach reinem Gasgeben nur ein Strich.
 /** Umriss um alle Punkte und die Mitte, ohne Dellen und gegen den Uhrzeigersinn */
