@@ -116,7 +116,7 @@ try:
     wisch=lambda: (S('input swipe 850 900 200 900 200'),time.sleep(1))
     reiter=lambda x: (S(f'input tap {x} 2230'),time.sleep(1.5))
     demo('Aus dem Stand',45); reiter(896); time.sleep(1); erste(); time.sleep(2)
-    for k in range(7): S('input swipe 540 1450 540 500 500'); time.sleep(2); pic(f'a{k}')
+    for k in range(7): S('input swipe 60 1950 60 700 500'); time.sleep(2); pic(f'a{k}')
     k=[x for x in nodes() if re.search('OpenStreetMap|Google Maps|Karte',x[0]+str(x[1]))]; print('KARTE',k)
     S('logcat -d > /data/local/tmp/l.txt'); print(S("grep -iE 'Google Maps Android API|FATAL|AndroidRuntime' /data/local/tmp/l.txt")[-1500:])
     names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
