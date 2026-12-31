@@ -4,6 +4,8 @@
 
 ### Android 1.28.3
 
+- Karte: Google Maps vorbereitet. Sobald beim Bauen ein Schlüssel hinterlegt ist, ersetzt sie die Karte von OpenStreetMap
+- Smartwatch: Erneutes Wählen desselben Ziels meldet nicht mehr fälschlich, man solle die App auf dem Handy öffnen
 - „Zündung und Klopfen“ nennt, dass der Zündwinkel über OBD nur für Zylinder 1 gilt
 - Diagramme zeigen die Zeit am Griff mit zwei Nachkommastellen. Die Fahrtdetails nennen die Abtastrate des OBD-Adapters
 - Gang: Nennt das Fahrzeug den Gang selbst über OBD (Norm seit 2019), zeigt die App seine Angabe, sonst rechnet sie wie bisher
@@ -25,6 +27,8 @@
 
 ### iPhone 1.28.3
 
+- Apple Watch: Erneutes Wählen desselben Ziels meldet nicht mehr fälschlich, man solle die App auf dem iPhone öffnen. Verspätete Nachrichten überschreiben keinen neueren Stand mehr
+- CarPlay: Live-Aktivität mit Statuszeile passt in die flache Kachel auf dem Dashboard
 - „Zündung und Klopfen“ nennt, dass der Zündwinkel über OBD nur für Zylinder 1 gilt
 - Diagramme zeigen die Zeit am Griff mit zwei Nachkommastellen. Die Fahrtdetails nennen die Abtastrate des OBD-Adapters
 - Gang: Nennt das Fahrzeug den Gang selbst über OBD (Norm seit 2019), zeigt die App seine Angabe, sonst rechnet sie wie bisher

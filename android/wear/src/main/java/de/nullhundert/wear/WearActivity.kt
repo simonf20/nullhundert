@@ -139,11 +139,11 @@ private fun Measure(phone: Phone, onGoals: () -> Unit) {
             }
             if (running && now.seconds.isNotEmpty()) Text(now.seconds, color = Color.White, maxLines = 1, style = style(22, FontWeight.Bold))
             Text(
-                small, color = Color(0xFFC8C8CE), textAlign = TextAlign.Center, maxLines = if (card.on && !running) 2 else 3, overflow = TextOverflow.Ellipsis,
+                small, color = Color(0xFFC8C8CE), textAlign = TextAlign.Center, maxLines = if (card.mode in listOf("wait", "ready")) 2 else 3, overflow = TextOverflow.Ellipsis,
                 style = style(12, FontWeight.Normal)
             )
             // Vor der Fahrt zählt, ob alles bereit ist
-            if (card.on && !running && now.lights.isNotEmpty()) Row(Modifier.padding(top = 2.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            if (card.mode in listOf("wait", "ready") && now.lights.isNotEmpty()) Row(Modifier.padding(top = 2.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                 for ((name, state) in now.lights) Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(6.dp).background(if (state > 0) Color(0xFF1FE066) else if (state < 0) Color(0xFFFF3B30) else Color(0xFF5C5C62), CircleShape))
                     Text(name, color = Color.White, maxLines = 1, style = style(11, FontWeight.Medium))

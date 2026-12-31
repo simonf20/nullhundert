@@ -76,7 +76,7 @@ export class Remote {
    * goals sind die Namen aller Abschnitte, goal der gewählte, idle je Abschnitt { value, unit, label } ohne Messung. hint steht auf der Uhr statt eines Fehlers.
    */
   publish(card, { on, until, goals, goal, idle, hint, boxed, locked }) {
-    if (locked) return this.lock(locked, goals, goal);
+    if (locked) return this.lock(locked, goals, goal, !!hint);
     const still = t(boxed ? 'An, RaceBox nicht bewegen' : 'An, Smartphone nicht bewegen');
     const button = t(on ? 'Beenden' : 'Starten');
     const { state: mode, title, label } = card;
@@ -109,12 +109,12 @@ export class Remote {
   }
 
   /** Ohne Pro: Widget und Uhr sagen nur, wo man es freischaltet. */
-  lock(text, goals, goal) {
+  lock(text, goals, goal, asked) {
     this.goal = goal;
     if (watch) {
       const next = { mode: 'off', title: 'Nullhundert PRO', value: '', unit: '', label: text, detail: '', on: false, button: t('Starten'), goals, goal };
       const key = JSON.stringify(next);
-      if (key !== this.told) watch.state({ ...next, stamp: Date.now() });
+      if (key !== this.told || asked) watch.state({ ...next, stamp: Date.now() });
       this.told = key;
     }
     if (!widget) return;

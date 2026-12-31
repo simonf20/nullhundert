@@ -277,6 +277,7 @@
     <string name="climb">Bergauf</string>
     <string name="map">Karte</string>
     <string name="map_open">Karte vergrößern</string>
+    <string name="map_hint_google">Kartendaten: Google Maps. Der angezeigte Kartenausschnitt wird an Google übermittelt.</string>
     <string name="map_hint">Kartendaten: OpenFreeMap. Der angezeigte Kartenausschnitt wird dorthin übermittelt.</string>
     <string name="import_file">Datei importieren</string>
     <string name="import_hint">CSV aus App Export (Nullhundert)</string>

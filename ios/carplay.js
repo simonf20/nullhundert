@@ -20,17 +20,18 @@ const Anzeige = (props) => {
       {props.title}
     </Text>
   );
-  const detail = (
-    <Text modifiers={[font({ size: 14 }), foregroundStyle(soft), lineLimit(props.dots ? 1 : 2), minimumScaleFactor(0.7)]}>
+  const line = (size) => (
+    <Text modifiers={[font({ size }), foregroundStyle(soft), lineLimit(props.dots ? 1 : 2), minimumScaleFactor(0.7)]}>
       {props.detail}
     </Text>
   );
+  const detail = line(14);
   // Vor der Fahrt: ob GPS, Kalibrierung und OBD bereit sind
   const status = props.dots ? (
     <HStack spacing={8}>
       {props.dots.map(([name, state]) => (
         <HStack key={name} spacing={3}>
-          <Text modifiers={[font({ size: 9 }), foregroundStyle({ 1: '#1FE066', [-1]: '#FF3B30' }[state] ?? '#77777F')]}>●</Text>
+          <Text modifiers={[font({ size: 9 }), foregroundStyle(state > 0 ? '#1FE066' : state < 0 ? '#FF3B30' : '#77777F')]}>●</Text>
           <Text modifiers={[font({ size: 12, weight: 'medium' }), foregroundStyle(ink), lineLimit(1)]}>{name}</Text>
         </HStack>
       ))}
@@ -46,11 +47,12 @@ const Anzeige = (props) => {
       ruleStyle={{ color: '#77777F', lineWidth: 1.5, dashArray: [3, 4] }}
       modifiers={[frame({ width: 76, height: 48 })]} />
   ) : null;
-  const block = (size) => (
-    <HStack modifiers={[padding({ all: 14 }), activityBackgroundTint('#1C1C1E')]}>
-      <VStack alignment="leading" spacing={3}>
+  // tight: Auf dem Dashboard ist die Kachel nur knapp 80 Punkte hoch, dort müssen drei Zeilen Platz haben
+  const block = (size, tight) => (
+    <HStack modifiers={[padding(tight ? { horizontal: 14, vertical: 7 } : { all: 14 }), activityBackgroundTint('#1C1C1E')]}>
+      <VStack alignment="leading" spacing={tight ? 1 : 3}>
         {title(size)}
-        {detail}
+        {tight ? line(13) : detail}
         {status}
       </VStack>
       <Spacer />
@@ -64,7 +66,7 @@ const Anzeige = (props) => {
   );
   return {
     banner: block(32),
-    bannerSmall: block(30),
+    bannerSmall: props.dots ? block(24, true) : block(30),
     compactLeading: <Text modifiers={[font({ size: 13 }), foregroundStyle(soft)]}>{props.label}</Text>,
     compactTrailing: short,
     minimal: short,
