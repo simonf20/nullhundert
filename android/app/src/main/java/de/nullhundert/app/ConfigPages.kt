@@ -135,18 +135,11 @@ private fun ValueLists(
     PickList(keys, chosen, true, { stringResource(it.title) to it.unit.ifEmpty { null } }, onKeys)
 }
 
-/** Kopf der beiden Seiten: wofür die Auswahl gilt */
-@Composable
-private fun Scope(title: Int, text: Int) = InfoCard {
-    Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
-    Soft(stringResource(text), Modifier.padding(top = 4.dp))
-}
-
 /** „Messung – Messwerte“: was der Adapter abfragt und was auf „Messen“ und „Live“ steht. Kennt die App das Auto schon, stehen nur die Fahrzeugdaten da, die es liefert. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MeasuredPage(state: UiState, padding: PaddingValues) = Page(padding) {
-    Scope(R.string.scope_during, R.string.measured_hint)
+    Soft(stringResource(R.string.measured_hint), Modifier.padding(horizontal = 4.dp))
     val adapter = state.devices.find { it.first.kind == null }?.first
     val keys = ObdValue.fitting(adapter, state.car)
     val rate = remember(state) { CarData.expected() }
@@ -175,7 +168,7 @@ fun MeasuredPage(state: UiState, padding: PaddingValues) = Page(padding) {
 /** „Anzeige – Messwerte“: was nach der Fahrt zu sehen ist. */
 @Composable
 fun ValuesPage(state: UiState, padding: PaddingValues) = Page(padding) {
-    Scope(R.string.scope_after, R.string.seen_hint)
+    Soft(stringResource(R.string.seen_hint), Modifier.padding(horizontal = 4.dp))
     ValueLists(state.seenForces, ObdValue.entries, state.obdValues, { Runs.seenForces = it }, { Runs.obdValues = it })
     Soft(stringResource(R.string.tiles_hint), Modifier.padding(horizontal = 4.dp))
 }
