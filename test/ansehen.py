@@ -112,10 +112,11 @@ try:
         S('input keyevent BACK'); time.sleep(1.5)
     wisch=lambda: (S('input swipe 850 900 200 900 200'),time.sleep(1))
     reiter=lambda x: (S(f'input tap {x} 2230'),time.sleep(1.5))
-    demo('Kurvige Strecke',2); reiter(170); time.sleep(22); pic('a0'); S('input swipe 540 1700 540 900 400'); time.sleep(1); pic('a1')
-    reiter(400); time.sleep(2); pic('a2'); S('input swipe 900 760 200 760 200'); time.sleep(1); pic('a3')
-    zahnrad(); tap('Kacheln',scroll=True); time.sleep(1); pic('b0'); back()
-    tap('Nullhundert PRO',scroll=True); time.sleep(1); pic('b1'); back()
+    demo('Kurvige Strecke',2); reiter(400)
+    for i in range(5): time.sleep(9); pic(f'a{i}')
+    reiter(170); hoch(); time.sleep(1); pic('b0'); back(); time.sleep(3)
+    S('am force-stop de.nullhundert.app'); S('monkey -p de.nullhundert.app 1'); time.sleep(5)
+    zahnrad(); time.sleep(1); pic('b1'); runter(); time.sleep(1); pic('b2')
     names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
     for x in names:
         t=S(f'run-as {A} cat files/{x}.txt')
