@@ -16,6 +16,7 @@ const NEWS = [
     'Kacheln für Leistung und Drehmoment: Antippen wechselt zwischen Werten mit und ohne Reibung',
     'Vergleich: Antippen der Legende hebt eine Fahrt hervor und zeigt ihre Werte mit Differenz',
     'Leistungskurve im Vergleich: Reibung wahlweise abziehen',
+    'Kalibrierung: bleibt auch auf kurvigen Strecken genau',
   ]],
   ['1.27', [
     'Tempo: bleibt beim GPS. Bewegst du nur das Handy, läuft es nicht mehr davon',

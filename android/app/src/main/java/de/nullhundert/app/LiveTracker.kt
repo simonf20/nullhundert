@@ -374,7 +374,9 @@ class LiveTracker {
         if (kmh > peakSpeed) peakSpeed = min(speed, fix.speed + 1) * 3.6
         if (before != null && rate != null && count >= 5 && kotlin.math.abs(rate) < 15) {
             val mean = sum * (1.0 / count)
-            learn(mean, rate, fix.t - before.t)
+            // In Kurven zieht es zur Seite. Fällt das mit Gas oder Bremse zusammen, würde sich die gelernte Richtung verdrehen
+            val turn = if (before.course == null || fix.course == null) 0.0 else (fix.course - before.course + 540) % 360 - 180
+            if (Math.toRadians(kotlin.math.abs(turn)) / (fix.t - before.t) * fix.speed <= CURVE) learn(mean, rate, fix.t - before.t)
             check(mean, rate)
         }
         sum = Vec(0.0, 0.0, 0.0)
@@ -431,6 +433,7 @@ class LiveTracker {
 
     private companion object {
         const val G = 9.81
+        const val CURVE = 1.0 // m/s², ab dieser Querbeschleunigung laut GPS lernt die App die Fahrtrichtung nicht weiter
         const val MOVING = 2.5 // m/s, erst ab dann schreibt der Sensor das GPS-Tempo fort
         const val AHEAD = 2 // s, höchstens so lange nach dem letzten GPS-Wert
         const val DRIVING = 1.4 // m/s, ab dann zählen die G-Kräfte für die Karte
