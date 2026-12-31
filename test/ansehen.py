@@ -116,9 +116,7 @@ try:
     wisch=lambda: (S('input swipe 850 900 200 900 200'),time.sleep(1))
     reiter=lambda x: (S(f'input tap {x} 2230'),time.sleep(1.5))
     G.start(); time.sleep(4); pic('b00_messen'); zahnrad(); time.sleep(1); pic('b01_einst')
-    hoch(); tap('Externes GPS',scroll=5); time.sleep(6); tap('RaceBox',scroll=1); time.sleep(3)
-    tap('OBD-Adapter',scroll=5); time.sleep(6); tap('VEEPEAK',scroll=1); time.sleep(14); back(); tap('Messen',last=True)
-    for k in range(16): pic(f'b09_status{k:02}'); time.sleep(1)
+    back(); pic('b00_haupt')
     names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
     for x in names:
         t=S(f'run-as {A} cat files/{x}.txt')
