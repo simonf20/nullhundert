@@ -438,7 +438,7 @@ class LiveTracker {
         val side = right
         val status = signal.status(rate = beat.rate(if (last != null) time else fix?.t ?: 0.0))
         if (base == null || ahead == null || side == null) {
-            return Live(speed * 3.6, false, 0.0, 0.0, 0.0, 0.0, 0.0, gps, peakSpeed, fix?.source, fix?.accuracy, boxed, status)
+            return Live(speed * 3.6, false, 0.0, 0.0, peakForward, peakBrake, peakSide, gps, peakSpeed, fix?.source, fix?.accuracy, boxed, status, peakLeft = peakLeft, peakRight = peakRight)
         }
         val d = smooth - base
         return Live(

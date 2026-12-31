@@ -132,7 +132,7 @@ private fun ValueLists(
     PickList(Force.entries, forces, false, { stringResource(it.title) to null }, onForces)
     Heading(stringResource(R.string.obd_data_via))
     hint()
-    PickList(keys, chosen, true, { stringResource(it.title) to it.unit }, onKeys)
+    PickList(keys, chosen, true, { stringResource(it.title) to it.unit.ifEmpty { null } }, onKeys)
 }
 
 /** Kopf der beiden Seiten: wofür die Auswahl gilt */
