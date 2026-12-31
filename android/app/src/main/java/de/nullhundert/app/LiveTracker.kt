@@ -31,6 +31,8 @@ class Live(
     /** Höchste Querbeschleunigung in der Links- und Rechtskurve */
     val peakLeft: Double = 0.0,
     val peakRight: Double = 0.0,
+    /** Im Stand bestimmt die App gerade Lage und Fahrtrichtung */
+    val settling: Boolean = false,
 )
 
 /** good heißt genau genug zum Messen, source ist ein externes GPS oder OBD, wenn das Tempo vom Adapter kommt, rate seine gemessene Abtastrate in Hz. */
@@ -438,7 +440,7 @@ class LiveTracker {
         val side = right
         val status = signal.status(rate = beat.rate(if (last != null) time else fix?.t ?: 0.0))
         if (base == null || ahead == null || side == null) {
-            return Live(speed * 3.6, false, 0.0, 0.0, peakForward, peakBrake, peakSide, gps, peakSpeed, fix?.source, fix?.accuracy, boxed, status, peakLeft = peakLeft, peakRight = peakRight)
+            return Live(speed * 3.6, false, 0.0, 0.0, peakForward, peakBrake, peakSide, gps, peakSpeed, fix?.source, fix?.accuracy, boxed, status, peakLeft = peakLeft, peakRight = peakRight, settling = last != null && speed < MOVING)
         }
         val d = smooth - base
         return Live(
