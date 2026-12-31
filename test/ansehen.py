@@ -115,17 +115,12 @@ try:
         S('input keyevent BACK'); time.sleep(1.5)
     wisch=lambda: (S('input swipe 850 900 200 900 200'),time.sleep(1))
     reiter=lambda x: (S(f'input tap {x} 2230'),time.sleep(1.5))
-    S('input tap 62 218'); time.sleep(1); tap('Garage',scroll=0); time.sleep(2); pic('d0'); back(); time.sleep(1)
-    demo('Aus dem Stand',14,extra=('RaceBox',),shot='a0'); pic('a1'); time.sleep(28)
-    demo('Aus dem Stand',42,extra=('dragy',))
-    demo('Kurvige Strecke',12,extra=('intern Android','OBD-Adapter'),shot='a2'); pic('a3'); time.sleep(36)
-    reiter(660); time.sleep(1); hoch(); tap('Vergleich'); time.sleep(1); pic('b0'); tap('Fahrt 2'); time.sleep(.6); pic('b1')
-    for i in range(6):
-        S('input swipe 540 1900 540 400 700'); time.sleep(.6); pic(f'b{i+2}')
-    reiter(896); erste(); time.sleep(1); S('input swipe 900 760 200 760 200'); time.sleep(.8); S('input swipe 900 760 200 760 200'); time.sleep(.8)
-    pic('c0'); tap('Max. Beschleunigung quer'); time.sleep(.5); pic('c1'); tap('Max. Beschleunigung quer'); time.sleep(.5); pic('c2')
-    for i in range(3): S('input swipe 540 1800 540 700 700'); time.sleep(.8)
-    tap('Karte vergr',desc=True,scroll=3); time.sleep(5); pic('c3'); tap('Diagramm'); time.sleep(2); pic('c4')
+    demo('Aus dem Stand',45); reiter(170); hoch(); time.sleep(1); pic('a0')
+    S('cmd uimode night yes'); time.sleep(3); pic('a1')
+    zahnrad(); time.sleep(1); tap('Optik',scroll=3); time.sleep(1); S('input swipe 540 1700 540 1100 400'); time.sleep(1); pic('a2'); tap('Farbschema iPhone',scroll=2); time.sleep(1.5); pic('a3'); back(); time.sleep(1); pic('a4'); back(); time.sleep(1); pic('a5')
+    reiter(400); time.sleep(1); pic('a6'); reiter(660); time.sleep(1); pic('a7'); reiter(896); time.sleep(1); pic('a8')
+    S('cmd uimode night no'); time.sleep(3); pic('b0'); reiter(170); time.sleep(1); pic('b1'); reiter(660); time.sleep(1); pic('b2'); zahnrad(); time.sleep(1); pic('b3'); back()
+    demo('Aus dem Stand',45)
     names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
     for x in names:
         t=S(f'run-as {A} cat files/{x}.txt')
