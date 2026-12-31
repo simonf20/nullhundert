@@ -58,6 +58,7 @@ object GoogleTrackMap {
             for (end in ends) end.radius = 8 * meters
         }
         fit()
+        val pr = projection; android.util.Log.i("KARTEP", "${cameraPosition} " + pr.toScreenLocation(way.first()) + pr.toScreenLocation(way.last()))
         setOnCameraIdleListener(::fit)
     }
 
@@ -115,7 +116,7 @@ object GoogleTrackMap {
             map.setOnCameraMoveListener(::follow)
             map.setOnMapLoadedCallback(::follow)
             view.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> view.post(::follow) }
-            snapshotFlow(car).collect { follow() }
+            snapshotFlow(car).collect { follow(); android.util.Log.i("KARTEP", "spot $spot ${view.width} ${view.height}") }
         }
         AndroidView({ view }, Modifier.fillMaxSize())
         spot?.let { CarMark(it) }

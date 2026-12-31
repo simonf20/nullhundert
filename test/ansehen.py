@@ -118,7 +118,7 @@ try:
     demo('Aus dem Stand',45); reiter(896); time.sleep(1); erste(); time.sleep(2)
     for k in range(7): S('input swipe 60 1950 60 700 500'); time.sleep(2); pic(f'a{k}')
     k=[x for x in nodes() if re.search('OpenStreetMap|Google Maps|Karte',x[0]+str(x[1]))]; print('KARTE',k)
-    S('logcat -d > /data/local/tmp/l.txt'); print(S("grep -iE 'Google Maps Android API|FATAL|AndroidRuntime' /data/local/tmp/l.txt")[-1500:])
+    S('logcat -d > /data/local/tmp/l.txt'); print(S("grep -E 'KARTEP|FATAL|renderer' /data/local/tmp/l.txt")[-1500:])
     names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
     for x in names:
         t=S(f'run-as {A} cat files/{x}.txt')
