@@ -478,7 +478,7 @@
     <string name="courses">Charts</string>
     <string name="stock_word">Stock</string>
     <string name="comparison">Comparison</string>
-    <string name="power_driven">Power from the drive</string>
+    <string name="power_driven">Estimated power from acceleration</string>
     <string name="difference">Change</string>
     <string name="apple_colors">iPhone color scheme</string>
     <string name="apple_colors_detail">Surfaces and accents as in the iPhone app</string>
@@ -487,7 +487,7 @@
     <string name="wallpaper_detail">Replaces the default blue</string>
     <string name="speed_brief">Speed</string>
     <string name="in_car_detail">Display and start in the vehicle</string>
-    <string name="comparison_tuned">After a change of the engine software the reported torque may be incorrect. “Power from a run” is independent of this.</string>
+    <string name="comparison_tuned">After a change of the engine software the reported torque may be incorrect. “Estimated power from acceleration” is independent of this.</string>
     <string name="motor_question">Engine data under acceleration</string>
     <string name="motor_empty">Evaluation of every run with an OBD adapter: power curve, shift points, boost pressure, condition and comparison before and after modifications.</string>
     <string name="motor_connect">Connect OBD adapter</string>
@@ -700,7 +700,6 @@
     <string name="distance">Distance</string>
     <string name="distance_of">Distance %1$s</string>
     <string name="obd_peaks">Vehicle data (max.)</string>
-    <string name="gross_value">incl. friction %1$s</string>
     <string name="side_most">highest value</string>
     <string name="side_left">left</string>
     <string name="side_right">right</string>

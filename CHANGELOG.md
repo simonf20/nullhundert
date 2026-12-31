@@ -4,12 +4,20 @@
 
 ### Android 1.28.3
 
+- „Reibung abziehen“ gilt für die ganze Leistungskurve: Kurve, Drehmoment und Leistung zeigen nur noch den gewählten Wert. Im Vergleich folgen auch die Höchstwerte und die Werte über OBD dem Schalter
+- Vergleich: „Geschätzte Leistung aus Beschleunigung“ statt „Leistung aus der Fahrt“
+- Geschätzte Motorleistung nur noch in einer Einheit, Antippen wechselt zwischen PS und kW
+- Android Auto: Alle Schalter sind voreingestellt an. Bestehende Einstellungen werden einmal umgestellt
 - Optik: „Farbschema iPhone“ übernimmt Flächen und Akzentfarben der iPhone-App, hell und dunkel. Das bisherige Schema bleibt voreingestellt
 - Smartwatch und Android Auto zeigen vor der Fahrt, ob GPS, Kalibrierung und OBD bereit sind
 - Android Auto: Bilder mit denselben Farbverläufen wie die Hauptkarte in der App
 
 ### iPhone 1.28.3
 
+- „Reibung abziehen“ gilt für die ganze Leistungskurve: Kurve, Drehmoment und Leistung zeigen nur noch den gewählten Wert. Im Vergleich folgen auch die Höchstwerte und die Werte über OBD dem Schalter
+- Vergleich: „Geschätzte Leistung aus Beschleunigung“ statt „Leistung aus der Fahrt“
+- Geschätzte Motorleistung nur noch in einer Einheit, Antippen wechselt zwischen PS und kW
+- CarPlay: Alle Schalter sind voreingestellt an. Bestehende Einstellungen werden einmal umgestellt
 - CarPlay (Live-Aktivität) und Apple Watch zeigen vor der Fahrt, ob GPS, Kalibrierung und OBD bereit sind
 - Live-Aktivität in der Farbe des Zustands: grün bereit, orange im Lauf, blau fertig, gold Bestwert
 - Apple Watch: Karte mit denselben Farbverläufen und derselben Schrift wie in der App

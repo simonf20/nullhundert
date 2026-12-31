@@ -476,7 +476,7 @@
     <string name="courses">Verläufe</string>
     <string name="stock_word">Serie</string>
     <string name="comparison">Vergleich</string>
-    <string name="power_driven">Leistung aus der Fahrt</string>
+    <string name="power_driven">Geschätzte Leistung aus Beschleunigung</string>
     <string name="difference">Differenz</string>
     <string name="apple_colors">Farbschema iPhone</string>
     <string name="apple_colors_detail">Flächen und Akzente wie in der iPhone-App</string>
@@ -485,7 +485,7 @@
     <string name="wallpaper_detail">Ersetzt die Standardfarbe Blau</string>
     <string name="speed_brief">Geschw.</string>
     <string name="in_car_detail">Anzeige und Start im Fahrzeug</string>
-    <string name="comparison_tuned">Nach Änderung der Motorsoftware kann das übertragene Drehmoment abweichen. „Leistung aus der Fahrt“ ist davon unabhängig.</string>
+    <string name="comparison_tuned">Nach Änderung der Motorsoftware kann das übertragene Drehmoment abweichen. „Geschätzte Leistung aus Beschleunigung“ ist davon unabhängig.</string>
     <string name="motor_question">Motordaten beim Beschleunigen</string>
     <string name="motor_empty">Auswertung jeder Fahrt mit OBD-Adapter: Leistungskurve, Schaltpunkte, Ladedruck, Zustand sowie Vergleich vor und nach Umbauten.</string>
     <string name="motor_connect">OBD-Adapter verbinden</string>
@@ -698,7 +698,6 @@
     <string name="distance">Distanz</string>
     <string name="distance_of">Distanz %1$s</string>
     <string name="obd_peaks">Fahrzeugdaten (max.)</string>
-    <string name="gross_value">inkl. Reibung %1$s</string>
     <string name="side_most">höchster Wert</string>
     <string name="side_left">links</string>
     <string name="side_right">rechts</string>

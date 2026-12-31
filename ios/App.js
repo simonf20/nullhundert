@@ -184,7 +184,7 @@ function Main() {
     learned: {}, // je Profil gelernt: { gears: [[Verhältnis, Anzahl]], speed: { factor, delay } }
     forces: Object.keys(FORCES), // Fahrwerte beim Messen
     demo: { kind: 'launch', gps: null, obd: true }, // zuletzt gewählte Demo, siehe startDemo
-    looks: 2, // Stand der Voreinstellungen für die Optik, siehe Laden
+    looks: 3, // Stand der Voreinstellungen für die Optik, siehe Laden
     hidden: [], // ausgeblendete Kacheln
     order: {}, // Reihenfolge der Kacheln je Seite, siehe tilesOf
     statusTurns: true, // Status zeigt nacheinander Quelle, Abweichung und Satelliten
@@ -496,9 +496,9 @@ function Main() {
           range: saved.range ? parseSplit(saved.range) : s.range,
           voice: saved.voice ?? s.voice,
           idleMinutes: saved.idleMinutes ?? s.idleMinutes,
-          // Bis 1.11 war das Tempo in CarPlay aus und stand auch ohne eigene Wahl so im Speicher
-          carLive: saved.launch ? saved.carLive ?? s.carLive : s.carLive,
-          stay: !!(saved.stay ?? saved.standby ?? s.stay), // früher Minuten
+          // Bis 1.28.2 konnte beides ohne eigene Wahl aus sein, darum einmal alles an
+          carLive: saved.looks >= 3 ? saved.carLive ?? s.carLive : s.carLive,
+          stay: saved.looks >= 3 ? saved.stay ?? s.stay : s.stay,
           language: saved.language ?? s.language,
           unit: saved.unit ?? s.unit, power: saved.power === 'kW' ? 'kW' : 'PS',
           rollout: saved.rollout ?? s.rollout,

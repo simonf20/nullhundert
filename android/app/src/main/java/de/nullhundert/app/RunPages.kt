@@ -441,7 +441,7 @@ private fun StepTable(rows: List<Step>, name: String, rolled: String, unit: Stri
                             style = MaterialTheme.typography.labelSmall.digits().copy(fontSize = 9.5.sp)
                         )
                         Text(
-                            step.value, Modifier.alignByBaseline(), maxLines = 1, softWrap = false,
+                            step.value, Modifier.widthIn(min = 52.dp).alignByBaseline(), textAlign = TextAlign.End, maxLines = 1, softWrap = false,
                             style = MaterialTheme.typography.bodyLarge.digits()
                         )
                     }
@@ -560,11 +560,8 @@ private fun weatherText(weather: Weather): String {
 internal fun roundPs(kw: Double) = (Garage.toPs(kw) / 5).roundToInt() * 5
 internal fun round5(kw: Double) = (kw / 5).roundToInt() * 5
 
-/** Schreibt eine Leistung in kW oder einen Bereich zuerst in der gewählten und dann in der anderen Einheit. */
-internal fun powerTexts(): List<(Double, Double) -> String> {
-    fun of(round: (Double) -> Int, unit: String) = { low: Double, high: Double -> (if (low == high) "${round(low)}" else "${round(low)}–${round(high)}") + " $unit" }
-    return listOf(of(::roundPs, "PS"), of(::round5, "kW")).let { if (Units.kw) it.reversed() else it }
-}
+/** Eine Leistung in kW, gerundet in der gewählten Einheit */
+internal fun rounded(kw: Double) = if (Units.kw) round5(kw) else roundPs(kw)
 
 /** Geschätzte Motorleistung mit Bereich, oder der Grund, warum es keine gibt. */
 @Composable
@@ -575,17 +572,9 @@ internal fun PowerCard(power: Power, onLoad: () -> Unit) = InfoCard {
         return@InfoCard
     }
     HorizontalDivider(Modifier.padding(top = 10.dp, bottom = 8.dp))
-    val soft = SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)
-    val (first, second) = powerTexts()
     Column(Modifier.clickable(role = Role.Button, onClick = Units::turnPower)) {
-    Text(buildAnnotatedString {
-        append(first(power.kw, power.kw))
-        withStyle(soft.copy(fontSize = 13.sp, fontWeight = FontWeight.Normal)) { append(" (${second(power.kw, power.kw)})") }
-    }, style = MaterialTheme.typography.headlineSmall.digits(), fontWeight = FontWeight.Bold)
-    Text(buildAnnotatedString {
-        append(first(power.low, power.high) + " ")
-        withStyle(soft.copy(fontSize = 10.5.sp)) { append("(${second(power.low, power.high)})") }
-    }, style = MaterialTheme.typography.bodyLarge)
+        Text("${rounded(power.kw)} ${Units.powerName}", style = MaterialTheme.typography.headlineSmall.digits(), fontWeight = FontWeight.Bold)
+        Text("${rounded(power.low)}–${rounded(power.high)} ${Units.powerName}", style = MaterialTheme.typography.bodyLarge)
     }
     val basis = stringResource(if (power.paired) R.string.power_both else R.string.power_full)
     Soft(listOfNotNull(basis, power.hint?.let { stringResource(it) }).joinToString(" "), Modifier.padding(top = 12.dp))

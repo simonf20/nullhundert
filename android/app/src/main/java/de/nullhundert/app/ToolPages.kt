@@ -211,10 +211,9 @@ fun PowerPage(state: UiState, padding: PaddingValues, onLoad: (SavedRun) -> Unit
     if (split != null && seconds != null && kg != null) {
         val power = remember(split, seconds, kg, drive) { Tools.power(split, seconds, kg, drive, car?.fuel == "E") }
         if (power == null) Hint(stringResource(R.string.from_time_wrong)) else {
-            val (first, second) = powerTexts()
             ResultCard(
-                stringResource(R.string.power_estimated), "${if (Units.kw) round5(power.kw) else roundPs(power.kw)}", Units.powerName,
-                "${second(power.kw, power.kw)}, ${first(power.low, power.high)} (${second(power.low, power.high)})", Units::turnPower
+                stringResource(R.string.power_estimated), "${rounded(power.kw)}", Units.powerName,
+                "${rounded(power.low)}–${rounded(power.high)} ${Units.powerName}", Units::turnPower
             )
         }
     }

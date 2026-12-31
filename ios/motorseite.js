@@ -10,7 +10,6 @@ import { date, headline, headlineUnit, headlineValue } from './laeufe';
 import { analyse, analyseElectric, hasEngine, heatEffect, isElectric, trendCheck, valueAt } from './motor';
 import { checkText, checkTitle, shiftName } from './motortext';
 import { freeKinds, shiftKind } from './schalten';
-import { frictionOf } from './obd';
 import { decimal, t, unitText } from './sprache';
 
 const number = (v, digits = 0) => decimal(v, digits).replace('-', '−');
@@ -26,12 +25,7 @@ export function engineOf(run, cfg, codes) {
   const info = analyse(run, { kg, fuel: car?.fuel ?? null, codes, ccm: cfg.grossCurve ? (run.net ? -ccm : 0) : run.net ? 0 : ccm, goalCcm: ccm ? (cfg.grossCurve ? 0 : ccm) : run.net ? null : 0, gears: cfg.learned[run.demo ? 'demo' : ownerOf(run)]?.gears });
   if (!info.measured || !info.torque.length) return info;
   if (!ccm) return { ...info, friction: run.net ? 'without' : 'unknown' };
-  // Höchste Werte nach beiden Rechnungen, sie stehen unabhängig vom Schalter da
-  const peaks = (more) => {
-    const rows = info.torque.map(([rpm, nm]) => [rpm, nm + more * frictionOf(ccm, rpm)]);
-    return { torque: Math.max(...rows.map((p) => p[1])), power: Math.max(...rows.map(([rpm, nm]) => (nm * rpm) / 7023.5)) };
-  };
-  return { ...info, friction: cfg.grossCurve ? 'with' : 'without', net: peaks(cfg.grossCurve ? -1 : 0), gross: peaks(cfg.grossCurve ? 0 : 1) };
+  return { ...info, friction: cfg.grossCurve ? 'with' : 'without', choice: true };
 }
 
 const COLORS = { torque: ['#B35A00', '#FF9F0A'], power: ['#0060DF', '#4C9BFF'] };
@@ -47,8 +41,7 @@ const axisOf = (info) => (info.electric ? AXES.speed : AXES.rpm);
 /** Bringt die Kurven in die gewählten Einheiten. */
 function inUnit(raw) {
   if (!raw?.torque.length) return raw;
-  const engine = (x) => x && { ...x, power: toPower(x.power) };
-  const info = { ...raw, power: raw.power.map(([x, v]) => [x, toPower(v)]), peakPower: [raw.peakPower[0], toPower(raw.peakPower[1])], net: engine(raw.net), gross: engine(raw.gross) };
+  const info = { ...raw, power: raw.power.map(([x, v]) => [x, toPower(v)]), peakPower: [raw.peakPower[0], toPower(raw.peakPower[1])] };
   if (!info.electric) return info;
   const turn = (rows) => rows.map(([kmh, v]) => [toUnit(kmh), v]);
   return { ...info, torque: turn(info.torque), power: turn(info.power), peakPower: [toUnit(info.peakPower[0]), info.peakPower[1]], plateau: info.plateau.map(toUnit) };
@@ -110,7 +103,6 @@ function Legend({ name, value, color, right, onPress }) {
       <Text style={{ color, fontSize: 15, fontWeight: '600' }}>{name}</Text>
       <Text numberOfLines={1} adjustsFontSizeToFit style={[tabular, { color: C.ink, fontSize: 20, fontWeight: '600' }]}>{value[0]}</Text>
       <Text style={[s.soft, { fontSize: 15 }]}>{value[1]}</Text>
-      {value[2] && <Text numberOfLines={1} adjustsFontSizeToFit style={[s.soft, tabular, { fontSize: 13 }]}>{value[2]}</Text>}
     </Pressable>
   );
 }
@@ -171,8 +163,8 @@ export function PowerCurve({ info: first, other: second, front = 0, onFront, hea
       <Text accessibilityRole="header" style={s.strong}>{t('Leistungskurve')}</Text>
       {onFront ? <RunChips front={front} onFront={onFront} /> : <Rule />}
       <View style={{ flexDirection: 'row', gap: 12 }}>
-        <Legend name={t(info.electric ? 'Drehmoment am Rad' : 'Drehmoment')} color={COLORS.torque[dark ? 1 : 0]} value={[`${number(info.net?.torque ?? peakTorque[1])} Nm`, at(...plateau), info.gross && t('inkl. Reibung {x}', { x: `${number(info.gross.torque)} Nm` })]} />
-        <Legend right onPress={turnPower} name={t('Leistung')} color={COLORS.power[dark ? 1 : 0]} value={[`${number(info.net?.power ?? peakPower[1])} ${powerName()}`, at(peakPower[0], peakPower[0]), info.gross && t('inkl. Reibung {x}', { x: `${number(info.gross.power)} ${powerName()}` })]} />
+        <Legend name={t(info.electric ? 'Drehmoment am Rad' : 'Drehmoment')} color={COLORS.torque[dark ? 1 : 0]} value={[`${number(peakTorque[1])} Nm`, at(...plateau)]} />
+        <Legend right onPress={turnPower} name={t('Leistung')} color={COLORS.power[dark ? 1 : 0]} value={[`${number(peakPower[1])} ${powerName()}`, at(peakPower[0], peakPower[0])]} />
       </View>
       <PowerChart info={info} other={other} dashed={front === 1} />
       {(info.pedal != null || info.full === false) && (
@@ -185,7 +177,7 @@ export function PowerCurve({ info: first, other: second, front = 0, onFront, hea
           heat && heat.per10 < -1 && t('Leistungsverlust je 10 °C höherer Ansauglufttemperatur: ca. {x} {u} (aus {y} Fahrten).', { x: number(toPower(-heat.per10)), u: powerName(), y: heat.count })].filter(Boolean).join(' ')}
       </Text>
       {info.friction === 'unknown' && <Text style={[s.soft, { fontSize: 15 }]}>{t('Mit hinterlegtem Hubraum (Garage) wird sie abgezogen.')}</Text>}
-      {info.gross && onNet && <SwitchRow label={t('Reibung abziehen')} value={info.friction === 'without'} onChange={onNet} />}
+      {info.choice && onNet && <SwitchRow label={t('Reibung abziehen')} value={info.friction === 'without'} onChange={onNet} />}
     </View>
   );
 }

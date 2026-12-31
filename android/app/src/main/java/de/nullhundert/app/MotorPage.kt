@@ -371,14 +371,13 @@ private fun DrawScope.plot(info: EngineInfo, other: EngineInfo?, at: Double, das
 
 /** right: Der Block steht rechts, seine Zeilen beginnen trotzdem alle an derselben Stelle. */
 @Composable
-private fun RowScope.Legend(name: String, value: String, at: String, color: Pair<Color, Color>, right: Boolean = false, more: String? = null) = Box(
+private fun RowScope.Legend(name: String, value: String, at: String, color: Pair<Color, Color>, right: Boolean = false) = Box(
     Modifier.weight(1f).then(if (color == POWER) Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = Units::turnPower) else Modifier), if (right) Alignment.TopEnd else Alignment.TopStart
 ) {
     Column(horizontalAlignment = if (right) Alignment.End else Alignment.Start) {
         Text(name, color = if (isSystemInDarkTheme()) color.second else color.first, style = MaterialTheme.typography.labelLarge)
         Text(value, maxLines = 1, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleLarge.digits())
         Soft(at)
-        if (more != null) Text(more, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, style = MaterialTheme.typography.bodySmall.digits())
     }
 }
 
@@ -397,16 +396,11 @@ internal fun PowerCurve(run: SavedRun, raw: EngineInfo, second: EngineInfo? = nu
     }
     Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (onFront != null) RunChips(front, onFront) else HorizontalDivider()
-        // Höchste Werte ohne und mit Reibung, sie stehen unabhängig vom Schalter da
-        val ccm = if (info.measured) run.car?.ccm ?: 0 else 0
-        fun peaks(more: Int) = info.torque.map { it.rpm to it.value + more * Obd.friction(ccm, it.rpm.toDouble()) }.let { rows -> rows.maxOf { it.second } to Units.toPower(rows.maxOf { (rpm, nm) -> nm * rpm / 7023.5 }) }
-        val net = if (ccm > 0) peaks(if (grossCurve) -1 else 0) else torque.value to power.value
-        val gross = if (ccm > 0) peaks(if (grossCurve) 0 else 1) else null
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val span = if (plateau.first == plateau.second) "${plateau.first}" else "${plateau.first}–${plateau.second}"
             val unit = info.axis.unit
-            Legend(stringResource(if (info.electric) R.string.wheel_torque else R.string.torque), "${number(net.first)} Nm", stringResource(R.string.at_rpm, span, unit), TORQUE, more = gross?.let { stringResource(R.string.gross_value, "${number(it.first)} Nm") })
-            Legend(stringResource(R.string.obd_power), "${number(net.second)} ${Units.powerName}", stringResource(R.string.at_rpm, "${power.rpm}", unit), POWER, right = true, more = gross?.let { stringResource(R.string.gross_value, "${number(it.second)} ${Units.powerName}") })
+            Legend(stringResource(if (info.electric) R.string.wheel_torque else R.string.torque), "${number(torque.value)} Nm", stringResource(R.string.at_rpm, span, unit), TORQUE)
+            Legend(stringResource(R.string.obd_power), "${number(power.value)} ${Units.powerName}", stringResource(R.string.at_rpm, "${power.rpm}", unit), POWER, right = true)
         }
         PowerChart(info, other, power.rpm, front == 1)
         if (info.pedal != null || !info.full) Soft(

@@ -107,9 +107,10 @@ export function CompareView({ pair: [a, b], about, onPick, onSwap, onShare, onNe
       const list = r.obd[key].map((p) => p[1]);
       return mean ? list.reduce((sum, v) => sum + v, 0) / list.length : Math.max(...list);
     };
-    const top = (r, n) => (['torque', 'power'].includes(key) ? high[n].obd[key] : of(r)); // ohne die Reibung im Motor
-    // Bei Drehmoment und Leistung steht dabei, ob die Reibung im Motor abgezogen ist
-    const net = [a, b].map((r) => !!(r.net || carOf(r, cfg)?.ccm));
+    // Drehmoment und Leistung folgen dem Schalter in der Leistungskurve, dabei steht, ob die Reibung im Motor abgezogen ist
+    const whole = (n) => (cfg.grossCurve ? high[n].gross[key] : undefined);
+    const top = (r, n) => (['torque', 'power'].includes(key) ? whole(n) ?? high[n].obd[key] : of(r));
+    const net = [a, b].map((r, n) => whole(n) === undefined && !!(r.net || carOf(r, cfg)?.ccm));
     const kind = ['torque', 'power'].includes(key) && net[0] === net[1] ? `, ${t(net[0] ? 'abzgl. Reibung' : 'inkl. Reibung')}` : '';
     return [t(mean ? '{x}, Mittel' : '{x}, max.', { x: t(name) }) + kind, obdShown(key, top(a, 0)), obdShown(key, top(b, 1)), obdUnit(key, unitText(unit)), digits, null];
   };
@@ -158,9 +159,9 @@ export function CompareView({ pair: [a, b], about, onPick, onSwap, onShare, onNe
           ...wanted.filter((key) => !['gear', 'car'].includes(key)).map(general),
         ]} />
       <Table
-        title={t('Motor')} note={changed ? t('Nach Änderung der Motorsoftware kann das übertragene Drehmoment abweichen. „Leistung aus der Fahrt“ ist davon unabhängig.') : null}
+        title={t('Motor')} note={changed ? t('Nach Änderung der Motorsoftware kann das übertragene Drehmoment abweichen. „Geschätzte Leistung aus Beschleunigung“ ist davon unabhängig.') : null}
         rows={[
-          [`${t('Leistung aus der Fahrt')}, ${t('abzgl. Reibung')}`, power(driven(a)), power(driven(b)), powerName(), 0, true, 10], [reported('Leistung'), power(fa.ps), power(fb.ps), powerName(), 0, true, 5],
+          [`${t('Geschätzte Leistung aus Beschleunigung')}, ${t('abzgl. Reibung')}`, power(driven(a)), power(driven(b)), powerName(), 0, true, 10], [reported('Leistung'), power(fa.ps), power(fb.ps), powerName(), 0, true, 5],
           [ia?.electric ? t('Drehmoment am Rad') : reported('Drehmoment'), fa.nm, fb.nm, 'Nm', 0, true, 8], [t('Ladedruck'), fa.boost, fb.boost, 'bar', 2, null],
           [t('Druckaufbau'), fa.build, fb.build, 's', 1, false, 0.15], [t('Ansaugluft am Start'), fa.intake, fb.intake, '°C', 0, null], [t('Schaltdauer'), ia?.shiftTime, ib?.shiftTime, 's', 2, false, 0.05],
         ]} />
