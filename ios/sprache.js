@@ -209,7 +209,7 @@ const EN = {
   'Drehmoment am Rad': 'Wheel torque',
   'Leistung und Drehmoment über der Geschwindigkeit': 'Power and torque over speed',
   'Berechnet aus Beschleunigung und Gewicht, aufgetragen über der Geschwindigkeit. Bei fester Übersetzung entspricht der Verlauf des Raddrehmoments dem des Motordrehmoments.': 'Calculated from acceleration and weight, plotted over speed. With a fixed ratio, wheel torque follows the same curve as motor torque.',
-  'Das Signal des Klopfsensors ist über OBD nicht verfügbar. Eine kurzzeitige Zündwinkelrücknahme bei Volllast weist meist auf klopfende Verbrennung hin, z. B. durch hohe Temperatur oder geringe Oktanzahl.': 'The knock sensor signal is not available via OBD. Brief ignition retard at full load usually indicates knock, for example due to high temperature or low octane.',
+  'Über OBD kommt nur der Zündwinkel von Zylinder 1. Klopfen an anderen Zylindern und das Signal des Klopfsensors sind nicht sichtbar. Eine kurzzeitige Zündwinkelrücknahme bei Volllast weist meist auf klopfende Verbrennung hin, z. B. durch hohe Temperatur oder geringe Oktanzahl.': 'OBD only provides the ignition timing of cylinder 1. Knock in other cylinders and the knock sensor signal are not visible. Brief ignition retard at full load usually indicates knock, for example due to high temperature or low octane.',
   'Erste Fahrt': 'First run',
   'Zweite Fahrt': 'Second run',
   'Geschw. dort': 'Speed there',

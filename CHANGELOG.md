@@ -4,6 +4,7 @@
 
 ### Android 1.28.3
 
+- „Zündung und Klopfen“ nennt, dass der Zündwinkel über OBD nur für Zylinder 1 gilt
 - Diagramme zeigen die Zeit am Griff mit zwei Nachkommastellen. Die Fahrtdetails nennen die Abtastrate des OBD-Adapters
 - Gang: Nennt das Fahrzeug den Gang selbst über OBD (Norm seit 2019), zeigt die App seine Angabe, sonst rechnet sie wie bisher
 - Analyse: neue Seite „Kennwerte“ mit Mitteldruck, Liefergrad und spezifischem Verbrauch samt üblichen Bereichen, dazu Kraftstoffdruck gegen Vorgabe
@@ -24,6 +25,7 @@
 
 ### iPhone 1.28.3
 
+- „Zündung und Klopfen“ nennt, dass der Zündwinkel über OBD nur für Zylinder 1 gilt
 - Diagramme zeigen die Zeit am Griff mit zwei Nachkommastellen. Die Fahrtdetails nennen die Abtastrate des OBD-Adapters
 - Gang: Nennt das Fahrzeug den Gang selbst über OBD (Norm seit 2019), zeigt die App seine Angabe, sonst rechnet sie wie bisher
 - Analyse: neue Seite „Kennwerte“ mit Mitteldruck, Liefergrad und spezifischem Verbrauch samt üblichen Bereichen, dazu Kraftstoffdruck gegen Vorgabe

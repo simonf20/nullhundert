@@ -755,7 +755,7 @@
     <string name="shift_tone">Acoustic signal</string>
     <string name="shift_no_curve">The shift recommendation requires a power curve, based on the reported torque or the weight stored in the garage.</string>
     <string name="shift_no_gears">Not all gear ratios are known yet for the shift recommendation. They are detected while driving with an OBD adapter.</string>
-    <string name="knock_hint">The knock sensor signal is not available via OBD. Brief ignition retard at full load usually indicates knock, for example due to high temperature or low octane.</string>
+    <string name="knock_hint">OBD only provides the ignition timing of cylinder 1. Knock in other cylinders and the knock sensor signal are not visible. Brief ignition retard at full load usually indicates knock, for example due to high temperature or low octane.</string>
     <string name="detail_goal">Target</string>
     <string name="detail_gap">Deviation</string>
     <string name="detail_knock">Ignition and knock</string>

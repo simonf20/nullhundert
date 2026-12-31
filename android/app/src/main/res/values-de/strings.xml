@@ -753,7 +753,7 @@
     <string name="shift_tone">Akustisches Signal</string>
     <string name="shift_no_curve">Die Schaltempfehlung setzt eine Leistungskurve voraus. Erforderlich ist das Drehmoment des Fahrzeugs oder das in der Garage hinterlegte Gewicht.</string>
     <string name="shift_no_gears">Für die Schaltempfehlung sind noch nicht alle Übersetzungen bekannt. Sie werden während der Fahrt mit OBD-Adapter erfasst.</string>
-    <string name="knock_hint">Das Signal des Klopfsensors ist über OBD nicht verfügbar. Eine kurzzeitige Zündwinkelrücknahme bei Volllast weist meist auf klopfende Verbrennung hin, z.\u00A0B. durch hohe Temperatur oder geringe Oktanzahl.</string>
+    <string name="knock_hint">Über OBD kommt nur der Zündwinkel von Zylinder 1. Klopfen an anderen Zylindern und das Signal des Klopfsensors sind nicht sichtbar. Eine kurzzeitige Zündwinkelrücknahme bei Volllast weist meist auf klopfende Verbrennung hin, z.\u00A0B. durch hohe Temperatur oder geringe Oktanzahl.</string>
     <string name="detail_goal">Vorgabe</string>
     <string name="detail_gap">Abweichung</string>
     <string name="detail_knock">Zündung und Klopfen</string>

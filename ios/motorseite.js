@@ -318,7 +318,7 @@ function Details({ details, checks, diesel }) {
           <Verdict checks={checks.filter((c) => TOPICS[name].includes(c.key))} />
           {partial && <Text style={[s.soft, styles.hint, { paddingHorizontal: 6 }]}>{t('Werte bei Teillast, Volllast nicht erreicht.')}</Text>}
           {name === 'Kennwerte' && !partial && !diesel && <Text style={[s.soft, styles.hint, { paddingHorizontal: 6 }]}>{t('Übliche Werte bei Turbobenzinern unter Volllast, ca.: Mitteldruck 18 bis 28 bar, Liefergrad 80 bis 110 %, spez. Verbrauch 260 bis 350 g/kWh.')}</Text>}
-          {name === 'Zündung und Klopfen' && <Text style={[s.soft, styles.hint, { paddingHorizontal: 6 }]}>{t('Das Signal des Klopfsensors ist über OBD nicht verfügbar. Eine kurzzeitige Zündwinkelrücknahme bei Volllast weist meist auf klopfende Verbrennung hin, z. B. durch hohe Temperatur oder geringe Oktanzahl.')}</Text>}
+          {name === 'Zündung und Klopfen' && <Text style={[s.soft, styles.hint, { paddingHorizontal: 6 }]}>{t('Über OBD kommt nur der Zündwinkel von Zylinder 1. Klopfen an anderen Zylindern und das Signal des Klopfsensors sind nicht sichtbar. Eine kurzzeitige Zündwinkelrücknahme bei Volllast weist meist auf klopfende Verbrennung hin, z. B. durch hohe Temperatur oder geringe Oktanzahl.')}</Text>}
         </View>
       )])} />
   );
