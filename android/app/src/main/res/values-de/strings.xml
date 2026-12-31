@@ -230,7 +230,7 @@
     <string name="menu_symbol">Nur Symbol</string>
     <string name="menu_hint">Schaltfläche neben den Einstellungen: Anzeige des gewählten Werts oder nur als Symbol.</string>
     <string name="ground_sand">Sand</string>
-    <string name="ground_head">Nur Kopf</string>
+    <string name="ground_head">Kopfleiste</string>
     <string name="ground_whole">Ganze Seite</string>
     <string name="ground">Hintergrund</string>
     <string name="ground_plain">Standard</string>
@@ -253,7 +253,7 @@
     <string name="finished">Messung abgeschlossen</string>
     <string name="finished_best">Neuer Bestwert</string>
     <string name="better_by">%1$s besser als bisheriger Bestwert</string>
-    <string name="signal_heading">Anzeige beim Messen</string>
+    <string name="signal_heading">Visualisierung Messmodus</string>
     <string name="signal_hint">Rot: außerhalb des Messbereichs, Orange: im Messbereich, Grün: Ziel erreicht. Antippen zeigt eine Vorschau.</string>
     <string name="signal_on">Messung ist an</string>
     <string name="signal_line">Pulsierende Linie</string>
@@ -308,7 +308,7 @@
     <string name="set_goal">Ziel und Abschnitte</string>
     <string name="set_start">Start und Ende</string>
     <string name="set_language">Sprache und Einheiten</string>
-    <string name="switcher">Switch</string>
+    <string name="switcher">Switch Elemente</string>
     <string name="set_look">Optik</string>
     <string name="set_start_detail">%1$s, Ende nach %2$d min im Stand</string>
     <string name="set_start_never">%1$s, kein automatisches Ende</string>
@@ -633,7 +633,7 @@
     <string name="motor_no_rpm">Das Fahrzeug überträgt keine Drehzahl, bei Elektrofahrzeugen ist das üblich. Mit Antrieb „Elektro“ und Gewicht in der Garage werden Leistung und Drehmoment über der Geschwindigkeit dargestellt.</string>
     <string name="obd_car_brief">Geschw. OBD</string>
     <string name="chart_values">Werte im Diagramm</string>
-    <string name="top_bar">App Head</string>
+    <string name="top_bar">Kopfleiste</string>
     <string name="top_solid">Milchglas</string>
     <string name="top_clear">Transparent</string>
     <string name="top_hint">Transparent: Beim Scrollen bleibt der Inhalt hinter Titel und Schaltflächen sichtbar.</string>
@@ -771,6 +771,8 @@
         <item>Vergleich: Antippen der Legende hebt eine Fahrt hervor und zeigt ihre Werte mit Differenz</item>
         <item>Leistungskurve im Vergleich: Reibung wahlweise abziehen</item>
         <item>Kalibrierung: bleibt auch auf kurvigen Strecken genau</item>
+        <item>Leuchtrand und Wachsender Rand folgen den runden Ecken des Displays</item>
+        <item>Optik: Statusbar einstellbar, Kopfleiste ab Werk transparent</item>
     </string-array>
     <string-array name="news_1_27">
         <item>Tempo: bleibt beim GPS. Bewegst du nur das Handy, läuft es nicht mehr davon</item>
@@ -959,7 +961,7 @@
     <string name="pro_engine_title">Fahrten auswerten</string>
     <string name="pro_engine_text">Analyse, Vergleich und Tools sind Bestandteil von Nullhundert PRO. Eine Demo zeigt den vollen Funktionsumfang.</string>
     <string name="pro_see">Nullhundert PRO anzeigen</string>
-    <string name="sources_tile">Status (GPS, Kalibrierung, OBD)</string>
+    <string name="sources_tile">Statusbar (GPS, Kalibrierung, OBD)</string>
     <string name="calibration">Kalibrierung</string>
     <string name="open_drive">Fahrt öffnen</string>
     <string name="yes">Ja</string>
@@ -967,7 +969,7 @@
     <string name="look_none">Ohne Kachel</string>
     <string name="look_one">Eine Kachel</string>
     <string name="look_three">Drei Kacheln</string>
-    <string name="status">Status</string>
+    <string name="status">Statusbar</string>
     <string name="tiles_reset">Reihenfolge zurücksetzen</string>
     <string name="move_up">Nach oben</string>
     <string name="move_down">Nach unten</string>

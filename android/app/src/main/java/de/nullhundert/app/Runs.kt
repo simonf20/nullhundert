@@ -483,9 +483,11 @@ object Runs {
             notifyListeners()
         }
 
+    private const val OLD_TILES = "MAIN,SOURCES,LIVE,LAST,BEST,DIAL,SOURCES_LIVE,VALUES,CIRCLE" // bis 1.28 ab Werk
+
     /** Alle Kacheln in der gewählten Reihenfolge. */
     var tiles: List<Tile>
-        get() = (prefs.getString("tileOrder", null)?.split(',')?.mapNotNull { name -> Tile.entries.find { it.name == name } }.orEmpty() + Tile.entries).distinct()
+        get() = (prefs.getString("tileOrder", null)?.takeIf { it != OLD_TILES }?.split(',')?.mapNotNull { name -> Tile.entries.find { it.name == name } }.orEmpty() + Tile.entries).distinct()
         set(value) {
             prefs.edit().putString("tileOrder", value.joinToString(",") { it.name }).apply()
             notifyListeners()
@@ -500,7 +502,7 @@ object Runs {
         }
 
     var statusLook: StatusLook
-        get() = StatusLook.entries.find { it.name == prefs.getString("statusLook", null) } ?: StatusLook.NONE
+        get() = StatusLook.entries.find { it.name == prefs.getString("statusLook", null) } ?: StatusLook.ONE
         set(value) {
             prefs.edit().putString("statusLook", value.name).apply()
             notifyListeners()
@@ -943,7 +945,7 @@ object Runs {
 
     /** Beim Rollen scheint der Inhalt hinter Titel und Knöpfen durch. */
     var clearTop: Boolean
-        get() = prefs.getBoolean("clearTop", false)
+        get() = prefs.getBoolean("clearTop", true)
         set(value) = prefs.edit().putBoolean("clearTop", value).apply()
 
     /** Mit Android Auto bleibt die App nach dem Verlassen startklar. */
@@ -957,7 +959,7 @@ object Runs {
         set(value) = prefs.edit().putBoolean("groundWhole", value).apply()
 
     var symbols: Boolean
-        get() = prefs.getBoolean("symbols", false)
+        get() = prefs.getBoolean("symbols", true)
         set(value) = prefs.edit().putBoolean("symbols", value).apply()
 
     /** Farbe der Umschalter */

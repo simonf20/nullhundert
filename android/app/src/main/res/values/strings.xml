@@ -232,7 +232,7 @@
     <string name="menu_symbol">Symbol only</string>
     <string name="menu_hint">Button next to the settings: shows the selected value or only a symbol.</string>
     <string name="ground_sand">Sand</string>
-    <string name="ground_head">Header only</string>
+    <string name="ground_head">Top App Bar</string>
     <string name="ground_whole">Whole page</string>
     <string name="ground">Background</string>
     <string name="ground_plain">Default</string>
@@ -255,7 +255,7 @@
     <string name="finished">Measurement complete</string>
     <string name="finished_best">New best</string>
     <string name="better_by">%1$s better than previous best</string>
-    <string name="signal_heading">Measuring indicator</string>
+    <string name="signal_heading">Measuring mode visualization</string>
     <string name="signal_hint">Red: outside the measuring range, orange: within it, green: goal reached. Tap for a preview.</string>
     <string name="signal_on">Measuring is on</string>
     <string name="signal_line">Pulsing line</string>
@@ -310,7 +310,7 @@
     <string name="set_goal">Goal and ranges</string>
     <string name="set_start">Start and stop</string>
     <string name="set_language">Language and units</string>
-    <string name="switcher">Switch</string>
+    <string name="switcher">Switch elements</string>
     <string name="set_look">Appearance</string>
     <string name="set_start_detail">%1$s, stops after %2$d min parked</string>
     <string name="set_start_never">%1$s, no automatic stop</string>
@@ -635,7 +635,7 @@
     <string name="motor_no_rpm">The vehicle does not report engine speed, which is common for electric vehicles. With drive “Electric” and weight set in the garage, power and torque are plotted over speed.</string>
     <string name="obd_car_brief">Speed OBD</string>
     <string name="chart_values">Values in the chart</string>
-    <string name="top_bar">App Head</string>
+    <string name="top_bar">Top App Bar</string>
     <string name="top_solid">Frosted</string>
     <string name="top_clear">See-through</string>
     <string name="top_hint">Transparent: content remains visible behind title and buttons while scrolling.</string>
@@ -773,6 +773,8 @@
         <item>Comparison: tapping the legend highlights a run and shows its values with the difference</item>
         <item>Power curve in the comparison: friction can be subtracted optionally</item>
         <item>Calibration: stays accurate on winding roads</item>
+        <item>Glowing edge and growing edge follow the rounded corners of the display</item>
+        <item>Appearance: status bar settings, top app bar transparent by default</item>
     </string-array>
     <string-array name="news_1_27">
         <item>Speed: stays with the GPS. Moving just the phone no longer makes it run away</item>
@@ -961,7 +963,7 @@
     <string name="pro_engine_title">Evaluate runs</string>
     <string name="pro_engine_text">Analysis, comparison and tools are part of Nullhundert PRO. A demo shows the full range of functions.</string>
     <string name="pro_see">Show Nullhundert PRO</string>
-    <string name="sources_tile">Status (GPS, calibration, OBD)</string>
+    <string name="sources_tile">Status bar (GPS, calibration, OBD)</string>
     <string name="calibration">Calibration</string>
     <string name="open_drive">Open drive</string>
     <string name="yes">Yes</string>
@@ -969,7 +971,7 @@
     <string name="look_none">No tile</string>
     <string name="look_one">One tile</string>
     <string name="look_three">Three tiles</string>
-    <string name="status">Status</string>
+    <string name="status">Status bar</string>
     <string name="tiles_reset">Reset order</string>
     <string name="move_up">Move up</string>
     <string name="move_down">Move down</string>

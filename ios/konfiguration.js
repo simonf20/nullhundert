@@ -1,7 +1,7 @@
 // Was auf „Messen“ und „Live“ zu sehen ist: Messwerte, Kacheln und die Anzeige beim Messen. Dazu die Blätter in den Einstellungen.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, PanResponder, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
-import { Chips, FORCES, Icon, LinkRow, STATUS_LOOKS, SwitchRow, tabular, useTheme } from './anzeige';
+import { FORCES, Icon, LinkRow, SwitchRow, tabular, useTheme } from './anzeige';
 import { activeCar } from './garage';
 import { Grip, LockProvider } from './griff';
 import { FAST_VALUES, VALUES, fitting } from './obd';
@@ -10,8 +10,8 @@ import { t, unitText } from './sprache';
 
 /** Kacheln je Seite in der Reihenfolge ab Werk. */
 const TILES = {
-  measure: ['Messen', [['main', 'Hauptkachel'], ['sources', 'Status (GPS, Kalibrierung, OBD)'], ['live', 'Live-Werte'], ['last', 'Letzte Fahrt'], ['best', 'Bestwerte']]],
-  speed: ['Live', [['dial', 'Hauptkachel'], ['sourcesLive', 'Status (GPS, Kalibrierung, OBD)'], ['values', 'Messwerte']]],
+  measure: ['Messen', [['sources', 'Statusbar (GPS, Kalibrierung, OBD)'], ['main', 'Hauptkachel'], ['live', 'Live-Werte'], ['last', 'Letzte Fahrt'], ['best', 'Bestwerte']]],
+  speed: ['Live', [['sourcesLive', 'Statusbar (GPS, Kalibrierung, OBD)'], ['dial', 'Hauptkachel'], ['values', 'Messwerte']]],
 };
 const TILE_NAMES = Object.fromEntries(Object.values(TILES).flatMap(([, tiles]) => tiles));
 export const isTile = (key) => key in TILE_NAMES;
@@ -20,6 +20,11 @@ export function tilesOf(cfg, page) {
   const all = TILES[page][1].map(([key]) => key);
   const own = (cfg.order?.[page] ?? []).filter((key) => all.includes(key));
   return [...new Set([...own, ...all])];
+}
+/** Bis 1.28.1 stand der Status an zweiter Stelle. Wer nichts verschoben hat, bekommt die neue Reihenfolge. */
+export function newOrder(order) {
+  const old = { measure: 'main,sources,live,last,best', speed: 'dial,sourcesLive,values' };
+  return Object.fromEntries(Object.entries(order).filter(([page, list]) => list.join() !== old[page]));
 }
 /** Bis 1.21 galt die Statuszeile für beide Seiten zusammen. */
 export const oldHidden = (hidden, order) => (!order && hidden.includes('sources') ? [...hidden, 'sourcesLive'] : hidden);
@@ -217,7 +222,7 @@ function TileList({ page, cfg, onChange }) {
   );
 }
 
-/** Blatt für die Kacheln auf „Messen“ und „Live“: ausblenden, verschieben und wie der Status aussieht. */
+/** Blatt für die Kacheln auf „Messen“ und „Live“: ausblenden und verschieben. */
 export function TilePicker({ cfg, onChange }) {
   const { s } = useTheme();
   const [held, setHeld] = useState(false);
@@ -231,10 +236,6 @@ export function TilePicker({ cfg, onChange }) {
         <TileList page="speed" cfg={cfg} onChange={onChange} />
         <Text style={[s.soft, styles.hint]}>{t('Reihenfolge über den Griff rechts ändern.')}</Text>
         {changed && <View style={s.list}><LinkRow first label={t('Reihenfolge zurücksetzen')} onPress={() => onChange({ order: {} })} /></View>}
-        <Text accessibilityRole="header" style={s.heading}>{t('Status')}</Text>
-        <Chips value={cfg.statusLook} onChange={(statusLook) => onChange({ statusLook })} choices={STATUS_LOOKS.map(([key, name]) => [key, t(name)])} />
-        <View style={s.list}><SwitchRow first label={t('Automatischer Statuslauf')} value={cfg.statusTurns} onChange={(statusTurns) => onChange({ statusTurns })} /></View>
-        <Text style={[s.soft, styles.hint]}>{t('GPS, Genauigkeit und Satelliten werden abwechselnd angezeigt. Ohne Automatik erfolgt der Wechsel durch Antippen.')}</Text>
       </LockProvider>
     </ScrollView>
   );

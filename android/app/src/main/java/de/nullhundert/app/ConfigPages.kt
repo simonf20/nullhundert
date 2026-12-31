@@ -64,13 +64,13 @@ enum class Force(@param:StringRes val title: Int) {
 
 /** Kacheln je Seite in der Reihenfolge ab Werk */
 enum class Tile(@param:StringRes val title: Int, @param:StringRes val page: Int) {
-    MAIN(R.string.main_tile, R.string.car_tab_measure), SOURCES(R.string.sources_tile, R.string.car_tab_measure), LIVE(R.string.live_values, R.string.car_tab_measure),
+    SOURCES(R.string.sources_tile, R.string.car_tab_measure), MAIN(R.string.main_tile, R.string.car_tab_measure), LIVE(R.string.live_values, R.string.car_tab_measure),
     LAST(R.string.last_run_tile, R.string.car_tab_measure), BEST(R.string.best_values, R.string.car_tab_measure),
-    DIAL(R.string.main_tile, R.string.live), SOURCES_LIVE(R.string.sources_tile, R.string.live), VALUES(R.string.values, R.string.live)
+    SOURCES_LIVE(R.string.sources_tile, R.string.live), DIAL(R.string.main_tile, R.string.live), VALUES(R.string.values, R.string.live)
 }
 
 /** Wie der Status aussieht: als Zeile ohne Kachel, in einer oder in drei Kacheln */
-enum class StatusLook(@param:StringRes val title: Int) { NONE(R.string.look_none), ONE(R.string.look_one), THREE(R.string.look_three) }
+enum class StatusLook(@param:StringRes val title: Int) { ONE(R.string.look_one), THREE(R.string.look_three), NONE(R.string.look_none) }
 
 /** Kacheln einer Seite in der gewählten Reihenfolge */
 fun UiState.tilesOf(page: Int) = tiles.filter { it.page == page }
@@ -222,7 +222,7 @@ private fun TileList(page: Int, state: UiState) {
     }
 }
 
-/** Seite für die Kacheln auf „Messen“ und „Live“: ausblenden, verschieben und wie der Status aussieht. */
+/** Seite für die Kacheln auf „Messen“ und „Live“: ausblenden und verschieben. */
 @Composable
 fun TilesPage(state: UiState, padding: PaddingValues) = Page(padding) {
     Heading(stringResource(R.string.car_tab_measure))
@@ -231,9 +231,6 @@ fun TilesPage(state: UiState, padding: PaddingValues) = Page(padding) {
     TileList(R.string.live, state)
     Soft(stringResource(R.string.tiles_hint), Modifier.padding(horizontal = 4.dp))
     if (listOf(R.string.car_tab_measure, R.string.live).any { page -> state.tilesOf(page) != Tile.entries.filter { it.page == page } }) LinkItem(stringResource(R.string.tiles_reset)) { Runs.tiles = Tile.entries }
-    Heading(stringResource(R.string.status))
-    Choice(StatusLook.entries, state.statusLook, { Runs.statusLook = it }) { stringResource(it.title) }
-    SwitchItem(stringResource(R.string.status_turns), stringResource(R.string.status_turns_detail), state.statusTurns, 0, 1) { Runs.statusTurns = it }
 }
 
 /** Auswahl der Anzeige beim Messen. Oben auf der Seite läuft die Probe. */
