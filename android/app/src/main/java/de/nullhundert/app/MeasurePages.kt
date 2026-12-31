@@ -724,7 +724,7 @@ fun RunValues(run: SavedRun, splits: List<Split>, picked: String?, jump: Jump?, 
     val times = run.timings().map { (split, timing) ->
         // Zwei Standardabweichungen: Der wahre Wert liegt meist in diesem Bereich.
         val range = if (split.isWay) run.about(split).endSpeed else if (timing.sigma.isNaN()) null else "±${SavedRun.seconds(timing.sigma * 2)} s"
-        Fact(split.label, "${SavedRun.seconds(timing.seconds)} s", range, split.key == picked) { onPick(split) }
+        Fact(split.label, "${SavedRun.seconds(timing.seconds)} s", range, split.key == picked, onPick = { onPick(split) })
     }
     ValueCard(listOf(run), emptyList(), splits, times, R.string.times, R.string.ways, act = ::act, forces = Runs.seenForces, obdValues = Runs.obdValues)
 }
