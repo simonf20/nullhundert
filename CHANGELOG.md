@@ -15,7 +15,7 @@
 - Kachel „Beschleunigung quer“: Antippen wechselt zwischen höchstem Wert, links und rechts. Die Punkte umschaltbarer Kacheln stehen unten rechts
 - Leistungskurve: Maximale Gaspedalstellung, Volllast und Reibung stehen in eigenen Absätzen
 - Vergleich: „Δ“ statt „Differenz“, der Satz zu den Farben entfällt
-- Hauptkachel: Hinweistext kleiner, damit er Abstand zur Kurve hat
+- Hauptkachel: Ein feiner Strich trennt die Hinweise ab. Neben der Kurve sind sie etwas kleiner
 - Android Auto und Benachrichtigung: „Smartphone nicht bewegen“ während der Messung, vor dem Start steht dort „Nullhundert“ und wie sich die Messung starten lässt
 
 ### iPhone 1.28.4
@@ -31,7 +31,7 @@
 - Kachel „Beschleunigung quer“: Antippen wechselt zwischen höchstem Wert, links und rechts. Die Punkte umschaltbarer Kacheln stehen unten rechts
 - Leistungskurve: Maximale Gaspedalstellung, Volllast und Reibung stehen in eigenen Absätzen
 - Vergleich: „Δ“ statt „Differenz“, der Satz zu den Farben entfällt
-- Hauptkachel: Hinweistext kleiner, damit er Abstand zur Kurve hat
+- Hauptkachel: Ein feiner Strich trennt die Hinweise ab. Neben der Kurve sind sie etwas kleiner
 - CarPlay: Das Widget zeigt „Messung läuft“ und kleiner darunter „iPhone nicht bewegen“ oder „RaceBox nicht bewegen“
 - CarPlay: Die Live-Aktivität zeigt den Hinweistext größer und vollständig, Kurve und Statuszeile kleiner. Vor dem Start steht dort das Logo mit „Nullhundert“ und wie sich die Messung starten lässt
 
