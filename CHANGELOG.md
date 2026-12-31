@@ -17,6 +17,7 @@
 - Große Karte: Umschalter für Diagramm, Werte und Start/Ende
 - Teilen: interaktiver Link, der die Fahrt in sich trägt. Kein Link mehr zum Repo
 - „Live“ beginnt nach 10 Minuten ohne Fahrt von vorn
+- Startklar nach dem Verlassen: nur noch, solange Android Auto verbunden ist, statt für eine feste Zeit
 - Neue Bezeichnungen, etwa „Zeiten Detail“, „Tools“, „Höhe (ü.d.M.)“ und in den Texten zu PRO
 
 ### iPhone 1.27.0
@@ -34,6 +35,7 @@
 - Große Karte: Umschalter für Diagramm, Werte und Start/Ende
 - Teilen: interaktiver Link, der die Fahrt in sich trägt. Kein Link mehr zum Repo
 - „Live“ beginnt nach 10 Minuten ohne Fahrt von vorn
+- Startklar nach dem Verlassen: nur noch, solange CarPlay verbunden oder die App auf der Uhr offen ist, statt für eine feste Zeit
 - Blätter im dunklen Design wieder in den Farben der Seiten, der Kopf durchscheinend grau. Der Titel über der großen Karte steht auf einer Kapsel
 - Neue Bezeichnungen, etwa „Zeiten Detail“, „Tools“, „Höhe (ü.d.M.)“ und in den Texten zu PRO
 

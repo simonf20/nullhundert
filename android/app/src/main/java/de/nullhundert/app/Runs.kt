@@ -924,15 +924,10 @@ object Runs {
         get() = prefs.getBoolean("clearTop", false)
         set(value) = prefs.edit().putBoolean("clearTop", value).apply()
 
-    /** Minuten, die die App nach dem Verlassen startklar bleibt, 0 = nicht. */
-    var stay: Int
-        get() = if (Pro.on) prefs.getInt("stay", 30) else 0
-        set(value) = prefs.edit().putInt("stay", value).apply()
-
-    /** Das Handy war schon einmal mit Android Auto verbunden. */
-    var carSeen: Boolean
-        get() = prefs.getBoolean("carSeen", false)
-        set(value) = prefs.edit().putBoolean("carSeen", value).apply()
+    /** Mit Android Auto bleibt die App nach dem Verlassen startklar. */
+    var stay: Boolean
+        get() = Pro.on && prefs.getBoolean("stayReady", prefs.getInt("stay", 30) > 0) // früher Minuten
+        set(value) = prefs.edit().putBoolean("stayReady", value).apply()
 
     /** Der Hintergrund färbt die ganze Seite statt nur den Kopf. */
     var groundWhole: Boolean

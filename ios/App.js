@@ -59,6 +59,7 @@ import { loadWeather } from './wetter';
 // Die CarPlay-Anzeige gibt es nur im echten Build, nicht in Expo Go.
 const carplay = requireOptionalNativeModule('ExpoWidgets') ? require('./carplay') : null;
 
+const GAP = 120000; // ms, so lange darf CarPlay kurz weg sein, etwa bei Funk
 const MAX_RUNS = 50;
 const PAUSE = 10 * 60000; // ms ohne Fahrt, dann beginnt „Live“ von vorn
 const MAX_DEMOS = 10;
@@ -166,7 +167,7 @@ function Main() {
   const [paywall, setPaywall] = useState(false); // Blatt „Nullhundert PRO“ offen
   const [sharing, setSharing] = useState(null); // { time, drive }, solange das Blatt „Teilen“ offen ist
   const [stored, setSettings] = useState({
-    splits: DEFAULT_SPLITS, main: makeSplit(0, 100), range: null, voice: true, idleMinutes: 10, carLive: true, stay: 30 /* Minuten startklar nach dem Verlassen, 0 = nicht */, language: 'auto', unit: 'kmh', rollout: false,
+    splits: DEFAULT_SPLITS, main: makeSplit(0, 100), range: null, voice: true, idleMinutes: 10, carLive: true, stay: true /* mit CarPlay nach dem Verlassen startklar */, language: 'auto', unit: 'kmh', rollout: false,
     cars: [], car: null, // Garage und Nummer des ausgewählten Autos, null = Gast
     guest: null, // seit wann der aktuelle Gast fährt
     spot: null, // gemerkter Startpunkt, siehe startpunkt.js
@@ -491,7 +492,7 @@ function Main() {
           idleMinutes: saved.idleMinutes ?? s.idleMinutes,
           // Bis 1.11 war das Tempo in CarPlay aus und stand auch ohne eigene Wahl so im Speicher
           carLive: saved.launch ? saved.carLive ?? s.carLive : s.carLive,
-          stay: saved.stay ?? (saved.standby === false ? 0 : s.stay),
+          stay: !!(saved.stay ?? saved.standby ?? s.stay), // früher Minuten
           language: saved.language ?? s.language,
           unit: saved.unit ?? s.unit,
           rollout: saved.rollout ?? s.rollout,
@@ -607,22 +608,21 @@ function Main() {
     return () => clearTimeout(id);
   }, [finished, running, off, texts.canGo]);
 
-  // Startklar bleiben: Eine sparsame Ortung hält die App nach dem Verlassen oder Sperren noch eine Weile wach, mit CarPlay oder offener Uhr-App die ganze Zeit.
+  // Startklar bleiben: Ist CarPlay verbunden oder die App auf der Uhr offen, hält eine sparsame Ortung die App nach dem Verlassen oder Sperren wach. Sonst läuft nichts weiter.
   const [ready, setReady] = useState(false);
-  const leftAt = useRef(Date.now());
-  const stayTime = settings.stay * 60000;
+  const partnerAt = useRef(0); // zuletzt mit dem Auto oder der Uhr verbunden
   useEffect(() => {
     const check = () => {
-      if (inFront || !off || hasPartner()) leftAt.current = Date.now();
-      const stay = loaded && Date.now() - leftAt.current < stayTime;
+      if (hasPartner()) partnerAt.current = Date.now();
+      const stay = loaded && settings.stay && Date.now() - partnerAt.current < GAP;
       // Einschalten geht nur, solange die App zu sehen ist, und ohne nach dem Standort zu fragen
       if (!stay || ready) return stay ? undefined : setReady(false);
-      return inFront && getForegroundPermissionsAsync().then((p) => p.granted && setReady(true)).catch(() => {});
+      return (inFront || !off) && getForegroundPermissionsAsync().then((p) => p.granted && setReady(true)).catch(() => {});
     };
     check();
     const id = setInterval(check, 5000);
     return () => clearInterval(id);
-  }, [inFront, off, ready, loaded, stayTime]);
+  }, [inFront, off, ready, loaded, settings.stay]);
   useEffect(() => setStandby(ready), [ready]);
 
   // Geräte verbinden, solange die App zu sehen ist, misst oder startklar ist. Sonst bleiben sie für andere Apps frei.
@@ -642,13 +642,12 @@ function Main() {
     if (command === 'goal' && splits[index]) return change({ main: splits[index] });
     if (command === 'stop' && !off) return stop();
     if (command !== 'start' || !off) return undefined;
-    leftAt.current = Date.now();
     if (inFront || ready) return begin();
     // iOS erlaubt den Start der Ortung nur aus der offenen App
     return publish(t('Nullhundert auf dem iPhone öffnen'));
   };
   const publish = (hint) => remote.current?.publish(withSide(mainCard({ texts, off, running, finished, runs: runsOf(runs, settings), cfg: settings })), {
-    locked: pro ? null : noPro, boxed: onDevice, on: !off, until: inFront || (ready && hasPartner()) ? Date.now() + AWAKE : ready ? leftAt.current + stayTime : 0, hint,
+    locked: pro ? null : noPro, boxed: onDevice, on: !off, until: inFront || (ready && hasPartner()) ? Date.now() + AWAKE : ready ? partnerAt.current + GAP : 0, hint,
     goals: splits.map((x) => x.title), goal: splits.findIndex((x) => x.key === main.key),
     // Was das Widget zeigt, wenn die Messung aus ist, je Ziel
     idle: splits.map((x) => mainCard({ texts: { ...texts, title: t('Messung ist aus') }, off: true, runs: runsOf(runs, settings), cfg: { ...settings, main: x } })).map(({ value, unit, label }) => ({ value: value || '–', unit, label })),

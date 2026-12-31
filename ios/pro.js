@@ -90,4 +90,4 @@ export function usePro() {
 }
 
 /** Einstellungen, wie sie ohne Pro gelten. Gespeichert bleibt die eigene Wahl, damit nach einem Kauf alles wieder da ist. */
-export const withoutPro = (settings) => ({ ...settings, devices: {}, obdSpeed: false, shiftOn: false, stay: 0 });
+export const withoutPro = (settings) => ({ ...settings, devices: {}, obdSpeed: false, shiftOn: false, stay: false });

@@ -890,7 +890,7 @@ class MainActivity : ComponentActivity() {
                                     ground = { change { Runs.ground = it } },
                                     groundWhole = { on -> change { Runs.groundWhole = on } },
                                     clearTop = { on -> change { Runs.clearTop = on } },
-                                    stay = { minutes -> change { Runs.stay = minutes } },
+                                    stay = { on -> change { Runs.stay = on } },
                                     symbols = { on -> change { Runs.symbols = on } },
                                     switcher = { change { Runs.switcher = it } },
                                     signal = { chosen ->

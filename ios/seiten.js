@@ -939,12 +939,10 @@ export function CarSettings({ cfg, onChange }) {
     <Page>
       <View style={s.list}>
         <SwitchRow first label={text('Geschwindigkeit und G-Kräfte in CarPlay')} value={cfg.carLive} onChange={(carLive) => onChange({ carLive })} />
+        <SwitchRow label={text('Mit CarPlay startklar bleiben')} value={cfg.stay} onChange={(stay) => onChange({ stay })} />
       </View>
       <Text style={[s.soft, styles.hint]}>{text('Mit dem Widget „Messung“ startest und beendest du in CarPlay die Messung und wechselst das Ziel. Die Live-Aktivität auf dem CarPlay-Startbildschirm zeigt dir dann, was zu tun ist, und danach deine Zeit.')}</Text>
-
-      <Text accessibilityRole="header" style={s.heading}>{text('Startklar nach dem Sperren')}</Text>
-      <Chips value={cfg.stay} onChange={(stay) => onChange({ stay })} choices={[[0, text('Aus')], [30, '30 min'], [120, '2 h'], [480, '8 h']]} />
-      <Text style={[s.soft, styles.hint]}>{text('So lange kannst du nach dem Sperren oder Verlassen der App über das Widget starten, und verbundene Geräte bleiben verbunden. Ist CarPlay verbunden, gilt das während der ganzen Fahrt. Dafür läuft eine sparsame Ortung, das braucht etwas Akku. Beende die App nicht von Hand, sonst reagiert das Widget nicht mehr.')}</Text>
+      <Text style={[s.soft, styles.hint]}>{text('Solange CarPlay verbunden ist, startest du auch nach dem Sperren oder Verlassen der App über das Widget, und Geräte bleiben verbunden. Öffne die App dafür einmal bei verbundenem CarPlay und beende sie nicht von Hand. Ohne CarPlay läuft nur eine schon gestartete Messung weiter.')}</Text>
     </Page>
   );
 }

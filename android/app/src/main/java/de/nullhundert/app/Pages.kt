@@ -159,8 +159,8 @@ class UiState(
     val shiftKind: ShiftKind,
     /** Beim Rollen scheint der Inhalt oben durch */
     val clearTop: Boolean,
-    /** Minuten startklar nach dem Verlassen */
-    val stay: Int,
+    /** Mit Android Auto nach dem Verlassen startklar */
+    val stay: Boolean,
     val spot: StartPoint?,
     /** Kacheln in der gewählten Reihenfolge und wie der Status aussieht */
     val tiles: List<Tile>,
@@ -518,7 +518,7 @@ class SettingsActions(
     val ground: (Ground) -> Unit,
     val groundWhole: (Boolean) -> Unit,
     val clearTop: (Boolean) -> Unit,
-    val stay: (Int) -> Unit,
+    val stay: (Boolean) -> Unit,
     val symbols: (Boolean) -> Unit,
     val switcher: (Switcher) -> Unit,
     val signal: (Signal) -> Unit,
@@ -690,20 +690,19 @@ private fun LookSettings(state: UiState, actions: SettingsActions) {
 @Composable
 private fun CarSettings(state: UiState, actions: SettingsActions) {
     Group {
-        val count = if (state.carStart) 2 else 3
+        val count = if (state.carStart) 3 else 4
         SwitchItem(stringResource(R.string.car_live), null, state.carLive, 0, count, actions.carLive)
         SwitchItem(stringResource(R.string.stop_on_disconnect), null, state.stopOnDisconnect, 1, count, actions.stopOnDisconnect)
+        SwitchItem(stringResource(R.string.stay_heading), null, state.stay, 2, count, actions.stay)
         if (!state.carStart) {
             SegmentedListItem(
-                onClick = actions.carStart, shapes = ListItemDefaults.segmentedShapes(2, count), colors = listColors(),
+                onClick = actions.carStart, shapes = ListItemDefaults.segmentedShapes(3, count), colors = listColors(),
                 supportingContent = { Text(stringResource(R.string.car_start_off)) },
                 trailingContent = { Icon(painterResource(R.drawable.chevron_next), null) }
             ) { Text(stringResource(R.string.car_start_button)) }
         }
     }
     if (state.carStart) Soft(stringResource(R.string.car_start_on), Modifier.padding(horizontal = 4.dp))
-    Heading(stringResource(R.string.stay_heading))
-    Choice(listOf(0, 30, 120, 480), state.stay, actions.stay) { if (it == 0) stringResource(R.string.stay_off) else if (it < 60) "$it min" else "${it / 60} h" }
     Soft(stringResource(R.string.stay_hint), Modifier.padding(horizontal = 4.dp))
 }
 
