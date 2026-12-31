@@ -10,23 +10,10 @@ export function setUnit(next) {
   unit = next === 'mph' ? 'mph' : 'kmh';
 }
 
-/** Schlüssel der gewählten Einheit */
-export const unitKey = () => unit;
 export const unitName = () => (unit === 'mph' ? 'mph' : 'km/h');
 export const toUnit = (kmh) => (unit === 'mph' ? kmh / KMH_PER_MPH : kmh);
 /** Auf 0,01 km/h gerundet, damit die Zahl als Schlüssel taugt. */
-export const fromUnit = (value, from = unit) => {
-  if (from !== 'mph') return value;
-  const kmh = Math.round(value * KMH_PER_MPH * 100) / 100;
-  // 64 mph sind gerundet genau 103 km/h. Um 0,01 daneben bleibt erkennbar, woher die Zahl stammt.
-  return value && Number.isInteger(kmh) ? kmh - 0.01 : kmh;
-};
-/** Zahlen und Einheit so, wie jemand sie eingegeben hat: glatt in km/h oder glatt in mph. Sonst in der gewählten Einheit. */
-export function asEntered(...speeds) {
-  const own = speeds.every(Number.isInteger) ? 'kmh' : speeds.every((v) => Math.abs(v / KMH_PER_MPH - Math.round(v / KMH_PER_MPH)) < 0.008) ? 'mph' : unit;
-  return { numbers: speeds.map((v) => Math.round(own === 'mph' ? v / KMH_PER_MPH : v)), unit: UNITS.find(([key]) => key === own)[1], foreign: own !== unit };
-}
-export const limitIn = (kmh, of) => Math.floor(of === 'mph' ? kmh / KMH_PER_MPH : kmh);
+export const fromUnit = (value) => (unit === 'mph' ? Math.round(value * KMH_PER_MPH * 100) / 100 : value);
 /** Ganze Zahl in der gewählten Einheit, 100 km/h ergibt 62 mph. */
 export const shown = (kmh) => Math.round(toUnit(kmh));
 

@@ -41,15 +41,12 @@ data class Split(val from: Double, val to: Double, val meters: Double = 0.0) {
 
     constructor(from: Int, to: Int) : this(from.toDouble(), to.toDouble())
 
-    /** Einheit, in der der Abschnitt angelegt wurde */
-    private val inMph get() = Units.enteredInMph(from, to)
-    val foreign get() = !isWay && inMph != Units.mph
-    val unitName get() = Units.nameOf(inMph)
-    val start get() = Units.whole(from, inMph)
-    val end get() = Units.whole(to, inMph)
-
-    /** Name. Die Einheit steht nur dabei, wenn es nicht die gewählte ist. */
-    val label: String get() = if (isWay) wayName() else if (foreign) title else "$start-$end"
+    /** Name in der gewählten Einheit. */
+    val label: String
+        get() = when {
+            !isWay -> "${Units.shown(from)}-${Units.shown(to)}"
+            else -> wayName()
+        }
 
     /** Strecken heißen so, wie sie eingegeben wurden: in Metern, Meilen oder Fuß. Woran man das erkennt: Nur dort ist die Zahl rund. */
     private fun wayName(): String {
@@ -65,7 +62,7 @@ data class Split(val from: Double, val to: Double, val meters: Double = 0.0) {
     }
 
     /** Name mit Einheit */
-    val title: String get() = if (isWay) wayName() else "$start-$end $unitName"
+    val title get() = if (isWay) label else "$label ${Units.name}"
 
     /** Strecke aus dem Stand statt einer Geschwindigkeit. Gemessen wird sie nicht eigens, Zeit und Tempo ergeben sich aus der Kurve des Laufs. */
     val isWay get() = meters > 0

@@ -166,11 +166,10 @@ class CurvePainter(private val unit: Float, private val colors: Palette) {
             }
             canvas.drawText(name, s * 0.08f, s * 0.24f, paint(s * 0.11f, colors.soft))
             val number = paint(s * 0.34f, colors.ink)
-            val text = if (split.isWay) split.label else "${split.start}-${split.end}"
-            val width = number.measureText(text)
+            val width = number.measureText(split.label)
             if (width > s * 0.84f) number.textSize *= s * 0.84f / width
-            canvas.drawText(text, s * 0.075f, s * 0.58f, number)
-            if (!split.isWay) canvas.drawText(split.unitName, s * 0.08f, s * 0.76f, paint(s * 0.11f, colors.soft))
+            canvas.drawText(split.label, s * 0.075f, s * 0.58f, number)
+            if (!split.isWay) canvas.drawText(Units.name, s * 0.08f, s * 0.76f, paint(s * 0.11f, colors.soft))
             return bitmap
         }
 
