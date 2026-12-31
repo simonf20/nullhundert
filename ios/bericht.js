@@ -1,4 +1,5 @@
 // Eine Fahrt zum Weitergeben an Leute ohne App: als PDF oder als Seite zum Ausprobieren. Beides entsteht aus derselben Vorlage (berichtseite.js).
+import { deflateSync, strToU8 } from 'fflate';
 import { FORCES } from './anzeige';
 import PAGE from './berichtseite';
 import { kindFor } from './diagramm';
@@ -14,17 +15,18 @@ import { decimal, t, unitText } from './sprache';
 import { distanceText } from './strecke';
 import { channels, courseOf, finer, placeAt, stepOf } from './verlauf';
 import { levelTime } from './werkzeuge';
+import WORDS from './woerter';
 
 /** Hier steht, woher man die App bekommt. */
 const VIEWER = 'https://simonf20.github.io/nullhundert/fahrt.html'; // seite/fahrt.html
 
 /** Text zur Datei für andere, die Nullhundert haben oder ausprobieren wollen */
 const shareSteps = () => [
-  t('Nullhundert laden, für iPhone oder Android'),
-  t('Datei auf dem Handy sichern'),
-  t('In der App unter „Fahrten“ ganz unten „Datei einlesen“ antippen und die Datei wählen'),
+  t('Nullhundert installieren (iPhone oder Android)'),
+  t('Datei auf dem Smartphone speichern'),
+  t('In der App unter „Fahrten“ die Funktion „Datei importieren“ wählen'),
 ];
-export const shareMessage = (what) => `${what}\n\n${t('So siehst du die Fahrt mit allen Messwerten:')}\n${shareSteps().map((s, i) => `${i + 1}. ${s}`).join('\n')}`;
+export const shareMessage = (what) => `${what}\n\n${t('Import der Fahrt mit allen Messwerten:')}\n${shareSteps().map((s, i) => `${i + 1}. ${s}`).join('\n')}`;
 
 const signed = (v, digits) => `${v < 0 ? '−' : '+'}${decimal(Math.abs(v), digits)}`;
 
@@ -75,9 +77,9 @@ function seriesOf(data, cfg) {
 }
 
 const words = () => ({
-  curves: t('Verläufe'), way: t('Gefahrener Weg'), slow: t('Je röter, desto schneller. Der grüne Punkt ist der Start, der rote das Ende.'), play: t('Fahrt abspielen'), pause: t('Anhalten'), time: t('Zeitpunkt'),
+  curves: t('Verläufe'), way: t('Streckenverlauf'), slow: t('Farbskala nach Geschwindigkeit. Grüner Punkt: Start, roter Punkt: Ende.'), play: t('Fahrt abspielen'), pause: t('Anhalten'), time: t('Zeitpunkt'),
 });
-const frame = () => ({ comma: decimal(0.5, 1).includes(','), words: words(), open: { title: t('Gemessen mit Nullhundert'), text: t('Die App misst Beschleunigung und Bremsweg mit iPhone oder Android-Handy.') } });
+const frame = () => ({ comma: decimal(0.5, 1).includes(','), words: words(), open: { title: t('Gemessen mit Nullhundert'), text: t('Die App misst Beschleunigung und Bremsweg mit iPhone oder Android-Smartphone.') } });
 const spots = (track) => track.map(([, lat, lon]) => [+lat.toFixed(6), +lon.toFixed(6)]);
 
 /** Inhalt der Fahrtdetails für die Vorlage */
@@ -137,44 +139,53 @@ export function pageOf(report, print = false) {
 }
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
-const MOST = 100; // Werte je Verlauf, dazu höchstens zwölf Verläufe, so bleibt der Link kurz genug für jeden Messenger
+const LONGEST = 1900; // Zeichen, längere Links schneiden manche Messenger ab
+const SIZES = [[90, 12], [60, 12], [45, 10], [45, 7], [30, 5], [20, 3]]; // Werte je Verlauf und Zahl der Verläufe, der erste kurze Link zählt
 
-/** Ganze Zahlen als Unterschiede, je 5 Bit ein Zeichen. Gelesen wird das in bericht.html. */
-function pack(list) {
-  let text = '';
-  let before = 0;
-  for (const v of list) {
-    let rest = Math.abs(v - before) * 2 + (v < before ? 1 : 0);
-    before = v;
-    do {
-      const part = rest % 32;
-      rest = Math.floor(rest / 32);
-      text += LETTERS[part + (rest ? 32 : 0)];
-    } while (rest);
+/** Ganze Zahl in Stücken zu 7 Bit, das Vorzeichen steht im letzten Bit */
+function push(bytes, value) {
+  let rest = Math.abs(value) * 2 + (value < 0 ? 1 : 0);
+  while (rest > 127) {
+    bytes.push((rest % 128) + 128);
+    rest = Math.floor(rest / 128);
   }
-  return text;
+  bytes.push(rest);
 }
 
-/** Text als Base64 für Adressen, Umlaute in UTF-8 */
-function wrap(text) {
-  const bytes = unescape(encodeURIComponent(text));
-  let out = '';
-  for (let i = 0; i < bytes.length; i += 3) {
-    const [a, b, c] = [bytes.charCodeAt(i), bytes.charCodeAt(i + 1), bytes.charCodeAt(i + 2)];
-    out += LETTERS[a >> 2] + LETTERS[((a & 3) << 4) | (b >> 4)] + (i + 1 < bytes.length ? LETTERS[((b & 15) << 2) | (c >> 6)] : '') + (i + 2 < bytes.length ? LETTERS[c & 63] : '');
-  }
-  return out;
-}
-
-/** Link, der die ganze Fahrt in sich trägt. Der Teil nach dem # bleibt im Browser und geht an keinen Server. */
+/** Link, der die ganze Fahrt in sich trägt. Der Teil nach dem # bleibt im Browser und geht an keinen Server. Aufbau: 2, dann als Base64 gepackt die Angaben als JSON und dahinter Weg, Ort und Verläufe als Unterschiede. Gelesen wird das in bericht.html. */
 export function linkOf(report) {
   const { series: all, track, way, ...head } = report;
-  const series = all.slice(0, 12);
-  const count = series[0].data.length;
-  const n = Math.min(MOST, count);
-  const apart = (count - 1) / Math.max(1, n - 1);
-  const thin = (list) => Array.from({ length: n }, (_, i) => list[Math.round(i * apart)]);
-  const info = { ...head, step: head.step * apart, zero: head.zero / apart, marker: Math.round(head.marker / apart), series: series.map(({ data, ...one }) => one) };
-  const parts = [pack(thin(way).map(Math.round)), ...(track ? [0, 1].map((k) => pack(thin(track).map((p) => Math.round(p[k] * 1e6)))) : ['', '']), ...series.map(({ data, digits }) => pack(thin(data).map((v) => Math.round(v * 10 ** digits))))];
-  return `${VIEWER}#${[wrap(JSON.stringify(info)), ...parts].join('.')}`;
+  const count = all[0].data.length;
+  let link;
+  for (const [most, kinds] of SIZES) {
+    const series = all.slice(0, kinds);
+    const n = Math.min(most, count);
+    const apart = (count - 1) / Math.max(1, n - 1);
+    const info = { ...head, step: head.step * apart, zero: head.zero / apart, marker: Math.round(head.marker / apart), series: series.map(({ data, ...one }) => one), count: n, track: !!track };
+    const text = strToU8(JSON.stringify(info));
+    const bytes = [];
+    push(bytes, text.length);
+    for (const b of text) bytes.push(b);
+    const add = (list, factor) => {
+      let before = 0;
+      for (let i = 0; i < n; i++) {
+        const raw = Math.round(list[Math.round(i * apart)] * factor);
+        const value = Number.isFinite(raw) ? raw : before; // Lücken behalten den letzten Wert
+        push(bytes, value - before);
+        before = value;
+      }
+    };
+    add(way, 1);
+    if (track) for (const k of [0, 1]) add(track.map((p) => p[k]), 1e6);
+    for (const { data, digits } of series) add(data, 10 ** digits);
+    const packed = deflateSync(new Uint8Array(bytes), { level: 9, dictionary: strToU8(WORDS) });
+    let out = '';
+    for (let i = 0; i < packed.length; i += 3) {
+      const [a, b = 0, c = 0] = packed.subarray(i, i + 3);
+      out += (LETTERS[a >> 2] + LETTERS[((a & 3) << 4) | (b >> 4)] + LETTERS[((b & 15) << 2) | (c >> 6)] + LETTERS[c & 63]).slice(0, Math.min(3, packed.length - i) + 1);
+    }
+    link = `${VIEWER}#2${out}`;
+    if (link.length <= LONGEST) break;
+  }
+  return link;
 }

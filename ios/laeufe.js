@@ -97,7 +97,7 @@ export function topStep(run, cfg, list) {
 /** Zeiten der letzten Fahrt für das Widget, das Ziel zuerst: { title, date, rows: [[Name, Wert, Bestwert]] }. */
 export function lastTimes(runs, cfg) {
   const run = runs[0];
-  if (!run) return { title: text('Letzte Fahrt'), date: text('Noch keine Fahrt'), rows: [] };
+  if (!run) return { title: text('Letzte Fahrt'), date: text('Keine Fahrt vorhanden'), rows: [] };
   const good = counted(runs);
   const first = ([x]) => (x.key === cfg.main.key ? 0 : 1);
   const rows = [...timings(run, cfg)].sort((a, b) => first(a) - first(b))
@@ -213,14 +213,14 @@ export function gap(run, runs, cfg) {
 
 export function comparison(run, runs, cfg) {
   const reason = problem(run);
-  if (reason) return text('Zählt nicht: {x}', { x: reason });
+  if (reason) return text('Nicht gewertet: {x}', { x: reason });
   const g = gap(run, runs, cfg);
   if (g === null) return null;
   const amount = headline(run, cfg).brakes
     ? `${decimal(Math.abs(g), 1)} m` : `${sec(Math.abs(g))} s`;
   // Ist der Unterschied kleiner als die Anzeige, steht keine Null da
-  if (!/[1-9]/.test(amount)) return text(g < 0 ? 'Neuer Bestwert' : 'Gleichauf mit deinem Bestwert');
-  return g < 0 ? text('Neuer Bestwert – {x} besser', { x: amount }) : text('{x} hinter deinem Bestwert', { x: amount });
+  if (!/[1-9]/.test(amount)) return text(g < 0 ? 'Neuer Bestwert' : 'Identisch mit Bestwert');
+  return g < 0 ? text('Neuer Bestwert – {x} besser', { x: amount }) : text('{x} über Bestwert', { x: amount });
 }
 
 export function summary(run, cfg) {
@@ -234,7 +234,7 @@ export function summary(run, cfg) {
 
 /** Ergebnis zum Vorlesen, dazu, ob es ein neuer Bestwert ist. */
 export function spoken(run, runs, cfg) {
-  const news = problem(run) ? `. ${text('Zählt nicht als Bestwert.')}` : (gap(run, runs, cfg) ?? 0) < 0 ? `. ${text('Neuer Bestwert.')}` : '';
+  const news = problem(run) ? `. ${text('Nicht als Bestwert gewertet.')}` : (gap(run, runs, cfg) ?? 0) < 0 ? `. ${text('Neuer Bestwert.')}` : '';
   return spokenResult(run, cfg) + news;
 }
 

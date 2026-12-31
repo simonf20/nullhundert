@@ -494,7 +494,7 @@ export function Curve({ run, runs, cfg, height = 160 }) {
   return (
     <View
       accessible onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height, marginTop: 10 }}
-      accessibilityLabel={run ? t('Geschwindigkeitsverlauf, Spitze {x} {u}', { x: Math.floor(toUnit(Math.max(...curve))) }) : t('Noch kein Verlauf')}>
+      accessibilityLabel={run ? t('Geschwindigkeitsverlauf, Spitze {x} {u}', { x: Math.floor(toUnit(Math.max(...curve))) }) : t('Kein Verlauf vorhanden')}>
       {width > 0 && (
         <Svg width={width} height={height}>
           {marks.map((m) => (
@@ -701,7 +701,7 @@ export function SourceBar({ live: source, look, turning, measuring, idle, obd, o
       </Pressable>
       <Pressable
         accessibilityRole="button" accessibilityLabel={[t('Kalibrierung'), boxed && 'RaceBox', t(aligned ? 'Ja' : 'Nein')].filter(Boolean).join(', ')} disabled={asleep} style={styles.third}
-        onPress={() => Alert.alert(t('Kalibrieren?'), `${t('Quelle: {x}', { x: boxed ? 'RaceBox' : 'iPhone' })}\n\n${t(boxed ? 'Im Stand auf ebener Fläche. Die RaceBox liegt fest und zeigt nach vorn. Beim nächsten Beschleunigen wird die Richtung genauer.' : 'Im Stand auf ebener Fläche. Das Handy steckt fest in der Halterung mit dem Display zu dir oder liegt flach mit der Oberkante nach vorn. Beim nächsten Beschleunigen wird die Richtung genauer.')}`, [
+        onPress={() => Alert.alert(t('Kalibrieren?'), `${t('Quelle: {x}', { x: boxed ? 'RaceBox' : 'iPhone' })}\n\n${t(boxed ? 'Voraussetzung: Stillstand auf ebener Fläche, RaceBox fest montiert und in Fahrtrichtung ausgerichtet. Beim nächsten Beschleunigen wird die Ausrichtung verfeinert.' : 'Voraussetzung: Stillstand auf ebener Fläche, Smartphone in der Halterung mit Display zum Fahrer oder flach liegend mit der Oberkante in Fahrtrichtung. Beim nächsten Beschleunigen wird die Ausrichtung verfeinert.')}`, [
           { text: t('Abbrechen'), style: 'cancel' }, { text: t('Kalibrieren'), onPress: onCalibrate },
         ])}>
         {item(measuring ? t('Kalibrierung') : pick(t('Kalibrierung'), boxed && 'RaceBox Gyro'), aligned ? C.live : asleep ? C.off : C.lost)}
@@ -905,7 +905,7 @@ export function ForceCard({ points, estimated }) {
       <Text accessibilityRole="header" style={s.strong}>{t('G-Kräfte')}</Text>
       <Rule style={{ marginTop: 10, marginBottom: 12 }} />
       <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>{width > 0 && <GDial live={live} max={{}} width={width} height={290} />}</View>
-      {estimated && <Text style={[s.soft, { fontSize: 13, marginTop: 10 }]}>{t('Aus dem GPS-Weg geschätzt. Neue Messungen zeigen hier die Werte vom Sensor.')}</Text>}
+      {estimated && <Text style={[s.soft, { fontSize: 13, marginTop: 10 }]}>{t('Berechnet aus GPS-Daten. Bei neuen Messungen werden Sensorwerte verwendet.')}</Text>}
     </View>
   );
 }
@@ -951,7 +951,7 @@ function TripView({ trip, width, height }) {
           <SvgText x={left} y={chart - 3} fill={C.soft} fontSize={12}>{distanceText(start)}</SvgText>
           <SvgText x={width - 6} y={chart - 3} fill={C.soft} fontSize={12} textAnchor="end">{distanceText(trip.meters)}</SvgText>
         </Svg>
-      ) : <Text style={[s.soft, { textAlign: 'center', marginTop: 16 }]}>{t('Beim Fahren entsteht hier das Höhenprofil.')}</Text>}
+      ) : <Text style={[s.soft, { textAlign: 'center', marginTop: 16 }]}>{t('Das Höhenprofil wird während der Fahrt aufgezeichnet.')}</Text>}
     </View>
   );
 }
@@ -968,7 +968,7 @@ export function DialCard({ live, max = NO_MAX, height: whole }) {
       pages={[
         [t('Geschwindigkeit'), centered((width, height) => <Dial live={live} max={max.speed} size={Math.min(width, height, (width / 2 - 54) / 0.354 /* rechts bleibt Platz für das Maximum */, 380)} />)],
         [t('G-Kräfte'), centered((width, height) => (live.aligned ? <GDial live={live} max={max} width={width} height={height} />
-          : <Text style={[s.soft, { textAlign: 'center' }]}>{t('Einmal geradeaus beschleunigen, dann erscheinen die G-Kräfte')}</Text>))],
+          : <Text style={[s.soft, { textAlign: 'center' }]}>{t('Zur Kalibrierung einmal geradeaus beschleunigen')}</Text>))],
         ...(live.trip ? [[t('Strecke'), centered((width, height) => <TripView trip={live.trip} width={width} height={height} />)]] : []),
       ]} />
   );
@@ -989,7 +989,7 @@ export function ValuesCard({ live, forces, extra, circle, hint }) {
       ) : <Tiles inner big columns={columnsFor(forces.length)} items={forces} />)}
       {circle && forces.length > 2 && <Tiles inner big columns={columnsFor(forces.length - 2)} items={forces.slice(2)} />}
       {extra.length > 0 && <Tiles inner big columns={columnsFor(extra.length)} items={extra} />}
-      {learning && <Text style={s.soft}>{t('Einmal geradeaus beschleunigen, dann erscheinen die G-Kräfte')}</Text>}
+      {learning && <Text style={s.soft}>{t('Zur Kalibrierung einmal geradeaus beschleunigen')}</Text>}
     </View>
   );
 }

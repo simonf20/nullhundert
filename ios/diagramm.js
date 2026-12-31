@@ -145,7 +145,7 @@ export function RunCharts({ run, runs, cfg, only: part, jump, player }) {
   }, [data, from, to]);
   // Ein angetippter Abschnitt oder Höchstwert setzt den Griff an seine Stelle
   useEffect(() => player?.seek(jump?.at ?? finish), []);
-  return <Charts player={player} offset={from} data={seen} step={step} zero={zero - from} start={(jump?.at ?? finish) - from} picked={[...new Set(['speed', jump?.key ?? 'speed'])]} ghosts={{ speed: ghost.map(([i, v, m]) => [i - from, v, m]) }} ghostName={other && t('Gestrichelt: deine bisher beste Fahrt, {x}', { x: date(other) })} axis byDistance={!!headline(run, cfg).meters} />;
+  return <Charts player={player} offset={from} data={seen} step={step} zero={zero - from} start={(jump?.at ?? finish) - from} picked={[...new Set(['speed', jump?.key ?? 'speed'])]} ghosts={{ speed: ghost.map(([i, v, m]) => [i - from, v, m]) }} ghostName={other && t('Gestrichelt: bisherige Bestfahrt, {x}', { x: date(other) })} axis byDistance={!!headline(run, cfg).meters} />;
 }
 
 const only = (obd, keys) => obd && Object.fromEntries(Object.entries(obd).filter(([key]) => keys.includes(key)));

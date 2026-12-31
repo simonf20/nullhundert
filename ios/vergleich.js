@@ -77,8 +77,8 @@ export function CompareView({ pair: [a, b], about, onPick, onSwap, onSpot, onSha
   if (!both) {
     return (
       <>
-        <View style={s.card}><Text style={s.strong}>{t('Zwei Fahrten vergleichen')}</Text><Text style={[s.soft, { marginTop: 4 }]}>{t('Dafür brauchst du mindestens zwei gemessene Fahrten.')}</Text></View>
-        <View style={s.list}><LinkRow first label={t('Mit einer Demo ansehen')} onPress={onDemo} /></View>
+        <View style={s.card}><Text style={s.strong}>{t('Zwei Fahrten vergleichen')}</Text><Text style={[s.soft, { marginTop: 4 }]}>{t('Voraussetzung sind mindestens zwei gemessene Fahrten.')}</Text></View>
+        <View style={s.list}><LinkRow first label={t('Demo anzeigen')} onPress={onDemo} /></View>
       </>
     );
   }
@@ -127,13 +127,13 @@ export function CompareView({ pair: [a, b], about, onPick, onSwap, onSpot, onSha
       </View>
       {place && (
         <Text style={[s.soft, styles.hint]}>
-          {!place.same ? t('Die Fahrten gingen in verschiedene Richtungen. Steigung und Wind wirken dann unterschiedlich.')
-            : place.meters <= 50 ? t('Gut vergleichbar: Beide begannen an derselben Stelle, {x} m auseinander.', { x: place.meters })
-              : t('Die Startpunkte liegen {x} auseinander. An derselben Stelle ist der Vergleich genauer.', { x: place.meters >= 1000 ? `${decimal(place.meters / 1000, 1)} km` : `${place.meters} m` })}
+          {!place.same ? t('Unterschiedliche Fahrtrichtungen: Steigung und Wind wirken sich verschieden aus.')
+            : place.meters <= 50 ? t('Gute Vergleichbarkeit: Abstand der Startpunkte {x} m.', { x: place.meters })
+              : t('Abstand der Startpunkte: {x}. Bei identischem Startpunkt ist der Vergleich genauer.', { x: place.meters >= 1000 ? `${decimal(place.meters / 1000, 1)} km` : `${place.meters} m` })}
         </Text>
       )}
       {onSpot && (
-        <View style={s.list}><LinkRow first label={t(spot?.time === a.time ? 'Startpunkt ist gemerkt' : 'Nächste Messung am Startpunkt von Fahrt 1')} onPress={() => onSpot(a)} /></View>
+        <View style={s.list}><LinkRow first label={t(spot?.time === a.time ? 'Startpunkt gespeichert' : 'Nächste Messung am Startpunkt von Fahrt 1')} onPress={() => onSpot(a)} /></View>
       )}
 
       <View style={s.card}>
@@ -163,7 +163,7 @@ export function CompareView({ pair: [a, b], about, onPick, onSwap, onSpot, onSha
           ...wanted.filter((key) => !['gear', 'car'].includes(key)).map(general),
         ]} />
       <Table
-        title={t('Motor')} note={changed ? t('Nach einer neuen Motorsoftware kann das gemeldete Drehmoment falsch sein. „Leistung aus der Fahrt“ ist davon unabhängig.') : null}
+        title={t('Motor')} note={changed ? t('Nach Änderung der Motorsoftware kann das übertragene Drehmoment abweichen. „Leistung aus der Fahrt“ ist davon unabhängig.') : null}
         rows={[
           [t('Leistung aus der Fahrt'), driven(a), driven(b), 'PS', 0, true, 10], [t('Leistung'), fa.ps, fb.ps, 'PS', 0, true, 5],
           [t(ia?.electric ? 'Drehmoment am Rad' : 'Drehmoment'), fa.nm, fb.nm, 'Nm', 0, true, 8], [t('Ladedruck'), fa.boost, fb.boost, 'bar', 2, null],
@@ -171,9 +171,9 @@ export function CompareView({ pair: [a, b], about, onPick, onSwap, onSpot, onSha
         ]} />
       <Table title={t('Schaltpunkte')} unit={unitText('U/min')} rows={shifts.map(([x, y]) => [shiftName(x), x.rpm, y.rpm, unitText('U/min'), 0, null])} />
       {motor && ia.torque.length > 0 && ib.torque.length > 0 && !ia.electric === !ib.electric && <PowerCurve info={ia} other={ib} />}
-      <Text style={[s.soft, styles.hint]}>{t('Grün ist besser, orange schlechter als Fahrt 2. Kleine Unterschiede bleiben grau.')}</Text>
-      <View style={s.list}><LinkRow first label={t('Mit einer KI besprechen')} onPress={() => onShare([ia, ib])} /></View>
-      <Text style={[s.soft, styles.hint]}>{t('Teilt Frage und Messwerte beider Fahrten als Text, etwa an die Claude-App. Vorher geht nichts ins Netz.')}</Text>
+      <Text style={[s.soft, styles.hint]}>{t('Grün: besser als Fahrt 2. Orange: schlechter. Grau: keine relevante Abweichung.')}</Text>
+      <View style={s.list}><LinkRow first label={t('KI-Auswertung')} onPress={() => onShare([ia, ib])} /></View>
+      <Text style={[s.soft, styles.hint]}>{t('Übergibt Fragestellung und Messwerte beider Fahrten als Text, z. B. an die Claude-App. Die Übertragung erfolgt erst nach Auswahl der App.')}</Text>
     </>
   );
 }

@@ -27,7 +27,7 @@ final class Phone: NSObject, ObservableObject {
   @Published private(set) var waiting = false
 
   private static let german = Locale.preferredLanguages.first?.hasPrefix("de") ?? false
-  private static let openPhone = german ? "Öffne Nullhundert auf dem iPhone" : "Open Nullhundert on your iPhone"
+  private static let openPhone = german ? "Nullhundert auf dem iPhone öffnen" : "Open Nullhundert on your iPhone"
 
   override init() {
     super.init()

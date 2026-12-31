@@ -22,7 +22,7 @@ export function Garage({ cfg, onEdit, onDelete, onAdd }) {
               <Avatar car={car} size={38} />
               <View style={{ flex: 1, paddingVertical: 8 }}>
                 <Text style={s.text}>{carName(car)}</Text>
-                <Text style={[s.soft, styles.small]}>{specText(current(car)) || t('Noch keine Werte')}</Text>
+                <Text style={[s.soft, styles.small]}>{specText(current(car)) || t('Keine Werte vorhanden')}</Text>
                 {car.mod && <Text style={[styles.small, { color: C.blue, fontWeight: '600' }]}>{car.mod.note || t('Umgebaut')}</Text>}
               </View>
               <Icon name="next" color={C.soft} size={20} />
@@ -30,7 +30,7 @@ export function Garage({ cfg, onEdit, onDelete, onAdd }) {
           )}
         </SwipeRow>
       ))}
-      <LinkRow first={!cfg.cars.length} label={t('Auto hinzufügen')} onPress={onAdd} />
+      <LinkRow first={!cfg.cars.length} label={t('Fahrzeug hinzufügen')} onPress={onAdd} />
     </View>
   );
 }
@@ -106,7 +106,7 @@ export function CarPicker({ picker, onChange, onDone }) {
           <Text style={[s.link, { flex: 1 }]}>{back.label}</Text>
         </Pressable>
       )}
-      <View style={s.list}><LinkRow first label={t('Ohne Liste selbst eintragen')} onPress={() => onDone({ ...emptyCar(), make: make?.[1] ?? '', model: model?.[0] ?? '' })} /></View>
+      <View style={s.list}><LinkRow first label={t('Manuell anlegen')} onPress={() => onDone({ ...emptyCar(), make: make?.[1] ?? '', model: model?.[0] ?? '' })} /></View>
       {searchable && (
         <TextInput
           accessibilityLabel={t('Suchen')} placeholder={t('Suchen')} placeholderTextColor={C.soft} value={query} onChangeText={setQuery}
@@ -116,11 +116,11 @@ export function CarPicker({ picker, onChange, onDone }) {
   );
   const empty = failed ? (
     <View style={[s.card, { gap: 6 }]}>
-      <Text style={s.text}>{t('Die Autoliste ließ sich nicht laden. Prüfe die Verbindung oder trage das Auto selbst ein.')}</Text>
+      <Text style={s.text}>{t('Fahrzeugliste nicht verfügbar. Internetverbindung prüfen oder Fahrzeug manuell anlegen.')}</Text>
       <Pressable accessibilityRole="button" onPress={() => setAttempt((n) => n + 1)} style={styles.retry}><Text style={s.link}>{t('Erneut versuchen')}</Text></Pressable>
     </View>
   ) : rows ? (
-    <Text style={[s.soft, styles.hint]}>{t('Nichts gefunden. Du kannst das Auto selbst eintragen.')}</Text>
+    <Text style={[s.soft, styles.hint]}>{t('Keine Treffer. Das Fahrzeug kann manuell angelegt werden.')}</Text>
   ) : <ActivityIndicator style={{ marginTop: 30 }} />;
 
   return (
@@ -240,10 +240,10 @@ export function CarForm({ form, onChange }) {
         <Field numeric label={t('Gewicht')} unit="kg" value={form.kg} onChange={set('kg')} />
         <Field numeric label={t('0 - 100 laut Hersteller')} unit="s" value={form.zero} onChange={set('zero')} />
       </View>
-      <Text style={[s.soft, styles.hint]}>{t('Gewicht mit Fahrer und vollem Tank.')}</Text>
+      <Text style={[s.soft, styles.hint]}>{t('Fahrzeuggewicht einschließlich Fahrer und vollem Tank.')}</Text>
       {form.electricKw ? (
         <Text style={[s.soft, styles.hint]}>
-          {t('Hybrid: Im Register stehen {x} kW Verbrenner und {y} kW E-Motor. Trage als Leistung die Systemleistung ein.', { x: Math.round(form.engineKw), y: Math.round(form.electricKw) })}
+          {t('Hybrid: laut Register {x} kW Verbrennungsmotor und {y} kW Elektromotor. Als Leistung ist die Systemleistung einzutragen.', { x: Math.round(form.engineKw), y: Math.round(form.electricKw) })}
         </Text>
       ) : null}
 
@@ -274,7 +274,7 @@ export function CarForm({ form, onChange }) {
             <Field numeric label={t('cw-Wert')} value={form.cw} onChange={set('cw')} placeholder={t('z. B. {x}', { x: decimal(0.32, 2) })} />
           </View>
           <Text style={[s.soft, styles.hint]}>
-            {t('Alles freiwillig. Breite ohne Spiegel.')}
+            {t('Optionale Angaben. Breite ohne Außenspiegel.')}
           </Text>
         </>
       ) : (
@@ -301,7 +301,7 @@ export function CarForm({ form, onChange }) {
           </>
         )}
       </View>
-      {form.tuned && <Text style={[s.soft, styles.hint]}>{t('Gilt nur für neue Fahrten. Leere Felder bleiben wie in der Serie.')}</Text>}
+      {form.tuned && <Text style={[s.soft, styles.hint]}>{t('Gilt für neue Fahrten. Leere Felder entsprechen dem Serienwert.')}</Text>}
     </ScrollView>
   );
 }
@@ -315,7 +315,7 @@ export function LoadForm({ form, onChange }) {
   return (
     <ScrollView contentInsetAdjustmentBehavior="automatic" automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.page, { gap: 12 }]}>
       {form.error && <Text accessibilityLiveRegion="assertive" style={[styles.hint, { color: C.bad, fontSize: 17 }]}>{form.error}</Text>}
-      <Text accessibilityRole="header" style={[s.heading, { marginTop: 0 }]}>{t('Personen im Auto')}</Text>
+      <Text accessibilityRole="header" style={[s.heading, { marginTop: 0 }]}>{t('Personen im Fahrzeug')}</Text>
       <Chips value={form.people} onChange={set('people')} choices={[1, 2, 3, 4, 5].map((n) => [n, `${n}`, t('{x} Personen', { x: n })])} />
       <Text accessibilityRole="header" style={s.heading}>{t('Tankfüllung')}</Text>
       <Chips value={form.tank} onChange={set('tank')} choices={TANKS.map(([key, label]) => [key, key === 0.1 || key === 0.9 ? t(label) : label])} />
@@ -324,7 +324,7 @@ export function LoadForm({ form, onChange }) {
         <Field numeric keyboard="numbers-and-punctuation" label={t('Außentemperatur')} unit="°C" value={form.temperature} onChange={set('temperature')}
           placeholder={form.measured === null ? '' : decimal(form.measured, 1)} />
       </View>
-      <Text style={[s.soft, styles.hint]}>{t('75 kg je Person. Gilt auch für neue Fahrten in den nächsten drei Stunden.')}</Text>
+      <Text style={[s.soft, styles.hint]}>{t('Berechnet mit 75 kg je Person. Gilt auch für neue Fahrten innerhalb der nächsten 3 Stunden.')}</Text>
     </ScrollView>
   );
 }

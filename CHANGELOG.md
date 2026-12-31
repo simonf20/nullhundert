@@ -1,5 +1,20 @@
 # Änderungen
 
+## 1.28
+
+### Android 1.28.0
+
+- Texte: durchgehend sachlich und fachlich formuliert, ohne direkte Anrede, etwa „Volllast“ statt „Vollgas“ und „Fahrzeug“ statt „Auto“
+- Interaktiver Link: Angaben und Verläufe sind mit einem gemeinsamen Wörterbuch gepackt (woerter.txt). Der Link hat höchstens 1900 statt rund 7000 Zeichen, je nach Umfang mit weniger Stützstellen. Lücken in den Messwerten machen ihn nicht mehr unlesbar. Links aus 1.27 zeigt die Seite nicht mehr an
+- Teilen: Gruppen „Bericht“, „Austausch mit Nullhundert“ und „Rohdaten“, Beschreibungen höchstens zwei Zeilen
+
+### iPhone 1.28.0
+
+- Texte: durchgehend sachlich und fachlich formuliert, ohne direkte Anrede, etwa „Volllast“ statt „Vollgas“ und „Fahrzeug“ statt „Auto“
+- Interaktiver Link: Angaben und Verläufe sind mit einem gemeinsamen Wörterbuch gepackt (woerter.txt). Der Link hat höchstens 1900 statt rund 7000 Zeichen, je nach Umfang mit weniger Stützstellen. Lücken in den Messwerten machen ihn nicht mehr unlesbar. Links aus 1.27 zeigt die Seite nicht mehr an
+- Teilen: Gruppen „Bericht“, „Austausch mit Nullhundert“ und „Rohdaten“, Beschreibungen höchstens zwei Zeilen
+- Kurzanleitung in den Einstellungen: Titel und Abstand zum Kopf
+
 ## 1.27
 
 ### Android 1.27.1

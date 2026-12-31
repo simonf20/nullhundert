@@ -6,7 +6,7 @@ import { NO_LOAD } from './leistung';
 
 export const DEMOS = [
   ['launch', 'Aus dem Stand'], ['quarter', 'Viertelmeile'], ['back', 'Aus dem Stand, Gegenrichtung'], ['rolling', 'Aus der Fahrt'],
-  ['brake', 'Vollbremsung'], ['curves', 'Kurvige Strecke'], ['poor', 'Schlechtes GPS'], ['racebox', 'Aus dem Stand mit RaceBox'], ['dragy', 'Aus dem Stand mit dragy'],
+  ['brake', 'Vollbremsung'], ['curves', 'Kurvige Strecke'], ['poor', 'Eingeschränkte GPS-Genauigkeit'], ['racebox', 'Aus dem Stand mit RaceBox'], ['dragy', 'Aus dem Stand mit dragy'],
 ];
 
 const G = 9.81;

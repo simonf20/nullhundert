@@ -86,7 +86,7 @@ export function PlayButton({ player, size = 44, speed = true }) {
         <Icon name={playing ? 'pause' : 'play'} color="#FFFFFF" size={size * 0.5} />
       </Pressable>
       {speed && <Pressable
-        accessibilityRole="button" accessibilityLabel={t('Tempo beim Abspielen: {x}-fach', { x: decimal(rate, rate < 1 ? 2 : 0) })} hitSlop={6} onPress={() => player.faster()}
+        accessibilityRole="button" accessibilityLabel={t('Wiedergabegeschwindigkeit: {x}-fach', { x: decimal(rate, rate < 1 ? 2 : 0) })} hitSlop={6} onPress={() => player.faster()}
         style={[styles.rate, { backgroundColor: C.inner }]}>
         <Text style={[tabular, { color: C.blue, fontSize: 15, fontWeight: '600' }]}>{rate < 1 ? { 0.5: '½', 0.25: '¼' }[rate] : rate}×</Text>
       </Pressable>}
@@ -104,7 +104,7 @@ export function MiniMap({ track: whole, player, height, onOpen, children }) {
   return (
     <View style={styles.mini}>
       <View>
-        <Pressable accessibilityRole="button" accessibilityLabel={t('Karte groß öffnen')} onPress={onOpen}><TrackMap track={track} height={height} car={placeAt(track, at * player.step)} /></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('Karte vergrößern')} onPress={onOpen}><TrackMap track={track} height={height} car={placeAt(track, at * player.step)} /></Pressable>
         <View style={styles.corner}><PlayButton player={player} /></View>
       </View>
       {children && <View style={{ backgroundColor: C.card, paddingHorizontal: 20 }}>{children}</View>}

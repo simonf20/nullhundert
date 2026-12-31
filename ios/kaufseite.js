@@ -9,7 +9,7 @@ const PRIVACY = 'https://simonf20.github.io/nullhundert/datenschutz.html';
 const TERMS = 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
 
 const PARTS = [
-  ['car', 'CarPlay und Apple Watch', 'Messung starten und stoppen, Messziel wechseln und Ergebnisse im Auto und am Handgelenk'],
+  ['car', 'CarPlay und Apple Watch', 'Messung starten und stoppen, Messziel wechseln und Ergebnisse im Fahrzeug und am Handgelenk'],
   ['route', 'Support von externen GPS- und OBD-Geräten', 'RaceBox- und dragy-Integration für 25 Hz GPS, OBD2 (ELM327 BLE) für Diagnosemesswerte aus dem Fahrzeug'],
   ['engine', 'Analyse', 'Leistungskurve, Fahrzeugzustand, Vergleich zweier Fahrten und Berechnungstools'],
   ['speed', 'Schaltempfehlung', 'Optischer und akustischer Hinweis für empfohlenen Gangwechsel'],
@@ -35,18 +35,18 @@ export function ProPage({ onDone }) {
     try {
       await action();
     } catch (e) {
-      Alert.alert(t('Das hat nicht geklappt'), String(e?.message ?? e));
+      Alert.alert(t('Vorgang fehlgeschlagen'), String(e?.message ?? e));
     }
     setBusy(null);
   };
   const order = (id) => work(id, async () => {
     const answer = await buy(id);
-    if (answer === 'pending') Alert.alert(t('Kauf wartet auf Freigabe'), t('Sobald er erlaubt ist, schaltet sich Pro von selbst frei.'));
+    if (answer === 'pending') Alert.alert(t('Kauf wartet auf Freigabe'), t('PRO wird nach Genehmigung automatisch freigeschaltet.'));
     if (answer === 'done') onDone();
   });
   const again = () => work('restore', async () => {
     if (await restore()) return onDone();
-    return Alert.alert(t('Kein Kauf gefunden'), t('Prüfe, ob du im App Store mit demselben Account angemeldet bist.'));
+    return Alert.alert(t('Kein Kauf gefunden'), t('Im App Store muss derselbe Account angemeldet sein.'));
   });
 
   const both = owned.includes(ONCE) && owned.includes(MONTHLY);
@@ -62,7 +62,7 @@ export function ProPage({ onDone }) {
     </Pressable>
   );
   const offers = prices && [
-    !owned.includes(ONCE) && prices[ONCE] && offer(ONCE, 'Einmal kaufen', 'Einmal zahlen, für immer behalten', true),
+    !owned.includes(ONCE) && prices[ONCE] && offer(ONCE, 'Einmalkauf', 'Einmalzahlung, unbegrenzte Nutzung', true),
     !owned.length && prices[MONTHLY] && offer(MONTHLY, 'Monatlich', 'Jederzeit kündbar', false),
   ].filter(Boolean);
 
@@ -79,23 +79,23 @@ export function ProPage({ onDone }) {
           </View>
         ))}
       </View>
-      <Text style={[s.soft, styles.hint]}>{t('Messen, eigene Abschnitte, deine Fahrten und „Live“ mit den Sensoren des iPhones bleiben kostenlos. Demos zeigen dir alles aus Pro.')}</Text>
+      <Text style={[s.soft, styles.hint]}>{t('Messung, eigene Abschnitte, Fahrten und „Live“ mit den Sensoren des iPhones sind kostenlos. Demos zeigen den Funktionsumfang von PRO.')}</Text>
 
       {owned.length > 0 && (
         <View style={[s.card, { flexDirection: 'row', alignItems: 'center', gap: 10 }]}>
           <Icon name="check" color={C.good} size={24} />
-          <Text style={[s.strong, { flex: 1 }]}>{t(owned.includes(ONCE) ? 'Pro ist freigeschaltet, für immer' : 'Pro ist mit deinem Abo freigeschaltet')}</Text>
+          <Text style={[s.strong, { flex: 1 }]}>{t(owned.includes(ONCE) ? 'PRO ist dauerhaft freigeschaltet' : 'PRO ist über das Abonnement freigeschaltet')}</Text>
         </View>
       )}
-      {both && <Text style={[s.soft, styles.hint]}>{t('Dein Abo läuft noch. Du brauchst es nicht mehr und kannst es kündigen.')}</Text>}
+      {both && <Text style={[s.soft, styles.hint]}>{t('Das Abonnement ist weiterhin aktiv, wird jedoch nicht mehr benötigt und kann gekündigt werden.')}</Text>}
       {!prices && <ActivityIndicator color={C.soft} style={{ marginVertical: 20 }} />}
       {offers?.length > 0 && <View style={{ gap: 10 }}>{offers}</View>}
-      {offers && !offers.length && !owned.length && <Text style={[s.soft, styles.hint]}>{t('Der App Store zeigt gerade keine Preise. Prüfe die Internetverbindung und öffne die Seite neu.')}</Text>}
+      {offers && !offers.length && !owned.length && <Text style={[s.soft, styles.hint]}>{t('Preise derzeit nicht verfügbar. Internetverbindung prüfen und Seite erneut öffnen.')}</Text>}
 
       {tester && (
         <>
-          <View style={s.list}><SwitchRow first label={t('App ohne PRO ansehen')} value={plain} onChange={setPlain} /></View>
-          <Text style={[s.soft, styles.hint]}>{t('Du hast eine Testversion, darin ist Pro frei. Käufe kosten hier nichts.')}</Text>
+          <View style={s.list}><SwitchRow first label={t('App ohne PRO anzeigen')} value={plain} onChange={setPlain} /></View>
+          <Text style={[s.soft, styles.hint]}>{t('Testversion: PRO ist freigeschaltet, Käufe sind kostenfrei.')}</Text>
         </>
       )}
 
@@ -107,7 +107,7 @@ export function ProPage({ onDone }) {
       </View>
       {prices?.[MONTHLY] && (
         <Text style={[s.soft, styles.hint]}>
-          {t('Nullhundert PRO monatlich kostet {x} im Monat und verlängert sich von selbst, bis du kündigst, spätestens 24 Stunden vor Ablauf. Bezahlt wird über deinen Apple-Account. Kündigen kannst du jederzeit in den Einstellungen des iPhones unter deinem Namen, Abonnements.', { x: prices[MONTHLY] })}
+          {t('Nullhundert PRO monatlich kostet {x} pro Monat und verlängert sich automatisch, sofern nicht mindestens 24 Stunden vor Ablauf gekündigt wird. Die Abrechnung erfolgt über den Apple-Account. Die Kündigung ist jederzeit in den iPhone-Einstellungen unter Name > Abonnements möglich.', { x: prices[MONTHLY] })}
         </Text>
       )}
     </ScrollView>
@@ -123,7 +123,7 @@ export function ProCard({ title, text, onOpen }) {
         <Text style={s.strong}>{title}</Text>
         <Text style={s.soft}>{text}</Text>
       </View>
-      <LinkRow label={t('Nullhundert PRO ansehen')} onPress={onOpen} />
+      <LinkRow label={t('Nullhundert PRO anzeigen')} onPress={onOpen} />
     </View>
   );
 }

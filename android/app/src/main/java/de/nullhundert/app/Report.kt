@@ -3,7 +3,10 @@ package de.nullhundert.app
 import android.content.Context
 import android.util.Base64
 import androidx.compose.ui.graphics.toArgb
+import java.io.ByteArrayOutputStream
 import java.util.Locale
+import java.util.zip.Deflater
+import java.util.zip.DeflaterOutputStream
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -44,8 +47,8 @@ class Report(private val context: Context) {
 
     companion object {
         private const val VIEWER = "https://simonf20.github.io/nullhundert/fahrt.html" // seite/fahrt.html
-        private const val LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
-        private const val MOST = 100 // Werte je Verlauf, dazu höchstens zwölf Verläufe, so bleibt der Link kurz genug für jeden Messenger
+        private const val LONGEST = 1900 // Zeichen, längere Links schneiden manche Messenger ab
+        private val SIZES = listOf(90 to 12, 60 to 12, 45 to 10, 45 to 7, 30 to 5, 20 to 3) // Werte je Verlauf und Zahl der Verläufe
     }
 
     private fun text(id: Int, vararg args: Any) = context.getString(id, *args)
@@ -149,41 +152,59 @@ class Report(private val context: Context) {
             .curves(data, data.speed.indices.map { i -> Track.placeAt(whole, i * data.step).let { TrackPoint(i * data.step, it.lat, it.lon) } })
     }
 
-    /** Ganze Zahlen als Unterschiede, je 5 Bit ein Zeichen. Gelesen wird das in bericht.html. */
-    private fun pack(list: List<Long>): String {
-        val text = StringBuilder()
-        var before = 0L
-        for (v in list) {
-            var rest = abs(v - before) * 2 + if (v < before) 1 else 0
-            before = v
-            do {
-                val part = (rest % 32).toInt()
-                rest /= 32
-                text.append(LETTERS[part + if (rest > 0) 32 else 0])
-            } while (rest > 0)
+    /** Ganze Zahl in Stücken zu 7 Bit, das Vorzeichen steht im letzten Bit */
+    private fun ByteArrayOutputStream.push(value: Long) {
+        var rest = abs(value) * 2 + if (value < 0) 1 else 0
+        while (rest > 127) {
+            write((rest % 128).toInt() + 128)
+            rest /= 128
         }
-        return text.toString()
+        write(rest.toInt())
     }
 
     /** Link, der die ganze Fahrt in sich trägt, gleich wie linkOf in bericht.js. Der Teil nach dem # bleibt im Browser und geht an keinen Server. */
     fun link(report: JSONObject): String {
-        val all = report.getJSONArray("series").let { list -> List(min(12, list.length())) { list.getJSONObject(it) } }
-        val count = all[0].getJSONArray("data").length()
-        val n = min(MOST, count)
+        val words = context.assets.open("woerter.txt").use { it.readBytes() }
+        var link = ""
+        for ((most, kinds) in SIZES) {
+            link = link(report, words, most, kinds)
+            if (link.length <= LONGEST) break
+        }
+        return link
+    }
+
+    private fun link(report: JSONObject, words: ByteArray, most: Int, kinds: Int): String {
+        val series = report.getJSONArray("series").let { list -> List(min(kinds, list.length())) { list.getJSONObject(it) } }
+        val count = series[0].getJSONArray("data").length()
+        val n = min(most, count)
         val apart = (count - 1.0) / max(1, n - 1)
-        fun thin(list: JSONArray, factor: Double, value: (Int) -> Double = list::getDouble) = pack(List(n) { (value((it * apart).roundToInt()) * factor).roundToLong() })
         val track = report.optJSONArray("track")
-        val parts = listOf(thin(report.getJSONArray("way"), 1.0)) +
-            (0..1).map { k -> if (track == null) "" else thin(track, 1e6) { track.getJSONArray(it).getDouble(k) } } +
-            all.map { thin(it.getJSONArray("data"), 10.0.pow(it.getInt("digits"))) }
         val info = JSONObject(report.toString()).apply {
             remove("way")
-            remove("track")
             put("step", getDouble("step") * apart).put("zero", getDouble("zero") / apart).put("marker", (getDouble("marker") / apart).roundToInt())
-            put("series", JSONArray(all.map { one -> JSONObject(one.toString()).apply { remove("data") } }))
+            put("series", JSONArray(series.map { one -> JSONObject(one.toString()).apply { remove("data") } })).put("count", n).put("track", track != null)
         }
-        val head = Base64.encodeToString(info.toString().toByteArray(), Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
-        return "$VIEWER#$head.${parts.joinToString(".")}"
+        val text = info.toString().toByteArray()
+        val bytes = ByteArrayOutputStream()
+        bytes.push(text.size.toLong())
+        bytes.write(text)
+        fun add(factor: Double, value: (Int) -> Double) {
+            var before = 0L
+            for (i in 0 until n) {
+                val now = (value((i * apart).roundToInt()) * factor).let { if (it.isNaN()) before else it.roundToLong() } // Lücken behalten den letzten Wert
+                bytes.push(now - before)
+                before = now
+            }
+        }
+        report.getJSONArray("way").let { way -> add(1.0, way::getDouble) }
+        if (track != null) for (k in 0..1) add(1e6) { track.getJSONArray(it).getDouble(k) }
+        for (one in series) one.getJSONArray("data").let { data -> add(10.0.pow(one.getInt("digits"))) { data.optDouble(it) } }
+        val packed = ByteArrayOutputStream()
+        val deflater = Deflater(9, true)
+        deflater.setDictionary(words)
+        DeflaterOutputStream(packed, deflater).use { it.write(bytes.toByteArray()) }
+        deflater.end()
+        return "$VIEWER#2" + Base64.encodeToString(packed.toByteArray(), Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
     }
 
     /** Fertige Seite. print = schlicht und ohne Knöpfe, für das PDF */
