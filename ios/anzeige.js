@@ -603,7 +603,7 @@ export function StateCard({ side, goal, state, title, label, detail, value, unit
         </Svg>}
       </View>
       {!live && !side && (
-        <Svg width={132} height={106} viewBox="0 0 150 120" style={styles.stateCurve}>
+        <Svg width={150} height={120} viewBox="0 0 150 120" style={styles.stateCurve}>
           <Defs>
             <LinearGradient id="logo" x1="0" y1="0" x2="0" y2="1">
               <Stop offset="0.2" stopColor={curve} stopOpacity={0.32} />
@@ -627,7 +627,7 @@ export function StateCard({ side, goal, state, title, label, detail, value, unit
         </View>
       )}
       <Text style={[text, { fontSize: 17, fontWeight: '600' }]}>{label}</Text>
-      {detail ? <Text style={[text, { fontSize: 15, marginTop: 2, maxWidth: live || side ? '100%' : '65%' }]}>{detail}</Text> : null}
+      {detail ? <Text style={[text, live || side ? { fontSize: 15, marginTop: 2 } : { fontSize: 13, lineHeight: 17, marginTop: 2, maxWidth: '62%' }]}>{detail}</Text> : null}
     </View>
   );
 }
