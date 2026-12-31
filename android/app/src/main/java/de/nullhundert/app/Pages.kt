@@ -366,18 +366,19 @@ fun Tiles(facts: List<Fact>, columns: Int = 2, inner: Boolean = true, big: Boole
                         Modifier.weight(1f).background(if (inner) colors.surfaceContainerHigh else colors.surfaceBright, shape).then(choice)
                             .padding(horizontal = if (big) 12.dp else if (inner) 10.dp else 14.dp, vertical = if (big) 9.dp else if (inner) 8.dp else 12.dp)
                     ) {
+                        BasicText(
+                            fact.label, maxLines = 1, softWrap = false, style = small.copy(color = if (fact.picked) colors.primary else colors.onSurfaceVariant),
+                            autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = small.fontSize, stepSize = 0.5.sp)
+                        )
+                        // Die Punkte stehen neben dem Wert, damit der Name Platz hat
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                fact.label, Modifier.weight(1f), if (fact.picked) colors.primary else colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                style = small
+                            BasicText(
+                                fact.value, Modifier.weight(1f), maxLines = 1, softWrap = false,
+                                style = MaterialTheme.typography.titleLarge.digits().copy(fontWeight = FontWeight.SemiBold, color = colors.onSurface),
+                                autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = if (big) 24.sp else if (inner) 20.sp else 24.sp, stepSize = 1.sp)
                             )
                             if (turns != null) repeat(turns.count) { Box(Modifier.size(5.dp).background(if (it == turns.at) colors.primary else colors.outlineVariant, CircleShape)) }
                         }
-                        BasicText(
-                            fact.value, maxLines = 1, softWrap = false,
-                            style = MaterialTheme.typography.titleLarge.digits().copy(fontWeight = FontWeight.SemiBold, color = colors.onSurface),
-                            autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = if (big) 24.sp else if (inner) 20.sp else 24.sp, stepSize = 1.sp)
-                        )
                         for (line in listOfNotNull(fact.sub, fact.more)) BasicText(
                             line, maxLines = 1, softWrap = false, style = small.digits().copy(color = colors.onSurfaceVariant),
                             autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = small.fontSize, stepSize = 0.5.sp)

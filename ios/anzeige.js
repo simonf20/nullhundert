@@ -246,13 +246,14 @@ export function Tile({ label, value, unit, min, max, sub, more, selected, onPres
         styles.tile, inner ? { backgroundColor: C.inner } : { backgroundColor: C.card, borderRadius: 20, padding: 14 },
         big && styles.tileBig, choose && { borderWidth: 2, borderColor: selected ? C.blue : 'transparent', paddingHorizontal: 8, paddingVertical: 7 },
       ]}>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[s.soft, { fontSize: inner ? small : 15 }, selected && { color: C.blue, fontWeight: '600' }]}>{label}</Text>
+      {/* Die Punkte stehen neben dem Wert, damit der Name Platz hat */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[s.soft, { flex: 1, fontSize: inner ? small : 15 }, selected && { color: C.blue, fontWeight: '600' }]}>{label}</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit style={{ flex: 1, color: C.ink, fontSize: size, fontWeight: '600', ...tabular }}>
+          {value}{unit ? <Text style={{ fontSize: big ? 14 : 13, fontWeight: '400', color: C.soft }}> {unit}</Text> : null}
+        </Text>
         {turns && Array.from({ length: turns.count }, (_, i) => <View key={i} style={{ width: 5, height: 5, borderRadius: 3, marginLeft: i ? -2 : 0, backgroundColor: i === turns.at ? C.blue : C.ghost }} />)}
       </View>
-      <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: C.ink, fontSize: size, fontWeight: '600', ...tabular }}>
-        {value}{unit ? <Text style={{ fontSize: big ? 14 : 13, fontWeight: '400', color: C.soft }}> {unit}</Text> : null}
-      </Text>
       {below !== undefined && <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[tabular, { color: C.soft, fontSize: inner ? small : 15 }]}>{below}</Text>}
       {more !== undefined && <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[tabular, { color: C.soft, fontSize: inner ? small : 15 }]}>{more}</Text>}
     </Frame>
