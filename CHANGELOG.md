@@ -4,6 +4,7 @@
 
 ### Android 1.28.3
 
+- Fahrtdetails: Die Erklärung zur bisherigen Bestfahrt steht über dem Diagramm. Beim Merken des Startpunkts steht das Ziel mit Einheit in einer eigenen Zeile
 - Gang: Mit schnellen OBD-Adaptern lernte die App beim Anfahren mit schleifender Kupplung falsche Übersetzungen und zählte die Gänge zu hoch. Sie lernt sie jetzt einmal neu
 - Analyse: Seiten wie Gemisch, Kraftstoff sowie Luft und Last gibt es auch für Fahrten ohne Volllast, mit Hinweis. Neu sind Turbodrehzahl, Wastegate, Druck bei höchster Drehzahl, Ladeluftkühler, Abgas vor Turbo und der Abstand der Ansaugluft zur Außenluft, soweit das Fahrzeug sie meldet
 - „Zündung und Klopfen“ meldet ohne genügend Werte bei Volllast nicht mehr „Unauffällig“
@@ -18,6 +19,7 @@
 
 ### iPhone 1.28.3
 
+- Fahrtdetails: Die Erklärung zur bisherigen Bestfahrt steht über dem Diagramm. Beim Merken des Startpunkts steht das Ziel mit Einheit in einer eigenen Zeile
 - Gang: Mit schnellen OBD-Adaptern lernte die App beim Anfahren mit schleifender Kupplung falsche Übersetzungen und zählte die Gänge zu hoch. Sie lernt sie jetzt einmal neu
 - Analyse: Seiten wie Gemisch, Kraftstoff sowie Luft und Last gibt es auch für Fahrten ohne Volllast, mit Hinweis. Neu sind Turbodrehzahl, Wastegate, Druck bei höchster Drehzahl, Ladeluftkühler, Abgas vor Turbo und der Abstand der Ansaugluft zur Außenluft, soweit das Fahrzeug sie meldet
 - „Zündung und Klopfen“ meldet ohne genügend Werte bei Volllast nicht mehr „Unauffällig“

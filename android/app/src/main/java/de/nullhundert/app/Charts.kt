@@ -310,8 +310,8 @@ fun Charts(
         val palette = cardPalette()
         // Sind die gewählten Größen nicht dabei, etwa bei einem anderen Lauf, steht das Tempo da
         val shown = series.filter { it.first.key in mixed }.ifEmpty { series.take(1) }.map { it.second }
+        if (ghostName != null && Kind.SPEED in mixed) Text("┄ $ghostName", Modifier.padding(top = 10.dp), colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         Canvas(Modifier.fillMaxWidth().padding(top = 10.dp).height(210.dp)) { plot(shown, zero, data.step, marker, mark, palette, colors.primary, way, if (pair && front == 1) shown.map { twin(it, marker) } else null) }
-        if (ghostName != null && Kind.SPEED in mixed) Text("┄ $ghostName", Modifier.padding(top = 4.dp), colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         val label = stringResource(R.string.moment)
         Slider(
             if (way == null) handle else shareOf(way, marker.toFloat()), {

@@ -1089,7 +1089,7 @@ function Main() {
     // Dasselbe Ziel wie damals, sonst ließen sich die Fahrten nicht vergleichen
     const goal = splits.find((x) => x.key === headline(r, settings).key);
     change({ spot: startOf(r), ...(goal ? { main: goal } : null) });
-    return Alert.alert(t('Startpunkt gespeichert'), t('Ziel: {x}. Nach dem Start der Messung wird die Restentfernung auf iPhone, in CarPlay und auf Apple Watch angezeigt und angesagt.', { x: (goal ?? main).label }));
+    return Alert.alert(t('Startpunkt gespeichert'), t('Ziel: {x}\nNach dem Start der Messung wird die Restentfernung auf iPhone, in CarPlay und auf Apple Watch angezeigt und angesagt.', { x: (goal ?? main).title }));
   };
   const first = allRuns.find((r) => r.time === pair[0]) ?? engineRun ?? allRuns[0] ?? null;
   const rating = (r) => {

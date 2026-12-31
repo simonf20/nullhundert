@@ -145,7 +145,7 @@ export function RunCharts({ run, runs, cfg, only: part, jump, player }) {
   }, [data, from, to]);
   // Ein angetippter Abschnitt oder Höchstwert setzt den Griff an seine Stelle
   useEffect(() => player?.seek(jump?.at ?? finish), []);
-  return <Charts player={player} offset={from} data={seen} step={step} zero={zero - from} start={(jump?.at ?? finish) - from} picked={[...new Set(['speed', jump?.key ?? 'speed'])]} ghosts={{ speed: ghost.map(([i, v, m]) => [i - from, v, m]) }} ghostName={other && t('Gestrichelt: bisherige Bestfahrt, {x}', { x: date(other) })} axis byDistance={!!headline(run, cfg).meters} />;
+  return <Charts player={player} offset={from} data={seen} step={step} zero={zero - from} start={(jump?.at ?? finish) - from} picked={[...new Set(['speed', jump?.key ?? 'speed'])]} ghosts={{ speed: ghost.map(([i, v, m]) => [i - from, v, m]) }} ghostName={other && t('Bisherige Bestfahrt, {x}', { x: date(other) })} axis byDistance={!!headline(run, cfg).meters} />;
 }
 
 const only = (obd, keys) => obd && Object.fromEntries(Object.entries(obd).filter(([key]) => keys.includes(key)));
@@ -405,12 +405,12 @@ export function Charts({ data: raw, step, zero = 0, start = 0, ghosts, ghostName
           </View>
         ))}
       </View>
+      {ghostName && mixed.includes('speed') && <Text style={{ color: C.soft, fontSize: 13, marginBottom: 12 }}>┄ {ghostName}</Text>}
       {width > 0 && (
         <Plot
           kind={kind} width={width} step={step} zero={zero} way={way} marker={marker} mark={mark} front={pair ? front : 0} here={(key) => (pair && front ? twin(key) : null)}
           series={mixed.filter((key) => data[key]).map((key) => ({ key, values: data[key], ghost: ghosts?.[key], own: pair && !!ghosts[key] }))} />
       )}
-      {ghostName && mixed.includes('speed') && <Text style={{ color: C.soft, fontSize: 13, marginTop: 4 }}>┄ {ghostName}</Text>}
       {/* Der Griff sitzt genau unter dem Strich im Diagramm */}
       <Slider width={width} left={LEFT} right={RIGHT} share={share} onShare={onShare} onStep={(by) => setMarker(marker + Math.round((0.5 / step) * by) || marker + by)} text={place} />
       {axis && (

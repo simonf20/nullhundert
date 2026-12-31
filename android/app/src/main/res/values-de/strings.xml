@@ -713,7 +713,7 @@
     <string name="side_left">links</string>
     <string name="side_right">rechts</string>
     <string name="both_sides">li. %1$s · re. %2$s</string>
-    <string name="dashed_best">Gestrichelt: bisherige Bestfahrt, %1$s</string>
+    <string name="dashed_best">Bisherige Bestfahrt, %1$s</string>
     <string name="fold">Werte einklappen</string>
     <string name="unfold">Werte ausklappen</string>
     <string name="chart">Diagramm</string>
@@ -722,7 +722,7 @@
     <string name="open_devices">Geräte öffnen</string>
     <string name="spot_next">Nächste Messung hier starten</string>
     <string name="spot_forget">Startpunkt löschen</string>
-    <string name="spot_kept_text">Ziel: %1$s. Startpunkt gespeichert. Nach dem Start der Messung wird die Restentfernung angezeigt und angesagt.</string>
+    <string name="spot_kept_text">Ziel: %1$s\nStartpunkt gespeichert. Nach dem Start der Messung wird die Restentfernung angezeigt und angesagt.</string>
     <string name="spot_same">gleicher Startpunkt</string>
     <string name="compare_title">Zwei Fahrten vergleichen</string>
     <string name="compare_two">Voraussetzung sind mindestens zwei gemessene Fahrten.</string>

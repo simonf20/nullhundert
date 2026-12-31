@@ -715,7 +715,7 @@
     <string name="side_left">left</string>
     <string name="side_right">right</string>
     <string name="both_sides">L %1$s · R %2$s</string>
-    <string name="dashed_best">Dashed: previous best run, %1$s</string>
+    <string name="dashed_best">Previous best run, %1$s</string>
     <string name="fold">Collapse values</string>
     <string name="unfold">Expand values</string>
     <string name="chart">Chart</string>
@@ -724,7 +724,7 @@
     <string name="open_devices">Open devices</string>
     <string name="spot_next">Start the next run here</string>
     <string name="spot_forget">Delete starting point</string>
-    <string name="spot_kept_text">Goal: %1$s. Starting point saved. After starting the measurement the remaining distance is shown and announced.</string>
+    <string name="spot_kept_text">Goal: %1$s\nStarting point saved. After starting the measurement the remaining distance is shown and announced.</string>
     <string name="spot_same">same starting point</string>
     <string name="compare_title">Compare two runs</string>
     <string name="compare_two">Requires at least two measured runs.</string>
