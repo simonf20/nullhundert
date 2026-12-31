@@ -255,6 +255,7 @@ const EN = {
   'Spez. Verbrauch': 'Specific consumption',
   'Kraftstoffdruck (Soll)': 'Fuel pressure (target)',
   'Übliche Werte bei Turbobenzinern unter Volllast, ca.: Mitteldruck 18 bis 28 bar, Liefergrad 80 bis 110 %, spez. Verbrauch 260 bis 350 g/kWh.': 'Typical values for turbocharged petrol engines at full load, approx.: mean pressure 18 to 28 bar, volumetric efficiency 80 to 110 %, specific consumption 260 to 350 g/kWh.',
+  'OBD-Abtastrate': 'OBD sampling rate',
   'Turbodrehzahl, max.': 'Turbo speed, max.',
   'Wastegate, Mittel': 'Wastegate, mean',
   'Druck bei max. U/min': 'Boost at max. rpm',

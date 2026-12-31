@@ -45,6 +45,11 @@ function resample(points, count, step) {
   return list;
 }
 
+/** Wie oft pro Sekunde der OBD-Adapter Werte geliefert hat, gemessen an der Drehzahl. null ohne genügend Werte. */
+export function obdRate(run) {
+  const gaps = (run.obd?.rpm ?? []).slice(1).map(([t], i) => t - run.obd.rpm[i][0]).filter((x) => x > 0).sort((a, b) => a - b);
+  return gaps.length < 5 ? null : 1 / gaps[Math.floor(gaps.length / 2)];
+}
 /** Abstand der Werte in den Diagrammen. Fahrten seit 1.18 haben dafür eine feinere Kurve. */
 export const stepOf = (run) => (run.fine ? FINE_STEP : CURVE_STEP);
 /** Rechnet eine Stelle der Kurve in eine der Diagramme um. */

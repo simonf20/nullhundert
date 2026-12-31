@@ -362,10 +362,11 @@ export function Charts({ data: raw, step, zero = 0, start = 0, ghosts, ghostName
   };
   const time = (marker - zero) * step;
   // Die Zeile über den Werten zählt wie die untere Achse: in Sekunden oder in Metern
-  const place = way ? `${sign(way[marker], 0)} m` : `${timeText(time, long, 1)}${long ? '' : ' s'}`;
+  const exact = step < 0.05 ? 2 : 1; // Nachkommastellen der Zeit, so fein wie die Kurve
+  const place = way ? `${sign(way[marker], 0)} m` : `${timeText(time, long, long ? 1 : exact)}${long ? '' : ' s'}`;
   const [placeText, placeUnit] = way || !long ? place.split(' ') : [place];
   const apart = mark === null ? '' : way ? `${change(way[marker] - way[mark], 0)} m`
-    : long ? `${marker < mark ? '−' : '+'}${timeText(Math.abs(marker - mark) * step, true, 1)}` : `${change((marker - mark) * step, 1)} s`;
+    : long ? `${marker < mark ? '−' : '+'}${timeText(Math.abs(marker - mark) * step, true, 1)}` : `${change((marker - mark) * step, exact)} s`;
 
   /** on = Die Größe steht gerade im Diagramm, dann liegt sie auf einer Fläche in ihrer Farbe. */
   const cell = (label, value, unit, color, difference, on, second, turns) => (

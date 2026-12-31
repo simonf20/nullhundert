@@ -13,7 +13,7 @@ import {
 import { VALUES } from './obd';
 import { decimal, t, unitText } from './sprache';
 import { distanceText } from './strecke';
-import { channels, courseOf, finer, placeAt, stepOf } from './verlauf';
+import { channels, courseOf, finer, obdRate, placeAt } from './verlauf';
 import { levelTime } from './werkzeuge';
 import WORDS from './woerter';
 
@@ -36,6 +36,7 @@ export function qualityRows(run, cfg) {
   if (reason === undefined) return [];
   const { accuracy, grade, gradeSigma, altitude } = run.road;
   const level = levelTime(run, cfg);
+  const rate = obdRate(run);
   const split = headline(run, cfg);
   const side = split.brakes ? null : headlineSide(run, cfg);
   return [
@@ -44,6 +45,7 @@ export function qualityRows(run, cfg) {
     // Die Quellen stehen nur da, wenn nicht beide das iPhone sind
     (run.gps || run.boxed) && [t('GPS Quelle'), run.gps === 'obd' ? 'iPhone + OBD' : GPS_KINDS[run.gps]?.label ?? t('intern iPhone')],
     (run.gps || run.boxed) && [t('Gyro Quelle'), run.boxed ? 'RaceBox' : t('intern iPhone')],
+    rate && [t('OBD-Abtastrate'), `${rate < 10 ? decimal(rate, 1) : Math.round(rate)} Hz`],
     [t('Positionsgenauigkeit'), `±${run.gps ? decimal(accuracy, 1) : Math.round(accuracy)} m`],
     [t('Steigung'), grade === null ? t('unbekannt') : `${signed(grade * 100, 1)} % ±${decimal(gradeSigma * 100, 1)}`],
     level && [t('Korrigierte Zeit'), `${sec(level.seconds)} s ±${sec(level.sigma)}`],

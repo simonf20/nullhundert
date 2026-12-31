@@ -86,6 +86,12 @@ object Track {
         return list
     }
 
+    /** Wie oft pro Sekunde der OBD-Adapter Werte geliefert hat, gemessen an der Drehzahl. null ohne genügend Werte. */
+    fun obdRate(run: SavedRun): Double? {
+        val gaps = run.info.obd[ObdValue.RPM].orEmpty().zipWithNext { a, b -> b.t - a.t }.filter { it > 0 }.sorted()
+        return if (gaps.size < 5) null else 1 / gaps[gaps.size / 2]
+    }
+
     /** Abstand der Werte in den Diagrammen. Fahrten seit 1.18 haben dafür eine feinere Kurve. */
     fun stepOf(run: SavedRun) = if (run.result.fine.isEmpty()) STEP else RunAnalyzer.FINE
 

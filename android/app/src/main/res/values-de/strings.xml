@@ -614,6 +614,7 @@
     <string name="detail_thirst">Spez. Verbrauch</string>
     <string name="obd_rail_goal">Kraftstoffdruck (Soll)</string>
     <string name="figures_hint" formatted="false">Übliche Werte bei Turbobenzinern unter Volllast, ca.: Mitteldruck 18 bis 28 bar, Liefergrad 80 bis 110\u00A0%, spez. Verbrauch 260 bis 350 g/kWh.</string>
+    <string name="obd_rate">OBD-Abtastrate</string>
     <string name="obd_exhaust">Abgastemperatur</string>
     <string name="obd_tank">Tankfüllung</string>
     <string name="obd_ethanol">Ethanolanteil</string>

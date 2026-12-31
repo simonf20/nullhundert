@@ -251,7 +251,8 @@ fun Charts(
         Kind.all(data).filter { !it.basic || it.key in basic }.map { it to Series(it.values, if (dark) it.dark else it.light, it, ghosts[it.key].orEmpty(), pair && it.key in ghosts) }
     }
     val long = (count - 1) * data.step > LONG
-    val time = timeText((marker - zero) * data.step, long, 1)
+    val exact = if (data.step < 0.05) 2 else 1 // Nachkommastellen der Zeit, so fein wie die Kurve
+    val time = timeText((marker - zero) * data.step, long, if (long) 1 else exact)
     // Die Zeile über den Werten zählt wie die untere Achse: in Sekunden oder in Metern
     val (placeText, placeUnit) = if (way != null) signed(way[marker], 0) to " m" else time to if (long) "" else " s"
     var closed by remember { mutableStateOf(Runs.chartsClosed) }
@@ -277,7 +278,7 @@ fun Charts(
                     mark == null -> ""
                     way != null -> change(way[marker] - way[mark], 0) + " m"
                     long -> (if (marker < mark) "−" else "+") + timeText(abs(marker - mark) * data.step, true, 1)
-                    else -> change((marker - mark) * data.step, 1) + " s"
+                    else -> change((marker - mark) * data.step, exact) + " s"
                 },
                 Modifier.weight(1f), colors.primary, maxLines = 1, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium.digits()
             )

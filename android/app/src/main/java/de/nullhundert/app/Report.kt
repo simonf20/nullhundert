@@ -32,6 +32,7 @@ fun qualityRows(context: Context, run: SavedRun): List<Pair<String, String>> {
         },
         (context.getString(R.string.gps_source) to (if (run.info.gps == GpsKind.OBD) "Android + OBD" else run.info.gps?.label ?: context.getString(R.string.inner_sensor))).takeIf { external },
         (context.getString(R.string.gyro_source) to (if (run.info.boxed) GpsKind.RACEBOX.label else context.getString(R.string.inner_sensor))).takeIf { external },
+        Track.obdRate(run)?.let { context.getString(R.string.obd_rate) to "${if (it < 10) Garage.decimal(it, 1) else "${it.roundToInt()}"} Hz" },
         context.getString(R.string.place_accuracy) to "±${road.accuracy?.let { if (run.info.gps != null) Garage.decimal(it, 1) else "${it.roundToInt()}" }} m",
         context.getString(R.string.slope) to (slope ?: context.getString(R.string.slope_unknown)),
         Tools.level(run)?.let { context.getString(R.string.level_time) to "${SavedRun.seconds(it.seconds)} s ±${SavedRun.seconds(it.sigma)}" },
