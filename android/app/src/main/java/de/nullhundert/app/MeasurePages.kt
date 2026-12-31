@@ -538,6 +538,8 @@ private fun StateCard(card: CardState, state: UiState, title: String, value: Str
             if (detail != null) {
                 // Neben der Kurve steht der Hinweis kleiner
                 val beside = !measuring && side == null
+                // Ein feiner Strich hebt den Hinweis ab. Neben der Kurve ist er nur so breit wie der Text.
+                HorizontalDivider(Modifier.fillMaxWidth(if (beside) 0.6f else 1f).padding(top = 8.dp, bottom = 7.dp), color = ink.copy(alpha = 0.35f))
                 Text(
                     detail, Modifier.fillMaxWidth(if (beside) 0.6f else 1f),
                     style = if (beside) MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, lineHeight = 17.sp) else MaterialTheme.typography.bodyMedium

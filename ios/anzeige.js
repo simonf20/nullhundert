@@ -627,7 +627,13 @@ export function StateCard({ side, goal, state, title, label, detail, value, unit
         </View>
       )}
       <Text style={[text, { fontSize: 17, fontWeight: '600' }]}>{label}</Text>
-      {detail ? <Text style={[text, live || side ? { fontSize: 15, marginTop: 2 } : { fontSize: 13, lineHeight: 17, marginTop: 2, maxWidth: '62%' }]}>{detail}</Text> : null}
+      {/* Ein feiner Strich hebt den Hinweis ab. Neben der Kurve ist er nur so breit wie der Text. */}
+      {detail ? (
+        <View style={!live && !side && { width: '62%' }}>
+          <View style={[styles.rule, { backgroundColor: ink }]} />
+          <Text style={[text, live || side ? { fontSize: 15 } : { fontSize: 13, lineHeight: 17 }]}>{detail}</Text>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -1041,6 +1047,7 @@ const styles = StyleSheet.create({
   ground: { width: 42, height: 42, borderRadius: 21, borderWidth: 2.5, padding: 2.5 },
   groundFill: { flex: 1, borderRadius: 20, borderWidth: 1 },
   state: { borderRadius: 30, borderCurve: 'continuous', padding: 20, minHeight: 190, overflow: 'hidden' },
+  rule: { height: 1, opacity: 0.35, marginTop: 8, marginBottom: 7 },
   stateCurve: { position: 'absolute', right: -6, bottom: 0 },
   numbers: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   big: { flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: 7 },
