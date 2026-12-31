@@ -57,7 +57,9 @@ export class ObdPace {
 /** Takt eines Laufs als { main, rpm }: main für Drehmoment, Ladedruck und Ähnliches, rpm für die Drehzahl. null ohne genügend Werte. */
 export function obdRates({ obd }) {
   const rate = (key) => {
-    const gaps = (obd?.[key] ?? []).slice(1).map(([t], i) => t - obd[key][i][0]).filter((x) => x > 0);
+    // Von gleichen Werten sind nur Anfang und Ende gespeichert, dieser Abstand sagt nichts über den Takt
+    const rows = obd?.[key] ?? [];
+    const gaps = rows.slice(1).map(([t, v], i) => (v === rows[i][1] ? 0 : t - rows[i][0])).filter((x) => x > 0);
     return gaps.length < 5 ? null : 1 / middle(gaps);
   };
   const rpm = rate('rpm');
