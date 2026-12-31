@@ -568,7 +568,7 @@ class MainActivity : ComponentActivity() {
         fun withPro(free: Boolean = false, action: () -> Unit) {
             if (Pro.on || free) action() else paywall = true
         }
-        /** Seite aus den Einstellungen: "goal", "start", "inCar", "look", "language", "gps", "obd", "values", "tiles" oder leer */
+        /** Seite aus den Einstellungen: "goal", "start", "inCar", "look", "language", "gps", "obd", "gpsDevice", "obdDevice", "pedal", "values", "tiles" oder leer */
         var sub by rememberSaveable { mutableStateOf(if (Runs.firstStart) "guide" else "") }
         /** Ansicht der Seite „Analyse“: 0 = Fahrt, 1 = Vergleich, 2 = Werkzeuge */
         var view by rememberSaveable { mutableStateOf(0) }
@@ -609,8 +609,10 @@ class MainActivity : ComponentActivity() {
         var target by rememberSaveable { mutableStateOf("") }
         val openObd = {
             if (state.devices.any { it.first.kind == null }) {
+                // Die Einstellungen liegen darunter
                 target = "devices"
                 setup = true
+                sub = "obdDevice"
             } else withPro { sub = "obd" }
         }
         // Die Ansichten der „Analyse“ machen beim schnellen Rollen nach unten Platz
@@ -632,6 +634,7 @@ class MainActivity : ComponentActivity() {
                 "map" -> mapOpen = false
                 "run" -> openedTime = 0L // Kam der Lauf aus einer Fahrt, steht die wieder da
                 "drive" -> openedDrive = 0L
+                "pedal" -> sub = "obdDevice"
                 "settings" -> {
                     setup = false
                     target = ""
@@ -844,12 +847,12 @@ class MainActivity : ComponentActivity() {
                                 if (opened != null) {
                                     val run = opened.about(Runs.rangeFocus)
                                     val zero = run.span().first
-                                    val data = remember(run.time, zero, state.obdValues) { Track.channels(run, zero, detail = true).only { it in state.obdValues } }
+                                    val data = remember(run.time, zero, state.obdValues) { Track.channels(run, zero, detail = true).only(state.obdValues) }
                                     if (run.info.track.size > 1) ReplayPage(data, remember(run.time) { Track.course(run.info.track, data.way, data.step) }, Track.finer(run, zero), Player.RUN, whole, run.span().let { (from, to) -> Track.placeAt(run.info.track, from * 0.1) to Track.placeAt(run.info.track, to * 0.1) })
                                 } else if (drive != null) {
                                     val points = rememberPoints(drive)
                                     if (points != null && points.size > 1) {
-                                        val data = remember(points) { DriveRecorder.channels(points, drive.obd) }
+                                        val data = remember(points) { DriveRecorder.channels(points, drive.obd).travel(CarData.taught(drive.owner)) }
                                         ReplayPage(data, remember(points) { points.track() }, 0f, Player.DRIVE, whole, points.first().let { Place(it.lat, it.lon) } to points.last().let { Place(it.lat, it.lon) })
                                     }
                                 }
@@ -869,6 +872,13 @@ class MainActivity : ComponentActivity() {
                                 connect(it)
                                 sub = ""
                             }
+                            "gpsDevice", "obdDevice" -> DevicePage(
+                                state, shown == "gpsDevice", padding, { Runs.live?.current() ?: if (speedRuns) speed.current() else null }, { withPro { sub = "pedal" } }
+                            ) {
+                                sub = ""
+                                Runs.removeDevice(it)
+                            }
+                            "pedal" -> PedalPage(state, padding) { sub = "obdDevice" }
                             "measured" -> MeasuredPage(state, padding)
                             "values" -> ValuesPage(state, padding)
                             "level" -> LevelPage(state, padding)
@@ -927,7 +937,7 @@ class MainActivity : ComponentActivity() {
                                     addCar = { editing.picker = Picker() },
                                     carStart = { dialog = "car" },
                                     addDevice = { gps -> withPro { sub = if (gps) "gps" else "obd" } },
-                                    removeDevice = Runs::removeDevice,
+                                    openDevice = { gps -> sub = if (gps) "gpsDevice" else "obdDevice" },
                                     obdSpeed = { on -> change { Runs.obdSpeed = on } },
                                     newSplit = { dialog = "split" }
                                 ),
@@ -1222,7 +1232,7 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         val SUB_TITLES = mapOf(
-            "goal" to R.string.set_goal, "start" to R.string.set_start, "inCar" to R.string.in_car, "look" to R.string.set_look, "language" to R.string.set_language, "gps" to R.string.device_external, "obd" to R.string.device_obd, "measured" to R.string.values, "values" to R.string.values, "tiles" to R.string.tiles, "demo" to R.string.demo,
+            "goal" to R.string.set_goal, "start" to R.string.set_start, "inCar" to R.string.in_car, "look" to R.string.set_look, "language" to R.string.set_language, "gps" to R.string.device_external, "obd" to R.string.device_obd, "gpsDevice" to R.string.device_external, "obdDevice" to R.string.device_obd, "pedal" to R.string.pedal_teach, "measured" to R.string.values, "values" to R.string.values, "tiles" to R.string.tiles, "demo" to R.string.demo,
             "level" to R.string.level_time, "power" to R.string.tool_power, "codes" to R.string.check_codes,
             "news" to R.string.news, "guide" to R.string.guide
         )

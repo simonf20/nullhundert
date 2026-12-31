@@ -227,6 +227,12 @@ export class Elm {
     this.known = new Map(); // letzte Einzelwerte
     this.jobs = []; // Aufträge zwischen zwei Runden, etwa Fehler auslesen
     this.ready = false;
+    this.lap = null; // ms, so lange dauert eine Abfrage im Mittel
+  }
+
+  /** Für die Schätzung der Abtastrate, siehe takt.js. null, solange nichts gemessen ist. */
+  get pace() {
+    return this.lap && { lap: Math.round(this.lap), batch: this.batch };
   }
 
   receive(text) {
@@ -367,7 +373,9 @@ export class Elm {
       let heard = false;
       for (let i = 0; i === 0 || i < rest.length; i += size) {
         const part = [...core, ...rest.slice(i, i + size)];
+        const asked = Date.now();
         const fresh = readPids(answerBytes(await this.ask(`01${part.map(hex).join('')}`)));
+        if (fresh.size) this.lap = (this.lap ?? Date.now() - asked) * 0.9 + (Date.now() - asked) * 0.1;
         fresh.forEach((v, p) => this.known.set(p, v));
         if (fresh.size) heard = true;
         this.report(ways, fresh);

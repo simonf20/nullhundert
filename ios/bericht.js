@@ -11,9 +11,11 @@ import {
   FOOT, date, headline, headlineSide, headlineSpan, headlineUnit, headlineValue, inRuns, marksOf, maximaOf, problem, rolloutOf, sec, steps, timings, topStep, usesRollout, wayOf,
 } from './laeufe';
 import { VALUES } from './obd';
+import { pedalShare, taughtOf } from './pedal';
 import { decimal, t, unitText } from './sprache';
 import { distanceText } from './strecke';
-import { channels, courseOf, finer, obdRate, placeAt } from './verlauf';
+import { channels, courseOf, finer, placeAt } from './verlauf';
+import { gpsHz, hz, obdRates } from './takt';
 import { levelTime } from './werkzeuge';
 import WORDS from './woerter';
 
@@ -36,7 +38,7 @@ export function qualityRows(run, cfg) {
   if (reason === undefined) return [];
   const { accuracy, grade, gradeSigma, altitude } = run.road;
   const level = levelTime(run, cfg);
-  const rate = obdRate(run);
+  const rate = obdRates(run);
   const split = headline(run, cfg);
   const side = split.brakes ? null : headlineSide(run, cfg);
   return [
@@ -45,7 +47,10 @@ export function qualityRows(run, cfg) {
     // Die Quellen stehen nur da, wenn nicht beide das iPhone sind
     (run.gps || run.boxed) && [t('GPS Quelle'), run.gps === 'obd' ? 'iPhone + OBD' : GPS_KINDS[run.gps]?.label ?? t('intern iPhone')],
     (run.gps || run.boxed) && [t('Gyro Quelle'), run.boxed ? 'RaceBox' : t('intern iPhone')],
-    rate && [t('OBD-Abtastrate'), `${rate < 10 ? decimal(rate, 1) : Math.round(rate)} Hz`],
+    run.gpsRate && [t('GPS-Abtastrate'), gpsHz(run.gpsRate)],
+    rate && [t('OBD-Abtastrate'), hz(rate.main)],
+    // Die Drehzahl fährt in jeder Abfrage mit und kommt darum öfter
+    rate && rate.rpm > rate.main * 1.2 && [t('OBD-Abtastrate Drehzahl'), hz(rate.rpm)],
     [t('Positionsgenauigkeit'), `±${run.gps ? decimal(accuracy, 1) : Math.round(accuracy)} m`],
     [t('Steigung'), grade === null ? t('unbekannt') : `${signed(grade * 100, 1)} % ±${decimal(gradeSigma * 100, 1)}`],
     level && [t('Korrigierte Zeit'), `${sec(level.seconds)} s ±${sec(level.sigma)}`],
@@ -54,10 +59,10 @@ export function qualityRows(run, cfg) {
 }
 
 /** Höchstwerte als Kacheln, nur was in den Einstellungen gewählt ist */
-function peakCards(max, cfg) {
-  const forces = Object.keys(FORCES).filter((key) => cfg.seenForces.includes(key) && max[key] > 0)
+function peakCards(max, cfg, taught) {
+  const forces = cfg.seenForces.filter((key) => FORCES[key] && max[key] > 0)
     .map((key) => (key === 'speed' ? [t(FORCES.speed), `${Math.floor(toUnit(max.speed))}`, unitName()] : [t(FORCES[key]), decimal(max[key], 2), 'g']));
-  const obd = Object.entries(max.obd).filter(([key, v]) => cfg.obdValues.includes(key) && VALUES[key] && Number.isFinite(v))
+  const obd = cfg.obdValues.filter((key) => VALUES[key] && Number.isFinite(max.obd[key])).map((key) => [key, key === 'pedal' && taught ? pedalShare(taught, max.obd.pedal) : max.obd[key]])
     .map(([key, v]) => [t(VALUES[key].name), decimal(obdShown(key, v), VALUES[key].digits).replace('-', '−'), obdUnit(key, unitText(VALUES[key].unit))]);
   return [{ title: t('Höchstwerte'), items: forces }, { title: t('Fahrzeugdaten, höchste Werte'), items: obd }];
 }
@@ -69,7 +74,7 @@ function carText(entry, cfg) {
 
 /** Kurven für die Vorlage. data wie in Charts */
 function seriesOf(data, cfg) {
-  const extras = Object.keys(data.obd ?? {}).filter((key) => cfg.obdValues.includes(key));
+  const extras = cfg.obdValues.filter((key) => data.obd?.[key]);
   const one = (key, list) => {
     const kind = kindFor(key, extras);
     const digits = kind.digits;
@@ -107,7 +112,7 @@ function runOf(run, settings) {
     cards: [
       { title: t('Zeiten'), items: all.map(([x, timing]) => [x.label, x.brakes ? decimal(timing.meters, 1) : sec(timing.seconds), x.brakes ? 'm' : 's']) },
       { title: t('Distanzen'), items: ways.map(([label, m]) => [label, decimal(m, 1), 'm']) },
-      ...peakCards(maximaOf([run], [], cfg), cfg),
+      ...peakCards(maximaOf([run], [], cfg), cfg, taughtOf(cfg, run)),
     ].filter((c) => c.items.length),
     tables: [
       { title: t('Zwischenzeiten und Teildistanzen'), head: ['', t('Zeit'), t('Distanz')], rows: list.length < 3 ? [] : list.map(([label, seconds, meters]) => [label, `${sec(seconds)} s`, `${decimal(meters, 1)} m`]), foot: list.length ? rolled(top, `${sec(whole - rollout)} s`, `${decimal(way - FOOT, 1)} m`) : '' },
@@ -127,7 +132,7 @@ function driveOf(drive, points, settings) {
   const [value, unit] = distanceText(drive.meters).split(' ');
   return {
     ...frame(), title: t('Aufzeichnung'), value, unit, side: '', time: date(drive), car: carText(drive, cfg), note: '',
-    lead: 0, cards: peakCards(maximaOf([], [drive], cfg), cfg).filter((c) => c.items.length),
+    lead: 0, cards: peakCards(maximaOf([], [drive], cfg), cfg, taughtOf(cfg, drive)).filter((c) => c.items.length),
     tables: [{ title: t('Einzelheiten'), rows: [
       [t('Dauer'), `${decimal(drive.seconds / 60, 1)} min`], [t('Durchschnitt'), `${shown((drive.meters / Math.max(1, drive.seconds)) * 3.6)} ${unitName()}`], [t('Bergauf'), `${drive.climb} m`],
     ] }],

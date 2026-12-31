@@ -126,6 +126,7 @@ function readRun(o) {
   if (o.track) run.track = list(o.track, MAX_CURVE).map(([t, lat, lon]) => [num(t), num(lat, -90, 90), num(lon, -180, 180)]);
   if (o.gps in GPS_KINDS) run.gps = o.gps;
   if (o.boxed === true) run.boxed = true;
+  if (o.gpsRate !== undefined && o.gpsRate !== null) run.gpsRate = num(o.gpsRate, 0, 100);
   if (o.net === true) run.net = true;
   if (o.side !== undefined && o.side !== null) run.side = num(o.side, 0, 10);
   const obd = Object.entries(o.obd ?? {}).filter(([key]) => VALUES[key]);

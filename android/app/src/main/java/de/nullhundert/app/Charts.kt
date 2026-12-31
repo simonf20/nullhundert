@@ -175,12 +175,12 @@ fun RunCharts(run: SavedRun, wanted: List<ObdValue>, part: Boolean, jump: Jump?,
     val (start, stop) = run.span()
     val zero = Track.finer(run, start)
     val finish = Track.finer(run, stop)
-    val data = remember(run, zero, wanted) { Track.channels(run, start, detail = true).only { it in wanted } }
+    val data = remember(run, zero, wanted) { Track.channels(run, start, detail = true).only(wanted) }
     val best = run.best()
     val ghost = remember(best, zero, Units.mph) {
         if (best == null) emptyList() else {
             val from = best.crossingOf(run.headline)
-            ghostsOf(Track.channels(best, from, detail = true).only { false }, Track.finer(best, from), zero, data.step).getValue(Kind.SPEED)
+            ghostsOf(Track.channels(best, from, detail = true).only(emptyList()), Track.finer(best, from), zero, data.step).getValue(Kind.SPEED)
         }
     }
     // Ein angetippter Abschnitt steht allein im Diagramm, mit etwas Rand
@@ -204,9 +204,9 @@ fun PairCharts(run: SavedRun, other: SavedRun, wanted: List<ObdValue>, front: In
     val (start, stop) = run.span()
     val from = other.span().first
     val zero = Track.finer(run, start)
-    val data = remember(run.time, start, wanted) { Track.channels(run, start, detail = true).only { it in wanted } }
+    val data = remember(run.time, start, wanted) { Track.channels(run, start, detail = true).only(wanted) }
     val ghosts = remember(run.time, other.time, start, wanted, Units.mph, Units.kw) {
-        ghostsOf(Track.channels(other, from, detail = true).only { it in wanted }, Track.finer(other, from), zero, data.step)
+        ghostsOf(Track.channels(other, from, detail = true).only(wanted), Track.finer(other, from), zero, data.step)
     }
     Charts(data, zero, Track.finer(run, stop), ghosts, axis = true, byDistance = run.headline.isWay, pair = true, front = front)
 }
@@ -215,12 +215,17 @@ private fun Channels.cut(from: Int, to: Int) = Channels(
     step, speed.subList(from, to), g.subList(from, to), height?.subList(from, to), way.subList(from, to), obd.mapValues { it.value.subList(from, to) }
 )
 
-fun Channels.only(test: (ObdValue) -> Boolean) = Channels(step, speed, g, height, way, obd.filterKeys(test))
+/** Mit dem Pedalweg statt des Werts vom Auto, sobald das Gaspedal angelernt ist */
+fun Channels.travel(taught: Pair<Double, Double>?) =
+    if (taught == null) this else Channels(step, speed, g, height, way, obd.mapValues { (key, values) -> if (key == ObdValue.PEDAL) values.map { PedalTeacher.share(taught, it) } else values })
+
+/** Nur diese Fahrzeugdaten, in dieser Reihenfolge */
+fun Channels.only(keys: List<ObdValue>) = Channels(step, speed, g, height, way, keys.mapNotNull { key -> obd[key]?.let { key to it } }.toMap())
 
 /** Fahrzeugdaten eines Laufs mit Tempo, für die Motoranalyse. Vorausgewählt ist die wichtigste Größe der Gruppe, das Tempo dazu. */
 @Composable
 fun EngineCharts(run: SavedRun, keys: List<ObdValue>) {
-    val data = remember(run.time, keys) { Track.channels(run, 0f, detail = true).only { it in keys } }
+    val data = remember(run.time, keys) { Track.channels(run, 0f, detail = true).only(keys) }
     Charts(data, start = (data.speed.size - 1) / 2f, picked = listOf(keys[0].key, Kind.SPEED), basic = listOf(Kind.SPEED))
 }
 

@@ -33,9 +33,10 @@ import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.MapColorScheme
 import com.google.android.gms.maps.model.PolylineOptions
 import com.google.android.gms.maps.model.RoundCap
+import kotlin.coroutines.resume
 import kotlin.math.cos
 import kotlin.math.pow
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 
 /** Die Karte von Google Maps. Es gibt sie nur mit einem Schlüssel beim Bauen (MAPS_API_KEY) und mit Google-Play-Diensten, sonst zeigt TrackMap die Karte von OpenStreetMap. */
 object GoogleTrackMap {
@@ -106,15 +107,15 @@ object GoogleTrackMap {
         }
         var spot by remember(view) { mutableStateOf<IntOffset?>(null) }
         if (car != null) LaunchedEffect(view) {
-            view.getMapAsync { map ->
-                fun follow() {
-                    spot = car().let { map.projection.toScreenLocation(LatLng(it.lat, it.lon)) }.let { IntOffset(it.x, it.y) }
-                }
-                map.setOnCameraMoveListener(::follow)
-                map.setOnMapLoadedCallback(::follow)
-                view.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> view.post(::follow) }
-                launch { snapshotFlow(car).collect { follow() } }
+            // Hier warten: Ein in der Antwort gestarteter Ablauf käme nach dem Ende dieses Blocks und liefe nie.
+            val map = suspendCancellableCoroutine { wait -> view.getMapAsync { if (wait.isActive) wait.resume(it) } }
+            fun follow() {
+                spot = car().let { map.projection.toScreenLocation(LatLng(it.lat, it.lon)) }.let { IntOffset(it.x, it.y) }
             }
+            map.setOnCameraMoveListener(::follow)
+            map.setOnMapLoadedCallback(::follow)
+            view.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> view.post(::follow) }
+            snapshotFlow(car).collect { follow() }
         }
         AndroidView({ view }, Modifier.fillMaxSize())
         spot?.let { CarMark(it) }

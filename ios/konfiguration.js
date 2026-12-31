@@ -4,9 +4,10 @@ import { Animated, PanResponder, Pressable, ScrollView, StyleSheet, Switch, Text
 import { FORCES, Icon, LinkRow, SwitchRow, tabular, useTheme } from './anzeige';
 import { activeCar } from './garage';
 import { Grip, LockProvider } from './griff';
-import { FAST_VALUES, VALUES, fitting } from './obd';
+import { VALUES, fitting } from './obd';
 import { SIGNALS } from './signal';
 import { t, unitText } from './sprache';
+import { hz } from './takt';
 
 /** Kacheln je Seite in der Reihenfolge ab Werk. */
 const TILES = {
@@ -29,6 +30,9 @@ export function newOrder(order) {
 /** Bis 1.21 galt die Statuszeile für beide Seiten zusammen. */
 export const oldHidden = (hidden, order) => (!order && hidden.includes('sources') ? [...hidden, 'sourcesLive'] : hidden);
 
+/** Bis 1.28.3 galt eine feste Reihenfolge, und die Auswahl stand gespeichert, wie sie angetippt wurde. */
+export const oldOrder = (list, all) => all.filter((key) => list.includes(key));
+
 /** Fahrzeugdaten, die zum Auto passen. */
 const offered = (cfg) => fitting(cfg.devices.obd, activeCar(cfg));
 
@@ -38,7 +42,7 @@ export const valueNames = (forces, keys) => [...forces.map((key) => FORCES[key])
 /** Zeilen für die Einstellungen: [Blatt, Name, was gerade gilt] */
 export function configRows(cfg) {
   return [
-    ['values', 'Messwerte', valueNames(cfg.seenForces, cfg.obdValues)],
+    ['values', 'Messwerte nach der Fahrt', valueNames(cfg.seenForces, cfg.obdValues)],
     ['tiles', 'Kacheln', cfg.hidden.length ? t('Ausgeblendet: {x}', { x: [...new Set(cfg.hidden.map((key) => t(TILE_NAMES[key])))].join(', ') }) : t('Alle sichtbar')],
   ];
 }
@@ -60,57 +64,100 @@ export function CheckRow({ label, detail, on, locked, first, role = 'checkbox', 
   );
 }
 
-const toggle = (list, key) => (list.includes(key) ? list.filter((k) => k !== key) : [...list, key]);
-
-/** Zwei Listen zum Anhaken: Fahrdynamik und Fahrzeugdaten. onForces und onKeys bekommen die neue Auswahl. */
-function ValueLists({ forces, keys, chosen, onForces, onKeys, hint }) {
+/** Gewählte Werte zum Verschieben und Abwählen, darunter die übrigen zum Dazunehmen. all = [Schlüssel], chosen die gewählten in ihrer Reihenfolge, names(key) = [Name, Einheit]. */
+function PickList({ all, chosen, names, onChange, quick }) {
   const { s } = useTheme();
-  const all = keys.every((key) => chosen.includes(key));
+  const list = chosen.filter((key) => all.includes(key));
+  const rest = all.filter((key) => !list.includes(key));
+  // Was das Auto gerade nicht liefert, bleibt gemerkt
+  const change = (next) => onChange([...next, ...chosen.filter((key) => !all.includes(key))]);
   return (
     <>
-      <Text accessibilityRole="header" style={s.heading}>{t('Fahrdynamik')}</Text>
-      <View style={s.list}>
-        {Object.entries(FORCES).map(([key, name], i) => (
-          <CheckRow key={key} first={!i} label={t(name)} on={forces.includes(key)} onPress={() => onForces(toggle(forces, key))} />
-        ))}
-      </View>
-      <Text accessibilityRole="header" style={s.heading}>{t('Fahrzeugdaten')}</Text>
-      {hint}
-      <View style={s.list}>
-        <LinkRow first label={t(all ? 'Keine auswählen' : 'Alle auswählen')} onPress={() => onKeys(all ? [] : keys)} />
-        {keys.map((key) => (
-          <CheckRow key={key} label={t(VALUES[key].name)} detail={unitText(VALUES[key].unit)} on={chosen.includes(key)} onPress={() => onKeys(toggle(chosen, key))} />
-        ))}
-      </View>
+      {list.length > 0 && <DragList keys={list} rows={list} names={(key) => names(key)[0]} isOn={() => true} onSwitch={(key) => change(list.filter((k) => k !== key))} onOrder={change} />}
+      {(rest.length > 0 || quick) && (
+        <View style={s.list}>
+          {quick && <LinkRow first label={t(rest.length ? 'Alle auswählen' : 'Keine auswählen')} onPress={() => change(rest.length ? [...list, ...rest] : [])} />}
+          {rest.map((key, i) => <CheckRow key={key} first={!quick && !i} label={names(key)[0]} detail={names(key)[1]} on={false} onPress={() => change([...list, key])} />)}
+        </View>
+      )}
     </>
   );
 }
 
-/** Blatt „Messung – Messwerte“: was der Adapter abfragt und was auf „Messen“ und „Live“ steht. Kennt die App das Auto schon, stehen nur die Fahrzeugdaten da, die es liefert. */
-export function MeasuredPicker({ cfg, onChange }) {
+/** Zwei Listen: Fahrdynamik und Fahrzeugdaten. onForces und onKeys bekommen die neue Auswahl samt Reihenfolge. */
+function ValueLists({ forces, keys, chosen, onForces, onKeys, hint }) {
   const { s } = useTheme();
+  return (
+    <>
+      <Text accessibilityRole="header" style={s.heading}>{t('Fahrdynamik')}</Text>
+      <PickList all={Object.keys(FORCES)} chosen={forces} names={(key) => [t(FORCES[key])]} onChange={onForces} />
+      <Text accessibilityRole="header" style={s.heading}>{t('Fahrzeugdaten (über OBD)')}</Text>
+      {hint}
+      <PickList quick all={keys} chosen={chosen} names={(key) => [t(VALUES[key].name), unitText(VALUES[key].unit)]} onChange={onKeys} />
+    </>
+  );
+}
+
+/** Kopf der beiden Blätter: wofür die Auswahl gilt */
+function Scope({ title, children }) {
+  const { s } = useTheme();
+  return (
+    <View style={[s.card, { gap: 4 }]}>
+      <Text style={s.strong}>{title}</Text>
+      <Text style={s.soft}>{children}</Text>
+    </View>
+  );
+}
+
+/** Blatt, dessen Zeilen sich verschieben lassen. Solange gezogen wird, rollt es nicht. */
+function DragSheet({ children }) {
+  const [held, setHeld] = useState(false);
+  return (
+    <ScrollView scrollEnabled={!held} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.page}>
+      <LockProvider value={setHeld}>{children}</LockProvider>
+    </ScrollView>
+  );
+}
+
+/**
+ * Blatt „Messung – Messwerte“: was der Adapter abfragt und was auf „Messen“ und „Live“ steht. Kennt die App das Auto schon, stehen nur die Fahrzeugdaten da, die es liefert.
+ * expect(cfg) schätzt die Abtastrate mit dieser Auswahl, siehe expectedRate.
+ */
+export function MeasuredPicker({ cfg, onChange, expect }) {
+  const { C, s } = useTheme();
   const { devices } = cfg;
   const keys = offered(cfg);
-  const chosen = cfg.measured.filter((key) => keys.includes(key));
-  const fast = keys.filter((key) => FAST_VALUES.includes(key) && !['power', 'gear'].includes(key)).map((key) => t(VALUES[key].name)).join(', ');
+  const rate = expect(cfg);
   return (
-    <Sheet>
-      <Text style={[s.soft, styles.hint]}>{t('Ausgewählte Werte werden erfasst und als Kacheln auf „Messen“ und „Live“ dargestellt. Die Darstellung nach der Fahrt wird unter „Anzeige“ festgelegt.')}</Text>
+    <DragSheet>
+      <Scope title={t('Während der Fahrt')}>{t('Diese Werte werden aufgezeichnet und in den Tabs „Messen“ und „Live“ als Kacheln angezeigt.')}</Scope>
       <ValueLists
-        forces={cfg.forces} keys={keys} chosen={chosen} onForces={(forces) => onChange({ forces })} onKeys={(measured) => onChange({ measured })}
+        forces={cfg.forces} keys={keys} chosen={cfg.measured} onForces={(forces) => onChange({ forces })} onKeys={(measured) => onChange({ measured })}
         hint={(
           <>
-            <View style={s.list}><SwitchRow first label={t('Weitere Werte für die Analyse erfassen')} value={cfg.recordAll} onChange={(recordAll) => onChange({ recordAll })} /></View>
-            <Text style={[s.soft, styles.hint]}>{t(cfg.recordAll ? 'Nicht ausgewählte Werte werden für die Analyse mit erfasst, jedoch nicht als Kachel dargestellt.' : 'Nur ausgewählte Werte werden abgefragt, dafür mit höherer Abtastrate. Die Analyse ist dann eingeschränkt, z. B. bei Zustand und Schaltpunkten.')}</Text>
+            <View style={s.list}>
+              <SwitchRow first label={t('Alle Werte für die Analyse erfassen')} value={cfg.recordAll} onChange={(recordAll) => onChange({ recordAll })} />
+              {rate && (
+                <View accessible style={[s.row, s.divider]}>
+                  <Text style={[s.text, { flex: 1 }]}>{t('OBD-Abtastrate, geschätzt')}</Text>
+                  <Text style={[s.text, tabular, { color: C.soft }]}>{t('ca. {x}', { x: hz(rate.main) })}</Text>
+                </View>
+              )}
+            </View>
+            <Text style={[s.soft, styles.hint]}>
+              {[t(cfg.recordAll ? 'Nicht ausgewählte Werte werden für die Analyse mit erfasst, jedoch nicht als Kachel im Tab „Messen“ und „Live“ angezeigt.' : 'Nur ausgewählte Werte werden abgefragt, dafür mit höherer Abtastrate. Die Analyse ist dann eingeschränkt, z. B. bei Zustand und Schaltpunkten.'),
+                rate && rate.rpm > rate.main * 1.2 && t('Drehzahl und Geschwindigkeit werden mit ca. {x} abgefragt.', { x: hz(rate.rpm) })].filter(Boolean).join(' ')}
+            </Text>
           </>
         )} />
       <Text style={[s.soft, styles.hint]}>
         {[
-          !devices.obd && t('Verfügbar bei verbundenem OBD-Adapter.'), t('{x} werden mit höchster Abtastrate abgefragt, die übrigen Werte nachrangig.', { x: fast }),
+          !devices.obd && t('Verfügbar bei verbundenem OBD-Adapter.'),
           t(devices.obd?.offers ? 'Es werden nur vom Fahrzeug unterstützte Werte aufgeführt.' : 'Der Umfang ist fahrzeugabhängig. Nach der ersten Verbindung werden nur unterstützte Werte aufgeführt.'),
+          t('Reihenfolge über den Griff rechts ändern.'),
         ].filter(Boolean).join(' ')}
       </Text>
-    </Sheet>
+    </DragSheet>
   );
 }
 
@@ -118,11 +165,12 @@ export function MeasuredPicker({ cfg, onChange }) {
 export function ValuePicker({ cfg, onChange }) {
   const { s } = useTheme();
   return (
-    <Sheet>
-      <Text style={[s.soft, styles.hint]}>{t('Gilt für Bestwerte, Fahrtdetails, Diagramme, Karte und Vergleich. Dargestellt werden nur aufgezeichnete Werte. Die Erfassung wird unter „Messung“ festgelegt.')}</Text>
+    <DragSheet>
+      <Scope title={t('Nach der Fahrt')}>{t('Diese Werte werden in Bestwerten, Fahrtdetails, Diagrammen, Karte und Vergleich angezeigt, sofern sie aufgezeichnet wurden. Was aufgezeichnet wird, legt „Messung“ fest.')}</Scope>
       <ValueLists
         forces={cfg.seenForces} keys={Object.keys(VALUES)} chosen={cfg.obdValues} onForces={(seenForces) => onChange({ seenForces })} onKeys={(obdValues) => onChange({ obdValues })} />
-    </Sheet>
+      <Text style={[s.soft, styles.hint]}>{t('Reihenfolge über den Griff rechts ändern.')}</Text>
+    </DragSheet>
   );
 }
 
@@ -192,13 +240,12 @@ function DragRow({ id, label, index, count, on, onSwitch, onMove, onDrop }) {
   );
 }
 
-/** Die Kacheln einer Seite zum Ausblenden und Verschieben. */
-function TileList({ page, cfg, onChange }) {
+/** Zeilen zum Verschieben, jede mit Schalter. keys = Reihenfolge, rows = dieselben Schlüssel in fester Folge, onOrder bekommt die neue Reihenfolge. */
+function DragList({ keys, rows, names, isOn, onSwitch, onOrder }) {
   const { s } = useTheme();
-  const saved = tilesOf(cfg, page);
   const [moving, setMoving] = useState(null); // Reihenfolge, solange gezogen wird
   const latest = useRef(null);
-  const list = moving ?? saved;
+  const list = moving ?? keys;
   latest.current = list;
   const move = (key, place) => {
     const next = latest.current.filter((k) => k !== key);
@@ -207,37 +254,39 @@ function TileList({ page, cfg, onChange }) {
     setMoving(next);
   };
   const drop = () => {
-    onChange({ order: { ...cfg.order, [page]: latest.current } });
+    onOrder(latest.current);
     setMoving(null);
   };
   return (
     <View style={[s.list, { paddingVertical: 0, paddingRight: 0, height: list.length * ROW }]}>
       {/* Immer in derselben Folge gezeichnet, sonst bricht das Ziehen ab */}
-      {TILES[page][1].map(([key, name]) => (
-        <DragRow
-          key={key} id={key} label={t(name)} index={list.indexOf(key)} count={list.length} on={!cfg.hidden.includes(key)} onMove={move} onDrop={drop}
-          onSwitch={(on) => onChange({ hidden: on ? cfg.hidden.filter((k) => k !== key) : [...cfg.hidden, key] })} />
+      {[...rows].sort().map((key) => (
+        <DragRow key={key} id={key} label={names(key)} index={list.indexOf(key)} count={list.length} on={isOn(key)} onMove={move} onDrop={drop} onSwitch={(on) => onSwitch(key, on)} />
       ))}
     </View>
   );
 }
 
+/** Die Kacheln einer Seite zum Ausblenden und Verschieben. */
+const TileList = ({ page, cfg, onChange }) => (
+  <DragList
+    keys={tilesOf(cfg, page)} rows={TILES[page][1].map(([key]) => key)} names={(key) => t(TILE_NAMES[key])} isOn={(key) => !cfg.hidden.includes(key)} onOrder={(list) => onChange({ order: { ...cfg.order, [page]: list } })}
+    onSwitch={(key, on) => onChange({ hidden: on ? cfg.hidden.filter((k) => k !== key) : [...cfg.hidden, key] })} />
+);
+
 /** Blatt für die Kacheln auf „Messen“ und „Live“: ausblenden und verschieben. */
 export function TilePicker({ cfg, onChange }) {
   const { s } = useTheme();
-  const [held, setHeld] = useState(false);
   const changed = Object.keys(TILES).some((page) => tilesOf(cfg, page).join() !== TILES[page][1].map(([key]) => key).join());
   return (
-    <ScrollView scrollEnabled={!held} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.page}>
-      <LockProvider value={setHeld}>
-        <Text accessibilityRole="header" style={[s.heading, { marginTop: 0 }]}>{t('Messen')}</Text>
-        <TileList page="measure" cfg={cfg} onChange={onChange} />
-        <Text accessibilityRole="header" style={s.heading}>{t('Live')}</Text>
-        <TileList page="speed" cfg={cfg} onChange={onChange} />
-        <Text style={[s.soft, styles.hint]}>{t('Reihenfolge über den Griff rechts ändern.')}</Text>
-        {changed && <View style={s.list}><LinkRow first label={t('Reihenfolge zurücksetzen')} onPress={() => onChange({ order: {} })} /></View>}
-      </LockProvider>
-    </ScrollView>
+    <DragSheet>
+      <Text accessibilityRole="header" style={[s.heading, { marginTop: 0 }]}>{t('Messen')}</Text>
+      <TileList page="measure" cfg={cfg} onChange={onChange} />
+      <Text accessibilityRole="header" style={s.heading}>{t('Live')}</Text>
+      <TileList page="speed" cfg={cfg} onChange={onChange} />
+      <Text style={[s.soft, styles.hint]}>{t('Reihenfolge über den Griff rechts ändern.')}</Text>
+      {changed && <View style={s.list}><LinkRow first label={t('Reihenfolge zurücksetzen')} onPress={() => onChange({ order: {} })} /></View>}
+    </DragSheet>
   );
 }
 

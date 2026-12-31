@@ -22,6 +22,7 @@ export const POWERS = [['PS', 'PS'], ['kW', 'kW']];
 const PS_PER_KW = 1.35962;
 let main = 'PS';
 let turned = false;
+let direct = false; // Kachel für das Gaspedal zeigt den Wert vom Auto statt des angelernten Pedalwegs
 let friction = false; // Kacheln für Drehmoment und Leistung zeigen die Werte samt der Reibung im Motor
 const listeners = new Set();
 
@@ -40,7 +41,7 @@ const subscribe = (listener) => {
   listeners.add(listener);
   return () => listeners.delete(listener);
 };
-const state = () => `${turned}${friction}`;
+const state = () => `${turned}${friction}${direct}`;
 /** Zeichnet neu, wenn ein Tipp die Darstellung wechselt. */
 export const usePower = () => useSyncExternalStore(subscribe, state, state);
 
@@ -48,6 +49,7 @@ export const inKw = () => (main === 'kW') !== turned;
 export const powerName = () => (inKw() ? 'kW' : 'PS');
 export const toPower = (ps) => (inKw() ? ps / PS_PER_KW : ps);
 export const withFriction = () => friction;
+export const directPedal = () => direct;
 export const turnPower = () => show(!turned, friction);
 /** Berichte zeigen immer die Einheit aus den Einstellungen. */
 export function asMain(make) {
@@ -63,8 +65,14 @@ export function asMain(make) {
 /** Fahrzeugdaten in der gewählten Einheit, umgerechnet wird nur die Leistung. */
 export const obdShown = (key, value) => (key === 'power' ? toPower(value) : value);
 export const obdUnit = (key, unit) => (key === 'power' ? powerName() : unit);
-/** Was ein Tipp auf die Kachel nacheinander zeigt: Leistung in beiden Einheiten, mit gross dazu alles samt Reibung. undefined ohne Auswahl. */
-export function turnsOf(key, gross) {
+/** Was ein Tipp auf die Kachel nacheinander zeigt: Leistung in beiden Einheiten, mit gross dazu alles samt Reibung, beim angelernten Gaspedal (taught) Pedalweg und Wert vom Auto. undefined ohne Auswahl. */
+export function turnsOf(key, gross, taught) {
+  if (key === 'pedal' && taught) {
+    return { at: direct ? 1 : 0, count: 2, next: () => {
+      direct = !direct;
+      listeners.forEach((listener) => listener());
+    } };
+  }
   if (key === 'torque' && gross) return { at: friction ? 1 : 0, count: 2, next: () => show(turned, !friction) };
   if (key !== 'power') return undefined;
   const at = (turned ? 1 : 0) + (friction && gross ? 2 : 0);

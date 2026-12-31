@@ -77,7 +77,8 @@ export class Remote {
    */
   publish(card, { on, until, goals, goal, idle, hint, boxed, locked }) {
     if (locked) return this.lock(locked, goals, goal, !!hint);
-    const still = t(boxed ? 'An, RaceBox nicht bewegen' : 'An, Smartphone nicht bewegen');
+    const active = t('Messung läuft');
+    const still = t(boxed ? 'RaceBox nicht bewegen' : 'iPhone nicht bewegen');
     const button = t(on ? 'Beenden' : 'Starten');
     const { state: mode, title, label } = card;
     const [value, unit] = [card.value ?? '', card.unit ?? ''];
@@ -92,9 +93,9 @@ export class Remote {
     // iOS begrenzt, wie oft sich ein Widget ändern darf. Zwischenstände wie „Anhalten“ zeigt die Live-Kachel.
     const shown = mode === 'best' || mode === 'done' ? mode : on ? 'running' : 'off';
     const props = {
-      mode: shown, on, value: value || '–', unit, label, goal, idle, start: t('Starten'), stop: t('Beenden'), titleOn: still, titleOff: t('Messung ist aus'),
+      mode: shown, on, value: value || '–', unit, label, goal, idle, start: t('Starten'), stop: t('Beenden'), titleOn: active, noteOn: still, note: on ? still : '', titleOff: t('Messung ist aus'),
       change: t('Ziel wechseln'), asleep: until <= Date.now(), hint: t('Nullhundert auf dem iPhone öffnen'),
-      title: shown === mode || !on ? title : still,
+      title: shown === mode || !on ? title : active,
     };
     // Danach steht im Widget, dass man die App öffnen soll. Bleibt sie länger wach, muss das Widget es rechtzeitig erfahren.
     // Zu oft darf es sich nicht neu zeichnen, darum bleibt der alte Zeitpunkt stehen, solange er ungefähr stimmt.
@@ -103,7 +104,7 @@ export class Remote {
     const plan = fits ? this.planned : end;
     const key = JSON.stringify([props, plan]);
     const entries = [{ date: new Date(), props }];
-    if (!props.asleep) entries.push({ date: new Date(plan), props: { ...props, on: false, mode: 'off', asleep: true } });
+    if (!props.asleep) entries.push({ date: new Date(plan), props: { ...props, on: false, mode: 'off', note: '', asleep: true } });
     this.next = { key, entries, until: plan };
     this.write();
   }
@@ -118,7 +119,7 @@ export class Remote {
       this.told = key;
     }
     if (!widget) return;
-    const props = { mode: 'off', on: false, value: '–', unit: '', label: '', goal, idle: [], start: t('Starten'), stop: t('Beenden'), titleOn: '', titleOff: '', change: t('Ziel wechseln'), asleep: true, hint: text, title: 'Nullhundert PRO' };
+    const props = { mode: 'off', on: false, value: '–', unit: '', label: '', goal, idle: [], start: t('Starten'), stop: t('Beenden'), titleOn: '', noteOn: '', note: '', titleOff: '', change: t('Ziel wechseln'), asleep: true, hint: text, title: 'Nullhundert PRO' };
     this.next = { key: `pro ${text}`, entries: [{ date: new Date(), props }], until: 0 };
     this.write();
   }

@@ -226,10 +226,11 @@ object Motor {
 
     /**
      * Viele Autos melden am Gaspedal die Spannung des Fühlers, etwa 15 % ohne und 80 % mit Vollgas. Dann rechnet die App auf 0 bis 100 % um.
-     * Wer nie richtig Gas gab, soll dabei nicht auf Vollgas kommen.
+     * Wer nie richtig Gas gab, soll dabei nicht auf Vollgas kommen. Sind die Stellungen angelernt (taught), gelten nur sie, siehe PedalTeacher.
      */
-    private fun pedalOf(rows: List<ObdPoint>, range: List<Double>): List<ObdPoint> {
+    private fun pedalOf(rows: List<ObdPoint>, range: List<Double>, taught: Pair<Double, Double>?): List<ObdPoint> {
         if (rows.isEmpty()) return rows
+        if (taught != null) return taught(rows, taught)
         // range = kleinster und größter Wert, den das Auto je gemeldet hat. Daran zeigt sich, wo bei ihm der Anschlag liegt.
         val all = rows.map { it.value } + range
         val low = all.min()
@@ -239,6 +240,9 @@ object Motor {
         val zero = if (offset) low else 0.0
         return rows.map { ObdPoint(it.t, max(0.0, (it.value - zero) / (high - zero) * 100)) }
     }
+
+    /** Pedalweg nach dem Anlernen */
+    fun taught(rows: List<ObdPoint>, range: Pair<Double, Double>) = rows.map { ObdPoint(it.t, PedalTeacher.share(range, it.value)) }
 
     /** Ob sich an den Werten der Anschlag des Pedals erkennen lässt, siehe pedalOf. */
     fun pedalKnown(range: List<Double>) = range.isNotEmpty() && range.max() >= if (range.min() >= 5 && range.min() < 30) 65 else 75
@@ -555,7 +559,7 @@ object Motor {
     /** kg = Gewicht mit Fahrer, codes = gespeicherte Fehler, null = unbekannt, gears = gelernte Verhältnisse des Autos. Mit ccm zieht die App die eigene Reibung des Motors vom gemeldeten Drehmoment ab, negativ rechnet sie sie dazu. goalCcm = dasselbe für das vorgegebene Drehmoment, null = nicht vergleichbar. */
     fun analyse(
         curve: List<Float>, obd: Map<ObdValue, List<ObdPoint>>, kg: Double? = null, fuel: String? = null, codes: List<String>? = null,
-        gears: List<GearRatio> = emptyList(), ccm: Int = 0, goalCcm: Int? = 0, pedal: List<Double> = emptyList(), size: Int = 0, air: Double? = null
+        gears: List<GearRatio> = emptyList(), ccm: Int = 0, goalCcm: Int? = 0, pedal: List<Double> = emptyList(), size: Int = 0, air: Double? = null, taught: Pair<Double, Double>? = null
     ): EngineInfo {
         val rpms = obd[ObdValue.RPM]
         val torques = obd[ObdValue.TORQUE]
@@ -565,7 +569,7 @@ object Motor {
         // Die Vorgabe meldet das Auto immer mit der Reibung. Zum Vergleich braucht sie dieselbe Grundlage wie der Istwert, sonst fehlt sie.
         if (goalCcm == null) values = values - ObdValue.TORQUE_GOAL
         else obd[ObdValue.TORQUE_GOAL]?.takeIf { goalCcm != 0 }?.let { values = values + (ObdValue.TORQUE_GOAL to less(it, goalCcm)) }
-        obd[ObdValue.PEDAL]?.let { values = values + (ObdValue.PEDAL to pedalOf(it, pedal)) }
+        obd[ObdValue.PEDAL]?.let { values = values + (ObdValue.PEDAL to pedalOf(it, pedal, taught)) }
         val data = Data(curve, values)
         val lag = lagOf(data)
         val parts = gearParts(data, lag, gears)
@@ -577,7 +581,7 @@ object Motor {
         return EngineInfo(
             lag, parts, torque, torque.map { RpmPoint(it.rpm, it.value * it.rpm / PS) }, if (wide.isEmpty()) null else wide.min() to wide.max(),
             data[ObdValue.TORQUE] != null, shifts, if (shifts.isEmpty()) null else shifts.map { it.seconds }.average(), boostOf(data),
-            checksOf(data, pulls, fuel, codes), detailsOf(data, pulls, fuel, size, air, if (torques == null) null else torque.maxOfOrNull { it.value }), full = full, weightless = torques == null && (kg == null || kg <= 0), pedal = obd[ObdValue.PEDAL]?.maxOfOrNull { it.value }
+            checksOf(data, pulls, fuel, codes), detailsOf(data, pulls, fuel, size, air, if (torques == null) null else torque.maxOfOrNull { it.value }), full = full, weightless = torques == null && (kg == null || kg <= 0), pedal = (if (taught != null) values else obd)[ObdValue.PEDAL]?.maxOfOrNull { it.value }
         )
     }
 

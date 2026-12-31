@@ -33,6 +33,10 @@ object Units {
     var friction by mutableStateOf(false)
         private set
 
+    /** Die Kachel für das Gaspedal zeigt den Wert vom Auto statt des angelernten Pedalwegs. */
+    var direct by mutableStateOf(false)
+        private set
+
     /** Berichte zeigen immer die Einheit aus den Einstellungen. */
     private var plain = false
 
@@ -55,8 +59,9 @@ object Units {
         }
     }
 
-    /** Was ein Tipp auf die Kachel nacheinander zeigt: Leistung in beiden Einheiten, mit gross dazu alles samt Reibung. null ohne Auswahl. */
-    fun turnsOf(key: ObdValue, gross: Boolean): Turns? = when {
+    /** Was ein Tipp auf die Kachel nacheinander zeigt: Leistung in beiden Einheiten, mit gross dazu alles samt Reibung, beim angelernten Gaspedal (taught) Pedalweg und Wert vom Auto. null ohne Auswahl. */
+    fun turnsOf(key: ObdValue, gross: Boolean, taught: Boolean = false): Turns? = when {
+        key == ObdValue.PEDAL && taught -> Turns(if (direct) 1 else 0, 2) { direct = !direct }
         key == ObdValue.TORQUE && gross -> Turns(if (friction) 1 else 0, 2) { friction = !friction }
         key != ObdValue.POWER -> null
         else -> {

@@ -259,7 +259,7 @@ fun DrivePage(
     state: UiState, drive: Drive, padding: PaddingValues, onOpen: (SavedRun) -> Unit, onMap: () -> Unit, onCar: () -> Unit
 ) = Page(padding) {
     val points = rememberPoints(drive)?.takeIf { it.size > 1 }
-    val data = remember(points) { points?.let { DriveRecorder.channels(it, drive.obd) } }
+    val data = remember(points) { points?.let { DriveRecorder.channels(it, drive.obd).travel(CarData.taught(drive.owner)) } }
     val player = remember(data) { data?.let { Player(it.speed.size, it.step, Player.DRIVE) } }
     val (meters, unit) = distanceText(drive.meters).split(' ')
     FavoriteLine(drive.favorite)

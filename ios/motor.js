@@ -5,6 +5,7 @@ import { current } from './garage';
 import { overSpeed } from './leistung';
 import { CURVE_STEP } from './messung';
 import { withoutFriction } from './obd';
+import { pedalShare } from './pedal';
 
 const PS = 7023.5; // Nm · U/min je PS
 const FULL = 85; // % vom Weg des Gaspedals, ab hier gilt Vollgas
@@ -69,10 +70,11 @@ export function lagOf({ curve, obd }) {
 /**
  * Viele Autos melden am Gaspedal die Spannung des Fühlers, etwa 15 % ohne und 80 % mit Vollgas. Dann rechnet die App auf 0 bis 100 % um.
  * range = kleinster und größter Wert, den das Auto je gemeldet hat. Daran zeigt sich, wo bei ihm der Anschlag liegt.
- * Wer nie richtig Gas gab, soll dabei nicht auf Vollgas kommen.
+ * Wer nie richtig Gas gab, soll dabei nicht auf Vollgas kommen. Sind die Stellungen angelernt (taught), gelten nur sie, siehe pedal.js.
  */
-export function pedalOf(rows, range = []) {
+export function pedalOf(rows, range = [], taught = null) {
   if (!rows?.length) return rows;
+  if (taught) return rows.map(([t, v]) => [t, pedalShare(taught, v)]);
   const values = [...rows.map((r) => r[1]), ...range];
   const [low, high] = [Math.min(...values), Math.max(...values)];
   const offset = low >= 5 && low < 30;
@@ -435,13 +437,13 @@ export const isElectric = (run, car) => car?.fuel === 'E' && !!current(car).kg &
 export const hasEngine = (run, car) => ((run.obd?.rpm?.length ?? 0) > 5 || isElectric(run, car)) && !Object.keys(run.timings).some((key) => key.split('-').map(Number).reduce((a, b) => b < a));
 
 /** kg = Gewicht mit Fahrer, fuel = Kraftstoff des Autos, codes = gespeicherte Fehler oder undefined, gears = gelernte Verhältnisse des Autos (gaenge.js). ccm = Hubraum, dann zieht die App die eigene Reibung des Motors vom gemeldeten Drehmoment ab. Negativ rechnet sie sie dazu. goalCcm = dasselbe für das vorgegebene Drehmoment, null = nicht vergleichbar. */
-export function analyse(raw, { kg = null, fuel = null, codes, gears = [], pedal = [], size = 0, air, ccm = null, goalCcm = 0 } = {}) {
+export function analyse(raw, { kg = null, fuel = null, codes, gears = [], pedal = [], taught = null, size = 0, air, ccm = null, goalCcm = 0 } = {}) {
   const run = { ...raw, obd: { ...raw.obd } };
   // Die Vorgabe meldet das Auto immer mit der Reibung. Zum Vergleich braucht sie dieselbe Grundlage wie der Istwert, sonst fehlt sie.
   if (goalCcm === null) delete run.obd.torqueGoal;
   else if (goalCcm && raw.obd.torqueGoal) run.obd.torqueGoal = raw.obd.torqueGoal.map(([t, nm]) => [t, withoutFriction({ torque: nm }, goalCcm, valueAt(raw.obd.rpm, t)).torque]);
   if (ccm && raw.obd.torque) run.obd.torque = raw.obd.torque.map(([t, nm]) => [t, withoutFriction({ torque: nm }, ccm, valueAt(raw.obd.rpm, t)).torque]);
-  if (raw.obd.pedal) run.obd.pedal = pedalOf(raw.obd.pedal, pedal);
+  if (raw.obd.pedal) run.obd.pedal = pedalOf(raw.obd.pedal, pedal, taught);
   const lag = lagOf(run);
   const parts = gearParts(run, lag, gears);
   const { rows: torque, full } = torqueCurve(run, lag, kg);
@@ -453,7 +455,7 @@ export function analyse(raw, { kg = null, fuel = null, codes, gears = [], pedal 
   const wide = torque.filter(([, nm]) => nm >= 0.97 * most).map(([rpm]) => rpm);
   const shifts = shiftsOf(run, parts, lag).map((shift) => ({ ...shift, best: torque.length ? bestShift(torque, ...shift.ratios) : null }));
   return {
-    lag, parts, torque, power, peakTorque: top(torque), plateau: wide.length ? [Math.min(...wide), Math.max(...wide)] : null, peakPower: top(power), measured: !!run.obd.torque, full, weightless: !run.obd.torque && !kg, pedal: raw.obd.pedal ? Math.max(...raw.obd.pedal.map((p) => p[1])) : null, shifts, shiftTime: shifts.length ? mean(shifts.map((s) => s.seconds)) : null, boost: boostOf(run),
+    lag, parts, torque, power, peakTorque: top(torque), plateau: wide.length ? [Math.min(...wide), Math.max(...wide)] : null, peakPower: top(power), measured: !!run.obd.torque, full, weightless: !run.obd.torque && !kg, pedal: raw.obd.pedal ? Math.max(...(taught ? run : raw).obd.pedal.map((p) => p[1])) : null, shifts, shiftTime: shifts.length ? mean(shifts.map((s) => s.seconds)) : null, boost: boostOf(run),
     details: detailsOf(run, pulls, fuel, { size, air, nm: run.obd.torque ? top(torque)?.[1] : null }), checks: checksOf(run, pulls, fuel, codes),
   };
 }

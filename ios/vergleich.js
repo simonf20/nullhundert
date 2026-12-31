@@ -30,8 +30,8 @@ function Table({ title, rows, note, unit: common }) {
       <Rule style={{ marginTop: 10 }} />
       <View style={[styles.line, { paddingTop: 8, paddingBottom: 2 }]}>
         <View style={styles.name} />
-        {['1', '2', t('Differenz')].map((name, i) => (
-          <View key={name} style={{ flex: 1 }}>
+        {['1', '2', 'Δ'].map((name, i) => (
+          <View key={name} style={{ flex: 1 }} accessible={i === 2} accessibilityLabel={i === 2 ? t('Differenz') : undefined}>
             {[i < 2 ? t('Fahrt {x}', { x: name }) : name, common && `[${common}]`].filter(Boolean).map((x) => <Text key={x} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={[s.soft, { fontSize: 12, textAlign: 'right' }]}>{x}</Text>)}
           </View>
         ))}
@@ -110,7 +110,7 @@ export function CompareView({ pair: [a, b], about, onPick, onSwap, onShare, onNe
     };
     // Drehmoment und Leistung folgen dem Schalter in der Leistungskurve, dabei steht, ob die Reibung im Motor abgezogen ist
     const whole = (n) => (cfg.grossCurve ? high[n].gross[key] : undefined);
-    const top = (r, n) => (['torque', 'power'].includes(key) ? whole(n) ?? high[n].obd[key] : of(r));
+    const top = (r, n) => (['torque', 'power'].includes(key) ? whole(n) ?? high[n].obd[key] : of([ga, gb][n]));
     const net = [a, b].map((r, n) => whole(n) === undefined && !!(r.net || carOf(r, cfg)?.ccm));
     const kind = ['torque', 'power'].includes(key) && net[0] === net[1] ? `, ${t(net[0] ? 'abzgl. Reibung' : 'inkl. Reibung')}` : '';
     return [t(mean ? '{x}, Mittel' : '{x}, max.', { x: t(name) }) + kind, obdShown(key, top(a, 0)), obdShown(key, top(b, 1)), obdUnit(key, unitText(unit)), digits, null];
@@ -167,7 +167,6 @@ export function CompareView({ pair: [a, b], about, onPick, onSwap, onShare, onNe
           [t('Druckaufbau'), fa.build, fb.build, 's', 1, false, 0.15], [t('Ansaugluft am Start'), fa.intake, fb.intake, '°C', 0, null], [t('Schaltdauer'), ia?.shiftTime, ib?.shiftTime, 's', 2, false, 0.05],
         ]} />
       <Table title={t('Schaltpunkte')} unit={unitText('U/min')} rows={shifts.map(([x, y]) => [shiftName(x), x.rpm, y.rpm, unitText('U/min'), 0, null])} />
-      <Text style={[s.soft, styles.hint]}>{t('Grün: besser als Fahrt 2. Orange: schlechter. Grau: keine relevante Abweichung.')}</Text>
       <View style={s.list}><LinkRow first label={t('Mit KI analysieren')} onPress={() => onShare([ia, ib])} /></View>
       <Text style={[s.soft, styles.hint]}>{t('Übergibt Fragestellung und Messwerte beider Fahrten als Text, z. B. an die Claude-App. Die Übertragung erfolgt erst nach Auswahl der App.')}</Text>
     </>

@@ -3,11 +3,12 @@
     "name": "Nullhundert",
     "slug": "nullhundert",
     "owner": "devapp97",
-    "version": "1.28.3",
+    "version": "1.28.4",
     "orientation": "portrait",
     "icon": "./icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
+      "appleTeamId": "KHY86P32Y5",
       "supportsTablet": false,
       "bundleIdentifier": "de.nullhundert.app",
       "config": {

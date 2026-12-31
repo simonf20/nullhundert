@@ -62,7 +62,7 @@ struct MeasureView: View {
         HStack(spacing: 9) {
           ForEach(phone.dots) { dot in
             HStack(spacing: 3) {
-              Circle().fill(dot.state > 0 ? rgb(0x1FE066) : dot.state < 0 ? rgb(0xFF3B30) : Color(white: 0.4)).frame(width: 6, height: 6)
+              Circle().fill(dot.state > 1 ? rgb(0xFF9F0A) : dot.state > 0 ? rgb(0x1FE066) : dot.state < 0 ? rgb(0xFF3B30) : Color(white: 0.4)).frame(width: 6, height: 6)
               Text(dot.id).font(.system(size: 12, weight: .medium)).lineLimit(1)
             }
             .accessibilityElement(children: .combine)

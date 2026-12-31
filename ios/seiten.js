@@ -32,6 +32,7 @@ import { driveChannels, loadPoints } from './fahrt';
 import { LockProvider } from './griff';
 import { estimate } from './leistung';
 import { CheckRow, SignalPicker, configRows, tilesOf, valueNames } from './konfiguration';
+import { pedalShare, taughtOf } from './pedal';
 import { CURVE_STEP, WAY_UNITS, makeDistance, makeSplit } from './messung';
 import { SIGNALS } from './signal';
 import { LANGUAGES, decimal, t as text } from './sprache';
@@ -142,8 +143,8 @@ function Big({ value, unit }) {
   );
 }
 
-/** Seiten zum Wischen: Zeiten, Wege, höchste Werte der Fahrdynamik und Fahrzeugdaten. Leere Seiten fehlen. runs und drives sind schon ausgesucht, forces und obdValues die gewünschten Messwerte. act(id) liefert, was beim Antippen passiert. */
-function ValueCard({ runs, drives, cfg, times, names, act = () => null, mark = '', forces = Object.keys(FORCES), obdValues }) {
+/** Seiten zum Wischen: Zeiten, Wege, höchste Werte der Fahrdynamik und Fahrzeugdaten. Leere Seiten fehlen. runs und drives sind schon ausgesucht, forces und obdValues die gewünschten Messwerte in ihrer Reihenfolge, taught das angelernte Gaspedal. act(id) liefert, was beim Antippen passiert. */
+function ValueCard({ runs, drives, cfg, times, names, act = () => null, mark = '', forces, obdValues, taught }) {
   const max = maximaOf(runs, drives, cfg);
   // Querbeschleunigung: Antippen zeigt nacheinander den höchsten Betrag, links und rechts
   const [sideAt, setSideAt] = useState(0);
@@ -158,8 +159,8 @@ function ValueCard({ runs, drives, cfg, times, names, act = () => null, mark = '
   const pages = [
     [names[0], times],
     [names[1], ways.map(([x, w]) => ({ label: x.label, value: decimal(w, 1), unit: 'm', id: `w${x.key}`, ...act(`w${x.key}`) }))],
-    ['Fahrdynamik', Object.keys(FORCES).filter((key) => forces.includes(key)).map((key) => ({ id: key, ...force(key), ...(max[key] > 0 && act(key)) }))],
-    ['Fahrzeugdaten (max.)', obdPeakTiles(Object.fromEntries(Object.entries(max.obd).filter(([key]) => !obdValues || obdValues.includes(key))), max.low, max.gross).map((item) => ({ ...item, ...act(item.id) }))],
+    ['Fahrdynamik', forces.filter((key) => FORCES[key]).map((key) => ({ id: key, ...force(key), ...(max[key] > 0 && act(key)) }))],
+    ['Fahrzeugdaten (max.)', obdPeakTiles(Object.fromEntries(obdValues.filter((key) => max.obd[key] !== undefined).map((key) => [key, max.obd[key]])), max.low, max.gross, taught).map((item) => ({ ...item, ...act(item.id) }))],
   ].filter(([, items]) => items.length);
   if (!pages.length) return null;
   const picked = pages.flatMap(([, items]) => items).find((x) => x.from);
@@ -214,7 +215,7 @@ function BestCard({ runs: allRuns, drives: allDrives, cfg, onOpen, onOpenDrive }
     return { selected: chosen === id, onPress: () => setChosen(chosen === id ? null : id), ...(source && { from: source, onShow: show && (() => show(source)) }) };
   };
   const times = [...bestValues(runs, cfg).filter(([x]) => !x.brakes).map(([x, t]) => ({ id: `t${x.key}`, label: x.label, value: sec(t.seconds), unit: 's', ...speedAt(x, t), ...act(`t${x.key}`) }))];
-  return <ValueCard runs={runs} drives={drives} cfg={cfg} times={times} act={act} names={['Bestzeiten', 'Beste Distanzen']} forces={cfg.seenForces} obdValues={cfg.obdValues} mark={demo ? ` (${text('Demo')})` : ''} />;
+  return <ValueCard runs={runs} drives={drives} cfg={cfg} times={times} act={act} names={['Bestzeiten', 'Beste Distanzen']} forces={cfg.seenForces} obdValues={cfg.obdValues} taught={taughtOf(cfg, all[0])} mark={demo ? ` (${text('Demo')})` : ''} />;
 }
 
 /** Stelle im Lauf, an der ein Höchstwert steht, als { id, at, key }: at auf dem Raster der Kurve, key die Größe im Diagramm. */
@@ -262,8 +263,8 @@ function FavoriteName({ fav, onChange }) {
   );
 }
 
-/** Werte eines Laufs. Zeit und Weg bestimmen den Abschnitt im Diagramm darunter, Höchstwerte die Stelle. Die Querbeschleunigung hat dort keine Kurve. */
-function RunValues({ run, cfg, picked, onPick, jump, onJump }) {
+/** Werte eines Laufs, raw mit dem Gaspedal, wie das Auto es meldet. Zeit und Weg bestimmen den Abschnitt im Diagramm darunter, Höchstwerte die Stelle. Die Querbeschleunigung hat dort keine Kurve. */
+function RunValues({ run, raw, cfg, picked, onPick, jump, onJump }) {
   const pick = (x) => ({ selected: x.key === picked?.key, onPress: () => onPick(x) });
   const act = (id) => {
     const split = cfg.splits.find((x) => id === `w${x.key}`);
@@ -273,7 +274,8 @@ function RunValues({ run, cfg, picked, onPick, jump, onJump }) {
   const times = [...timings(run, cfg).map(([x, t]) => ({
     label: x.label, value: sec(t.seconds), unit: 's', sub: t.sigma === undefined ? undefined : `±${sec(t.sigma * 2)} s`, ...speedAt(x, t), ...pick(x),
   }))];
-  return <ValueCard runs={[run]} drives={[]} cfg={cfg} times={times} act={act} names={['Zeiten', 'Distanzen']} forces={cfg.seenForces} obdValues={cfg.obdValues} />;
+  const own = run.obd?.pedal ? { ...run, obd: { ...run.obd, pedal: raw.obd.pedal } } : run;
+  return <ValueCard runs={[own]} drives={[]} cfg={cfg} times={times} act={act} names={['Zeiten', 'Distanzen']} forces={cfg.seenForces} obdValues={cfg.obdValues} taught={taughtOf(cfg, run)} />;
 }
 
 /**
@@ -512,7 +514,12 @@ export function DriveDetails({ drive, runs, cfg: settings, onFavorite, onMap, on
       closed = true;
     };
   }, [drive.time]);
-  const data = useMemo(() => (points?.length > 1 ? driveChannels(points, drive.obd) : null), [points]);
+  const data = useMemo(() => {
+    if (!(points?.length > 1)) return null;
+    const all = driveChannels(points, drive.obd);
+    const taught = taughtOf(cfg, drive);
+    return taught && all.obd?.pedal ? { ...all, obd: { ...all.obd, pedal: all.obd.pedal.map((v) => pedalShare(taught, v)) } } : all;
+  }, [points, settings.learned]);
   const player = useMemo(() => data && new Player(data.speed.length, data.step, DRIVE_SPEEDS), [data]);
   const forces = useMemo(() => forcesFromWay(points ?? []), [points]);
   const { seconds, meters, climb } = drive;
@@ -728,7 +735,7 @@ export function RunDetails({ run: opened, runs, cfg: settings, onFavorite, onDel
   return (
     <Page automaticallyAdjustKeyboardInsets>
       <FavoriteLine fav={run.fav} />
-      <RunValues run={run} cfg={cfg} picked={picked} jump={jump}
+      <RunValues run={run} raw={opened} cfg={cfg} picked={picked} jump={jump}
         onPick={(x) => {
           setPicked((old) => (old?.key === x.key ? null : x));
           setJump(null);
@@ -758,7 +765,7 @@ export function RunDetails({ run: opened, runs, cfg: settings, onFavorite, onDel
       {run.track && (
         <MiniMap track={course} player={player} height={190} onOpen={() => {
           const [zero] = headlineSpan(run, cfg);
-          const seen = Object.entries(run.obd ?? {}).filter(([key]) => cfg.obdValues.includes(key));
+          const seen = cfg.obdValues.filter((key) => run.obd?.[key]).map((key) => [key, run.obd[key]]);
           onMap({ track: course, data: channels({ ...run, obd: Object.fromEntries(seen) }, zero, true), step: stepOf(run), zero: finer(run, zero), speeds: RUN_SPEEDS, places: headlineSpan(run, cfg).map((i, n) => [n ? 'Ende' : 'Start', ...placeAt(run.track, i * CURVE_STEP)]) });
         }}>
           {onSpot && <LinkRow first label={text(cfg.spot?.time === run.time ? 'Startpunkt löschen' : 'Nächste Messung hier starten')} onPress={() => onSpot(run)} />}
@@ -1033,9 +1040,9 @@ export function SettingsPage({ to, cfg, onChange, off, onDemo, onConfig, onPro, 
 
       <Text accessibilityRole="header" style={[s.heading, styles.group]}>{text('Messung')}</Text>
       <View style={s.list}>
-        <OpenRow first label={text('Ziel und Abschnitte')} detail={cfg.main.title} onPress={() => onConfig('goal')} />
+        <OpenRow first label={text('Messwerte während der Fahrt')} detail={valueNames(cfg.forces, cfg.measured)} onPress={() => onConfig('measured')} />
+        <OpenRow label={text('Ziel und Abschnitte')} detail={cfg.main.title} onPress={() => onConfig('goal')} />
         <OpenRow label={text('Start und Ende')} detail={start} onPress={() => onConfig('start')} />
-        <OpenRow label={text('Messwerte')} detail={valueNames(cfg.forces, cfg.measured)} onPress={() => onConfig('measured')} />
         <SwitchRow label={text('Zeiten ansagen')} value={cfg.voice} onChange={(voice) => onChange({ voice })} />
       </View>
       <Text style={[s.soft, styles.hint]}>{text('Sprachausgabe nach jeder Messung über Smartphone oder Fahrzeug.')}</Text>
