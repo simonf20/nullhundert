@@ -28,7 +28,7 @@ fun qualityRows(context: Context, run: SavedRun): List<Pair<String, String>> {
     return listOfNotNull(
         context.getString(R.string.verdict) to context.getString(if (run.valid) R.string.valid_run else R.string.invalid_run),
         run.headlineSide?.takeIf { !run.headline.brakes }?.let { (value, unit) ->
-            (if (run.headline.isWay) context.getString(R.string.speed_after, run.headline.label) else "${context.getString(R.string.way)} ${run.headline.label}") to "$value $unit"
+            (if (run.headline.isWay) context.getString(R.string.speed_after, run.headline.label) else context.getString(R.string.distance_of, run.headline.label)) to "$value $unit"
         },
         (context.getString(R.string.gps_source) to (if (run.info.gps == GpsKind.OBD) "Android + OBD" else run.info.gps?.label ?: "Android")).takeIf { external },
         (context.getString(R.string.gyro_source) to (if (run.info.boxed) GpsKind.RACEBOX.label else "Android")).takeIf { external },
@@ -117,7 +117,7 @@ class Report(private val context: Context) {
         val head = listOf("", text(R.string.time))
         val marks = run.marks()
         val tables = listOfNotNull(
-            table(R.string.report_steps, head + text(R.string.way), if (steps.size < 3) emptyList() else steps.map { (label, seconds, meters) ->
+            table(R.string.report_steps, head + text(R.string.distance), if (steps.size < 3) emptyList() else steps.map { (label, seconds, meters) ->
                 listOf(label, "${SavedRun.seconds(seconds)} s", "${Garage.decimal(meters, 1)} m")
             }, if (steps.isEmpty()) "" else run.topStep(steps).let { (label, seconds, meters) -> rolled(label, seconds, ", ${Garage.decimal(meters - RunAnalyzer.ONE_FOOT, 1)} m") }),
             table(R.string.by_way, head + text(R.string.speed_brief), if (marks.isEmpty()) emptyList() else marks.map { (name, end) ->

@@ -82,10 +82,10 @@ data class Maxima(
             return ObdValue.entries.filter { values.has(it.key) }.associateWith { values.getDouble(it.key) }
         }
 
-        /** Läufe von vor 1.11 kennen keine Querkraft, vor 1.27 fehlt ihre Richtung. */
+        /** Läufe von vor 1.11 kennen keine Querkraft. */
         fun of(runs: List<SavedRun>, drives: List<Drive> = emptyList()): Maxima {
             fun most(value: (RunInfo) -> Double) = runs.maxOfOrNull { value(it.info) } ?: 0.0
-            val own = Peaks(runs).let { Maxima(it.speed, it.gas, it.brake, most { info -> info.side }, left = most { info -> info.left }, right = most { info -> info.right }) }
+            val own = Peaks(runs).let { Maxima(it.speed, it.gas, it.brake, most { info -> info.side }, left = runs.maxOfOrNull { run -> run.sides.first } ?: 0.0, right = runs.maxOfOrNull { run -> run.sides.second } ?: 0.0) }
             val all = runs.fold(own) { max, run ->
                 val (net, gross) = engine(run)
                 max.withObd(run.info.obdPeaks + net, run.info.obdLows, gross)

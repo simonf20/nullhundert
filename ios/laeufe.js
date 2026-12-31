@@ -3,6 +3,7 @@
 import { LOW_VALUES, VALUES, frictionOf, splitMax } from './obd';
 import { fromUnit, shown, unitName } from './einheit';
 import { carName, carOf, current, ownerOf } from './garage';
+import { sidesOfRun } from './gkarte';
 import { CURVE_STEP, ONE_FOOT, makeDistance, makeSplit } from './messung';
 import { QUARTER_MILE, distanceTime, valueAt } from './motor';
 import { decimal, longDate, shortDate, t as text } from './sprache';
@@ -295,11 +296,11 @@ export function enginePeaks({ obd, net: own }, ccm) {
   return found;
 }
 
-/** Höchstwerte aus Läufen und Fahrten. Läufe von vor 1.11 kennen keine Querkraft, vor 1.27 fehlt ihre Richtung. cfg kennt die heutigen Werte der Autos. */
+/** Höchstwerte aus Läufen und Fahrten. Läufe von vor 1.11 kennen keine Querkraft. cfg kennt die heutigen Werte der Autos. */
 export function maximaOf(runs, drives, cfg) {
   const ccm = (x) => (cfg ? carOf(x, cfg) : x.car)?.ccm;
   const max = { ...peaks(runs), side: 0, left: 0, right: 0, obd: {}, low: {}, gross: {} };
-  for (const run of runs) for (const key of ['side', 'left', 'right']) max[key] = Math.max(max[key], run[key] ?? 0);
+  for (const run of runs) for (const [key, v] of Object.entries({ side: run.side ?? 0, ...sidesOfRun(run) })) max[key] = Math.max(max[key], v);
   const engines = [...runs.map((r) => enginePeaks(r, ccm(r))), ...drives.map((d) => splitMax(d.max, ccm(d), cfg?.netTorque)).map(({ obd = {}, gross = {} }) => ({ net: { torque: obd.torque, power: obd.power }, gross }))];
   for (const { max: m } of drives) for (const key of ['speed', 'gas', 'brake', 'side', 'left', 'right']) max[key] = Math.max(max[key], m[key] ?? 0);
   for (const obd of [...runs.map(obdPeaks), ...drives.map((d) => d.max.obd ?? {})]) {

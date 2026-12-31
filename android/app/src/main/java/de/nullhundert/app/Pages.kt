@@ -321,7 +321,7 @@ fun forceFacts(live: Live?, max: Maxima, wanted: Set<Force>): List<Fact> {
                 val now = if (known) live.right else 0.0
                 Fact(
                     stringResource(it.title), if (!known) "–" else "${Garage.decimal(abs(now), 2)} g",
-                    bothSides(max(max.left, -now), max(max.right, now)) ?: stringResource(R.string.max_value, "–")
+                    stringResource(R.string.max_value, bothSides(max(max.left, -now), max(max.right, now)) ?: "–")
                 )
             }
         }

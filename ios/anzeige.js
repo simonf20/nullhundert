@@ -290,7 +290,7 @@ export function forceTiles(live, max, keys) {
   };
   const across = () => {
     const [left, right] = [Math.max(max.left ?? 0, live.aligned ? -live.right : 0), Math.max(max.right ?? 0, live.aligned ? live.right : 0)];
-    return { label: t(FORCES.side), value: live.aligned ? gText(Math.abs(live.right)) : '–', unit: 'g', sub: bothSides(left, right) ?? t('max. {x}', { x: '–' }) };
+    return { label: t(FORCES.side), value: live.aligned ? gText(Math.abs(live.right)) : '–', unit: 'g', sub: t('max. {x}', { x: bothSides(left, right) ?? '–' }) };
   };
   const speed = Math.max(max.speed, live.gps ? live.kmh : 0);
   const tiles = {

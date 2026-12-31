@@ -40,7 +40,7 @@ export function qualityRows(run, cfg) {
   const side = split.brakes ? null : headlineSide(run, cfg);
   return [
     [t('Wertung'), reason ? t('Ungültig') : t('Gültig'), reason ? 'bad' : 'good'],
-    side && [t(split.meters ? 'Geschwindigkeit nach {x}' : 'Strecke {x}', { x: split.label }), side.join(' ')],
+    side && [t(split.meters ? 'Geschwindigkeit nach {x}' : 'Distanz {x}', { x: split.label }), side.join(' ')],
     // Die Quellen stehen nur da, wenn nicht beide das iPhone sind
     (run.gps || run.boxed) && [t('GPS Quelle'), run.gps === 'obd' ? 'iPhone + OBD' : GPS_KINDS[run.gps]?.label ?? 'iPhone'],
     (run.gps || run.boxed) && [t('Gyro Quelle'), run.boxed ? 'RaceBox' : 'iPhone'],
@@ -104,12 +104,12 @@ function runOf(run, settings) {
     lead: (all.length > 0) + (ways.length > 0),
     cards: [
       { title: t('Zeiten'), items: all.map(([x, timing]) => [x.label, x.brakes ? decimal(timing.meters, 1) : sec(timing.seconds), x.brakes ? 'm' : 's']) },
-      { title: t('Wege'), items: ways.map(([label, m]) => [label, decimal(m, 1), 'm']) },
+      { title: t('Distanzen'), items: ways.map(([label, m]) => [label, decimal(m, 1), 'm']) },
       ...peakCards(maximaOf([run], [], cfg), cfg),
     ].filter((c) => c.items.length),
     tables: [
-      { title: t('Zeiten und Wege Detail'), head: ['', t('Zeit'), t('Weg')], rows: list.length < 3 ? [] : list.map(([label, seconds, meters]) => [label, `${sec(seconds)} s`, `${decimal(meters, 1)} m`]), foot: list.length ? rolled(top, `${sec(whole - rollout)} s`, `${decimal(way - FOOT, 1)} m`) : '' },
-      { title: t('Nach Strecke'), head: ['', t('Zeit'), t('Geschw.')], rows: marks.map((x) => [x.name, `${sec(x.seconds)} s`, `${shown(x.kmh)} ${unitName()}`]), foot: mark ? rolled(mark.name, `${sec(mark.seconds - rollout)} s`) : '' },
+      { title: t('Zwischenzeiten und Teildistanzen'), head: ['', t('Zeit'), t('Distanz')], rows: list.length < 3 ? [] : list.map(([label, seconds, meters]) => [label, `${sec(seconds)} s`, `${decimal(meters, 1)} m`]), foot: list.length ? rolled(top, `${sec(whole - rollout)} s`, `${decimal(way - FOOT, 1)} m`) : '' },
+      { title: t('Distanzmarken'), head: ['', t('Zeit'), t('Geschw.')], rows: marks.map((x) => [x.name, `${sec(x.seconds)} s`, `${shown(x.kmh)} ${unitName()}`]), foot: mark ? rolled(mark.name, `${sec(mark.seconds - rollout)} s`) : '' },
       { title: t('Einzelheiten'), rows: qualityRows(run, cfg).map(([label, value]) => [label, value]) },
     ].filter((x) => x.rows.length),
     step: data.step, zero: Math.round(finer(run, zero)), marker: Math.round(finer(run, headlineSpan(run, cfg)[1])), way: data.way.map((m) => +m.toFixed(1)), series: seriesOf(data, cfg),

@@ -532,10 +532,7 @@ fun RunPage(
     if (run.rated) Quality(run)
     if (onEngine != null) LinkItem(stringResource(R.string.motor_open), onEngine)
     Steps(run)
-    val forces = remember(opened.time) {
-        opened.info.forces.ifEmpty { opened.info.track.let { way -> GMap.of(way, way.map { opened.result.curve[(it.t * 10).roundToInt().coerceIn(0, opened.result.curve.size - 1)].toDouble() }) } }
-    }
-    ForceCard(forces, opened.info.forces.isEmpty())
+    ForceCard(opened.forces, opened.info.forces.isEmpty())
     PowerEstimate.of(run, state.runs)?.let { PowerCard(it, onLoad) }
     CarCard(state, run.car, onCar)
     FavoriteCard(opened.time, opened.info.favorite) { Runs.favor(opened, it) }

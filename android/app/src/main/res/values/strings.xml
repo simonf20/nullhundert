@@ -40,7 +40,7 @@
     <string name="say_eighth">Eighth mile</string>
     <string name="say_meter">meters</string>
     <string name="speed_after">Speed after %1$s</string>
-    <string name="by_way">By distance</string>
+    <string name="by_way">Distance marks</string>
     <string name="way_from_stand">Distance from standstill (%1$s)</string>
     <string name="way_error">The distance must be between %1$s and %2$s.</string>
     <string name="way_hint">Time and final speed are measured.</string>
@@ -265,8 +265,8 @@
     <string name="g_force">g-force</string>
     <string name="way">Distance</string>
     <string name="moment">Point in time</string>
-    <string name="steps">Times in detail</string>
-    <string name="step_ways">Distances in detail</string>
+    <string name="steps">Split times</string>
+    <string name="step_ways">Split distances</string>
     <string name="slope">Slope</string>
     <string name="altitude">Altitude (AMSL)</string>
     <string name="drive_title">Drive</string>
@@ -358,7 +358,7 @@
     <string name="g_forces">G-forces</string>
     <string name="best_times">Best times</string>
     <string name="dynamics">Dynamics</string>
-    <string name="shortest_ways">Shortest distances</string>
+    <string name="shortest_ways">Best distances</string>
     <string name="signal_middle">Speed line from the center</string>
     <string name="signal_leds">Shift light</string>
     <string name="signal_sides">Side bars</string>
@@ -698,6 +698,9 @@
     <string name="with_friction">incl. friction</string>
     <string name="less_friction">less friction</string>
     <string name="power_tap">Tapping a power value temporarily switches to the other unit.</string>
+    <string name="distance">Distance</string>
+    <string name="distance_of">Distance %1$s</string>
+    <string name="obd_peaks">Vehicle data (max.)</string>
     <string name="gross_value">incl. friction %1$s</string>
     <string name="both_sides">L %1$s · R %2$s</string>
     <string name="dashed_best">Dashed: previous best run, %1$s</string>
@@ -920,7 +923,7 @@
     <string name="report_way_hint">Colour scale by speed. Green dot: start, red dot: end.</string>
     <string name="report_made">Measured with Nullhundert</string>
     <string name="report_made_text">The app measures acceleration and braking distance with an iPhone or Android phone.</string>
-    <string name="report_steps">Times and distances in detail</string>
+    <string name="report_steps">Split times and distances</string>
     <string name="report_details">Details</string>
     <string name="pro_name">Nullhundert PRO</string>
     <string name="pro_unlock">Unlock in the phone app</string>
