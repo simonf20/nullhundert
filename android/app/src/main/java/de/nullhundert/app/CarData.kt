@@ -14,11 +14,10 @@ object CarData {
 
     /** Letzte Runde vom Adapter, mit dem Gang ergänzt. */
     var latest: Map<ObdValue, Double> = emptyMap()
+        private set
 
     /** Drehmoment und Leistung der letzten Antwort samt der Reibung im Motor */
     var gross: Map<ObdValue, Double> = emptyMap()
-        private set
-
         private set
 
     private val owner get() = if (Runs.demo) DEMO else SavedRun.ownerOf(Runs.car, Runs.guest)

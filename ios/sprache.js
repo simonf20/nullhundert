@@ -569,6 +569,7 @@ const EN = {
   'Replay der Fahrt in der Karte': 'Replay of the run on the map',
   'Mit synchronisierten Messwerten': 'With synchronised values',
   'Aus dem GPS-Weg geschätzt. Neue Messungen zeigen hier die Werte vom Sensor.': 'Estimated from the GPS track. New measurements show the sensor values here.',
+  'Start/Ende': 'Start/End',
   'Verbinden': 'Connect',
   'Verbunden': 'Connected',
   'Entfernen': 'Remove',
