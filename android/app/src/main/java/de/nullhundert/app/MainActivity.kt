@@ -1153,7 +1153,8 @@ class MainActivity : ComponentActivity() {
         var from by rememberSaveable { mutableStateOf("") }
         var to by rememberSaveable { mutableStateOf("") }
         var error by rememberSaveable { mutableStateOf(false) }
-        val maxSpeed = Units.toUnit(MAX_SPEED).toInt()
+        var inMph by rememberSaveable { mutableStateOf(Units.mph) }
+        val maxSpeed = Units.limit(MAX_SPEED, inMph)
         AlertDialog(
             onDismissRequest = onClose,
             title = { Text(stringResource(R.string.range_title)) },
@@ -1169,12 +1170,18 @@ class MainActivity : ComponentActivity() {
                             unit = it
                             error = false
                         }) { stringResource(it.title) }
-                    } else Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        SpeedField(from, R.string.range_from, error, Modifier.weight(1f)) { from = it }
-                        SpeedField(to, R.string.range_to, error, Modifier.weight(1f)) { to = it }
+                    } else {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            NumberField(from, stringResource(R.string.range_from, Units.nameOf(inMph)), error, Modifier.weight(1f)) { from = it }
+                            NumberField(to, stringResource(R.string.range_to, Units.nameOf(inMph)), error, Modifier.weight(1f)) { to = it }
+                        }
+                        Choice(listOf(false, true), inMph, {
+                            inMph = it
+                            error = false
+                        }) { Units.nameOf(it) }
                     }
                     if (error) {
-                        Text(if (byWay) stringResource(R.string.way_error, Garage.decimal(unit.least, if (unit == WayUnit.MILES) 2 else 0), "${Garage.decimal(unit.most, if (unit == WayUnit.MILES) 1 else 0)} ${unit.sign}") else stringResource(R.string.range_error, MIN_SPAN, maxSpeed, Units.name), color = MaterialTheme.colorScheme.error)
+                        Text(if (byWay) stringResource(R.string.way_error, Garage.decimal(unit.least, if (unit == WayUnit.MILES) 2 else 0), "${Garage.decimal(unit.most, if (unit == WayUnit.MILES) 1 else 0)} ${unit.sign}") else stringResource(R.string.range_error, MIN_SPAN, maxSpeed, Units.nameOf(inMph)), color = MaterialTheme.colorScheme.error)
                     }
                     Text(stringResource(if (byWay) R.string.way_hint else R.string.range_brake_hint))
                 }
@@ -1192,8 +1199,8 @@ class MainActivity : ComponentActivity() {
                     } else if (start == null || end == null || max(start, end) > maxSpeed || abs(end - start) < MIN_SPAN) {
                         error = true
                     } else {
-                        val split = Split(Units.fromUnit(start.toDouble()), Units.fromUnit(end.toDouble()))
-                        // Gleicher Name, etwa 0–100 km/h und 0–62 mph: den vorhandenen nehmen
+                        val split = Split(Units.fromUnit(start.toDouble(), inMph), Units.fromUnit(end.toDouble(), inMph))
+                        // Gibt es ihn schon, den vorhandenen nehmen
                         val same = Runs.splits.find { it.label == split.label }
                         if (same != null) Runs.chooseMain(same) else Runs.addSplit(split)
                         onClose()
@@ -1203,10 +1210,6 @@ class MainActivity : ComponentActivity() {
             dismissButton = { TextButton(onClose) { Text(stringResource(R.string.cancel)) } }
         )
     }
-
-    @Composable
-    private fun SpeedField(value: String, label: Int, error: Boolean, modifier: Modifier, onChange: (String) -> Unit) =
-        NumberField(value, stringResource(label, Units.name), error, modifier, onChange = onChange)
 
     @Composable
     private fun NumberField(value: String, label: String, error: Boolean, modifier: Modifier, decimal: Boolean = false, onChange: (String) -> Unit) =

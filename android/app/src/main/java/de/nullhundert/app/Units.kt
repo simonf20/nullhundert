@@ -3,6 +3,7 @@ package de.nullhundert.app
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** Einheit für alle Tempo-Angaben. Gemessen und gespeichert wird immer in km/h, umgerechnet wird nur die Anzeige. */
@@ -18,7 +19,26 @@ object Units {
     fun toUnit(kmh: Double) = if (mph) kmh / KMH_PER_MPH else kmh
 
     /** Auf 0,01 km/h gerundet, damit gleiche Eingaben den gleichen Abschnitt ergeben. */
-    fun fromUnit(value: Double) = if (mph) (value * KMH_PER_MPH * 100).roundToInt() / 100.0 else value
+    fun fromUnit(value: Double, inMph: Boolean = mph): Double {
+        if (!inMph) return value
+        val kmh = (value * KMH_PER_MPH * 100).roundToInt()
+        // 64 mph sind gerundet genau 103 km/h. Um 0,01 daneben bleibt erkennbar, woher die Zahl stammt.
+        return (if (kmh != 0 && kmh % 100 == 0) kmh - 1 else kmh) / 100.0
+    }
+
+    /** Ob jemand die Zahlen in mph eingegeben hat: Nur dort sind sie dann glatt. Sonst zählt die gewählte Einheit. */
+    fun enteredInMph(vararg speeds: Double) = when {
+        speeds.all { it % 1 == 0.0 } -> false
+        speeds.all { abs(it / KMH_PER_MPH - (it / KMH_PER_MPH).roundToInt()) < 0.008 } -> true
+        else -> mph
+    }
+
+    fun nameOf(inMph: Boolean) = if (inMph) "mph" else "km/h"
+
+    /** Größtes ganzes Tempo in der Einheit */
+    fun limit(kmh: Double, inMph: Boolean) = (if (inMph) kmh / KMH_PER_MPH else kmh).toInt()
+
+    fun whole(kmh: Double, inMph: Boolean) = (if (inMph) kmh / KMH_PER_MPH else kmh).roundToInt()
 
     /** Ganze Zahl in der gewählten Einheit, 100 km/h ergibt 62 mph. */
     fun shown(kmh: Double) = toUnit(kmh).roundToInt()

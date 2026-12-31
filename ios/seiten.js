@@ -22,7 +22,7 @@ import { distanceText } from './strecke';
 import { usePro } from './pro';
 import { Hiding } from './rollen';
 import { SWITCHER, Switcher } from './umschalter';
-import { POWERS, UNITS, fromUnit, powerName, shown, toPower, toUnit, turnPower, unitName } from './einheit';
+import { POWERS, UNITS, fromUnit, limitIn, powerName, shown, toPower, toUnit, turnPower, unitKey, unitName } from './einheit';
 import { DEMOS } from './demo';
 import { forcesFromWay, forcesOfRun } from './gkarte';
 import {
@@ -786,10 +786,9 @@ export function RunDetails({ run, runs, cfg: settings, onFavorite, onDelete, onC
   );
 }
 
-const maxSpeed = () => Math.floor(toUnit(MAX_SPEED));
 
 /** Prüft die Eingabe für einen eigenen Abschnitt, null heißt ungültig. */
-export function readSplit({ kind, from, to, meters, unit = 'm' }) {
+export function readSplit({ kind, from, to, meters, unit = 'm', pace = unitKey() }) {
   if (kind === 'way') {
     if (!/^\d+([.,]\d+)?$/.test(meters)) return null;
     const way = Math.round(Number(meters.replace(',', '.')) * WAY_UNITS[unit] * 1e6) / 1e6;
@@ -797,20 +796,22 @@ export function readSplit({ kind, from, to, meters, unit = 'm' }) {
   }
   const a = /^\d+$/.test(from) ? Number(from) : NaN;
   const b = /^\d+$/.test(to) ? Number(to) : NaN;
-  return Math.max(a, b) <= maxSpeed() && Math.abs(a - b) >= MIN_SPAN ? makeSplit(fromUnit(a), fromUnit(b)) : null;
+  return Math.max(a, b) <= limitIn(MAX_SPEED, pace) && Math.abs(a - b) >= MIN_SPAN ? makeSplit(fromUnit(a, pace), fromUnit(b, pace)) : null;
 }
 
 // Name, Zeichen, Beispiel, kleinste und größte Strecke
 const WAYS = { m: ['Meter', 'm', '300', '15', '3000 m'], mi: ['Meilen', 'mi', '0,5', '0,01', '1,8 mi'], ft: ['Fuß', 'ft', '1000', '50', '9800 ft'] };
 
-/** Blatt für einen eigenen Abschnitt. draft = { kind: 'speed' oder 'way', from, to, meters, unit, error }, meters ist die Zahl in unit */
+/** Blatt für einen eigenen Abschnitt. draft = { kind: 'speed' oder 'way', from, to, meters, unit, pace, error }, meters ist die Zahl in unit, from und to stehen in pace */
 export function NewSplit({ draft, onChange }) {
   const { C, s } = useTheme();
   const way = draft.kind === 'way';
   const measure = draft.unit ?? 'm';
+  const pace = draft.pace ?? unitKey();
+  const speedUnit = UNITS.find(([key]) => key === pace)[1];
   const [, sign, ...numbers] = WAYS[measure];
   const [example, least, most] = numbers.map((x) => x.replace(',', decimal(0.5, 1)[1]));
-  const field = (label, key, first, unit = unitName()) => (
+  const field = (label, key, first, unit = speedUnit) => (
     <View style={[s.row, { minHeight: 56 }, !first && s.divider]}>
       <Text style={[s.text, { flex: 1 }]}>{label}</Text>
       <TextInput
@@ -831,10 +832,11 @@ export function NewSplit({ draft, onChange }) {
           </>
         )}
       </View>
+      {!way && <Chips value={pace} onChange={(next) => onChange({ ...draft, pace: next, error: false })} choices={UNITS} />}
       {way && <Chips value={measure} onChange={(unit) => onChange({ ...draft, unit, error: false })} choices={Object.entries(WAYS).map(([key, [name]]) => [key, text(name)])} />}
       {draft.error && (
         <Text accessibilityLiveRegion="assertive" style={[s.soft, styles.hint, { color: C.bad }]}>
-          {way ? text('Die Strecke muss zwischen {x} und {y} liegen.', { x: least, y: most }) : text('Start und Ziel müssen mindestens {x} {u} auseinanderliegen und dürfen höchstens {y} {u} betragen.', { x: MIN_SPAN, y: maxSpeed() })}
+          {way ? text('Die Strecke muss zwischen {x} und {y} liegen.', { x: least, y: most }) : text('Start und Ziel müssen mindestens {x} {u} auseinanderliegen und dürfen höchstens {y} {u} betragen.', { x: MIN_SPAN, y: limitIn(MAX_SPEED, pace), u: speedUnit })}
         </Text>
       )}
       <Text style={[s.soft, styles.hint]}>{text(way ? 'Gemessen werden Zeit und Endgeschwindigkeit.' : 'Liegt der Zielwert unter dem Startwert, wird der Bremsweg gemessen.')}</Text>

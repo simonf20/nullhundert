@@ -110,8 +110,8 @@
 
     <string name="language">Language</string>
     <string name="language_auto">Automatic</string>
-    <string name="say_seconds">%1$d to %2$d in %3$s seconds</string>
-    <string name="say_meters">%1$d to %2$d in %3$s meters</string>
+    <string name="say_seconds">%1$s to %2$s in %3$s seconds</string>
+    <string name="say_meters">%1$s to %2$s in %3$s meters</string>
     <string name="say_best">New best.</string>
 
     <string name="speed">Speed</string>

@@ -242,7 +242,8 @@ export function spoken(run, runs, cfg) {
 /** Etwa „0 auf 100 in 3,31 Sekunden“ */
 export function spokenResult(run, cfg) {
   const s = headline(run, cfg);
-  const values = { x: shown(s.from), y: shown(s.to), z: headlineValue(run, cfg) };
+  const { numbers: [from, to], unit, foreign } = s.entered ?? { numbers: [] };
+  const values = { x: from, y: foreign ? `${to} ${unit}` : to, z: headlineValue(run, cfg) };
   if (s.meters) return text('{x} in {z} Sekunden mit {y}', { x: s.label.replace('¼ Meile', 'Viertelmeile').replace('⅛ Meile', 'Achtelmeile').replace(/ m$/, text(' Meter')).replace(/ ft$/, text(' Fuß')), y: headlineSide(run, cfg).join(' '), z: values.z });
   return text(s.brakes ? '{x} auf {y} in {z} Metern' : '{x} auf {y} in {z} Sekunden', values);
 }

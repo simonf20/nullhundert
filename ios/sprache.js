@@ -1,5 +1,5 @@
 // Texte auf Deutsch und Englisch. Im Code steht der deutsche Text, t() liefert ihn in der gewählten Sprache.
-// {u} wird immer durch die Einheit ersetzt.
+// {u} wird durch die gewählte Einheit ersetzt, wenn nichts anderes angegeben ist.
 import { unitName } from './einheit';
 
 export const LANGUAGES = [['auto', 'Automatisch'], ['de', 'Deutsch'], ['en', 'English']];
@@ -1032,7 +1032,7 @@ export function t(text, values = {}) {
   const found = language === 'de' ? text : EN[text];
   if (found === undefined) console.warn('Übersetzung fehlt:', text);
   // Abkürzungen wie „z. B.“ bleiben in einer Zeile zusammen
-  return (found ?? text).replace(/\b(z|d|u)\. ([Bha])\./g, '$1.\u00a0$2.').replace(/\{(\w)\}/g, (_, key) => (key === 'u' ? unitName() : values[key]));
+  return (found ?? text).replace(/\b(z|d|u)\. ([Bha])\./g, '$1.\u00a0$2.').replace(/\{(\w)\}/g, (_, key) => (key === 'u' ? values.u ?? unitName() : values[key]));
 }
 
 /** Einheiten der Fahrzeugdaten. */

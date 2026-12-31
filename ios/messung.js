@@ -1,20 +1,26 @@
 // Messlogik, gleich wie in der Android-App (Measurer.kt und RunAnalyzer.kt).
 // Änderungen bitte immer in beiden Apps machen.
 // Zeiten in Sekunden, Beschleunigung in m/s², Geschwindigkeit in m/s.
-import { shown, unitName } from './einheit';
+import { asEntered } from './einheit';
 import { decimal, t as text } from './sprache';
 
 /** Abschnitt in km/h. from = 0 heißt: ab Stillstand. Ist to kleiner als from, geht es ums Bremsen. */
 export function makeSplit(from, to) {
   return {
     key: `${from}-${to}`, from, to, brakes: to < from,
-    /** Name in der gewählten Einheit */
+    /** Start und Ziel als Zahlen in der Einheit, in der der Abschnitt angelegt wurde */
+    get entered() {
+      return asEntered(from, to);
+    },
+    /** Name. Die Einheit steht nur dabei, wenn es nicht die gewählte ist. */
     get label() {
-      return `${shown(from)}-${shown(to)}`;
+      const { numbers, foreign } = this.entered;
+      return foreign ? this.title : numbers.join('-');
     },
     /** Name mit Einheit */
     get title() {
-      return `${this.label} ${unitName()}`;
+      const { numbers, unit } = this.entered;
+      return `${numbers.join('-')} ${unit}`;
     },
   };
 }

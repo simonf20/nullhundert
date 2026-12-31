@@ -53,7 +53,7 @@ class Announcer(private val context: Context) {
             R.string.say_way, sayable(split.label), run.headlineValue, run.headlineSide?.let { (value, unit) -> "$value $unit" }.orEmpty()
         ) else context.getString(
             if (split.brakes) R.string.say_meters else R.string.say_seconds,
-            Units.shown(split.from), Units.shown(split.to), run.headlineValue
+            "${split.start}", "${split.end}" + if (split.foreign) " ${split.unitName}" else "", run.headlineValue
         )
     }
 
