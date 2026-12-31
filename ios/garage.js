@@ -66,6 +66,12 @@ export function carOf(run, cfg) {
 export const activeCar = (cfg) => cfg.cars.find((c) => c.id === cfg.car) ?? null;
 
 /** Zu wem ein Lauf gehört. Jeder Gast zählt für sich, ab dem Moment, in dem „Gast“ gewählt wurde. */
+/** Kleinste und größte Pedalstellung, die das Auto des Laufs je gemeldet hat. run darf auch { car, guest } sein. */
+export const pedalRange = (cfg, run) => {
+  const owner = run.demo ? 'demo' : ownerOf(run);
+  const highest = run.demo ? undefined : cfg.maxima?.[owner]?.obd?.pedal;
+  return [...(cfg.learned[owner]?.pedal ?? []), ...(highest === undefined ? [] : [highest])];
+};
 export const ownerOf = (run) => run.car?.id ?? `guest${run.guest ?? ''}`;
 
 /** Läufe des gewählten Profils. */

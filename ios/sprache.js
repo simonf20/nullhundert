@@ -687,6 +687,7 @@ const EN = {
   'Bis {x} °C': 'Up to {x} °C',
   'Bis {x} °C, überhöht': 'Up to {x} °C, excessive',
   'Das Fahrzeug überträgt kein Drehmoment. Mit hinterlegtem Gewicht (Garage) wird es geschätzt.': 'The vehicle does not report torque. With the weight stored in the garage it is estimated.',
+  'Gaspedal anlernen: Zündung ein, Motor aus, „Live“ öffnen und das Pedal einmal ganz durchtreten. So erkennt die App Volllast zuverlässig.': 'Teach the accelerator: ignition on, engine off, open “Live” and press the pedal all the way down once. This lets the app detect full load reliably.',
   'Bei Volllast sind höhere Werte möglich.': 'Higher values are possible at full load.',
   'Maximale Gaspedalstellung: {x} %.': 'Maximum pedal position: {x} %.',
   'Dies wird als Volllast gewertet.': 'This is treated as full load.',

@@ -406,7 +406,7 @@ internal fun PowerCurve(run: SavedRun, raw: EngineInfo, second: EngineInfo? = nu
         if (info.pedal != null || !info.full) Soft(
             listOfNotNull(
                 info.pedal?.let { stringResource(R.string.power_pedal, number(it)) },
-                if (!info.full) stringResource(R.string.power_partial) else if ((info.pedal ?: 100.0) < 92) stringResource(R.string.power_counts) else null,
+                if (!info.full) stringResource(if (info.pedal != null && !run.info.demo && !Motor.pedalKnown(CarData.pedal(run))) R.string.pedal_teach else R.string.power_partial) else if ((info.pedal ?: 100.0) < 92) stringResource(R.string.power_counts) else null,
             ).joinToString(" ")
         )
         val known = (run.car?.ccm ?: 0) > 0

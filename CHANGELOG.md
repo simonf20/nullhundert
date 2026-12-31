@@ -4,8 +4,9 @@
 
 ### Android 1.28.3
 
+- Gang: Nennt das Fahrzeug den Gang selbst über OBD (Norm seit 2019), zeigt die App seine Angabe, sonst rechnet sie wie bisher
 - Analyse: neue Seite „Kennwerte“ mit Mitteldruck, Liefergrad und spezifischem Verbrauch samt üblichen Bereichen, dazu Kraftstoffdruck gegen Vorgabe
-- Volllast: Die App merkt sich je Fahrzeug die kleinste und größte Pedalstellung. Meldet das Auto auch voll durchgetreten nur etwa 85 %, gilt das als Anschlag. Volllast zählt ab 85 % dieses Pedalwegs
+- Volllast: Die App merkt sich je Fahrzeug die kleinste und größte Pedalstellung. Meldet das Auto auch voll durchgetreten nur etwa 85 %, gilt das als Anschlag. Volllast zählt ab 85 % dieses Pedalwegs. Kennt die App den Anschlag noch nicht, steht unter „Geräte“ und in der Analyse, wie man das Pedal anlernt
 - Gang: Diagramme rechnen ihn nach der Fahrt aus Drehzahl und Geschwindigkeit nach, auch bei bestehenden Fahrten
 - Fahrtdetails: Die Erklärung zur bisherigen Bestfahrt steht über dem Diagramm. Beim Merken des Startpunkts steht das Ziel mit Einheit in einer eigenen Zeile
 - Gang: Mit schnellen OBD-Adaptern lernte die App beim Anfahren mit schleifender Kupplung falsche Übersetzungen und zählte die Gänge zu hoch. Sie lernt sie jetzt einmal neu
@@ -22,8 +23,9 @@
 
 ### iPhone 1.28.3
 
+- Gang: Nennt das Fahrzeug den Gang selbst über OBD (Norm seit 2019), zeigt die App seine Angabe, sonst rechnet sie wie bisher
 - Analyse: neue Seite „Kennwerte“ mit Mitteldruck, Liefergrad und spezifischem Verbrauch samt üblichen Bereichen, dazu Kraftstoffdruck gegen Vorgabe
-- Volllast: Die App merkt sich je Fahrzeug die kleinste und größte Pedalstellung. Meldet das Auto auch voll durchgetreten nur etwa 85 %, gilt das als Anschlag. Volllast zählt ab 85 % dieses Pedalwegs
+- Volllast: Die App merkt sich je Fahrzeug die kleinste und größte Pedalstellung. Meldet das Auto auch voll durchgetreten nur etwa 85 %, gilt das als Anschlag. Volllast zählt ab 85 % dieses Pedalwegs. Kennt die App den Anschlag noch nicht, steht unter „Geräte“ und in der Analyse, wie man das Pedal anlernt
 - Gang: Diagramme rechnen ihn nach der Fahrt aus Drehzahl und Geschwindigkeit nach, auch bei bestehenden Fahrten
 - Analyse: Der Leistungsverlust durch warme Ansaugluft steht in PS oder kW statt in km/h
 - Fahrtdetails: Die Erklärung zur bisherigen Bestfahrt steht über dem Diagramm. Beim Merken des Startpunkts steht das Ziel mit Einheit in einer eigenen Zeile

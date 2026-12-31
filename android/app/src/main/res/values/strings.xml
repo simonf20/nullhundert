@@ -442,6 +442,7 @@
     <string name="power_curve">Power curve</string>
     <string name="power_missing">Not enough vehicle data for the evaluation.</string>
     <string name="power_missing_weight">The vehicle does not report torque. With the weight stored in the garage it is estimated.</string>
+    <string name="pedal_teach">Teach the accelerator: ignition on, engine off, open “Live” and press the pedal all the way down once. This lets the app detect full load reliably.</string>
     <string name="power_partial">Higher values are possible at full load.</string>
     <string name="power_pedal">Maximum pedal position: %1$s %%.</string>
     <string name="power_counts">This is treated as full load.</string>

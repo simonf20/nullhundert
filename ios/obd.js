@@ -18,7 +18,7 @@ const PIDS = {
   0x4f: [4, (b) => b[3] * 10], 0x52: [1, percent], 0x5b: [1, percent], 0x59: [2, (b) => word(b) / 10], 0x5c: [1, temp], 0x5d: [2, (b) => word(b) / 128 - 210], 0x5e: [2, (b) => word(b) / 20],
   0x61: [1, (b) => b[0] - 125], 0x62: [1, (b) => b[0] - 125], 0x63: [2, (b) => word(b)], 0x70: [10, (b) => first(b, (v) => v / 32)], 0x78: [9, (b) => first(b, (v) => v / 10 - 40)],
   0x6d: [11, (b) => first(b, (v) => v / 10)], 0x72: [5, (b) => (b[0] & 2 ? percent([b[2]]) : first(b, () => percent([b[1]])))], 0x74: [5, (b) => first(b, (v) => v * 10)], 0x75: [7, (b) => (b[0] & 4 ? word(b, 3) / 10 - 40 : NaN)],
-  0x77: [5, (b) => first(b, () => b[1] - 40)], 0x87: [5, (b) => word(b, 1) / 32], 0x8e: [1, (b) => b[0] - 125],
+  0x77: [5, (b) => first(b, () => b[1] - 40)], 0x87: [5, (b) => word(b, 1) / 32], 0x8e: [1, (b) => b[0] - 125], 0xa4: [4, (b) => (b[0] & 1 && b[1] >> 4) || NaN],
 };
 
 /**
@@ -40,8 +40,8 @@ export const VALUES = {
     or: [{ from: [0x62, 0x0c], once: [0x63], calc: (a, rpm, ref) => ((a / 100) * ref * rpm) / 7023.5 }],
   },
   torqueGoal: { name: 'Drehmoment (Soll)', unit: 'Nm', digits: 0, from: [0x61], once: [0x63], calc: (a, ref) => (a / 100) * ref, pace: 'mid', least: [0, 200] },
-  // Der Gang steht in keiner Norm, die App rechnet ihn aus Drehzahl und Tempo aus (gaenge.js)
-  gear: { name: 'Gang', unit: '', digits: 0, from: [0x0c, 0x0d], calc: () => undefined, least: [0, 7] },
+  // Erst seit 2019 in der Norm, kaum ein Auto nennt ihn. Sonst rechnet die App ihn aus Drehzahl und Tempo aus (gaenge.js)
+  gear: { name: 'Gang', unit: '', digits: 0, from: [0xa4], calc: same, least: [0, 7], or: [{ from: [0x0c, 0x0d], calc: () => undefined }] },
   boost: {
     name: 'Ladedruck', unit: 'bar', digits: 2, from: [0x87], once: [0x33], calc: bar, least: [0, 1],
     // 0x0b endet bei 2,55 bar absolut. Autos mit mehr Druck nennen in 0x4f, wofür der höchste Wert steht.
@@ -267,7 +267,7 @@ export class Elm {
       if (first.length) pids = new Set(first);
       else await wait(2000); // Zündung noch aus
     }
-    for (const base of [0x20, 0x40, 0x60, 0x80]) {
+    for (const base of [0x20, 0x40, 0x60, 0x80, 0xa0]) {
       if (!pids?.has(base)) break;
       supported(answerBytes(await this.ask(`01${hex(base)}`)), base).forEach((p) => pids.add(p));
     }

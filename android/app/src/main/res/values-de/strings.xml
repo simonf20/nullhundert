@@ -440,6 +440,7 @@
     <string name="power_curve">Leistungskurve</string>
     <string name="power_missing">Zu wenige Fahrzeugdaten für die Auswertung.</string>
     <string name="power_missing_weight">Das Fahrzeug überträgt kein Drehmoment. Mit hinterlegtem Gewicht (Garage) wird es geschätzt.</string>
+    <string name="pedal_teach">Gaspedal anlernen: Zündung ein, Motor aus, „Live“ öffnen und das Pedal einmal ganz durchtreten. So erkennt die App Volllast zuverlässig.</string>
     <string name="power_partial">Bei Volllast sind höhere Werte möglich.</string>
     <string name="power_pedal">Maximale Gaspedalstellung: %1$s %%.</string>
     <string name="power_counts">Dies wird als Volllast gewertet.</string>

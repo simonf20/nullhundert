@@ -5,9 +5,9 @@ import Svg, { Circle, Line, Polyline, Text as SvgText } from 'react-native-svg';
 import { Rule, Chips, Icon, LinkRow, SwipeCard, SwitchRow, Tiles, tabular, useTheme } from './anzeige';
 import { EngineCharts, RunChips, Slider, scaleOf, sign } from './diagramm';
 import { powerName, shown, toPower, toUnit, turnPower, unitName } from './einheit';
-import { carOf, current, ownerOf } from './garage';
+import { carOf, current, ownerOf, pedalRange } from './garage';
 import { date, headline, headlineUnit, headlineValue } from './laeufe';
-import { analyse, analyseElectric, hasEngine, heatEffect, isElectric, trendCheck, valueAt, withGears } from './motor';
+import { analyse, analyseElectric, hasEngine, heatEffect, isElectric, pedalKnown, trendCheck, valueAt, withGears } from './motor';
 import { checkText, checkTitle, shiftName } from './motortext';
 import { freeKinds, shiftKind } from './schalten';
 import { decimal, t, unitText } from './sprache';
@@ -23,8 +23,7 @@ export function engineOf(run, cfg, codes) {
   // Gemeldet ist das Drehmoment je nach Auto und Alter der Fahrt mit oder ohne die Reibung im Motor
   const ccm = car?.ccm ?? 0;
   const learned = cfg.learned[run.demo ? 'demo' : ownerOf(run)];
-  const highest = run.demo ? undefined : cfg.maxima?.[ownerOf(run)]?.obd?.pedal;
-  const info = analyse(run, { kg, fuel: car?.fuel ?? null, codes, ccm: cfg.grossCurve ? (run.net ? -ccm : 0) : run.net ? 0 : ccm, size: ccm, air: run.road?.pressure, goalCcm: ccm ? (cfg.grossCurve ? 0 : ccm) : run.net ? null : 0, gears: learned?.gears, pedal: [...(learned?.pedal ?? []), ...(highest === undefined ? [] : [highest])] });
+  const info = analyse(run, { kg, fuel: car?.fuel ?? null, codes, ccm: cfg.grossCurve ? (run.net ? -ccm : 0) : run.net ? 0 : ccm, size: ccm, air: run.road?.pressure, goalCcm: ccm ? (cfg.grossCurve ? 0 : ccm) : run.net ? null : 0, gears: learned?.gears, pedal: pedalRange(cfg, run) });
   if (!info.measured || !info.torque.length) return info;
   if (!ccm) return { ...info, friction: run.net ? 'without' : 'unknown' };
   return { ...info, friction: cfg.grossCurve ? 'with' : 'without', choice: true };
@@ -154,7 +153,7 @@ function PowerChart({ info, other, dashed }) {
 const fullPower = (info) => (info.full === false ? undefined : info.peakPower?.[1]);
 
 /** Mit other der Vergleich zweier Fahrten: front = 0 oder 1 hebt eine hervor, ihre Werte stehen da, onFront wählt sie. */
-export function PowerCurve({ info: first, other: second, front = 0, onFront, heat, onNet }) {
+export function PowerCurve({ info: first, other: second, front = 0, onFront, heat, onNet, teach }) {
   const { s, dark } = useTheme();
   const info = inUnit(front ? second : first);
   const other = second && inUnit(front ? first : second);
@@ -174,7 +173,7 @@ export function PowerCurve({ info: first, other: second, front = 0, onFront, hea
       <PowerChart info={info} other={other} dashed={front === 1} />
       {(info.pedal != null || info.full === false) && (
         <Text style={[s.soft, { fontSize: 15 }]}>
-          {[info.pedal != null && t('Maximale Gaspedalstellung: {x} %.', { x: number(info.pedal) }), info.full === false ? t('Bei Volllast sind höhere Werte möglich.') : info.pedal < 92 && t('Dies wird als Volllast gewertet.')].filter(Boolean).join(' ')}
+          {[info.pedal != null && t('Maximale Gaspedalstellung: {x} %.', { x: number(info.pedal) }), info.full === false ? t(teach && info.pedal != null ? 'Gaspedal anlernen: Zündung ein, Motor aus, „Live“ öffnen und das Pedal einmal ganz durchtreten. So erkennt die App Volllast zuverlässig.' : 'Bei Volllast sind höhere Werte möglich.') : info.pedal < 92 && t('Dies wird als Volllast gewertet.')].filter(Boolean).join(' ')}
         </Text>
       )}
       <Text style={[s.soft, { fontSize: 15 }]}>
@@ -386,7 +385,7 @@ export function EngineView({ run, runs, cfg, codes, onOpen, onShare, onDemo, onC
         <Icon name="next" color={C.soft} size={20} />
       </Pressable>
       {(!info.electric || info.checks.length > 0 || trend) && <Health checks={trend ? [...info.checks, trend] : info.checks} />}
-      <PowerCurve info={info} heat={heat} onNet={onNet} />
+      <PowerCurve info={info} heat={heat} onNet={onNet} teach={!run.demo && !pedalKnown(pedalRange(cfg, run))} />
       <Shifts info={info} />
       <ShiftCoach shift={shift && shift(run, info)} cfg={cfg} info={info} />
       <Details details={info.details} checks={info.checks} diesel={carOf(run, cfg)?.fuel === 'D'} />

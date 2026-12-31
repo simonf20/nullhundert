@@ -81,6 +81,9 @@ export function pedalOf(rows, range = []) {
   return rows.map(([t, v]) => [t, Math.max(0, ((v - zero) / (high - zero)) * 100)]);
 }
 
+/** Ob sich an den Werten der Anschlag des Pedals erkennen lässt, siehe pedalOf. */
+export const pedalKnown = (range) => range.length > 0 && Math.max(...range) >= (Math.min(...range) >= 5 && Math.min(...range) < 30 ? 65 : 75);
+
 /** Zusammenhängende Anstiege der Drehzahl: [{ from, to }]. Fällt sie, hat das Getriebe geschaltet oder der Fuß ist vom Gas. Den Gang braucht es dafür nicht. */
 export function risesOf(rows) {
   const list = [];

@@ -33,7 +33,7 @@ private val PIDS = mapOf(
     0x43 to Pid(2) { word(it) * 100 / 255 }, 0x52 to Pid(1, ::percent), 0x5B to Pid(1, ::percent), 0x61 to Pid(1) { it[0] - 125.0 },
     0x6D to Pid(11) { first(it) / 10 }, 0x72 to Pid(5) { if (it[0] and 2 != 0) it[2] * 100 / 255.0 else if (it[0] and 1 != 0) it[1] * 100 / 255.0 else Double.NaN }, 0x74 to Pid(5) { first(it) * 10 },
     0x75 to Pid(7) { if (it[0] and 4 != 0) (it[3] * 256 + it[4]) / 10.0 - 40 else Double.NaN }, 0x77 to Pid(5) { if (it[0] and 1 != 0) it[1] - 40.0 else Double.NaN },
-    0x70 to Pid(10) { first(it) / 32 }, 0x78 to Pid(9) { first(it) / 10 - 40 }, 0x8E to Pid(1) { it[0] - 125.0 },
+    0x70 to Pid(10) { first(it) / 32 }, 0x78 to Pid(9) { first(it) / 10 - 40 }, 0x8E to Pid(1) { it[0] - 125.0 }, 0xA4 to Pid(4) { if (it[0] and 1 != 0 && it[1] shr 4 > 0) (it[1] shr 4).toDouble() else Double.NaN },
     0x44 to Pid(2, ::ratio), 0x46 to Pid(1, ::celsius), 0x49 to Pid(1, ::percent), 0x4F to Pid(4) { it[3] * 10.0 }, 0x59 to Pid(2) { word(it) / 10 },
     0x5C to Pid(1, ::celsius), 0x5D to Pid(2) { word(it) / 128 - 210 }, 0x5E to Pid(2) { word(it) / 20 }, 0x62 to Pid(1) { it[0] - 125.0 },
     0x63 to Pid(2, ::word), 0x87 to Pid(5) { (it[1] * 256.0 + it[2]) / 32 }
@@ -69,8 +69,8 @@ enum class ObdValue(
     ),
     TORQUE_GOAL("torqueGoal", R.string.obd_torque_goal, "Nm", 0, 0.0, 200.0, Pace.MID, Way(listOf(0x61), listOf(0x63)) { it[0] / 100 * it[1] }),
 
-    /** Der Gang steht in keiner Norm, die App rechnet ihn aus Drehzahl und Tempo aus, siehe GearBox. */
-    GEAR("gear", R.string.obd_gear, "", 0, 0.0, 7.0, Pace.FAST, Way(listOf(0x0C, 0x0D)) { null }),
+    /** Erst seit 2019 in der Norm, kaum ein Auto nennt ihn. Sonst rechnet die App ihn aus Drehzahl und Tempo aus, siehe GearBox. */
+    GEAR("gear", R.string.obd_gear, "", 0, 0.0, 7.0, Pace.FAST, Way(listOf(0xA4)), Way(listOf(0x0C, 0x0D)) { null }),
 
     /** 0x0B endet bei 2,55 bar absolut. Autos mit mehr Druck nennen in 0x4F, wofür der höchste Wert steht. */
     BOOST(
@@ -341,7 +341,7 @@ class Elm(
             pids += Obd.supported(Obd.answerBytes(ask("0100", 12_000)), 0) // die Suche nach dem Protokoll dauert
             if (pids.isEmpty()) delay(2000) // Zündung noch aus
         }
-        for (base in listOf(0x20, 0x40, 0x60, 0x80)) {
+        for (base in listOf(0x20, 0x40, 0x60, 0x80, 0xA0)) {
             if (base !in pids) break
             pids += Obd.supported(Obd.answerBytes(ask("01${hex(base)}")), base)
         }

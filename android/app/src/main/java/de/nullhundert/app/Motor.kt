@@ -240,6 +240,9 @@ object Motor {
         return rows.map { ObdPoint(it.t, max(0.0, (it.value - zero) / (high - zero) * 100)) }
     }
 
+    /** Ob sich an den Werten der Anschlag des Pedals erkennen lässt, siehe pedalOf. */
+    fun pedalKnown(range: List<Double>) = range.isNotEmpty() && range.max() >= if (range.min() >= 5 && range.min() < 30) 65 else 75
+
     /** Zusammenhängende Anstiege der Drehzahl. Fällt sie, hat das Getriebe geschaltet oder der Fuß ist vom Gas. Den Gang braucht es dafür nicht. */
     private fun risesOf(rows: List<ObdPoint>): List<GearPart> {
         val list = ArrayList<GearPart>()

@@ -37,6 +37,15 @@ object CarData {
     /** Kleinste und größte Pedalstellung, die das Auto des Laufs je gemeldet hat */
     fun pedal(run: SavedRun): List<Double> = pedalOf(stored().optJSONObject(if (run.info.demo) DEMO else run.owner)) + listOfNotNull(Runs.highest.obd[ObdValue.PEDAL].takeIf { !run.info.demo && run.owner == owner })
 
+    /** Ob das gewählte Auto schon einmal gezeigt hat, wo der Anschlag des Pedals liegt */
+    val knowsPedal: Boolean
+        get() {
+            val key = Runs.learned + owner
+            if (pedalSeen?.first != key) pedalSeen = key to pedalOf(stored().optJSONObject(owner))
+            return Motor.pedalKnown(pedalSeen?.second.orEmpty() + listOfNotNull(Runs.highest.obd[ObdValue.PEDAL]))
+        }
+    private var pedalSeen: Pair<String, List<Double>>? = null // zuletzt gelesen, der Adapter fragt laufend
+
     private fun pedalOf(o: JSONObject?) = o?.optJSONArray("pedal")?.let { listOf(it.getDouble(0), it.getDouble(1)) }.orEmpty()
 
     /** Zu Beginn einer Messung: das Gelernte des gewählten Autos. */
@@ -100,7 +109,8 @@ object CarData {
     fun asked(measuring: Boolean): List<ObdValue> {
         val shown = Runs.shownValues(isDemo = false)
         return (shown + (if (measuring && Runs.recordAll) ObdValue.ANALYSIS else emptyList()) + (if (ObdValue.GEAR in shown) listOf(ObdValue.RPM, ObdValue.CAR) else emptyList()) +
-            (if (Runs.obdSpeed) listOf(ObdValue.CAR) else emptyList()) + (if (Runs.shiftOn) listOf(ObdValue.RPM, ObdValue.CAR, ObdValue.PEDAL) else emptyList())).distinct()
+            (if (Runs.obdSpeed) listOf(ObdValue.CAR) else emptyList()) + (if (Runs.shiftOn) listOf(ObdValue.RPM, ObdValue.CAR, ObdValue.PEDAL) else emptyList()) +
+            (if (knowsPedal) emptyList() else listOf(ObdValue.PEDAL))).distinct()
     }
 
     /** Ergänzt den Gang und merkt sich die Werte. Liefert das Tempo als Messwert, wenn es vom Adapter kommen soll. */
@@ -111,7 +121,8 @@ object CarData {
         val rpm = values[ObdValue.RPM]
         val kmh = values[ObdValue.CAR]
         val gear = if (rpm != null && kmh != null) box.add(t, rpm, kmh) else null
-        latest = if (gear != null) values + (ObdValue.GEAR to gear.toDouble()) else values
+        // Nennt das Auto den Gang selbst, gilt seine Angabe
+        latest = if (gear != null && ObdValue.GEAR !in values) values + (ObdValue.GEAR to gear.toDouble()) else values
         Runs.log.add(t, latest, full)
         val fix = if (kmh != null) speed.onObd(t, kmh) else null
         return fix.takeIf { Runs.obdSpeed }

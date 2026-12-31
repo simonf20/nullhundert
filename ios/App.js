@@ -12,7 +12,7 @@ import { CarSpeed } from './autotempo';
 import { dropPhoto, keepPhoto } from './bilder';
 import { setPower, setUnit, shown, unitName, usePower } from './einheit';
 import { GearBox } from './gaenge';
-import { COLORS, activeCar, carName, carOf, ownerOf, readForm, readLoad, runsOf, stamp, toForm, toLoadForm } from './garage';
+import { COLORS, activeCar, carName, carOf, ownerOf, readForm, readLoad, runsOf, stamp, toForm, toLoadForm, pedalRange } from './garage';
 import { CarForm, CarPicker, LoadForm, pickerTitle, startPicker } from './garageseiten';
 import { DeviceSearch } from './geraeteseiten';
 import { pickFile, removeRaw, saveRaw, shareDrive, shareRun } from './export';
@@ -36,7 +36,7 @@ import { roadOf } from './leistung';
 import { Trip } from './strecke';
 import { LiveTracker } from './live';
 import { CURVE_STEP, DEFAULT_DISTANCES, DEFAULT_SPLITS, LAUNCH, Measurer, NEW_SPLITS, makeSplit, measured } from './messung';
-import { hasEngine, partnerFor, shiftTable } from './motor';
+import { hasEngine, partnerFor, pedalKnown, shiftTable } from './motor';
 import { SpotCaller, alike, approach, approachText, startOf } from './startpunkt';
 import { promptFor, promptForPair } from './motortext';
 import { GMap, GMaps, forcesOf } from './gkarte';
@@ -123,7 +123,8 @@ function shownValues(cfg, isDemo) {
 /** Was der Adapter abfragt: das Angehakte, beim Messen auf Wunsch alles für die Motoranalyse. Der Gang entsteht aus Drehzahl und Tempo. */
 const askedValues = (cfg, measuring) => {
   const shownOnes = shownValues(cfg, false);
-  const extra = [...(measuring && cfg.recordAll ? ANALYSIS : []), ...(shownOnes.includes('gear') ? ['rpm', 'car'] : []), ...(cfg.obdSpeed ? ['car'] : []), ...(cfg.shiftOn ? ['rpm', 'car', 'pedal'] : [])];
+  const extra = [...(measuring && cfg.recordAll ? ANALYSIS : []), ...(shownOnes.includes('gear') ? ['rpm', 'car'] : []), ...(cfg.obdSpeed ? ['car'] : []), ...(cfg.shiftOn ? ['rpm', 'car', 'pedal'] : []),
+    ...(pedalKnown(pedalRange(cfg, { car: activeCar(cfg), guest: cfg.guest })) ? [] : ['pedal'])];
   return [...new Set([...shownOnes, ...extra])];
 };
 
@@ -361,7 +362,8 @@ function Main() {
     // Ohne die eigene Reibung des Motors. Manche Autos nennen das Drehmoment schon so.
     const { net: values, gross } = bothWays(raw, activeCar(now.current.settings)?.ccm, raw.rpm ?? log.now.rpm, !demo.current && !!now.current.settings.devices.obd?.net);
     const gear = values.rpm !== undefined && values.car !== undefined ? box.current.add(t, values.rpm, values.car) : undefined;
-    const all = gear === undefined ? values : { ...values, gear };
+    // Nennt das Auto den Gang selbst, gilt seine Angabe
+    const all = gear === undefined || values.gear !== undefined ? values : { ...values, gear };
     log.add(t, all, gross);
     const fix = values.car === undefined ? null : carSpeed.current.onObd(t, values.car);
     return { all, gross, fix: now.current.settings.obdSpeed ? fix : null };
