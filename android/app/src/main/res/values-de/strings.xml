@@ -216,7 +216,7 @@
     <string name="reset_text">Höchstwerte und Strecke werden zurückgesetzt. Gespeicherte Fahrten bleiben erhalten.</string>
     <string name="demo">Demo</string>
     <string name="demo_play">Demo starten</string>
-    <string name="demo_which">Demo auswählen</string>
+    <string name="demo_scene">Fahrszenario</string>
     <string name="demo_launch">Aus dem Stand</string>
     <string name="demo_back">Aus dem Stand, Gegenrichtung</string>
     <string name="demo_rolling">Aus der Fahrt</string>
@@ -361,8 +361,6 @@
     <string name="signal_leds">Schaltblitz</string>
     <string name="signal_sides">Seitenbalken</string>
     <string name="signal_haze">Farbverlauf</string>
-    <string name="demo_racebox">Aus dem Stand mit RaceBox</string>
-    <string name="demo_dragy">Aus dem Stand mit dragy</string>
     <string name="car_tab_best">Bestwerte</string>
     <string name="car_on">An, zum Umschalten antippen</string>
     <string name="car_off">Aus, zum Umschalten antippen</string>
@@ -780,6 +778,7 @@
         <item>Kalibrierung: bleibt auch auf kurvigen Strecken genau</item>
         <item>Vergleich: Leistungskurve oben, Fahrt 1 oder 2 hervorheben, neue Tabelle „Teildistanzen“</item>
         <item>Analyse: mehr Bereiche zum Wischen, mit Bewertung auf jeder Seite</item>
+        <item>Demo: Fahrszenario, GPS-Gerät und OBD-Adapter frei kombinierbar</item>
         <item>Leuchtrand und Wachsender Rand folgen den runden Ecken des Displays</item>
         <item>Optik: Statusbar einstellbar, Kopfleiste ab Werk transparent</item>
     </string-array>
@@ -940,10 +939,10 @@
     <string name="pro_row_have">Freigeschaltet</string>
     <string name="pro_row_test">Freigeschaltet, Testversion</string>
     <string name="pro_car">Android Auto und Wear OS</string>
-    <string name="pro_car_detail">Messung starten und stoppen, Messziel wechseln und Ergebnisse im Fahrzeug und am Handgelenk</string>
+    <string name="pro_car_detail">Im Fahrzeug und auf Wear OS: Messung starten &amp; stoppen, Messziel wechseln, Ergebnisse</string>
     <string name="pro_devices">Externe GPS- und OBD-Geräte</string>
-    <string name="pro_devices_detail">Integration RaceBox und dragy für 25 Hz GPS, OBD2 (ELM327 BLE) für Diagnosemesswerte aus dem Fahrzeug</string>
-    <string name="pro_engine_detail">Leistungskurve, Fahrzeugzustand, Vergleich zweier Fahrten und Berechnungstools</string>
+    <string name="pro_devices_detail">Verbindung von RaceBox oder dragy für 25 Hz GPS, OBD2 (ELM327 BLE) für Diagnosemesswerte aus dem Fahrzeug</string>
+    <string name="pro_engine_detail">Leistungskurve, Motorzustand, Vergleich zweier Fahrten, Berechnungstools</string>
     <string name="pro_shift">Schaltempfehlung</string>
     <string name="pro_shift_detail">Optischer und akustischer Hinweis für empfohlenen Gangwechsel</string>
     <string name="pro_map">Replay der Fahrt in der Karte</string>

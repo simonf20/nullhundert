@@ -778,6 +778,17 @@ object Runs {
     private var demoMaxima: Maxima? = null
 
     /** Gerade läuft eine Demo. */
+    /** Zuletzt gewählte Demo: Fahrt, externes GPS (null = Sensor im Handy) und ob ein OBD-Adapter dabei ist */
+    var demoKind: DemoKind
+        get() = DemoKind.entries.find { it.name == prefs.getString("demoKind", null) } ?: DemoKind.LAUNCH
+        set(value) = prefs.edit().putString("demoKind", value.name).apply()
+    var demoGps: GpsKind?
+        get() = GpsKind.entries.find { it.name == prefs.getString("demoGps", null) }
+        set(value) = prefs.edit().putString("demoGps", value?.name).apply()
+    var demoObd: Boolean
+        get() = prefs.getBoolean("demoObd", true)
+        set(value) = prefs.edit().putBoolean("demoObd", value).apply()
+
     var demo: Boolean
         get() = demoMaxima != null
         set(on) {

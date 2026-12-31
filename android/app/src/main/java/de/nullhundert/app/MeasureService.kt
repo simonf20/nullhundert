@@ -339,7 +339,7 @@ class MeasureService : MediaBrowserService() {
         val fresh = !started
         val kind = intent?.getStringExtra(EXTRA_DEMO)
         if (fresh && kind != null) {
-            demo = Demo(DemoKind.valueOf(kind), Runs.main, Runs.car, Runs.freshLoad, { onImu(it) }, ::onFix, ::onAir, ::onObd, ::onSensor)
+            demo = Demo(DemoKind.valueOf(kind), Runs.main, Runs.car, Runs.freshLoad, Runs.demoGps, Runs.demoObd, { onImu(it) }, ::onFix, ::onAir, ::onObd, ::onSensor)
             Runs.demo = true
         }
         prepare()

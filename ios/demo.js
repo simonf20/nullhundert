@@ -6,7 +6,7 @@ import { NO_LOAD } from './leistung';
 
 export const DEMOS = [
   ['launch', 'Aus dem Stand'], ['quarter', 'Viertelmeile'], ['back', 'Aus dem Stand, Gegenrichtung'], ['rolling', 'Aus der Fahrt'],
-  ['brake', 'Vollbremsung'], ['curves', 'Kurvige Strecke'], ['poor', 'Eingeschränkte GPS-Genauigkeit'], ['racebox', 'Aus dem Stand mit RaceBox'], ['dragy', 'Aus dem Stand mit dragy'],
+  ['brake', 'Vollbremsung'], ['curves', 'Kurvige Strecke'], ['poor', 'Eingeschränkte GPS-Genauigkeit'],
 ];
 
 const G = 9.81;
@@ -46,7 +46,7 @@ function plan(kind, main, pull, grade) {
       },
     };
   }
-  if (kind === 'launch' || ['back', 'poor', 'racebox', 'dragy'].includes(kind)) {
+  if (kind === 'launch' || ['back', 'poor'].includes(kind)) {
     const top = kmh(Math.min(215, Math.max(rises ? main.to : 0, 100) * 1.06));
     let lifted = false;
     return {
@@ -146,9 +146,10 @@ class Engine {
 
 /**
  * Spielt eine Fahrt in Echtzeit ab. Liegt die App im Hintergrund, macht die Demo dort Pause und danach weiter.
+ * setup = { kind aus DEMOS, gps: 'racebox', 'dragy' oder null für den Sensor im iPhone, obd: mit OBD-Adapter }
  * onEnd kommt ein paar Sekunden nach dem Ende. Liefert eine Funktion zum Abbrechen.
  */
-export function startDemo(kind, { main, car, load }, target, onEnd) {
+export function startDemo({ kind, gps = null, obd = true }, { main, car, load }, target, onEnd) {
   const grade = kind === 'back' ? -0.025 : 0.005; // bergab zählt der Lauf nicht
   const drive = plan(kind, main, fullThrottle(car, load), grade);
   let { v } = drive;
@@ -161,9 +162,9 @@ export function startDemo(kind, { main, car, load }, target, onEnd) {
   let last = Date.now();
   const engine = new Engine(car);
   // RaceBox und dragy: Die Demo packt ihre Werte wie das Gerät in Bluetooth-Stücke und liest sie wieder aus
-  const device = GPS_KINDS[kind];
-  const stream = device && new GpsStream(kind, ({ time, ...fix }) => target.onFix({ ...fix, t: time, place: [48.7, 11.5] }), null, ({ time, ...force }) => target.onImu({ ...force, t: time }));
-  const boxed = kind === 'racebox'; // Dann kommt auch die Beschleunigung vom Gerät
+  const device = GPS_KINDS[gps];
+  const stream = device && new GpsStream(gps, ({ time, ...fix }) => target.onFix({ ...fix, t: time, place: [48.7, 11.5] }), null, ({ time, ...force }) => target.onImu({ ...force, t: time }));
+  const boxed = gps === 'racebox'; // Dann kommt auch die Beschleunigung vom Gerät
   if (boxed) target.onSensor?.(true);
   let sum = [0, 0, 0];
   const id = setInterval(() => {
@@ -186,10 +187,10 @@ export function startDemo(kind, { main, car, load }, target, onEnd) {
       const force = [side + noise(0.1), a + G * grade + noise(0.1), G + noise(0.1)];
       if (boxed) sum = sum.map((v, i) => v + force[i]);
       else target.onImu({ t, x: force[0], y: force[1], z: force[2] });
-      if (step % 10 === 0) target.onObd(t, engine.next(t, v, a));
+      if (obd && step % 10 === 0) target.onObd(t, engine.next(t, v, a));
       if (device && step % (100 / device.rate) === 0) {
-        const bytes = packMessage(kind, 200000 + t, {
-          speed: Math.max(0, v + (v > 0 ? noise(0.03) : 0)), sigma: 0.05, accuracy: 0.4, altitude: 370 + height, altitudeSigma: 0.7, course, lat, lon,
+        const bytes = packMessage(gps, 200000 + t, {
+          speed: Math.max(0, v + (v > 0 ? noise(0.03) : 0)), sigma: 0.05, accuracy: kind === 'poor' && t > STAND + 1 ? 22 : 0.4, altitude: 370 + height, altitudeSigma: 0.7, course, lat, lon,
         }, boxed ? Object.fromEntries(['x', 'y', 'z'].map((key, i) => [key, sum[i] / (step ? 100 / device.rate : 1)])) : undefined);
         sum = [0, 0, 0];
         const arrived = t + 0.03 + Math.random() * 0.03;

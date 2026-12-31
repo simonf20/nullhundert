@@ -11,12 +11,14 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
@@ -247,4 +249,42 @@ fun SignalPicker(state: UiState, onPick: (Signal) -> Unit) {
         }
     }
     Soft(stringResource(R.string.signal_hint), Modifier.padding(horizontal = 4.dp))
+}
+
+private val DEMOS = listOf(
+    DemoKind.LAUNCH to R.string.demo_launch, DemoKind.QUARTER to R.string.demo_quarter, DemoKind.BACK to R.string.demo_back, DemoKind.ROLLING to R.string.demo_rolling,
+    DemoKind.BRAKE to R.string.demo_brake, DemoKind.CURVES to R.string.demo_curves, DemoKind.POOR_GPS to R.string.demo_poor
+)
+
+/** Seite „Demo“: Fahrt und Geräte wählen. RaceBox und dragy schließen sich aus, der OBD-Adapter geht mit jedem GPS zusammen. */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun DemoPage(padding: PaddingValues, onStart: () -> Unit) = Page(padding) {
+    var kind by remember { mutableStateOf(Runs.demoKind) }
+    var gps by remember { mutableStateOf(Runs.demoGps) }
+    var obd by remember { mutableStateOf(Runs.demoObd) }
+    Heading(stringResource(R.string.demo_scene))
+    Group {
+        DEMOS.forEachIndexed { i, (each, name) ->
+            SegmentedListItem(
+                selected = each == kind, onClick = {
+                    kind = each
+                    Runs.demoKind = each
+                },
+                shapes = ListItemDefaults.segmentedShapes(i, DEMOS.size), colors = listColors(),
+                trailingContent = if (each != kind) null else { { Icon(painterResource(R.drawable.check), null) } }
+            ) { Text(stringResource(name)) }
+        }
+    }
+    Heading("GPS")
+    Choice(listOf(null, GpsKind.RACEBOX, GpsKind.DRAGY), gps, {
+        gps = it
+        Runs.demoGps = it
+    }) { it?.label ?: stringResource(R.string.inner_sensor) }
+    Heading(stringResource(R.string.obd_data))
+    SwitchItem(stringResource(R.string.device_obd), null, obd, 0, 1) {
+        obd = it
+        Runs.demoObd = it
+    }
+    Button(onStart, Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 56.dp)) { Text(stringResource(R.string.demo_play)) }
 }

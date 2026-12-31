@@ -47,7 +47,7 @@ const Sheet = ({ children }) => (
   <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.page}>{children}</ScrollView>
 );
 
-function CheckRow({ label, detail, on, locked, first, role = 'checkbox', onPress }) {
+export function CheckRow({ label, detail, on, locked, first, role = 'checkbox', onPress }) {
   const { C, s } = useTheme();
   return (
     <Pressable
