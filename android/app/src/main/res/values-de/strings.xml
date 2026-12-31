@@ -442,14 +442,12 @@
     <string name="power_missing">Zu wenige Fahrzeugdaten für die Auswertung.</string>
     <string name="power_missing_weight">Das Fahrzeug überträgt kein Drehmoment. Mit hinterlegtem Gewicht (Garage) wird es geschätzt.</string>
     <string name="power_partial">Bei Volllast sind höhere Werte möglich.</string>
-    <string name="power_pedal">Maximales Gaspedal: %1$s %%.</string>
-    <string name="power_pedal_second">Fahrt 2: %1$s %%.</string>
+    <string name="power_pedal">Maximale Gaspedalstellung: %1$s %%.</string>
     <string name="power_counts">Dies wird als Volllast gewertet.</string>
     <string name="shift_needs_full">Die Schaltempfehlung setzt eine Fahrt unter Volllast voraus.</string>
     <string name="at_rpm">bei %1$s %2$s</string>
     <string name="power_reported">Angabe des Steuergeräts einschließlich Motorreibung, daher tendenziell zu hoch.</string>
     <string name="power_from_weight">Geschätzt aus Beschleunigung und Gewicht.</string>
-    <string name="power_dashed">Gestrichelt Fahrt 2.</string>
     <string name="power_heat">Leistungsverlust je 10 °C höherer Ansauglufttemperatur: ca. %1$s %3$s (aus %2$d Fahrten).</string>
     <string name="condition">Zustand</string>
     <string name="condition_none">Zu wenige Fahrzeugdaten für diese Auswertung.</string>
@@ -711,8 +709,6 @@
     <string name="spot_forget">Startpunkt löschen</string>
     <string name="spot_kept_text">Ziel: %1$s. Startpunkt gespeichert. Nach dem Start der Messung wird die Restentfernung angezeigt und angesagt.</string>
     <string name="spot_same">gleicher Startpunkt</string>
-    <string name="spot_first">Startpunkt von Fahrt 1 verwenden</string>
-    <string name="spot_kept">Startpunkt gespeichert</string>
     <string name="compare_title">Zwei Fahrten vergleichen</string>
     <string name="compare_two">Voraussetzung sind mindestens zwei gemessene Fahrten.</string>
     <string name="swap">Tauschen</string>
@@ -742,6 +738,15 @@
     <string name="detail_retards">Rücknahmen ab 4°</string>
     <string name="detail_timing">Zündwinkel, Mittel</string>
     <string name="detail_timing_min">Zündwinkel, min.</string>
+    <string name="detail_actual">Ist, Mittel</string>
+    <string name="detail_mixture">Gemisch</string>
+    <string name="detail_supply">Kraftstoff</string>
+    <string name="detail_used">Verbrauch der Fahrt</string>
+    <string name="detail_cat_front">Kat vorn, max.</string>
+    <string name="detail_cat_rear">Kat hinten, max.</string>
+    <string name="detail_volt_min">Spannung, min.</string>
+    <string name="detail_volt_max">Spannung, max.</string>
+    <string name="via_obd">%1$s über OBD</string>
     <string name="detail_mix">Gemisch und Kraftstoff</string>
     <string name="detail_lambda">Lambda, Mittel</string>
     <string name="detail_lambda_max">Lambda, max.</string>
@@ -760,7 +765,6 @@
     <string name="detail_coolant">Kühlwasser, max.</string>
     <string name="detail_oil">Öl, max.</string>
     <string name="detail_exhaust">Abgas, max.</string>
-    <string name="detail_cat">Katalysator, max.</string>
     <string-array name="news_1_28">
         <item>Alle Texte der App sachlicher und fachlicher formuliert</item>
         <item>Interaktiver Link: deutlich kürzer, damit Messenger ihn nicht mehr abschneiden</item>
@@ -771,6 +775,8 @@
         <item>Vergleich: Antippen der Legende hebt eine Fahrt hervor und zeigt ihre Werte mit Differenz</item>
         <item>Leistungskurve im Vergleich: Reibung wahlweise abziehen</item>
         <item>Kalibrierung: bleibt auch auf kurvigen Strecken genau</item>
+        <item>Vergleich: Leistungskurve oben, Fahrt 1 oder 2 hervorheben, neue Tabelle „Teildistanzen“</item>
+        <item>Analyse: mehr Bereiche zum Wischen, mit Bewertung auf jeder Seite</item>
         <item>Leuchtrand und Wachsender Rand folgen den runden Ecken des Displays</item>
         <item>Optik: Statusbar einstellbar, Kopfleiste ab Werk transparent</item>
     </string-array>

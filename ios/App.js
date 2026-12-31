@@ -1094,7 +1094,7 @@ function Main() {
       onPress: () => setPair(r === [second, first][n] ? [second.time, first.time] : n ? [first.time, r.time] : [r.time, second?.time ?? null]),
     }))),
     onShare: (infos) => shareText(promptForPair([first, second], infos, settings, inRuns(settings))),
-    onSwap: () => setPair([second.time, first.time]), spot, onSpot: first && startOf(first) && (!first.demo) ? keepSpot : undefined,
+    onSwap: () => setPair([second.time, first.time]),
   };
   const engineMenu = engineRuns.length > 1 ? {
     title: t('Fahrt auswerten'), icon: 'clock.arrow.circlepath', label: clock(engineRun), hint: t('Fahrt {x}, ändern', { x: date(engineRun) }),

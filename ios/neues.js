@@ -17,6 +17,8 @@ const NEWS = [
     'Vergleich: Antippen der Legende hebt eine Fahrt hervor und zeigt ihre Werte mit Differenz',
     'Leistungskurve im Vergleich: Reibung wahlweise abziehen',
     'Kalibrierung: bleibt auch auf kurvigen Strecken genau',
+    'Vergleich: Leistungskurve oben, Fahrt 1 oder 2 hervorheben, neue Tabelle „Teildistanzen“',
+    'Analyse: mehr Bereiche zum Wischen, mit Bewertung auf jeder Seite',
     'Leuchtrand und Wachsender Rand folgen den runden Ecken des Displays',
     'Optik: Statusbar einstellbar, Kopfleiste ab Werk transparent',
   ]],

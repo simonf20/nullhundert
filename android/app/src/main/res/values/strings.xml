@@ -444,14 +444,12 @@
     <string name="power_missing">Not enough vehicle data for the evaluation.</string>
     <string name="power_missing_weight">The vehicle does not report torque. With the weight stored in the garage it is estimated.</string>
     <string name="power_partial">Higher values are possible at full load.</string>
-    <string name="power_pedal">Maximum accelerator: %1$s %%.</string>
-    <string name="power_pedal_second">Run 2: %1$s %%.</string>
+    <string name="power_pedal">Maximum pedal position: %1$s %%.</string>
     <string name="power_counts">This is treated as full load.</string>
     <string name="shift_needs_full">The shift recommendation requires a full-load run.</string>
     <string name="at_rpm">at %1$s %2$s</string>
     <string name="power_reported">As reported by the engine control unit including engine friction, therefore tends to read high.</string>
     <string name="power_from_weight">Estimated from acceleration and weight.</string>
-    <string name="power_dashed">Dashed: run 2.</string>
     <string name="power_heat">Power loss per 10 °C higher intake air temperature: approx. %1$s %3$s (from %2$d runs).</string>
     <string name="condition">Condition</string>
     <string name="condition_none">Not enough vehicle data for this evaluation.</string>
@@ -713,8 +711,6 @@
     <string name="spot_forget">Delete starting point</string>
     <string name="spot_kept_text">Goal: %1$s. Starting point saved. After starting the measurement the remaining distance is shown and announced.</string>
     <string name="spot_same">same starting point</string>
-    <string name="spot_first">Use starting point of run 1</string>
-    <string name="spot_kept">Starting point saved</string>
     <string name="compare_title">Compare two runs</string>
     <string name="compare_two">Requires at least two measured runs.</string>
     <string name="swap">Swap</string>
@@ -744,6 +740,15 @@
     <string name="detail_retards">Retards from 4°</string>
     <string name="detail_timing">Timing, average</string>
     <string name="detail_timing_min">Timing, min.</string>
+    <string name="detail_actual">Actual, mean</string>
+    <string name="detail_mixture">Mixture</string>
+    <string name="detail_supply">Fuel</string>
+    <string name="detail_used">Fuel used in run</string>
+    <string name="detail_cat_front">Cat front, max.</string>
+    <string name="detail_cat_rear">Cat rear, max.</string>
+    <string name="detail_volt_min">Voltage, min.</string>
+    <string name="detail_volt_max">Voltage, max.</string>
+    <string name="via_obd">%1$s via OBD</string>
     <string name="detail_mix">Mixture and fuel</string>
     <string name="detail_lambda">Lambda, average</string>
     <string name="detail_lambda_max">Lambda, max.</string>
@@ -762,7 +767,6 @@
     <string name="detail_coolant">Coolant, max.</string>
     <string name="detail_oil">Oil, max.</string>
     <string name="detail_exhaust">Exhaust, max.</string>
-    <string name="detail_cat">Catalyst, max.</string>
     <string-array name="news_1_28">
         <item>All texts in the app phrased more technically and precisely</item>
         <item>Interactive link: much shorter so that messengers no longer cut it off</item>
@@ -773,6 +777,8 @@
         <item>Comparison: tapping the legend highlights a run and shows its values with the difference</item>
         <item>Power curve in the comparison: friction can be subtracted optionally</item>
         <item>Calibration: stays accurate on winding roads</item>
+        <item>Comparison: power curve on top, highlight run 1 or 2, new table “Partial distances”</item>
+        <item>Analysis: more areas to swipe through, with an assessment on each page</item>
         <item>Glowing edge and growing edge follow the rounded corners of the display</item>
         <item>Appearance: status bar settings, top app bar transparent by default</item>
     </string-array>

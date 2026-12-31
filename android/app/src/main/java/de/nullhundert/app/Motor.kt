@@ -414,35 +414,49 @@ object Motor {
         val short = full(ObdValue.TRIM_SHORT)
         val long = span(data[ObdValue.TRIM_LONG])
         val intake = span(data[ObdValue.INTAKE])
-        val cat = max(span(data[ObdValue.CAT_FRONT])?.max ?: 0.0, span(data[ObdValue.CAT_REAR])?.max ?: 0.0)
+        val wish = shortfall(data, ObdValue.TORQUE_GOAL, ObdValue.TORQUE, parts)?.takeIf { it.second > 0 }
+        val mixture = listOfNotNull(
+            mix?.let { Detail(R.string.detail_lambda, it.mean, "", 2) }, mix?.let { Detail(R.string.detail_lambda_max, it.max, "", 2) },
+            full(ObdValue.LAMBDA)?.let { Detail(R.string.obd_lambda, it.mean, "", 2) },
+            if (short == null && long == null) null else Detail(R.string.detail_trim, (short?.mean ?: 0.0) + (long?.mean ?: 0.0), "%", 1)
+        )
+        val supply = listOfNotNull(
+            rail?.let { Detail(R.string.detail_rail_min, it.min, "bar", 0) }, rail?.let { Detail(R.string.detail_rail_max, it.max, "bar", 0) },
+            full(ObdValue.FUEL)?.let { Detail(R.string.detail_fuel, it.max, "l/h", 0) },
+            data[ObdValue.FUEL]?.takeIf { it.size > 1 }?.let { rows -> Detail(R.string.detail_used, rows.zipWithNext { a, b -> (a.value + b.value) / 2 * (b.t - a.t) / 3.6 }.sum(), "ml", 0) },
+            full(ObdValue.INJECT)?.let { Detail(R.string.obd_inject, it.mean, "°", 0) }
+        )
+        val apart = mixture.size > 1 && supply.size > 1 // Allein lohnt ein einzelner Wert keine Seite
+        val fumes = listOfNotNull(
+            span(data[ObdValue.EXHAUST])?.let { Detail(R.string.detail_exhaust, it.max, "°C", 0) },
+            span(data[ObdValue.CAT_FRONT])?.let { Detail(R.string.detail_cat_front, it.max, "°C", 0) }, span(data[ObdValue.CAT_REAR])?.let { Detail(R.string.detail_cat_rear, it.max, "°C", 0) }
+        )
         return listOf(
             DetailGroup(R.string.obd_boost, listOfNotNull(
                 boost?.let { Detail(R.string.boost_max, it.max, "bar", 2) }, boost?.let { Detail(R.string.boost_at, turn(it.rpm), rpm, 0) },
                 boost?.build?.let { Detail(R.string.boost_build, it, "s", 1) }, boost?.buildRpm?.let { Detail(R.string.boost_there, turn(it), rpm, 0) },
                 push?.let { Detail(R.string.detail_goal, it.second, "bar", 2) }, push?.let { Detail(R.string.detail_gap, -it.first, "bar", 2) }
             )),
+            DetailGroup(R.string.check_torque_goal, wish?.let { (gap, goal) ->
+                listOf(Detail(R.string.detail_actual, goal - gap, "Nm", 0), Detail(R.string.detail_goal, goal, "Nm", 0), Detail(R.string.detail_gap, -gap, "Nm", 0), Detail(R.string.detail_gap, -100 * gap / goal, "%", 1))
+            }.orEmpty()),
             DetailGroup(R.string.detail_knock, listOfNotNull(
                 retard?.let { Detail(R.string.detail_retard, it.first, "°", 1) }, retard?.takeIf { it.first >= RETARD }?.let { Detail(R.string.boost_at, turn(it.second), rpm, 0) },
                 retard?.let { Detail(R.string.detail_retards, it.third.toDouble(), "", 0) },
                 timing?.let { Detail(R.string.detail_timing, it.mean, "°", 1) }, timing?.let { Detail(R.string.detail_timing_min, it.min, "°", 1) }
             )),
-            DetailGroup(R.string.detail_mix, listOfNotNull(
-                mix?.let { Detail(R.string.detail_lambda, it.mean, "", 2) }, mix?.let { Detail(R.string.detail_lambda_max, it.max, "", 2) },
-                full(ObdValue.LAMBDA)?.let { Detail(R.string.obd_lambda, it.mean, "", 2) },
-                rail?.let { Detail(R.string.detail_rail_min, it.min, "bar", 0) }, rail?.let { Detail(R.string.detail_rail_max, it.max, "bar", 0) },
-                full(ObdValue.FUEL)?.let { Detail(R.string.detail_fuel, it.max, "l/h", 0) },
-                if (short == null && long == null) null else Detail(R.string.detail_trim, (short?.mean ?: 0.0) + (long?.mean ?: 0.0), "%", 1),
-                full(ObdValue.INJECT)?.let { Detail(R.string.obd_inject, it.mean, "°", 0) }
-            )),
+            DetailGroup(R.string.detail_mixture, if (apart) mixture else emptyList()), DetailGroup(R.string.detail_supply, if (apart) supply else emptyList()),
+            DetailGroup(R.string.detail_mix, if (apart) emptyList() else mixture + supply),
             DetailGroup(R.string.detail_air, listOfNotNull(
                 full(ObdValue.MAF)?.let { Detail(R.string.detail_maf, it.max, "g/s", 0) }, full(ObdValue.FILL)?.let { Detail(R.string.detail_fill, it.max, "%", 0) },
                 full(ObdValue.LOAD)?.let { Detail(R.string.detail_load, it.max, "%", 0) }, full(ObdValue.THROTTLE)?.let { Detail(R.string.detail_throttle, it.min, "%", 0) }
             )),
             DetailGroup(R.string.detail_heat, listOfNotNull(
                 intake?.let { Detail(R.string.detail_intake, it.first, "°C", 0) }, intake?.let { Detail(R.string.detail_intake_rise, it.max - it.first, "°C", 0) },
-                span(data[ObdValue.COOLANT])?.let { Detail(R.string.detail_coolant, it.max, "°C", 0) }, span(data[ObdValue.OIL])?.let { Detail(R.string.detail_oil, it.max, "°C", 0) },
-                span(data[ObdValue.EXHAUST])?.let { Detail(R.string.detail_exhaust, it.max, "°C", 0) }, if (cat > 0) Detail(R.string.detail_cat, cat, "°C", 0) else null
-            ))
+                span(data[ObdValue.COOLANT])?.let { Detail(R.string.detail_coolant, it.max, "°C", 0) }, span(data[ObdValue.OIL])?.let { Detail(R.string.detail_oil, it.max, "°C", 0) }
+            ) + if (fumes.size > 1) emptyList() else fumes),
+            DetailGroup(R.string.check_exhaust, fumes),
+            DetailGroup(R.string.obd_volt, span(data[ObdValue.VOLT])?.let { listOf(Detail(R.string.detail_volt_min, it.min, "V", 1), Detail(R.string.detail_volt_max, it.max, "V", 1)) }.orEmpty())
         ).filter { it.items.size > 1 }
     }
 

@@ -687,7 +687,7 @@ class MainActivity : ComponentActivity() {
                 Modifier.nestedScroll(scroll.nestedScrollConnection).nestedScroll(rolling),
                 containerColor = ground,
                 topBar = {
-                    Column(if (state.clearTop) Modifier else Modifier.glassOver(glass, head, ground)) {
+                    Column(if (state.clearTop) Modifier.clearOver(head) else Modifier.glassOver(glass, head, ground)) {
                         MediumFlexibleTopAppBar(
                             title = {
                                 val name = when {
@@ -810,7 +810,7 @@ class MainActivity : ComponentActivity() {
                                 CompareView(state, a, b, { n, run ->
                                     // Wer die andere Fahrt wählt, tauscht beide
                                     if (n == 0) pick(run, if (run.time == b?.time) a else b) else pick(if (run.time == a?.time) b else a, run)
-                                }, { pick(b, a) }, ::keepSpot, ::shareText) { dialog = "demo" }
+                                }, { pick(b, a) }, ::shareText) { dialog = "demo" }
                             }
                             "runs" -> RunsPage(state, padding, { openedTime = it.time }, { openedDrive = it.time }, ::chooseFile)
                             "run" -> opened?.let { run ->
