@@ -348,11 +348,13 @@ function Main() {
     const known = now.current.settings.learned[learnedKey()];
     box.current = new GearBox(known?.gears);
     carSpeed.current = new CarSpeed(known?.speed);
+    log.pedal = known?.pedal ?? null;
   }
   function remember() {
     const key = learnedKey();
     const gears = box.current.table;
-    if (gears.length) setSettings((s) => ({ ...s, learned: { ...s.learned, [key]: { gears, speed: carSpeed.current.known } } }));
+    const { pedal } = log;
+    if (gears.length || pedal) setSettings((s) => ({ ...s, learned: { ...s.learned, [key]: { gears, speed: carSpeed.current.known, ...(pedal && { pedal }) } } }));
   }
   /** Ergänzt den Gang und merkt sich die Werte. Liefert das Tempo als Messwert, wenn es vom Adapter kommen soll. */
   function takeObd(t, raw) {

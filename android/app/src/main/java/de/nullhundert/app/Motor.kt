@@ -74,7 +74,7 @@ object Motor {
 
     private const val PS = 7023.5 // Nm · U/min je PS
     private const val ENOUGH = 3 // so viele Werte braucht ein Mittel oder ein kleinster Wert
-    private const val FULL = 90 // % Gaspedal, ab hier gilt Vollgas
+    private const val FULL = 85 // % vom Weg des Gaspedals, ab hier gilt Vollgas
     private const val BIN = 250 // U/min
     private const val G = 9.81
     private const val STEP = 0.1
@@ -201,6 +201,18 @@ object Motor {
         return parts
     }
 
+    /**
+     * Fahrzeugdaten eines Laufs mit nachgerechnetem Gang. Während der Fahrt kennt die App die Übersetzungen womöglich noch nicht.
+     * Hinterher zeigt jeder Sprung von Drehzahl zu Tempo einen Gangwechsel, gezählt wird ab dem Anfahren oder nach den gelernten Verhältnissen.
+     */
+    fun withGears(run: SavedRun, gears: List<GearRatio>): Map<ObdValue, List<ObdPoint>> {
+        val obd = run.info.obd
+        if (!hasRpm(run) || run.car?.fuel == "E") return obd
+        val data = Data(run.result.curve, obd)
+        val rows = gearParts(data, lagOf(data), gears).flatMap { p -> p.gear?.let { listOf(ObdPoint(p.from, it.toDouble()), ObdPoint(p.to, it.toDouble())) }.orEmpty() }
+        return if (rows.isEmpty()) obd else obd + (ObdValue.GEAR to rows)
+    }
+
     /** Drehmoment ohne Angabe des Autos: aus Beschleunigung und Gewicht, grob. */
     private fun torqueFromDriving(curve: List<Float>, kg: Double?, rpm: Double, t: Double): Double? {
         val a = speedAt(curve, t - 0.3) ?: return null
@@ -216,10 +228,12 @@ object Motor {
      * Viele Autos melden am Gaspedal die Spannung des Fühlers, etwa 15 % ohne und 80 % mit Vollgas. Dann rechnet die App auf 0 bis 100 % um.
      * Wer nie richtig Gas gab, soll dabei nicht auf Vollgas kommen.
      */
-    private fun pedalOf(rows: List<ObdPoint>): List<ObdPoint> {
+    private fun pedalOf(rows: List<ObdPoint>, range: List<Double>): List<ObdPoint> {
         if (rows.isEmpty()) return rows
-        val low = rows.minOf { it.value }
-        val high = rows.maxOf { it.value }
+        // range = kleinster und größter Wert, den das Auto je gemeldet hat. Daran zeigt sich, wo bei ihm der Anschlag liegt.
+        val all = rows.map { it.value } + range
+        val low = all.min()
+        val high = all.max()
         val offset = low >= 5 && low < 30
         if (high >= 92 || high < if (offset) 65 else 75) return rows
         val zero = if (offset) low else 0.0
@@ -506,7 +520,7 @@ object Motor {
     /** kg = Gewicht mit Fahrer, codes = gespeicherte Fehler, null = unbekannt, gears = gelernte Verhältnisse des Autos. Mit ccm zieht die App die eigene Reibung des Motors vom gemeldeten Drehmoment ab, negativ rechnet sie sie dazu. goalCcm = dasselbe für das vorgegebene Drehmoment, null = nicht vergleichbar. */
     fun analyse(
         curve: List<Float>, obd: Map<ObdValue, List<ObdPoint>>, kg: Double? = null, fuel: String? = null, codes: List<String>? = null,
-        gears: List<GearRatio> = emptyList(), ccm: Int = 0, goalCcm: Int? = 0
+        gears: List<GearRatio> = emptyList(), ccm: Int = 0, goalCcm: Int? = 0, pedal: List<Double> = emptyList()
     ): EngineInfo {
         val rpms = obd[ObdValue.RPM]
         val torques = obd[ObdValue.TORQUE]
@@ -516,7 +530,7 @@ object Motor {
         // Die Vorgabe meldet das Auto immer mit der Reibung. Zum Vergleich braucht sie dieselbe Grundlage wie der Istwert, sonst fehlt sie.
         if (goalCcm == null) values = values - ObdValue.TORQUE_GOAL
         else obd[ObdValue.TORQUE_GOAL]?.takeIf { goalCcm != 0 }?.let { values = values + (ObdValue.TORQUE_GOAL to less(it, goalCcm)) }
-        obd[ObdValue.PEDAL]?.let { values = values + (ObdValue.PEDAL to pedalOf(it)) }
+        obd[ObdValue.PEDAL]?.let { values = values + (ObdValue.PEDAL to pedalOf(it, pedal)) }
         val data = Data(curve, values)
         val lag = lagOf(data)
         val parts = gearParts(data, lag, gears)

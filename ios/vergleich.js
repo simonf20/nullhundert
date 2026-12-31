@@ -8,7 +8,7 @@ import { carOf, toPs } from './garage';
 import { date, marksOf, maximaOf, rolloutOf, steps, timingFor, wayOf } from './laeufe';
 import { estimate } from './leistung';
 import { hasEngine, headFigures } from './motor';
-import { PowerCurve, engineOf, stateName } from './motorseite';
+import { PowerCurve, engineOf, gearedRun, stateName } from './motorseite';
 import { shiftName } from './motortext';
 import { VALUES } from './obd';
 import { decimal, t, unitText } from './sprache';
@@ -65,6 +65,7 @@ export function CompareView({ pair: [a, b], about, onPick, onSwap, onShare, onNe
   const both = a && b;
   const motor = both && [a, b].every((r) => hasEngine(r, carOf(r, cfg)));
   const [ia, ib] = useMemo(() => (motor ? [engineOf(a, cfg), engineOf(b, cfg)] : [null, null]), [a, b, cfg.learned, cfg.cars, cfg.grossCurve]);
+  const [ga, gb] = useMemo(() => (both ? [gearedRun(a, cfg), gearedRun(b, cfg)] : [a, b]), [a, b, cfg.learned]);
   const place = useMemo(() => both && apart(a, b), [a, b]);
   const [front, setFront] = useState(0); // hervorgehobene Fahrt im Diagramm
   if (!both) {
@@ -137,7 +138,7 @@ export function CompareView({ pair: [a, b], about, onPick, onSwap, onShare, onNe
       <View style={s.card}>
         <Text accessibilityRole="header" style={[s.strong, { marginBottom: 10 }]}>{t('Verlauf')}</Text>
         <RunChips front={front} onFront={setFront} />
-        <PairCharts key={`${a.time} ${b.time}`} run={a} other={b} front={front} cfg={cfg} keys={wanted} />
+        <PairCharts key={`${a.time} ${b.time}`} run={ga} other={gb} front={front} cfg={cfg} keys={wanted} />
       </View>
 
       <Table

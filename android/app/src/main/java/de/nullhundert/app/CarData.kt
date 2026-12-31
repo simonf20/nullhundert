@@ -34,19 +34,27 @@ object CarData {
 
     private fun gearsOf(o: JSONObject?) = o?.optJSONArray("gears")?.rows().orEmpty().map { GearRatio(it.getDouble(0), it.getInt(1)) }
 
+    /** Kleinste und größte Pedalstellung, die das Auto des Laufs je gemeldet hat */
+    fun pedal(run: SavedRun): List<Double> = pedalOf(stored().optJSONObject(if (run.info.demo) DEMO else run.owner)) + listOfNotNull(Runs.highest.obd[ObdValue.PEDAL].takeIf { !run.info.demo && run.owner == owner })
+
+    private fun pedalOf(o: JSONObject?) = o?.optJSONArray("pedal")?.let { listOf(it.getDouble(0), it.getDouble(1)) }.orEmpty()
+
     /** Zu Beginn einer Messung: das Gelernte des gewählten Autos. */
     fun recall() {
         val known = stored().optJSONObject(owner)
         box = GearBox(gearsOf(known))
+        Runs.log.pedal = pedalOf(known).takeIf { it.size == 2 }?.let { it[0] to it[1] }
         speed = CarSpeed(known?.optJSONObject("speed")?.let { SpeedFit(it.getDouble("factor"), it.getDouble("delay")) } ?: SpeedFit())
     }
 
     fun remember() {
         val table = box.table
-        if (table.isEmpty()) return
+        val pedal = Runs.log.pedal
+        if (table.isEmpty() && pedal == null) return
         val fit = speed.fit
         val entry = JSONObject().put("gears", JSONArray(table.map { JSONArray(listOf(it.ratio, it.seen)) }))
             .put("speed", JSONObject().put("factor", fit.factor).put("delay", fit.delay))
+        if (pedal != null) entry.put("pedal", JSONArray(listOf(pedal.first, pedal.second)))
         val all = stored()
         entry.put("shift", all.optJSONObject(owner)?.optJSONObject("shift"))
         Runs.learned = all.put(owner, entry).toString()

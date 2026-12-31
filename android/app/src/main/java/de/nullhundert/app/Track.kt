@@ -112,7 +112,7 @@ object Track {
             resample(heights, curve.size, step, { it.t }, { it.height }).map { it - level }
         }
         // Fahrzeugdaten kommen mehrmals pro Sekunde und werden aufs Raster gebracht
-        val obd = run.info.obd.filterValues { it.isNotEmpty() }.mapValues { (_, points) -> resample(points, curve.size, step, { it.t }, { it.value }) }
+        val obd = Motor.withGears(run, CarData.gears(run)).filterValues { it.isNotEmpty() }.mapValues { (_, points) -> resample(points, curve.size, step, { it.t }, { it.value }) }
         return Channels(step, curve.map { it.toDouble() }, g, height, way.map { it - way[from] }, obd)
     }
 

@@ -7,7 +7,7 @@ import { CURVE_STEP } from './messung';
 import { withoutFriction } from './obd';
 
 const PS = 7023.5; // Nm · U/min je PS
-const FULL = 90; // % Gaspedal, ab hier gilt Vollgas
+const FULL = 85; // % vom Weg des Gaspedals, ab hier gilt Vollgas
 // So weit schwankt das Verhältnis innerhalb eines Gangs. Bei wenig Tempo wiegt der Messfehler mehr.
 const within = (kmh) => 0.04 + 1.2 / kmh;
 const BIN = 250; // U/min
@@ -68,11 +68,12 @@ export function lagOf({ curve, obd }) {
 
 /**
  * Viele Autos melden am Gaspedal die Spannung des Fühlers, etwa 15 % ohne und 80 % mit Vollgas. Dann rechnet die App auf 0 bis 100 % um.
+ * range = kleinster und größter Wert, den das Auto je gemeldet hat. Daran zeigt sich, wo bei ihm der Anschlag liegt.
  * Wer nie richtig Gas gab, soll dabei nicht auf Vollgas kommen.
  */
-export function pedalOf(rows) {
+export function pedalOf(rows, range = []) {
   if (!rows?.length) return rows;
-  const values = rows.map((r) => r[1]);
+  const values = [...rows.map((r) => r[1]), ...range];
   const [low, high] = [Math.min(...values), Math.max(...values)];
   const offset = low >= 5 && low < 30;
   if (high >= 92 || high < (offset ? 65 : 75)) return rows;
@@ -133,6 +134,16 @@ function gearParts({ curve, obd }, lag, gears) {
     before = part;
   }
   return parts;
+}
+
+/**
+ * Der Lauf mit nachgerechnetem Gang. Während der Fahrt kennt die App die Übersetzungen womöglich noch nicht.
+ * Hinterher zeigt jeder Sprung von Drehzahl zu Tempo einen Gangwechsel, gezählt wird ab dem Anfahren oder nach den gelernten Verhältnissen.
+ */
+export function withGears(run, gears = []) {
+  if (!((run?.obd?.rpm?.length ?? 0) > 5) || run.car?.fuel === 'E') return run;
+  const parts = gearParts(run, lagOf(run), gears).filter((p) => p.gear);
+  return parts.length ? { ...run, obd: { ...run.obd, gear: parts.flatMap((p) => [[p.from, p.gear], [p.to, p.gear]]) } } : run;
 }
 
 /** Drehmoment ohne Angabe des Autos: aus Beschleunigung und Gewicht, grob. */
@@ -395,13 +406,13 @@ export const isElectric = (run, car) => car?.fuel === 'E' && !!current(car).kg &
 export const hasEngine = (run, car) => ((run.obd?.rpm?.length ?? 0) > 5 || isElectric(run, car)) && !Object.keys(run.timings).some((key) => key.split('-').map(Number).reduce((a, b) => b < a));
 
 /** kg = Gewicht mit Fahrer, fuel = Kraftstoff des Autos, codes = gespeicherte Fehler oder undefined, gears = gelernte Verhältnisse des Autos (gaenge.js). ccm = Hubraum, dann zieht die App die eigene Reibung des Motors vom gemeldeten Drehmoment ab. Negativ rechnet sie sie dazu. goalCcm = dasselbe für das vorgegebene Drehmoment, null = nicht vergleichbar. */
-export function analyse(raw, { kg = null, fuel = null, codes, gears = [], ccm = null, goalCcm = 0 } = {}) {
+export function analyse(raw, { kg = null, fuel = null, codes, gears = [], pedal = [], ccm = null, goalCcm = 0 } = {}) {
   const run = { ...raw, obd: { ...raw.obd } };
   // Die Vorgabe meldet das Auto immer mit der Reibung. Zum Vergleich braucht sie dieselbe Grundlage wie der Istwert, sonst fehlt sie.
   if (goalCcm === null) delete run.obd.torqueGoal;
   else if (goalCcm && raw.obd.torqueGoal) run.obd.torqueGoal = raw.obd.torqueGoal.map(([t, nm]) => [t, withoutFriction({ torque: nm }, goalCcm, valueAt(raw.obd.rpm, t)).torque]);
   if (ccm && raw.obd.torque) run.obd.torque = raw.obd.torque.map(([t, nm]) => [t, withoutFriction({ torque: nm }, ccm, valueAt(raw.obd.rpm, t)).torque]);
-  if (raw.obd.pedal) run.obd.pedal = pedalOf(raw.obd.pedal);
+  if (raw.obd.pedal) run.obd.pedal = pedalOf(raw.obd.pedal, pedal);
   const lag = lagOf(run);
   const parts = gearParts(run, lag, gears);
   const { rows: torque, full } = torqueCurve(run, lag, kg);

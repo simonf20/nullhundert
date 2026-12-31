@@ -453,6 +453,8 @@ class ObdLog {
 
     /** nur ObdValue.LOW */
     val min = HashMap<ObdValue, Double>()
+    /** Kleinste und größte Pedalstellung dieses Autos, bleibt über die Läufe erhalten */
+    var pedal: Pair<Double, Double>? = null
     private var heard = 0L // Uhrzeit der letzten Werte in ms
     private var full: Map<ObdValue, Double> = emptyMap() // wie gross, nur jetzt gerade
 
@@ -472,6 +474,7 @@ class ObdLog {
     fun add(t: Double, values: Map<ObdValue, Double>, full: Map<ObdValue, Double> = emptyMap()) {
         this.full = full
         for ((key, value) in full) gross[key] = max(gross[key] ?: 0.0, value)
+        values[ObdValue.PEDAL]?.let { v -> pedal = pedal?.let { min(it.first, v) to max(it.second, v) } ?: (v to v) }
         heard = System.currentTimeMillis()
         rows.addLast(t to values)
         while (rows.first().first < t - KEEP) rows.removeFirst()

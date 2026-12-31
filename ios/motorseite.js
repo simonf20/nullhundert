@@ -7,7 +7,7 @@ import { EngineCharts, RunChips, Slider, scaleOf, sign } from './diagramm';
 import { powerName, shown, toPower, toUnit, turnPower, unitName } from './einheit';
 import { carOf, current, ownerOf } from './garage';
 import { date, headline, headlineUnit, headlineValue } from './laeufe';
-import { analyse, analyseElectric, hasEngine, heatEffect, isElectric, trendCheck, valueAt } from './motor';
+import { analyse, analyseElectric, hasEngine, heatEffect, isElectric, trendCheck, valueAt, withGears } from './motor';
 import { checkText, checkTitle, shiftName } from './motortext';
 import { freeKinds, shiftKind } from './schalten';
 import { decimal, t, unitText } from './sprache';
@@ -22,11 +22,16 @@ export function engineOf(run, cfg, codes) {
   const kg = car && current(car).kg ? current(car).kg + 75 * ((run.load?.people ?? 1) - 1) + (run.load?.extra ?? 0) : null;
   // Gemeldet ist das Drehmoment je nach Auto und Alter der Fahrt mit oder ohne die Reibung im Motor
   const ccm = car?.ccm ?? 0;
-  const info = analyse(run, { kg, fuel: car?.fuel ?? null, codes, ccm: cfg.grossCurve ? (run.net ? -ccm : 0) : run.net ? 0 : ccm, goalCcm: ccm ? (cfg.grossCurve ? 0 : ccm) : run.net ? null : 0, gears: cfg.learned[run.demo ? 'demo' : ownerOf(run)]?.gears });
+  const learned = cfg.learned[run.demo ? 'demo' : ownerOf(run)];
+  const highest = run.demo ? undefined : cfg.maxima?.[ownerOf(run)]?.obd?.pedal;
+  const info = analyse(run, { kg, fuel: car?.fuel ?? null, codes, ccm: cfg.grossCurve ? (run.net ? -ccm : 0) : run.net ? 0 : ccm, goalCcm: ccm ? (cfg.grossCurve ? 0 : ccm) : run.net ? null : 0, gears: learned?.gears, pedal: [...(learned?.pedal ?? []), ...(highest === undefined ? [] : [highest])] });
   if (!info.measured || !info.torque.length) return info;
   if (!ccm) return { ...info, friction: run.net ? 'without' : 'unknown' };
   return { ...info, friction: cfg.grossCurve ? 'with' : 'without', choice: true };
 }
+
+/** Der Lauf mit nachgerechnetem Gang, für die Diagramme */
+export const gearedRun = (run, cfg) => withGears(run, cfg.learned[run?.demo ? 'demo' : run && ownerOf(run)]?.gears);
 
 const COLORS = { torque: ['#B35A00', '#FF9F0A'], power: ['#0060DF', '#4C9BFF'] };
 const HEIGHT = 230;
@@ -348,6 +353,7 @@ export { hasEngine };
 export function EngineView({ run, runs, cfg, codes, onOpen, onShare, onDemo, onConnect, onNet, shift }) {
   const { C, s } = useTheme();
   const info = useMemo(() => run && engineOf(run, cfg, run.demo ? [] : codes), [run, codes, cfg.learned, cfg.cars, cfg.grossCurve]);
+  const geared = useMemo(() => gearedRun(run, cfg), [run, cfg.learned]);
   // Fahrten mit demselben Umbau, für den Einfluss der Wärme und den Vergleich mit früher
   const alike = useMemo(() => runs.filter((r) => run && hasEngine(r, carOf(r, cfg)) && !r.demo === !run.demo && stateName(r) === stateName(run)).slice(0, 12)
     .map((r) => ({ time: r.time, intake: r.obd?.intake?.[0][1], ps: fullPower(engineOf(r, cfg)) })).filter((e) => e.ps), [runs, run, cfg.grossCurve]);
@@ -383,7 +389,7 @@ export function EngineView({ run, runs, cfg, codes, onOpen, onShare, onDemo, onC
       <Shifts info={info} />
       <ShiftCoach shift={shift && shift(run, info)} cfg={cfg} info={info} />
       <Details details={info.details} checks={info.checks} />
-      <Values run={run} wanted={cfg.obdValues} />
+      <Values run={geared} wanted={cfg.obdValues} />
       <View style={s.list}><LinkRow first label={t('Mit KI analysieren')} onPress={() => onShare(info)} /></View>
       <Text style={[s.soft, styles.hint]}>{t('Übergibt Fragestellung und Messwerte als Text, z. B. an die Claude-App. Die Übertragung erfolgt erst nach Auswahl der App.')}</Text>
       <Text style={[s.soft, styles.hint]}>{t('Auswertung von Messwerten, keine Diagnose. Bei Warnleuchten oder auffälligen Geräuschen ist eine Werkstatt aufzusuchen.')}</Text>

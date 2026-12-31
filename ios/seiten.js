@@ -12,7 +12,7 @@ import { DeviceSettings } from './geraeteseiten';
 import { DRIVE_SPEEDS, MiniMap, Player, RUN_SPEEDS } from './abspielen';
 import { Charts, RunCharts } from './diagramm';
 import { ProCard } from './kaufseite';
-import { EngineView } from './motorseite';
+import { EngineView, gearedRun } from './motorseite';
 import { VERSION } from './neues';
 import { qualityRows } from './bericht';
 import { ToolList } from './werkzeugseite';
@@ -714,8 +714,9 @@ function Steps({ run, cfg }) {
 }
 
 /** Blatt mit den Einzelheiten eines Laufs. */
-export function RunDetails({ run, runs, cfg: settings, onFavorite, onDelete, onCar, onLoad, onMap, onEngine, onSpot }) {
+export function RunDetails({ run: opened, runs, cfg: settings, onFavorite, onDelete, onCar, onLoad, onMap, onEngine, onSpot }) {
   const { C, s } = useTheme();
+  const run = useMemo(() => gearedRun(opened, settings), [opened, settings.learned]);
   const [picked, setPicked] = useState(null); // angetippter Abschnitt, er bestimmt die große Zahl und den Ausschnitt im Diagramm
   const [jump, setJump] = useState(null); // angetippter Höchstwert, siehe placeOf
   const player = useMemo(() => new Player(finer(run, run.curve.length - 1) + 1, stepOf(run), RUN_SPEEDS), [run]);

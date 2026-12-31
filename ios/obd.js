@@ -400,6 +400,7 @@ const KEEP = 320; // s, länger als der längste Lauf
 /** Verlauf der letzten Minuten, dazu aktueller Wert und Maximum seit dem Beginn des Laufs. */
 export class ObdLog {
   constructor() {
+    this.pedal = null; // kleinste und größte Pedalstellung dieses Autos, bleibt über die Läufe erhalten
     this.reset();
   }
 
@@ -424,6 +425,7 @@ export class ObdLog {
     this.t = t;
     this.full = gross ?? {};
     for (const [key, v] of Object.entries(gross ?? {})) this.gross[key] = Math.max(this.gross[key] ?? 0, v);
+    if (values.pedal !== undefined) this.pedal = [Math.min(this.pedal?.[0] ?? 100, values.pedal), Math.max(this.pedal?.[1] ?? 0, values.pedal)];
     this.heard = Date.now();
     this.rows.push([t, values]);
     if (this.rows[0][0] < t - KEEP - 10) this.rows = this.rows.filter(([x]) => x >= t - KEEP);
