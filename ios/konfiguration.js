@@ -91,7 +91,7 @@ function ValueLists({ forces, keys, chosen, onForces, onKeys, hint }) {
     <>
       <Text accessibilityRole="header" style={s.heading}>{t('Fahrdynamik')}</Text>
       <PickList all={Object.keys(FORCES)} chosen={forces} names={(key) => [t(FORCES[key])]} onChange={onForces} />
-      <Text accessibilityRole="header" style={s.heading}>{t('Fahrzeugdaten (über OBD)')}</Text>
+      <Text accessibilityRole="header" style={s.heading}>{t('Fahrzeugdaten (OBD)')}</Text>
       {hint}
       <PickList quick all={keys} chosen={chosen} names={(key) => [t(VALUES[key].name), unitText(VALUES[key].unit)]} onChange={onKeys} />
     </>

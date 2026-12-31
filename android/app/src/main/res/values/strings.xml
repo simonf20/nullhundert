@@ -1016,7 +1016,7 @@
     <string name="values_after">Values after the run</string>
     <string name="scope_during">During the run</string>
     <string name="scope_after">After the run</string>
-    <string name="obd_data_via">Vehicle data (via OBD)</string>
+    <string name="obd_data_via">Vehicle data (OBD)</string>
     <string name="about">approx. %1$s</string>
     <string name="gps_rate">GPS sampling rate</string>
     <string name="obd_rate_rpm">OBD sampling rate, engine speed</string>

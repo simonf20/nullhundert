@@ -1014,7 +1014,7 @@
     <string name="values_after">Messwerte nach der Fahrt</string>
     <string name="scope_during">Während der Fahrt</string>
     <string name="scope_after">Nach der Fahrt</string>
-    <string name="obd_data_via">Fahrzeugdaten (über OBD)</string>
+    <string name="obd_data_via">Fahrzeugdaten (OBD)</string>
     <string name="about">ca. %1$s</string>
     <string name="gps_rate">GPS-Abtastrate</string>
     <string name="obd_rate_rpm">OBD-Abtastrate Drehzahl</string>

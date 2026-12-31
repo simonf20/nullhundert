@@ -56,7 +56,7 @@ const EN = {
   'ca. {x}': 'approx. {x}',
   'nicht verfügbar': 'not available',
   'noch nicht angelernt': 'not taught yet',
-  'Fahrzeugdaten (über OBD)': 'Vehicle data (via OBD)',
+  'Fahrzeugdaten (OBD)': 'Vehicle data (OBD)',
   'Fahrzeugdaten wie Drehmoment und Ladedruck': 'Vehicle data such as torque and boost',
   'Fahrzeug sicher abstellen. Zündung ein, Motor aus.': 'Park the vehicle safely. Ignition on, engine off.',
   'Pedal nicht berühren, bis die App weiterschaltet.': 'Do not touch the pedal until the app moves on.',
