@@ -175,6 +175,6 @@ export function linkOf(report) {
   const apart = (count - 1) / Math.max(1, n - 1);
   const thin = (list) => Array.from({ length: n }, (_, i) => list[Math.round(i * apart)]);
   const info = { ...head, step: head.step * apart, zero: head.zero / apart, marker: Math.round(head.marker / apart), series: series.map(({ data, ...one }) => one) };
-  const parts = [pack(thin(way).map(Math.round)), ...(track ? [0, 1].map((k) => pack(thin(track).map((p) => Math.round(p[k] * 1e5)))) : ['', '']), ...series.map(({ data, digits }) => pack(thin(data).map((v) => Math.round(v * 10 ** digits))))];
+  const parts = [pack(thin(way).map(Math.round)), ...(track ? [0, 1].map((k) => pack(thin(track).map((p) => Math.round(p[k] * 1e6)))) : ['', '']), ...series.map(({ data, digits }) => pack(thin(data).map((v) => Math.round(v * 10 ** digits))))];
   return `${VIEWER}#${[wrap(JSON.stringify(info)), ...parts].join('.')}`;
 }
