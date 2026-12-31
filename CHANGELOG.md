@@ -14,6 +14,7 @@
 - Große Karte: Über dem Diagramm stehen in einer Zeile die Werte der gewählten Größen, höchstens vier
 - Unterseiten: Der Abstand vom Kopf zur ersten Kachel ist so groß wie der zwischen den Kacheln
 - Demo: Fahrszenario, GPS (intern, RaceBox oder dragy) und OBD-Adapter sind frei kombinierbar, die Auswahl bleibt gespeichert
+- Ziel und Abschnitte: 60–100 km/h ist neu vorkonfiguriert, 0–200 und 60–100 kommen in bestehende Listen einmal dazu
 - Voreinstellungen: Kopfleiste transparent, Filter Button nur als Symbol, Statusbar in einer Kachel und ganz oben auf „Messen“ und „Live“. Der voreingestellte Wert steht in der Optik immer zuerst
 - Leuchtrand, Wachsender Rand und Schaltempfehlung am Rand folgen den runden Ecken des jeweiligen Displays. Der Radius kommt vom System, je Ecke einzeln
 
@@ -29,6 +30,7 @@
 - Große Karte: Beim Einklappen schiebt sich der untere Bereich aus dem Bild, statt seine Höhe zu ändern. Die Karte dahinter bleibt damit ruhig
 - Unterseiten: Der Abstand vom Kopf zur ersten Kachel ist so groß wie der zwischen den Kacheln
 - Demo: Fahrszenario, GPS (intern, RaceBox oder dragy) und OBD-Adapter sind frei kombinierbar, die Auswahl bleibt gespeichert
+- Ziel und Abschnitte: 60–100 km/h ist neu vorkonfiguriert, 0–200 und 60–100 kommen in bestehende Listen einmal dazu
 - Voreinstellungen: Kopfleiste transparent, Filter Button nur als Symbol, Statusbar in einer Kachel und ganz oben auf „Messen“ und „Live“. Der voreingestellte Wert steht in der Optik immer zuerst
 - Leuchtrand, Wachsender Rand und Schaltempfehlung am Rand folgen den runden Ecken des jeweiligen Displays, mit dem weichen Verlauf von Apple. Der Radius kommt aus der Größe des Displays, iOS nennt ihn nicht
 - Bestehende Einstellungen: Alte Voreinstellungen wechseln einmal auf die neuen

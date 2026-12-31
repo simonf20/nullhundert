@@ -218,6 +218,7 @@
     <string name="reset_text">Peak values and distance are reset. Saved runs are kept.</string>
     <string name="demo">Demo</string>
     <string name="demo_play">Start demo</string>
+    <string name="demo_inner">internal</string>
     <string name="demo_scene">Driving scenario</string>
     <string name="demo_launch">From a standstill</string>
     <string name="demo_back">From a standstill, opposite direction</string>

@@ -1059,6 +1059,11 @@ object Runs {
             splits = (splits - bends.toSet() + Split.WAYS + bends).distinct()
             prefs.edit().putBoolean("hasWays", true).putString("splits", splits.joinToString(",") { it.key }).apply()
         }
+        if (!prefs.getBoolean("has60", false)) {
+            // Einmalig beim Update auf 1.28.2 ergänzen
+            saveSplits(splits + Split(0, 200) + Split(60, 100), prefs.getString("main", null)?.let { Split.parse(it) } ?: main)
+            prefs.edit().putBoolean("has60", true).apply()
+        }
         prefs.getString("main", null)?.let { main = Split.parse(it) }
         range = prefs.getString("range", null)?.let { Split.parse(it) }
         try {

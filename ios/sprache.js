@@ -608,6 +608,7 @@ const EN = {
   '{x} Satelliten': '{x} satellites',
   'Quelle Gyrosensor: {x}': 'Gyro sensor source: {x}',
   'intern iPhone': 'internal iPhone',
+  'intern': 'internal',
   'Fahrtdetails: Startpunkt direkt unter der Karte. In der großen Karte blätterst du zwischen Diagramm, Werten und Koordinaten und wischst sie nach unten weg': 'Run details: starting point right below the map. In the large map you page between chart, values and coordinates and swipe them down',
   'Diagramm': 'Chart',
   'Werte': 'Values',

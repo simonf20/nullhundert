@@ -280,7 +280,7 @@ fun DemoPage(padding: PaddingValues, onStart: () -> Unit) = Page(padding) {
     Choice(listOf(null, GpsKind.RACEBOX, GpsKind.DRAGY), gps, {
         gps = it
         Runs.demoGps = it
-    }) { it?.label ?: stringResource(R.string.inner_sensor) }
+    }) { it?.label ?: stringResource(R.string.demo_inner) }
     Heading(stringResource(R.string.obd_data))
     SwitchItem(stringResource(R.string.device_obd), null, obd, 0, 1) {
         obd = it

@@ -35,7 +35,7 @@ import { MeasuredPicker, OptionList, TilePicker, ValuePicker, isTile, newOrder, 
 import { roadOf } from './leistung';
 import { Trip } from './strecke';
 import { LiveTracker } from './live';
-import { CURVE_STEP, DEFAULT_DISTANCES, DEFAULT_SPLITS, LAUNCH, Measurer, makeSplit, measured } from './messung';
+import { CURVE_STEP, DEFAULT_DISTANCES, DEFAULT_SPLITS, LAUNCH, Measurer, NEW_SPLITS, makeSplit, measured } from './messung';
 import { hasEngine, partnerFor, shiftTable } from './motor';
 import { SpotCaller, alike, approach, approachText, startOf } from './startpunkt';
 import { promptFor, promptForPair } from './motortext';
@@ -491,7 +491,7 @@ function Main() {
         setSettings((s) => ({
           looks: s.looks, demo: saved.demo ?? s.demo,
           // Seit 1.16 gibt es Strecken als Ziel. Wer vorher eigene Abschnitte hatte, bekommt sie einmal dazu.
-          splits: Array.isArray(saved.splits) && saved.splits.length ? sortSplits([...saved.splits.map(parseSplit), ...(saved.distances ? [] : DEFAULT_DISTANCES)]) : s.splits,
+          splits: Array.isArray(saved.splits) && saved.splits.length ? sortSplits([...saved.splits.map(parseSplit), ...(saved.distances ? [] : DEFAULT_DISTANCES), ...(fresh ? NEW_SPLITS : [])]) : s.splits,
           main: saved.main ? parseSplit(saved.main) : s.main,
           range: saved.range ? parseSplit(saved.range) : s.range,
           voice: saved.voice ?? s.voice,
