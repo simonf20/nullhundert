@@ -665,7 +665,7 @@
     <string name="record_all">Record all values for the analysis</string>
     <string name="record_all_on">Values not selected are also recorded for the analysis, but not shown as tiles on the “Measure” and “Live” tabs.</string>
     <string name="record_all_off">Only selected values are polled, at a higher rate. The analysis is then limited, for example condition and shift points.</string>
-    <string name="seen_hint">These values are shown in best values, run details, charts, map and comparison if they were recorded. What is recorded is set under “Measuring”.</string>
+    <string name="seen_hint">These values are shown in best values, run details, charts, map and comparison if they were recorded.</string>
     <string name="gps_source">GPS source</string>
     <string name="gyro_source">Gyro source</string>
     <string name="place_accuracy">Position accuracy</string>
@@ -1014,8 +1014,6 @@
     <string name="still_box">Do not move the RaceBox</string>
     <string name="values_during">Values during the run</string>
     <string name="values_after">Values after the run</string>
-    <string name="scope_during">During the run</string>
-    <string name="scope_after">After the run</string>
     <string name="obd_data_via">Vehicle data (OBD)</string>
     <string name="about">approx. %1$s</string>
     <string name="gps_rate">GPS sampling rate</string>
