@@ -716,8 +716,8 @@ function Main() {
   /** Status für CarPlay und Apple Watch: 1 = grün, 2 = orange, -1 = rot, 0 = nicht vorhanden. Reihenfolge GPS, Kalibrierung, OBD */
   const dotsNow = useRef(null);
   dotsNow.current = () => {
-    const { status: gps, aligned } = tracker.current();
-    return [gps.on && gps.good ? 1 : -1, aligned ? 1 : -1, onObd.on ? (onObd.untaught ? 2 : 1) : onObd.lost && Date.now() - onObd.lost < 600000 ? -1 : 0];
+    const { status: gps, aligned, settling } = tracker.current();
+    return [!gps.on ? -1 : gps.good ? 1 : 2, aligned ? 1 : settling ? 2 : -1, onObd.on ? (onObd.untaught ? 2 : 1) : onObd.lost && Date.now() - onObd.lost < 600000 ? -1 : 0];
   };
   const dotNames = ['GPS', t('Kalib.'), 'OBD'];
   const nearNow = useRef('');

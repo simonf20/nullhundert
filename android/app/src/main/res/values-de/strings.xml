@@ -690,7 +690,8 @@
     <string name="spot_far">Startpunkt %1$s entfernt</string>
     <string name="say_spot_in">Noch %1$d Meter</string>
     <string name="say_spot_go">Jetzt</string>
-    <string name="sats">%1$d Satelliten</string>
+    <string name="sats">%1$d Sat.</string>
+    <string name="settling_word">läuft</string>
     <string name="learn_source">Gyrosensor: %1$s</string>
     <string name="inner_sensor">intern Android</string>
     <string name="racebox">RaceBox</string>
