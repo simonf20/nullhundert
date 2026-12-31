@@ -510,7 +510,6 @@
     <string name="launch_normal">Normal</string>
     <string name="launch_high">High</string>
     <string name="launch_hint">With “Low” the launch is detected only at strong acceleration. Time is still measured from the first movement.</string>
-    <string name="g_circle">G circle</string>
     <string name="mark_set">Difference from here</string>
     <string name="mark_remove">Remove mark</string>
     <string name="level_time">Corrected time</string>
@@ -932,7 +931,7 @@
     <string name="pro_row_test">Unlocked, test version</string>
     <string name="pro_car">Android Auto and Wear OS</string>
     <string name="pro_car_detail">Start and stop measuring, change the goal and see results in the car and on your wrist</string>
-    <string name="pro_devices">Support for external GPS and OBD devices</string>
+    <string name="pro_devices">External GPS and OBD devices</string>
     <string name="pro_devices_detail">RaceBox and dragy integration for 25 Hz GPS, OBD2 (ELM327 BLE) for diagnostic values from the car</string>
     <string name="pro_engine_detail">Power curve, vehicle condition, comparison of two runs and calculation tools</string>
     <string name="pro_shift">Shift advice</string>
@@ -970,7 +969,6 @@
     <string name="look_one">One tile</string>
     <string name="look_three">Three tiles</string>
     <string name="status">Status</string>
-    <string name="circle_in_live">G circle in the live values</string>
     <string name="tiles_reset">Reset order</string>
     <string name="move_up">Move up</string>
     <string name="move_down">Move down</string>

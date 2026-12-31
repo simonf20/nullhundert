@@ -10,7 +10,7 @@ const TERMS = 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
 
 const PARTS = [
   ['car', 'CarPlay und Apple Watch', 'Messung starten und stoppen, Messziel wechseln und Ergebnisse im Fahrzeug und am Handgelenk'],
-  ['route', 'Support von externen GPS- und OBD-Geräten', 'RaceBox- und dragy-Integration für 25 Hz GPS, OBD2 (ELM327 BLE) für Diagnosemesswerte aus dem Fahrzeug'],
+  ['route', 'Externe GPS- und OBD-Geräte', 'Integration RaceBox und dragy für 25 Hz GPS, OBD2 (ELM327 BLE) für Diagnosemesswerte aus dem Fahrzeug'],
   ['engine', 'Analyse', 'Leistungskurve, Fahrzeugzustand, Vergleich zweier Fahrten und Berechnungstools'],
   ['speed', 'Schaltempfehlung', 'Optischer und akustischer Hinweis für empfohlenen Gangwechsel'],
   ['play', 'Replay der Fahrt in der Karte', 'Mit synchronisierten Messwerten'],

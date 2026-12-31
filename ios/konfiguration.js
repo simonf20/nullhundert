@@ -13,7 +13,7 @@ const TILES = {
   measure: ['Messen', [['main', 'Hauptkachel'], ['sources', 'Status (GPS, Kalibrierung, OBD)'], ['live', 'Live-Werte'], ['last', 'Letzte Fahrt'], ['best', 'Bestwerte']]],
   speed: ['Live', [['dial', 'Hauptkachel'], ['sourcesLive', 'Status (GPS, Kalibrierung, OBD)'], ['values', 'Messwerte']]],
 };
-const TILE_NAMES = { ...Object.fromEntries(Object.values(TILES).flatMap(([, tiles]) => tiles)), circle: 'G-Kreis' };
+const TILE_NAMES = Object.fromEntries(Object.values(TILES).flatMap(([, tiles]) => tiles));
 export const isTile = (key) => key in TILE_NAMES;
 /** Schlüssel der Kacheln einer Seite in der gewählten Reihenfolge. page ist 'measure' oder 'speed'. */
 export function tilesOf(cfg, page) {
@@ -23,8 +23,6 @@ export function tilesOf(cfg, page) {
 }
 /** Bis 1.21 galt die Statuszeile für beide Seiten zusammen. */
 export const oldHidden = (hidden, order) => (!order && hidden.includes('sources') ? [...hidden, 'sourcesLive'] : hidden);
-/** Beim Messen zählt der Platz für die Werte. */
-export const HIDDEN = ['circle'];
 
 /** Fahrzeugdaten, die zum Auto passen. */
 const offered = (cfg) => fitting(cfg.devices.obd, activeCar(cfg));
@@ -229,9 +227,6 @@ export function TilePicker({ cfg, onChange }) {
       <LockProvider value={setHeld}>
         <Text accessibilityRole="header" style={[s.heading, { marginTop: 0 }]}>{t('Messen')}</Text>
         <TileList page="measure" cfg={cfg} onChange={onChange} />
-        <View style={s.list}>
-          <SwitchRow first label={t('G-Kreis in den Live-Werten')} value={!cfg.hidden.includes('circle')} onChange={(on) => onChange({ hidden: on ? cfg.hidden.filter((k) => k !== 'circle') : [...cfg.hidden, 'circle'] })} />
-        </View>
         <Text accessibilityRole="header" style={s.heading}>{t('Live')}</Text>
         <TileList page="speed" cfg={cfg} onChange={onChange} />
         <Text style={[s.soft, styles.hint]}>{t('Reihenfolge über den Griff rechts ändern.')}</Text>

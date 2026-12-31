@@ -849,9 +849,8 @@ function MaxText({ value, style, align = 'left' }) {
  * G-Kreis. Der Punkt zeigt, wohin es einen drückt: beim Gasgeben nach hinten (unten), beim Bremsen nach vorn, in der Rechtskurve nach links.
  * Die Fläche dahinter ist die Karte der Höchstwerte: der stärkste Wert in jeder Richtung.
  */
-function GCircle({ live, size = 104 }) {
+function GCircle({ live, size }) {
   const { C } = useTheme();
-  const big = size > 104;
   const place = ([right, forward]) => {
     const scale = 54 / Math.max(RANGE, Math.hypot(right, forward));
     return [58 - right * scale, 58 + forward * scale];
@@ -861,16 +860,16 @@ function GCircle({ live, size = 104 }) {
   const grid = { fill: 'none', stroke: C.blue, strokeOpacity: 0.25, strokeWidth: 1.5, vectorEffect: 'non-scaling-stroke' };
   return (
     <Svg width={size} height={size} viewBox="0 0 116 116" accessible accessibilityLabel={live.aligned ? `${gText(Math.hypot(live.forward, live.right))} g` : '–'}>
-      <Circle cx={58} cy={58} r={54} fill={C.blue} fillOpacity={0.07} stroke={C.blue} strokeOpacity={0.55} strokeWidth={big ? 3 : 2} vectorEffect="non-scaling-stroke" />
+      <Circle cx={58} cy={58} r={54} fill={C.blue} fillOpacity={0.07} stroke={C.blue} strokeOpacity={0.55} strokeWidth={3} vectorEffect="non-scaling-stroke" />
       {[54 / RANGE, 27 / RANGE].map((r) => <Circle key={r} cx={58} cy={58} r={r} {...grid} />)}
       <Line x1={4} x2={112} y1={58} y2={58} {...grid} />
       <Line x1={58} x2={58} y1={4} y2={112} {...grid} />
-      {!!map && <Path d={map} fill={C.blue} fillOpacity={0.22} stroke={C.blue} strokeWidth={big ? 2.5 : 1.5} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />}
+      {!!map && <Path d={map} fill={C.blue} fillOpacity={0.22} stroke={C.blue} strokeWidth={2.5} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />}
       {live.map.map((p, i) => {
         const [x, y] = place(p);
-        return <Circle key={i} cx={x} cy={y} r={big ? 1.7 : 2.2} fill={C.blue} />;
+        return <Circle key={i} cx={x} cy={y} r={1.7} fill={C.blue} />;
       })}
-      {live.aligned && <Circle cx={px} cy={py} r={big ? 5 : 8} fill={AMBER} stroke={C.card} strokeWidth={2} vectorEffect="non-scaling-stroke" />}
+      {live.aligned && <Circle cx={px} cy={py} r={5} fill={AMBER} stroke={C.card} strokeWidth={2} vectorEffect="non-scaling-stroke" />}
     </Svg>
   );
 }
@@ -985,20 +984,14 @@ export function DialCard({ live, max = NO_MAX, height: whole }) {
   );
 }
 
-/** Eine Karte mit den ausgewählten Messwerten. circle zeigt daneben den kleinen G-Kreis, hint sagt, wie die G-Kräfte erscheinen. */
-export function ValuesCard({ live, forces, extra, circle, hint }) {
+/** Eine Karte mit den ausgewählten Messwerten. hint sagt, wie die G-Kräfte erscheinen. */
+export function ValuesCard({ live, forces, extra, hint }) {
   const { s } = useTheme();
   if (!forces.length && !extra.length) return null;
   const learning = hint && forces.length > 0 && !live.aligned;
   return (
     <View style={[s.card, { gap: 8, paddingHorizontal: 14, paddingVertical: 14 }]}>
-      {forces.length > 0 && (circle ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <GCircle live={live} />
-          <View style={{ flex: 1 }}><Tiles inner big columns={1} items={forces.slice(0, 2)} /></View>
-        </View>
-      ) : <Tiles inner big columns={columnsFor(forces.length)} items={forces} />)}
-      {circle && forces.length > 2 && <Tiles inner big columns={columnsFor(forces.length - 2)} items={forces.slice(2)} />}
+      {forces.length > 0 && <Tiles inner big columns={columnsFor(forces.length)} items={forces} />}
       {extra.length > 0 && <Tiles inner big columns={columnsFor(extra.length)} items={extra} />}
       {learning && <Text style={s.soft}>{t('Zur Kalibrierung einmal geradeaus beschleunigen')}</Text>}
     </View>
@@ -1006,10 +999,10 @@ export function ValuesCard({ live, forces, extra, circle, hint }) {
 }
 
 /** Messwerte während der Messung, mit den Maxima seit dem Beginn des Laufs. */
-export function LiveView({ live: source, forces, circle }) {
+export function LiveView({ live: source, forces }) {
   const live = useLive(source);
   const peaks = { speed: live.peakSpeed, gas: live.peakForward, brake: live.peakBrake, side: live.peakSide, left: live.peakLeft, right: live.peakRight };
-  return <ValuesCard hint circle={circle} live={live} forces={forceTiles(live, peaks, forces)} extra={obdTiles(live)} />;
+  return <ValuesCard hint live={live} forces={forceTiles(live, peaks, forces)} extra={obdTiles(live)} />;
 }
 
 const styles = StyleSheet.create({

@@ -311,7 +311,7 @@ export function MeasurePage({ texts, obd, onCalibrate, idle, off, running, live,
   const tiles = {
     main: <><StateCard {...mainCard({ texts, off, running, finished, runs, cfg })} goal={cfg.main} live={off ? null : live} />{spotCard}</>,
     sources: <SourceBar live={live} look={cfg.statusLook} turning={cfg.statusTurns} measuring={!off} idle={idle} obd={obd} onCalibrate={onCalibrate} />,
-    live: !off && <LiveView live={live} forces={cfg.forces} circle={seen('circle')} />,
+    live: !off && <LiveView live={live} forces={cfg.forces} />,
     last: !running && (run ? (
       <Pressable accessibilityRole="button" accessibilityLabel={text('Letzte Fahrt, Einzelheiten öffnen')} onPress={() => onOpen(run)} style={s.card}>
         <View style={styles.between}>

@@ -508,7 +508,6 @@
     <string name="launch_normal">Normal</string>
     <string name="launch_high">Hoch</string>
     <string name="launch_hint">Bei „Niedrig“ wird der Start erst bei starker Beschleunigung erkannt. Die Zeit wird dennoch ab dem ersten Anrollen gemessen.</string>
-    <string name="g_circle">G-Kreis</string>
     <string name="mark_set">Differenz ab hier</string>
     <string name="mark_remove">Marke entfernen</string>
     <string name="level_time">Korrigierte Zeit</string>
@@ -930,8 +929,8 @@
     <string name="pro_row_test">Freigeschaltet, Testversion</string>
     <string name="pro_car">Android Auto und Wear OS</string>
     <string name="pro_car_detail">Messung starten und stoppen, Messziel wechseln und Ergebnisse im Fahrzeug und am Handgelenk</string>
-    <string name="pro_devices">Support von externen GPS- und OBD-Geräten</string>
-    <string name="pro_devices_detail">RaceBox- und dragy-Integration für 25 Hz GPS, OBD2 (ELM327 BLE) für Diagnosemesswerte aus dem Fahrzeug</string>
+    <string name="pro_devices">Externe GPS- und OBD-Geräte</string>
+    <string name="pro_devices_detail">Integration RaceBox und dragy für 25 Hz GPS, OBD2 (ELM327 BLE) für Diagnosemesswerte aus dem Fahrzeug</string>
     <string name="pro_engine_detail">Leistungskurve, Fahrzeugzustand, Vergleich zweier Fahrten und Berechnungstools</string>
     <string name="pro_shift">Schaltempfehlung</string>
     <string name="pro_shift_detail">Optischer und akustischer Hinweis für empfohlenen Gangwechsel</string>
@@ -968,7 +967,6 @@
     <string name="look_one">Eine Kachel</string>
     <string name="look_three">Drei Kacheln</string>
     <string name="status">Status</string>
-    <string name="circle_in_live">G-Kreis in den Live-Werten</string>
     <string name="tiles_reset">Reihenfolge zurücksetzen</string>
     <string name="move_up">Nach oben</string>
     <string name="move_down">Nach unten</string>
