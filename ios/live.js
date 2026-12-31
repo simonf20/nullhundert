@@ -287,7 +287,7 @@ export class LiveTracker {
   note(fix, now) {
     const s = this.signal;
     const fine = fix.accuracy === undefined || fix.accuracy <= EXACT;
-    const source = fix.source === 'obd' ? null : fix.source ?? null;
+    const source = fix.source ?? null;
     if (!this.status(now).on) this.signal = { at: now, still: fix.speed < 0.5, good: fine, source, accuracy: fix.accuracy, satellites: fix.satellites };
     else {
       s.satellites = fix.satellites;

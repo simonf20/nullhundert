@@ -7,6 +7,7 @@
 - Gaspedal anlernen: unter Einstellungen, Geräte, OBD-Adapter. Zündung ein, Motor aus, Pedal loslassen, ganz durchtreten (mit Kickdown), fertig. Danach zeigt die App den Pedalweg von 0 bis 100 %, auch bei gespeicherten Fahrten. Antippen der Kachel wechselt zum Wert über OBD
 - Status: Der Punkt bei OBD ist orange, bis das Gaspedal angelernt ist, dann grün. Im Wechsel stehen Hinweis, Abtastrate und Name des Adapters da, während der Messung bleibt die Abtastrate stehen. Ein Tipp öffnet die Seite des Adapters
 - Abtastrate: Für GPS und OBD misst die App sie laufend, statt sie anzunehmen. Die Fahrtdetails nennen beide, die Drehzahl getrennt, wenn sie öfter kommt
+- Status: Kommt die Geschwindigkeit vom OBD-Adapter, steht „OBD GPS“ statt „GPS“ da
 - Kalibrierung: beginnt bei jedem Messstart im Stand neu. Bisher blieb sie gültig, wenn in der Minute davor GPS da war
 - Messwerte: Reihenfolge über den Griff rechts ändern, sie gilt für Kacheln, Diagramme, Bestwerte und Vergleich. Die Seite „Messwerte während der Fahrt“ steht oben unter „Messung“ und schätzt die OBD-Abtastrate mit der Auswahl
 - Geräte: Externes GPS und OBD-Adapter haben je eine eigene Seite. „Geschwindigkeit vom OBD-Adapter“ steht direkt darunter, die Erklärungen sind entfallen
@@ -21,6 +22,7 @@
 - Gaspedal anlernen: unter Einstellungen, Geräte, OBD-Adapter. Zündung ein, Motor aus, Pedal loslassen, ganz durchtreten (mit Kickdown), fertig. Danach zeigt die App den Pedalweg von 0 bis 100 %, auch bei gespeicherten Fahrten. Antippen der Kachel wechselt zum Wert über OBD
 - Status: Der Punkt bei OBD ist orange, bis das Gaspedal angelernt ist, dann grün. Im Wechsel stehen Hinweis, Abtastrate und Name des Adapters da, während der Messung bleibt die Abtastrate stehen. Ein Tipp öffnet die Seite des Adapters
 - Abtastrate: Für GPS und OBD misst die App sie laufend, statt sie anzunehmen. Die Fahrtdetails nennen beide, die Drehzahl getrennt, wenn sie öfter kommt
+- Status: Kommt die Geschwindigkeit vom OBD-Adapter, steht „OBD GPS“ statt „GPS“ da
 - Kalibrierung: beginnt bei jedem Messstart im Stand neu. Bisher blieb sie gültig, wenn in der Minute davor GPS da war
 - Messwerte: Reihenfolge über den Griff rechts ändern, sie gilt für Kacheln, Diagramme, Bestwerte und Vergleich. Die Seite „Messwerte während der Fahrt“ steht oben unter „Messung“ und schätzt die OBD-Abtastrate mit der Auswahl
 - Geräte: Externes GPS und OBD-Adapter haben je eine eigene Seite. „Geschwindigkeit vom OBD-Adapter“ steht direkt darunter, die Erklärungen sind entfallen

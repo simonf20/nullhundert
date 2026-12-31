@@ -163,7 +163,7 @@ private fun SourceBar(state: UiState, live: Live?, onCalibrate: () -> Unit, onOb
     val satellites = when {
         !gps.on -> null
         state.demo -> 17
-        gps.source != null -> state.devices.find { it.first.kind != null }?.second?.satellites
+        gps.source != null && gps.source != GpsKind.OBD -> state.devices.find { it.first.kind != null }?.second?.satellites
         else -> MotionSensors.used?.takeIf { it > 0 }
     }
     val obd = if (state.demo) Runs.demoObd else state.devices.any { it.first.kind == null && it.second.state == LinkState.ON }
@@ -171,7 +171,8 @@ private fun SourceBar(state: UiState, live: Live?, onCalibrate: () -> Unit, onOb
     val measuring = state.phase != Phase.OFF
     val spread = gps.accuracy?.takeIf { gps.on }?.let { "±${Garage.decimal(it, 1)} m" }
     val count = satellites?.let { stringResource(R.string.sats, it) }
-    val gpsName = gps.source?.label?.takeIf { gps.on }?.let { "$it GPS" } ?: "GPS"
+    // Kommt das Tempo vom OBD-Adapter, liefert das Handy-GPS nur noch Ort und Abgleich
+    val gpsName = gps.source?.takeIf { gps.on }?.let { if (it == GpsKind.OBD) "OBD GPS" else "${it.label} GPS" } ?: "GPS"
     val details = listOfNotNull(spread, count)
     val gpsSteps = if (measuring && details.isNotEmpty()) details else listOf(gpsName) + details + listOfNotNull(gps.rate?.takeIf { gps.on }?.let(Takt::gps))
     val pace = if (obd) Radio.obdRate?.let(Takt::hz) else null

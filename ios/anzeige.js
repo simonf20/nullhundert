@@ -713,7 +713,8 @@ export function SourceBar({ live: source, look, turning, measuring, idle, obd, o
   // iOS nennt die Satelliten nur für ein externes GPS
   const spread = on && accuracy !== undefined && `±${decimal(accuracy, 1)} m`;
   const count = on && satellites !== undefined && t('{x} Satelliten', { x: satellites });
-  const kind = on && GPS_KINDS[status.source]?.label;
+  // Kommt das Tempo vom OBD-Adapter, liefert das Handy-GPS nur noch Ort und Abgleich
+  const kind = on && (status.source === 'obd' ? 'OBD' : GPS_KINDS[status.source]?.label);
   const gps = [spread, count].filter(Boolean);
   const steps = measuring && gps.length ? gps : [kind ? `${kind} GPS` : 'GPS', ...gps, on && rate && gpsHz(rate)].filter(Boolean);
   const time = Date.now();
