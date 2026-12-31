@@ -497,8 +497,8 @@ private fun StateCard(card: CardState, state: UiState, title: String, value: Str
                     moveTo(8f, 116f)
                     cubicTo(30f, 72f, 72f, 44f, 156f, 28f)
                 }
-                translate(size.width - 114 * density, size.height - 98 * density) {
-                    scale(density * 0.82f, Offset.Zero) {
+                translate(size.width - 144 * density, size.height - 120 * density) {
+                    scale(density, Offset.Zero) {
                         val area = Path().apply { addPath(path); lineTo(156f, 120f); lineTo(6f, 120f); close() }
                         drawPath(area, Brush.verticalGradient(listOf(look.curve.copy(alpha = 0.32f), look.curve.copy(alpha = 0f)), 28f, 120f))
                         drawPath(path, look.curve, style = Stroke(7f, cap = StrokeCap.Round))
@@ -536,7 +536,12 @@ private fun StateCard(card: CardState, state: UiState, title: String, value: Str
             }
             Text(label, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
             if (detail != null) {
-                Text(detail, Modifier.fillMaxWidth(if (measuring || side != null) 1f else 0.62f), style = MaterialTheme.typography.bodyMedium)
+                // Neben der Kurve steht der Hinweis kleiner
+                val beside = !measuring && side == null
+                Text(
+                    detail, Modifier.fillMaxWidth(if (beside) 0.6f else 1f),
+                    style = if (beside) MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, lineHeight = 17.sp) else MaterialTheme.typography.bodyMedium
+                )
             }
         }
     }
