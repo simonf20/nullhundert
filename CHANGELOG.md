@@ -15,6 +15,7 @@
 - Unterseiten: Der Abstand vom Kopf zur ersten Kachel ist so groß wie der zwischen den Kacheln
 - Demo: Fahrszenario, GPS (intern, RaceBox oder dragy) und OBD-Adapter sind frei kombinierbar, die Auswahl bleibt gespeichert
 - Ziel und Abschnitte: 60–100 km/h ist neu vorkonfiguriert, 0–200 und 60–100 kommen in bestehende Listen einmal dazu
+- „Garage öffnen“ im Profilmenü führt direkt zur Garage. Bezeichnungen: auf dem iPhone CarPlay und Apple Watch, auf Android Android Auto und Smartwatch
 - Voreinstellungen: Kopfleiste transparent, Filter Button nur als Symbol, Statusbar in einer Kachel und ganz oben auf „Messen“ und „Live“. Der voreingestellte Wert steht in der Optik immer zuerst
 - Leuchtrand, Wachsender Rand und Schaltempfehlung am Rand folgen den runden Ecken des jeweiligen Displays. Der Radius kommt vom System, je Ecke einzeln
 
@@ -31,6 +32,7 @@
 - Unterseiten: Der Abstand vom Kopf zur ersten Kachel ist so groß wie der zwischen den Kacheln
 - Demo: Fahrszenario, GPS (intern, RaceBox oder dragy) und OBD-Adapter sind frei kombinierbar, die Auswahl bleibt gespeichert
 - Ziel und Abschnitte: 60–100 km/h ist neu vorkonfiguriert, 0–200 und 60–100 kommen in bestehende Listen einmal dazu
+- „Garage öffnen“ im Profilmenü führt direkt zur Garage. Bezeichnungen: auf dem iPhone CarPlay und Apple Watch, auf Android Android Auto und Smartwatch
 - Voreinstellungen: Kopfleiste transparent, Filter Button nur als Symbol, Statusbar in einer Kachel und ganz oben auf „Messen“ und „Live“. Der voreingestellte Wert steht in der Optik immer zuerst
 - Leuchtrand, Wachsender Rand und Schaltempfehlung am Rand folgen den runden Ecken des jeweiligen Displays, mit dem weichen Verlauf von Apple. Der Radius kommt aus der Größe des Displays, iOS nennt ihn nicht
 - Bestehende Einstellungen: Alte Voreinstellungen wechseln einmal auf die neuen

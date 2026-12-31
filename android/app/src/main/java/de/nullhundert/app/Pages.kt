@@ -564,23 +564,24 @@ class SettingsActions(
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun SettingsPage(state: UiState, padding: PaddingValues, actions: SettingsActions, part: String, toDevices: Boolean) = Page(padding) {
+fun SettingsPage(state: UiState, padding: PaddingValues, actions: SettingsActions, part: String, target: String) = Page(padding) {
     when (part) {
         "goal" -> GoalSettings(state, actions)
         "start" -> StartSettings(state, actions)
         "inCar" -> CarSettings(state, actions)
         "look" -> LookSettings(state, actions)
         "language" -> LanguageSettings(state, actions)
-        else -> AllSettings(state, actions, toDevices)
+        else -> AllSettings(state, actions, target)
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
-/** Mit toDevices rollt die Seite gleich zu den Geräten. */
+/** target = devices oder garage rollt die Seite gleich dorthin. */
 @Composable
-private fun AllSettings(state: UiState, actions: SettingsActions, toDevices: Boolean) {
+private fun AllSettings(state: UiState, actions: SettingsActions, target: String) {
     val devices = remember { BringIntoViewRequester() }
-    LaunchedEffect(toDevices) { if (toDevices) devices.bringIntoView() }
+    val garage = remember { BringIntoViewRequester() }
+    LaunchedEffect(target) { if (target == "devices") devices.bringIntoView() else if (target == "garage") garage.bringIntoView() }
     val pro = if (!Pro.on) R.string.pro_row else if (Pro.owned.isEmpty()) R.string.pro_row_test else R.string.pro_row_have
     val proRow = @Composable { Group { OpenItem(stringResource(R.string.pro_name), stringResource(pro), 0, 1) { actions.configure("pro") } } }
     if (!Pro.on) proRow() // Freigeschaltet steht es weiter unten
@@ -609,8 +610,10 @@ private fun AllSettings(state: UiState, actions: SettingsActions, toDevices: Boo
 
     Column(Modifier.bringIntoViewRequester(devices), Arrangement.spacedBy(12.dp)) { DeviceSettings(state, actions) }
 
-    Heading(stringResource(R.string.garage))
-    GarageList(state.cars, actions.editCar, actions.addCar)
+    Column(Modifier.bringIntoViewRequester(garage), Arrangement.spacedBy(12.dp)) {
+        Heading(stringResource(R.string.garage))
+        GarageList(state.cars, actions.editCar, actions.addCar)
+    }
 
     if (Pro.on) {
         Spacer(Modifier.height(8.dp))

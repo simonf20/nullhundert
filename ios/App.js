@@ -1050,7 +1050,7 @@ function Main() {
       ...settings.cars.map((car) => ({ title: carName(car), selected: car.id === chosen?.id, onPress: () => change({ car: car.id }) })),
       // Ein neuer Gast fängt ohne Bestwerte an
       { title: t('Gast'), selected: !chosen, onPress: () => chosen && newGuest() },
-      { title: t(settings.cars.length ? 'Garage öffnen' : 'Fahrzeug hinzufügen'), onPress: () => (settings.cars.length ? setSetup(true) : setPicker(startPicker())) },
+      { title: t(settings.cars.length ? 'Garage öffnen' : 'Fahrzeug hinzufügen'), onPress: () => (settings.cars.length ? setSetup('garage') : setPicker(startPicker())) },
     ],
   };
   // Eigene Auswahl für die Seite „Läufe“. Das Ziel von „Messen“ bleibt davon unberührt.
@@ -1078,7 +1078,7 @@ function Main() {
     // Dasselbe Ziel wie damals, sonst ließen sich die Fahrten nicht vergleichen
     const goal = splits.find((x) => x.key === headline(r, settings).key);
     change({ spot: startOf(r), ...(goal ? { main: goal } : null) });
-    return Alert.alert(t('Startpunkt gespeichert'), t('Ziel: {x}. Nach dem Start der Messung wird die Restentfernung auf Smartphone, Fahrzeugdisplay und Uhr angezeigt und angesagt.', { x: (goal ?? main).label }));
+    return Alert.alert(t('Startpunkt gespeichert'), t('Ziel: {x}. Nach dem Start der Messung wird die Restentfernung auf iPhone, in CarPlay und auf Apple Watch angezeigt und angesagt.', { x: (goal ?? main).label }));
   };
   const first = allRuns.find((r) => r.time === pair[0]) ?? engineRun ?? allRuns[0] ?? null;
   const rating = (r) => {
@@ -1206,7 +1206,7 @@ function Main() {
       onClose: () => setSetup(false),
       content: (
         <SettingsPage
-          toDevices={setup === 'devices'} cfg={settings} onChange={change} off={off}
+          to={setup} cfg={settings} onChange={change} off={off}
           onConfig={(key) => (key === 'carplay' && !pro ? setPaywall(true) : setConfig(key))} onPro={() => setPaywall(true)}
           onGuide={() => setGuide(true)}
           garage={{

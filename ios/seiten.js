@@ -1012,17 +1012,18 @@ export function OpenRow({ label, detail, onPress, first }) {
 }
 
 /** Einstellungen. onConfig öffnet ein Blatt: 'goal', 'start', 'carplay', 'look', 'language', 'measured', 'values', 'tiles' oder 'news'. */
-/** Mit toDevices rollt die Seite gleich zu den Geräten. */
-export function SettingsPage({ toDevices, cfg, onChange, off, onDemo, onConfig, onPro, onGuide, garage, devices }) {
+/** to = 'devices' oder 'garage' rollt die Seite gleich dorthin. */
+export function SettingsPage({ to, cfg, onChange, off, onDemo, onConfig, onPro, onGuide, garage, devices }) {
   const { s } = useTheme();
   const { pro, owned } = usePro();
   const nameOf = (list, key) => text(list.find(([k]) => k === key)[1]);
   const sense = nameOf(SENSE, cfg.launch);
   const start = cfg.idleMinutes ? text('{x}, Ende nach {y} min im Stand', { x: sense, y: cfg.idleMinutes }) : text('{x}, kein automatisches Ende', { x: sense });
   const list = useRef(null);
+  const reach = (part) => (to === part ? (e) => list.current?.scrollTo({ y: Math.max(0, e.nativeEvent.layout.y - 80), animated: false }) : undefined);
   const proRow = (
     <View style={s.list}>
-      <OpenRow first label="Nullhundert PRO" detail={text(!pro ? 'CarPlay, Uhr, Analyse und mehr' : owned.length ? 'Freigeschaltet' : 'Freigeschaltet, Testversion')} onPress={onPro} />
+      <OpenRow first label="Nullhundert PRO" detail={text(!pro ? 'CarPlay, Apple Watch, Analyse und mehr' : owned.length ? 'Freigeschaltet' : 'Freigeschaltet, Testversion')} onPress={onPro} />
     </View>
   );
   return (
@@ -1046,12 +1047,14 @@ export function SettingsPage({ toDevices, cfg, onChange, off, onDemo, onConfig, 
         <OpenRow label={text('Sprache und Einheiten')} detail={`${nameOf(LANGUAGES, cfg.language)}, ${unitName()}, ${cfg.power}`} onPress={() => onConfig('language')} />
       </View>
 
-      <View style={{ gap: 12 }} onLayout={toDevices ? (e) => list.current?.scrollTo({ y: Math.max(0, e.nativeEvent.layout.y - 80), animated: false }) : undefined}>
+      <View style={{ gap: 12 }} onLayout={reach('devices')}>
         <DeviceSettings cfg={cfg} onChange={onChange} onCar={() => onConfig('carplay')} {...devices} />
       </View>
 
-      <Text accessibilityRole="header" style={[s.heading, styles.group]}>{text('Garage')}</Text>
-      <Garage cfg={cfg} {...garage} />
+      <View style={{ gap: 12 }} onLayout={reach('garage')}>
+        <Text accessibilityRole="header" style={[s.heading, styles.group]}>{text('Garage')}</Text>
+        <Garage cfg={cfg} {...garage} />
+      </View>
 
       {pro && <View style={{ marginTop: 20 }}>{proRow}</View>}
 
