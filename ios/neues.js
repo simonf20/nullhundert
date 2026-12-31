@@ -7,6 +7,17 @@ import app from './app.json';
 export const VERSION = app.expo.version;
 
 const NEWS = [
+  ['1.27', [
+    'Tempo: bleibt beim GPS. Bewegst du nur das Handy, läuft es nicht mehr davon',
+    'Kalibrierung: geschieht von selbst, sobald das Handy ruhig liegt',
+    'Statuszeile: GPS, Kalibrierung und OBD stehen fest, darunter Abweichung, Satelliten und verbundene Geräte',
+    'Favoriten: Fahrten mit dem Stern markieren und benennen',
+    'Leistung und Drehmoment ohne Reibung im Motor, klein darunter ohne Abzug',
+    'G-Kräfte in den Fahrtdetails, geschätzte Motorleistung auch in kW',
+    'Teilen als interaktiver Link, der sich auf jedem Handy und Computer öffnet',
+    'Vergleich: Fahrt 1, Fahrt 2 oder beide im Diagramm',
+    '„Live“ beginnt nach einer Pause von 10 Minuten von vorn',
+  ]],
   ['1.26', [
     'Status: mittig ausgerichtet. In drei Kacheln steht unter GPS, Kalibrierung und OBD die Abweichung, der Sensor und der Adapter',
     'Automatischer Statuslauf: jede Angabe steht 3 Sekunden',

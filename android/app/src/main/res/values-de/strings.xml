@@ -464,7 +464,6 @@
     <string name="shift_points">Schaltpunkte</string>
     <string name="shift_quick">unter 0,1 s je Gang</string>
     <string name="shift_time">etwa %1$s s je Gang</string>
-    <string name="load_value">Last %1$s %%</string>
     <string name="shift_later">später schalten</string>
     <string name="shift_earlier">früher schalten</string>
     <string name="shift_fits">passt</string>
