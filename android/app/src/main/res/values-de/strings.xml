@@ -683,7 +683,7 @@
     <string name="racebox">RaceBox</string>
     <string name="phone">Handy</string>
     <string name="status_turns">Automatischer Statuslauf</string>
-    <string name="status_turns_detail">Vor der Messung wechseln unter GPS Abweichung, Satelliten und Quelle. Während der Messung steht dort vor allem die Abweichung. Ausgeschaltet wechselst du mit einem Tipp</string>
+    <string name="status_turns_detail">Vor der Messung lösen sich GPS, Abweichung und Satelliten alle 5 Sekunden ab. Während der Messung steht dort vor allem die Abweichung. Ausgeschaltet wechselst du mit einem Tipp auf GPS</string>
     <string name="say_spot_last">Zuletzt hier: %1$s</string>
     <string name="share_link">Interaktiver Link</string>
     <string name="share_link_detail">Öffnet sich auf jedem Handy und Computer im Browser, mit Verläufen zum Antippen und Abspielen</string>
@@ -762,7 +762,7 @@
     <string-array name="news_1_27">
         <item>Tempo: bleibt beim GPS. Bewegst du nur das Handy, läuft es nicht mehr davon</item>
         <item>Kalibrierung: geschieht von selbst, sobald das Handy ruhig liegt</item>
-        <item>Statuszeile: GPS, Kalibrierung und OBD stehen fest, darunter Abweichung, Satelliten und verbundene Geräte</item>
+        <item>Statuszeile: eine Zeile, in der sich GPS, Abweichung und Satelliten ablösen, ebenso OBD und der Name des Adapters</item>
         <item>Favoriten: Fahrten mit dem Stern markieren und benennen</item>
         <item>Leistung und Drehmoment ohne Reibung im Motor, klein darunter ohne Abzug</item>
         <item>G-Kräfte in den Fahrtdetails, geschätzte Motorleistung auch in kW</item>

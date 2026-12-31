@@ -573,7 +573,7 @@ const EN = {
   'Start/Ende': 'Start/End',
   'Tempo: bleibt beim GPS. Bewegst du nur das Handy, läuft es nicht mehr davon': 'Speed: stays with the GPS. Moving just the phone no longer makes it run away',
   'Kalibrierung: geschieht von selbst, sobald das Handy ruhig liegt': 'Calibration: happens by itself as soon as the phone rests',
-  'Statuszeile: GPS, Kalibrierung und OBD stehen fest, darunter Abweichung, Satelliten und verbundene Geräte': 'Status line: GPS, calibration and OBD stay put, with accuracy, satellites and connected devices below',
+  'Statuszeile: eine Zeile, in der sich GPS, Abweichung und Satelliten ablösen, ebenso OBD und der Name des Adapters': 'Status line: a single line in which GPS, accuracy and satellites take turns, as do OBD and the adapter name',
   'Favoriten: Fahrten mit dem Stern markieren und benennen': 'Favourites: mark runs with the star and name them',
   'Leistung und Drehmoment ohne Reibung im Motor, klein darunter ohne Abzug': 'Power and torque without engine friction, gross values in small print below',
   'G-Kräfte in den Fahrtdetails, geschätzte Motorleistung auch in kW': 'G-forces in the run details, estimated engine power in kW as well',

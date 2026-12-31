@@ -147,9 +147,9 @@ private val BRIEF = longArrayOf(8000, 2000) // ms, während der Messung: Abweich
 private fun shortName(name: String) = name.split(' ', '_').take(2).joinToString(" ").take(14)
 
 /**
- * Status auf „Messen“ und „Live“. Oben stehen immer GPS, Kalibrierung und OBD mit ihrem Punkt, klein darunter die Einzelheiten.
- * Vor der Messung wechseln unter GPS Abweichung, Satelliten und der Name eines externen Geräts, sonst steht dort nur, was verbunden ist: RaceBox und OBD-Adapter.
- * Während der Messung zählt nur das GPS: Dort bleibt die Abweichung stehen, die Satelliten kommen kurz dazwischen. Ohne Statuslauf wechselt ein Tipp.
+ * Status auf „Messen“ und „Live“: GPS, Kalibrierung und OBD in einer Zeile. Der Punkt bleibt stehen, der Text daneben wechselt.
+ * Vor der Messung lösen sich GPS, Abweichung und Satelliten ab, im selben Takt Kalibrierung und RaceBox Gyro sowie OBD und der Name des Adapters. Was nicht bekannt ist, fällt weg.
+ * Während der Messung bleibt die Abweichung stehen, die Satelliten kommen kurz dazwischen, die beiden anderen zeigen nur ihren Namen. Ohne Statuslauf wechselt ein Tipp auf GPS.
  * Ohne live ist kein Sensor an, etwa ohne Erlaubnis für den Standort. onCalibrate richtet den Sensor neu aus, onObd öffnet die Geräte.
  */
 @Composable
@@ -168,7 +168,9 @@ private fun SourceBar(state: UiState, live: Live?, onCalibrate: () -> Unit, onOb
     val measuring = state.phase != Phase.OFF
     val spread = gps.accuracy?.takeIf { gps.on }?.let { "±${Garage.decimal(it, 1)} m" }
     val count = satellites?.let { stringResource(R.string.sats, it) }
-    val gpsSteps = listOfNotNull(spread, count, gps.source?.label?.takeIf { gps.on && !measuring })
+    val gpsName = gps.source?.label?.takeIf { gps.on }?.let { "$it GPS" } ?: "GPS"
+    val details = listOfNotNull(spread, count)
+    val gpsSteps = if (measuring && details.isNotEmpty()) details else listOf(gpsName) + details
     val adapter = if (!obd) null else if (state.demo) stringResource(R.string.demo) else state.devices.find { it.first.kind == null }?.first?.name?.let(::shortName)
 
     var turn by remember { mutableIntStateOf(0) }
@@ -183,19 +185,18 @@ private fun SourceBar(state: UiState, live: Live?, onCalibrate: () -> Unit, onOb
     fun color(on: Boolean, off: Boolean) = if (on) LIVE_GREEN else if (off) colors.outlineVariant else LOST_RED
 
     @Composable
-    fun RowScope.item(name: String, below: String?, color: Color, spoken: String, enabled: Boolean, hint: String?, onClick: () -> Unit) = Column(
+    fun RowScope.item(steps: List<String>, color: Color, spoken: String, enabled: Boolean, hint: String?, onClick: () -> Unit) = Column(
         Modifier.weight(1f).fillMaxHeight().then(if (three) Modifier.clip(RoundedCornerShape(18.dp)).background(colors.surfaceBright) else Modifier.clip(RoundedCornerShape(12.dp)))
             .clickable(enabled = enabled, onClickLabel = hint, role = Role.Button, onClick = onClick).semantics { contentDescription = spoken }
-            .heightIn(min = if (three) 54.dp else 40.dp).padding(horizontal = 6.dp, vertical = if (three) 8.dp else 2.dp),
+            .heightIn(min = if (three) 44.dp else 32.dp).padding(horizontal = 6.dp, vertical = if (three) 8.dp else 2.dp),
         Arrangement.Center, Alignment.CenterHorizontally
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(6.dp).background(color, CircleShape))
-            Text(name, Modifier.clearAndSetSemantics { }, colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp))
-        }
-        // Eine neue Zahl allein blendet nicht
-        if (below != null) Crossfade(below, label = "Status") { text ->
-            Text(text, Modifier.clearAndSetSemantics { }, colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall.digits().copy(fontSize = 12.sp))
+            // Eine neue Zahl allein blendet nicht
+            Crossfade(turn % steps.size, label = "Status") { at ->
+                Text(steps.getOrElse(at) { steps[0] }, Modifier.clearAndSetSemantics { }, colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall.digits().copy(fontSize = 14.sp))
+            }
         }
     }
     val noSignal = stringResource(R.string.source_none)
@@ -208,9 +209,9 @@ private fun SourceBar(state: UiState, live: Live?, onCalibrate: () -> Unit, onOb
         else Modifier.fillMaxWidth().padding(horizontal = if (three) 0.dp else 8.dp)).height(IntrinsicSize.Min),
         if (three) Arrangement.spacedBy(8.dp) else Arrangement.Start
     ) {
-        item("GPS", gpsSteps.getOrNull(turn % max(1, gpsSteps.size)), color(gps.good, live == null), (listOf("GPS") + if (gps.on) gpsSteps else listOf(noSignal)).joinToString(), gpsSteps.size > 1, null) { turn++ }
-        item(calibration, if (box && !measuring) "RaceBox Gyro" else null, color(aligned, live == null), listOfNotNull(calibration, "RaceBox".takeIf { box }, answer).joinToString(), live != null, stringResource(R.string.learn_yes), onCalibrate)
-        item("OBD", if (measuring) null else adapter, color(obd, !lost), listOfNotNull(link, adapter).joinToString(), true, stringResource(R.string.open_devices), onObd)
+        item(gpsSteps, color(gps.good, live == null), (listOf(gpsName) + if (gps.on) details else listOf(noSignal)).joinToString(), gpsSteps.size > 1, null) { turn++ }
+        item(listOfNotNull(calibration, "RaceBox Gyro".takeIf { box && !measuring }), color(aligned, live == null), listOfNotNull(calibration, "RaceBox".takeIf { box }, answer).joinToString(), live != null, stringResource(R.string.learn_yes), onCalibrate)
+        item(listOfNotNull("OBD", adapter.takeIf { !measuring }), color(obd, !lost), listOfNotNull(link, adapter).joinToString(), true, stringResource(R.string.open_devices), onObd)
     }
 }
 

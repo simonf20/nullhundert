@@ -685,7 +685,7 @@
     <string name="racebox">RaceBox</string>
     <string name="phone">phone</string>
     <string name="status_turns">Rotate the status</string>
-    <string name="status_turns_detail">Before measuring, accuracy, satellites and source take turns below GPS. While measuring it mainly shows the accuracy. When off, a tap switches</string>
+    <string name="status_turns_detail">Before measuring, GPS, accuracy and satellites take turns every 5 seconds. While measuring it mainly shows the accuracy. When off, tap GPS to switch</string>
     <string name="say_spot_last">Last time here: %1$s</string>
     <string name="share_link">Interactive link</string>
     <string name="share_link_detail">Opens in the browser on any phone or computer, with charts to tap and play</string>
@@ -764,7 +764,7 @@
     <string-array name="news_1_27">
         <item>Speed: stays with the GPS. Moving just the phone no longer makes it run away</item>
         <item>Calibration: happens by itself as soon as the phone rests</item>
-        <item>Status line: GPS, calibration and OBD stay put, with accuracy, satellites and connected devices below</item>
+        <item>Status line: a single line in which GPS, accuracy and satellites take turns, as do OBD and the adapter name</item>
         <item>Favourites: mark runs with the star and name them</item>
         <item>Power and torque without engine friction, gross values in small print below</item>
         <item>G-forces in the run details, estimated engine power in kW as well</item>

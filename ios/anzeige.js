@@ -657,13 +657,13 @@ function Turning({ text, style }) {
     show.setValue(0.15);
     Animated.timing(show, { toValue: 1, duration: 260, useNativeDriver: true }).start();
   }, [word]);
-  return <Animated.Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={[style, { opacity: show }]}>{text}</Animated.Text>;
+  return <Animated.Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.2} style={[style, { opacity: show }]}>{text}</Animated.Text>;
 }
 
 /**
- * Status auf „Messen“ und „Live“. Oben stehen immer GPS, Kalibrierung und OBD mit ihrem Punkt, klein darunter die Einzelheiten. look = Schlüssel aus STATUS_LOOKS.
- * Vor der Messung wechseln unter GPS Abweichung, Satelliten und der Name eines externen Geräts, sonst steht dort nur, was verbunden ist: RaceBox und OBD-Adapter.
- * Während der Messung (measuring) zählt nur das GPS: Dort bleibt die Abweichung stehen, die Satelliten kommen kurz dazwischen. Ohne turning wechselt ein Tipp.
+ * Status auf „Messen“ und „Live“: GPS, Kalibrierung und OBD in einer Zeile. Der Punkt bleibt stehen, der Text daneben wechselt. look = Schlüssel aus STATUS_LOOKS.
+ * Vor der Messung lösen sich GPS, Abweichung und Satelliten ab, im selben Takt Kalibrierung und RaceBox Gyro sowie OBD und der Name des Adapters. Was nicht bekannt ist, fällt weg.
+ * Während der Messung (measuring) bleibt die Abweichung stehen, die Satelliten kommen kurz dazwischen, die beiden anderen zeigen nur ihren Namen. Ohne turning wechselt ein Tipp auf GPS.
  * idle = Es ist kein Sensor an, etwa ohne Erlaubnis für den Standort. obd = { on, lost, name, onOpen }, lost = wann die Verbindung abbrach. onCalibrate richtet den Sensor neu aus.
  */
 export function SourceBar({ live: source, look, turning, measuring, idle, obd, onCalibrate }) {
@@ -677,37 +677,39 @@ export function SourceBar({ live: source, look, turning, measuring, idle, obd, o
   // iOS nennt die Satelliten nur für ein externes GPS
   const spread = on && accuracy !== undefined && `±${decimal(accuracy, 1)} m`;
   const count = on && satellites !== undefined && t('{x} Satelliten', { x: satellites });
-  const gps = [spread, count, on && !measuring && GPS_KINDS[status.source]?.label].filter(Boolean);
+  const kind = on && GPS_KINDS[status.source]?.label;
+  const gps = [spread, count].filter(Boolean);
+  const steps = measuring && gps.length ? gps : [kind ? `${kind} GPS` : 'GPS', ...gps];
   const time = Date.now();
   const at = !turning ? taps : measuring ? (time % (BRIEF[0] + BRIEF[1]) < BRIEF[0] ? 0 : 1) : Math.floor(time / TURN);
   const adapter = obd.on && obd.name ? shortName(obd.name) : null;
-  const item = (name, color, below) => (
+  const pick = (...list) => { const known = list.filter(Boolean); return known[at % known.length]; };
+  const item = (name, color) => (
     <View style={[styles.source, three && { backgroundColor: C.card, borderRadius: 18, borderCurve: 'continuous', paddingVertical: 8 }]}>
       <View style={styles.sourceName}>
         <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: color }} />
-        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.2} style={[s.soft, { color: C.ink, fontSize: 14, flexShrink: 1 }]}>{name}</Text>
+        <Turning text={name} style={[s.soft, tabular, { color: C.ink, fontSize: 14, flexShrink: 1 }]} />
       </View>
-      {below && <Turning text={below} style={[s.soft, tabular, { fontSize: 12, textAlign: 'center' }]} />}
     </View>
   );
   return (
     <View style={[styles.sources, three ? { gap: 8, paddingHorizontal: 0 } : look === 'one' && { backgroundColor: C.card, borderRadius: 20, borderCurve: 'continuous', paddingVertical: 8, paddingHorizontal: 12 }]}>
       <Pressable
-        accessibilityRole="button" accessibilityLabel={`${['GPS', ...gps].join(', ')}, ${t(good ? 'gut' : on ? 'ungenau' : 'kein Signal')}`} disabled={gps.length < 2}
+        accessibilityRole="button" accessibilityLabel={`${[kind ? `${kind} GPS` : 'GPS', ...gps].join(', ')}, ${t(good ? 'gut' : on ? 'ungenau' : 'kein Signal')}`} disabled={steps.length < 2}
         onPress={() => setTaps(taps + 1)} style={styles.third}>
-        {item('GPS', good ? C.live : asleep ? C.off : C.lost, gps.length ? gps[at % gps.length] : null)}
+        {item(pick(...steps), good ? C.live : asleep ? C.off : C.lost)}
       </Pressable>
       <Pressable
         accessibilityRole="button" accessibilityLabel={[t('Kalibrierung'), boxed && 'RaceBox', t(aligned ? 'Ja' : 'Nein')].filter(Boolean).join(', ')} disabled={asleep} style={styles.third}
         onPress={() => Alert.alert(t('Kalibrieren?'), `${t('Quelle: {x}', { x: boxed ? 'RaceBox' : 'iPhone' })}\n\n${t(boxed ? 'Im Stand auf ebener Fläche. Die RaceBox liegt fest und zeigt nach vorn. Beim nächsten Beschleunigen wird die Richtung genauer.' : 'Im Stand auf ebener Fläche. Das Handy steckt fest in der Halterung mit dem Display zu dir oder liegt flach mit der Oberkante nach vorn. Beim nächsten Beschleunigen wird die Richtung genauer.')}`, [
           { text: t('Abbrechen'), style: 'cancel' }, { text: t('Kalibrieren'), onPress: onCalibrate },
         ])}>
-        {item(t('Kalibrierung'), aligned ? C.live : asleep ? C.off : C.lost, boxed && !measuring ? 'RaceBox Gyro' : null)}
+        {item(measuring ? t('Kalibrierung') : pick(t('Kalibrierung'), boxed && 'RaceBox Gyro'), aligned ? C.live : asleep ? C.off : C.lost)}
       </Pressable>
       <Pressable
         accessibilityRole="button" accessibilityLabel={[t(obd.on ? 'OBD verbunden' : 'OBD nicht verbunden'), adapter].filter(Boolean).join(', ')} accessibilityHint={t('Öffnet die Geräte')}
         onPress={obd.onOpen} style={styles.third}>
-        {item('OBD', obd.on ? C.live : lost ? C.lost : C.off, measuring ? null : adapter)}
+        {item(measuring ? 'OBD' : pick('OBD', adapter), obd.on ? C.live : lost ? C.lost : C.off)}
       </Pressable>
     </View>
   );
@@ -1013,7 +1015,7 @@ const styles = StyleSheet.create({
   stateNumber: { fontSize: 88, fontWeight: '700', letterSpacing: -3.5, flexShrink: 1, ...tabular },
   headRoom: { position: 'absolute', top: 0, left: 0, right: 0, height: 220 }, // reicht für die Titelleiste
   tile: { flex: 1, borderRadius: 16, borderCurve: 'continuous', paddingHorizontal: 10, paddingVertical: 9, gap: 1 },
-  source: { paddingHorizontal: 6, gap: 1, minHeight: 38, justifyContent: 'center' },
+  source: { paddingHorizontal: 6, gap: 1, minHeight: 30, justifyContent: 'center' },
   third: { flex: 1 },
   sourceName: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
   sources: { flexDirection: 'row', alignItems: 'stretch', paddingHorizontal: 8 },
