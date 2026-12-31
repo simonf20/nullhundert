@@ -123,7 +123,7 @@ try:
     back(); tap('Messwerte nach',scroll=3); pic('b06_nach'); back()
     hoch(); tap('Externes GPS',scroll=5); time.sleep(6); pic('b07_suche'); tap('RaceBox',scroll=1); time.sleep(3)
     tap('OBD-Adapter',scroll=5); time.sleep(6); pic('b08_suche'); tap('VEEPEAK',scroll=1); time.sleep(14); [S('input swipe 60 1900 60 700 500') for _ in range(2)]; time.sleep(1); pic('b09_geraete'); back(); tap('Messen',last=True)
-    for k in range(12): pic(f'b09_status{k:02}'); time.sleep(1)
+    for k in range(16): pic(f'b09_status{k:02}'); time.sleep(1)
     zahnrad()
     tap('OBD-Adapter',scroll=3); time.sleep(3); pic('b10_adapter')
     G.state.update(lehre=1,ped=38); tap('Gaspedal-Kennlinie',scroll=2); pic('b11_lehre'); time.sleep(3); pic('b12_lehre')
