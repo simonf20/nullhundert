@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -137,21 +139,28 @@ private fun Measure(phone: Phone, onGoals: () -> Unit) {
             }
             if (running && now.seconds.isNotEmpty()) Text(now.seconds, color = Color.White, maxLines = 1, style = style(22, FontWeight.Bold))
             Text(
-                small, color = Color(0xFFC8C8CE), textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                small, color = Color(0xFFC8C8CE), textAlign = TextAlign.Center, maxLines = if (card.on && !running) 2 else 3, overflow = TextOverflow.Ellipsis,
                 style = style(12, FontWeight.Normal)
             )
+            // Vor der Fahrt zählt, ob alles bereit ist
+            if (card.on && !running && now.lights.isNotEmpty()) Row(Modifier.padding(top = 2.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                for ((name, state) in now.lights) Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(6.dp).background(if (state > 0) Color(0xFF1FE066) else if (state < 0) Color(0xFFFF3B30) else Color(0xFF5C5C62), CircleShape))
+                    Text(name, color = Color.White, maxLines = 1, style = style(11, FontWeight.Medium))
+                }
+            }
             if (card.hint != null) {
                 Text(card.hint, Modifier.padding(top = 4.dp), Color.White, textAlign = TextAlign.Center, style = style(12))
             }
             Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(6.dp)) {
-                val filled = ButtonDefaults.buttonColors(containerColor = if (card.on) Color(0xFF3A3A3E) else Color(0xFF0060DF), contentColor = Color.White)
+                val filled = ButtonDefaults.buttonColors(containerColor = if (card.on) Color(0xFF48484A) else Color(0xFF0060DF), contentColor = Color.White)
                 Button(
                     phone::toggle, Modifier.height(40.dp), enabled = !phone.waiting, colors = filled, contentPadding = PaddingValues(horizontal = 16.dp)
                 ) { Text(if (phone.waiting) "…" else card.button ?: stringResource(R.string.start), style = style(15)) }
                 if (!running && card.goals.isNotEmpty()) {
                     Button(
                         onGoals, Modifier.height(40.dp), contentPadding = PaddingValues(horizontal = 12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A2E), contentColor = Color.White)
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2C2C2E), contentColor = Color.White)
                     ) { Text(card.goalTitle ?: stringResource(R.string.goal), style = style(15)) }
                 }
             }
@@ -168,7 +177,7 @@ private fun GoalList(card: Card, onChoose: (Int) -> Unit) = ScalingLazyColumn(Mo
             selected = i == card.goal, onSelect = { onChoose(i) }, modifier = Modifier.fillMaxWidth(),
             colors = RadioButtonDefaults.radioButtonColors(
                 selectedContainerColor = Color(0xFF0060DF), selectedContentColor = Color.White, selectedControlColor = Color.White,
-                unselectedContainerColor = Color(0xFF2A2A2E), unselectedContentColor = Color.White
+                unselectedContainerColor = Color(0xFF2C2C2E), unselectedContentColor = Color.White
             )
         ) { Text(name) }
     }

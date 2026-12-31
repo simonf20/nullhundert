@@ -200,7 +200,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         refresh()
         setContent {
-            state?.let { NullhundertTheme(it.wallpaper, it.swapped, it.ground, it.groundWhole, it.switcher) { App(it) } }
+            state?.let { NullhundertTheme(it.apple, it.wallpaper, it.swapped, it.ground, it.groundWhole, it.switcher) { App(it) } }
         }
     }
 
@@ -244,7 +244,7 @@ class MainActivity : ComponentActivity() {
             Radio.found.orEmpty(),
             if (!Radio.exists) Bluetooth.MISSING else if (!Radio.allowed) Bluetooth.DENIED else if (!Radio.isOn) Bluetooth.OFF else Bluetooth.ON,
             MeasureService.canStartInCar(this), Runs.grossCurve, Runs.shiftOn, Runs.shiftTone, Runs.shiftKind,
-            Runs.clearTop, Runs.stay, Runs.spot, Runs.tiles, Runs.statusLook, Runs.statusTurns
+            Runs.clearTop, Runs.stay, Runs.spot, Runs.tiles, Runs.statusLook, Runs.statusTurns, Runs.apple
         )
         keepScreenOn()
     }
@@ -896,6 +896,7 @@ class MainActivity : ComponentActivity() {
                                     stopOnDisconnect = { on -> change { Runs.stopOnDisconnect = on } },
                                     idleMinutes = { minutes -> change { Runs.idleMinutes = minutes } },
                                     wallpaper = { on -> change { Runs.wallpaper = on } },
+                                    apple = { on -> change { Runs.apple = on } },
                                     swapped = { on -> change { Runs.swapped = on } },
                                     ground = { change { Runs.ground = it } },
                                     groundWhole = { on -> change { Runs.groundWhole = on } },

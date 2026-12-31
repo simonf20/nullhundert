@@ -11,7 +11,8 @@ const Anzeige = (props) => {
   // CarPlay färbt den Hintergrund nicht mit, darum immer helle Schrift
   const ink = '#FFFFFF';
   const soft = '#A5A5AD';
-  const accent = props.active ? '#FF9F0A' : soft;
+  // Dieselben Farben wie die Hauptkarte in der App
+  const accent = { running: '#FF9F0A', ready: '#32D76B', done: '#4C9BFF', best: '#F2C037' }[props.mode] ?? soft;
   const title = (size) => (
     <Text modifiers={[
       font({ size, weight: 'bold' }), foregroundStyle(ink), monospacedDigit(), lineLimit(1), minimumScaleFactor(0.5),
@@ -20,10 +21,21 @@ const Anzeige = (props) => {
     </Text>
   );
   const detail = (
-    <Text modifiers={[font({ size: 14 }), foregroundStyle(soft), lineLimit(2), minimumScaleFactor(0.7)]}>
+    <Text modifiers={[font({ size: 14 }), foregroundStyle(soft), lineLimit(props.dots ? 1 : 2), minimumScaleFactor(0.7)]}>
       {props.detail}
     </Text>
   );
+  // Vor der Fahrt: ob GPS, Kalibrierung und OBD bereit sind
+  const status = props.dots ? (
+    <HStack spacing={8}>
+      {props.dots.map(([name, state]) => (
+        <HStack key={name} spacing={3}>
+          <Text modifiers={[font({ size: 9 }), foregroundStyle({ 1: '#1FE066', [-1]: '#FF3B30' }[state] ?? '#77777F')]}>●</Text>
+          <Text modifiers={[font({ size: 12, weight: 'medium' }), foregroundStyle(ink), lineLimit(1)]}>{name}</Text>
+        </HStack>
+      ))}
+    </HStack>
+  ) : null;
   // Kleine Kurve wie im Handy, gestrichelt das Ziel des Abschnitts
   const curve = props.curve && props.curve.length > 1 ? (
     <Chart
@@ -39,6 +51,7 @@ const Anzeige = (props) => {
       <VStack alignment="leading" spacing={3}>
         {title(size)}
         {detail}
+        {status}
       </VStack>
       <Spacer />
       {curve}

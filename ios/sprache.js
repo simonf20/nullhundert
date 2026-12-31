@@ -963,6 +963,7 @@ const EN = {
   'Kalibrieren geht jetzt im Stand und bleibt gespeichert': 'You can now calibrate while standing still, and the calibration is saved',
   'GPS, Kalibrierung und OBD stehen klein unter der Hauptkachel': 'GPS, calibration and OBD appear in small print below the main tile',
   'Kalibrierung': 'Calibration',
+  'Kalib.': 'Calib.',
   'Kalibrieren?': 'Calibrate?',
   'Kalibrieren': 'Calibrate',
   'Fahrt öffnen': 'Open drive',

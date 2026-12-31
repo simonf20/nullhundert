@@ -478,6 +478,9 @@
     <string name="comparison">Vergleich</string>
     <string name="power_driven">Leistung aus der Fahrt</string>
     <string name="difference">Differenz</string>
+    <string name="apple_colors">Farbschema iPhone</string>
+    <string name="apple_colors_detail">Flächen und Akzente wie in der iPhone-App</string>
+    <string name="calibration_short">Kalib.</string>
     <string name="wallpaper">Farben vom Hintergrundbild</string>
     <string name="wallpaper_detail">Ersetzt die Standardfarbe Blau</string>
     <string name="speed_brief">Geschw.</string>

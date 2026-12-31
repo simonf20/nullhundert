@@ -28,19 +28,31 @@ object LivePainter {
     fun g(value: Double): String = String.format(Language.locale, "%.2f", abs(value))
 
     /** Auto: quadratisches Bild, Tempo oben, Kreis unten. way ist der Weg im Lauf in m, wenn das Ziel eine Strecke ist. Er steht dann statt des Tempos da. */
-    fun car(live: Live, size: Int, colors: Palette = Palette.CAR, way: Double? = null): Bitmap {
+    fun car(live: Live, size: Int, colors: Palette = Palette.CAR, way: Double? = null, lights: List<Light> = emptyList()): Bitmap {
         val s = size.toFloat()
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        canvas.drawColor(colors.ground)
+        colors.fill(canvas, s)
         val speed = text(colors.ink, s * 0.34f, bold)
         val value = if (way != null) "${way.roundToInt()}" else Units.shown(live.kmh).toString()
         canvas.drawText(value, s * 0.07f, s * 0.34f, speed)
         canvas.drawText(if (way != null) "m" else Units.name, s * 0.1f + speed.measureText(value), s * 0.34f, text(colors.soft, s * 0.09f))
-        circle(canvas, live, s * 0.7f, s * 0.68f, s * 0.24f, s / 320, colors)
+        circle(canvas, live, s * 0.7f, s * (if (lights.isEmpty()) 0.68f else 0.63f), s * (if (lights.isEmpty()) 0.24f else 0.22f), s / 320, colors)
         if (live.aligned) {
-            canvas.drawText(g(hypot(live.forward, live.right)), s * 0.07f, s * 0.72f, text(colors.accent, s * 0.17f, bold))
-            canvas.drawText("g", s * 0.08f, s * 0.84f, text(colors.soft, s * 0.09f))
+            canvas.drawText(g(hypot(live.forward, live.right)), s * 0.07f, s * (if (lights.isEmpty()) 0.72f else 0.66f), text(colors.accent, s * 0.17f, bold))
+            canvas.drawText("g", s * 0.08f, s * (if (lights.isEmpty()) 0.84f else 0.77f), text(colors.soft, s * 0.09f))
+        }
+        // Vor der Fahrt unten, ob GPS, Kalibrierung und OBD bereit sind. Der dunkle Rand hebt die Punkte auch auf grünem Grund ab.
+        var x = s * 0.075f
+        val label = text(colors.ink, s * 0.062f)
+        for (light in lights) {
+            val r = s * 0.02f
+            val y = s * 0.93f
+            val tone = if (light.state > 0) 0xFF1FE066.toInt() else if (light.state < 0) 0xFFFF3B30.toInt() else colors.ghost
+            canvas.drawCircle(x + r, y - s * 0.02f, r * 1.45f, fill(0x66000000))
+            canvas.drawCircle(x + r, y - s * 0.02f, r, fill(tone))
+            canvas.drawText(light.name, x + r * 3.4f, y, label)
+            x += r * 3.4f + label.measureText(light.name) + s * 0.055f
         }
         return bitmap
     }
