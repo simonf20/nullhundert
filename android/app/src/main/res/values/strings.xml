@@ -772,6 +772,7 @@
         <item>Tiles for power and torque: tapping switches between values with and without friction</item>
         <item>Comparison: tapping the legend highlights a run and shows its values with the difference</item>
         <item>Power curve in the comparison: friction can be subtracted optionally</item>
+        <item>Calibration: stays accurate on winding roads</item>
     </string-array>
     <string-array name="news_1_27">
         <item>Speed: stays with the GPS. Moving just the phone no longer makes it run away</item>

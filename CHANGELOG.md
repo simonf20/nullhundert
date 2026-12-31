@@ -6,6 +6,7 @@
 
 - Beschleunigung quer: „max.“ steht auch beim Messen dabei. In den Fahrtdetails stehen immer beide Richtungen, bei Fahrten von vor 1.27 ist die Richtung aus dem GPS geschätzt
 - Fahrzeugdaten: Der Titel nennt einmal, dass es Höchstwerte sind
+- Kalibrierung: Auf kurvigen Strecken verdreht sich die gelernte Fahrtrichtung nicht mehr und die Kalibrierung geht nicht mehr verloren. Werte aus Kurven zählen beim Lernen nicht mit
 - Messen: Der G-Kreis in den Live-Werten ist entfernt, auf „Live“ bleibt er
 - Nullhundert PRO: „Externe GPS- und OBD-Geräte“ statt „Support von externen …“
 - Bezeichnungen: „Distanz“ steht für Messergebnisse (Beste Distanzen, Teildistanzen, Distanzmarken), „Strecke“ nur noch für den gefahrenen Weg
@@ -14,6 +15,7 @@
 
 - Beschleunigung quer: „max.“ steht auch beim Messen dabei. In den Fahrtdetails stehen immer beide Richtungen, bei Fahrten von vor 1.27 ist die Richtung aus dem GPS geschätzt
 - Fahrzeugdaten: Der Titel nennt einmal, dass es Höchstwerte sind
+- Kalibrierung: Auf kurvigen Strecken verdreht sich die gelernte Fahrtrichtung nicht mehr und die Kalibrierung geht nicht mehr verloren. Werte aus Kurven zählen beim Lernen nicht mit
 - Messen: Der G-Kreis in den Live-Werten ist entfernt, auf „Live“ bleibt er
 - Nullhundert PRO: „Externe GPS- und OBD-Geräte“ statt „Support von externen …“
 - Bezeichnungen: „Distanz“ steht für Messergebnisse (Beste Distanzen, Teildistanzen, Distanzmarken), „Strecke“ nur noch für den gefahrenen Weg

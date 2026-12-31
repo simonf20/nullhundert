@@ -569,6 +569,7 @@ const EN = {
   'Leistung in PS oder kW: in den Einstellungen wählbar, Antippen eines Werts wechselt die Einheit': 'Power in PS or kW: selectable in the settings, tapping a value switches the unit',
   'Kacheln für Leistung und Drehmoment: Antippen wechselt zwischen Werten mit und ohne Reibung': 'Tiles for power and torque: tapping switches between values with and without friction',
   'Vergleich: Antippen der Legende hebt eine Fahrt hervor und zeigt ihre Werte mit Differenz': 'Comparison: tapping the legend highlights a run and shows its values with the difference',
+  'Kalibrierung: bleibt auch auf kurvigen Strecken genau': 'Calibration: stays accurate on winding roads',
   'Leistungskurve im Vergleich: Reibung wahlweise abziehen': 'Power curve in the comparison: friction can be subtracted optionally',
   'Start/Ende': 'Start/End',
   'Tempo: bleibt beim GPS. Bewegst du nur das Handy, läuft es nicht mehr davon': 'Speed: stays with the GPS. Moving just the phone no longer makes it run away',

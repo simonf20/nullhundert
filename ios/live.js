@@ -4,6 +4,7 @@ import { add, dot, len, mul, sub } from './messung';
 const G = 9.81;
 const HOLD = 30000; // ms, so lange gilt im Stand der letzte GPS-Wert
 const DRIVING = 1.4; // m/s, ab dann zählen die G-Kräfte für die Karte
+const CURVE = 1; // m/s², ab dieser Querbeschleunigung laut GPS lernt die App die Fahrtrichtung nicht weiter
 const MOVING = 2.5; // m/s, erst ab dann schreibt der Sensor das GPS-Tempo fort
 const AHEAD = 2; // s, höchstens so lange nach dem letzten GPS-Wert
 const EXACT = 15; // m, wie MAX_ACCURACY in laeufe.js
@@ -232,7 +233,9 @@ export class LiveTracker {
     // Ohne gültiges Tempo oder mit einem Sprung im GPS stimmt der Vergleich nicht
     if (before && !before.guess && !fix.guess && seconds > 0 && seconds < 2.5 && this.count >= 5 && Math.abs(rate) < 15) {
       const mean = mul(this.sum, 1 / this.count);
-      this.learn(mean, rate, seconds);
+      // In Kurven zieht es zur Seite. Fällt das mit Gas oder Bremse zusammen, würde sich die gelernte Richtung verdrehen
+      const turn = before.course === undefined || fix.course === undefined ? 0 : ((fix.course - before.course + 540) % 360) - 180;
+      if (!(((Math.abs(turn) * Math.PI) / 180 / seconds) * fix.speed > CURVE)) this.learn(mean, rate, seconds);
       this.check(mean, rate);
     }
     if (this.speed * 3.6 > this.peakSpeed) this.peakSpeed = Math.min(this.speed, fix.speed + 1) * 3.6;

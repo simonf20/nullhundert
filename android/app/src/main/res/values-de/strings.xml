@@ -770,6 +770,7 @@
         <item>Kacheln für Leistung und Drehmoment: Antippen wechselt zwischen Werten mit und ohne Reibung</item>
         <item>Vergleich: Antippen der Legende hebt eine Fahrt hervor und zeigt ihre Werte mit Differenz</item>
         <item>Leistungskurve im Vergleich: Reibung wahlweise abziehen</item>
+        <item>Kalibrierung: bleibt auch auf kurvigen Strecken genau</item>
     </string-array>
     <string-array name="news_1_27">
         <item>Tempo: bleibt beim GPS. Bewegst du nur das Handy, läuft es nicht mehr davon</item>
