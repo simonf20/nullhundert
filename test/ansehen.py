@@ -112,13 +112,17 @@ try:
         S('input keyevent BACK'); time.sleep(1.5)
     wisch=lambda: (S('input swipe 850 900 200 900 200'),time.sleep(1))
     reiter=lambda x: (S(f'input tap {x} 2230'),time.sleep(1.5))
-    tap('Kalibrierung'); time.sleep(1); pic('a0'); back()
-    demo('Aus dem Stand',45); demo('Aus dem Stand',45); reiter(660); time.sleep(1); hoch(); pic('a1')
+    demo('Aus dem Stand',45); demo('Kurvige Strecke',50); reiter(660); time.sleep(1); hoch()
     for i in range(3): S('input swipe 540 1800 540 500 700'); time.sleep(.8)
-    for i in range(3): S('input swipe 900 1200 200 1200 200'); time.sleep(.8); pic(f'a{i+2}')
+    for i in range(3): S('input swipe 900 1200 200 1200 200'); time.sleep(.8); pic(f'a{i}')
     hoch(); hoch(); tap('Vergleich'); time.sleep(1); pic('b0'); tap('Fahrt 2'); time.sleep(.6); pic('b1')
     for i in range(6):
         S('input swipe 540 1900 540 400 700'); time.sleep(.6); pic(f'b{i+2}')
+    reiter(896); erste(); time.sleep(1)
+    for i in range(2): S('input swipe 900 760 200 760 200'); time.sleep(.8)
+    pic('c0'); tap('Max. Beschleunigung quer'); time.sleep(.5); pic('c1')
+    for i in range(3): S('input swipe 540 1800 540 700 700'); time.sleep(.8); pic(f'c{i+2}')
+    S('input swipe 540 700 540 1800 200'); time.sleep(1); S('input swipe 540 700 540 1500 700'); time.sleep(1); pic('c5')
     names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
     for x in names:
         t=S(f'run-as {A} cat files/{x}.txt')
