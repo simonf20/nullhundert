@@ -6,7 +6,7 @@ private func rgb(_ hex: UInt32) -> Color {
 
 /// Verlauf und Schrift wie die Hauptkarte auf dem iPhone, siehe STATES in anzeige.js.
 private func colors(_ mode: String) -> (back: LinearGradient, ink: Color) {
-  func look(_ stops: [UInt32], _ ink: Color) -> (LinearGradient, Color) {
+  func look(_ stops: [UInt32], _ ink: Color) -> (back: LinearGradient, ink: Color) {
     (LinearGradient(colors: stops.map(rgb), startPoint: .topLeading, endPoint: .bottomTrailing), ink)
   }
   switch mode {
@@ -58,7 +58,7 @@ struct MeasureView: View {
       .accessibilityElement(children: .combine)
 
       // Vor der Fahrt zählt, ob alles bereit ist
-      if !phone.dots.isEmpty && !isRunning {
+      if !phone.dots.isEmpty && ["wait", "ready"].contains(phone.mode) {
         HStack(spacing: 9) {
           ForEach(phone.dots) { dot in
             HStack(spacing: 3) {

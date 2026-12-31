@@ -629,7 +629,7 @@ private fun AllSettings(state: UiState, actions: SettingsActions, target: String
     LinkItem("${stringResource(R.string.news)} (${actions.version})") { actions.configure("news") }
     Soft(stringResource(R.string.safety), Modifier.padding(horizontal = 4.dp))
     Soft(stringResource(R.string.weather_hint), Modifier.padding(horizontal = 4.dp))
-    Soft(stringResource(R.string.map_hint), Modifier.padding(horizontal = 4.dp))
+    Soft(stringResource(if (GoogleTrackMap.usable(LocalContext.current)) R.string.map_hint_google else R.string.map_hint), Modifier.padding(horizontal = 4.dp))
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)

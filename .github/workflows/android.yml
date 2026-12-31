@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+env:
+  # Schlüssel für Google Maps. Ohne ihn zeigt die App die Karte von OpenStreetMap.
+  MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
+
 jobs:
   apk:
     name: APK

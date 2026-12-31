@@ -279,6 +279,7 @@
     <string name="climb">Climb</string>
     <string name="map">Map</string>
     <string name="map_open">Enlarge map</string>
+    <string name="map_hint_google">Map data: Google Maps. The displayed map section is transmitted to Google.</string>
     <string name="map_hint">Map data: OpenFreeMap. The displayed map section is transmitted there.</string>
     <string name="import_file">Import file</string>
     <string name="import_hint">CSV from app export (Nullhundert)</string>

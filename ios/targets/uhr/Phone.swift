@@ -42,7 +42,11 @@ final class Phone: NSObject, ObservableObject {
   }
 
   func toggle() { command(["command": isOn ? "stop" : "start"]) }
-  func choose(_ index: Int) { command(["command": "goal", "index": index]) }
+  /// Dasselbe Ziel noch einmal ändert am iPhone nichts, dann käme auch keine Antwort.
+  func choose(_ index: Int) {
+    guard index != goal else { return }
+    command(["command": "goal", "index": index])
+  }
 
   private func command(_ message: [String: Any]) {
     hint = nil
@@ -64,7 +68,16 @@ final class Phone: NSObject, ObservableObject {
     WKInterfaceDevice.current().play(.failure)
   }
 
+  /// Zeitpunkt des letzten Stands. Der Kontext kann später ankommen als die Nachricht und ist dann veraltet.
+  private var stamp = 0.0
+
   func take(_ values: [String: Any]) {
+    // Laufende Werte, die erst nach dem Beenden eintreffen, zählen nicht mehr
+    if values["mode"] == nil && !isOn { return }
+    if let at = (values["stamp"] as? NSNumber)?.doubleValue {
+      if at < stamp { return }
+      stamp = at
+    }
     if let text = values["speed"] as? String { speed = text }
     if let text = values["speedUnit"] as? String { speedUnit = text }
     if let text = values["seconds"] as? String { seconds = text }

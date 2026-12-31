@@ -59,7 +59,10 @@ class Phone(private val context: Context) : DataClient.OnDataChangedListener, Me
 
     fun toggle() = send(if (card.on) "stop" else "start")
 
-    fun choose(index: Int) = send("goal $index")
+    /** Dasselbe Ziel noch einmal ändert am Handy nichts, dann käme auch keine Antwort. */
+    fun choose(index: Int) {
+        if (index != card.goal) send("goal $index")
+    }
 
     /** Bleibt der neue Stand aus, ist das Handy weg oder Android hat den Start dort abgelehnt. */
     private fun send(command: String) {

@@ -82,7 +82,20 @@ private fun Style.draw(track: List<TrackPoint>) {
 
 /** Der gefahrene Weg auf der Karte, Start grün und Ziel rot. Ohne Netz steht der Weg allein da. large lässt sich bewegen. car liefert den Ort des Autos, das beim Abspielen darauf fährt. */
 @Composable
-fun TrackMap(track: List<TrackPoint>, modifier: Modifier, large: Boolean, covered: () -> Int = { 0 }, car: (() -> Place)? = null) = BoxWithConstraints(modifier) {
+fun TrackMap(track: List<TrackPoint>, modifier: Modifier, large: Boolean, covered: () -> Int = { 0 }, car: (() -> Place)? = null) =
+    if (GoogleTrackMap.usable(LocalContext.current)) GoogleTrackMap.Show(track, modifier, large, covered, car) else OpenTrackMap(track, modifier, large, covered, car)
+
+/** Das Auto als eigenes Zeichen über der Karte, so fährt es ruckelfrei */
+@Composable
+internal fun CarMark(at: IntOffset) = Box(
+    Modifier.offset { IntOffset(at.x - 16.dp.roundToPx(), at.y - 16.dp.roundToPx()) }.size(32.dp)
+        .background(Color.White, CircleShape).padding(2.dp).background(Color(0xFF0060DF), CircleShape),
+    contentAlignment = Alignment.Center
+) { Icon(painterResource(R.drawable.profile_car), null, Modifier.size(20.dp), Color.White) }
+
+/** Karte von OpenStreetMap über OpenFreeMap, ohne Konto und Schlüssel */
+@Composable
+private fun OpenTrackMap(track: List<TrackPoint>, modifier: Modifier, large: Boolean, covered: () -> Int, car: (() -> Place)?) = BoxWithConstraints(modifier) {
     val dark = isSystemInDarkTheme()
     val context = LocalContext.current
     val width = maxWidth.value
@@ -130,7 +143,6 @@ fun TrackMap(track: List<TrackPoint>, modifier: Modifier, large: Boolean, covere
             view.onDestroy()
         }
     }
-    // Das Auto liegt als eigenes Zeichen über der Karte, so fährt es ruckelfrei
     var spot by remember(view) { mutableStateOf<PointF?>(null) }
     if (car != null) LaunchedEffect(view) {
         view.getMapAsync { map ->
@@ -145,13 +157,7 @@ fun TrackMap(track: List<TrackPoint>, modifier: Modifier, large: Boolean, covere
         }
     }
     AndroidView({ view }, Modifier.fillMaxSize())
-    spot?.let { at ->
-        Box(
-            Modifier.offset { IntOffset(at.x.roundToInt() - 16.dp.roundToPx(), at.y.roundToInt() - 16.dp.roundToPx()) }.size(32.dp)
-                .background(Color.White, CircleShape).padding(2.dp).background(Color(0xFF0060DF), CircleShape),
-            contentAlignment = Alignment.Center
-        ) { Icon(painterResource(R.drawable.profile_car), null, Modifier.size(20.dp), Color.White) }
-    }
+    spot?.let { CarMark(IntOffset(it.x.roundToInt(), it.y.roundToInt())) }
     Text(
         "© OpenStreetMap, OpenMapTiles, OpenFreeMap",
         Modifier.align(Alignment.BottomEnd).offset { IntOffset(0, -covered()) }.padding(6.dp).background(Color(0xB3FFFFFF), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 1.dp),
