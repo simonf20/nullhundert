@@ -112,12 +112,11 @@ try:
         S('input keyevent BACK'); time.sleep(1.5)
     wisch=lambda: (S('input swipe 850 900 200 900 200'),time.sleep(1))
     reiter=lambda x: (S(f'input tap {x} 2230'),time.sleep(1.5))
-    demo('Kurvige Strecke',2); reiter(400)
-    for i in range(4): time.sleep(8); pic(f'a{i}')
-    time.sleep(12)
-    S('am force-stop de.nullhundert.app'); S('monkey -p de.nullhundert.app 1'); time.sleep(5)
-    zahnrad(); time.sleep(1); tap('Kacheln',scroll=3); time.sleep(1); pic('b1'); back(); time.sleep(1)
-    tap('Nullhundert PRO',scroll=8); time.sleep(2); pic('b2')
+    print(S('dumpsys display | grep -i -o "roundedCorners[^}]*}" | head -3'))
+    pic('a0'); reiter(400); time.sleep(1); pic('a1'); reiter(170)
+    zahnrad(); time.sleep(1); tap('Optik',scroll=3); time.sleep(1); pic('b0'); S('input swipe 540 1900 540 700 500'); time.sleep(1); pic('b1'); S('input swipe 540 1900 540 700 500'); time.sleep(1); pic('b2')
+    tap('Wachsender Rand',scroll=4); time.sleep(2.2); pic('b3'); time.sleep(5); tap('Leuchtrand',scroll=2); time.sleep(1.2); pic('b4'); time.sleep(5); back(); time.sleep(1)
+    tap('Kacheln',scroll=3); time.sleep(1); pic('b5'); back()
     names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
     for x in names:
         t=S(f'run-as {A} cat files/{x}.txt')
