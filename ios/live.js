@@ -74,13 +74,17 @@ export class LiveTracker {
     if (!(renew && speed < MOVING)) Object.assign(this, { w, wa, waa, wm, wam, axes });
   }
 
-  resetPeaks() {
+  dropForces() {
     this.waiting = null;
     this.peakForward = 0;
     this.peakBrake = 0;
     this.peakSide = 0;
     this.peakLeft = 0;
     this.peakRight = 0;
+  }
+
+  resetPeaks() {
+    this.dropForces();
     this.peakSpeed = this.speed * 3.6; // km/h
   }
 
@@ -280,7 +284,11 @@ export class LiveTracker {
     const axes = axesOf(rest, raw);
     if (!axes) return;
     if (!this.axes) this.map()?.mark();
-    else if (angle(this.axes.ahead, axes.ahead) > 25) this.map()?.back(); // Bis hierher war die Richtung nur angenommen
+    else if (angle(this.axes.ahead, axes.ahead) > 25) {
+      // Bis hierher war die Richtung nur angenommen, auch die Höchstwerte stimmen nicht
+      this.map()?.back();
+      this.dropForces();
+    }
     this.axes = axes;
     this.wanted = false;
     this.keep();

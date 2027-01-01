@@ -687,7 +687,7 @@ const RECENT = 10 * 60000; // So lange bleibt ein verlorener OBD-Adapter rot
 export const STATUS_LOOKS = [['one', 'Eine Kachel'], ['three', 'Drei Kacheln'], ['none', 'Ohne Kachel']];
 
 const TURN = 5000; // ms, so lange steht jede Angabe im Statuslauf
-const BRIEF = [8000, 2000]; // ms, während der Messung: wichtigster Wert, dann kurz die Quelle
+const BRIEF = [8000, 2000, 2000]; // ms, während der Messung: wichtigster Wert, dann kurz die Quelle und die Abtastrate
 /** Kurzer Name des OBD-Adapters für die Statuszeile */
 const shortName = (name) => name.split(/[\s_]+/)[0].slice(0, 9);
 
@@ -704,8 +704,8 @@ function Turning({ text, style }) {
 
 /**
  * Status auf „Messen“ und „Live“: GPS, Kalibrierung und OBD in einer Zeile. Der Punkt bleibt stehen, der Text daneben wechselt. look = Schlüssel aus STATUS_LOOKS.
- * Vor der Messung stehen zuerst alle drei Bezeichnungen da, danach im selben Takt je ein Wert: GPS mit Quelle, Abweichung, Satelliten und Abtastrate, Kalibrierung mit RaceBox, OBD mit Adapter und Abtastrate. Was nicht bekannt ist, fällt weg.
- * Während der Messung steht der wichtigste Wert da, bei GPS die Abweichung, bei OBD die Abtastrate, kurz dazwischen die Quelle. Ohne turning wechselt ein Tipp auf GPS.
+ * Vor der Messung stehen zuerst alle drei Bezeichnungen da, danach im selben Takt je ein Wert: GPS mit Quelle, Abweichung, Satelliten und Abtastrate, Kalibrierung mit RaceBox, OBD mit Adapter und Abtastrate. Was nicht bekannt ist, fällt weg. Ist das Gaspedal nicht angelernt, wechselt OBD nur mit diesem Hinweis.
+ * Während der Messung steht der wichtigste Wert da, bei GPS die Abweichung, kurz dazwischen die Quelle und die Abtastrate, bei OBD die Abtastrate, kurz dazwischen „OBD“. Ohne turning wechselt ein Tipp auf GPS.
  * Orange heißt: GPS zu ungenau, Kalibrierung läuft gerade oder Gaspedal nicht angelernt. Rot heißt: kein GPS, in Fahrt nicht kalibriert oder Adapter verloren.
  * idle = Es ist kein Sensor an, etwa ohne Erlaubnis für den Standort. obd = { on, untaught, lost, name, rate(), onOpen }, untaught = das Gaspedal ist noch nicht angelernt, dann orange, lost = wann die Verbindung abbrach. onCalibrate richtet den Sensor neu aus.
  */
@@ -721,7 +721,7 @@ export function SourceBar({ live: source, look, turning, measuring, idle, obd, o
   const spread = on && accuracy !== undefined && `±${decimal(accuracy, 1)} m`;
   const count = on && satellites !== undefined && t('{x} Sat.', { x: satellites });
   // Woher das Tempo kommt: externes GPS oder OBD-Adapter, sonst das iPhone selbst
-  const origin = on && (status.source === 'obd' ? 'OBD' : GPS_KINDS[status.source]?.label);
+  const origin = on && (status.source === 'obd' ? 'GPS OBD' : GPS_KINDS[status.source]?.label);
   // Beim Tempo vom Adapter zählt dessen Abtastrate, sie steht bei OBD
   const beat = on && rate && status.source !== 'obd' && gpsHz(rate);
   const adapter = obd.on && obd.name ? shortName(obd.name) : null;
@@ -729,14 +729,15 @@ export function SourceBar({ live: source, look, turning, measuring, idle, obd, o
   const teach = obd.on && obd.untaught && t('Gaspedal anlernen');
   const known = (...list) => list.filter(Boolean);
   // Vorn steht immer die Bezeichnung oder während der Messung der wichtigste Wert, danach je ein Wert
-  const gpsSteps = measuring ? known(spread, known(origin || 'GPS', beat).join(' | ')) : known('GPS', origin, spread, count, beat);
+  const gpsSteps = measuring ? known(spread, origin || 'GPS', beat) : known('GPS', origin, spread, count, beat);
   const levelSteps = known(t('Kalibrierung'), !measuring && boxed && 'RaceBox');
-  const obdSteps = measuring && pace ? known(hz(pace), adapter) : measuring ? ['OBD'] : known('OBD', teach, adapter, pace && hz(pace));
+  const obdSteps = measuring ? known(pace && hz(pace), 'OBD') : teach ? ['OBD', teach] : known('OBD', adapter, pace && hz(pace));
   const length = Math.max(gpsSteps.length, levelSteps.length, obdSteps.length);
   const time = Date.now();
-  const at = (!turning ? taps : measuring ? (time % (BRIEF[0] + BRIEF[1]) < BRIEF[0] ? 0 : 1) : Math.floor(time / TURN)) % length;
+  const into = time % (BRIEF[0] + BRIEF[1] + BRIEF[2]);
+  const turn = !turning ? taps : measuring ? (into < BRIEF[0] ? 0 : into < BRIEF[0] + BRIEF[1] ? 1 : 2) : Math.floor(time / TURN);
   // Alle drei beginnen gemeinsam. Wer weniger zu sagen hat, zeigt danach wieder das Erste.
-  const pick = (steps) => steps[at] ?? steps[0];
+  const pick = (steps) => steps[turn % length] ?? steps[0];
   const item = (name, color) => (
     <View style={[styles.source, three && { backgroundColor: C.card, borderRadius: 18, borderCurve: 'continuous', paddingVertical: 8, paddingHorizontal: 5 }]}>
       <View style={styles.sourceName}>
@@ -762,7 +763,7 @@ export function SourceBar({ live: source, look, turning, measuring, idle, obd, o
       <Pressable
         accessibilityRole="button" accessibilityLabel={[t(obd.on ? 'OBD verbunden' : 'OBD nicht verbunden'), adapter, pace && hz(pace), teach].filter(Boolean).join(', ')} accessibilityHint={t('Öffnet die Geräte')}
         onPress={obd.onOpen} style={styles.third}>
-        {item(pick(obdSteps), obd.on ? (obd.untaught ? C.within : C.live) : lost ? C.lost : C.off)}
+        {item(!measuring && teach ? obdSteps[turn % 2] : pick(obdSteps), obd.on ? (obd.untaught ? C.within : C.live) : lost ? C.lost : C.off)}
       </Pressable>
     </View>
   );

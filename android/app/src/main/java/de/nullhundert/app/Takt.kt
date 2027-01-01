@@ -62,7 +62,8 @@ object Takt {
     /** Takt eines Laufs, null ohne genügend Werte */
     fun of(run: SavedRun): Rates? {
         fun rate(key: ObdValue): Double? {
-            val gaps = run.info.obd[key].orEmpty().zipWithNext { a, b -> b.t - a.t }.filter { it > 0 }
+            // Von gleichen Werten sind nur Anfang und Ende gespeichert, dieser Abstand sagt nichts über den Takt
+            val gaps = run.info.obd[key].orEmpty().zipWithNext().filter { (a, b) -> a.value != b.value }.map { (a, b) -> b.t - a.t }.filter { it > 0 }
             return if (gaps.size < 5) null else middle(gaps)?.let { 1 / it }
         }
         val rpm = rate(ObdValue.RPM)
@@ -88,8 +89,8 @@ object Takt {
     }
 
     /** „12 Hz“, unter 10 mit einer Nachkommastelle */
-    fun hz(rate: Double) = "${Garage.decimal(rate, if (rate < 9.95) 1 else 0)} Hz"
+    fun hz(rate: Double) = "${Garage.decimal(rate, if (rate < 9.95) 1 else 0)}\u00A0Hz"
 
     /** Gemessener Takt des GPS als runder Wert, wenn er dicht an einem üblichen liegt, sonst so, wie er ist */
-    fun gps(rate: Double) = listOf(1, 2, 5, 10, 20, 25).find { abs(rate / it - 1) < 0.15 }?.let { "$it Hz" } ?: hz(rate)
+    fun gps(rate: Double) = listOf(1, 2, 5, 10, 20, 25).find { abs(rate / it - 1) < 0.15 }?.let { "$it\u00A0Hz" } ?: hz(rate)
 }

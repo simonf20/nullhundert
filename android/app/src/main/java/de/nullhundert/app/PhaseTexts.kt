@@ -24,6 +24,15 @@ fun Phase.detail(context: Context): String =
         else -> context.getString(if (isEarly) R.string.phase_early_detail else R.string.phase_rolling_detail, Units.shown(Runs.main.from), Units.name)
     }
 
+/** Kurzer Hinweis für Auto und Uhr, dort ist wenig Platz. */
+fun Phase.brief(context: Context): String = when {
+    this != Phase.OFF && Runs.poorGps -> context.getString(R.string.gps_poor_brief)
+    Spots.hint(context, this) != null || waitsForRise -> detail(context)
+    this == Phase.READY -> context.getString(R.string.phase_ready_brief)
+    this == Phase.SETTLING -> context.getString(if (Runs.onBox(true)) R.string.still_box else R.string.still_phone)
+    else -> detail(context)
+}
+
 /** Etwa „1,2 % Gefälle“. */
 fun slopeText(context: Context, grade: Double): String = context.getString(
     if (grade < 0) R.string.downhill else R.string.uphill, String.format(Language.locale, "%.1f", abs(grade) * 100)

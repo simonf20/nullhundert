@@ -9,8 +9,8 @@ class MainCard(
     val side: Pair<String, String>? = null,
 ) {
     companion object {
-        /** context liefert die Texte in der gewählten Sprache. */
-        fun of(context: Context): MainCard {
+        /** context liefert die Texte in der gewählten Sprache. brief = kurze Hinweise für die Uhr */
+        fun of(context: Context, brief: Boolean = false): MainCard {
             val phase = Runs.shownPhase
             val running = phase == Phase.RUNNING
             val finished = Runs.finished
@@ -31,7 +31,7 @@ class MainCard(
             val known = context.getString(if (main.brakes) R.string.best_braking else R.string.best_time)
             val plain = main.title
             val title = phase.title(context)
-            val detail = phase.detail(context)
+            val detail = if (brief) phase.brief(context) else phase.detail(context)
             if (running) return MainCard(CardState.RUNNING, title, target?.let { "$known: $it" } ?: plain, detail)
             return MainCard(
                 if (phase == Phase.OFF) CardState.OFF else if (phase.canGo) CardState.READY else CardState.WAIT, title,

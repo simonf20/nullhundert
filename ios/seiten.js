@@ -380,7 +380,7 @@ export function SpeedPage(props) {
   return <SafeAreaProvider style={{ flex: 1 }}><Speed {...props} /></SafeAreaProvider>;
 }
 
-function Speed({ live: source, max, demo, measuring, cfg, obd, onCalibrate, onReset }) {
+function Speed({ live: source, max, demo, measuring, idle, cfg, obd, onCalibrate, onReset }) {
   const { s } = useTheme();
   // Mit eigenem Provider sind das Titelleiste und Reiterleiste. iOS rückt den Inhalt selbst dazwischen.
   const { top, bottom } = useSafeAreaInsets();
@@ -400,7 +400,7 @@ function Speed({ live: source, max, demo, measuring, cfg, obd, onCalibrate, onRe
   const dial = room && rest ? Math.max(236, Math.min(room - top - Math.max(bottom, TABS) - FIRST - rest, 440)) : 236;
   const tiles = {
     dial: <DialCard live={live} max={max} height={dial} />,
-    sourcesLive: <SourceBar live={source} look={cfg.statusLook} turning={cfg.statusTurns} measuring={measuring} obd={obd} onCalibrate={onCalibrate} />,
+    sourcesLive: <SourceBar live={source} look={cfg.statusLook} turning={cfg.statusTurns} measuring={measuring} idle={idle} obd={obd} onCalibrate={onCalibrate} />,
     values: <ValuesCard live={live} forces={forces} extra={extra} />,
   };
   // Rollt nur, wenn auf kleinen iPhones viele Fahrzeugdaten gewählt sind

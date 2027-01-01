@@ -50,7 +50,7 @@ export const engineText = ({ ccm, fuel }) => [ccm ? `${decimal(ccm / 1000, 1)} l
 export function specText({ kw, nm, kg }) {
   return [
     kw && powerText(kw), nm && `${Math.round(nm)} Nm`, kg && `${Math.round(kg)} kg`, kw && kg && `${decimal(kg / (inKw() ? kw : toPs(kw)), 1)} kg/${powerName()}`,
-  ].filter(Boolean).join(' · ');
+  ].filter(Boolean).map((x) => x.replaceAll(' ', '\u00a0')).join(' · '); // Zahl und Einheit bleiben in einer Zeile
 }
 
 /** Ein Lauf behält eine Kopie seines Autos, falls es später umgebaut oder gelöscht wird. */

@@ -195,8 +195,12 @@ class LiveTracker {
     val kmh get() = speed * 3.6
 
     fun resetPeaks() {
-        waiting = null
+        dropForces()
         peakSpeed = kmh
+    }
+
+    private fun dropForces() {
+        waiting = null
         peakForward = 0.0
         peakBrake = 0.0
         peakSide = 0.0
@@ -242,7 +246,11 @@ class LiveTracker {
         if (flat.length < 0.5) return false
         val ahead = flat * (1 / flat.length)
         val old = forward
-        if (old == null) map?.mark() else if (angle(old, ahead) > 25) map?.back() // Bis hierher war die Richtung nur angenommen
+        if (old == null) map?.mark() else if (angle(old, ahead) > 25) {
+            // Bis hierher war die Richtung nur angenommen, auch die Höchstwerte stimmen nicht
+            map?.back()
+            dropForces()
+        }
         rest = base
         forward = ahead
         right = Vec(

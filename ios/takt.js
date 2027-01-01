@@ -57,7 +57,9 @@ export class ObdPace {
 /** Takt eines Laufs als { main, rpm }: main für Drehmoment, Ladedruck und Ähnliches, rpm für die Drehzahl. null ohne genügend Werte. */
 export function obdRates({ obd }) {
   const rate = (key) => {
-    const gaps = (obd?.[key] ?? []).slice(1).map(([t], i) => t - obd[key][i][0]).filter((x) => x > 0);
+    // Von gleichen Werten sind nur Anfang und Ende gespeichert, dieser Abstand sagt nichts über den Takt
+    const rows = obd?.[key] ?? [];
+    const gaps = rows.slice(1).map(([t, v], i) => (v === rows[i][1] ? 0 : t - rows[i][0])).filter((x) => x > 0);
     return gaps.length < 5 ? null : 1 / middle(gaps);
   };
   const rpm = rate('rpm');
@@ -91,9 +93,9 @@ export function expectedRate(keys, { lap = 85, batch = 6 } = {}) {
 }
 
 /** „12 Hz“, unter 10 mit einer Nachkommastelle */
-export const hz = (rate) => `${rate < 9.95 ? decimal(rate, 1) : Math.round(rate)} Hz`;
+export const hz = (rate) => `${rate < 9.95 ? decimal(rate, 1) : Math.round(rate)}\u00a0Hz`;
 /** Gemessener Takt des GPS als runder Wert, wenn er dicht an einem üblichen liegt, sonst so, wie er ist. */
 export const gpsHz = (rate) => {
   const usual = [1, 2, 5, 10, 20, 25].find((x) => Math.abs(rate / x - 1) < 0.15);
-  return usual ? `${usual} Hz` : hz(rate);
+  return usual ? `${usual}\u00a0Hz` : hz(rate);
 };
