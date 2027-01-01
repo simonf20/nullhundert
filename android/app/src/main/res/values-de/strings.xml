@@ -722,9 +722,6 @@
     <string name="distance">Distanz</string>
     <string name="distance_of">Distanz %1$s</string>
     <string name="obd_peaks">Fahrzeugdaten (max.)</string>
-    <string name="side_most">höchster Wert</string>
-    <string name="side_left">links</string>
-    <string name="side_right">rechts</string>
     <string name="dashed_best">Bisherige Bestfahrt, %1$s</string>
     <string name="fold">Werte einklappen</string>
     <string name="unfold">Werte ausklappen</string>
