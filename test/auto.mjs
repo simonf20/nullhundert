@@ -17,18 +17,19 @@ put('  const { main, splits } = settings;\n', `  const auto = useRef({});
     const goal = (a, key) => a.setSettings((s) => ({ ...s, main: s.splits.find((x) => x.key.startsWith(key)) }));
     const car = { id: 't1', make: 'Audi', model: 'RS 3', year: 2025, ccm: 2480, fuel: 'B', kw: 294, nm: 500, rpm: 5600, kg: 1650, width: 185, height: 144, area: null, cw: 0.35, zero: 3.8, drive: 'A', tyre: '265/30 R19', mod: null };
     step(14, (a) => { a.setGuide(false); look(a, { design: 'dark', language: 'de', cars: [car], car: 't1' }); a.jump('measure'); });
-    const curve = Array.from({ length: 24 }, (_, i) => 112 * (1 - Math.exp(-i / 11)));
-    const base = { curve, goal: 100, active: true, label: '0-100' }; const N = ['GPS', 'Kalib.', 'OBD'];
-    const shots = [
-      { ...base, mode: 'ready', curve: [], fresh: false, app: true, title: 'Nullhundert', detail: 'Messung starten über CarPlay Widget, iPhone oder Apple Watch App', short: 'Bereit' },
-      { ...base, mode: 'wait', fresh: false, dots: [[N[0], 1], [N[1], 2], [N[2], -1]], title: '0 km/h', detail: 'Im Stillstand warten · RaceBox nicht bewegen', short: '0' },
-      { ...base, mode: 'ready', fresh: false, dots: [[N[0], 1], [N[1], 1], [N[2], 2]], title: '0 km/h', detail: 'Bereit für 0-100 · Zeitmessung startet beim Anfahren', short: '0' },
-      { ...base, mode: 'running', fresh: true, title: '74 km/h', detail: '0-100 läuft · 2,4 s, 23 m', short: '74' },
-      { ...base, mode: 'done', fresh: true, title: '3,97 s', detail: '0-100, 58,7 m · 0,06 s über Bestwert', short: '3,97 s' },
-      { ...base, mode: 'best', fresh: true, title: '3,88 s', detail: '0-100, 58,7 m · Neuer Bestwert, 0,06 s besser', short: '3,88 s' },
-    ];
-    step(30, (a) => { a.begin({ kind: 'launch', gps: 'racebox', obd: true }); });
-    for (const x of [...shots, ...shots, ...shots]) step(22, () => { try { carplay.show(x); console.warn('KACHEL ' + x.mode); } catch (e) { console.warn('KACHELFEHLER ' + e); } });
+    const S = globalThis.LAUF;
+    step(6, (a) => { a.setRuns(S.runs); a.setSettings((c) => ({ ...c, ...S.settings, design: 'dark', language: 'de' })); });
+    step(6, (a) => { console.warn('BILD analyse'); a.jump('engine'); });
+    for (let k = 0; k < 4; k++) for (const v of ['compare', 'tools', 'run']) step(4, (a) => a.setView(v));
+    step(7, () => roll(700)); step(7, () => roll(1500)); step(2, () => roll(0));
+    step(8, (a) => { a.setOpened(S.runs[0].time); }); step(7, () => rollSheet(600)); step(7, () => rollSheet(1200));
+    step(9, () => globalThis.openMap?.()); step(5, (a) => a.setMap(null)); step(4, (a) => a.setOpened(null));
+    step(8, (a) => a.setSetup(true)); step(4, () => rollSheet(700)); step(4, (a) => a.setConfig('looks'));  step(6, (a) => a.setConfig(null));
+    step(7, (a) => a.editCar({ ...car, id: S.car })); step(7, () => rollSheet(3000)); step(6, (a) => a.setForm(null)); step(4, (a) => a.setSetup(false));
+    step(8, (a) => { a.setSettings((c) => ({ ...c, design: 'light' })); a.jump('engine'); });
+    for (const v of ['compare', 'tools', 'run']) step(5, (a) => a.setView(v));
+    step(6, (a) => { a.setOpened(S.runs[0].time); }); step(8, () => rollSheet(600)); step(4, (a) => a.setOpened(null));
+    step(6, (a) => { a.setSettings((c) => ({ ...c, switcher: 'blue' })); }); step(6, (a) => { a.setSettings((c) => ({ ...c, switcher: 'gray' })); });
     warm();
   }, [loaded]);
   const { main, splits } = settings;
@@ -37,7 +38,8 @@ put('      onOn: (on) => {', '      onOn: globalThis.tryShift = (on) => {');
 put("from './pro';", "from './pro';\nimport { setPlain } from './pro';");
 put('  const openLoad = (r) =>', '  globalThis.newest = () => runs[0]?.time; globalThis.shareNow = (kind) => shareAs(runs[0], false, kind);\n  const openLoad = (r) =>');
 put('shiftPreview < 4000', 'shiftPreview < 60000');
-put('    if (!carplay) return;\n    try {\n', '    if (Date.now() > 0) return; // KACHELPROBE\n    try {\n');
+const L = JSON.parse(fs.readFileSync('../test/lauf.json', 'utf8')); const { runs: R, ...rest } = L;
+s += `\nglobalThis.LAUF = ${JSON.stringify({ runs: R, settings: rest, car: L.car })};\n`;
 fs.writeFileSync('App.js', s);
 let m = fs.readFileSync('abspielen.js', 'utf8');
 m = m.replace("  const { at } = usePlayer(player);\n  return (\n    <View style={styles.mini}>", "  const { at } = usePlayer(player);\n  globalThis.player = player; globalThis.openMap = onOpen;\n  return (\n    <View style={styles.mini}>").replace("  const [size, setSize] = useState(null);", "  globalThis.bigPlayer = player;\n  const [size, setSize] = useState(null);");
