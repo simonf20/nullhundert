@@ -34,7 +34,7 @@ put('      onOn: (on) => {', '      onOn: globalThis.tryShift = (on) => {');
 put("from './pro';", "from './pro';\nimport { setPlain } from './pro';");
 put('  const openLoad = (r) =>', '  globalThis.newest = () => runs[0]?.time; globalThis.shareNow = (kind) => shareAs(runs[0], false, kind);\n  const openLoad = (r) =>');
 put('shiftPreview < 4000', 'shiftPreview < 60000');
-const L = JSON.parse(fs.readFileSync('../test/lauf.json', 'utf8')); const { runs: R, ...rest } = L;
+const L = JSON.parse(fs.readFileSync('../test/lauf.json', 'utf8')); const { runs: R, splits: _1, main: _2, range: _3, forces: _4, seenForces: _5, ...rest } = L;
 s += `\nglobalThis.LAUF = ${JSON.stringify({ runs: R, settings: rest, car: L.car })};\n`;
 fs.writeFileSync('App.js', s);
 let m = fs.readFileSync('abspielen.js', 'utf8');
