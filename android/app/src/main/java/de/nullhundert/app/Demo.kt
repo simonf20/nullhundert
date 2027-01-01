@@ -135,7 +135,8 @@ class Demo(
             lon += speed * STEP * sin(course * PI / 180) / (111_320 * cos(lat * PI / 180))
             if (step == 0 && boxed) onSensor(true)
             val force = Vec(side + noise(0.1), a + G * grade + noise(0.1), G + noise(0.1))
-            if (boxed) sum += force else onImu(Imu(t, force.x, force.y, force.z))
+            // Bei der RaceBox zeigt x nach vorn und y nach links, beim flach liegenden Handy y nach vorn und x nach rechts
+            if (boxed) sum += Vec(force.y, -force.x, force.z) else onImu(Imu(t, force.x, force.y, force.z))
             if (withObd && step % 10 == 0) onObd(t, engine.next(t, speed, a))
             if (device != null && step % (100 / device.rate) == 0) {
                 val fix = Fix(

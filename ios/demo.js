@@ -185,7 +185,8 @@ export function startDemo({ kind, gps = null, obd = true }, { main, car, load },
       lon += (v * STEP * Math.sin((course * Math.PI) / 180)) / (111320 * Math.cos((lat * Math.PI) / 180));
       if (v > 1) course = (course + ((side / v) * STEP * 180) / Math.PI + 360) % 360;
       const force = [side + noise(0.1), a + G * grade + noise(0.1), G + noise(0.1)];
-      if (boxed) sum = sum.map((v, i) => v + force[i]);
+      // Bei der RaceBox zeigt x nach vorn und y nach links, beim flach liegenden Handy y nach vorn und x nach rechts
+      if (boxed) sum = [sum[0] + force[1], sum[1] - force[0], sum[2] + force[2]];
       else target.onImu({ t, x: force[0], y: force[1], z: force[2] });
       if (obd && step % 10 === 0) target.onObd(t, engine.next(t, v, a));
       if (device && step % (100 / device.rate) === 0) {
