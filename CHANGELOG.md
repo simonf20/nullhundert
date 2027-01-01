@@ -8,6 +8,7 @@
 - Status: Der Punkt bei OBD ist orange, bis das Gaspedal angelernt ist, dann grün. Der Hinweis dazu läuft in der Statuszeile mit. Ein Tipp öffnet die Seite des Adapters
 - Abtastrate: Für GPS und OBD misst die App sie laufend, statt sie anzunehmen. Die Fahrtdetails nennen beide, die Drehzahl getrennt, wenn sie öfter kommt
 - Status: Zuerst stehen GPS, Kalibrierung und OBD da, danach im selben Takt je ein Wert: Quelle (RaceBox, dragy oder OBD), Abweichung, Satelliten und Abtastrate, daneben Adapter und OBD-Abtastrate. Ist das Gaspedal nicht angelernt, wechselt OBD nur mit diesem Hinweis. Während der Messung steht je 8 Sekunden die Abweichung da, dann je 2 Sekunden Quelle und Abtastrate, bei OBD die OBD-Abtastrate
+- Status: Beim Wechsel gleitet der alte Wert sanft weg und der neue nach
 - Status: Orange auch bei GPS (Abweichung über 15 m) und Kalibrierung (läuft gerade im Stand). Rot heißt: kein GPS oder in Fahrt nicht kalibriert. Gilt auch im Fahrzeug und auf der Uhr
 - Kalibrierung: beginnt bei jedem Messstart im Stand neu. Bisher blieb sie gültig, wenn in der Minute davor GPS da war
 - Gaspedal anlernen: Startet währenddessen eine Messung, etwa im Fahrzeug, geht sie vor und bekommt die Fahrzeugdaten
@@ -33,6 +34,7 @@
 - Status: Der Punkt bei OBD ist orange, bis das Gaspedal angelernt ist, dann grün. Der Hinweis dazu läuft in der Statuszeile mit. Ein Tipp öffnet die Seite des Adapters
 - Abtastrate: Für GPS und OBD misst die App sie laufend, statt sie anzunehmen. Die Fahrtdetails nennen beide, die Drehzahl getrennt, wenn sie öfter kommt
 - Status: Zuerst stehen GPS, Kalibrierung und OBD da, danach im selben Takt je ein Wert: Quelle (RaceBox, dragy oder OBD), Abweichung, Satelliten und Abtastrate, daneben Adapter und OBD-Abtastrate. Ist das Gaspedal nicht angelernt, wechselt OBD nur mit diesem Hinweis. Während der Messung steht je 8 Sekunden die Abweichung da, dann je 2 Sekunden Quelle und Abtastrate, bei OBD die OBD-Abtastrate
+- Status: Beim Wechsel gleitet der alte Wert sanft weg und der neue nach
 - Status: Orange auch bei GPS (Abweichung über 15 m) und Kalibrierung (läuft gerade im Stand). Rot heißt: kein GPS oder in Fahrt nicht kalibriert. Gilt auch im Fahrzeug und auf der Uhr
 - Kalibrierung: beginnt bei jedem Messstart im Stand neu. Bisher blieb sie gültig, wenn in der Minute davor GPS da war
 - Gaspedal anlernen: Startet währenddessen eine Messung, etwa im Fahrzeug, geht sie vor und bekommt die Fahrzeugdaten
@@ -42,6 +44,7 @@
 - Demo mit RaceBox: Kalibrierung ist schon vor dem Anfahren grün
 - Englisch: einheitliche Schreibweise
 - CarPlay: Ohne GPS, etwa im Tunnel, bleibt die letzte Geschwindigkeit nicht mehr stehen
+- CarPlay: Die Live-Aktivität füllt die Kachel mit einer deckenden Farbe, grün bereit, orange im Lauf, blau danach und gold bei neuem Bestwert
 - Apple Watch und Widget: Die Demo ist auch ohne Pro zu sehen, wie in CarPlay
 - Messwerte: Reihenfolge über den Griff rechts ändern, sie gilt für Kacheln, Diagramme, Bestwerte und Vergleich. Die Seite „Messwerte während der Fahrt“ steht oben unter „Messung“ und schätzt die OBD-Abtastrate mit der Auswahl
 - Geräte: Externes GPS und OBD-Adapter haben je eine eigene Seite. „Geschwindigkeit vom OBD-Adapter“ steht direkt darunter, die Erklärungen sind entfallen
