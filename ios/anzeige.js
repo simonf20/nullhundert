@@ -733,7 +733,10 @@ export function SourceBar({ live: source, look, turning, measuring, idle, obd, o
   const levelSteps = known(t('Kalibrierung'), !measuring && boxed && 'RaceBox');
   const obdSteps = measuring ? known(pace && hz(pace), 'OBD') : teach ? ['OBD', teach] : known('OBD', adapter, pace && hz(pace));
   const length = Math.max(gpsSteps.length, levelSteps.length, obdSteps.length);
-  const time = Date.now();
+  // Jede Messung beginnt mit dem wichtigsten Wert
+  const phase = useRef({ measuring, at: 0 });
+  if (phase.current.measuring !== measuring) phase.current = { measuring, at: Date.now() };
+  const time = Date.now() - phase.current.at;
   const into = time % (BRIEF[0] + BRIEF[1] + BRIEF[2]);
   const turn = !turning ? taps : measuring ? (into < BRIEF[0] ? 0 : into < BRIEF[0] + BRIEF[1] ? 1 : 2) : Math.floor(time / TURN);
   // Alle drei beginnen gemeinsam. Wer weniger zu sagen hat, zeigt danach wieder das Erste.
