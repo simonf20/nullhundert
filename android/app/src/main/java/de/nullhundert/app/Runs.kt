@@ -404,6 +404,16 @@ object Runs {
     /** Uhr für das Ziel, für die Zeit neben dem Tempo. */
     val watch = Stopwatch()
 
+    /** Steigung und geschätzte Leistung während der Fahrt */
+    val hill = Hill()
+    val effort = Effort()
+
+    /** Bei jedem fünften Wert des Sensors. Die Demo fährt ohne Fahrzeug mit einem üblichen Gewicht. */
+    fun watchEffort(live: LiveTracker) {
+        val own = car?.takeIf { it.current.kg != null || !demo } ?: if (demo) Car("demo", fuel = "B", stock = Specs(kg = 1640.0)) else null
+        effort.update(live.time, live.current(), own, freshLoad, log.fresh(ObdValue.RPM, live.time))
+    }
+
     /** Die Uhr läuft, auch bei Zeiten aus der Fahrt. Die Messung selbst erkennt solche Läufe erst danach. */
     var timing = false
         set(value) {
@@ -459,7 +469,7 @@ object Runs {
 
     /** Fahrwerte, die nach der Fahrt zu sehen sind. Bis 1.17 gab es nur eine Auswahl für beides. */
     var seenForces: List<Force>
-        get() = forcesOf("seenForces") ?: forces
+        get() = merged(forcesOf("seenForces") ?: forcesOf("forces") ?: Force.SEEN)
         set(value) {
             prefs.edit().putString("seenForcesOrder", value.joinToString(",") { it.name }).apply()
             notifyListeners()
@@ -467,9 +477,21 @@ object Runs {
 
     /** Gezeigte Fahrwerte beim Messen. */
     var forces: List<Force>
-        get() = forcesOf("forces") ?: Force.entries
+        get() = prefs.getString("liveForces", null)?.split(",")?.mapNotNull { name -> Force.LIVE.find { it.name == name } }
+            ?: forcesOf("forces")?.let { merged(it) + Force.WAY + Force.SLOPE } ?: Force.USUAL
         set(value) {
-            prefs.edit().putString("forcesOrder", value.joinToString(",") { it.name }).apply()
+            prefs.edit().putString("liveForces", value.joinToString(",") { it.name }).apply()
+            notifyListeners()
+        }
+
+    /** Seit dem 2.1.2027 teilen sich Beschleunigung und Verzögerung eine Kachel. Strecke und Steigung kamen dazu. */
+    private fun merged(list: List<Force>) = list.map { if (it == Force.BRAKE) Force.GAS else it }.distinct().filter { it in Force.SEEN }
+
+    /** Auf „Messen“ bestimmt das Ziel, welche Fahrwerte zu sehen sind, siehe liveChoice. */
+    var smart: Boolean
+        get() = prefs.getBoolean("smart", false)
+        set(value) {
+            prefs.edit().putBoolean("smart", value).apply()
             notifyListeners()
         }
 
@@ -822,6 +844,8 @@ object Runs {
 
     /** Die Sensoren starten neu. Eine Demo fängt immer bei null an. */
     fun beginTrip() {
+        hill.reset()
+        effort.reset()
         if (demo) {
             demoTrip.reset()
             demoMap.reset()
@@ -882,6 +906,7 @@ object Runs {
 
     fun resetHighest() {
         log.resetPeaks()
+        effort.resetPeak()
         trip.reset()
         gMap.reset()
         saveTrip()

@@ -124,6 +124,7 @@ class MeasureService : MediaBrowserService() {
         val was = watch.active
         watch.update(sample.t, live.kmh, if (measurer.phase == Phase.RUNNING) measurer.start else null, Runs.main, Runs.rollout)
         if (watch.active != was) {
+            if (watch.active) Runs.hill.enter() else Runs.hill.leave(watch.seconds != null)
             Runs.timing = watch.active
             if (watch.active && measurer.phase != Phase.RUNNING) beginRun()
             showInCar()
@@ -133,7 +134,10 @@ class MeasureService : MediaBrowserService() {
             Runs.accuracy = null
             showInCar()
         }
-        if (samples % 5 == 0) ShiftTone.update(live)
+        if (samples % 5 == 0) {
+            ShiftTone.update(live)
+            Runs.watchEffort(live)
+        }
     }
 
     private fun onSensor(boxed: Boolean) {
@@ -145,6 +149,7 @@ class MeasureService : MediaBrowserService() {
     private fun onAir(air: Air) {
         measurer.onAir(air)
         Runs.trip.onAir(air)
+        Runs.hill.onAir(air)
         recorder?.onAir(air)
     }
 
@@ -154,6 +159,7 @@ class MeasureService : MediaBrowserService() {
         Runs.clearFinished()
         live.resetPeaks()
         Runs.log.resetPeaks()
+        Runs.effort.resetPeak()
     }
 
     private fun saveDrive() {
@@ -180,6 +186,7 @@ class MeasureService : MediaBrowserService() {
         live.onFix(fix)
         watchSpot(fix)
         Runs.trip.onFix(fix)
+        Runs.hill.onFix(fix)
         Runs.watchMaxima(fix)
         recorder?.onFix(fix)
         if (SystemClock.elapsedRealtime() - driveSaved > SAVE_DRIVE) saveDrive()
@@ -472,6 +479,8 @@ class MeasureService : MediaBrowserService() {
 
     private fun stopWatch() {
         Runs.watch.reset()
+        Runs.hill.reset()
+        Runs.effort.reset()
         Runs.timing = false
     }
 

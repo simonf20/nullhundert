@@ -16,16 +16,17 @@ import kotlin.math.roundToLong
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Zeilen „Wertung“, GPS und Steigung zu einer Fahrt, für die Fahrtdetails und zum Teilen. */
-fun qualityRows(context: Context, run: SavedRun): List<Pair<String, String>> {
+/** Zeilen „Wertung“, GPS und Steigung zu einer Fahrt, für die Fahrtdetails und zum Teilen: Name, Wert und Unsicherheit. */
+fun qualityRows(context: Context, run: SavedRun): List<Triple<String, String, String?>> {
     val road = run.info.road ?: return emptyList()
     val slope = road.grade?.let {
         val sign = if (it < 0) "−" else "+"
-        "$sign${Garage.decimal(abs(it) * 100, 1)} % ±${Garage.decimal(road.gradeSigma * 100, 1)}"
+        Pair("$sign${Garage.decimal(abs(it) * 100, 1)} %", "±${Garage.decimal(road.gradeSigma * 100, 1)}")
     }
     val rates = Takt.of(run)
     val external = run.info.gps != null || run.info.boxed // Die Quellen stehen nur da, wenn nicht beide das Handy sind
     fun height(meters: Int) = "${if (meters < 0) "−" else ""}${abs(meters)}"
+    infix fun String.to(value: String) = Triple(this, value, null as String?)
     return listOfNotNull(
         context.getString(R.string.verdict) to context.getString(if (run.valid) R.string.valid_run else R.string.invalid_run),
         run.headlineSide?.takeIf { !run.headline.brakes }?.let { (value, unit) ->
@@ -38,8 +39,8 @@ fun qualityRows(context: Context, run: SavedRun): List<Pair<String, String>> {
         // Die Drehzahl fährt in jeder Abfrage mit und kommt darum öfter
         rates?.takeIf { it.rpm > it.main * 1.2 }?.let { context.getString(R.string.obd_rate_rpm) to Takt.hz(it.rpm) },
         context.getString(R.string.place_accuracy) to "±${road.accuracy?.let { if (run.info.gps != null) Garage.decimal(it, 1) else "${it.roundToInt()}" }} m",
-        context.getString(R.string.slope) to (slope ?: context.getString(R.string.slope_unknown)),
-        Tools.level(run)?.let { context.getString(R.string.level_time) to "${SavedRun.seconds(it.seconds)} s ±${SavedRun.seconds(it.sigma)}" },
+        Triple(context.getString(R.string.slope), slope?.first ?: context.getString(R.string.slope_unknown), slope?.second),
+        Tools.level(run)?.let { Triple(context.getString(R.string.level_time), "${SavedRun.seconds(it.seconds)} s", "±${SavedRun.seconds(it.sigma)}") },
         road.altitude?.let { context.getString(R.string.altitude) to height(it.roundToInt()) }
     )
 }
@@ -75,7 +76,7 @@ class Report(private val context: Context) {
     /** Höchstwerte, nur was in den Einstellungen gewählt ist */
     private fun peaks(max: Maxima, taught: Pair<Double, Double>?): List<JSONObject> {
         val all = mapOf(Force.SPEED to max.speed, Force.GAS to max.gas, Force.BRAKE to max.brake, Force.SIDE to max.side)
-        val forces = Runs.seenForces.map { it to all.getValue(it) }.filter { it.second > 0 }
+        val forces = Force.single(Runs.seenForces).map { it to all.getValue(it) }.filter { it.second > 0 }
             .map { (key, value) -> if (key == Force.SPEED) listOf(text(key.title), "${Units.toUnit(value).toInt()}", Units.name) else listOf(text(key.title), Garage.decimal(value, 2), "g") }
         val obd = Runs.obdValues.mapNotNull { key -> max.obd[key]?.let { if (key == ObdValue.PEDAL && taught != null) PedalTeacher.share(taught, it) else it }?.let { listOf(text(key.title), Garage.decimal(key.shown(it), key.digits).replace('-', '−'), key.unit) } }
         return listOfNotNull(card(R.string.report_peaks, forces), card(R.string.report_obd, obd))
@@ -129,7 +130,7 @@ class Report(private val context: Context) {
             table(R.string.by_way, head + text(R.string.speed_brief), if (marks.isEmpty()) emptyList() else marks.map { (name, end) ->
                 listOf(name, "${SavedRun.seconds(end.seconds)} s", "${Units.shown(end.kmh)} ${Units.name}")
             }, if (marks.isEmpty()) "" else run.topMark(marks).let { (name, end) -> rolled(name, end.seconds) }),
-            table(R.string.report_details, null, if (run.rated) qualityRows(context, run).map { listOf(it.first, it.second) } else emptyList())
+            table(R.string.report_details, null, if (run.rated) qualityRows(context, run).map { (name, value, spread) -> listOf(name, listOfNotNull(value, spread).joinToString(" ")) } else emptyList())
         )
         val weather = run.info.weather
         val note = listOfNotNull(

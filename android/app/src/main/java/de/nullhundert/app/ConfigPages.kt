@@ -59,9 +59,35 @@ import kotlin.math.roundToInt
 
 // Was auf „Messen“ und „Live“ zu sehen ist, gleich wie konfiguration.js in der iPhone-App
 
-/** Fahrwerte vom Handy oder dem GPS-Gerät, die sich zeigen oder ausblenden lassen. */
-enum class Force(@param:StringRes val title: Int) {
-    SPEED(R.string.speed), GAS(R.string.acceleration), BRAKE(R.string.deceleration), SIDE(R.string.lateral)
+/** Fahrwerte vom Handy oder dem GPS-Gerät. pick = Name in der Auswahl */
+enum class Force(@param:StringRes val title: Int, @param:StringRes val pick: Int = title) {
+    SPEED(R.string.speed), GAS(R.string.acceleration, R.string.along), BRAKE(R.string.deceleration), SIDE(R.string.lateral),
+    WAY(R.string.way), SLOPE(R.string.slope), POWER(R.string.power_live);
+
+    companion object {
+        /** Was sich für nach der Fahrt auswählen lässt. Beschleunigung und Verzögerung teilen sich eine Kachel, ebenso links und rechts. */
+        val SEEN = listOf(SPEED, GAS, SIDE)
+
+        /** Was sich beim Messen und auf „Live“ zeigen lässt */
+        val LIVE = SEEN + listOf(WAY, SLOPE, POWER)
+
+        /** Voreinstellung beim Messen */
+        val USUAL = listOf(SPEED, WAY, GAS, SIDE, SLOPE)
+
+        /** Gewählte Werte einzeln, für Listen und Tabellen */
+        fun single(list: List<Force>) = list.flatMap { if (it == GAS) listOf(GAS, BRAKE) else listOf(it) }
+    }
+}
+
+/**
+ * Was auf „Messen“ zu sehen ist: Fahrwerte und ob die Fahrzeugdaten dazugehören. Ohne Smart-Auswahl gilt die eigene Liste.
+ * Sonst zählt das Ziel: beim Beschleunigen der Schub und die Leistung, beim Bremsen die Verzögerung und der Weg, bei einer Strecke zuerst die Geschwindigkeit.
+ */
+fun UiState.liveChoice(smart: Boolean = this.smart): Pair<List<Force>, Boolean> = when {
+    !smart -> forces to true
+    main.brakes -> listOf(Force.GAS, Force.WAY, Force.SPEED, Force.SLOPE) to false
+    main.isWay -> listOf(Force.SPEED, Force.GAS, Force.WAY, Force.SLOPE) to true
+    else -> listOf(Force.GAS, if (car?.current?.kg != null) Force.POWER else Force.SPEED, Force.WAY, Force.SLOPE) to true
 }
 
 /** Kacheln je Seite in der Reihenfolge ab Werk */
@@ -81,7 +107,7 @@ fun UiState.tilesOf(page: Int) = tiles.filter { it.page == page }
 @Composable
 fun valueNames(forces: List<Force>, keys: List<ObdValue>): String {
     val none = stringResource(R.string.none)
-    return (forces.map { it.title } + keys.map { it.title }).map { stringResource(it) }.joinToString().ifEmpty { none }
+    return (forces.map { it.pick } + keys.map { it.title }).map { stringResource(it) }.joinToString().ifEmpty { none }
 }
 
 /** Zeilen für die Einstellungen: Seite, Name und was gerade gilt */
@@ -123,13 +149,13 @@ private fun <T : Any> PickList(all: List<T>, chosen: List<T>, quick: Boolean, na
     }
 }
 
-/** Zwei Listen: Fahrdynamik und Fahrzeugdaten. onForces und onKeys bekommen die neue Auswahl samt Reihenfolge. */
+/** Zwei Listen: Fahrdynamik aus all und Fahrzeugdaten. onForces und onKeys bekommen die neue Auswahl samt Reihenfolge. */
 @Composable
 private fun ValueLists(
-    forces: List<Force>, keys: List<ObdValue>, chosen: List<ObdValue>, onForces: (List<Force>) -> Unit, onKeys: (List<ObdValue>) -> Unit, hint: @Composable () -> Unit = {}
+    all: List<Force>, forces: List<Force>, keys: List<ObdValue>, chosen: List<ObdValue>, onForces: (List<Force>) -> Unit, onKeys: (List<ObdValue>) -> Unit, hint: @Composable () -> Unit = {}
 ) {
     Heading(stringResource(R.string.dynamics))
-    PickList(Force.entries, forces, false, { stringResource(it.title) to null }, onForces)
+    PickList(all, forces, false, { stringResource(it.pick) to null }, onForces)
     Heading(stringResource(R.string.obd_data_via))
     hint()
     PickList(keys, chosen, true, { stringResource(it.title) to it.unit.ifEmpty { null } }, onKeys)
@@ -143,7 +169,13 @@ fun MeasuredPage(state: UiState, padding: PaddingValues) = Page(padding) {
     val adapter = state.devices.find { it.first.kind == null }?.first
     val keys = ObdValue.fitting(adapter, state.car)
     val rate = remember(state) { CarData.expected() }
-    ValueLists(state.forces, keys, state.measured, { Runs.forces = it }, { Runs.measured = it }) {
+    Group { SwitchItem(stringResource(R.string.smart), stringResource(R.string.smart_goal, state.main.label), state.smart, 0, 1) { Runs.smart = it } }
+    if (state.smart) {
+        val (shown, obd) = state.liveChoice()
+        val names = shown.map { stringResource(if (it == Force.GAS && state.main.brakes) Force.BRAKE.title else it.title) }.joinToString()
+        Soft(listOfNotNull(stringResource(R.string.smart_shows, names), if (obd) null else stringResource(R.string.smart_no_obd), stringResource(R.string.smart_hint)).joinToString(" "), Modifier.padding(horizontal = 4.dp))
+    }
+    ValueLists(Force.LIVE, state.forces, keys, state.measured, { Runs.forces = it }, { Runs.measured = it }) {
         val count = if (rate == null) 1 else 2
         Group {
             SwitchItem(stringResource(R.string.record_all), null, state.recordAll, 0, count) { Runs.recordAll = it }
@@ -169,7 +201,7 @@ fun MeasuredPage(state: UiState, padding: PaddingValues) = Page(padding) {
 @Composable
 fun ValuesPage(state: UiState, padding: PaddingValues) = Page(padding) {
     Soft(stringResource(R.string.seen_hint), Modifier.padding(horizontal = 4.dp))
-    ValueLists(state.seenForces, ObdValue.entries, state.obdValues, { Runs.seenForces = it }, { Runs.obdValues = it })
+    ValueLists(Force.SEEN, state.seenForces, ObdValue.entries, state.obdValues, { Runs.seenForces = it }, { Runs.obdValues = it })
     Soft(stringResource(R.string.tiles_hint), Modifier.padding(horizontal = 4.dp))
 }
 

@@ -1,5 +1,6 @@
 package de.nullhundert.app
 
+import androidx.annotation.StringRes
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -117,6 +118,8 @@ class UiState(
     val signal: Signal,
     /** Fahrwerte beim Messen und ausgeblendete Kacheln */
     val forces: List<Force>,
+    /** Auf „Messen“ bestimmt das Ziel, was zu sehen ist */
+    val smart: Boolean,
     val hidden: Set<Tile>,
     val design: Design,
     val voice: Boolean,
@@ -292,32 +295,83 @@ class Origin(val time: Long, val onShow: (() -> Unit)?)
 /** Höchstens zwei Kacheln stehen nebeneinander. */
 fun columnsFor(count: Int) = if (count == 1) 1 else 2
 
-/** Die gewünschten Fahrwerte in ihrer Reihenfolge: groß der aktuelle Wert, darunter das Maximum. */
+/** Was eine Kachel nacheinander zeigt: eine Richtung mit ihrem Namen in Maxima.of */
+enum class Pull(val force: Force, @param:StringRes val side: Int? = null) {
+    GAS(Force.GAS), BRAKE(Force.BRAKE), LEFT(Force.SIDE, R.string.side_left), RIGHT(Force.SIDE, R.string.side_right);
+
+    fun of(max: Maxima) = when (this) {
+        GAS -> max.gas
+        BRAKE -> max.brake
+        LEFT -> max.left
+        RIGHT -> max.right
+    }
+
+    companion object {
+        /** Längs zuerst, was zum Ziel passt, quer zuerst die Seite mit dem höheren Wert */
+        fun order(force: Force, max: Maxima, goal: Split) = if (force == Force.GAS) {
+            if (goal.brakes) listOf(BRAKE, GAS) else listOf(GAS, BRAKE)
+        } else if (max.right > max.left) listOf(RIGHT, LEFT) else listOf(LEFT, RIGHT)
+    }
+}
+
+/** So oft angetippt, gilt für „Messen“ und „Live“ */
+private val turned = mutableStateMapOf<Force, Int>()
+
+/** Die gewünschten Fahrwerte in ihrer Reihenfolge: groß der aktuelle Wert, darunter das Maximum. goal = Ziel der Messung */
 @Composable
-fun forceFacts(live: Live?, max: Maxima, wanted: List<Force>): List<Fact> {
+fun forceFacts(live: Live?, max: Maxima, wanted: List<Force>, goal: Split): List<Fact> {
     val known = live?.aligned == true
 
     // Der Sensor ist schneller als das GPS, von dem die Maxima kommen. Darum liegt das Maximum nie unter dem aktuellen Wert.
     @Composable
-    fun fact(force: Force, now: Double, most: Double): Fact {
-        val high = max(most, if (known) now else 0.0)
+    fun pull(force: Force): Fact {
+        val at = turned[force] ?: 0
+        val pull = Pull.order(force, max, goal)[at]
+        val now = if (!known) 0.0 else max(
+            0.0, when (pull) {
+                Pull.GAS -> live.forward
+                Pull.BRAKE -> -live.forward
+                Pull.LEFT -> -live.right
+                Pull.RIGHT -> live.right
+            }
+        )
+        val high = max(pull.of(max), now)
+        val most = stringResource(R.string.max_value, if (high > 0.005) Garage.decimal(high, 2) else "–")
         return Fact(
-            stringResource(force.title), if (known) "${Garage.decimal(max(0.0, now), 2)} g" else "–",
-            stringResource(R.string.max_value, if (high > 0.005) Garage.decimal(high, 2) else "–")
+            stringResource(pull.force.title), if (known) "${Garage.decimal(now, 2)} g" else "–", pull.side?.let { stringResource(it) + ", " + most } ?: most,
+            turns = Turns(at, 2) { turned[force] = 1 - at }
         )
     }
     val kmh = live?.takeIf { it.gps }?.kmh
     val speed = max(max.speed, kmh ?: 0.0)
+    val measuring = Runs.phase != Phase.OFF
     return wanted.map {
         when (it) {
             Force.SPEED -> Fact(
                 stringResource(it.title), if (kmh != null) "${Units.shown(kmh)} ${Units.name}" else "–",
                 stringResource(R.string.max_value, if (speed > 0) "${Units.shown(speed)}" else "–")
             )
-            Force.GAS -> fact(it, live?.forward ?: 0.0, max.gas)
-            Force.BRAKE -> fact(it, -(live?.forward ?: 0.0), max.brake)
-            // Es zählt der Betrag, die Richtungen zeigt der g-Kreis
-            Force.SIDE -> fact(it, abs(live?.right ?: 0.0), max.side)
+            Force.GAS, Force.BRAKE -> pull(Force.GAS)
+            Force.SIDE -> pull(it)
+            // Beim Messen zählt die Strecke ab Beginn des Messbereichs, sonst seit dem Zurücksetzen
+            Force.WAY -> Fact(
+                stringResource(it.title), (if (measuring) Runs.watch.meters else Runs.trip.meters)?.let(::distanceText) ?: "– m",
+                stringResource(if (measuring) R.string.in_range else R.string.since_reset)
+            )
+            Force.SLOPE -> {
+                val hill = Runs.hill.view()
+                val text = hill.grade?.let { grade -> (if (grade <= -0.0005) "−" else "") + Garage.decimal(abs(grade) * 100, 1) } ?: "–"
+                Fact(stringResource(it.title), "$text %", stringResource(if (hill.range) R.string.in_range else R.string.at_present))
+            }
+            Force.POWER -> {
+                val now = Runs.effort.now
+                val peak = Runs.effort.peak
+                fun text(kw: Double) = "${Units.toPower(Garage.toPs(kw)).roundToInt()}"
+                if (now == null && peak == 0.0) Fact(stringResource(it.title), "– ${Units.powerName}", stringResource(if (known) R.string.weight_missing else R.string.not_calibrated)) else Fact(
+                    stringResource(it.title), "${now?.let(::text) ?: "–"} ${Units.powerName}", stringResource(R.string.max_value, if (peak > 0) text(peak) else "–"),
+                    turns = Units.turnsOf(ObdValue.POWER, false)
+                )
+            }
         }
     }
 }

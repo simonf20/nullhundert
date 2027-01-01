@@ -110,7 +110,7 @@ fun LivePage(state: UiState, padding: PaddingValues, onReset: () -> Unit, onCali
     BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
         val live = rememberLive(read)
         val extra = obdFacts(rememberLive(Runs::obdView), state.highest.obd, state.highest.low, state.highest.gross)
-        val forces = forceFacts(live, state.highest, state.forces)
+        val forces = forceFacts(live, state.highest, state.forces, state.main)
         val shown = state.tilesOf(R.string.live).filter { it !in state.hidden && (it != Tile.VALUES || forces.size + extra.size > 0) }
         // Der Tacho nimmt, was die übrigen Kacheln frei lassen. Gerollt wird nur auf kleinen Handys mit vielen Fahrzeugdaten.
         val heights = remember { mutableStateMapOf<Tile?, Dp>() }
@@ -484,10 +484,11 @@ private fun Dial(highest: Double, live: Live?) {
 
 /** Messwerte während der Messung mit den Maxima seit dem Beginn des Laufs */
 @Composable
-private fun LiveCard(wanted: List<Force>) {
+private fun LiveCard(state: UiState) {
+    val (wanted, obd) = state.liveChoice()
     val now = rememberLive { Runs.live?.current() } ?: return
-    val extra = obdFacts(rememberLive(Runs::obdView))
-    val forces = forceFacts(now, Maxima(now.peakSpeed, now.peakForward, now.peakBrake, now.peakSide, left = now.peakLeft, right = now.peakRight), wanted)
+    val extra = if (obd) obdFacts(rememberLive(Runs::obdView)) else emptyList()
+    val forces = forceFacts(now, Maxima(now.peakSpeed, now.peakForward, now.peakBrake, now.peakSide, left = now.peakLeft, right = now.peakRight), wanted, state.main)
     if (forces.isNotEmpty() || extra.isNotEmpty()) ValuesCard(forces, extra)
 }
 
@@ -500,11 +501,11 @@ private fun Beside(value: String, unit: String) = Row {
 
 /**
  * Zustand, große Zahl, was sie bedeutet, und ein Hinweis. Ohne Messung steht dahinter die Kurve aus dem Logo.
- * Während der Messung steht rechts das Tempo. Im Lauf steht es groß da, rechts Zeit und Weg. Ist das Ziel eine Strecke, tauschen Weg und Tempo.
+ * Rechts steht immer das Tempo. Im Lauf steht es groß da, rechts Zeit und Weg. Ist das Ziel eine Strecke, tauschen Weg und Tempo.
  * side ist der zweite Wert eines fertigen Laufs.
  */
 @Composable
-private fun StateCard(card: CardState, state: UiState, title: String, value: String, unit: String, side: Pair<String, String>?, label: String, detail: String?) {
+private fun StateCard(card: CardState, state: UiState, title: String, value: String, unit: String, side: Pair<String, String>?, label: String, detail: String?, read: () -> Live?) {
     val look = stateLook(card, state.wallpaper)
     val back by animateColorAsState(look.back, label = "Fläche")
     val ink by animateColorAsState(look.ink, label = "Schrift")
@@ -539,22 +540,19 @@ private fun StateCard(card: CardState, state: UiState, title: String, value: Str
                     fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium
                 )
             }
-            if (measuring) {
-                val speed = rememberLive { Runs.live?.current()?.let { "${Units.shown(it.kmh)}" } } ?: "–"
-                if (card == CardState.RUNNING) {
-                    // Zehntel reichen, die Hundertstel kommen mit dem Ergebnis
-                    val time = rememberLive { Runs.watch.seconds?.let { Garage.decimal(floor(it * 10) / 10, 1) } } ?: "–"
-                    val way = rememberLive { Runs.watch.meters?.let { "${it.roundToInt()}" } } ?: "–"
-                    val byWay = state.main.isWay
-                    Hero(if (byWay) way else speed, if (byWay) "m" else Units.name) {
-                        Beside(time, "s")
-                        if (byWay) Beside(speed, Units.name) else Beside(way, "m")
-                    }
-                } else {
-                    Hero(value, unit) { if (side != null) Beside(side.first, side.second) else Beside(speed, Units.name) }
+            val speed = rememberLive { read()?.takeIf { it.gps }?.let { "${Units.shown(it.kmh)}" } } ?: "–"
+            if (measuring && card == CardState.RUNNING) {
+                // Zehntel reichen, die Hundertstel kommen mit dem Ergebnis
+                val time = rememberLive { Runs.watch.seconds?.let { Garage.decimal(floor(it * 10) / 10, 1) } } ?: "–"
+                val way = rememberLive { Runs.watch.meters?.let { "${it.roundToInt()}" } } ?: "–"
+                val byWay = state.main.isWay
+                Hero(if (byWay) way else speed, if (byWay) "m" else Units.name) {
+                    Beside(time, "s")
+                    if (byWay) Beside(speed, Units.name) else Beside(way, "m")
                 }
-            } else {
-                Hero(value, unit, side?.let { { Beside(it.first, it.second) } })
+            } else Hero(value, unit) {
+                if (side != null) Beside(side.first, side.second)
+                Beside(speed, Units.name)
             }
             Text(label, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
             if (detail != null) {
@@ -572,9 +570,9 @@ private fun StateCard(card: CardState, state: UiState, title: String, value: Str
 }
 
 @Composable
-private fun MainCard(state: UiState) {
+private fun MainCard(state: UiState, read: () -> Live?) {
     val card = MainCard.of(LocalContext.current)
-    StateCard(card.state, state, card.title, card.value, card.unit, card.side, card.label, card.detail)
+    StateCard(card.state, state, card.title, card.value, card.unit, card.side, card.label, card.detail, read)
 }
 
 @Composable
@@ -589,11 +587,11 @@ fun MeasurePage(state: UiState, padding: PaddingValues, read: () -> Live?, onCal
     for (tile in shown) key(tile) {
         when (tile) {
             Tile.MAIN -> {
-                MainCard(state)
+                MainCard(state, read)
                 if (spot != null) SpotCard(spot, state)
             }
             Tile.SOURCES -> SourceBar(state, rememberLive(read), onCalibrate, onObd)
-            Tile.LIVE -> if (state.phase != Phase.OFF) LiveCard(state.forces)
+            Tile.LIVE -> if (state.phase != Phase.OFF) LiveCard(state)
             Tile.LAST -> if (after) {
                 if (run == null) InfoCard { Soft(stringResource(R.string.no_runs)) } else LastRun(run, state, onOpen)
             }
@@ -629,7 +627,7 @@ private fun LastRun(run: SavedRun, state: UiState, onOpen: (SavedRun) -> Unit) =
 @Composable
 private fun ValueCard(
     runs: List<SavedRun>, drives: List<Drive>, splits: List<Split>, times: List<Fact>, timesName: Int, waysName: Int, mark: String = "",
-    forces: List<Force> = Force.entries, obdValues: List<ObdValue> = ObdValue.entries,
+    goal: Split, forces: List<Force> = Force.SEEN, obdValues: List<ObdValue> = ObdValue.entries,
     act: (String) -> Choice? = { null }
 ) {
     val top = Maxima.of(runs, drives)
@@ -640,17 +638,31 @@ private fun ValueCard(
         }
     }
     fun force(value: Double) = if (value > 0) "${Garage.decimal(value, 2)} g" else "–"
+    val turned = remember { mutableStateMapOf<Force, Int>() }
+
+    @Composable
+    fun named(force: Force, id: String, value: Double, sub: String? = null, turns: Turns? = null) =
+        Fact(stringResource(R.string.max_value, stringResource(force.title)).replaceFirstChar(Char::uppercase), force(value), sub, turns = turns).with(if (value > 0) act(id) else null)
+
+    /** Höchstwert, bei längs und quer zum Umschalten */
+    @Composable
+    fun peak(force: Force): Fact {
+        if (force == Force.SPEED) return Fact(stringResource(R.string.top_speed), "${Units.toUnit(top.speed).toInt()} ${Units.name}").with(if (top.speed > 0) act(force.name) else null)
+        // Läufe von früher kennen die Seite nicht immer
+        if (force == Force.SIDE && !(top.side > 0 && max(top.left, top.right) > top.side - 0.005)) return named(force, force.name, top.side)
+        val order = Pull.order(force, top, goal)
+        val at = turned[force] ?: 0
+        val now = order[at]
+        return named(now.force, now.name, now.of(top), now.side?.let { stringResource(it) }, Turns(at, 2) {
+            turned[force] = 1 - at
+            // Ist der Wert gewählt, wandert die Auswahl mit
+            if (at == 0 && act(now.name)?.picked == true && order[1].of(top) > 0) act(order[1].name)?.onPick?.invoke()
+        })
+    }
     val pages = listOf(
         timesName to times,
         waysName to ways,
-        R.string.dynamics to forces.map {
-            when (it) {
-                Force.SPEED -> Fact(stringResource(R.string.top_speed), "${Units.toUnit(top.speed).toInt()} ${Units.name}")
-                Force.GAS -> Fact(stringResource(R.string.max_value, stringResource(it.title)).replaceFirstChar(Char::uppercase), force(top.gas))
-                Force.BRAKE -> Fact(stringResource(R.string.max_value, stringResource(it.title)).replaceFirstChar(Char::uppercase), force(top.brake))
-                Force.SIDE -> Fact(stringResource(R.string.max_value, stringResource(it.title)).replaceFirstChar(Char::uppercase), force(top.side))
-            }.with(if (top.of(it.name)?.let { v -> v > 0 } == true) act(it.name) else null)
-        },
+        R.string.dynamics to forces.map { peak(it) },
         R.string.obd_peaks to obdValues.mapNotNull { key -> top.obd[key]?.let { key to it } }.map { (key, value) ->
             val gross = top.gross[key]
             val travel = taught.takeIf { key == ObdValue.PEDAL }
@@ -698,6 +710,8 @@ private fun Maxima.of(id: String): Double? = when (id) {
     Force.GAS.name -> gas
     Force.BRAKE.name -> brake
     Force.SIDE.name -> side
+    Pull.LEFT.name -> left
+    Pull.RIGHT.name -> right
     else -> obd.entries.find { it.key.key == id }?.value
 }
 
@@ -730,7 +744,7 @@ fun BestCard(allRuns: List<SavedRun>, allDrives: List<Drive>, state: UiState, on
     }
     val times = state.splits.filter { !it.brakes }.mapNotNull { split -> Runs.bestRun(split, runs)?.let { Fact(split.label, it.text(split), it.about(split).endSpeed).with(act("t${split.key}")) } }
     val mark = if (demo) " (${stringResource(R.string.demo)})" else ""
-    ValueCard(runs, drives, state.splits, times, R.string.best_times, R.string.shortest_ways, mark, state.seenForces, state.obdValues, ::act)
+    ValueCard(runs, drives, state.splits, times, R.string.best_times, R.string.shortest_ways, mark, state.main, state.seenForces, state.obdValues, ::act)
 }
 
 /** Tempo am Ende einer Strecke, für die Zeile unter der Zeit. */
@@ -755,7 +769,7 @@ private fun placeOf(id: String, run: SavedRun): Jump? {
 fun RunValues(run: SavedRun, splits: List<Split>, picked: String?, jump: Jump?, onPick: (Split) -> Unit, onJump: (Jump?) -> Unit) {
     fun act(id: String): Choice? {
         splits.find { id == "w${it.key}" }?.let { split -> return Choice(split.key == picked) { onPick(split) } }
-        if (id == Force.SIDE.name) return null
+        if (id in listOf(Force.SIDE.name, Pull.LEFT.name, Pull.RIGHT.name)) return null
         return Choice(jump?.id == id) { onJump(if (jump?.id == id) null else placeOf(id, run)) }
     }
     val times = run.timings().map { (split, timing) ->
@@ -763,7 +777,7 @@ fun RunValues(run: SavedRun, splits: List<Split>, picked: String?, jump: Jump?, 
         val range = if (split.isWay) run.about(split).endSpeed else if (timing.sigma.isNaN()) null else "±${SavedRun.seconds(timing.sigma * 2)} s"
         Fact(split.label, "${SavedRun.seconds(timing.seconds)} s", range, split.key == picked, onPick = { onPick(split) })
     }
-    ValueCard(listOf(run), emptyList(), splits, times, R.string.times, R.string.ways, act = ::act, forces = Runs.seenForces, obdValues = Runs.obdValues)
+    ValueCard(listOf(run), emptyList(), splits, times, R.string.times, R.string.ways, act = ::act, goal = run.headline, forces = Runs.seenForces, obdValues = Runs.obdValues)
 }
 
 @Composable

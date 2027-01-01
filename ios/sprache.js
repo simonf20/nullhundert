@@ -202,7 +202,7 @@ const EN = {
   'Fahrdynamik passend zum Ziel {x}': 'Driving dynamics to suit the goal {x}',
   '„Messen“ zeigt: {x}.': '“Measure” shows: {x}.',
   'Fahrzeugdaten entfallen beim Bremsen.': 'Vehicle data is left out when braking.',
-  'Die Auswahl unter „Fahrdynamik“ gilt dann nur für „Live“.': 'The selection under “Driving dynamics” then applies to “Live” only.',
+  'Die Auswahl unter „Fahrdynamik“ gilt dann nur für „Live“.': 'The selection under “Dynamics” then applies to “Live” only.',
   'Alle Fahrten und Statistiken löschen': 'Delete all runs and statistics',
   'Alle Fahrten und Statistiken löschen?': 'Delete all runs and statistics?',
   'Alles löschen': 'Delete all',
