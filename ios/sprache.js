@@ -454,7 +454,7 @@ const EN = {
   'Zuordnen': 'Assign',
   '{x} aus der Garage löschen?': 'Remove {x} from the garage?',
   'Die Fahrten mit diesem Fahrzeug bleiben erhalten.': 'The runs with this car are kept.',
-  'Fahrzeug bearbeiten': 'Edit car',
+  'Fahrzeug ändern': 'Edit car',
   'Neues Fahrzeug': 'New car',
   Sichern: 'Save',
   'Ungültiger Wert bei „{x}“.': 'Invalid value for “{x}”.',

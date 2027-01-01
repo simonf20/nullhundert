@@ -166,7 +166,7 @@
     <string name="clear_car_yes">Alles löschen</string>
     <string name="assign_title">Fahrzeug zuordnen</string>
     <string name="assign_text">Übernommen werden die aktuellen Fahrzeugdaten.</string>
-    <string name="car_edit">Fahrzeug bearbeiten</string>
+    <string name="car_edit">Fahrzeug ändern</string>
     <string name="car_new">Neues Fahrzeug</string>
     <string name="save">Sichern</string>
     <string name="invalid">Ungültiger Wert bei „%1$s“.</string>

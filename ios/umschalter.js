@@ -91,6 +91,12 @@ export function Switcher({ names, spoken = names, at, onChange, small }) {
           <View {...pan.current.panHandlers} accessibilityRole="tablist" onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={[styles.track, { height: high, borderRadius: high / 2 }, !GLASS && { backgroundColor: C.track }]}>
             {GLASS && <GlassView pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: high / 2 }]} />}
             {width > 0 && at >= 0 && <Animated.View pointerEvents="none" style={[styles.thumb, { width: part, borderRadius: high / 2 - EDGE, backgroundColor: fill, transform: move, opacity: lift.interpolate({ inputRange: [0, 1], outputRange: [1, 0.25] }) }]} />}
+            {/* Die Linse liegt unter dem Text, sonst bricht sie ihn und er wird beim Ziehen unscharf */}
+            {GLASS && width > 0 && at >= 0 && (
+              <Animated.View pointerEvents="none" style={[styles.thumb, { width: part, transform: move }]}>
+                <GlassView glassEffectStyle={{ style: lens ? 'clear' : 'none', animate: true, animationDuration: 0.18 }} style={[StyleSheet.absoluteFill, { borderRadius: high / 2 - EDGE }]} />
+              </Animated.View>
+            )}
             {names.map((name, i) => (
               <Pressable
                 key={name} accessibilityRole="tab" accessibilityLabel={spoken[i]} accessibilityState={{ selected: i === at }} onPress={() => onChange(i)}
@@ -98,12 +104,6 @@ export function Switcher({ names, spoken = names, at, onChange, small }) {
                 <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={{ color: ink(i === shown), fontSize: small ? 14 : 16, fontWeight: '600' }}>{name}</Text>
               </Pressable>
             ))}
-            {/* Die Linse liegt über dem Text und bricht ihn, wie in der Reiterleiste */}
-            {GLASS && width > 0 && at >= 0 && (
-              <Animated.View pointerEvents="none" style={[styles.thumb, { width: part, transform: move }]}>
-                <GlassView glassEffectStyle={{ style: lens ? 'clear' : 'none', animate: true, animationDuration: 0.18 }} style={[StyleSheet.absoluteFill, { borderRadius: high / 2 - EDGE }]} />
-              </Animated.View>
-            )}
           </View>
         );
       }}
