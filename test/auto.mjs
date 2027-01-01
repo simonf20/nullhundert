@@ -27,7 +27,7 @@ put('  const { main, splits } = settings;\n', `  const auto = useRef({});
       { ...base, mode: 'done', fresh: true, title: '3,97 s', detail: '0-100, 58,7 m · 0,06 s über Bestwert', short: '3,97 s' },
       { ...base, mode: 'best', fresh: true, title: '3,88 s', detail: '0-100, 58,7 m · Neuer Bestwert, 0,06 s besser', short: '3,88 s' },
     ];
-    for (const x of [...shots, ...shots]) step(26, () => { try { carplay.show(x); console.warn('KACHEL ' + x.mode); } catch (e) { console.warn('KACHELFEHLER ' + e); } });
+    for (const x of [...shots, ...shots, ...shots]) step(22, () => { try { carplay.show(x); console.warn('KACHEL ' + x.mode); } catch (e) { console.warn('KACHELFEHLER ' + e); } });
     warm();
   }, [loaded]);
   const { main, splits } = settings;
