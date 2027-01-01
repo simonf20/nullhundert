@@ -1,7 +1,7 @@
 // Zwei Fahrten nebeneinander: Zeiten, Höchstwerte, Motor und alle Kurven. Die zweite Fahrt ist überall gestrichelt.
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { FORCES, Icon, LinkRow, Rule, tabular, useTheme } from './anzeige';
+import { FORCES, Icon, LinkRow, Rule, single, tabular, useTheme } from './anzeige';
 import { Mark, PairCharts, RunChips } from './diagramm';
 import { obdShown, obdUnit, powerName, toPower, toUnit, turnPower, unitName } from './einheit';
 import { carOf, toPs } from './garage';
@@ -156,7 +156,7 @@ export function CompareView({ pair: [a, b], about, onPick, onSwap, onShare, onNe
       <Table
         title={t('Höchstwerte')}
         rows={[
-          ...cfg.seenForces.map((key) => (key === 'speed' ? [t(FORCES.speed), toUnit(high[0].speed), toUnit(high[1].speed), unitName(), 0, null] : [t(FORCES[key]), high[0][key], high[1][key], 'g', 2, null])),
+          ...single(cfg.seenForces).map((key) => (key === 'speed' ? [t(FORCES.speed), toUnit(high[0].speed), toUnit(high[1].speed), unitName(), 0, null] : [t(FORCES[key]), high[0][key], high[1][key], 'g', 2, null])),
           ...wanted.filter((key) => !['gear', 'car'].includes(key)).map(general),
         ]} />
       <Table

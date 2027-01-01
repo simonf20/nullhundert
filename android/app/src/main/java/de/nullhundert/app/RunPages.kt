@@ -219,17 +219,21 @@ private fun FavoriteName(time: Long, name: String, onChange: (String) -> Unit) {
     )
 }
 
-/** Zeilen mit Name und Wert. */
+/** Zeilen mit Name, Wert und einem blasseren Zusatz, etwa der Unsicherheit. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun Facts(rows: List<Pair<String, String>>, firstColor: Color? = null) = Group {
-    rows.forEachIndexed { i, (label, value) ->
+private fun Facts(rows: List<Triple<String, String, String?>>, firstColor: Color? = null) = Group {
+    rows.forEachIndexed { i, (label, value, spread) ->
         SegmentedListItem(
             shapes = ListItemDefaults.segmentedShapes(i, rows.size), colors = listColors(),
             trailingContent = {
                 val marked = if (i == 0) firstColor else null
                 Text(
-                    value, color = marked ?: MaterialTheme.colorScheme.onSurface, fontWeight = if (marked != null) FontWeight.SemiBold else null,
+                    buildAnnotatedString {
+                        append(value)
+                        if (spread != null) withStyle(SpanStyle(MaterialTheme.colorScheme.onSurfaceVariant, 12.5.sp)) { append(" $spread") }
+                    },
+                    color = marked ?: MaterialTheme.colorScheme.onSurface, fontWeight = if (marked != null) FontWeight.SemiBold else null,
                     style = MaterialTheme.typography.bodyLarge.digits()
                 )
             }
@@ -280,9 +284,9 @@ fun DrivePage(
     if (inside.isNotEmpty()) RunLinks(inside.map { it.about(Runs.rangeFocus) }, onOpen)
     Facts(
         listOf(
-            stringResource(R.string.duration) to duration(drive.seconds),
-            stringResource(R.string.average) to "${Units.shown(drive.meters / max(1.0, drive.seconds) * 3.6)} ${Units.name}",
-            stringResource(R.string.climb) to "${drive.climb.roundToInt()} m"
+            Triple(stringResource(R.string.duration), duration(drive.seconds), null),
+            Triple(stringResource(R.string.average), "${Units.shown(drive.meters / max(1.0, drive.seconds) * 3.6)} ${Units.name}", null),
+            Triple(stringResource(R.string.climb), "${drive.climb.roundToInt()} m", null)
         )
     )
     CarCard(state, drive.vehicle, onCar)

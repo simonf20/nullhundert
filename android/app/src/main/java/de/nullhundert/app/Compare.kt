@@ -232,12 +232,12 @@ fun CompareView(state: UiState, a: SavedRun?, b: SavedRun?, onPick: (Int, SavedR
     }
     Table(
         stringResource(R.string.peaks),
-        state.seenForces.map { force ->
+        Force.single(state.seenForces).map { force ->
             fun of(m: Maxima) = when (force) {
                 Force.SPEED -> Units.toUnit(m.speed)
                 Force.GAS -> m.gas
                 Force.BRAKE -> m.brake
-                Force.SIDE -> m.side
+                else -> m.side
             }
             Versus(stringResource(force.title), of(high[0]), of(high[1]), if (force == Force.SPEED) Units.name else "g", if (force == Force.SPEED) 0 else 2, null)
         } + wanted.filter { it != ObdValue.GEAR && it != ObdValue.CAR }.map {

@@ -7,12 +7,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState, Share, StatusBar, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { DESIGNS, FORCES, GROUNDS, gText, setDesign, setFlat, useTheme, STATUS_LOOKS, SWITCHERS } from './anzeige';
+import { DESIGNS, FORCES, GROUNDS, LIVE, SEEN, gText, setDesign, setFlat, useTheme, STATUS_LOOKS, SWITCHERS } from './anzeige';
 import { CarSpeed } from './autotempo';
 import { dropPhoto, keepPhoto } from './bilder';
 import { setPower, setUnit, shown, unitName, usePower } from './einheit';
 import { GearBox } from './gaenge';
-import { COLORS, activeCar, carName, carOf, ownerOf, readForm, readLoad, runsOf, stamp, toForm, toLoadForm, pedalRange } from './garage';
+import { COLORS, activeCar, carName, carOf, current, ownerOf, readForm, readLoad, runsOf, stamp, toForm, toLoadForm, pedalRange } from './garage';
 import { CarForm, CarPicker, LoadForm, pickerTitle, startPicker } from './garageseiten';
 import { DevicePage, DeviceSearch, PedalPage } from './geraeteseiten';
 import { pickFile, removeRaw, saveRaw, shareDrive, shareRun } from './export';
@@ -20,9 +20,10 @@ import { driveReport, linkOf, runReport, shareMessage } from './bericht';
 import { ProPage } from './kaufseite';
 import { usePro, withoutPro } from './pro';
 import { SharePage } from './teilen';
+import { Effort, Hill } from './fahrwerte';
 import { DriveRecorder, dropPoints, loadPoints, savePoints } from './fahrt';
 import {
-  MAX_ACCURACY, bestRun, clock, comparison, counted, date, isBest, headline, headlineText, headlineSide, headlineUnit, headlineValue, inRuns, parseSplit, peaks, sortSplits, spoken, spokenResult, summary, thin, timingFor, lastTimes,
+  MAX_ACCURACY, bestRun, clock, comparison, counted, date, isBest, headline, headlineText, headlineSide, headlineUnit, headlineValue, inRuns, parseSplit, peaks, sortSplits, spoken, spokenResult, summary, thin, timingFor, lastTimes, wayOf,
 } from './laeufe';
 import { ReplayMap } from './abspielen';
 import { startDemo } from './demo';
@@ -185,7 +186,7 @@ function Main() {
     lastLoad: null, // { load, time }
     devices: {}, // { gps: { id, name, kind }, obd: { id, name, offers } }
     measured: DEFAULT_VALUES, recordAll: true, // Kacheln beim Messen, und ob die übrigen Werte mitgeschrieben werden
-    obdValues: SEEN_VALUES, seenForces: Object.keys(FORCES), // was nach der Fahrt zu sehen ist
+    obdValues: SEEN_VALUES, seenForces: Object.keys(SEEN), // was nach der Fahrt zu sehen ist
     obdSpeed: false, // Tempo vom OBD-Adapter statt vom Handy-GPS
     droveAt: 0, // wann das Auto zuletzt fuhr, für „Live“. -1 = schon zurückgesetzt
     netTorque: false, // vor 1.27: Reibung vom gemeldeten Drehmoment abziehen. Zählt nur noch für alte Höchstwerte.
@@ -193,9 +194,10 @@ function Main() {
     shiftOn: false, shiftTone: true, shiftKind: 'arrow', shifts: {}, // Schaltempfehlung, je Profil: { time, rows: [{ gear, rpm, kmh }] }
     axes: {}, // Kalibrierung je Sensor, siehe LiveTracker
     learned: {}, // je Profil gelernt: { gears: [[Verhältnis, Anzahl]], speed: { factor, delay } }
-    forces: Object.keys(FORCES), // Fahrwerte beim Messen
+    forces: ['speed', 'way', 'gas', 'side', 'slope'], // Fahrwerte beim Messen und auf „Live“, aus LIVE
+    smart: false, // Auf „Messen“ bestimmt das Ziel, welche Fahrwerte zu sehen sind, siehe liveChoice
     demo: { kind: 'launch', gps: null, obd: true }, // zuletzt gewählte Demo, siehe startDemo
-    looks: 4, // Stand der Voreinstellungen für die Optik, siehe Laden
+    looks: 5, // Stand der Voreinstellungen für die Optik, siehe Laden
     hidden: [], // ausgeblendete Kacheln
     order: {}, // Reihenfolge der Kacheln je Seite, siehe tilesOf
     statusTurns: true, // Status zeigt nacheinander Bezeichnung und Werte
@@ -244,6 +246,14 @@ function Main() {
   tracker.map = () => (measurer.phase !== 'OFF' || liveNow.current ? tracker.shownMap() : null);
   const saveMap = () => maps.own.save(now.current.settings.cars.map((c) => c.id));
   const watch = useMemo(() => new Stopwatch(), []);
+  const hill = useMemo(() => new Hill(), []); // Steigung
+  const effort = useMemo(() => new Effort(), []); // geschätzte Leistung
+  /** Bei jedem fünften Wert des Sensors, also etwa 20-mal pro Sekunde */
+  const checkEffort = (at) => {
+    const { settings: cfg } = now.current;
+    const car = activeCar(cfg);
+    effort.update(at, tracker.current(), demo.current && !(car && current(car).kg) ? { kg: 1640, fuel: 'B', mod: null } : car, freshLoad(cfg.lastLoad), at - log.at.rpm < 1 ? log.now.rpm : undefined);
+  };
   const log = useMemo(() => new ObdLog(), []); // Fahrzeugdaten
   const obdPace = useMemo(() => new ObdPace(), []);
   const teacher = useMemo(() => new PedalTeacher(), []);
@@ -266,9 +276,16 @@ function Main() {
     const { shiftOn, shiftTone } = now.current.settings;
     if (shiftOn && shiftTone) tone.update(advice());
   };
+  /** Strecke im Messbereich. Nach dem Ziel gilt die genaue aus dem fertigen Lauf. */
+  const covered = () => {
+    const { settings: cfg, runs: all } = now.current;
+    const run = all[0];
+    const done = !watch.active && watch.meters !== null && run?.time > startedAt.current && headline(run, cfg).key === cfg.main.key;
+    return (done && (cfg.main.meters ?? wayOf(run, cfg.main, cfg))) || watch.meters;
+  };
   /** Alles, was die Seite „Messen“ laufend neu liest. */
   const live = useMemo(() => ({ current: () => ({
-    ...tracker.current(), shift: advice(), trip: trip().view(), seconds: watch.seconds, meters: watch.meters, zone: watch.zone, obd: { ...log.view(log.active ? shownValues(now.current.settings, demo.current) : [], tracker.last?.t ?? 0), taught: now.current.settings.learned[learnedKey()]?.taught },
+    ...tracker.current(), shift: advice(), trip: trip().view(), seconds: watch.seconds, meters: watch.meters, covered: covered(), zone: watch.zone, measuring: measurer.phase !== 'OFF', hill: hill.view(), effort: { now: effort.now, peak: effort.peak }, obd: { ...log.view(log.active ? shownValues(now.current.settings, demo.current) : [], tracker.last?.t ?? 0), taught: now.current.settings.learned[learnedKey()]?.taught },
   }) }), []);
 
   /** Gemessene Abtastrate des GPS, für die Fahrtdetails */
@@ -282,6 +299,7 @@ function Main() {
     setResult(null);
     setFinished(null);
     tracker.resetPeaks();
+    effort.peak = 0;
     log.resetPeaks();
     course.current = [];
   }
@@ -337,6 +355,7 @@ function Main() {
   function clearLive() {
     log.resetPeaks();
     tracker.resetPeaks();
+    effort.peak = 0;
     trips.own.reset();
     trips.own.save();
     tracker.shownMap().reset();
@@ -448,12 +467,16 @@ function Main() {
         const { main: goal, rollout } = now.current.settings;
         watch.update(sample.t, tracker.speed * 3.6, measurer.phase === 'RUNNING' ? measurer.start : null, goal, rollout);
         if (watch.active !== was) {
+          if (watch.active) hill.enter(); else hill.leave(watch.seconds !== null);
           setTiming(watch.active);
           if (watch.active && measurer.phase !== 'RUNNING') fresh();
         }
         // Auch ohne GPS regelmäßig prüfen, etwa in der Garage
         if (++count % 1000 === 0) checkIdle();
-        if (count % 5 === 0) checkShift();
+        if (count % 5 === 0) {
+          checkShift();
+          checkEffort(sample.t);
+        }
         if (count % 100 === 0 && !tracker.current().gps) {
           setAccuracy(null);
           setSnapshot((old) => (old?.gps ? tracker.current() : old)); // sonst bliebe in CarPlay die letzte Geschwindigkeit stehen
@@ -463,6 +486,7 @@ function Main() {
       onAir(air) {
         measurer.onAir(air);
         trip().onAir(air);
+        hill.onAir(air);
         recorder.current?.onAir(air);
       },
       onObd(t, values) {
@@ -481,6 +505,7 @@ function Main() {
         tracker.onFix(fix);
         watchSpot(fix);
         trip().onFix(fix);
+        hill.onFix(fix);
         watchMax(fix);
         recorder.current?.onFix(fix);
         if (Date.now() - savedDrive.current > SAVE_DRIVE) saveDrive();
@@ -519,6 +544,8 @@ function Main() {
         const fresh = !(saved.looks >= 2); // Vor 1.28.2 waren andere Werte voreingestellt und standen auch ohne eigene Wahl im Speicher
         // Seit 1.28.4 lassen sich die Messwerte ordnen, vorher galt die Reihenfolge ab Werk
         const sorted = (list, known) => (saved.looks >= 4 ? list.filter((key) => known[key]) : oldOrder(list, Object.keys(known)));
+        // Seit dem 2.1.2027 teilen sich Beschleunigung und Verzögerung eine Kachel. Strecke und Steigung kamen dazu.
+        const merged = (list) => [...new Set(list.map((key) => (key === 'brake' ? 'gas' : key)))];
         tracker.saved = saved.axes ?? {};
         if (Array.isArray(saved.runs)) setRuns((list) => [...list, ...saved.runs]);
         setSettings((s) => ({
@@ -549,8 +576,8 @@ function Main() {
           obdValues: Array.isArray(saved.obdValues) ? sorted(saved.obdValues, VALUES) : s.obdValues,
           // Bis 1.17 gab es nur eine Auswahl für beides
           measured: Array.isArray(saved.measured ?? saved.obdValues) ? sorted(saved.measured ?? saved.obdValues, VALUES) : s.measured, recordAll: saved.recordAll !== false,
-          seenForces: Array.isArray(saved.seenForces ?? saved.forces) ? sorted(saved.seenForces ?? saved.forces, FORCES) : s.seenForces,
-          forces: Array.isArray(saved.forces) ? sorted(saved.forces, FORCES) : s.forces,
+          seenForces: Array.isArray(saved.seenForces ?? saved.forces) ? merged(sorted(saved.seenForces ?? saved.forces, FORCES)) : s.seenForces,
+          forces: Array.isArray(saved.forces) ? (saved.looks >= 5 ? saved.forces.filter((key) => LIVE[key]) : [...merged(sorted(saved.forces, FORCES)), 'way', 'slope']) : s.forces, smart: saved.smart === true,
           // Den G-Kreis kann man seit 1.12 ausblenden, und so fängt er auch an
           hidden: Array.isArray(saved.hidden) ? oldHidden(saved.hidden, saved.order).filter(isTile) : s.hidden,
           order: saved.order ? newOrder(saved.order) : s.order, statusTurns: saved.statusTurns !== false, statusLook: STATUS_LOOKS.some(([key]) => key === saved.statusLook) && !(fresh && saved.statusLook === 'none') ? saved.statusLook : s.statusLook,
@@ -816,6 +843,8 @@ function Main() {
     setAccuracy(null);
     setTiming(false);
     log.reset();
+    hill.reset();
+    effort.reset();
     deactivateKeepAwake('messung').catch(() => {});
   }
 
@@ -837,6 +866,8 @@ function Main() {
     trips.demo.reset();
     maps.demo.reset();
     trips.own.begin();
+    hill.reset();
+    effort.reset();
     log.reset();
     watch.reset();
     setTiming(false);
@@ -895,15 +926,22 @@ function Main() {
     let samples = 0;
     const viewer = { isRunning: () => false, onSensor: (on) => tracker.moved(on), onImu(s) {
       tracker.onImu(s);
-      if (++samples % 5 === 0 && liveNow.current) checkShift();
+      if (++samples % 5 || !liveNow.current) return;
+      checkShift();
+      checkEffort(s.t);
     }, onObd: (at, values) => liveNow.current && takeObd(at, values), onFix(raw) {
       if (raw.between) return tracker.quick(raw);
       const fix = liveNow.current ? takeFix(raw) : raw;
       tracker.onFix(fix);
       if (!liveNow.current) return undefined;
       trips.own.onFix(fix);
+      hill.onFix(fix);
       return watchMax(fix);
-    }, onAir: (air) => liveNow.current && trips.own.onAir(air) };
+    }, onAir(air) {
+      if (!liveNow.current) return;
+      trips.own.onAir(air);
+      hill.onAir(air);
+    } };
     return startSensors(viewer, () => liveNow.current
       && Alert.alert(t('GPS nicht verfügbar'), t('Ortungsdienste aktivieren und Messung erneut starten.')), false, tracker.boxed);
   }, [watching, located]);
@@ -914,6 +952,8 @@ function Main() {
     tracker.resetPeaks();
     lastFix.current = null;
     trips.own.begin();
+    hill.reset();
+    effort.reset();
     log.reset();
     recall();
     activateKeepAwakeAsync('tempo').catch(() => {});

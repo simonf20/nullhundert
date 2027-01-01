@@ -209,10 +209,23 @@ export function estimate(run, runs, cfg) {
   return { kw, low: kw * (1 - spread), high: kw * (1 + spread), hint: hint ? t(HINTS[hint]) : null, paired: !!other };
 }
 
+const FIRST_GEAR = 14; // Übersetzung im ersten Gang, kürzer geht es nicht
+
+/** Motorleistung in kW in diesem Augenblick. speed in m/s, pull = Beschleunigung in m/s² laut Sensor, samt Steigung. rpm = gemessene Drehzahl. null ohne Gewicht des Autos. */
+export function powerNow(car, load, { speed, pull, rpm }) {
+  const { kg, tyre, rpm: rated } = current(car);
+  if (!kg) return null;
+  const { mass, resist, eta } = forcesOf({ load }, car);
+  const radius = rollRadius(tyre) ?? 0.32;
+  const most = ((FIRST_GEAR * Math.max(1, speed)) / radius) * (30 / Math.PI);
+  const [factor] = rotating({ car, rpm: Math.min(most, rpm ?? rated ?? (car.fuel === 'D' ? 4000 : 6000)), tyre }, mass, Math.max(1, speed));
+  return Math.max(0, speed * (mass * factor * pull + resist(speed))) / eta / 1000;
+}
+
 // --- Strecke ---
 
 /** Steigung der Ausgleichsgeraden durch [Weg, Höhe]. noise ist der Fehler einer Höhe, drift ein Fehler über die ganze Strecke, in m. */
-function gradeOf(points, noise, drift) {
+export function gradeOf(points, noise, drift) {
   const n = points.length;
   const length = n ? points[n - 1][0] - points[0][0] : 0;
   if (n < 4 || length < 40) return null;
@@ -225,12 +238,12 @@ function gradeOf(points, noise, drift) {
 
 const UNKNOWN_SLOPE = 0.015;
 
-/** Mittel aus Barometer und GPS, das genauere zählt mehr. */
-function combine(list) {
+/** Mittel aus Barometer und GPS, das genauere zählt mehr. Ab der Unsicherheit limit gilt die Steigung als unbekannt. */
+export function combine(list, limit = UNKNOWN_SLOPE) {
   const known = list.filter(Boolean);
   const weight = known.reduce((s, g) => s + 1 / g.sigma ** 2, 0);
   const sigma = weight ? Math.max(0.003, 1 / Math.sqrt(weight)) : UNKNOWN_SLOPE;
-  if (sigma >= UNKNOWN_SLOPE) return { grade: null, gradeSigma: UNKNOWN_SLOPE };
+  if (!weight || sigma >= limit) return { grade: null, gradeSigma: UNKNOWN_SLOPE };
   return { grade: known.reduce((s, g) => s + g.slope / g.sigma ** 2, 0) / weight, gradeSigma: sigma };
 }
 

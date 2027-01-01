@@ -166,17 +166,26 @@ class MainActivity : ComponentActivity() {
     private val speedSensors by lazy {
         MotionSensors(this, {
             speed.onImu(it)
-            if (++samples % 5 == 0 && counting) ShiftTone.update(speed)
+            if (++samples % 5 == 0 && counting) {
+                ShiftTone.update(speed)
+                Runs.watchEffort(speed)
+            }
         }, {
             if (it.between) speed.quick(it) else {
                 val fix = if (counting) CarData.fix(it) else it
                 speed.onFix(fix)
                 if (counting) {
                     Runs.trip.onFix(fix)
+                    Runs.hill.onFix(fix)
                     Runs.watchMaxima(fix)
                 }
             }
-        }, onAir = { if (counting) Runs.trip.onAir(it) }, onObd = { t, values -> if (counting) CarData.take(t, values) }, onSensor = { speed.moved(it) })
+        }, onAir = {
+            if (counting) {
+                Runs.trip.onAir(it)
+                Runs.hill.onAir(it)
+            }
+        }, onObd = { t, values -> if (counting) CarData.take(t, values) }, onSensor = { speed.moved(it) })
     }
     private val version by lazy { packageManager.getPackageInfo(packageName, 0).versionName.orEmpty() }
     private var samples = 0
@@ -240,7 +249,7 @@ class MainActivity : ComponentActivity() {
     private fun refresh() {
         state = UiState(
             Runs.shownPhase, Runs.all, Runs.own, Runs.cars, Runs.car, Runs.highest,
-            Runs.splits, Runs.main, Runs.range, Runs.finished, Runs.shownDrives, Runs.signal, Runs.forces, Runs.hidden, Runs.design, Runs.voice, Runs.carLive, Runs.stopOnDisconnect, Runs.idleMinutes,
+            Runs.splits, Runs.main, Runs.range, Runs.finished, Runs.shownDrives, Runs.signal, Runs.forces, Runs.smart, Runs.hidden, Runs.design, Runs.voice, Runs.carLive, Runs.stopOnDisconnect, Runs.idleMinutes,
             Runs.wallpaper, Runs.swapped, Runs.ground, Runs.groundWhole, Runs.symbols, Runs.switcher, Runs.language, Runs.mph, Runs.kw, Runs.rollout, Runs.launch,
             Runs.demo, Runs.accuracy, Runs.gpsSource, listOfNotNull(Runs.gps, Runs.obd).map { it to Radio.status(it) }, Runs.measured, Runs.recordAll, Runs.obdValues, Runs.seenForces, Runs.obdSpeed,
             Radio.found.orEmpty(),
