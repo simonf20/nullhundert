@@ -805,6 +805,9 @@
     <string name="detail_oil">Oil, max.</string>
     <string name="detail_exhaust">Exhaust, max.</string>
     <string-array name="news_1_28">
+        <item>Live values: distance within the split, slope and estimated power</item>
+        <item>Smart selection: “Measure” shows the values that suit the goal</item>
+        <item>Garage: delete all runs and statistics of a car at once</item>
         <item>Teach the accelerator: the app knows the actual pedal travel and detects full load reliably, found under Devices, OBD adapter</item>
         <item>Sampling rate of GPS and OBD: measured, in the status bar and in the run details</item>
         <item>Values: free order, estimated OBD sampling rate depending on the selection</item>

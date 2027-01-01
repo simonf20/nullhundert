@@ -803,6 +803,9 @@
     <string name="detail_oil">Öl, max.</string>
     <string name="detail_exhaust">Abgas, max.</string>
     <string-array name="news_1_28">
+        <item>Live-Werte: Strecke im Messbereich, Steigung und geschätzte Leistung</item>
+        <item>Smart-Auswahl: „Messen“ zeigt die Werte, die zum Ziel passen</item>
+        <item>Garage: alle Fahrten und Statistiken eines Fahrzeugs auf einmal löschen</item>
         <item>Gaspedal anlernen: Die App erkennt den tatsächlichen Pedalweg und Volllast zuverlässig, zu finden unter Geräte, OBD-Adapter</item>
         <item>Abtastrate von GPS und OBD: gemessen, in der Statusbar und in den Fahrtdetails</item>
         <item>Messwerte: Reihenfolge frei wählbar, geschätzte OBD-Abtastrate je nach Auswahl</item>
