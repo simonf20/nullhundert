@@ -17,7 +17,7 @@ put('  const { main, splits } = settings;\n', `  const auto = useRef({});
     const goal = (a, key) => a.setSettings((s) => ({ ...s, main: s.splits.find((x) => x.key.startsWith(key)) }));
     const car = { id: 't1', make: 'Audi', model: 'RS 3', year: 2025, ccm: 2480, fuel: 'B', kw: 294, nm: 500, rpm: 5600, kg: 1650, width: 185, height: 144, area: null, cw: 0.35, zero: 3.8, drive: 'A', tyre: '265/30 R19', mod: null };
     step(14, (a) => { a.setGuide(false); look(a, { design: 'dark', language: 'de', cars: [car], car: 't1' }); a.jump('measure'); });
-    step(3600, (a) => { a.begin({ kind: globalThis.DEMOKIND ?? 'start', gps: 'racebox', obd: true }); });
+    step(3600, (a) => { a.begin({ kind: 'launch', gps: 'racebox', obd: true }); });
     warm();
   }, [loaded]);
   const { main, splits } = settings;
