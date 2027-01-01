@@ -127,13 +127,12 @@ try:
             if tap(t,scroll=5): pic(f'{p}w{i:02d}'); rolle(f'{p}w{i:02d}',k); back()
             hoch()
         back()
-    reiter(405); hoch(); pic('a0'); rolle('a0',1); reiter(945); hoch(); pic('a1'); wisch(); pic('a1w'); hoch(); erste(); pic('a2'); rolle('a2',2); S('input swipe 200 1200 800 1200 900'); pic('a3'); back()
-    for z in range(2):
-        zahnrad(); hoch(); time.sleep(1); pic(f'b{z}0'); tap('Audi RS3',scroll=3); pic(f'b{z}1'); [runter() for _ in range(5)]; pic(f'b{z}2')
-        if not z:
-            tap('Alle Fahrten und Statistiken',scroll=2); pic('b03'); tap('Alles löschen',scroll=0); time.sleep(1.5); pic('b04')
-        back(); back(); back() if False else None
-    reiter(945); hoch(); pic('c1')
+    reiter(135); hoch(); pic('a0'); reiter(405); hoch(); pic('a1'); runter(); pic('a1b'); reiter(945); hoch(); wisch(); wisch(); pic('a2')
+    for k in range(3): zeile('Max. ',500) if False else tap('Max. Beschleunigung längs' if k!=1 else 'Max. Beschleunigung längs',scroll=0); pic(f'a2{k}')
+    hoch(); erste(); [runter() for _ in range(3)]; pic('a3'); back()
+    zahnrad(); hoch(); tap('Messwerte während',scroll=2); pic('b0'); tap('Smart-Auswahl',scroll=0); pic('b1'); runter(); pic('b2'); hoch(); tap('Smart-Auswahl',scroll=0); tap('Leistung (geschätzt)',scroll=2); pic('b3'); back(); back()
+    demo('Beschleunigung',30,[(5,'c0'),(9,'c1'),(12,'c2'),(14,'c3'),(17,'c4'),(21,'c5')])
+    hoch(); pic('c6'); reiter(405); hoch(); pic('c7'); runter(); pic('c8')
     names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
     for x in names:
         t=S(f'run-as {A} cat files/{x}.txt')
