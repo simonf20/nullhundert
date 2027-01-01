@@ -131,6 +131,7 @@ try:
     G.start(); time.sleep(4); zahnrad(); time.sleep(1)
     hoch(); tap('Externes GPS',scroll=5); time.sleep(6); tap('RaceBox',scroll=1); time.sleep(3)
     tap('OBD-Adapter',scroll=5); time.sleep(6); tap('VEEPEAK',scroll=1); time.sleep(14); back(); tap('Messen',last=True)
+    S('settings put global animator_duration_scale 5'); time.sleep(1)
     S('screenrecord --time-limit 14 /sdcard/v1.mp4'); S('input tap 540 2055'); S('screenrecord --time-limit 16 /sdcard/v2.mp4')
     for v in ('v1','v2'): sh('pull',f'/sdcard/{v}.mp4',f'test/out/{v}.mp4')
     pic('d1')
