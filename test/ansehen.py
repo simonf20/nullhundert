@@ -127,13 +127,13 @@ try:
             if tap(t,scroll=5): pic(f'{p}w{i:02d}'); rolle(f'{p}w{i:02d}',k); back()
             hoch()
         back()
-    reiter(675); hoch(); pic('a1'); erste(); pic('a2'); rolle('a2',2); S('input swipe 200 1200 800 1200 900'); pic('a3'); back()
+    reiter(405); hoch(); pic('a0'); rolle('a0',1); reiter(945); hoch(); pic('a1'); wisch(); pic('a1w'); hoch(); erste(); pic('a2'); rolle('a2',2); S('input swipe 200 1200 800 1200 900'); pic('a3'); back()
     for z in range(2):
         zahnrad(); hoch(); time.sleep(1); pic(f'b{z}0'); tap('Audi RS3',scroll=3); pic(f'b{z}1'); [runter() for _ in range(5)]; pic(f'b{z}2')
         if not z:
             tap('Alle Fahrten und Statistiken',scroll=2); pic('b03'); tap('Alles löschen',scroll=0); time.sleep(1.5); pic('b04')
         back(); back(); back() if False else None
-    reiter(675); hoch(); pic('c1')
+    reiter(945); hoch(); pic('c1')
     names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
     for x in names:
         t=S(f'run-as {A} cat files/{x}.txt')
