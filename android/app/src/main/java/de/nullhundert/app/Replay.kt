@@ -30,7 +30,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -173,7 +172,7 @@ fun ReplayPage(data: Channels, whole: List<TrackPoint>, zero: Float, speeds: Lis
                 )
             }
             val label = stringResource(R.string.moment)
-            Slider(player.at, player::seek, Modifier.fillMaxWidth().semantics { contentDescription = label }, valueRange = 0f..max(1f, player.last))
+            ValueSlider(player.at, player::seek, Modifier.fillMaxWidth().semantics { contentDescription = label }, 0f..max(1f, player.last))
             AnimatedVisibility(open, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
                 val pager = rememberPagerState(1) { 3 }
                 val scope = rememberCoroutineScope()

@@ -158,6 +158,12 @@
     <string name="adopt_modified">Ja, mit dem Umbau</string>
     <string name="car_delete_question">%1$s aus der Garage löschen?</string>
     <string name="car_delete_text">Die Fahrten mit diesem Fahrzeug bleiben erhalten.</string>
+    <string name="stored_data">Gespeicherte Daten</string>
+    <string name="clear_car">Alle Fahrten und Statistiken löschen</string>
+    <string name="clear_car_question">Alle Fahrten und Statistiken löschen?</string>
+    <string name="stored_count">Fahrten: %1$d, Aufzeichnungen: %2$d</string>
+    <string name="clear_car_text">Bestzeiten, Höchstwerte und Favoriten werden mit gelöscht. Das Fahrzeug bleibt in der Garage. Der Vorgang lässt sich nicht rückgängig machen.</string>
+    <string name="clear_car_yes">Alles löschen</string>
     <string name="assign_title">Fahrzeug zuordnen</string>
     <string name="assign_text">Übernommen werden die aktuellen Fahrzeugdaten.</string>
     <string name="car_edit">Fahrzeug bearbeiten</string>

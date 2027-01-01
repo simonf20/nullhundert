@@ -285,8 +285,9 @@ private fun ErrorText(error: InvalidValue?, nameless: Boolean = false) {
     Text(text, Modifier.padding(horizontal = 4.dp).semantics { liveRegion = LiveRegionMode.Assertive }, MaterialTheme.colorScheme.error)
 }
 
+/** stored = was onClear löschen würde, null bei einem neuen Auto, ohne Daten oder während der Messung. */
 @Composable
-fun CarPage(form: CarForm, padding: PaddingValues, onEdit: (CarForm) -> Unit, onPhoto: () -> Unit) = Page(padding, form = true) {
+fun CarPage(form: CarForm, padding: PaddingValues, onEdit: (CarForm) -> Unit, stored: String?, onClear: () -> Unit, onPhoto: () -> Unit) = Page(padding, form = true) {
     val onChange = { next: CarForm -> onEdit(next.copy(error = null, nameless = false)) }
     val stock = form.stock
     val mod = form.mod
@@ -356,6 +357,15 @@ fun CarPage(form: CarForm, padding: PaddingValues, onEdit: (CarForm) -> Unit, on
         }
         Field(R.string.note, mod.note, numeric = false, placeholder = stringResource(R.string.example, "Stage 1")) { setMod(mod.copy(note = it)) }
         Soft(stringResource(R.string.modified_hint), Modifier.padding(horizontal = 4.dp))
+    }
+
+    if (stored != null) {
+        Heading(stringResource(R.string.stored_data))
+        SegmentedListItem(
+            onClick = onClear, shapes = ListItemDefaults.segmentedShapes(0, 1), colors = listColors(),
+            leadingContent = { Icon(painterResource(R.drawable.delete), null, tint = MaterialTheme.colorScheme.error) },
+            supportingContent = { Text(stored) }
+        ) { Text(stringResource(R.string.clear_car), color = MaterialTheme.colorScheme.error) }
     }
 }
 

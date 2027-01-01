@@ -1049,6 +1049,41 @@ function Main() {
     ]);
   }
 
+  /** Alles, was zu einem Auto gespeichert ist: Fahrten, Aufzeichnungen und ob es Höchstwerte gibt. */
+  const storedFor = (car) => {
+    const mine = (x) => x.car?.id === car.id;
+    return { runs: runs.filter(mine), drives: settings.drives.filter(mine), max: !!settings.maxima[car.id] };
+  };
+
+  /** Löscht Fahrten, Aufzeichnungen, Best- und Höchstwerte eines Autos. Das Auto bleibt samt Gelerntem, etwa dem Gaspedal. */
+  function clearCar(car) {
+    const stored = storedFor(car);
+    Alert.alert(
+      t('Alle Fahrten und Statistiken löschen?'),
+      `${carName(car)}: ${t('Fahrten: {x}, Aufzeichnungen: {y}', { x: stored.runs.length, y: stored.drives.length })}\n\n${t('Bestzeiten, Höchstwerte und Favoriten werden mit gelöscht. Das Fahrzeug bleibt in der Garage. Der Vorgang lässt sich nicht rückgängig machen.')}`, [
+        { text: t('Abbrechen'), style: 'cancel' },
+        {
+          text: t('Alles löschen'), style: 'destructive',
+          onPress: () => {
+            const { runs: gone, drives } = stored;
+            const times = new Set(gone.map((r) => r.time));
+            const trips = new Set(drives.map((d) => d.time));
+            gone.forEach(removeRaw);
+            drives.forEach((d) => dropPoints(d.time));
+            setOpened(null);
+            setOpenedDrive(null);
+            setResult((r) => (times.has(r?.time) ? null : r));
+            setFinished((r) => (times.has(r?.time) ? null : r));
+            setRuns((all) => all.filter((r) => !times.has(r.time)));
+            setSettings((s) => {
+              const { [car.id]: _, ...maxima } = s.maxima;
+              return { ...s, maxima, drives: s.drives.filter((d) => !trips.has(d.time)) };
+            });
+          },
+        },
+      ]);
+  }
+
   function chooseCarFor(entry, isDrive = false) {
     Alert.alert(t('Fahrzeug zuordnen'), t('Übernommen werden die aktuellen Werte des Fahrzeugs.'), [
       ...settings.cars.map((car) => ({ text: carName(car), onPress() {
@@ -1364,12 +1399,13 @@ function Main() {
     });
   }
   if (form) {
+    const known = settings.cars.find((c) => c.id === form.id);
     sheets.push({
       key: 'car',
-      title: t(settings.cars.some((c) => c.id === form.id) ? 'Fahrzeug bearbeiten' : 'Neues Fahrzeug'),
+      title: t(known ? 'Fahrzeug bearbeiten' : 'Neues Fahrzeug'),
       onClose: closeCar,
       action: { symbol: 'checkmark', label: t('Sichern'), prominent: true, onPress: saveCar },
-      content: <CarForm form={form} onChange={setForm} />,
+      content: <CarForm form={form} onChange={setForm} stored={off && known ? storedFor(known) : null} onClear={() => clearCar(known)} />,
     });
   } else if (picker) {
     sheets.push({

@@ -28,7 +28,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -304,9 +303,9 @@ private fun PowerChart(info: EngineInfo, other: EngineInfo?, start: Int, dashed:
     PowerPlot(info, other, at.toDouble(), dashed)
     val label = stringResource(if (info.electric) R.string.speed else R.string.obd_rpm)
     val step = info.axis.step
-    Slider(
+    ValueSlider(
         at.toFloat(), { picked = ((it / step).roundToInt() * step).coerceIn(info.torque.first().rpm, info.torque.last().rpm) },
-        Modifier.fillMaxWidth().padding(horizontal = 40.dp).holdsPage().semantics { contentDescription = label }, valueRange = from.toFloat()..to.toFloat()
+        Modifier.fillMaxWidth().padding(horizontal = 40.dp).holdsPage().semantics { contentDescription = label }, from.toFloat()..to.toFloat()
     )
 }
 

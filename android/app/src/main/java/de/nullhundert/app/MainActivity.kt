@@ -866,7 +866,7 @@ class MainActivity : ComponentActivity() {
                             "share" -> SharePage(padding, drive != null && opened == null || opened?.info?.track.orEmpty().size > 1, preparing) { kind ->
                                 if (opened != null) share(opened, kind) else if (drive != null) share(drive, kind)
                             }
-                            "car" -> form?.let { CarPage(it, padding, { next -> editing.car = next }, ::choosePhoto) }
+                            "car" -> form?.let { CarPage(it, padding, { next -> editing.car = next }, storedText(state, it), { dialog = "clearCar" }, ::choosePhoto) }
                             "picker" -> picker?.let {
                                 PickerPage(it, padding, { next -> editing.picker = next }) { car ->
                                     // Jedes neue Auto bekommt die nächste Farbe
@@ -968,6 +968,16 @@ class MainActivity : ComponentActivity() {
                 ) {
                     Runs.removeCar(form.car)
                     closeCar()
+                }
+            }
+            "clearCar" -> if (form != null) {
+                Question(
+                    stringResource(R.string.clear_car_question), "${form.car.name}: ${storedText(state, form).orEmpty()}\n\n${stringResource(R.string.clear_car_text)}",
+                    R.string.clear_car_yes, close
+                ) {
+                    openedTime = 0L
+                    openedDrive = 0L
+                    Runs.clearCar(form.car)
                 }
             }
             "maxima" -> Question(
@@ -1159,6 +1169,15 @@ class MainActivity : ComponentActivity() {
         title = { Text(title) },
         text = { Text(text) }
     )
+
+    /** Wie viel zu einem Auto gespeichert ist, null ohne Daten oder während der Messung. */
+    @Composable
+    private fun storedText(state: UiState, form: CarForm): String? {
+        if (form.isNew || state.phase != Phase.OFF) return null
+        val runs = state.runs.count { it.info.car?.id == form.car.id }
+        val drives = state.drives.count { it.car?.id == form.car.id }
+        return if (runs + drives == 0 && !Runs.hasMaxima(form.car)) null else stringResource(R.string.stored_count, runs, drives)
+    }
 
     @Composable
     private fun NewSplitDialog(onClose: () -> Unit) {
