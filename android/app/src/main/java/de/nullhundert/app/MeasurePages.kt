@@ -6,8 +6,15 @@ import android.graphics.Paint
 import android.net.Uri
 import android.os.SystemClock
 import android.widget.Toast
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -33,9 +40,9 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -143,6 +150,7 @@ private val LOST_RED = Color(0xFFFF1A12)
 internal val AMBER = Color(0xFFFF9500)
 private const val RECENT = 10 * 60_000L // So lange bleibt ein verlorener OBD-Adapter rot
 
+private const val SWAP = 420 // ms, so lange dauert der Wechsel von einer Angabe zur nächsten
 private const val TURN = 5000L // ms, so lange steht jede Angabe im Statuslauf
 private val BRIEF = longArrayOf(8000, 2000, 2000) // ms, während der Messung: wichtigster Wert, dann kurz die Quelle und die Abtastrate
 
@@ -213,10 +221,17 @@ private fun SourceBar(state: UiState, live: Live?, onCalibrate: () -> Unit, onOb
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(6.dp).background(color, CircleShape))
-            // Eine neue Zahl allein blendet nicht
-            Crossfade((place % if (own) steps.size else length).takeIf { it < steps.size } ?: 0, label = "Status") { at ->
+            // Der alte Text gleitet etwas nach oben und blendet aus, der neue kommt von unten nach. Eine neue Zahl allein bewegt nichts.
+            AnimatedContent(
+                (place % if (own) steps.size else length).let { steps.getOrElse(it) { steps[0] } }, Modifier.clearAndSetSemantics { }, contentAlignment = Alignment.CenterStart, label = "Status",
+                contentKey = { text -> text.filterNot { it.isDigit() || it == ',' || it == '.' } },
+                transitionSpec = {
+                    (fadeIn(tween(SWAP * 2 / 3, SWAP / 3)) + slideInVertically(tween(SWAP)) { it / 3 } togetherWith fadeOut(tween(SWAP / 2)) + slideOutVertically(tween(SWAP)) { -it / 3 })
+                        .using(SizeTransform(clip = false) { _, _ -> tween(SWAP) })
+                }
+            ) { text ->
                 BasicText(
-                    steps.getOrElse(at) { steps[0] }, Modifier.clearAndSetSemantics { }, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+                    text, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.bodySmall.digits().copy(color = colors.onSurface, fontSize = 14.sp), autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 14.sp, stepSize = 0.5.sp)
                 )
             }

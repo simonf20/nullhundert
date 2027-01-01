@@ -1,8 +1,8 @@
 // Farben, Bausteine, Verlaufskurve und Live-Anzeige
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
-import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
-  Alert, Animated, AppState, Appearance, Image, PanResponder, Pressable, ScrollView, StyleSheet, Switch, Text, View, useColorScheme, useWindowDimensions,
+  Alert, Animated, Easing, AppState, Appearance, Image, PanResponder, Pressable, ScrollView, StyleSheet, Switch, Text, View, useColorScheme, useWindowDimensions,
 } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Polyline, Rect, Stop, Text as SvgText } from 'react-native-svg';
@@ -691,15 +691,51 @@ const BRIEF = [8000, 2000, 2000]; // ms, während der Messung: wichtigster Wert,
 /** Kurzer Name des OBD-Adapters für die Statuszeile */
 const shortName = (name) => name.split(/[\s_]+/)[0].slice(0, 9);
 
-/** Text, der beim Wechsel kurz einblendet. */
-function Turning({ text, style }) {
-  const show = useRef(new Animated.Value(1)).current;
-  const word = text.replace(/[\d,.]+/g, ''); // Eine neue Zahl allein blendet nicht
-  useEffect(() => {
-    show.setValue(0.15);
-    Animated.timing(show, { toValue: 1, duration: 260, useNativeDriver: true }).start();
-  }, [word]);
-  return <Animated.Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} maxFontSizeMultiplier={1.2} style={[style, { opacity: show }]}>{text}</Animated.Text>;
+const SWAP = { duration: 420, easing: Easing.inOut(Easing.cubic), useNativeDriver: true };
+/**
+ * Punkt und Text eines Felds der Statuszeile. Wechselt der Text, gleitet der alte etwas nach oben und blendet aus, während der neue von unten nachkommt.
+ * Der Punkt rückt dabei sanft an seinen neuen Platz. Ändert sich nur eine Zahl, bewegt sich nichts.
+ */
+function Turning({ text, color, style }) {
+  const word = text.replace(/[\d,.]+/g, '');
+  const [now, setNow] = useState({ word, text, past: null });
+  if (now.word !== word) setNow({ word, text, past: now.text });
+  else if (now.text !== text) setNow({ ...now, text });
+  const show = useMemo(() => new Animated.Value(now.past === null ? 1 : 0), [now.word]);
+  const slide = useRef(new Animated.Value(0)).current;
+  const field = useRef(null);
+  const line = useRef(null);
+  const words = useRef(null);
+  const before = useRef({ word }); // Platz und Breite des vorigen Texts
+  useLayoutEffect(() => {
+    const [outer, inner, box] = [field, line, words].map((x) => x.current?.getBoundingClientRect?.());
+    const old = before.current;
+    before.current = { word: now.word, x: inner && inner.x - outer.x, width: box?.width };
+    if (old.word === now.word) return;
+    if (old.x !== undefined && inner) slide.setValue(old.x - before.current.x);
+    Animated.parallel([Animated.timing(show, { toValue: 1, ...SWAP }), Animated.timing(slide, { toValue: 0, ...SWAP })])
+      .start(({ finished }) => finished && setNow((x) => (x.word === now.word ? { ...x, past: null } : x)));
+  });
+  const wide = useRef(0);
+  if (before.current.word !== now.word) wide.current = before.current.width;
+  const label = (content, extra) => (
+    <Animated.Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} maxFontSizeMultiplier={1.2} style={[style, extra]}>{content}</Animated.Text>
+  );
+  return (
+    <View ref={field}>
+      <View ref={line} style={styles.sourceName}>
+        <Animated.View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: color, transform: [{ translateX: slide }] }} />
+        <Animated.View ref={words} style={{ flexShrink: 1, transform: [{ translateX: slide }] }}>
+          {label(now.text, { opacity: show.interpolate({ inputRange: [0.3, 1], outputRange: [0, 1], extrapolate: 'clamp' }), transform: [{ translateY: show.interpolate({ inputRange: [0, 1], outputRange: [7, 0] }) }] })}
+          {now.past !== null && wide.current > 0 && (
+            <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: Math.ceil(wide.current) + 1 }}>
+              {label(now.past, { opacity: show.interpolate({ inputRange: [0, 0.5], outputRange: [1, 0], extrapolate: 'clamp' }), transform: [{ translateY: show.interpolate({ inputRange: [0, 1], outputRange: [0, -7] }) }] })}
+            </View>
+          )}
+        </Animated.View>
+      </View>
+    </View>
+  );
 }
 
 /**
@@ -743,10 +779,7 @@ export function SourceBar({ live: source, look, turning, measuring, idle, obd, o
   const pick = (steps) => steps[turn % length] ?? steps[0];
   const item = (name, color) => (
     <View style={[styles.source, three && { backgroundColor: C.card, borderRadius: 18, borderCurve: 'continuous', paddingVertical: 8, paddingHorizontal: 5 }]}>
-      <View style={styles.sourceName}>
-        <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: color }} />
-        <Turning text={name} style={[s.soft, tabular, { color: C.ink, fontSize: 14, flexShrink: 1 }]} />
-      </View>
+      <Turning text={name} color={color} style={[s.soft, tabular, { color: C.ink, fontSize: 14 }]} />
     </View>
   );
   return (
@@ -1070,7 +1103,7 @@ const styles = StyleSheet.create({
   source: { paddingHorizontal: 3, gap: 1, minHeight: 30, justifyContent: 'center' },
   third: { flex: 1 },
   narrow: { flex: 0.86 }, // „Kalibrierung“ ist kürzer als die Angaben daneben
-  sourceName: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
+  sourceName: { flexDirection: 'row', alignItems: 'center', alignSelf: 'center', maxWidth: '100%', gap: 5 },
   sources: { flexDirection: 'row', alignItems: 'stretch', paddingHorizontal: 8 },
   tileBig: { paddingHorizontal: 12, paddingVertical: 10, gap: 2 },
   swipeHead: { flexDirection: 'row', alignItems: 'center', paddingLeft: 20, paddingRight: 14 },
