@@ -13,6 +13,10 @@
 - Gaspedal anlernen: Startet währenddessen eine Messung, etwa im Fahrzeug, geht sie vor und bekommt die Fahrzeugdaten
 - Höchstwerte der Beschleunigung: Stellt sich beim Anfahren heraus, dass das Gerät anders herum liegt, beginnen sie neu. Bisher blieb ein falscher Wert stehen, etwa bei der Verzögerung
 - Fahrtdetails: OBD-Abtastrate nicht mehr zu niedrig, wenn Werte wie Drehmoment oder Ladedruck eine Weile gleich bleiben
+- Auto und Uhr: kürzere Hinweise, damit sie ganz zu lesen sind
+- Demo mit RaceBox: Kalibrierung ist schon vor dem Anfahren grün
+- Englisch: einheitliche Schreibweise
+- Große Schrift: Reiter in der Analyse brechen nicht mehr mitten im Wort um
 - Android Auto: Nach dem Beenden im Fahrzeug bleiben externes GPS und OBD-Adapter verbunden. Ohne GPS bleibt die letzte Geschwindigkeit nicht mehr stehen
 - Smartwatch: Nach dem Beenden bleiben keine laufenden Werte mehr stehen
 - Messwerte: Reihenfolge über den Griff rechts ändern, sie gilt für Kacheln, Diagramme, Bestwerte und Vergleich. Die Seite „Messwerte während der Fahrt“ steht oben unter „Messung“ und schätzt die OBD-Abtastrate mit der Auswahl
@@ -34,7 +38,11 @@
 - Gaspedal anlernen: Startet währenddessen eine Messung, etwa im Fahrzeug, geht sie vor und bekommt die Fahrzeugdaten
 - Höchstwerte der Beschleunigung: Stellt sich beim Anfahren heraus, dass das Gerät anders herum liegt, beginnen sie neu. Bisher blieb ein falscher Wert stehen, etwa bei der Verzögerung
 - Fahrtdetails: OBD-Abtastrate nicht mehr zu niedrig, wenn Werte wie Drehmoment oder Ladedruck eine Weile gleich bleiben
+- Auto und Uhr: kürzere Hinweise, damit sie ganz zu lesen sind
+- Demo mit RaceBox: Kalibrierung ist schon vor dem Anfahren grün
+- Englisch: einheitliche Schreibweise
 - CarPlay: Ohne GPS, etwa im Tunnel, bleibt die letzte Geschwindigkeit nicht mehr stehen
+- CarPlay: Die Live-Aktivität füllt die Kachel mit einer deckenden Farbe, grün bereit, orange im Lauf, blau danach und gold bei neuem Bestwert
 - Apple Watch und Widget: Die Demo ist auch ohne Pro zu sehen, wie in CarPlay
 - Messwerte: Reihenfolge über den Griff rechts ändern, sie gilt für Kacheln, Diagramme, Bestwerte und Vergleich. Die Seite „Messwerte während der Fahrt“ steht oben unter „Messung“ und schätzt die OBD-Abtastrate mit der Auswahl
 - Geräte: Externes GPS und OBD-Adapter haben je eine eigene Seite. „Geschwindigkeit vom OBD-Adapter“ steht direkt darunter, die Erklärungen sind entfallen

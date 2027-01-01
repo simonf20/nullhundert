@@ -2,15 +2,17 @@
 // und ab iOS 26 auf dem CarPlay-Dashboard (bannerSmall).
 import { Chart, HStack, Image, Spacer, Text, VStack } from '@expo/ui/swift-ui';
 import {
-  activityBackgroundTint, cornerRadius, font, foregroundStyle, frame, layoutPriority, lineLimit, minimumScaleFactor, monospacedDigit, padding, resizable,
+  activityBackgroundTint, background, cornerRadius, font, foregroundStyle, frame, layoutPriority, lineLimit, minimumScaleFactor, monospacedDigit, padding, resizable,
 } from '@expo/ui/swift-ui/modifiers';
 import { createLiveActivity } from 'expo-widgets';
 import { logoUri } from './logo';
 
 const Anzeige = (props) => {
   'widget';
-  // CarPlay färbt den Hintergrund nicht mit, darum immer helle Schrift
+  // CarPlay beachtet activityBackgroundTint nicht und zeigt sonst seine eigene, durchscheinende Kachel. Darum füllt der Inhalt dort die ganze Fläche
+  // mit einer deckenden Farbe. Die Farben sind so dunkel, dass helle Schrift passt. So bleibt alles lesbar, falls ein Auto die Füllung doch weglässt.
   const ink = '#FFFFFF';
+  const fill = props.app ? '#1C1C1E' : { wait: '#48484C', ready: '#135C28', running: '#B35400', done: '#0055C8', best: '#8A6500' }[props.mode] ?? '#1C1C1E';
   const soft = '#A5A5AD';
   // Dieselben Farben wie die Hauptkarte in der App
   const accent = { running: '#FF9F0A', ready: '#32D76B', done: '#4C9BFF', best: '#F2C037' }[props.mode] ?? soft;
@@ -27,24 +29,24 @@ const Anzeige = (props) => {
     ? <Image uiImage={props.logo} modifiers={[resizable(), frame({ width: 26, height: 26 }), cornerRadius(6)]} />
     : <Image systemName="gauge.with.needle" size={22} color="#FF9F0A" />;
   // Vor der Fahrt: ob GPS, Kalibrierung und OBD bereit sind
-  const status = (size, gap) => (props.dots ? (
+  const status = (size, gap, small) => (props.dots ? (
     <HStack spacing={gap}>
       {props.dots.map(([name, state]) => (
         <HStack key={name} spacing={3}>
-          <Text modifiers={[font({ size: size * 0.75 }), foregroundStyle(state > 1 ? '#FF9F0A' : state > 0 ? '#1FE066' : state < 0 ? '#FF3B30' : '#77777F')]}>●</Text>
+          <Text modifiers={[font({ size: size * 0.75 }), foregroundStyle(state > 1 ? (small ? '#FFB340' : '#FF9F0A') : state > 0 ? (small ? '#5CF08F' : '#1FE066') : state < 0 ? (small ? '#FF8A80' : '#FF3B30') : small ? '#C8C8CE' : '#77777F')]}>●</Text>
           <Text modifiers={[font({ size, weight: 'medium' }), foregroundStyle(ink), lineLimit(1), minimumScaleFactor(0.7)]}>{name}</Text>
         </HStack>
       ))}
     </HStack>
   ) : null);
   // Kleine Kurve wie im Handy, gestrichelt das Ziel des Abschnitts
-  const curve = (width, height, line) => (props.curve && props.curve.length > 1 ? (
+  const curve = (width, height, line, small) => (props.curve && props.curve.length > 1 ? (
     <Chart
       type="line" showGrid={false} animate={false}
       data={props.curve.map((y, x) => ({ x, y }))}
-      lineStyle={{ color: props.fresh ? '#FF9F0A' : '#77777F', width: line, pointSize: 0 }}
+      lineStyle={{ color: small ? (props.fresh ? '#FFFFFF' : '#C8C8CE') : props.fresh ? '#FF9F0A' : '#77777F', width: line, pointSize: 0 }}
       referenceLines={props.goal ? [{ x: 'Ziel', y: props.goal }] : []}
-      ruleStyle={{ color: '#77777F', lineWidth: 1, dashArray: [3, 4] }}
+      ruleStyle={{ color: small ? '#C8C8CE' : '#77777F', lineWidth: 1, dashArray: [3, 4] }}
       modifiers={[frame({ width, height })]} />
   ) : null);
   // Auf dem Dashboard ist die Kachel nur etwa 210 x 95 Punkte groß. Kurve und Zahl teilen sich die erste Zeile, der Text darunter hat die ganze Breite.
@@ -54,10 +56,10 @@ const Anzeige = (props) => {
         {logo}
         {title(props.app ? 21 : props.dots ? 24 : 29)}
         <Spacer />
-        {curve(42, 24, 2.5)}
+        {curve(42, 24, 2.5, true)}
       </HStack>
       {detail}
-      {status(9, 7)}
+      {status(9, 7, true)}
     </VStack>
   ) : (
     <HStack spacing={10}>
@@ -77,7 +79,7 @@ const Anzeige = (props) => {
   );
   return {
     banner: <HStack modifiers={[padding({ all: 14 }), activityBackgroundTint('#1C1C1E')]}>{rows(false)}</HStack>,
-    bannerSmall: <HStack modifiers={[padding({ horizontal: 14, vertical: 7 }), activityBackgroundTint('#1C1C1E')]}>{rows(true)}</HStack>,
+    bannerSmall: <HStack modifiers={[padding({ horizontal: 14, vertical: 7 }), frame({ maxWidth: 9999, maxHeight: 9999 }), background(fill), activityBackgroundTint(fill)]}>{rows(true)}</HStack>,
     compactLeading: <Text modifiers={[font({ size: 13 }), foregroundStyle(soft)]}>{props.label}</Text>,
     compactTrailing: short,
     minimal: short,
