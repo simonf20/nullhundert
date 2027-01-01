@@ -321,7 +321,7 @@ export function forceTiles(live, max, keys, main) {
     gas: () => force('gas'), side: () => force('side'),
     way: () => {
       // Beim Messen zählt die Strecke ab Beginn des Messbereichs, sonst seit dem Zurücksetzen
-      const [value, unit] = live.measuring ? (live.meters === null ? ['–', 'm'] : distanceText(live.meters).split(' ')) : distanceText(live.trip.meters).split(' ');
+      const [value, unit] = live.measuring ? (live.covered === null ? ['–', 'm'] : distanceText(live.covered).split(' ')) : distanceText(live.trip.meters).split(' ');
       return { label: t(LIVE.way), value, unit, sub: t(live.measuring ? 'im Messbereich' : 'seit Zurücksetzen') };
     },
     slope: () => {

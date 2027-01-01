@@ -23,7 +23,7 @@ import { SharePage } from './teilen';
 import { Effort, Hill } from './fahrwerte';
 import { DriveRecorder, dropPoints, loadPoints, savePoints } from './fahrt';
 import {
-  MAX_ACCURACY, bestRun, clock, comparison, counted, date, isBest, headline, headlineText, headlineSide, headlineUnit, headlineValue, inRuns, parseSplit, peaks, sortSplits, spoken, spokenResult, summary, thin, timingFor, lastTimes,
+  MAX_ACCURACY, bestRun, clock, comparison, counted, date, isBest, headline, headlineText, headlineSide, headlineUnit, headlineValue, inRuns, parseSplit, peaks, sortSplits, spoken, spokenResult, summary, thin, timingFor, lastTimes, wayOf,
 } from './laeufe';
 import { ReplayMap } from './abspielen';
 import { startDemo } from './demo';
@@ -276,9 +276,16 @@ function Main() {
     const { shiftOn, shiftTone } = now.current.settings;
     if (shiftOn && shiftTone) tone.update(advice());
   };
+  /** Strecke im Messbereich. Nach dem Ziel gilt die genaue aus dem fertigen Lauf. */
+  const covered = () => {
+    const { settings: cfg, runs: all } = now.current;
+    const run = all[0];
+    const done = !watch.active && watch.meters !== null && run?.time > startedAt.current && headline(run, cfg).key === cfg.main.key;
+    return (done && (cfg.main.meters ?? wayOf(run, cfg.main, cfg))) || watch.meters;
+  };
   /** Alles, was die Seite „Messen“ laufend neu liest. */
   const live = useMemo(() => ({ current: () => ({
-    ...tracker.current(), shift: advice(), trip: trip().view(), seconds: watch.seconds, meters: watch.meters, zone: watch.zone, measuring: measurer.phase !== 'OFF', hill: hill.view(), effort: { now: effort.now, peak: effort.peak }, obd: { ...log.view(log.active ? shownValues(now.current.settings, demo.current) : [], tracker.last?.t ?? 0), taught: now.current.settings.learned[learnedKey()]?.taught },
+    ...tracker.current(), shift: advice(), trip: trip().view(), seconds: watch.seconds, meters: watch.meters, covered: covered(), zone: watch.zone, measuring: measurer.phase !== 'OFF', hill: hill.view(), effort: { now: effort.now, peak: effort.peak }, obd: { ...log.view(log.active ? shownValues(now.current.settings, demo.current) : [], tracker.last?.t ?? 0), taught: now.current.settings.learned[learnedKey()]?.taught },
   }) }), []);
 
   /** Gemessene Abtastrate des GPS, für die Fahrtdetails */

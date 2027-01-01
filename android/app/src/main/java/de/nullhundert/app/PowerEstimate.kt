@@ -282,18 +282,19 @@ object PowerEstimate {
     }
 
     private const val UNKNOWN_SLOPE = 0.015
+    private const val ROUGH = 0.022 // So ungenau darf die Steigung für die Anzeige während der Fahrt sein
 
     /** Mittel aus Barometer und GPS, das genauere zählt mehr. null, wenn es zu ungenau ist. */
-    private fun combine(slopes: List<Value>): Value? {
+    private fun combine(slopes: List<Value>, limit: Double = UNKNOWN_SLOPE): Value? {
         if (slopes.isEmpty()) return null
         val weight = slopes.sumOf { 1 / it.sigma.pow(2) }
         val sigma = max(0.003, 1 / sqrt(weight))
-        return if (sigma < UNKNOWN_SLOPE) Value(slopes.sumOf { it.value / it.sigma.pow(2) } / weight, sigma) else null
+        return if (sigma < limit) Value(slopes.sumOf { it.value / it.sigma.pow(2) } / weight, sigma) else null
     }
 
     /** Steigung aus [Weg, Höhe], mit dem Barometer und mit dem GPS gemessen. cabin = Fehler durch den Fahrtwind in m */
     fun slopeOf(air: List<Pair<Double, Double>>, cabin: Double, gps: List<Pair<Double, Double>>): Double? =
-        combine(listOfNotNull(gradeOf(air, 0.2, cabin), gradeOf(gps, 1.0, 0.0)))?.value
+        combine(listOfNotNull(gradeOf(air, 0.2, cabin), gradeOf(gps, 1.0, 0.0)), ROUGH)?.value
 
     /**
      * Steigung, Luftdruck, Höhe, Fahrtrichtung und wie gut das GPS war.

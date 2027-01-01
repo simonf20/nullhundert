@@ -238,12 +238,12 @@ export function gradeOf(points, noise, drift) {
 
 const UNKNOWN_SLOPE = 0.015;
 
-/** Mittel aus Barometer und GPS, das genauere zählt mehr. */
-export function combine(list) {
+/** Mittel aus Barometer und GPS, das genauere zählt mehr. Ab der Unsicherheit limit gilt die Steigung als unbekannt. */
+export function combine(list, limit = UNKNOWN_SLOPE) {
   const known = list.filter(Boolean);
   const weight = known.reduce((s, g) => s + 1 / g.sigma ** 2, 0);
   const sigma = weight ? Math.max(0.003, 1 / Math.sqrt(weight)) : UNKNOWN_SLOPE;
-  if (sigma >= UNKNOWN_SLOPE) return { grade: null, gradeSigma: UNKNOWN_SLOPE };
+  if (!weight || sigma >= limit) return { grade: null, gradeSigma: UNKNOWN_SLOPE };
   return { grade: known.reduce((s, g) => s + g.slope / g.sigma ** 2, 0) / weight, gradeSigma: sigma };
 }
 

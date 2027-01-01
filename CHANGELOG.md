@@ -22,7 +22,11 @@
 - Smartwatch: Nach dem Beenden bleiben keine laufenden Werte mehr stehen
 - Messwerte: Reihenfolge über den Griff rechts ändern, sie gilt für Kacheln, Diagramme, Bestwerte und Vergleich. Die Seite „Messwerte während der Fahrt“ steht oben unter „Messung“ und schätzt die OBD-Abtastrate mit der Auswahl
 - Geräte: Externes GPS und OBD-Adapter haben je eine eigene Seite. „Geschwindigkeit vom OBD-Adapter“ steht direkt darunter, die Erklärungen sind entfallen
-- „Beschleunigung quer“ zeigt nur noch den höchsten Wert insgesamt, links und rechts getrennt stehen im g-Kreis. Die Punkte umschaltbarer Kacheln stehen unten rechts
+- Live-Werte: neu sind Strecke im Messbereich und Steigung, auf Wunsch auch die geschätzte Leistung (Antippen wechselt zwischen PS und kW). Auf „Live“ zählt die Strecke ohne Messung seit dem Zurücksetzen
+- Smart-Auswahl (Einstellungen, Messwerte während der Fahrt): „Messen“ zeigt die Werte, die zum Ziel passen, also andere beim Beschleunigen, Bremsen und bei einer Strecke
+- Beschleunigung und Verzögerung längs teilen sich eine Kachel, Antippen wechselt. Zuerst steht, was zum Ziel passt. Bei der Beschleunigung quer wechselt Antippen zwischen links und rechts, die Seite mit dem höheren Wert steht zuerst. Die Punkte umschaltbarer Kacheln stehen unten rechts
+- Hauptkachel: Die Geschwindigkeit steht immer da, auch ohne Messung und neben dem Ergebnis
+- Fahrtdetails: Die Unsicherheit bei Steigung und korrigierter Zeit steht kleiner und blasser
 - Leistungskurve: Maximale Gaspedalstellung, Volllast und Reibung stehen in eigenen Absätzen
 - Vergleich: „Δ“ statt „Differenz“, der Satz zu den Farben entfällt
 - Hauptkachel: Ein feiner Strich trennt die Hinweise ab. Neben der Kurve sind sie etwas kleiner
@@ -50,7 +54,11 @@
 - Apple Watch und Widget: Die Demo ist auch ohne Pro zu sehen, wie in CarPlay
 - Messwerte: Reihenfolge über den Griff rechts ändern, sie gilt für Kacheln, Diagramme, Bestwerte und Vergleich. Die Seite „Messwerte während der Fahrt“ steht oben unter „Messung“ und schätzt die OBD-Abtastrate mit der Auswahl
 - Geräte: Externes GPS und OBD-Adapter haben je eine eigene Seite. „Geschwindigkeit vom OBD-Adapter“ steht direkt darunter, die Erklärungen sind entfallen
-- „Beschleunigung quer“ zeigt nur noch den höchsten Wert insgesamt, links und rechts getrennt stehen im g-Kreis. Die Punkte umschaltbarer Kacheln stehen unten rechts
+- Live-Werte: neu sind Strecke im Messbereich und Steigung, auf Wunsch auch die geschätzte Leistung (Antippen wechselt zwischen PS und kW). Auf „Live“ zählt die Strecke ohne Messung seit dem Zurücksetzen
+- Smart-Auswahl (Einstellungen, Messwerte während der Fahrt): „Messen“ zeigt die Werte, die zum Ziel passen, also andere beim Beschleunigen, Bremsen und bei einer Strecke
+- Beschleunigung und Verzögerung längs teilen sich eine Kachel, Antippen wechselt. Zuerst steht, was zum Ziel passt. Bei der Beschleunigung quer wechselt Antippen zwischen links und rechts, die Seite mit dem höheren Wert steht zuerst. Die Punkte umschaltbarer Kacheln stehen unten rechts
+- Hauptkachel: Die Geschwindigkeit steht immer da, auch ohne Messung und neben dem Ergebnis
+- Fahrtdetails: Die Unsicherheit bei Steigung und korrigierter Zeit steht kleiner und blasser
 - Leistungskurve: Maximale Gaspedalstellung, Volllast und Reibung stehen in eigenen Absätzen
 - Vergleich: „Δ“ statt „Differenz“, der Satz zu den Farben entfällt
 - Hauptkachel: Ein feiner Strich trennt die Hinweise ab. Neben der Kurve sind sie etwas kleiner
