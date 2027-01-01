@@ -63,7 +63,7 @@ def drive(telefon=True):
         time.sleep(.02)
     s.close()
 
-def zahnrad(): tap('Einstellungen',desc=True,scroll=0)
+def zahnrad(): [x for x in nodes() if x[1]=='Settings'] and tap('Settings',desc=True,scroll=0) or tap('Einstellungen',desc=True,scroll=0)
 def demo(name,wait,shots=(),ziel=None,extra=(),shot=None):
     zahnrad()
     for _ in range(4): S('input swipe 540 1900 540 300 260')
@@ -126,19 +126,8 @@ try:
             if tap(t,scroll=5): pic(f'{p}w{i:02d}'); rolle(f'{p}w{i:02d}',k); back()
             hoch()
         back()
-    gang('a',['Vergleich','Tools'],[('Messwerte während',1),('Ziel und',0),('Start und',0),('Messwerte nach',1),('Kacheln',0),('Optik',2),('Sprache',0),('Android Auto',0),('Nullhundert PRO',1),('Demo starten',1),('Neu in',0),('Kurzanl',0)])
     S(f'am force-stop {A}'); S(f'run-as {A} sed -i s/\\>de\\</\\>en\\</ shared_prefs/runs.xml'); S('settings put system font_scale 1.3'); S(f'am start -W -n {A}/.MainActivity'); time.sleep(5)
     gang('e',['Comparison','Tools'],[('Values during',1),('Start and',0),('Tiles',0),('Appearance',2),('Android Auto',0),('Nullhundert PRO',1)])
-    S(f'am force-stop {A}'); S(f'run-as {A} sed -i s/\\>en\\</\\>de\\</ shared_prefs/runs.xml'); S('settings put system font_scale 1.0'); S(f'am start -W -n {A}/.MainActivity'); time.sleep(5)
-    G.start(); time.sleep(4); zahnrad(); time.sleep(1)
-    hoch(); tap('Externes GPS',scroll=5); time.sleep(6); tap('RaceBox',scroll=1); time.sleep(3)
-    tap('OBD-Adapter',scroll=5); time.sleep(6); tap('VEEPEAK',scroll=1); time.sleep(14); back(); tap('Messen',last=True)
-    for k in range(14): pic(f'b1_status{k:02d}'); time.sleep(2)
-    S('input tap 540 2055'); time.sleep(1)
-    for k in range(13): pic(f'b2_status{k:02d}'); time.sleep(.6)
-    drive(); time.sleep(4); pic('c07_lauf')
-    S('input tap 540 2055'); time.sleep(2); pic('c10_ende'); S('input tap 943 2247'); time.sleep(2); pic('c11_fahrten'); erste(); time.sleep(1); pic('c12_fahrt')
-    for k in range(6): runter(); pic(f'c13_fahrt{k}')
     names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
     for x in names:
         t=S(f'run-as {A} cat files/{x}.txt')
