@@ -1118,6 +1118,6 @@ const styles = StyleSheet.create({
   flat: { shadowColor: '#000000', shadowOpacity: 0.25, shadowRadius: 12, shadowOffset: { width: 0, height: 3 } },
   glassInner: { minHeight: 54, alignItems: 'center', justifyContent: 'center' },
   swipe: { marginHorizontal: -20 },
-  swipeDelete: { position: 'absolute', top: 0, bottom: 0, right: 0, width: REVEAL, alignItems: 'center', justifyContent: 'center' },
+  swipeDelete: { position: 'absolute', top: 7, bottom: 7, right: 8, width: REVEAL - 14, borderRadius: 30, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
   swipeFront: { paddingHorizontal: 20 },
 });

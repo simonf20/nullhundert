@@ -160,6 +160,12 @@
     <string name="adopt_modified">Yes, with the modification</string>
     <string name="car_delete_question">Remove %1$s from the garage?</string>
     <string name="car_delete_text">The runs with this car are kept.</string>
+    <string name="stored_data">Stored data</string>
+    <string name="clear_car">Delete all runs and statistics</string>
+    <string name="clear_car_question">Delete all runs and statistics?</string>
+    <string name="stored_count">Runs: %1$d, drives: %2$d</string>
+    <string name="clear_car_text">Best times, peak values and favourites are deleted as well. The car stays in the garage. This cannot be undone.</string>
+    <string name="clear_car_yes">Delete all</string>
     <string name="assign_title">Assign vehicle</string>
     <string name="assign_text">The current vehicle data is applied.</string>
     <string name="car_edit">Edit car</string>

@@ -905,6 +905,8 @@ object Runs {
         notifyListeners()
     }
 
+    fun hasMaxima(owner: Car) = owner.id in maxima
+
     fun chooseCar(chosen: Car) = saveGarage(cars, chosen)
 
     /** Ein neuer Gast fängt ohne Bestwerte an. */
@@ -929,6 +931,17 @@ object Runs {
         saveMaxima(maxima - old.id)
         CarData.forget { it == old.id }
         saveGarage(rest, if (car?.id == old.id) rest.firstOrNull() else car)
+    }
+
+    /** Löscht Fahrten, Aufzeichnungen, Best- und Höchstwerte eines Autos. Das Auto bleibt samt Gelerntem, etwa dem Gaspedal. */
+    fun clearCar(owner: Car) {
+        val (gone, kept) = all.partition { it.info.car?.id == owner.id }
+        gone.forEach { rawFile(it)?.delete() }
+        val (old, rest) = drives.partition { it.car?.id == owner.id }
+        old.forEach { driveFile(it.time).delete() }
+        store(kept)
+        storeDrives(rest)
+        saveMaxima(maxima - owner.id)
     }
 
     private fun saveGarage(list: List<Car>, chosen: Car?) {

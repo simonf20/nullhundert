@@ -45,6 +45,8 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
@@ -488,6 +490,16 @@ fun LinkItem(text: String, onClick: () -> Unit) = SegmentedListItem(
     onClick = onClick, shapes = ListItemDefaults.segmentedShapes(0, 1), colors = listColors(),
     trailingContent = { Icon(painterResource(R.drawable.chevron_next), null) }
 ) { Text(text) }
+
+/** Schieberegler, dessen Stand außen liegt */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ValueSlider(value: Float, onChange: (Float) -> Unit, modifier: Modifier = Modifier, range: ClosedFloatingPointRange<Float> = 0f..1f) {
+    val slider = remember(range) { SliderState(value, valueRange = range) }
+    slider.onValueChange = onChange
+    slider.value = value
+    Slider(slider, modifier)
+}
 
 /** Zeile in den Einstellungen, die eine Seite öffnet, mit dem Stand darunter */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)

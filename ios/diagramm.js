@@ -1,15 +1,17 @@
 // Diagramm in den Laufdetails mit freier Auswahl der Größen, darunter der Griff auf der Zeitachse.
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Path, Polyline, Rect, Text as SvgText } from 'react-native-svg';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { GlassView } from 'expo-glass-effect';
 import { Player, usePlayer } from './abspielen';
-import { Icon, Rule, Shade, tabular, useTheme } from './anzeige';
+import { GLASS, Icon, Rule, Shade, tabular, useTheme } from './anzeige';
 import { inKw, obdUnit, toPower, toUnit, turnPower, unitName } from './einheit';
 import { Grip } from './griff';
 import { curveMarks, date, headline, headlineSpan } from './laeufe';
 import { VALUES } from './obd';
 import { decimal, t, unitText } from './sprache';
+import { Switcher } from './umschalter';
 import { channels, finer, stepOf } from './verlauf';
 
 const LEFT = 36;
@@ -204,12 +206,21 @@ export function EngineCharts({ run, keys }) {
 
 const wide = 3; // Werte pro Zeile, alle Spalten gleich breit
 
+const KNOB = 36; // Breite des Griffs
+
 /** Griff auf einer Linie. share = Stelle von 0 bis 1, onShare meldet sie beim Ziehen, onStep(±1) einen Schritt für VoiceOver. */
 export function Slider({ width, left = 14, right = 14, share, onShare, onStep, text }) {
   const { C } = useTheme();
   const latest = useRef({});
   latest.current = { width, onShare };
   const edge = useRef(0);
+  const [held, setHeld] = useState(false);
+  const lift = useRef(new Animated.Value(0)).current;
+  const grab = (on) => {
+    setHeld(on);
+    Animated.spring(lift, { toValue: on ? 1 : 0, speed: 24, bounciness: 5, useNativeDriver: true }).start();
+  };
+  const spot = left + (width - left - right) * share;
   const drag = useMemo(() => {
     const move = (e) => latest.current.onShare(Math.max(0, Math.min(1, (e.nativeEvent.pageX - edge.current - left) / (latest.current.width - left - right))));
     return PanResponder.create({
@@ -227,11 +238,16 @@ export function Slider({ width, left = 14, right = 14, share, onShare, onStep, t
     <Grip>
       {(hold) => (
         <View
-          {...drag.panHandlers} onTouchStart={() => hold(true)} onTouchEnd={() => hold(false)} onTouchCancel={() => hold(false)}
+          {...drag.panHandlers} onTouchStart={() => { hold(true); grab(true); }} onTouchEnd={() => { hold(false); grab(false); }} onTouchCancel={() => { hold(false); grab(false); }}
           style={styles.strip} accessible accessibilityRole="adjustable" accessibilityLabel={t('Zeitpunkt')} accessibilityValue={{ text }}
           accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]} onAccessibilityAction={(e) => onStep(e.nativeEvent.actionName === 'increment' ? 1 : -1)}>
           <View pointerEvents="none" style={[styles.track, { left, right, backgroundColor: C.line }]} />
-          <View pointerEvents="none" style={[styles.knob, { left: left + (width - left - right) * share - 14, backgroundColor: C.button }]} />
+          <View pointerEvents="none" style={[styles.track, { left, width: Math.max(0, spot - left), backgroundColor: C.button }]} />
+          {/* Wie der Regler von iOS: weißer Griff, beim Ziehen wird er zu Glas */}
+          <Animated.View pointerEvents="none" style={[styles.knob, { left: spot - KNOB / 2, transform: [{ scale: lift.interpolate({ inputRange: [0, 1], outputRange: [1, GLASS ? 1.4 : 1.1] }) }] }]}>
+            <Animated.View style={[StyleSheet.absoluteFill, styles.knobFill, { opacity: GLASS ? lift.interpolate({ inputRange: [0, 1], outputRange: [1, 0.15] }) : 1 }]} />
+            {GLASS && <GlassView glassEffectStyle={{ style: held ? 'clear' : 'none', animate: true, animationDuration: 0.15 }} style={[StyleSheet.absoluteFill, { borderRadius: 12 }]} />}
+          </Animated.View>
         </View>
       )}
     </Grip>
@@ -391,11 +407,11 @@ export function Charts({ data: raw, step, zero = 0, start = 0, ghosts, ghostName
         <Text numberOfLines={1} style={{ flex: 1, color: C.blue, fontSize: 17, fontWeight: '600', ...tabular }}>
           {apart}
         </Text>
-        <Pressable
-          accessibilityRole="button" hitSlop={5} onPress={() => setMarked(mark === null ? marker : null)}
-          style={[styles.pick, { flexGrow: 0, flexBasis: 'auto', paddingHorizontal: 14, backgroundColor: C.inner, borderColor: mark === null ? 'transparent' : C.blue }]}>
-          <Text style={{ color: C.blue, fontSize: 15, fontWeight: '600' }}>{t(mark === null ? 'Differenz ab hier' : 'Marke entfernen')}</Text>
-        </Pressable>
+        <GlassView isInteractive style={[{ borderRadius: 18 }, !GLASS && { backgroundColor: C.inner }]}>
+          <Pressable accessibilityRole="button" hitSlop={5} onPress={() => setMarked(mark === null ? marker : null)} style={styles.button}>
+            <Text style={{ color: C.blue, fontSize: 15, fontWeight: '600' }}>{t(mark === null ? 'Differenz ab hier' : 'Marke entfernen')}</Text>
+          </Pressable>
+        </GlassView>
       </View>
       <Rule style={{ marginBottom: 12 }} />
       <View style={styles.values}>
@@ -416,13 +432,7 @@ export function Charts({ data: raw, step, zero = 0, start = 0, ghosts, ghostName
       <Slider width={width} left={LEFT} right={RIGHT} share={share} onShare={onShare} onStep={(by) => setMarker(marker + Math.round((0.5 / step) * by) || marker + by)} text={place} />
       {axis && (
         <View style={styles.axis}>
-          {[['Zeit', false], ['Strecke', true]].map(([name, on]) => (
-            <Pressable
-              key={name} hitSlop={{ top: 6, bottom: 6 }} accessibilityRole="radio" accessibilityState={{ selected: byWay === on }} onPress={() => setByWay(on)}
-              style={[styles.pick, { flexGrow: 0, flexBasis: 'auto', paddingHorizontal: 14, minHeight: 30, backgroundColor: byWay === on ? C.inner : 'transparent', borderColor: 'transparent' }]}>
-              <Text style={{ color: byWay === on ? C.ink : C.soft, fontSize: 13, fontWeight: '600' }}>{t(name)}</Text>
-            </Pressable>
-          ))}
+          <View style={{ width: 190 }}><Switcher small names={[t('Zeit'), t('Strecke')]} at={byWay ? 1 : 0} onChange={(n) => setByWay(n === 1)} /></View>
         </View>
       )}
       {kinds.length > 1 && <Rule style={{ marginTop: 4 }} />}
@@ -455,9 +465,11 @@ const styles = StyleSheet.create({
   moment: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, marginBottom: 10 },
   strip: { height: 44, justifyContent: 'center' },
   track: { position: 'absolute', height: 4, borderRadius: 2 },
-  knob: { position: 'absolute', width: 28, height: 28, borderRadius: 14 },
+  knob: { position: 'absolute', width: KNOB, height: 24 },
+  knobFill: { borderRadius: 12, backgroundColor: '#FFFFFF', shadowColor: '#000000', shadowOpacity: 0.22, shadowRadius: 4, shadowOffset: { width: 0, height: 1 } },
   axis: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, marginBottom: 6 },
   fold: { minHeight: 40, flexDirection: 'row', alignItems: 'center' },
   choice: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  button: { minHeight: 36, paddingHorizontal: 14, justifyContent: 'center' },
   pick: { flexGrow: 1, flexBasis: '30%', paddingHorizontal: 6, minHeight: 34, borderRadius: 17, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
 });
