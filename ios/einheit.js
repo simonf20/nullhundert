@@ -19,7 +19,7 @@ export const shown = (kmh) => Math.round(toUnit(kmh));
 
 // Leistung: main ist die Einheit aus den Einstellungen. Ein Tipp auf einen Wert wechselt überall zur anderen, bis zum nächsten Tipp oder Neustart.
 export const POWERS = [['PS', 'PS'], ['kW', 'kW']];
-const PS_PER_KW = 1.35962;
+export const PS_PER_KW = 1.35962;
 let main = 'PS';
 let turned = false;
 let direct = false; // Kachel für das Gaspedal zeigt den Wert vom Auto statt des angelernten Pedalwegs

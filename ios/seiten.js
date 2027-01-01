@@ -3,7 +3,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaProvider, initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  Avatar, BAND, Chips, Curve, DESIGNS, DialCard, FORCES, GLASS, GlassButton, GroundPicker, Icon, LinkRow, LiveView, Rule, SourceBar, STATUS_LOOKS, StateCard, SWITCHERS, THIN, Veil, SwipeCard, SwipeRow, SwitchRow, Tiles, ForceCard, ValuesCard, columnsFor, forceTiles, obdPeakTiles, obdTiles,
+  Avatar, BAND, Chips, Curve, DESIGNS, DialCard, FORCES, GLASS, GlassButton, GroundPicker, Icon, LinkRow, LiveView, Rule, SourceBar, STATUS_LOOKS, StateCard, SWITCHERS, THIN, Veil, SwipeCard, SwipeRow, SwitchRow, Tiles, ForceCard, ValuesCard, columnsFor, forceTiles, sidesFirst, obdPeakTiles, obdTiles,
   tabular, useLive, useTheme,
 } from './anzeige';
 import { activeCar, carName, carOf, current, runsOf, specText, toPs } from './garage';
@@ -31,7 +31,7 @@ import {
 import { driveChannels, loadPoints } from './fahrt';
 import { LockProvider } from './griff';
 import { estimate } from './leistung';
-import { CheckRow, SignalPicker, configRows, tilesOf, valueNames } from './konfiguration';
+import { CheckRow, SignalPicker, configRows, liveChoice, tilesOf, valueNames } from './konfiguration';
 import { pedalShare, taughtOf } from './pedal';
 import { CURVE_STEP, WAY_UNITS, makeDistance, makeSplit } from './messung';
 import { SIGNALS } from './signal';
@@ -123,10 +123,12 @@ function Quality({ run, cfg }) {
   if (!rows.length) return null;
   return (
     <View style={s.list}>
-      {rows.map(([label, value, rating], i) => (
+      {rows.map(([label, value, rating, spread], i) => (
         <View key={label} style={[s.row, i > 0 && s.divider]}>
           <Text style={[s.text, { flex: 1 }]}>{label}</Text>
-          <Text style={[s.text, tabular, rating && { color: C[rating], fontWeight: '600' }]}>{value}</Text>
+          <Text style={[s.text, tabular, rating && { color: C[rating], fontWeight: '600' }]}>
+            {value}{spread && <Text style={{ color: C.soft, fontSize: 13 }}> {spread}</Text>}
+          </Text>
         </View>
       ))}
     </View>
@@ -147,13 +149,28 @@ function Big({ value, unit }) {
 function ValueCard({ runs, drives, cfg, times, names, act = () => null, mark = '', forces, obdValues, taught }) {
   const max = maximaOf(runs, drives, cfg);
   const ways = cfg.splits.filter((x) => !x.meters).map((x) => [x, Math.min(...runs.map((r) => wayOf(r, x, cfg)).filter((w) => w !== null))]).filter(([, w]) => Number.isFinite(w));
-  const force = (key) => (
-    key === 'speed' ? { label: text('Max. Geschwindigkeit'), value: Math.floor(toUnit(max.speed)), unit: unitName() }
-      : { label: text('Max. {x}', { x: text(FORCES[key]) }), value: max[key] > 0 ? decimal(max[key], 2) : '–', unit: max[key] > 0 ? 'g' : '' });
+  const [turned, setTurned] = useState({ gas: 0, side: 0 });
+  const force = (key) => {
+    if (key === 'speed') return { label: text('Max. Geschwindigkeit'), value: Math.floor(toUnit(max.speed)), unit: unitName(), ...(max.speed > 0 && act(key)) };
+    const one = (id) => ({ label: text('Max. {x}', { x: text(FORCES[id] ?? FORCES.side) }), value: max[id] > 0 ? decimal(max[id], 2) : '–', unit: max[id] > 0 ? 'g' : '', ...(max[id] > 0 && act(id)) });
+    // Läufe von früher kennen die Seite nicht immer
+    if (key === 'side' && !(max.side > 0 && Math.max(max.left, max.right) > max.side - 0.005)) return one('side');
+    const order = sidesFirst(key, max, runs.length === 1 && !drives.length ? headline(runs[0], cfg) : cfg.main);
+    const at = turned[key];
+    const now = one(order[at]);
+    return {
+      ...now, ...(key === 'side' && { sub: text(order[at] === 'left' ? 'links' : 'rechts') }),
+      turns: { at, count: 2, next: () => {
+        setTurned({ ...turned, [key]: 1 - at });
+        // Ist der Wert gewählt, wandert die Auswahl mit
+        if (now.selected && at === 0 && max[order[1]] > 0) act(order[1])?.onPress();
+      } },
+    };
+  };
   const pages = [
     [names[0], times],
     [names[1], ways.map(([x, w]) => ({ label: x.label, value: decimal(w, 1), unit: 'm', id: `w${x.key}`, ...act(`w${x.key}`) }))],
-    ['Fahrdynamik', forces.filter((key) => FORCES[key]).map((key) => ({ id: key, ...force(key), ...(max[key] > 0 && act(key)) }))],
+    ['Fahrdynamik', forces.filter((key) => FORCES[key]).map((key) => ({ id: key, ...force(key) }))],
     ['Fahrzeugdaten (max.)', obdPeakTiles(Object.fromEntries(obdValues.filter((key) => max.obd[key] !== undefined).map((key) => [key, max.obd[key]])), max.low, max.gross, taught).map((item) => ({ ...item, ...act(item.id) }))],
   ].filter(([, items]) => items.length);
   if (!pages.length) return null;
@@ -201,7 +218,7 @@ function BestCard({ runs: allRuns, drives: allDrives, cfg, onOpen, onOpenDrive }
     const split = cfg.splits.find((x) => id === `t${x.key}` || id === `w${x.key}`);
     if (split) return id[0] === 't' ? bestRun(split, runs, cfg) : highest(runs.filter((r) => wayOf(r, split, cfg) !== null), (r) => -wayOf(r, split, cfg));
     const own = (x) => (x.meters === undefined ? maximaOf([x], [], cfg) : maximaOf([], [x], cfg));
-    return highest([...runs, ...drives], (x) => (id in FORCES ? own(x)[id] : own(x).obd[id] ?? -Infinity));
+    return highest([...runs, ...drives], (x) => (['left', 'right'].includes(id) || id in FORCES ? own(x)[id] : own(x).obd[id] ?? -Infinity));
   };
   const act = (id) => {
     const source = chosen === id ? sourceOf(id) : null;
@@ -263,7 +280,7 @@ function RunValues({ run, raw, cfg, picked, onPick, jump, onJump }) {
   const act = (id) => {
     const split = cfg.splits.find((x) => id === `w${x.key}`);
     if (split) return pick(split);
-    return id === 'side' ? null : { selected: jump?.id === id, onPress: () => onJump(jump?.id === id ? null : placeOf(id, run)) };
+    return ['side', 'left', 'right'].includes(id) ? null : { selected: jump?.id === id, onPress: () => onJump(jump?.id === id ? null : placeOf(id, run)) };
   };
   const times = [...timings(run, cfg).map(([x, t]) => ({
     label: x.label, value: sec(t.seconds), unit: 's', sub: t.sigma === undefined ? undefined : `±${sec(t.sigma * 2)} s`, ...speedAt(x, t), ...pick(x),
@@ -311,9 +328,9 @@ export function MeasurePage({ texts, obd, onCalibrate, idle, off, running, live,
   const empty = <View style={s.card}><Text style={s.soft}>{text('Diagramm und Bestwerte erscheinen nach der ersten Messfahrt.')}</Text></View>;
   // Während des Laufs zählt nur, was gerade passiert
   const tiles = {
-    main: <><StateCard {...mainCard({ texts, off, running, finished, runs, cfg })} goal={cfg.main} live={off ? null : live} />{spotCard}</>,
+    main: <><StateCard {...mainCard({ texts, off, running, finished, runs, cfg })} goal={cfg.main} live={live} />{spotCard}</>,
     sources: <SourceBar live={live} look={cfg.statusLook} turning={cfg.statusTurns} measuring={!off} idle={idle} obd={obd} onCalibrate={onCalibrate} />,
-    live: !off && <LiveView live={live} forces={cfg.forces} />,
+    live: !off && <LiveView live={live} {...liveChoice(cfg)} main={cfg.main} />,
     last: !running && (run ? (
       <Pressable accessibilityRole="button" accessibilityLabel={text('Letzte Fahrt, Einzelheiten öffnen')} onPress={() => onOpen(run)} style={s.card}>
         <View style={styles.between}>
@@ -380,7 +397,7 @@ function Speed({ live: source, max, demo, measuring, idle, cfg, obd, onCalibrate
   const { top, bottom } = useSafeAreaInsets();
   const live = useLive(source);
   const extra = obdTiles(live, max.obd ?? {}, max.low ?? {}, max.gross ?? {});
-  const forces = forceTiles(live, max, cfg.forces);
+  const forces = forceTiles(live, max, cfg.forces, cfg.main);
   const shown = tilesOf(cfg, 'speed').filter((key) => !cfg.hidden.includes(key) && (key !== 'values' || forces.length + extra.length > 0));
   // Der Tacho nimmt, was die übrigen Kacheln frei lassen
   const [room, setRoom] = useState(0);
