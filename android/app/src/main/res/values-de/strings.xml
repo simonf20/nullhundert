@@ -20,6 +20,8 @@
     <string name="meters">Meter</string>
     <string name="miles">Meilen</string>
     <string name="feet">Fuß</string>
+    <string name="gps_poor_brief">GPS zu ungenau, keine Wertung</string>
+    <string name="phase_ready_brief">Zeitmessung startet beim Anfahren</string>
     <string name="phase_running">Messung läuft</string>
     <string name="phase_running_detail">Endet beim Loslassen des Gaspedals</string>
 
@@ -963,7 +965,7 @@
     <string name="pro_car">Android Auto und Smartwatch</string>
     <string name="pro_car_detail">Messung starten &amp; stoppen, Messziel wechseln, Ergebnisse</string>
     <string name="pro_devices">Externe GPS- und OBD-Geräte</string>
-    <string name="pro_devices_detail">Verbindung von RaceBox oder dragy für 25Hz GPS, OBD2 (ELM327 BLE) für Diagnosemesswerte aus dem Fahrzeug</string>
+    <string name="pro_devices_detail">Verbindung von RaceBox oder dragy für 25 Hz GPS, OBD2 (ELM327 BLE) für Diagnosemesswerte aus dem Fahrzeug</string>
     <string name="pro_engine_detail">Leistungskurve, Motorzustand, Vergleich zweier Fahrten, Berechnungstools</string>
     <string name="pro_shift">Schaltempfehlung</string>
     <string name="pro_shift_detail">Optischer und akustischer Hinweis für empfohlenen Gangwechsel</string>

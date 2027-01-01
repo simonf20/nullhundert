@@ -19,9 +19,11 @@
     <string name="phase_settling_box">Do not move the RaceBox, sensor initialising</string>
     <string name="phase_ready_box">Do not move the RaceBox, timing starts on launch</string>
     <string name="device_satellites_force">Connected, %1$d satellites, also measures acceleration</string>
-    <string name="meters">Meters</string>
+    <string name="meters">Metres</string>
     <string name="miles">Miles</string>
     <string name="feet">Feet</string>
+    <string name="gps_poor_brief">GPS too inaccurate, not rated</string>
+    <string name="phase_ready_brief">Timing starts on launch</string>
     <string name="phase_running">Measuring</string>
     <string name="phase_running_detail">Ends when the accelerator is released</string>
 
@@ -38,7 +40,7 @@
     <string name="say_way">%1$s in %2$s seconds at %3$s</string>
     <string name="say_quarter">Quarter mile</string>
     <string name="say_eighth">Eighth mile</string>
-    <string name="say_meter">meters</string>
+    <string name="say_meter">metres</string>
     <string name="speed_after">Speed after %1$s</string>
     <string name="by_way">Distance marks</string>
     <string name="way_from_stand">Distance from standstill (%1$s)</string>
@@ -106,12 +108,12 @@
     <string name="look">Appearance</string>
     <string name="variant_1">Variant 1</string>
     <string name="variant_2">Variant 2</string>
-    <string name="variant_hint">Variant 2 swaps the colors of background and tiles, in light and dark.</string>
+    <string name="variant_hint">Variant 2 swaps the colours of background and tiles, in light and dark.</string>
 
     <string name="language">Language</string>
     <string name="language_auto">Automatic</string>
     <string name="say_seconds">%1$d to %2$d in %3$s seconds</string>
-    <string name="say_meters">%1$d to %2$d in %3$s meters</string>
+    <string name="say_meters">%1$d to %2$d in %3$s metres</string>
     <string name="say_best">New best.</string>
 
     <string name="speed">Speed</string>
@@ -212,7 +214,7 @@
     <string name="garage_open">Open garage</string>
     <string name="photo_choose">Choose photo</string>
     <string name="photo_failed">Photo could not be saved.</string>
-    <string name="color_name">Color %1$s</string>
+    <string name="color_name">Colour %1$s</string>
     <string name="reset">Reset</string>
     <string name="reset_question">Reset values?</string>
     <string name="reset_text">Peak values and distance are reset. Saved runs are kept.</string>
@@ -227,7 +229,7 @@
     <string name="ground_green">Green</string>
     <string name="ground_violet">Violet</string>
     <string name="ground_red">Red</string>
-    <string name="ground_gray">Gray</string>
+    <string name="ground_gray">Grey</string>
     <string name="top_menu">Filter Button</string>
     <string name="menu_text">With text</string>
     <string name="menu_symbol">Symbol only</string>
@@ -256,7 +258,7 @@
     <string name="finished">Measurement complete</string>
     <string name="finished_best">New best</string>
     <string name="better_by">%1$s better than previous best</string>
-    <string name="signal_heading">Measuring mode visualization</string>
+    <string name="signal_heading">Measuring mode visualisation</string>
     <string name="signal_hint">Red: outside the measuring range, orange: within it, green: goal reached. Tap for a preview.</string>
     <string name="signal_on">Measuring is on</string>
     <string name="signal_line">Pulsing line</string>
@@ -358,7 +360,7 @@
     <string name="best_times">Best times</string>
     <string name="dynamics">Dynamics</string>
     <string name="shortest_ways">Best distances</string>
-    <string name="signal_middle">Speed line from the center</string>
+    <string name="signal_middle">Speed line from the centre</string>
     <string name="signal_leds">Shift light</string>
     <string name="signal_sides">Side bars</string>
     <string name="signal_haze">Colour gradient</string>
@@ -478,10 +480,10 @@
     <string name="stock_word">Stock</string>
     <string name="comparison">Comparison</string>
     <string name="power_driven">Estimated power from acceleration</string>
-    <string name="apple_colors">iPhone color scheme</string>
+    <string name="apple_colors">iPhone colour scheme</string>
     <string name="apple_colors_detail">Surfaces and accents as in the iPhone app</string>
     <string name="calibration_short">Calib.</string>
-    <string name="wallpaper">Colors from your wallpaper</string>
+    <string name="wallpaper">Colours from your wallpaper</string>
     <string name="wallpaper_detail">Replaces the default blue</string>
     <string name="speed_brief">Speed</string>
     <string name="in_car_detail">Display and start in the vehicle</string>
@@ -653,7 +655,7 @@
     <string name="chart_values">Values in the chart</string>
     <string name="top_bar">Top App Bar</string>
     <string name="top_solid">Frosted</string>
-    <string name="top_clear">See-through</string>
+    <string name="top_clear">Transparent</string>
     <string name="top_hint">Transparent: content remains visible behind title and buttons while scrolling.</string>
     <string name="stay_heading">Standby with Android Auto connected</string>
     <string name="stay_hint">With Android Auto connected, devices stay connected even when the phone is locked, and measurements can be started in the vehicle, on the smartwatch or from the notification. Without Android Auto only a running measurement continues.</string>
@@ -690,7 +692,7 @@
     <string name="spot_past">Starting point %1$s behind</string>
     <string name="spot_against">Starting point %1$s away, other direction</string>
     <string name="spot_far">Starting point %1$s away</string>
-    <string name="say_spot_in">%1$d meters to go</string>
+    <string name="say_spot_in">%1$d metres to go</string>
     <string name="say_spot_go">Now</string>
     <string name="sats">%1$d sat.</string>
     <string name="settling_word">in progress</string>
@@ -800,7 +802,7 @@
         <item>Comparison: tapping the legend highlights a run and shows its values with the difference</item>
         <item>Power curve in the comparison: friction can be subtracted optionally</item>
         <item>Calibration: stays accurate on winding roads</item>
-        <item>Comparison: power curve on top, highlight run 1 or 2, new table “Partial distances”</item>
+        <item>Comparison: power curve on top, highlight run 1 or 2, new table “Split distances”</item>
         <item>Analysis: more areas to swipe through, with an assessment on each page</item>
         <item>Demo: combine driving scenario, GPS device and OBD adapter freely</item>
         <item>Glowing edge and growing edge follow the rounded corners of the display</item>
@@ -831,7 +833,7 @@
     <string-array name="news_1_24">
         <item>Status: GPS, calibration and OBD show source, accuracy, satellites and adapter one after the other. Turn it off under “Tiles”</item>
         <item>Saving a starting point also sets the matching goal, and the announcement names the last run there</item>
-        <item>Switches in gray, blue or matching the chosen background</item>
+        <item>Switches in grey, blue or matching the chosen background</item>
         <item>“Look” tidied up, the dash in 0-100 is now always without spaces</item>
     </string-array>
     <string-array name="news_1_23">
@@ -883,7 +885,7 @@
     <string-array name="news_1_16">
         <item>RaceBox now measures acceleration too. It must be secured then, the phone no longer</item>
         <item>Your own distances also in miles or feet</item>
-        <item>Selection at the top right with text or as a symbol only, a gray background and the dash in 0 - 100 with or without spaces. Everything about the look is in the settings under “Appearance”</item>
+        <item>Selection at the top right with text or as a symbol only, a grey background and the dash in 0 - 100 with or without spaces. Everything about the look is in the settings under “Appearance”</item>
         <item>Distances as goals: ⅛ and ¼ mile are included, add your own under “Goal and ranges”</item>
         <item>Both values while measuring: the distance next to a time, the time and speed reached next to a distance</item>
         <item>Charts over time or distance</item>
@@ -891,20 +893,20 @@
     </string-array>
     <string-array name="news_1_15">
         <item>Tap a best value twice to open its run, the first tap shows its date</item>
-        <item>Live: distance with elevation profile as a third page, more color for speedometer and g-circle</item>
-        <item>Charts with clearly distinguishable colors</item>
+        <item>Live: distance with elevation profile as a third page, more colour for speedometer and g-circle</item>
+        <item>Charts with clearly distinguishable colours</item>
         <item>Tap a time or distance to see only that range in the chart</item>
-        <item>Choose a background color under “Appearance”</item>
+        <item>Choose a background colour under “Appearance”</item>
         <item>⅛ and ¼ mile always appear in the table in steps of 10, plus a “Quarter mile” demo</item>
-        <item>Settings reorganized: measuring, display, Android Auto and help, plus suitable devices when connecting</item>
+        <item>Settings reorganised: measuring, display, Android Auto and help, plus suitable devices when connecting</item>
         <item>New logo</item>
         <item>In the car, the result stays longer and then remains as a small line. For goals like 80 - 120, you see what the app is waiting for</item>
         <item>Android smartwatch: speed, g-forces and hints even before the run</item>
-        <item>Design variant 2 to try out: background and tiles swap colors</item>
+        <item>Design variant 2 to try out: background and tiles swap colours</item>
         <item>Clearer names in German</item>
     </string-array>
     <string-array name="news_1_14">
-        <item>More modern design: translucent title bar, soft gradients, black background with gray tiles in the dark design</item>
+        <item>More modern design: translucent title bar, soft gradients, black background with grey tiles in the dark design</item>
         <item>Run details reordered: values first, table in steps of 10 with times, distances, ⅛ and ¼ mile</item>
         <item>“Run” and “Tools” are now tabs below the title bar</item>
     </string-array>
@@ -916,7 +918,7 @@
     </string-array>
     <string-array name="news_1_12">
         <item>“Analysis” page: power curve, shift points, boost, condition and comparison with an OBD adapter</item>
-        <item>Android Auto shows the speed right after starting, with colors for ready, run and best</item>
+        <item>Android Auto shows the speed right after starting, with colours for ready, run and best</item>
         <item>Difference mark and free selection in the chart, coordinates of start and end</item>
         <item>Adjustable launch sensitivity</item>
     </string-array>
@@ -965,7 +967,7 @@
     <string name="pro_car">Android Auto and smartwatch</string>
     <string name="pro_car_detail">Start &amp; stop measuring, change the goal, results</string>
     <string name="pro_devices">External GPS and OBD devices</string>
-    <string name="pro_devices_detail">Connection of RaceBox or dragy for 25Hz GPS, OBD2 (ELM327 BLE) for diagnostic values from the car</string>
+    <string name="pro_devices_detail">Connection of RaceBox or dragy for 25 Hz GPS, OBD2 (ELM327 BLE) for diagnostic values from the car</string>
     <string name="pro_engine_detail">Power curve, engine condition, comparison of two runs, calculation tools</string>
     <string name="pro_shift">Shift advice</string>
     <string name="pro_shift_detail">Visual and acoustic hint for the recommended gear change</string>

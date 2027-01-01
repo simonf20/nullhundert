@@ -49,7 +49,7 @@ object WatchLink {
         val texts = Language.wrap(app)
         // Ohne Pro sagt die Uhr nur, wo man es freischaltet. Die Demo zeigt sie trotzdem.
         val locked = !Pro.on && !Runs.demo
-        val card = if (locked) MainCard(CardState.OFF, texts.getString(R.string.pro_name), texts.getString(R.string.pro_unlock), null) else MainCard.of(texts)
+        val card = if (locked) MainCard(CardState.OFF, texts.getString(R.string.pro_name), texts.getString(R.string.pro_unlock), null) else MainCard.of(texts, brief = true)
         val on = Runs.phase != Phase.OFF && !locked
         val request = PutDataMapRequest.create(STATE)
         request.dataMap.apply {

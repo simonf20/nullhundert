@@ -93,9 +93,9 @@ export function expectedRate(keys, { lap = 85, batch = 6 } = {}) {
 }
 
 /** „12 Hz“, unter 10 mit einer Nachkommastelle */
-export const hz = (rate) => `${rate < 9.95 ? decimal(rate, 1) : Math.round(rate)} Hz`;
+export const hz = (rate) => `${rate < 9.95 ? decimal(rate, 1) : Math.round(rate)}\u00a0Hz`;
 /** Gemessener Takt des GPS als runder Wert, wenn er dicht an einem üblichen liegt, sonst so, wie er ist. */
 export const gpsHz = (rate) => {
   const usual = [1, 2, 5, 10, 20, 25].find((x) => Math.abs(rate / x - 1) < 0.15);
-  return usual ? `${usual} Hz` : hz(rate);
+  return usual ? `${usual}\u00a0Hz` : hz(rate);
 };
