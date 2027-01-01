@@ -24,6 +24,9 @@ class Hill {
     /** m, hier begann der Messbereich */
     private var from: Double? = null
 
+    /** s, bis dahin zählen nach dem Ziel noch Werte */
+    private var until: Double? = null
+
     /** Steigung des fertigen Laufs */
     private var kept: View? = null
 
@@ -35,6 +38,7 @@ class Hill {
         gps.clear()
         heard = Double.NEGATIVE_INFINITY
         from = null
+        until = null
         kept = null
     }
 
@@ -42,14 +46,15 @@ class Hill {
     @Synchronized
     fun enter() {
         from = way - LATE
+        until = null
         kept = null
     }
 
     /** Der Messbereich ist zu Ende. done = Ziel erreicht, dann bleibt seine Steigung stehen, bis der nächste beginnt. */
     @Synchronized
     fun leave(done: Boolean) {
-        from?.let { if (done) kept = View(since(it, it), true) }
-        from = null
+        val last = before
+        if (done && last != null) until = last.t + AFTER else from = null
     }
 
     @Synchronized
@@ -71,6 +76,11 @@ class Hill {
         if (last == null || seconds <= 0 || seconds >= 5 || max(fix.speed, last.speed) < STANDS) return
         way += (fix.speed + last.speed) / 2 * seconds
         if (fix.altitude != null && (fix.altitudeSigma ?: 0.0) <= 8) gps += Point(way, fix.altitude, fix.speed)
+        val begun = from
+        if (begun != null && until?.let { fix.t >= it } == true) {
+            kept = View(since(begun, begun), true)
+            from = null
+        }
         fun trim(list: ArrayList<Point>, far: Double) {
             val begin = min(from ?: Double.MAX_VALUE, way - far)
             val old = list.indexOfFirst { it.way >= begin }
@@ -95,6 +105,7 @@ class Hill {
         const val LAST_AIR = 120.0 // m, so weit zurück zählt die aktuelle Steigung mit dem Barometer
         const val LAST_GPS = 300.0 // m, und mit der Höhe vom GPS
         const val LATE = 3.0 // m, so spät erkennt die App den Beginn höchstens
+        const val AFTER = 2.0 // s, so lange hinken GPS und Luftdruck dem Ziel hinterher
         const val REST = 4 // Werte aus dem Stand, mehr braucht es dort nicht
         const val PAUSE = 0.15 // s, öfter braucht es den Luftdruck nicht
     }

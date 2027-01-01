@@ -1,7 +1,7 @@
 package de.nullhundert.app
 
-import androidx.annotation.StringRes
 import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -355,7 +355,7 @@ fun forceFacts(live: Live?, max: Maxima, wanted: List<Force>, goal: Split): List
             Force.SIDE -> pull(it)
             // Beim Messen zählt die Strecke ab Beginn des Messbereichs, sonst seit dem Zurücksetzen
             Force.WAY -> Fact(
-                stringResource(it.title), (if (measuring) Runs.watch.meters else Runs.trip.meters)?.let(::distanceText) ?: "– m",
+                stringResource(it.title), (if (measuring) Runs.covered else Runs.trip.meters)?.let(::distanceText) ?: "– m",
                 stringResource(if (measuring) R.string.in_range else R.string.since_reset)
             )
             Force.SLOPE -> {

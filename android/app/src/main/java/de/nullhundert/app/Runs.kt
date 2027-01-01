@@ -404,6 +404,14 @@ object Runs {
     /** Uhr für das Ziel, für die Zeit neben dem Tempo. */
     val watch = Stopwatch()
 
+    /** Strecke im Messbereich. Nach dem Ziel gilt die genaue aus dem fertigen Lauf. */
+    val covered: Double?
+        get() {
+            val way = watch.meters ?: return null
+            val run = finished?.takeIf { !watch.active && it.headline == main } ?: return way
+            return if (main.isWay) main.meters else run.way(main) ?: way
+        }
+
     /** Steigung und geschätzte Leistung während der Fahrt */
     val hill = Hill()
     val effort = Effort()
