@@ -127,7 +127,13 @@ try:
             hoch()
         back()
     S(f'am force-stop {A}'); S(f'run-as {A} sed -i s/\\>de\\</\\>en\\</ shared_prefs/runs.xml'); S('settings put system font_scale 1.3'); S(f'am start -W -n {A}/.MainActivity'); time.sleep(5)
-    gang('e',['Comparison','Tools'],[('Values during',1),('Start and',0),('Tiles',0),('Appearance',2),('Android Auto',0),('Nullhundert PRO',1)])
+    S(f'am force-stop {A}'); S(f'run-as {A} sed -i s/\\>en\\</\\>de\\</ shared_prefs/runs.xml'); S('settings put system font_scale 1.0'); S(f'am start -W -n {A}/.MainActivity'); time.sleep(5)
+    G.start(); time.sleep(4); zahnrad(); time.sleep(1)
+    hoch(); tap('Externes GPS',scroll=5); time.sleep(6); tap('RaceBox',scroll=1); time.sleep(3)
+    tap('OBD-Adapter',scroll=5); time.sleep(6); tap('VEEPEAK',scroll=1); time.sleep(14); back(); tap('Messen',last=True)
+    S('screenrecord --time-limit 14 /sdcard/v1.mp4'); S('input tap 540 2055'); S('screenrecord --time-limit 16 /sdcard/v2.mp4')
+    for v in ('v1','v2'): sh('pull',f'/sdcard/{v}.mp4',f'test/out/{v}.mp4')
+    pic('d1')
     names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
     for x in names:
         t=S(f'run-as {A} cat files/{x}.txt')
