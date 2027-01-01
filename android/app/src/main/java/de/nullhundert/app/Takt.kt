@@ -89,8 +89,8 @@ object Takt {
     }
 
     /** „12 Hz“, unter 10 mit einer Nachkommastelle */
-    fun hz(rate: Double) = "${Garage.decimal(rate, if (rate < 9.95) 1 else 0)} Hz"
+    fun hz(rate: Double) = "${Garage.decimal(rate, if (rate < 9.95) 1 else 0)}\u00A0Hz"
 
     /** Gemessener Takt des GPS als runder Wert, wenn er dicht an einem üblichen liegt, sonst so, wie er ist */
-    fun gps(rate: Double) = listOf(1, 2, 5, 10, 20, 25).find { abs(rate / it - 1) < 0.15 }?.let { "$it Hz" } ?: hz(rate)
+    fun gps(rate: Double) = listOf(1, 2, 5, 10, 20, 25).find { abs(rate / it - 1) < 0.15 }?.let { "$it\u00A0Hz" } ?: hz(rate)
 }

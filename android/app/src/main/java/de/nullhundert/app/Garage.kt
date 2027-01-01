@@ -59,7 +59,7 @@ data class Car(
             listOfNotNull(
                 kw?.let { Garage.powerText(it) }, nm?.let { "${it.roundToInt()} Nm" }, kg?.let { "${it.roundToInt()} kg" },
                 if (kw != null && kg != null) "${Garage.decimal(kg / if (Units.kw) kw else Garage.toPs(kw), 1)} kg/${Units.powerName}" else null
-            ).joinToString(" · ")
+            ).joinToString(" · ") { it.replace(' ', '\u00A0') } // Zahl und Einheit bleiben in einer Zeile
         }
 
     fun toJson(): JSONObject = JSONObject().put("id", id).put("make", make).put("model", model).put("color", color)

@@ -633,7 +633,7 @@ class MeasureService : MediaBrowserService() {
             } else if (snapshot.aligned && driving && !Runs.poorGps && !phase.isEarly) {
                 getString(R.string.car_live_detail, LivePainter.g(snapshot.forward), LivePainter.g(snapshot.right))
             } else {
-                phase.detail(this)
+                phase.brief(this)
             }
         } else if (locked) {
             title = getString(R.string.pro_name)
@@ -649,7 +649,7 @@ class MeasureService : MediaBrowserService() {
             detail = getString(R.string.car_paused_detail)
         } else {
             title = Runs.shownPhase.title(this)
-            detail = Runs.shownPhase.detail(this)
+            detail = Runs.shownPhase.brief(this)
         }
         session.setMetadata(
             MediaMetadata.Builder()

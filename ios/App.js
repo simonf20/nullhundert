@@ -92,13 +92,17 @@ function phaseTexts(phase, main, accuracy, timing, boxed) {
   const early = phase === 'RUNNING' && !timing && main.from > 0; // Losgefahren, die Zeit für das Ziel beginnt erst
   const [title, hint] = PHASES[phase];
   const detail = boxed ? onBox(hint) : hint;
-  return {
+  const poor = accuracy > MAX_ACCURACY && phase !== 'OFF';
+  const words = {
     canGo: rolling || phase === 'READY' || phase === 'RUNNING',
     title: t(rolling ? 'Bereit' : title),
-    detail: accuracy > MAX_ACCURACY && phase !== 'OFF' ? t('GPS-Genauigkeit unzureichend, Messung wird nicht gewertet') : !rolling && !early ? t(detail) : main.brakes
+    detail: poor ? t('GPS-Genauigkeit unzureichend, Messung wird nicht gewertet') : !rolling && !early ? t(detail) : main.brakes
       ? t('Über {x} {u} beschleunigen, dann bremsen', { x: shown(main.from) })
       : t(early ? 'Die Zeit beginnt bei {x} {u}' : 'Knapp unter {x} {u} beginnen, dann beschleunigen', { x: shown(main.from) }),
   };
+  // Im Auto und auf der Uhr ist nur Platz für kurze Hinweise
+  const brief = poor ? 'GPS zu ungenau, keine Wertung' : rolling ? null : phase === 'READY' ? 'Zeitmessung startet beim Anfahren' : phase === 'SETTLING' ? (boxed ? 'RaceBox nicht bewegen' : 'iPhone nicht bewegen') : null;
+  return { ...words, brief: brief ? t(brief) : words.detail };
 }
 
 /** Fahrwerte für Auto und Uhr, leer im Stand oder solange die Richtung nicht bekannt ist. */
@@ -690,7 +694,7 @@ function Main() {
     // iOS erlaubt den Start der Ortung nur aus der offenen App
     return publish(t('Nullhundert auf dem iPhone öffnen'));
   };
-  const publish = (hint) => remote.current?.publish(withSide(mainCard({ texts, off, running, finished, runs: runsOf(runs, settings), cfg: settings })), {
+  const publish = (hint) => remote.current?.publish(withSide(mainCard({ texts: { ...texts, detail: texts.brief }, off, running, finished, runs: runsOf(runs, settings), cfg: settings })), {
     locked: pro || demo.current ? null : noPro, boxed: onDevice, on: !off, until: inFront || (ready && hasPartner()) ? Date.now() + AWAKE : ready ? partnerAt.current + GAP : 0, hint,
     goals: splits.map((x) => x.title), goal: splits.findIndex((x) => x.key === main.key),
     // Was das Widget zeigt, wenn die Messung aus ist, je Ziel
@@ -773,10 +777,10 @@ function Main() {
           // Im Stand zählt der Hinweis, in Fahrt die G-Kräfte. „Anhalten“ wäre dann eine falsche Anweisung.
           detail: [
             nearText || ((texts.canGo || snapshot.kmh <= 3) && state),
-            accuracy > MAX_ACCURACY ? texts.detail
+            accuracy > MAX_ACCURACY ? texts.brief
               : timing ? `${decimal(watch.seconds, 1)} s, ${main.meters ? `${shown(snapshot.kmh)} ${unitName()}` : `${Math.round(watch.meters)} m`}`
-              : running && !timing && main.from > 0 ? texts.detail : last && !running && (texts.canGo || snapshot.kmh <= 3) ? t('Zuletzt {x}', { x: `${headlineValue(last, settings)} ${headlineUnit(last, settings)}` })
-                : gLine(snapshot) || texts.detail,
+              : running && !timing && main.from > 0 ? texts.brief : last && !running && (texts.canGo || snapshot.kmh <= 3) ? t('Zuletzt {x}', { x: `${headlineValue(last, settings)} ${headlineUnit(last, settings)}` })
+                : gLine(snapshot) || texts.brief,
           ].filter(Boolean).join(' · '),
           short: `${shown(snapshot.kmh)}`,
         });
@@ -785,7 +789,7 @@ function Main() {
           ...look,
           label,
           title: running ? `${speed} ${unitName()}` : texts.title,
-          detail: running && !(accuracy > MAX_ACCURACY) ? state : nearText || texts.detail,
+          detail: running && !(accuracy > MAX_ACCURACY) ? state : nearText || texts.brief,
           short: running ? `${speed}` : texts.canGo ? t('Bereit') : '…',
         });
       }
@@ -1212,7 +1216,7 @@ function Main() {
           onToggle={off ? start : stop} spot={spot} near={near} spotRun={runs.find((r) => r.time === spot?.time)} onSpot={() => change({ spot: null })} />
       ),
     },
-    { key: 'speed', title: t('Live'), profile, content: <SpeedPage cfg={settings} obd={onObd} onCalibrate={calibrate} live={live} measuring={!off} demo={!off && demo.current} max={!off && demo.current ? demoMax : maxOf(settings, runs)} onReset={resetMax} /> },
+    { key: 'speed', title: t('Live'), profile, content: <SpeedPage cfg={settings} idle={off && !located} obd={onObd} onCalibrate={calibrate} live={live} measuring={!off} demo={!off && demo.current} max={!off && demo.current ? demoMax : maxOf(settings, runs)} onReset={resetMax} /> },
     {
       key: 'engine',
       title: t('Analyse'),
