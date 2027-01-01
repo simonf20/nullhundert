@@ -42,7 +42,7 @@ const EN = {
   'Nicht ausgewählte Werte werden für die Analyse mit erfasst, jedoch nicht als Kachel im Tab „Messen“ und „Live“ angezeigt.': 'Values not selected are also recorded for the analysis, but not shown as tiles on the “Measure” and “Live” tabs.',
   'OBD-Abtastrate Drehzahl': 'OBD sampling rate, engine speed',
   'OBD-Abtastrate, geschätzt': 'OBD sampling rate, estimated',
-  'RaceBox nicht bewegen': 'Don’t move the RaceBox',
+  'RaceBox nicht bewegen': 'Do not move the RaceBox',
   'iPhone nicht bewegen': 'Do not move the iPhone',
   'Status': 'Status',
   'Verbunden, Gaspedal noch nicht angelernt': 'Connected, accelerator not taught yet',
