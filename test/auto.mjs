@@ -24,7 +24,7 @@ put('  const { main, splits } = settings;\n', `  const auto = useRef({});
     step(7, () => roll(700)); step(7, () => roll(1500)); step(2, () => roll(0));
     step(8, (a) => { a.setOpened(S.runs[0].time); }); step(7, () => rollSheet(600)); step(7, () => rollSheet(1200));
     step(9, () => globalThis.openMap?.()); step(5, (a) => a.setMap(null)); step(4, (a) => a.setOpened(null));
-    step(8, (a) => a.setSetup(true)); step(4, () => rollSheet(700)); step(4, (a) => a.setConfig('looks'));  step(6, (a) => a.setConfig(null));
+    step(8, (a) => a.setSetup(true)); step(4, () => rollSheet(700)); step(4, (a) => a.setConfig('look'));  step(6, (a) => a.setConfig(null));
     step(7, (a) => a.editCar({ ...car, id: S.car })); step(7, () => rollSheet(3000)); step(6, (a) => a.setForm(null)); step(4, (a) => a.setSetup(false));
     step(8, (a) => { a.setSettings((c) => ({ ...c, design: 'light' })); a.jump('engine'); });
     for (const v of ['compare', 'tools', 'run']) step(5, (a) => a.setView(v));
