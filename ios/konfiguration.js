@@ -1,8 +1,8 @@
 // Was auf „Messen“ und „Live“ zu sehen ist: Messwerte, Kacheln und die Anzeige beim Messen. Dazu die Blätter in den Einstellungen.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, PanResponder, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
-import { FORCES, Icon, LinkRow, SwitchRow, tabular, useTheme } from './anzeige';
-import { activeCar } from './garage';
+import { FORCES, Icon, LIVE, SEEN, LinkRow, SwitchRow, tabular, useTheme } from './anzeige';
+import { activeCar, current } from './garage';
 import { Grip, LockProvider } from './griff';
 import { VALUES, fitting } from './obd';
 import { SIGNALS } from './signal';
@@ -36,8 +36,21 @@ export const oldOrder = (list, all) => all.filter((key) => list.includes(key));
 /** Fahrzeugdaten, die zum Auto passen. */
 const offered = (cfg) => fitting(cfg.devices.obd, activeCar(cfg));
 
+/**
+ * Was auf „Messen“ zu sehen ist: { forces, obd }. Ohne Smart-Auswahl gilt die eigene Liste.
+ * Sonst zählt das Ziel: beim Beschleunigen der Schub und die Leistung, beim Bremsen die Verzögerung und der Weg, bei einer Strecke zuerst die Geschwindigkeit.
+ */
+export function liveChoice(cfg) {
+  const { main, smart, forces } = cfg;
+  if (!smart) return { forces, obd: true };
+  const car = activeCar(cfg);
+  if (main.brakes) return { forces: ['gas', 'way', 'speed', 'slope'], obd: false };
+  if (main.meters) return { forces: ['speed', 'gas', 'way', 'slope'], obd: true };
+  return { forces: ['gas', car && current(car).kg ? 'power' : 'speed', 'way', 'slope'], obd: true };
+}
+
 /** Namen der gewählten Werte in einer Zeile */
-export const valueNames = (forces, keys) => [...forces.map((key) => FORCES[key]), ...keys.map((key) => VALUES[key].name)].map((name) => t(name)).join(', ') || t('Keine');
+export const valueNames = (forces, keys) => [...forces.map((key) => LIVE[key]), ...keys.map((key) => VALUES[key].name)].map((name) => t(name)).join(', ') || t('Keine');
 
 /** Zeilen für die Einstellungen: [Blatt, Name, was gerade gilt] */
 export function configRows(cfg) {
@@ -84,13 +97,13 @@ function PickList({ all, chosen, names, onChange, quick }) {
   );
 }
 
-/** Zwei Listen: Fahrdynamik und Fahrzeugdaten. onForces und onKeys bekommen die neue Auswahl samt Reihenfolge. */
-function ValueLists({ forces, keys, chosen, onForces, onKeys, hint }) {
+/** Zwei Listen: Fahrdynamik aus all und Fahrzeugdaten. onForces und onKeys bekommen die neue Auswahl samt Reihenfolge. */
+function ValueLists({ all, forces, keys, chosen, onForces, onKeys, hint }) {
   const { s } = useTheme();
   return (
     <>
       <Text accessibilityRole="header" style={s.heading}>{t('Fahrdynamik')}</Text>
-      <PickList all={Object.keys(FORCES)} chosen={forces} names={(key) => [t(FORCES[key])]} onChange={onForces} />
+      <PickList all={Object.keys(all)} chosen={forces} names={(key) => [t(all[key])]} onChange={onForces} />
       <Text accessibilityRole="header" style={s.heading}>{t('Fahrzeugdaten (OBD)')}</Text>
       {hint}
       <PickList quick all={keys} chosen={chosen} names={(key) => [t(VALUES[key].name), unitText(VALUES[key].unit)]} onChange={onKeys} />
@@ -117,11 +130,20 @@ export function MeasuredPicker({ cfg, onChange, expect }) {
   const { devices } = cfg;
   const keys = offered(cfg);
   const rate = expect(cfg);
+  const smart = liveChoice({ ...cfg, smart: true });
   return (
     <DragSheet>
       <Text style={[s.soft, styles.hint]}>{t('Diese Werte werden aufgezeichnet und in den Tabs „Messen“ und „Live“ als Kacheln angezeigt.')}</Text>
+      <View style={s.list}>
+        <SwitchRow first label={t('Smart-Auswahl für „Messen“')} detail={t('Fahrdynamik passend zum Ziel {x}', { x: cfg.main.label })} value={cfg.smart} onChange={(smart) => onChange({ smart })} />
+      </View>
+      {cfg.smart && (
+        <Text style={[s.soft, styles.hint]}>
+          {[t('„Messen“ zeigt: {x}.', { x: smart.forces.map((key) => t(key === 'gas' ? FORCES[cfg.main.brakes ? 'brake' : 'gas'] : LIVE[key])).join(', ') }), !smart.obd && t('Fahrzeugdaten entfallen beim Bremsen.'), t('Die Auswahl unter „Fahrdynamik“ gilt dann nur für „Live“.')].filter(Boolean).join(' ')}
+        </Text>
+      )}
       <ValueLists
-        forces={cfg.forces} keys={keys} chosen={cfg.measured} onForces={(forces) => onChange({ forces })} onKeys={(measured) => onChange({ measured })}
+        all={LIVE} forces={cfg.forces} keys={keys} chosen={cfg.measured} onForces={(forces) => onChange({ forces })} onKeys={(measured) => onChange({ measured })}
         hint={(
           <>
             <View style={s.list}>
@@ -157,7 +179,7 @@ export function ValuePicker({ cfg, onChange }) {
     <DragSheet>
       <Text style={[s.soft, styles.hint]}>{t('Diese Werte werden in Bestwerten, Fahrtdetails, Diagrammen, Karte und Vergleich angezeigt, sofern sie aufgezeichnet wurden.')}</Text>
       <ValueLists
-        forces={cfg.seenForces} keys={Object.keys(VALUES)} chosen={cfg.obdValues} onForces={(seenForces) => onChange({ seenForces })} onKeys={(obdValues) => onChange({ obdValues })} />
+        all={SEEN} forces={cfg.seenForces} keys={Object.keys(VALUES)} chosen={cfg.obdValues} onForces={(seenForces) => onChange({ seenForces })} onKeys={(obdValues) => onChange({ obdValues })} />
       <Text style={[s.soft, styles.hint]}>{t('Reihenfolge über den Griff rechts ändern.')}</Text>
     </DragSheet>
   );

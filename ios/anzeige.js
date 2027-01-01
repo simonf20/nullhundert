@@ -7,7 +7,7 @@ import {
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Polyline, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { photoUri } from './bilder';
-import { directPedal, fromUnit, obdShown, obdUnit, shown, toUnit, turnsOf, unitName, withFriction } from './einheit';
+import { PS_PER_KW, directPedal, fromUnit, powerName, toPower, obdShown, obdUnit, shown, toUnit, turnsOf, unitName, withFriction } from './einheit';
 import { COLORS } from './garage';
 import { NO_MAX } from './hoechstwerte';
 import { LOW_VALUES, VALUES } from './obd';
@@ -287,23 +287,54 @@ export function Tiles({ items, columns = 2, ...rest }) {
   );
 }
 
-/** Fahrwerte vom Handy oder dem GPS-Gerät, die sich zeigen oder ausblenden lassen. */
+/** Fahrwerte vom Handy oder dem GPS-Gerät */
 export const FORCES = { speed: 'Geschwindigkeit', gas: 'Beschleunigung längs', brake: 'Verzögerung längs', side: 'Beschleunigung quer' };
+/** Was sich davon auswählen lässt: nach der Fahrt (SEEN) und beim Messen (LIVE). Beschleunigung und Verzögerung teilen sich eine Kachel, ebenso links und rechts. */
+export const SEEN = { speed: 'Geschwindigkeit', gas: 'Beschl./Verzög. längs', side: 'Beschleunigung quer' };
+export const LIVE = { ...SEEN, way: 'Strecke', slope: 'Steigung', power: 'Leistung (geschätzt)' };
+/** Gewählte Werte einzeln, für Listen und Tabellen */
+export const single = (keys) => keys.flatMap((key) => (key === 'gas' ? ['gas', 'brake'] : [key])).filter((key) => FORCES[key]);
 
-/** Die gewünschten Fahrwerte in der Reihenfolge von keys: groß der aktuelle Wert, darunter das Maximum aus max = { speed in km/h, gas, brake, side }. Quer zählt der Betrag, die Richtungen zeigt der g-Kreis. */
-export function forceTiles(live, max, keys) {
+/** Was die Kachel nacheinander zeigt: längs zuerst, was zum Ziel passt, quer zuerst die Seite mit dem höheren Wert. */
+export const sidesFirst = (key, max, main) => (key === 'gas' ? (main?.brakes ? ['brake', 'gas'] : ['gas', 'brake']) : (max.right ?? 0) > (max.left ?? 0) ? ['right', 'left'] : ['left', 'right']);
+
+const turned = { gas: 0, side: 0 }; // so oft angetippt, gilt für „Messen“ und „Live“
+
+/** Die gewünschten Fahrwerte in der Reihenfolge von keys: groß der aktuelle Wert, darunter das Maximum aus max = { speed in km/h, gas, brake, left, right }. main = Ziel der Messung. */
+export function forceTiles(live, max, keys, main) {
   // Der Sensor ist schneller als das GPS, von dem die Maxima kommen. Darum liegt das Maximum nie unter dem aktuellen Wert.
-  const force = (key, now) => {
-    const high = Math.max(max[key] ?? 0, live.aligned ? now : 0);
-    return { label: t(FORCES[key]), value: live.aligned ? gText(Math.max(0, now)) : '–', unit: 'g', max: high > 0.005 ? gText(high) : '–' };
+  const pulls = { gas: live.forward, brake: -live.forward, left: -live.right, right: live.right };
+  const force = (key) => {
+    const order = sidesFirst(key, max, main);
+    const shownKey = order[turned[key]];
+    const now = Math.max(0, pulls[shownKey]);
+    const high = Math.max(max[shownKey] ?? 0, live.aligned ? now : 0);
+    const most = t('max. {x}', { x: high > 0.005 ? gText(high) : '–' });
+    return {
+      id: key, label: t(FORCES[shownKey] ?? FORCES.side), value: live.aligned ? gText(now) : '–', unit: 'g', sub: key === 'side' ? `${t(shownKey === 'left' ? 'links' : 'rechts')}, ${most}` : most,
+      turns: { at: turned[key], count: 2, next: () => { turned[key] = 1 - turned[key]; } }, // Die Seite liest ohnehin laufend neu
+    };
   };
   const speed = Math.max(max.speed, live.gps ? live.kmh : 0);
-  const tiles = {
-    speed: { label: t(FORCES.speed), value: live.gps ? shown(live.kmh) : '–', unit: unitName(), max: speed > 0 ? shown(speed) : '–' },
-    gas: force('gas', live.forward), brake: force('brake', -live.forward),
-    side: force('side', Math.abs(live.right)),
+  const make = {
+    speed: () => ({ label: t(FORCES.speed), value: live.gps ? shown(live.kmh) : '–', unit: unitName(), max: speed > 0 ? shown(speed) : '–' }),
+    gas: () => force('gas'), side: () => force('side'),
+    way: () => {
+      // Beim Messen zählt die Strecke ab Beginn des Messbereichs, sonst seit dem Zurücksetzen
+      const [value, unit] = live.measuring ? (live.meters === null ? ['–', 'm'] : distanceText(live.meters).split(' ')) : distanceText(live.trip.meters).split(' ');
+      return { label: t(LIVE.way), value, unit, sub: t(live.measuring ? 'im Messbereich' : 'seit Zurücksetzen') };
+    },
+    slope: () => {
+      const { grade, range } = live.hill;
+      return { label: t(LIVE.slope), value: grade === null ? '–' : `${grade <= -0.0005 ? '−' : ''}${decimal(Math.abs(grade) * 100, 1)}`, unit: '%', sub: t(range ? 'im Messbereich' : 'aktuell') };
+    },
+    power: () => {
+      const { now, peak } = live.effort;
+      return now === null && !peak ? { label: t(LIVE.power), value: '–', unit: powerName(), sub: t(live.aligned ? 'Fahrzeuggewicht fehlt' : 'Kalibrierung fehlt') }
+        : { label: t(LIVE.power), value: now === null ? '–' : `${Math.round(toPower(now * PS_PER_KW))}`, unit: powerName(), max: peak ? `${Math.round(toPower(peak * PS_PER_KW))}` : '–', turns: turnsOf('power', false) };
+    },
   };
-  return keys.filter((key) => tiles[key]).map((key) => tiles[key]);
+  return keys.filter((key) => make[key]).map((key) => make[key]());
 }
 
 const higher = (a, b) => (a === undefined || b > a ? b : a);
@@ -574,12 +605,13 @@ export function useLive(tracker) {
 
 /**
  * Hauptkarte: Zustand, große Zahl, darunter was sie bedeutet, und ein Hinweis. Dahinter die Kurve aus dem Logo.
- * state = Schlüssel aus STATES. Mit live steht rechts das Tempo statt der Kurve, während des Laufs Zeit und zweiter Wert. side ist der zweite Wert eines fertigen Laufs.
+ * state = Schlüssel aus STATES. Mit live steht rechts das Tempo, während des Laufs Zeit und zweiter Wert. side ist der zweite Wert eines fertigen Laufs.
  */
 export function StateCard({ side, goal, state, title, label, detail, value, unit, live }) {
   const { back, from = back, to = back, ink, curve, shine } = STATES[state];
   const [box, setBox] = useState(null); // Größe der Karte, denn ein Verlauf in Prozent wächst auf iOS nicht mit
   const text = { color: ink };
+  const plain = state === 'off' || (!live && !side); // mit der Kurve aus dem Logo
   return (
     <View style={[styles.state, { backgroundColor: back }]}>
       <View style={StyleSheet.absoluteFill} onLayout={(e) => setBox(e.nativeEvent.layout)}>
@@ -593,7 +625,7 @@ export function StateCard({ side, goal, state, title, label, detail, value, unit
         <Rect width={box.width} height={box.height} fill={`url(#state-${state})`} />
         </Svg>}
       </View>
-      {!live && !side && (
+      {plain && (
         <Svg width={150} height={120} viewBox="0 0 150 120" style={styles.stateCurve}>
           <Defs>
             <LinearGradient id="logo" x1="0" y1="0" x2="0" y2="1">
@@ -614,15 +646,15 @@ export function StateCard({ side, goal, state, title, label, detail, value, unit
       {live && state === 'running' ? <LiveNumbers live={live} goal={goal} style={text} /> : (
         <View style={styles.numbers}>
           <Big value={value} unit={unit} style={text} narrow={!!side || !!live} />
-          {side ? <Beside values={[side]} style={text} /> : live && <LiveSpeed live={live} style={text} />}
+          {live ? <LiveSpeed live={live} side={side} style={text} /> : side && <Beside values={[side]} style={text} />}
         </View>
       )}
       <Text style={[text, { fontSize: 17, fontWeight: '600' }]}>{label}</Text>
       {/* Ein feiner Strich hebt den Hinweis ab. Neben der Kurve ist er nur so breit wie der Text. */}
       {detail ? (
-        <View style={!live && !side && { width: '62%' }}>
+        <View style={plain && { width: '62%' }}>
           <View style={[styles.rule, { backgroundColor: ink }]} />
-          <Text style={[text, live || side ? { fontSize: 15 } : { fontSize: 13, lineHeight: 17 }]}>{detail}</Text>
+          <Text style={[text, plain ? { fontSize: 13, lineHeight: 17 } : { fontSize: 15 }]}>{detail}</Text>
         </View>
       ) : null}
     </View>
@@ -649,9 +681,10 @@ const Beside = ({ values, label, style }) => (
   </View>
 );
 
-function LiveSpeed({ live, style }) {
-  const { kmh } = useLive(live);
-  return <Beside values={[[shown(kmh), unitName()]]} label={t('Geschwindigkeit {x} {u}', { x: shown(kmh) })} style={style} />;
+function LiveSpeed({ live, side, style }) {
+  const { kmh, gps } = useLive(live);
+  const speed = gps ? shown(kmh) : '–';
+  return <Beside values={[...(side ? [side] : []), [speed, unitName()]]} label={[side?.join(' '), t('Geschwindigkeit {x} {u}', { x: speed })].filter(Boolean).join(', ')} style={style} />;
 }
 
 /**
@@ -1070,10 +1103,10 @@ export function ValuesCard({ live, forces, extra, hint }) {
 }
 
 /** Messwerte während der Messung, mit den Maxima seit dem Beginn des Laufs. */
-export function LiveView({ live: source, forces }) {
+export function LiveView({ live: source, forces, main, obd = true }) {
   const live = useLive(source);
   const peaks = { speed: live.peakSpeed, gas: live.peakForward, brake: live.peakBrake, side: live.peakSide, left: live.peakLeft, right: live.peakRight };
-  return <ValuesCard hint live={live} forces={forceTiles(live, peaks, forces)} extra={obdTiles(live)} />;
+  return <ValuesCard hint live={live} forces={forceTiles(live, peaks, forces, main)} extra={obd ? obdTiles(live) : []} />;
 }
 
 const styles = StyleSheet.create({

@@ -1,6 +1,6 @@
 // Eine Fahrt zum Weitergeben an Leute ohne App: als PDF oder als Seite zum Ausprobieren. Beides entsteht aus derselben Vorlage (berichtseite.js).
 import { deflateSync, strToU8 } from 'fflate';
-import { FORCES } from './anzeige';
+import { FORCES, single } from './anzeige';
 import PAGE from './berichtseite';
 import { kindFor } from './diagramm';
 import { asMain, obdShown, obdUnit, shown, toUnit, unitName } from './einheit';
@@ -32,7 +32,7 @@ export const shareMessage = (what) => `${what}\n\n${t('Import der Fahrt mit alle
 
 const signed = (v, digits) => `${v < 0 ? '−' : '+'}${decimal(Math.abs(v), digits)}`;
 
-/** Wertung, GPS und Steigung als [Name, Wert, 'good' oder 'bad']. Läufe von früher haben die Angaben nicht, dann ist die Liste leer. */
+/** Wertung, GPS und Steigung als [Name, Wert, 'good' oder 'bad', Unsicherheit]. Läufe von früher haben die Angaben nicht, dann ist die Liste leer. */
 export function qualityRows(run, cfg) {
   const reason = problem(run);
   if (reason === undefined) return [];
@@ -52,15 +52,15 @@ export function qualityRows(run, cfg) {
     // Die Drehzahl fährt in jeder Abfrage mit und kommt darum öfter
     rate && rate.rpm > rate.main * 1.2 && [t('OBD-Abtastrate Drehzahl'), hz(rate.rpm)],
     [t('Positionsgenauigkeit'), `±${run.gps ? decimal(accuracy, 1) : Math.round(accuracy)} m`],
-    [t('Steigung'), grade === null ? t('unbekannt') : `${signed(grade * 100, 1)} % ±${decimal(gradeSigma * 100, 1)}`],
-    level && [t('Korrigierte Zeit'), `${sec(level.seconds)} s ±${sec(level.sigma)}`],
+    [t('Steigung'), grade === null ? t('unbekannt') : `${signed(grade * 100, 1)} %`, undefined, grade === null ? undefined : `±${decimal(gradeSigma * 100, 1)}`],
+    level && [t('Korrigierte Zeit'), `${sec(level.seconds)} s`, undefined, `±${sec(level.sigma)}`],
     altitude !== null && [t('Höhe (m ü. NHN)'), `${altitude < -0.5 ? '−' : ''}${Math.abs(Math.round(altitude))}`],
   ].filter(Boolean);
 }
 
 /** Höchstwerte als Kacheln, nur was in den Einstellungen gewählt ist */
 function peakCards(max, cfg, taught) {
-  const forces = cfg.seenForces.filter((key) => FORCES[key] && max[key] > 0)
+  const forces = single(cfg.seenForces).filter((key) => max[key] > 0)
     .map((key) => (key === 'speed' ? [t(FORCES.speed), `${Math.floor(toUnit(max.speed))}`, unitName()] : [t(FORCES[key]), decimal(max[key], 2), 'g']));
   const obd = cfg.obdValues.filter((key) => VALUES[key] && Number.isFinite(max.obd[key])).map((key) => [key, key === 'pedal' && taught ? pedalShare(taught, max.obd.pedal) : max.obd[key]])
     .map(([key, v]) => [t(VALUES[key].name), decimal(obdShown(key, v), VALUES[key].digits).replace('-', '−'), obdUnit(key, unitText(VALUES[key].unit))]);
@@ -117,7 +117,7 @@ function runOf(run, settings) {
     tables: [
       { title: t('Zwischenzeiten und Teildistanzen'), head: ['', t('Zeit'), t('Distanz')], rows: list.length < 3 ? [] : list.map(([label, seconds, meters]) => [label, `${sec(seconds)} s`, `${decimal(meters, 1)} m`]), foot: list.length ? rolled(top, `${sec(whole - rollout)} s`, `${decimal(way - FOOT, 1)} m`) : '' },
       { title: t('Distanzmarken'), head: ['', t('Zeit'), t('Geschw.')], rows: marks.map((x) => [x.name, `${sec(x.seconds)} s`, `${shown(x.kmh)} ${unitName()}`]), foot: mark ? rolled(mark.name, `${sec(mark.seconds - rollout)} s`) : '' },
-      { title: t('Einzelheiten'), rows: qualityRows(run, cfg).map(([label, value]) => [label, value]) },
+      { title: t('Einzelheiten'), rows: qualityRows(run, cfg).map(([label, value, , spread]) => [label, [value, spread].filter(Boolean).join(' ')]) },
     ].filter((x) => x.rows.length),
     step: data.step, zero: Math.round(finer(run, zero)), marker: Math.round(finer(run, headlineSpan(run, cfg)[1])), way: data.way.map((m) => +m.toFixed(1)), series: seriesOf(data, cfg),
     track: run.track ? spots(courseOf(run.track, data.way.map((m) => m - data.way[0]), data.step)) : null,
