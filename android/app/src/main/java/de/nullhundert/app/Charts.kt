@@ -27,7 +27,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -319,7 +318,7 @@ fun Charts(
         if (ghostName != null && Kind.SPEED in mixed) Text("┄ $ghostName", Modifier.padding(top = 10.dp), colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         Canvas(Modifier.fillMaxWidth().padding(top = 10.dp).height(210.dp)) { plot(shown, zero, data.step, marker, mark, palette, colors.primary, way, if (pair && front == 1) shown.map { twin(it, marker) } else null) }
         val label = stringResource(R.string.moment)
-        Slider(
+        ValueSlider(
             if (way == null) handle else shareOf(way, marker.toFloat()), {
                 val next = if (way == null) it else (way.indexOfFirst { m -> m >= way.first() + it * (way.last() - way.first()) }.takeIf { i -> i >= 0 } ?: (count - 1)).toFloat()
                 player.seek(next + if (shared != null) offset else 0)
@@ -328,7 +327,7 @@ fun Charts(
                 contentDescription = label
                 stateDescription = placeText + placeUnit
             },
-            valueRange = 0f..(if (way == null) count - 1f else 1f)
+            0f..(if (way == null) count - 1f else 1f)
         )
         if (axis) Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
             for ((name, on) in listOf(R.string.time to false, R.string.way to true)) Box(

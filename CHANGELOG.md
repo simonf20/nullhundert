@@ -27,6 +27,7 @@
 - Vergleich: „Δ“ statt „Differenz“, der Satz zu den Farben entfällt
 - Hauptkachel: Ein feiner Strich trennt die Hinweise ab. Neben der Kurve sind sie etwas kleiner
 - Android Auto und Benachrichtigung: „Smartphone nicht bewegen“ während der Messung, vor dem Start steht dort „Nullhundert“ und wie sich die Messung starten lässt
+- Garage: In den Angaben eines Fahrzeugs lassen sich alle seine Fahrten, Aufzeichnungen und Höchstwerte auf einmal löschen. Das Fahrzeug und das angelernte Gaspedal bleiben
 
 ### iPhone 1.28.4
 
@@ -54,6 +55,8 @@
 - Hauptkachel: Ein feiner Strich trennt die Hinweise ab. Neben der Kurve sind sie etwas kleiner
 - CarPlay: Das Widget zeigt „Messung läuft“ und kleiner darunter „iPhone nicht bewegen“ oder „RaceBox nicht bewegen“
 - CarPlay: Die Live-Aktivität zeigt den Hinweistext größer und vollständig, Kurve und Statuszeile kleiner. Vor dem Start steht dort das Logo mit „Nullhundert“ und wie sich die Messung starten lässt
+- Garage: In den Angaben eines Fahrzeugs lassen sich alle seine Fahrten, Aufzeichnungen und Höchstwerte auf einmal löschen. Das Fahrzeug und das angelernte Gaspedal bleiben
+- Umschalter wie „Fahrt, Vergleich, Tools“ bestehen ab iOS 26 aus Liquid Glass wie die Tab-Leiste, mit Linse beim Wechseln und Ziehen. Regler, Abspielknopf und „Differenz ab hier“ passen dazu
 
 ### Android 1.28.3
 

@@ -7,6 +7,7 @@ import {
 } from './garage';
 import { pickPhoto } from './bilder';
 import { decimal, t } from './sprache';
+import { Switcher } from './umschalter';
 
 /** Liste der Autos zum Bearbeiten. Welches gerade fährt, wählt man über das Profilbild. */
 export function Garage({ cfg, onEdit, onDelete, onAdd }) {
@@ -212,8 +213,8 @@ function Look({ form, onChange }) {
   );
 }
 
-/** Formular für ein Auto, form kommt aus toForm. */
-export function CarForm({ form, onChange }) {
+/** Formular für ein Auto, form kommt aus toForm. stored = { runs, drives, max } ist, was onClear löschen würde, null bei einem neuen Auto oder während der Messung. */
+export function CarForm({ form, onChange, stored, onClear }) {
   const { C, s } = useTheme();
   const set = (key) => (value) => onChange({ ...form, [key]: value, error: null });
   const setMod = (key) => (value) => onChange({ ...form, mod: { ...form.mod, [key]: value }, error: null });
@@ -253,17 +254,9 @@ export function CarForm({ form, onChange }) {
           <View style={s.list}>
             <View style={[s.row, { minHeight: 60 }]}>
               <Text style={s.text}>{t('Antrieb')}</Text>
+              {/* Nochmal antippen hebt die Auswahl auf */}
               <View style={styles.drives}>
-                {DRIVES.map(([key, label]) => {
-                  const on = form.drive === key;
-                  return (
-                    <Pressable
-                      key={key} accessibilityRole="radio" accessibilityState={{ selected: on }} onPress={() => set('drive')(on ? null : key)}
-                      style={[styles.drive, { backgroundColor: on ? C.button : C.inner }]}>
-                      <Text style={{ color: on ? '#FFFFFF' : C.ink, fontSize: 15, fontWeight: '600' }}>{t(label)}</Text>
-                    </Pressable>
-                  );
-                })}
+                <Switcher names={DRIVES.map(([, label]) => t(label))} at={DRIVES.findIndex(([key]) => key === form.drive)} onChange={(i) => set('drive')(form.drive === DRIVES[i][0] ? null : DRIVES[i][0])} />
               </View>
             </View>
             <Field numeric label={t('Nenndrehzahl')} unit="1/min" value={form.rpm} onChange={set('rpm')} />
@@ -302,6 +295,13 @@ export function CarForm({ form, onChange }) {
         )}
       </View>
       {form.tuned && <Text style={[s.soft, styles.hint]}>{t('Gilt für neue Fahrten. Leere Felder entsprechen dem Serienwert.')}</Text>}
+      {stored && (stored.runs.length > 0 || stored.drives.length > 0 || stored.max) && (
+        <>
+          <Text accessibilityRole="header" style={s.heading}>{t('Gespeicherte Daten')}</Text>
+          <View style={s.list}><LinkRow first danger label={t('Alle Fahrten und Statistiken löschen')} onPress={onClear} /></View>
+          <Text style={[s.soft, styles.hint]}>{t('Fahrten: {x}, Aufzeichnungen: {y}', { x: stored.runs.length, y: stored.drives.length })}</Text>
+        </>
+      )}
     </ScrollView>
   );
 }
@@ -343,7 +343,6 @@ const styles = StyleSheet.create({
   colors: { flexDirection: 'row', gap: 6 },
   ring: { width: 44, height: 44, borderRadius: 22, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   color: { width: 32, height: 32, borderRadius: 16 },
-  drives: { flex: 1, flexDirection: 'row', justifyContent: 'flex-end', gap: 6 },
-  drive: { minHeight: 44, borderRadius: 22, paddingHorizontal: 13, justifyContent: 'center' },
+  drives: { flex: 1, maxWidth: 240, marginLeft: 'auto' },
   power: { width: 62, minHeight: 48, fontSize: 17, textAlign: 'right', ...tabular },
 });

@@ -1,8 +1,9 @@
 // Eine Fahrt abspielen: Karte, Diagramm und Messwerte teilen sich dieselbe Stelle.
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Animated, PanResponder, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { GlassView } from 'expo-glass-effect';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Icon, tabular, useTheme } from './anzeige';
+import { GLASS, Icon, tabular, useTheme } from './anzeige';
 import { PlainChart, Slider, kindFor, sign } from './diagramm';
 import { obdShown, toUnit, turnPower } from './einheit';
 import { Grip } from './griff';
@@ -80,16 +81,20 @@ export function PlayButton({ player, size = 44, speed = true }) {
   const { playing, rate } = usePlayer(player);
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-      <Pressable
-        accessibilityRole="button" accessibilityLabel={t(playing ? 'Anhalten' : 'Fahrt abspielen')} hitSlop={6} onPress={() => player.toggle()}
-        style={({ pressed }) => [styles.round, { width: size, height: size, borderRadius: size / 2, backgroundColor: C.button, opacity: pressed ? 0.7 : 1 }]}>
-        <Icon name={playing ? 'pause' : 'play'} color="#FFFFFF" size={size * 0.5} />
-      </Pressable>
-      {speed && <Pressable
-        accessibilityRole="button" accessibilityLabel={t('Wiedergabegeschwindigkeit: {x}-fach', { x: decimal(rate, rate < 1 ? 2 : 0) })} hitSlop={6} onPress={() => player.faster()}
-        style={[styles.rate, { backgroundColor: C.inner }]}>
-        <Text style={[tabular, { color: C.blue, fontSize: 15, fontWeight: '600' }]}>{rate < 1 ? { 0.5: '½', 0.25: '¼' }[rate] : rate}×</Text>
-      </Pressable>}
+      <GlassView isInteractive tintColor={C.button} style={[{ borderRadius: size / 2 }, !GLASS && { backgroundColor: C.button }]}>
+        <Pressable
+          accessibilityRole="button" accessibilityLabel={t(playing ? 'Anhalten' : 'Fahrt abspielen')} hitSlop={6} onPress={() => player.toggle()}
+          style={({ pressed }) => [styles.round, { width: size, height: size, opacity: pressed && !GLASS ? 0.7 : 1 }]}>
+          <Icon name={playing ? 'pause' : 'play'} color="#FFFFFF" size={size * 0.5} />
+        </Pressable>
+      </GlassView>
+      {speed && <GlassView isInteractive style={[{ borderRadius: 18 }, !GLASS && { backgroundColor: C.inner }]}>
+        <Pressable
+          accessibilityRole="button" accessibilityLabel={t('Wiedergabegeschwindigkeit: {x}-fach', { x: decimal(rate, rate < 1 ? 2 : 0) })} hitSlop={6} onPress={() => player.faster()}
+          style={styles.rate}>
+          <Text style={[tabular, { color: C.blue, fontSize: 15, fontWeight: '600' }]}>{rate < 1 ? { 0.5: '½', 0.25: '¼' }[rate] : rate}×</Text>
+        </Pressable>
+      </GlassView>}
     </View>
   );
 }
@@ -276,7 +281,7 @@ const styles = StyleSheet.create({
   mini: { borderRadius: 22, borderCurve: 'continuous', overflow: 'hidden' },
   corner: { position: 'absolute', left: 12, top: 12 },
   round: { alignItems: 'center', justifyContent: 'center' },
-  rate: { minWidth: 44, height: 32, borderRadius: 16, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center' },
+  rate: { minWidth: 48, height: 36, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center' },
   grab: { alignSelf: 'center', paddingTop: 8, paddingBottom: 8, paddingHorizontal: 20 },
   panel: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 16, borderTopLeftRadius: 26, borderTopRightRadius: 26, borderCurve: 'continuous' },
   values: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 10 },
