@@ -17,7 +17,17 @@ put('  const { main, splits } = settings;\n', `  const auto = useRef({});
     const goal = (a, key) => a.setSettings((s) => ({ ...s, main: s.splits.find((x) => x.key.startsWith(key)) }));
     const car = { id: 't1', make: 'Audi', model: 'RS 3', year: 2025, ccm: 2480, fuel: 'B', kw: 294, nm: 500, rpm: 5600, kg: 1650, width: 185, height: 144, area: null, cw: 0.35, zero: 3.8, drive: 'A', tyre: '265/30 R19', mod: null };
     step(14, (a) => { a.setGuide(false); look(a, { design: 'dark', language: 'de', cars: [car], car: 't1' }); a.jump('measure'); });
-    step(3600, (a) => { a.begin({ kind: 'launch', gps: 'racebox', obd: true }); });
+    const curve = Array.from({ length: 24 }, (_, i) => 112 * (1 - Math.exp(-i / 11)));
+    const base = { curve, goal: 100, active: true, label: '0-100' }; const N = ['GPS', 'Kalib.', 'OBD'];
+    const shots = [
+      { ...base, mode: 'ready', curve: [], fresh: false, app: true, title: 'Nullhundert', detail: 'Messung starten über CarPlay Widget, iPhone oder Apple Watch App', short: 'Bereit' },
+      { ...base, mode: 'wait', fresh: false, dots: [[N[0], 1], [N[1], 2], [N[2], -1]], title: '0 km/h', detail: 'Im Stillstand warten · RaceBox nicht bewegen', short: '0' },
+      { ...base, mode: 'ready', fresh: false, dots: [[N[0], 1], [N[1], 1], [N[2], 2]], title: '0 km/h', detail: 'Bereit für 0-100 · Zeitmessung startet beim Anfahren', short: '0' },
+      { ...base, mode: 'running', fresh: true, title: '74 km/h', detail: '0-100 läuft · 2,4 s, 23 m', short: '74' },
+      { ...base, mode: 'done', fresh: true, title: '3,97 s', detail: '0-100, 58,7 m · 0,06 s über Bestwert', short: '3,97 s' },
+      { ...base, mode: 'best', fresh: true, title: '3,88 s', detail: '0-100, 58,7 m · Neuer Bestwert, 0,06 s besser', short: '3,88 s' },
+    ];
+    for (const x of [...shots, ...shots]) step(26, () => { try { carplay.show(x); console.warn('KACHEL ' + x.mode); } catch (e) { console.warn('KACHELFEHLER ' + e); } });
     warm();
   }, [loaded]);
   const { main, splits } = settings;
@@ -26,6 +36,7 @@ put('      onOn: (on) => {', '      onOn: globalThis.tryShift = (on) => {');
 put("from './pro';", "from './pro';\nimport { setPlain } from './pro';");
 put('  const openLoad = (r) =>', '  globalThis.newest = () => runs[0]?.time; globalThis.shareNow = (kind) => shareAs(runs[0], false, kind);\n  const openLoad = (r) =>');
 put('shiftPreview < 4000', 'shiftPreview < 60000');
+put('    if (!carplay) return;\n    try {\n', '    if (Date.now() > 0) return; // KACHELPROBE\n    try {\n');
 fs.writeFileSync('App.js', s);
 let m = fs.readFileSync('abspielen.js', 'utf8');
 m = m.replace("  const { at } = usePlayer(player);\n  return (\n    <View style={styles.mini}>", "  const { at } = usePlayer(player);\n  globalThis.player = player; globalThis.openMap = onOpen;\n  return (\n    <View style={styles.mini}>").replace("  const [size, setSize] = useState(null);", "  globalThis.bigPlayer = player;\n  const [size, setSize] = useState(null);");

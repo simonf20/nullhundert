@@ -29,8 +29,18 @@ osascript -e 'tell application "System Events" to tell process "Simulator" to ge
 osascript -e 'tell application "System Events" to tell process "Simulator" to click menu item "CarPlay" of menu 1 of menu item "External Displays" of menu 1 of menu bar item "I/O" of menu bar 1'; echo "SCHRITT CarPlay $?"
 sleep 15; xcrun simctl io $DEV enumerate | grep -iE "display|class|screen" | head -60
 xcrun simctl launch $DEV de.nullhundert.app -AppleLanguages "(de)" -AppleLocale de_DE
-for i in $(seq 1 26); do sleep 3; N=$(printf %03d $i); xcrun simctl io $DEV screenshot "$HOME/bilder/$N.png"; xcrun simctl io $DEV screenshot --display=external "$HOME/bilder/car$N.png"; [ $((i%5)) = 0 ] && screencapture -x "$HOME/bilder/mac$N.png"
-if [ $i = 8 ]; then osascript -e 'tell application "Simulator" to activate' -e 'tell application "System Events" to keystroke "l" using command down'; echo "SCHRITT Sperre $?"; fi; done
+cat > /tmp/klick.swift <<'K'
+import CoreGraphics
+import Foundation
+let p = CGPoint(x: Double(CommandLine.arguments[1])!, y: Double(CommandLine.arguments[2])!)
+for t in [CGEventType.mouseMoved, .leftMouseDown, .leftMouseUp] { CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: p, mouseButton: .left)?.post(tap: .cghidEventTap); usleep(150000) }
+K
+swiftc -o /tmp/klick /tmp/klick.swift; echo "SCHRITT Klick $?"
+sleep 20
+for i in $(seq 1 60); do N=$(printf %03d $i); 
+case $i in 2|4) osascript -e 'tell application "Simulator" to activate'; screencapture -x "$HOME/bilder/macv$N.png"; /tmp/klick 444 333; sleep 2; screencapture -x "$HOME/bilder/mac$N.png";; 6) osascript -e 'tell application "System Events" to tell process "Simulator" to click at {444, 333}';; esac
+xcrun simctl io $DEV screenshot --display=external "$HOME/bilder/car$N.png"; sleep 3; done
+xcrun simctl io $DEV screenshot "$HOME/bilder/001.png"
 set -e
 ls "$(xcrun simctl get_app_container $DEV de.nullhundert.app data)/Library/Caches" || true; cp "$(xcrun simctl get_app_container $DEV de.nullhundert.app data)"/Library/Caches/nullhundert_* "$HOME/bilder/" || true
 xcrun simctl spawn $DEV log show --last 20m --predicate 'process == "Nullhundert"' --style compact | grep -iE "RCTFatal|JavaScript|Unhandled|terminat|ReferenceError|TypeError" | head -60 || true
