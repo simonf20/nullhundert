@@ -692,7 +692,8 @@ class MainActivity : ComponentActivity() {
                 Modifier.nestedScroll(scroll.nestedScrollConnection).nestedScroll(rolling),
                 containerColor = ground,
                 topBar = {
-                    Column(if (state.clearTop) Modifier.clearOver(head) else Modifier.glassOver(glass, head, ground)) {
+                    // Formulare bekommen immer eine deckende Kopfleiste, sonst stehen Titel und Feld übereinander
+                    Column(if (state.clearTop && form == null && load == null) Modifier.clearOver(head) else Modifier.glassOver(glass, head, ground)) {
                         MediumFlexibleTopAppBar(
                             title = {
                                 val name = when {

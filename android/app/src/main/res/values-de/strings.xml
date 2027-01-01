@@ -166,7 +166,7 @@
     <string name="clear_car_yes">Alles löschen</string>
     <string name="assign_title">Fahrzeug zuordnen</string>
     <string name="assign_text">Übernommen werden die aktuellen Fahrzeugdaten.</string>
-    <string name="car_edit">Fahrzeug bearbeiten</string>
+    <string name="car_edit">Fahrzeug ändern</string>
     <string name="car_new">Neues Fahrzeug</string>
     <string name="save">Sichern</string>
     <string name="invalid">Ungültiger Wert bei „%1$s“.</string>
@@ -722,9 +722,6 @@
     <string name="distance">Distanz</string>
     <string name="distance_of">Distanz %1$s</string>
     <string name="obd_peaks">Fahrzeugdaten (max.)</string>
-    <string name="side_most">höchster Wert</string>
-    <string name="side_left">links</string>
-    <string name="side_right">rechts</string>
     <string name="dashed_best">Bisherige Bestfahrt, %1$s</string>
     <string name="fold">Werte einklappen</string>
     <string name="unfold">Werte ausklappen</string>

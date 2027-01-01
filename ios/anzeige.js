@@ -290,27 +290,18 @@ export function Tiles({ items, columns = 2, ...rest }) {
 /** Fahrwerte vom Handy oder dem GPS-Gerät, die sich zeigen oder ausblenden lassen. */
 export const FORCES = { speed: 'Geschwindigkeit', gas: 'Beschleunigung längs', brake: 'Verzögerung längs', side: 'Beschleunigung quer' };
 
-let sideAt = 0; // was die Kachel „Beschleunigung quer“ zeigt: beide Richtungen, nur links oder nur rechts
-/** Die gewünschten Fahrwerte in der Reihenfolge von keys: groß der aktuelle Wert, darunter das Maximum aus max = { speed in km/h, gas, brake, side, left, right }. Quer zählt der Betrag, Antippen wechselt zu links und rechts. */
+/** Die gewünschten Fahrwerte in der Reihenfolge von keys: groß der aktuelle Wert, darunter das Maximum aus max = { speed in km/h, gas, brake, side }. Quer zählt der Betrag, die Richtungen zeigt der g-Kreis. */
 export function forceTiles(live, max, keys) {
   // Der Sensor ist schneller als das GPS, von dem die Maxima kommen. Darum liegt das Maximum nie unter dem aktuellen Wert.
   const force = (key, now) => {
-    const high = Math.max(max[key], live.aligned ? now : 0);
+    const high = Math.max(max[key] ?? 0, live.aligned ? now : 0);
     return { label: t(FORCES[key]), value: live.aligned ? gText(Math.max(0, now)) : '–', unit: 'g', max: high > 0.005 ? gText(high) : '–' };
-  };
-  const across = () => {
-    const now = [Math.abs(live.right), Math.max(0, -live.right), Math.max(0, live.right)][sideAt];
-    const high = Math.max([Math.max(max.side ?? 0, max.left ?? 0, max.right ?? 0), max.left ?? 0, max.right ?? 0][sideAt], live.aligned ? now : 0);
-    const most = t('max. {x}', { x: high > 0.005 ? gText(high) : '–' });
-    return {
-      label: t(FORCES.side), value: live.aligned ? gText(now) : '–', unit: 'g', sub: sideAt ? `${t(sideAt === 1 ? 'links' : 'rechts')}, ${most}` : most,
-      turns: { at: sideAt, count: 3, next: () => { sideAt = (sideAt + 1) % 3; } }, // Die Seite liest ohnehin laufend neu
-    };
   };
   const speed = Math.max(max.speed, live.gps ? live.kmh : 0);
   const tiles = {
     speed: { label: t(FORCES.speed), value: live.gps ? shown(live.kmh) : '–', unit: unitName(), max: speed > 0 ? shown(speed) : '–' },
-    gas: force('gas', live.forward), brake: force('brake', -live.forward), side: across(),
+    gas: force('gas', live.forward), brake: force('brake', -live.forward),
+    side: force('side', Math.abs(live.right)),
   };
   return keys.filter((key) => tiles[key]).map((key) => tiles[key]);
 }

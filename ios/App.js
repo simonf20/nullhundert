@@ -1402,7 +1402,7 @@ function Main() {
     const known = settings.cars.find((c) => c.id === form.id);
     sheets.push({
       key: 'car',
-      title: t(known ? 'Fahrzeug bearbeiten' : 'Neues Fahrzeug'),
+      title: t(known ? 'Fahrzeug ändern' : 'Neues Fahrzeug'),
       onClose: closeCar,
       action: { symbol: 'checkmark', label: t('Sichern'), prominent: true, onPress: saveCar },
       content: <CarForm form={form} onChange={setForm} stored={off && known ? storedFor(known) : null} onClear={() => clearCar(known)} />,

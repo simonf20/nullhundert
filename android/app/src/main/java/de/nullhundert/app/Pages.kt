@@ -60,6 +60,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -291,9 +292,6 @@ class Origin(val time: Long, val onShow: (() -> Unit)?)
 /** Höchstens zwei Kacheln stehen nebeneinander. */
 fun columnsFor(count: Int) = if (count == 1) 1 else 2
 
-/** Was die Kachel „Beschleunigung quer“ zeigt: 0 = beide Richtungen, 1 = nur links, 2 = nur rechts */
-private var sideAt by mutableIntStateOf(0)
-
 /** Die gewünschten Fahrwerte in ihrer Reihenfolge: groß der aktuelle Wert, darunter das Maximum. */
 @Composable
 fun forceFacts(live: Live?, max: Maxima, wanted: List<Force>): List<Fact> {
@@ -318,18 +316,8 @@ fun forceFacts(live: Live?, max: Maxima, wanted: List<Force>): List<Fact> {
             )
             Force.GAS -> fact(it, live?.forward ?: 0.0, max.gas)
             Force.BRAKE -> fact(it, -(live?.forward ?: 0.0), max.brake)
-            // Es zählt der Betrag. Antippen wechselt zu links und rechts.
-            Force.SIDE -> {
-                val right = if (known) live.right else 0.0
-                val now = listOf(abs(right), max(0.0, -right), max(0.0, right))[sideAt]
-                val high = max(listOf(maxOf(max.side, max.left, max.right), max.left, max.right)[sideAt], now)
-                val most = stringResource(R.string.max_value, if (high > 0.005) Garage.decimal(high, 2) else "–")
-                Fact(
-                    stringResource(it.title), if (!known) "–" else "${Garage.decimal(now, 2)} g",
-                    if (sideAt == 0) most else stringResource(if (sideAt == 1) R.string.side_left else R.string.side_right) + ", " + most,
-                    turns = Turns(sideAt, 3) { sideAt = (sideAt + 1) % 3 }
-                )
-            }
+            // Es zählt der Betrag, die Richtungen zeigt der g-Kreis
+            Force.SIDE -> fact(it, abs(live?.right ?: 0.0), max.side)
         }
     }
 }
@@ -495,10 +483,9 @@ fun LinkItem(text: String, onClick: () -> Unit) = SegmentedListItem(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ValueSlider(value: Float, onChange: (Float) -> Unit, modifier: Modifier = Modifier, range: ClosedFloatingPointRange<Float> = 0f..1f) {
-    val slider = remember(range) { SliderState(value, valueRange = range) }
-    slider.onValueChange = onChange
-    slider.value = value
-    Slider(slider, modifier)
+    val slider = remember(range) { SliderState(value, trackRange = range) }
+    SideEffect { slider.value = value }
+    Slider(slider, onValueChange = onChange, modifier = modifier)
 }
 
 /** Zeile in den Einstellungen, die eine Seite öffnet, mit dem Stand darunter */
