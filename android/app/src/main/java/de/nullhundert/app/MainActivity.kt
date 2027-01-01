@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -79,6 +80,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
@@ -770,7 +772,10 @@ class MainActivity : ComponentActivity() {
                             if (page == "motor") AnimatedVisibility(!away) {
                                 PrimaryTabRow(view, containerColor = Color.Transparent) {
                                     listOf(R.string.run_word, R.string.comparison, R.string.tools).forEachIndexed { i, name ->
-                                        Tab(selected = view == i, onClick = { view = i }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant, text = { Text(stringResource(name), style = MaterialTheme.typography.titleMedium) })
+                                        Tab(selected = view == i, onClick = { view = i }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant, text = {
+                                            // Bei großer Schrift kleiner statt mitten im Wort umgebrochen
+                                            Text(stringResource(name), maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(10.sp, MaterialTheme.typography.titleMedium.fontSize, 0.5.sp), style = MaterialTheme.typography.titleMedium)
+                                        })
                                     }
                                 }
                             }
