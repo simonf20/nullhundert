@@ -36,7 +36,8 @@ def run(ago,k,v0=165):
     t=lambda v:-k*math.log(1-v/v0)
     return f"{now-ago}|118.2|S0_50:{t(50):.3f}:0.04:NaN,S0_100:{t(100):.3f}:0.04:NaN|{','.join(f'{x:.1f}' for x in c)}|0.21"
 br=[110-i*3.3 for i in range(34)]+[0,0]
-runs=[run(36e5,3.55),run(40e5,3.7),f"{int(now-42e5)}|110.0|S100_0:2.9:0.05:41.8|{','.join(f'{x:.1f}' for x in br)}|NaN",run(90e6,3.8),run(200e6,4.0),run(5e6,5.2)+'|{"demo":true,"guest":0}']
+CAR='|{"car":{"id":"rs3","make":"Audi","model":"RS3","stock":{"kw":294,"nm":500,"kg":1575}}}'
+runs=[run(36e5,3.55)+CAR,run(40e5,3.7)+CAR,f"{int(now-42e5)}|110.0|S100_0:2.9:0.05:41.8|{','.join(f'{x:.1f}' for x in br)}|NaN",run(90e6,3.8),run(200e6,4.0),run(5e6,5.2)+'|{"demo":true,"guest":0}']
 runs=[re.sub(r'^(\d+)\.0',r'\1',r) for r in runs]
 xml='<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n<map><string name="language">de</string><string name="list">'+escape('\n'.join(runs)).replace('\n','&#10;')+'</string><string name="cars">'+escape('[{"id":"rs3","make":"Audi","model":"RS3","ccm":2480,"fuel":"B","drive":"A","width":185,"height":144,"stock":{"kw":294,"nm":500,"kg":1575}}]')+'</string><string name="car">rs3</string></map>'
 def seed(): S(f'run-as {A} sh -c "mkdir -p shared_prefs && cat > shared_prefs/runs.xml"',xml.encode())
@@ -126,15 +127,13 @@ try:
             if tap(t,scroll=5): pic(f'{p}w{i:02d}'); rolle(f'{p}w{i:02d}',k); back()
             hoch()
         back()
-    S(f'am force-stop {A}'); S(f'run-as {A} sed -i s/\\>de\\</\\>en\\</ shared_prefs/runs.xml'); S('settings put system font_scale 1.3'); S(f'am start -W -n {A}/.MainActivity'); time.sleep(5)
-    S(f'am force-stop {A}'); S(f'run-as {A} sed -i s/\\>en\\</\\>de\\</ shared_prefs/runs.xml'); S('settings put system font_scale 1.0'); S(f'am start -W -n {A}/.MainActivity'); time.sleep(5)
-    G.start(); time.sleep(4); zahnrad(); time.sleep(1)
-    hoch(); tap('Externes GPS',scroll=5); time.sleep(6); tap('RaceBox',scroll=1); time.sleep(3)
-    tap('OBD-Adapter',scroll=5); time.sleep(6); tap('VEEPEAK',scroll=1); time.sleep(14); back(); tap('Messen',last=True)
-    S('settings put global animator_duration_scale 5'); time.sleep(1)
-    S('screenrecord --time-limit 14 /sdcard/v1.mp4'); S('input tap 540 2055'); S('screenrecord --time-limit 16 /sdcard/v2.mp4')
-    for v in ('v1','v2'): sh('pull',f'/sdcard/{v}.mp4',f'test/out/{v}.mp4')
-    pic('d1')
+    reiter(675); hoch(); pic('a1'); erste(); pic('a2'); rolle('a2',2); S('input swipe 200 1200 800 1200 900'); pic('a3'); back()
+    for z in range(2):
+        zahnrad(); hoch(); time.sleep(1); pic(f'b{z}0'); tap('Audi RS3',scroll=3); pic(f'b{z}1'); [runter() for _ in range(5)]; pic(f'b{z}2')
+        if not z:
+            tap('Alle Fahrten und Statistiken',scroll=2); pic('b03'); tap('Alles löschen',scroll=0); time.sleep(1.5); pic('b04')
+        back(); back(); back() if False else None
+    reiter(675); hoch(); pic('c1')
     names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
     for x in names:
         t=S(f'run-as {A} cat files/{x}.txt')
