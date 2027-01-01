@@ -2,6 +2,7 @@ package de.nullhundert.app
 
 import android.graphics.Paint
 import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -19,11 +20,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -60,6 +63,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.util.Locale
@@ -329,14 +333,8 @@ fun Charts(
             },
             0f..(if (way == null) count - 1f else 1f)
         )
-        if (axis) Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
-            for ((name, on) in listOf(R.string.time to false, R.string.way to true)) Box(
-                Modifier.height(34.dp).clip(CircleShape).background(if (byWay == on) colors.surfaceContainerHigh else Color.Transparent)
-                    .selectable(byWay == on, role = Role.RadioButton) { byWay = on }.padding(horizontal = 14.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(stringResource(name), color = if (byWay == on) colors.onSurface else colors.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
-            }
+        if (axis) Box(Modifier.align(Alignment.CenterHorizontally).width(220.dp).padding(bottom = 8.dp)) {
+            Choice(listOf(false, true), byWay, { byWay = it }, colors.surfaceContainerHigh, 40.dp) { stringResource(if (it) R.string.way else R.string.time) }
         }
         if (series.size > 1) {
             HorizontalDivider()
@@ -346,23 +344,25 @@ fun Charts(
             }
         }
         if (series.size > 1 && !closed) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column {
                 for (row in series.chunked(3)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         for ((kind, one) in row) {
                             val on = kind.key in mixed
-                            Box(
-                                Modifier.weight(1f).height(34.dp).clip(CircleShape).background(colors.surfaceContainerHigh)
-                                    .border(2.dp, if (on) one.color else Color.Transparent, CircleShape)
-                                    .toggleable(on, role = Role.Checkbox) { mixed = if (it) mixed + kind.key else (mixed - kind.key).ifEmpty { mixed } }
-                                    .padding(horizontal = 8.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    stringResource(kind.brief), color = if (on) one.color else colors.onSurfaceVariant, maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium
-                                )
-                            }
+                            FilterChip(
+                                on, { mixed = if (!on) mixed + kind.key else (mixed - kind.key).ifEmpty { mixed } },
+                                {
+                                    Text(
+                                        stringResource(kind.brief), Modifier.fillMaxWidth(), textAlign = TextAlign.Center, maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium
+                                    )
+                                },
+                                Modifier.weight(1f), shape = CircleShape,
+                                colors = FilterChipDefaults.filterChipColors(
+                                    containerColor = colors.surfaceContainerHigh, selectedContainerColor = colors.surfaceContainerHigh, selectedLabelColor = one.color
+                                ),
+                                border = BorderStroke(2.dp, if (on) one.color else Color.Transparent)
+                            )
                         }
                         if (row.size < 3 && series.size > 3) Spacer(Modifier.weight((3 - row.size).toFloat()))
                     }
