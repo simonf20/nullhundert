@@ -122,7 +122,7 @@ export class LiveTracker {
     if (!this.calm(s)) return;
     const known = this.keeps && this.saved[this.boxed ? 'box' : 'phone'];
     if (known && angle(known.rest, this.slow) < 10) this.axes = axesOf(this.slow, known.ahead);
-    else if ((this.speed < MOVING || !this.keeps) && (this.keeps || !this.boxed)) { // Manche Demo beginnt in Fahrt
+    else if (this.speed < MOVING || !this.keeps) { // Manche Demo beginnt in Fahrt
       // RaceBox: x zeigt nach vorn. Handy in der Halterung: Der Rücken zeigt nach vorn, flach liegend die Oberkante.
       const front = this.boxed ? { x: 1, y: 0, z: 0 } : Math.abs(this.slow.z) < 0.8 * len(this.slow) ? { x: 0, y: 0, z: -1 } : { x: 0, y: 1, z: 0 };
       this.axes = axesOf(this.slow, front);
