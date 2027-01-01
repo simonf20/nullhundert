@@ -42,6 +42,7 @@
 - Demo mit RaceBox: Kalibrierung ist schon vor dem Anfahren grün
 - Englisch: einheitliche Schreibweise
 - CarPlay: Ohne GPS, etwa im Tunnel, bleibt die letzte Geschwindigkeit nicht mehr stehen
+- CarPlay: Die Live-Aktivität füllt die Kachel mit einer deckenden Farbe, grün bereit, orange im Lauf, blau danach und gold bei neuem Bestwert
 - Apple Watch und Widget: Die Demo ist auch ohne Pro zu sehen, wie in CarPlay
 - Messwerte: Reihenfolge über den Griff rechts ändern, sie gilt für Kacheln, Diagramme, Bestwerte und Vergleich. Die Seite „Messwerte während der Fahrt“ steht oben unter „Messung“ und schätzt die OBD-Abtastrate mit der Auswahl
 - Geräte: Externes GPS und OBD-Adapter haben je eine eigene Seite. „Geschwindigkeit vom OBD-Adapter“ steht direkt darunter, die Erklärungen sind entfallen
