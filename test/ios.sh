@@ -9,7 +9,7 @@ echo "SCHRITT prebuild"; npx expo prebuild -p ios --no-install
 cat ios/Nullhundert/Info.plist | grep -A8 -E "UIBackgroundModes|Bluetooth" || true
 cd ios; echo "SCHRITT pods"; pod install
 echo "SCHRITT xcodebuild"
-xcodebuild -workspace Nullhundert.xcworkspace -scheme Nullhundert -configuration Release -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/dd ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO -quiet
+xcodebuild -workspace Nullhundert.xcworkspace -scheme Nullhundert -configuration Release -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/dd ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= COMPILER_INDEX_STORE_ENABLE=NO -quiet
 APP=$(find /tmp/dd/Build/Products -maxdepth 2 -name 'Nullhundert.app' | head -1); echo "SCHRITT App $APP"
 (set +e
 W=$(find /tmp/dd/Build/Products -maxdepth 2 -name 'uhr.app' | head -1); echo "SCHRITT Uhr $W"
@@ -46,20 +46,18 @@ for i in 1...20 { post(.leftMouseDragged, a[0] + (a[2] - a[0]) * Double(i) / 20,
 post(.leftMouseUp, a[2], a[3]); usleep(200000)
 K
 swiftc -o /tmp/zieh /tmp/zieh.swift; echo "SCHRITT Zieh $?"
-(xcrun simctl io $DEV recordVideo --codec h264 -f "$HOME/bilder/status.mp4" & P=$!; sleep 32; kill -INT $P; wait $P)
-osascript -e 'tell application "Simulator" to activate' -e 'tell application "System Events" to tell process "Simulator" to get entire contents of window 1' 2>&1 | tr ',' '\n' | head -80 | sed 's/^/AX /'
+for x in "$APP" "$APP"/PlugIns/*.appex; do echo "RECHTE $x"; codesign -d --entitlements - "$x" 2>&1 | grep -A3 -i group | head -5; done
+(xcrun simctl io $DEV recordVideo --codec h264 -f "$HOME/bilder/status.mp4" & P=$!; sleep 75; kill -INT $P; wait $P)
 K() { xcrun simctl io $DEV screenshot --display=external "$HOME/bilder/car$1.png"; }
-K a0; /tmp/zieh 444 333 444 333; sleep 3; K a1
-/tmp/zieh 520 300 780 300; sleep 3; K a2
-/tmp/zieh 444 333 445 333; sleep 3; K a3
-for n in "iPhone 17 Pro – CarPlay"; do osascript -e "tell application \"System Events\" to tell process \"Simulator\" to perform action \"AXRaise\" of window \"$n\""; echo "SCHRITT Fenster $?"; done
-/tmp/zieh 444 333 444 333; sleep 3; K a4; /tmp/zieh 766 170 766 170; sleep 3; K a5; /tmp/zieh 444 333 444 333; sleep 3; K a6; screencapture -x "$HOME/bilder/maca6.png"
-for i in $(seq 1 30); do K b$(printf %02d $i); sleep 4; done
+osascript -e 'tell application "Simulator" to activate' -e 'tell application "System Events" to tell process "Simulator" to perform action "AXRaise" of window "iPhone 17 Pro – CarPlay"'; echo "SCHRITT Fenster $?"; sleep 1
+K a0; /tmp/zieh 560 300 790 300; sleep 3; K a1; /tmp/klick 444 333; sleep 3; K a2; /tmp/klick 444 333; sleep 3; K a3; /tmp/zieh 520 320 800 320; sleep 3; K a4; screencapture -x "$HOME/bilder/maca4.png"
+for i in $(seq 1 34); do K b$(printf %02d $i); sleep 4; done
 osascript -e 'tell application "System Events" to tell process "Simulator" to click menu item "Lock" of menu "Device" of menu bar 1'; echo "SCHRITT Sperre $?"; sleep 3
 osascript -e 'tell application "System Events" to tell process "Simulator" to click menu item "Home" of menu "Device" of menu bar 1'; echo "SCHRITT Home $?"; sleep 2
+/tmp/klick 575 560; screencapture -x "$HOME/bilder/maclock.png"
 for i in $(seq 1 24); do xcrun simctl io $DEV screenshot "$HOME/bilder/lock$(printf %02d $i).png"; sleep 5; [ $((i%4)) = 0 ] && osascript -e 'tell application "System Events" to tell process "Simulator" to click menu item "Home" of menu "Device" of menu bar 1'; done
 set -e
 ls "$(xcrun simctl get_app_container $DEV de.nullhundert.app data)/Library/Caches" || true; cp "$(xcrun simctl get_app_container $DEV de.nullhundert.app data)"/Library/Caches/nullhundert_* "$HOME/bilder/" || true
-xcrun simctl spawn $DEV log show --last 20m --predicate 'process == "Nullhundert"' --style compact | grep -iE "RCTFatal|JavaScript|Unhandled|terminat|ReferenceError|TypeError" | head -60 || true
+xcrun simctl spawn $DEV log show --last 20m --predicate 'process CONTAINS "ullhundert" OR process CONTAINS "ExpoWidgets"' --style compact | grep -iE "ExpoWidgets|RCTFatal|JavaScript|Unhandled|terminat|ReferenceError|TypeError" | head -60 || true
 cp ~/Library/Logs/DiagnosticReports/Nullhundert* "$HOME/bilder/" 2>/dev/null || true
 echo "SCHRITT fertig"
