@@ -511,7 +511,7 @@ fun SwitchItem(text: String, detail: String?, checked: Boolean, index: Int, coun
 /** Verbundene Knöpfe, von denen genau einer gewählt ist. Antippen oder mit dem Finger darüberziehen. back = Farbe der übrigen, in einer Karte etwas dunkler als sie */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun <T> Choice(items: List<T>, chosen: T, onChoose: (T) -> Unit, back: Color = MaterialTheme.colorScheme.surfaceBright, label: @Composable (T) -> String) {
+fun <T> Choice(items: List<T>, chosen: T, onChoose: (T) -> Unit, back: Color = MaterialTheme.colorScheme.surfaceBright, height: Dp = 48.dp, label: @Composable (T) -> String) {
     var over by remember { mutableIntStateOf(-1) } // Knopf unter dem Finger beim Ziehen
     val choose by rememberUpdatedState(onChoose)
     val list by rememberUpdatedState(items)
@@ -535,7 +535,7 @@ fun <T> Choice(items: List<T>, chosen: T, onChoose: (T) -> Unit, back: Color = M
         items.forEachIndexed { i, item ->
             ToggleButton(
                 checked = if (over >= 0) i == over else item == chosen, onCheckedChange = { onChoose(item) },
-                modifier = Modifier.weight(1f).height(48.dp),
+                modifier = Modifier.weight(1f).height(height),
                 shapes = when (i) {
                     0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
                     items.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()

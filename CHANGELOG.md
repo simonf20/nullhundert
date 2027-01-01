@@ -28,6 +28,7 @@
 - Hauptkachel: Ein feiner Strich trennt die Hinweise ab. Neben der Kurve sind sie etwas kleiner
 - Android Auto und Benachrichtigung: „Smartphone nicht bewegen“ während der Messung, vor dem Start steht dort „Nullhundert“ und wie sich die Messung starten lässt
 - Garage: In den Angaben eines Fahrzeugs lassen sich alle seine Fahrten, Aufzeichnungen und Höchstwerte auf einmal löschen. Das Fahrzeug und das angelernte Gaspedal bleiben
+- Diagramme: Regler, Chips und „Zeit, Strecke“ sind jetzt Bausteine von Material 3 Expressive
 
 ### iPhone 1.28.4
 

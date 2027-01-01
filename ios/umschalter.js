@@ -90,7 +90,7 @@ export function Switcher({ names, spoken = names, at, onChange, small }) {
         return (
           <View {...pan.current.panHandlers} accessibilityRole="tablist" onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={[styles.track, { height: high, borderRadius: high / 2 }, !GLASS && { backgroundColor: C.track }]}>
             {GLASS && <GlassView pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: high / 2 }]} />}
-            {width > 0 && at >= 0 && <Animated.View pointerEvents="none" style={[styles.thumb, { width: part, borderRadius: high / 2 - EDGE, backgroundColor: fill, transform: move, opacity: lift.interpolate({ inputRange: [0, 1], outputRange: [1, 0.25] }) }]} />}
+            {width > 0 && at >= 0 && <Animated.View pointerEvents="none" style={[styles.thumb, { width: part, borderRadius: high / 2 - EDGE, backgroundColor: fill, transform: move, opacity: lift.interpolate({ inputRange: [0, 1], outputRange: [1, picked ? 0.85 : 0.25] }) }]} />}
             {/* Die Linse liegt unter dem Text, sonst bricht sie ihn und er wird beim Ziehen unscharf */}
             {GLASS && width > 0 && at >= 0 && (
               <Animated.View pointerEvents="none" style={[styles.thumb, { width: part, transform: move }]}>
