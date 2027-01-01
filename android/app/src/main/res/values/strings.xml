@@ -724,9 +724,6 @@
     <string name="distance">Distance</string>
     <string name="distance_of">Distance %1$s</string>
     <string name="obd_peaks">Vehicle data (max.)</string>
-    <string name="side_most">highest value</string>
-    <string name="side_left">left</string>
-    <string name="side_right">right</string>
     <string name="dashed_best">Previous best run, %1$s</string>
     <string name="fold">Collapse values</string>
     <string name="unfold">Expand values</string>

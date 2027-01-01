@@ -639,12 +639,6 @@ private fun ValueCard(
             Fact(split.label, "${Garage.decimal(way, 1)} m").with(act("w${split.key}"))
         }
     }
-    // Querbeschleunigung: Antippen zeigt nacheinander den höchsten Betrag, links und rechts
-    var side by remember { mutableIntStateOf(0) }
-    val known = top.side > 0 && max(top.left, top.right) > top.side - 0.005
-    val sideAt = if (known) side else 0
-    val sideName = if (known) stringResource(listOf(R.string.side_most, R.string.side_left, R.string.side_right)[sideAt]) else null
-    val sideTurns = if (known) Turns(sideAt, 3) { side = (sideAt + 1) % 3 } else null
     fun force(value: Double) = if (value > 0) "${Garage.decimal(value, 2)} g" else "–"
     val pages = listOf(
         timesName to times,
@@ -654,7 +648,7 @@ private fun ValueCard(
                 Force.SPEED -> Fact(stringResource(R.string.top_speed), "${Units.toUnit(top.speed).toInt()} ${Units.name}")
                 Force.GAS -> Fact(stringResource(R.string.max_value, stringResource(it.title)).replaceFirstChar(Char::uppercase), force(top.gas))
                 Force.BRAKE -> Fact(stringResource(R.string.max_value, stringResource(it.title)).replaceFirstChar(Char::uppercase), force(top.brake))
-                Force.SIDE -> Fact(stringResource(R.string.max_value, stringResource(it.title)).replaceFirstChar(Char::uppercase), force(listOf(top.side, top.left, top.right)[sideAt]), sideName, turns = sideTurns)
+                Force.SIDE -> Fact(stringResource(R.string.max_value, stringResource(it.title)).replaceFirstChar(Char::uppercase), force(top.side))
             }.with(if (top.of(it.name)?.let { v -> v > 0 } == true) act(it.name) else null)
         },
         R.string.obd_peaks to obdValues.mapNotNull { key -> top.obd[key]?.let { key to it } }.map { (key, value) ->

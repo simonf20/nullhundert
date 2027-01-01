@@ -146,16 +146,10 @@ function Big({ value, unit }) {
 /** Seiten zum Wischen: Zeiten, Wege, höchste Werte der Fahrdynamik und Fahrzeugdaten. Leere Seiten fehlen. runs und drives sind schon ausgesucht, forces und obdValues die gewünschten Messwerte in ihrer Reihenfolge, taught das angelernte Gaspedal. act(id) liefert, was beim Antippen passiert. */
 function ValueCard({ runs, drives, cfg, times, names, act = () => null, mark = '', forces, obdValues, taught }) {
   const max = maximaOf(runs, drives, cfg);
-  // Querbeschleunigung: Antippen zeigt nacheinander den höchsten Betrag, links und rechts
-  const [sideAt, setSideAt] = useState(0);
-  const across = () => {
-    if (!(Math.max(max.left, max.right) > max.side - 0.005) || !(max.side > 0)) return null;
-    return { value: decimal([max.side, max.left, max.right][sideAt], 2), sub: text(['höchster Wert', 'links', 'rechts'][sideAt]), turns: { at: sideAt, count: 3, next: () => setSideAt((sideAt + 1) % 3) } };
-  };
   const ways = cfg.splits.filter((x) => !x.meters).map((x) => [x, Math.min(...runs.map((r) => wayOf(r, x, cfg)).filter((w) => w !== null))]).filter(([, w]) => Number.isFinite(w));
   const force = (key) => (
     key === 'speed' ? { label: text('Max. Geschwindigkeit'), value: Math.floor(toUnit(max.speed)), unit: unitName() }
-      : { label: text('Max. {x}', { x: text(FORCES[key]) }), value: max[key] > 0 ? decimal(max[key], 2) : '–', unit: max[key] > 0 ? 'g' : '', ...(key === 'side' && across()) });
+      : { label: text('Max. {x}', { x: text(FORCES[key]) }), value: max[key] > 0 ? decimal(max[key], 2) : '–', unit: max[key] > 0 ? 'g' : '' });
   const pages = [
     [names[0], times],
     [names[1], ways.map(([x, w]) => ({ label: x.label, value: decimal(w, 1), unit: 'm', id: `w${x.key}`, ...act(`w${x.key}`) }))],
