@@ -49,6 +49,8 @@ data class RunInfo(
     val gpsRate: Double? = null,
     /** Eigene Bezeichnung. Bis 1.28.3 gab es sie nur bei Favoriten, siehe given */
     val name: String? = null,
+    /** Satelliten beim Ergebnis */
+    val sats: Int? = null,
 ) {
     /** Eigene Bezeichnung, null ohne */
     val given get() = (name ?: favorite)?.ifEmpty { null }
@@ -70,7 +72,7 @@ data class RunInfo(
         })
         .put("heights", jsonRows(heights.map { listOf(it.t, it.height) }))
         .put("track", jsonRows(track.map { listOf(it.t, it.lat, it.lon) })).put("gps", gps?.key).put("obd", obdJson()).put("side", side).put("boxed", boxed).put("net", net)
-        .put("left", left).put("right", right).put("forces", jsonRows(forces.map { listOf(rounded(it.right, 3), rounded(it.forward, 3)) })).put("fav", favorite).put("gpsRate", gpsRate).put("name", name)
+        .put("left", left).put("right", right).put("forces", jsonRows(forces.map { listOf(rounded(it.right, 3), rounded(it.forward, 3)) })).put("fav", favorite).put("gpsRate", gpsRate).put("name", name).put("sats", sats)
 
     companion object {
         fun parse(o: JSONObject) = RunInfo(
@@ -93,7 +95,7 @@ data class RunInfo(
             }.orEmpty(),
             o.number("side") ?: 0.0, o.optBoolean("boxed"), o.optBoolean("net"),
             o.number("left") ?: 0.0, o.number("right") ?: 0.0, o.optJSONArray("forces")?.rows().orEmpty().map { GPoint(it.getDouble(0), it.getDouble(1)) },
-            if (o.has("fav")) o.getString("fav") else null, o.number("gpsRate"), o.text("name")
+            if (o.has("fav")) o.getString("fav") else null, o.number("gpsRate"), o.text("name"), o.number("sats")?.toInt()
         )
     }
 }
@@ -1206,6 +1208,13 @@ object Runs {
         }
     }
 
+    /** Satelliten des GPS, das gerade misst, null = unbekannt */
+    fun satellitesNow(demo: Boolean, source: GpsKind?) = when {
+        demo -> 17
+        source != null && source != GpsKind.OBD -> gps?.let { Radio.status(it).satellites }
+        else -> MotionSensors.used
+    }?.takeIf { it > 0 }
+
     /** forces = Karte der G-Kräfte vom Sensor */
     fun add(result: RunResult, recording: Recording, forces: List<GPoint> = emptyList()): SavedRun {
         val now = System.currentTimeMillis()
@@ -1216,7 +1225,7 @@ object Runs {
             heights = Track.heightsOf(recording, result.begin, count), track = Track.trackOf(recording, result.begin, count),
             gps = recording.fixes.lastOrNull()?.source, obd = log.during(result.begin, (count - 1) * 0.1),
             side = sides.side, boxed = boxed, net = (car?.ccm ?: 0) > 0 || (!demo && obd?.net == true), left = sides.left, right = sides.right, forces = forces,
-            gpsRate = live?.current()?.status?.rate?.let { rounded(it, 1) }
+            gpsRate = live?.current()?.status?.rate?.let { rounded(it, 1) }, sats = satellitesNow(demo, recording.fixes.lastOrNull()?.source)
         )
         val run = SavedRun(now, result, info)
         writeRaw(run, recording)

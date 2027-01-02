@@ -3,6 +3,7 @@ import { deflateSync, strToU8 } from 'fflate';
 import { FORCES, single } from './anzeige';
 import PAGE from './berichtseite';
 import { kindFor } from './diagramm';
+import { airOf } from './leistung';
 import { asMain, obdShown, obdUnit, powerName, shown, toUnit, unitName } from './einheit';
 import { driveChannels } from './fahrt';
 import { carName, carOf, current, specText } from './garage';
@@ -42,6 +43,8 @@ export function qualityRows(run, cfg) {
   const { accuracy, grade, gradeSigma, altitude } = run.road;
   const level = levelTime(run, cfg);
   const rate = obdRates(run);
+  const air = airOf(run);
+  const whole = (v) => `${v < -0.5 ? '−' : ''}${Math.abs(Math.round(v))}`;
   const split = headline(run, cfg);
   const side = split.brakes ? null : headlineSide(run, cfg);
   return [
@@ -51,6 +54,7 @@ export function qualityRows(run, cfg) {
     // Die Quellen stehen nur da, wenn nicht beide das iPhone sind
     (run.gps || run.boxed) && [t('GPS Quelle'), run.gps === 'obd' ? 'iPhone + OBD' : GPS_KINDS[run.gps]?.label ?? t('intern iPhone')],
     (run.gps || run.boxed) && [t('Gyro Quelle'), run.boxed ? 'RaceBox' : t('intern iPhone')],
+    run.sats && [t('Satelliten'), `${run.sats}`],
     run.gpsRate && [t('GPS-Abtastrate'), gpsHz(run.gpsRate)],
     rate && [t('OBD-Abtastrate'), hz(rate.main)],
     // Die Drehzahl fährt in jeder Abfrage mit und kommt darum öfter
@@ -58,7 +62,9 @@ export function qualityRows(run, cfg) {
     [t('Positionsgenauigkeit'), `±${run.gps ? decimal(accuracy, 1) : Math.round(accuracy)} m`],
     [t('Steigung'), grade === null ? t('unbekannt') : `${signed(grade * 100, 1)} %`, undefined, grade === null ? undefined : `±${decimal(gradeSigma * 100, 1)}`],
     level && [t('Korrigierte Zeit'), `${sec(level.seconds)} s`, undefined, `±${sec(level.sigma)}`],
-    altitude !== null && [t('Höhe (m ü. NHN)'), `${altitude < -0.5 ? '−' : ''}${Math.abs(Math.round(altitude))}`],
+    altitude !== null && [t('Höhe (m ü. NHN)'), whole(altitude)],
+    air && [t('Außentemperatur'), `${whole(air.temperature)} °C`, undefined, air.density === null ? undefined : `(${decimal(air.density, 2)} kg/m³)`],
+    air && air.height !== null && [t('Dichtehöhe'), `${whole(Math.round(air.height / 10) * 10)} m`],
   ].filter(Boolean);
 }
 
@@ -99,7 +105,12 @@ const words = () => ({
 const frame = () => ({ comma: decimal(0.5, 1).includes(','), words: words(), open: { title: t('Gemessen mit Nullhundert'), text: t('Die App misst Beschleunigung und Bremsweg mit iPhone oder Android-Smartphone.') } });
 const spots = (track) => track.map(([, lat, lon]) => [+lat.toFixed(6), +lon.toFixed(6)]);
 
-const weatherText = ({ weather }) => weather && [`${decimal(weather.temperature, 0)} °C`, weather.wind !== null && t('Wind {x} {u}', { x: shown(weather.wind) })].filter(Boolean).join(', ');
+/** Etwa „6 °C, Wind 12 km/h“, mit dense steht die Luftdichte dahinter */
+function weatherText(run, dense) {
+  const air = airOf(run);
+  const wind = run.weather?.wind ?? null;
+  return air && [`${decimal(air.temperature, 0)} °C${dense && air.density !== null ? ` (${decimal(air.density, 2)} kg/m³)` : ''}`, wind !== null && t('Wind {x} {u}', { x: shown(wind) })].filter(Boolean).join(', ');
+}
 
 const engineFor = (run, cfg) => (hasEngine(run, carOf(run, cfg)) ? engineOf(run, cfg) : null);
 
@@ -199,7 +210,7 @@ function pairOf(pair, runs, settings) {
       runs: pair.map((r, i) => ({
         name: names[i], label: nameOf(r), value: headlineValue(r, cfg), unit: headlineUnit(r, cfg), side: [!same && splits[i].title, headlineSide(r, cfg)?.join(' ')].filter(Boolean).join(', '), time: date(r),
         car: [carText(r, cfg), changed && stateName(r)].filter(Boolean).join(', '),
-        note: [weatherText(r), r.road && Number.isFinite(r.road.grade) && `${t('Steigung')} ${signed(r.road.grade * 100, 1)} %`].filter(Boolean).join(', '),
+        note: [weatherText(r, true), r.road && Number.isFinite(r.road.grade) && `${t('Steigung')} ${signed(r.road.grade * 100, 1)} %`].filter(Boolean).join(', '),
       })),
     },
     lead: 0, cards: [], power: motor ? powerOf(infos) : null, early: first.length,

@@ -80,6 +80,24 @@ function headwind(weather, course) {
   return [wind * Math.cos(((weather.direction - course) * Math.PI) / 180), 1 + 0.4 * wind];
 }
 
+/** Dichte trockener Luft in kg/m³, Druck in hPa, Temperatur in °C */
+const densityOf = (pressure, temperature) => (pressure * 100) / (287.05 * (273.15 + temperature));
+/** Luftdruck vor Ort aus dem auf Meereshöhe */
+const pressureAt = (sea, altitude) => sea * Math.exp(-altitude / 8400);
+
+/**
+ * Außentemperatur in °C, Luftdichte in kg/m³ und Dichtehöhe in m: So hoch läge ein Ort mit gleich dichter Luft bei Normalwetter.
+ * Die Temperatur kommt aus der Eingabe zur Fahrt, vom Wetterdienst oder vom Fahrzeug. Ohne sie null, ohne gemessenen Luftdruck nur die Temperatur.
+ */
+export function airOf({ load, road, weather, obd }) {
+  const temperature = load?.temperature ?? weather?.temperature ?? obd?.outside?.[0]?.[1] ?? null;
+  if (temperature === null) return null;
+  const pressure = road?.pressure ?? (weather?.pressure && Number.isFinite(road?.altitude) ? pressureAt(weather.pressure, road.altitude) : null);
+  if (pressure === null) return { temperature, density: null, height: null };
+  const density = densityOf(pressure, temperature);
+  return { temperature, density, height: (288.15 / 0.0065) * (1 - (density / 1.225) ** 0.235) };
+}
+
 /** Masse, Fahrwiderstand und Wirkungsgrad mit allem, was bekannt ist. */
 function forcesOf(run, car) {
   const { load, road, weather } = run;
@@ -88,9 +106,8 @@ function forcesOf(run, car) {
   const mass = kg + DRIVER * (loaded.people - 1) + loaded.extra
     + (loaded.tank === null || car.fuel === 'E' ? 0 : TANK_KG * (loaded.tank - FULL_TANK));
   const temperature = loaded.temperature ?? weather?.temperature ?? null;
-  const kelvin = 273.15 + (temperature ?? 12);
-  const pressure = road?.pressure ?? (weather?.pressure ?? 1013) * Math.exp(-(road?.altitude ?? 200) / 8400);
-  const density = (pressure * 100) / (287.05 * kelvin);
+  const pressure = road?.pressure ?? pressureAt(weather?.pressure ?? 1013, road?.altitude ?? 200);
+  const density = densityOf(pressure, temperature ?? 12);
   const drag = 0.5 * density * (area ?? 2.2) * (cw ?? 0.32);
   const grade = road?.grade ?? 0;
   const [head, windSigma] = headwind(weather, road?.course ?? null);

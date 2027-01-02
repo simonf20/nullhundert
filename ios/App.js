@@ -320,7 +320,7 @@ function Main() {
       const { lastLoad } = now.current.settings;
       const run = {
         ...r, ...pathOf(recording, begin, r.curve.length), time: Date.now(), demo: demo.current, car: stamp(activeCar(now.current.settings)), guest: now.current.settings.guest ?? undefined, road: roadOf(recording, Object.keys(r.timings).some((key) => parseSplit(key).brakes)),
-        load: freshLoad(lastLoad), obd: log.during(begin, (r.curve.length - 1) * CURVE_STEP), gps: recording.fixes[recording.fixes.length - 1]?.source, boxed: boxedNow.current || undefined, gpsRate: gpsRateNow(),
+        load: freshLoad(lastLoad), obd: log.during(begin, (r.curve.length - 1) * CURVE_STEP), gps: recording.fixes[recording.fixes.length - 1]?.source, boxed: boxedNow.current || undefined, gpsRate: gpsRateNow(), sats: tracker.current().status.satellites || undefined,
         // Drehmoment schon ohne die Reibung im Motor
         net: !!activeCar(now.current.settings)?.ccm || (!demo.current && now.current.settings.devices.obd?.net) || undefined,
         ...sidesOf(recording.fixes), forces: forcesOf(recording.samples, tracker.axes, begin, begin + (r.curve.length - 1) * CURVE_STEP) ?? undefined,
