@@ -1,0 +1,80 @@
+  internal final class DeniedBackgroundLocationPermission: Exception {
+  internal final class DeniedForegroundLocationPermission: Exception {
+  internal final class GeocodingFailed: Exception {
+  internal final class GeocodingNetwork: Exception {
+  internal final class GeofencingUnavailable: Exception {
+  internal final class HeadingUnavailableException: Exception {
+  internal final class LocationRequestCanceled: Exception {
+  internal final class LocationServicesDisabled: Exception {
+  internal final class LocationUnavailable: Exception {
+  internal final class LocationUpdatesUnavailable: Exception {
+  internal final class MotionActivityDisabled: Exception {
+  internal final class MotionActivityUnauthorized: Exception {
+  internal final class MotionActivityUnavailable: Exception {
+  internal final class TaskManagerUnavailable: Exception {
+/Users/runner/work/nullhundert/nullhundert/ios/modules/kauf/ios/KaufModule.swift:87:21: warning: class 'KaufException' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-asset/ios/AssetModule.swift:10:22: warning: class 'UnableToSaveAssetToDirectoryException' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-asset/ios/AssetModule.swift:4:22: warning: class 'UnableToDownloadAssetException' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-audio/ios/AudioExceptions.swift:15:22: warning: class 'AudioPermissionsException' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-audio/ios/AudioExceptions.swift:21:22: warning: class 'MicrophoneUsageDescriptionException' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-audio/ios/AudioExceptions.swift:27:22: warning: class 'InvalidAudioModeException' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-audio/ios/AudioExceptions.swift:3:22: warning: class 'InvalidCategoryException' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-audio/ios/AudioExceptions.swift:33:22: warning: class 'RecordingDisabledException' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-audio/ios/AudioExceptions.swift:39:22: warning: class 'NoInputFoundException' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-audio/ios/AudioExceptions.swift:45:22: warning: class 'PreferredInputFoundException' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-audio/ios/AudioExceptions.swift:51:22: warning: class 'AudioRecordingException' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-audio/ios/AudioExceptions.swift:57:22: warning: class 'InvalidRecordingFileNameException' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-audio/ios/AudioExceptions.swift:63:22: warning: class 'AudioStreamFileException' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-audio/ios/AudioExceptions.swift:9:22: warning: class 'AudioStateException' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-audio/ios/AudioStream.swift:299:22: warning: class 'AudioStreamException' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-clipboard/ios/ClipboardExceptions.swift:11:22: warning: class 'PasteFailureException' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-clipboard/ios/ClipboardExceptions.swift:5:22: warning: class 'InvalidImageException' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-document-picker/ios/Exceptions.swift:15:22: warning: class 'MissingViewControllerException' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-document-picker/ios/Exceptions.swift:3:22: warning: class 'InvalidFileException' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-document-picker/ios/Exceptions.swift:9:22: warning: class 'PickingInProgressException' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-image-picker/ios/ImagePickerExceptions.swift:101:22: warning: class 'FailedToPickVideoException' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-image-picker/ios/ImagePickerExceptions.swift:107:22: warning: class 'FailedToReadImageDataForBase64Exception' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-image-picker/ios/ImagePickerExceptions.swift:11:22: warning: class 'FileSystemModuleNotFoundException' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-image-picker/ios/ImagePickerExceptions.swift:113:22: warning: class 'FailedToPickLivePhotoException' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-image-picker/ios/ImagePickerExceptions.swift:17:22: warning: class 'MissingCameraPermissionException' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-image-picker/ios/ImagePickerExceptions.swift:23:22: warning: class 'MissingMicrophonePermissionException' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-image-picker/ios/ImagePickerExceptions.swift:29:22: warning: class 'MissingCurrentViewControllerException' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-image-picker/ios/ImagePickerExceptions.swift:35:22: warning: class 'MaxDurationWhileEditingExceededException' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-image-picker/ios/ImagePickerExceptions.swift:41:22: warning: class 'InvalidMediaTypeException' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-image-picker/ios/ImagePickerExceptions.swift:47:22: warning: class 'FailedToCreateGifException' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-image-picker/ios/ImagePickerExceptions.swift:5:22: warning: class 'PermissionsModuleNotFoundException' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-image-picker/ios/ImagePickerExceptions.swift:53:22: warning: class 'FailedToExportGifException' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-image-picker/ios/ImagePickerExceptions.swift:59:22: warning: class 'FailedToWriteImageException' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-image-picker/ios/ImagePickerExceptions.swift:65:22: warning: class 'FailedToReadImageException' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-image-picker/ios/ImagePickerExceptions.swift:71:22: warning: class 'FailedToReadImageDataException' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-image-picker/ios/ImagePickerExceptions.swift:77:22: warning: class 'FailedToReadVideoSizeException' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-image-picker/ios/ImagePickerExceptions.swift:83:22: warning: class 'FailedToReadVideoException' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-image-picker/ios/ImagePickerExceptions.swift:89:22: warning: class 'FailedToTranscodeVideoException' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-image-picker/ios/ImagePickerExceptions.swift:95:22: warning: class 'UnsupportedVideoExportPresetException' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-location/ios/LocationExceptions.swift:12:24: warning: class 'LocationRequestCanceled' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-location/ios/LocationExceptions.swift:18:24: warning: class 'GeocodingNetwork' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-location/ios/LocationExceptions.swift:24:24: warning: class 'GeocodingFailed' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-location/ios/LocationExceptions.swift:30:24: warning: class 'TaskManagerUnavailable' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-location/ios/LocationExceptions.swift:36:24: warning: class 'LocationUpdatesUnavailable' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-location/ios/LocationExceptions.swift:42:24: warning: class 'HeadingUnavailableException' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-location/ios/LocationExceptions.swift:48:24: warning: class 'GeofencingUnavailable' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-location/ios/LocationExceptions.swift:54:24: warning: class 'LocationServicesDisabled' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-location/ios/LocationExceptions.swift:6:24: warning: class 'LocationUnavailable' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-location/ios/LocationExceptions.swift:60:24: warning: class 'DeniedForegroundLocationPermission' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-location/ios/LocationExceptions.swift:66:24: warning: class 'DeniedBackgroundLocationPermission' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-location/ios/LocationExceptions.swift:72:24: warning: class 'MotionActivityUnavailable' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-location/ios/LocationExceptions.swift:80:24: warning: class 'MotionActivityDisabled' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-location/ios/LocationExceptions.swift:87:24: warning: class 'MotionActivityUnauthorized' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-sensors/ios/PedometerModule.swift:120:22: warning: class 'PedometerQueryException' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo-speech/ios/SpeechExceptions.swift:3:22: warning: class 'InvalidVoiceException' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo/ios/Expo/Fetch/FetchExceptions.swift:11:22: warning: class 'FetchRequestCanceledException' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo/ios/Expo/Fetch/FetchExceptions.swift:17:22: warning: class 'FetchRedirectException' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo/ios/Expo/Fetch/FetchExceptions.swift:23:22: warning: class 'FetchBlobModuleUnavailableException' must restate inherited '@unchecked Sendable' conformance
+/Users/runner/work/nullhundert/nullhundert/ios/node_modules/expo/ios/Expo/Fetch/FetchExceptions.swift:5:22: warning: class 'FetchUnknownException' must restate inherited '@unchecked Sendable' conformance
+internal final class AudioPermissionsException: Exception {
+internal final class AudioRecordingException: GenericException<String> {
+internal final class AudioStateException: GenericException<String> {
+internal final class AudioStreamException: GenericException<String> {
+internal final class AudioStreamFileException: GenericException<String> {
+internal final class FailedToCreateGifException: Exception {
+internal final class FailedToExportGifException: Exception {
