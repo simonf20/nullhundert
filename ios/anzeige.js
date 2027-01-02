@@ -664,7 +664,7 @@ export function StateCard({ side, goal, state, title, label, detail, value, unit
 /** Die große Zahl mit Einheit. narrow lässt rechts Platz für kleinere Werte. */
 const Big = ({ value, unit, style, narrow }) => (
   <View style={styles.big}>
-    <Text style={[style, styles.stateNumber, narrow && { fontSize: 74, lineHeight: 92, letterSpacing: -3 }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>{value}</Text>
+    <Text style={[style, styles.stateNumber, narrow && { fontSize: `${value}`.length > 4 ? 58 : 74, lineHeight: 92, letterSpacing: -3 }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>{value}</Text>
     <Text style={[style, styles.stateUnit, narrow && { fontSize: 20 }]}>{unit}</Text>
   </View>
 );
