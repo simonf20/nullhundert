@@ -627,7 +627,7 @@ class SettingsActions(
     val rollout: (Boolean) -> Unit,
     val launch: (Launch) -> Unit,
     val design: (Design) -> Unit,
-    /** Öffnet "goal", "start", "inCar", "look", "language", "measured", "values", "tiles", "guide" oder "news". */
+    /** Öffnet "goal", "start", "inCar", "look", "language", "measured", "values", "tiles", "guide", "guidePro" oder "news". */
     val configure: (String) -> Unit,
     val demo: () -> Unit,
     val version: String,
@@ -703,6 +703,7 @@ private fun AllSettings(state: UiState, actions: SettingsActions, target: String
     Heading(stringResource(R.string.set_help))
     if (state.phase == Phase.OFF) LinkItem(stringResource(R.string.demo_play), actions.demo)
     LinkItem(stringResource(R.string.guide)) { actions.configure("guide") }
+    LinkItem(stringResource(R.string.guide_pro)) { actions.configure("guidePro") }
     LinkItem("${stringResource(R.string.news)} (${actions.version})") { actions.configure("news") }
     Soft(stringResource(R.string.safety), Modifier.padding(horizontal = 4.dp))
     Soft(stringResource(R.string.weather_hint), Modifier.padding(horizontal = 4.dp))

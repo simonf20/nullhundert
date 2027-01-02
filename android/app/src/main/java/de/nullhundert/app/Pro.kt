@@ -68,6 +68,17 @@ object Pro {
         refresh()
     }
 
+    /**
+     * Ob das Tutorial zu PRO jetzt von selbst kommt: einmal nach dem Freischalten, bei einer neuen Installation mit PRO nach dem ersten Tutorial.
+     * Gemerkt wird unter guide: open = war ohne PRO, done = erledigt. Wer PRO schon vor dem Update hatte, sieht es nur über die Einstellungen.
+     */
+    fun guideDue(firstStart: Boolean): Boolean {
+        val known = prefs.getString("guide", null)
+        if (known == "done" || (!on && known != null)) return false
+        prefs.edit().putString("guide", if (on) "done" else "open").apply()
+        return on && (known != null || firstStart)
+    }
+
     fun showPlain(on: Boolean) {
         plain = on
         prefs.edit().putBoolean("plain", on).apply()

@@ -585,16 +585,22 @@
     <string name="ok">OK</string>
     <string name="news">New in this version</string>
     <string name="version">Version %1$s</string>
-    <string name="guide">Quick guide</string>
-    <string name="guide_mount">Mount the phone</string>
-    <string name="guide_mount_text">Secure the phone so it cannot slip, preferably in a mount. Any movement of its own distorts the measurement.</string>
-    <string name="guide_start_text">Do not move the phone any more and wait at standstill until “Ready” appears.</string>
-    <string name="guide_drive">Test run</string>
-    <string name="guide_drive_text">Timing starts and stops automatically. Only perform test runs on clear roads where this is permitted.</string>
+    <string name="guide">Tutorial</string>
+    <string name="guide_pro">Tutorial PRO</string>
+    <string name="guide_prepare">Get ready</string>
+    <string name="guide_prepare_text">Mount the phone so it cannot slip. In “Measure”, pick the target at the top right, for example 0-100 km/h.</string>
+    <string name="guide_measure_text">Tap “Start measuring” and wait at a standstill until “Ready” appears. Timing starts when you set off and ends at the target on its own. Only on clear roads where this is permitted.</string>
+    <string name="guide_live_text">Speed, g-forces and peak values in real time, even without a measurement.</string>
+    <string name="guide_runs_text">Every measurement is saved. Tap one for times, charts and map. You can also give it a name there.</string>
+    <string name="guide_settings_text">The icon at the top right opens vehicles, tiles, appearance and this tutorial. “Start demo” shows all features without driving.</string>
     <string name="guide_more">External devices</string>
-    <string name="guide_more_text">External GPS (RaceBox, dragy) increases accuracy. An OBD adapter with Bluetooth LE provides torque, boost pressure and fault codes. Both are optional and connected under “Devices”.</string>
+    <string name="guide_devices_text">Connect them in the settings under “Devices”: RaceBox or dragy for more accurate GPS, an OBD adapter (Bluetooth LE) for torque, boost and trouble codes.</string>
+    <string name="guide_car_text">Open Nullhundert in Android Auto or on the watch: start and stop measuring, change the target, view results. The phone stays mounted.</string>
+    <string name="guide_engine_text">“Run” shows power curve, engine condition and shift points (with an OBD adapter), “Comparison” overlays two runs, “Tools” offers calculations and trouble codes.</string>
+    <string name="guide_share_text">The icon is at the top right of every run and of the comparison: report as PDF or interactive link, data as CSV.</string>
     <string name="guide_page">Page %1$d of %2$d</string>
     <string name="guide_go">Done</string>
+    <string name="guide_skip">Skip</string>
     <string name="car_goal">Goal</string>
     <string name="area_drive">Drivetrain</string>
     <string name="area_chassis">Chassis</string>
@@ -814,6 +820,8 @@
         <item>Live values: distance within the split, slope and estimated power</item>
         <item>Smart selection: “Measure” shows the values that suit the goal</item>
         <item>Runs: your own name for every run, also in comparisons and reports</item>
+        <item>Sharing: comparison report, optionally with the individual reports of both runs</item>
+        <item>Tutorial on first launch and for PRO, any time in the settings</item>
         <item>Sharing: comparison report for two runs, power curve also in the report of a single run</item>
         <item>Garage: delete all runs and statistics of a car at once</item>
         <item>Teach the accelerator: the app knows the actual pedal travel and detects full load reliably, found under Devices, OBD adapter</item>
@@ -978,9 +986,11 @@
     <string name="share_step_get">Install Nullhundert (iPhone or Android)</string>
     <string name="share_step_save">Save the file on the phone</string>
     <string name="share_step_open">In the app choose “Import file” under “Runs”</string>
-    <string name="share_pair">Comparison report</string>
     <string name="share_pair_pdf">Power curve, times and charts of both runs overlaid</string>
     <string name="share_pair_page">For desktop browsers, use the PDF on mobile devices</string>
+    <string name="share_full">Comparison with individual reports</string>
+    <string name="share_full_pdf">The comparison first, then the full report for each run</string>
+    <string name="share_full_page">Switch between comparison, run 1 and run 2, for desktop browsers</string>
     <string name="share_pair_place">The comparison report contains no location data.</string>
     <string name="report_gap">Run 1 minus run 2</string>
     <string name="report_peaks">Highest values</string>
@@ -1041,10 +1051,6 @@
     <string name="move_down">Move down</string>
     <string name="ai_hint_pair">Passes question and values of both runs on as text, e.g. to the Claude app. Data is transferred only after an app is chosen.</string>
     <string name="ai_prompt_pair">You are a master automotive technician and engine specialist. Below are two acceleration runs to compare, recorded with the Nullhundert app.\n\nPlease assess:\n1. Which run was faster, and in which range does the difference arise?\n2. What is the most likely cause: launch and traction, shifting, power, boost, ignition, temperatures, slope or weather?\n3. Does either run look unusual, and which measurement would make things clearer?\n\nClearly separate what the values prove from assumptions. If a detail is unknown for this car, say so.</string>
-    <string name="guide_level">Calibration</string>
-    <string name="guide_level_text">The orientation is determined automatically at standstill and refined while accelerating. It can be started manually via “Calibration” in the status line.</string>
-    <string name="guide_after">Evaluation</string>
-    <string name="guide_after_text">“Runs” contains times and charts, “Analysis” the comparison of two runs and the engine data. Selection and order of the tiles are defined in the settings.</string>
     <string name="still_phone">Do not move the phone</string>
     <string name="still_box">Do not move the RaceBox</string>
     <string name="values_during">Values during the run</string>

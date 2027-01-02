@@ -33,6 +33,11 @@
 - Geschwindigkeit: auf Wunsch mit einer Nachkommastelle (Einstellungen, Sprache und Einheiten), ab Werk aus
 - Smart-Auswahl (Einstellungen, Messwerte während der Fahrt): „Messen“ zeigt die Werte, die zum Ziel passen, also andere beim Beschleunigen, Bremsen und bei einer Strecke
 - Beschleunigung und Verzögerung längs teilen sich eine Kachel, Antippen wechselt. Zuerst steht, was zum Ziel passt. Bei der Beschleunigung quer wechselt Antippen zwischen links und rechts, die Seite mit dem höheren Wert steht zuerst. Die Punkte umschaltbarer Kacheln stehen unten rechts
+<<<<<<< HEAD
+=======
+- Tutorial: fünf Karten zeigen beim allerersten Start, was wo zu finden ist, überspringbar. Nach dem Freischalten von PRO kommen einmal vier Karten zu dessen Funktionen. Beide stehen in den Einstellungen unter „Hilfe“
+- Teilen: Der Vergleichsbericht lässt sich mit den Einzelberichten beider Fahrten teilen, als PDF nacheinander, als Seite zum Umschalten
+>>>>>>> v1.28.4
 - Fahrtdetails und Bericht: Außentemperatur mit Luftdichte in Klammern, Dichtehöhe und Zahl der Satelliten, im Vergleichsbericht steht die Luftdichte bei jeder Fahrt
 - Fahrten: Jede Fahrt und Aufzeichnung kann eine eigene Bezeichnung bekommen, oben in den Details. Sie steht in der Liste, im Vergleich und in Berichten, Datum und Uhrzeit bleiben dabei. Ein Favorit ist dafür nicht mehr nötig
 - Hauptkachel: Die Geschwindigkeit steht immer da, auch ohne Messung und neben dem Ergebnis
@@ -77,6 +82,11 @@
 - Geschwindigkeit: auf Wunsch mit einer Nachkommastelle (Einstellungen, Sprache und Einheiten), ab Werk aus
 - Smart-Auswahl (Einstellungen, Messwerte während der Fahrt): „Messen“ zeigt die Werte, die zum Ziel passen, also andere beim Beschleunigen, Bremsen und bei einer Strecke
 - Beschleunigung und Verzögerung längs teilen sich eine Kachel, Antippen wechselt. Zuerst steht, was zum Ziel passt. Bei der Beschleunigung quer wechselt Antippen zwischen links und rechts, die Seite mit dem höheren Wert steht zuerst. Die Punkte umschaltbarer Kacheln stehen unten rechts
+<<<<<<< HEAD
+=======
+- Tutorial: fünf Karten zeigen beim allerersten Start, was wo zu finden ist, überspringbar. Nach dem Freischalten von PRO kommen einmal vier Karten zu dessen Funktionen. Beide stehen in den Einstellungen unter „Hilfe“
+- Teilen: Der Vergleichsbericht lässt sich mit den Einzelberichten beider Fahrten teilen, als PDF nacheinander, als Seite zum Umschalten
+>>>>>>> v1.28.4
 - Fahrtdetails und Bericht: Außentemperatur mit Luftdichte in Klammern, Dichtehöhe und Zahl der Satelliten, im Vergleichsbericht steht die Luftdichte bei jeder Fahrt
 - Fahrten: Jede Fahrt und Aufzeichnung kann eine eigene Bezeichnung bekommen, oben in den Details. Sie steht in der Liste, im Vergleich und in Berichten, Datum und Uhrzeit bleiben dabei. Ein Favorit ist dafür nicht mehr nötig
 - Hauptkachel: Die Geschwindigkeit steht immer da, auch ohne Messung und neben dem Ergebnis

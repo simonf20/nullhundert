@@ -1073,7 +1073,8 @@ export function SettingsPage({ to, cfg, onChange, off, onDemo, onConfig, onPro, 
       <Text accessibilityRole="header" style={[s.heading, styles.group]}>{text('Hilfe')}</Text>
       <View style={s.list}>
         {off && <LinkRow first label={text('Demo starten')} onPress={onDemo} />}
-        <LinkRow first={!off} label={text('Kurzanleitung')} onPress={onGuide} />
+        <LinkRow first={!off} label="Tutorial" onPress={() => onGuide('start')} />
+        <LinkRow label="Tutorial PRO" onPress={() => onGuide('pro')} />
         <Pressable accessibilityRole="button" onPress={() => onConfig('news')} style={[s.row, s.divider, { minHeight: 56 }]}>
           <Text style={[s.link, { flex: 1 }]}>{text('Neu in dieser Version')}</Text>
           <Text style={[s.soft, tabular]}>{VERSION}</Text>

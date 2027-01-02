@@ -190,6 +190,17 @@ class Report(private val context: Context) {
     /** Zwei Fahrten im Vergleich, die zweite ist gestrichelt. Orte sind nicht enthalten. */
     fun of(a: SavedRun, b: SavedRun) = Units.asMain { pairOf(listOf(a.about(Runs.rangeFocus), b.about(Runs.rangeFocus))) }
 
+    /** Der Vergleich und dazu die Berichte zu beiden Fahrten, auch sie ohne Orte */
+    fun full(a: SavedRun, b: SavedRun): JSONObject {
+        val details = listOf(a, b).mapIndexed { i, run ->
+            of(run).apply {
+                put("title", "${text(R.string.run_number, i + 1)}: ${getString("title")}")
+                remove("track")
+            }
+        }
+        return of(a, b).put("details", JSONArray(details)).put("overview", text(R.string.comparison))
+    }
+
     private fun pairOf(pair: List<SavedRun>): JSONObject {
         val (a, b) = pair
         val infos = pair.map(::engineFor)
