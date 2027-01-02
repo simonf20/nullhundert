@@ -20,7 +20,7 @@ put('  const { main, splits } = settings;\n', `  const auto = useRef({});
     const S = globalThis.LAUF;
     step(6, (a) => { a.setRuns(S.runs); a.setSettings((c) => ({ ...c, ...S.settings, design: 'dark', language: 'de', carLive: true })); });
     step(3, (a) => a.setSetup(true)); step(4, (a) => a.setConfig('carplay')); step(6, () => rollSheet(2000)); step(5, (a) => look(a, { carLogo: 'light' })); step(6, (a) => look(a, { design: 'light', carLogo: 'dark' })); step(2, (a) => a.setConfig(null)); step(2, (a) => a.setSetup(false));
-    step(6, (a) => { look(a, { design: 'dark', carValues: ['time', 'way', 'gas', 'side'] }); a.jump('speed'); }); step(3, () => {}); step(16, (a) => { a.begin({ kind: 'rolling', gps: null, obd: true }); a.jump('speed'); }); step(3, (a) => a.stop()); step(14, (a) => { look(a, { exactSpeed: true }); a.begin({ kind: 'rolling', gps: 'racebox', obd: true }); a.jump('speed'); }); step(3, () => {});
+    step(6, (a) => { look(a, { design: 'dark', carValues: ['time', 'way', 'gas', 'side'] }); a.jump('speed'); }); step(3, () => {}); step(8, () => {}); step(3, (a) => a.setSetup(true)); step(4, (a) => a.setConfig('carplay')); step(6, () => rollSheet(2000)); step(5, (a) => look(a, { carLogo: 'light' })); step(6, (a) => look(a, { design: 'light', carLogo: 'dark' })); step(2, (a) => a.setConfig(null)); step(2, (a) => a.setSetup(false)); step(3, () => {});
     warm();
   }, [loaded]);
   const { main, splits } = settings;
