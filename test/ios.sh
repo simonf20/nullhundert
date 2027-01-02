@@ -18,8 +18,10 @@ xcrun simctl privacy $DEV grant location-always de.nullhundert.app; xcrun simctl
 xcrun simctl location $DEV start --speed=15 --interval=1 48.76,11.42 48.86,11.42 48.96,11.42 || true
 set +e
 xcrun simctl launch $DEV de.nullhundert.app -AppleLanguages "(de)" -AppleLocale de_DE
-(xcrun simctl io $DEV recordVideo --codec h264 -f "$HOME/bilder/film.mp4" & P=$!; sleep 330; kill -INT $P; wait $P)
+(xcrun simctl io $DEV recordVideo --codec h264 -f "$HOME/bilder/film.mp4" & P=$!; sleep 260; kill -INT $P; wait $P)
 set -e
+xcrun simctl terminate $DEV de.nullhundert.app || true; sleep 4; xcrun simctl io $DEV screenshot "$HOME/bilder/home_hell.png" || true; xcrun simctl ui $DEV appearance dark || true; sleep 5; xcrun simctl io $DEV screenshot "$HOME/bilder/home_dunkel.png" || true
+set +e
 ls "$(xcrun simctl get_app_container $DEV de.nullhundert.app data)/Library/Caches" || true; cp "$(xcrun simctl get_app_container $DEV de.nullhundert.app data)"/Library/Caches/nullhundert_* "$HOME/bilder/" || true
 xcrun simctl spawn $DEV log show --last 20m --predicate 'process CONTAINS "ullhundert" OR process CONTAINS "ExpoWidgets"' --style compact | grep -iE "ExpoWidgets|RCTFatal|JavaScript|Unhandled|terminat|ReferenceError|TypeError" | head -60 || true
 cp ~/Library/Logs/DiagnosticReports/Nullhundert* "$HOME/bilder/" 2>/dev/null || true
