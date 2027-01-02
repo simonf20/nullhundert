@@ -1,0 +1,6 @@
+w: file:///home/runner/work/nullhundert/nullhundert/android/app/src/main/java/de/nullhundert/app/MotorPage.kt:470:58 Redundant call of conversion method.
+w: file:///home/runner/work/nullhundert/nullhundert/android/app/src/main/java/de/nullhundert/app/Pro.kt:114:95 'val products: (Mutable)List<String!>' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/nullhundert/nullhundert/android/app/src/main/java/de/nullhundert/app/Radio.kt:232:27 'fun connectGatt(p0: Context!, p1: Boolean, p2: BluetoothGattCallback!, p3: Int): BluetoothGatt!' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/nullhundert/nullhundert/android/app/src/main/java/de/nullhundert/app/RunAnalyzer.kt:284:37 Unnecessary non-null assertion (!!) on a non-null receiver of type 'Int'.
+BUILD SUCCESSFUL in 1m 45s
+-rw-r--r-- 1 runner runner 54568486 Jan  2 12:58 ../test/app.apk
