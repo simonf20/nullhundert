@@ -720,7 +720,7 @@
     <string name="inner_sensor">internal Android</string>
     <string name="racebox">RaceBox</string>
     <string name="status_turns">Rotate the status</string>
-    <string name="status_turns_detail">Name, device and values alternate every 5 seconds. While measuring, accuracy and OBD sampling rate are shown. Without automatic rotation tap GPS to switch.</string>
+    <string name="status_turns_detail">Name, device and values alternate every 4 seconds. While measuring, accuracy and OBD sampling rate are shown. Without automatic rotation tap GPS to switch.</string>
     <string name="say_spot_last">Last time here: %1$s</string>
     <string name="share_link">Interactive link</string>
     <string name="share_link_detail">Interactive report in the browser, no app and no upload</string>

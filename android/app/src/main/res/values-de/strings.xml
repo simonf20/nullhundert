@@ -718,7 +718,7 @@
     <string name="inner_sensor">intern Android</string>
     <string name="racebox">RaceBox</string>
     <string name="status_turns">Automatischer Statuslauf</string>
-    <string name="status_turns_detail">Bezeichnung, Gerät und Werte wechseln alle 5 Sekunden. Während der Messung stehen Abweichung und OBD-Abtastrate da. Ohne Automatik erfolgt der Wechsel durch Antippen von GPS.</string>
+    <string name="status_turns_detail">Bezeichnung, Gerät und Werte wechseln alle 4 Sekunden. Während der Messung stehen Abweichung und OBD-Abtastrate da. Ohne Automatik erfolgt der Wechsel durch Antippen von GPS.</string>
     <string name="say_spot_last">Zuletzt hier: %1$s</string>
     <string name="share_link">Interaktiver Link</string>
     <string name="share_link_detail">Interaktiver Bericht im Browser, ohne App und ohne Upload</string>
