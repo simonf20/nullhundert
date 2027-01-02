@@ -92,7 +92,7 @@ internal class Kind(
     val low: Double, val high: Double, val values: List<Double>
 ) {
     /** Kurzer Name, die Spalten im Diagramm sind schmal. */
-    val brief get() = if (key == SPEED) R.string.speed_brief else if (key == ObdValue.CAR.key) R.string.obd_car_brief else title
+    val brief get() = if (key == SPEED) R.string.speed_brief else if (key == ObdValue.CAR.key) R.string.obd_car_brief else if (key == ObdValue.POWER.key) R.string.power else title
     val basic get() = key in BASIC
 
     companion object {

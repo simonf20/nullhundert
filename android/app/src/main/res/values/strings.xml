@@ -345,7 +345,7 @@
     <string name="obd_offers">Only values supported by the vehicle are listed.</string>
     <string name="obd_unknown">Availability depends on the vehicle. After the first connection only supported values are listed.</string>
     <string name="obd_rpm">Engine speed</string>
-    <string name="obd_power">Power</string>
+    <string name="obd_power">Power (OBD)</string>
     <string name="obd_boost">Boost</string>
     <string name="obd_pedal">Pedal</string>
     <string name="obd_throttle">Throttle</string>

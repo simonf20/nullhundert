@@ -343,7 +343,7 @@
     <string name="obd_offers">Es werden nur vom Fahrzeug unterstützte Werte aufgeführt.</string>
     <string name="obd_unknown">Der Umfang ist fahrzeugabhängig. Nach der ersten Verbindung werden nur unterstützte Werte aufgeführt.</string>
     <string name="obd_rpm">Drehzahl</string>
-    <string name="obd_power">Leistung</string>
+    <string name="obd_power">Leistung (OBD)</string>
     <string name="obd_boost">Ladedruck</string>
     <string name="obd_pedal">Gaspedal</string>
     <string name="obd_throttle">Drosselklappe</string>

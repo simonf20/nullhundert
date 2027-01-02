@@ -399,7 +399,7 @@ internal fun PowerCurve(run: SavedRun, raw: EngineInfo, second: EngineInfo? = nu
             val span = if (plateau.first == plateau.second) "${plateau.first}" else "${plateau.first}–${plateau.second}"
             val unit = info.axis.unit
             Legend(stringResource(if (info.electric) R.string.wheel_torque else R.string.torque), "${number(torque.value)} Nm", stringResource(R.string.at_rpm, span, unit), TORQUE)
-            Legend(stringResource(R.string.obd_power), "${number(power.value)} ${Units.powerName}", stringResource(R.string.at_rpm, "${power.rpm}", unit), POWER, right = true)
+            Legend(stringResource(if (info.measured) R.string.obd_power else R.string.power_live), "${number(power.value)} ${Units.powerName}", stringResource(R.string.at_rpm, "${power.rpm}", unit), POWER, right = true)
         }
         PowerChart(info, other, power.rpm, front == 1)
         info.pedal?.let { Soft(stringResource(R.string.power_pedal, number(it))) }

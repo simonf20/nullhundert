@@ -191,6 +191,7 @@ const EN = {
   'Gespeicherte Daten': 'Stored data',
   'Beschl./Verzög. längs': 'Accel./braking (long.)',
   'Leistung (geschätzt)': 'Power (estimated)',
+  'Leistung (OBD)': 'Power (OBD)',
   'im Messbereich': 'within the split',
   'seit Zurücksetzen': 'since reset',
   'aktuell': 'current',

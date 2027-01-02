@@ -253,7 +253,7 @@ fun CompareView(state: UiState, a: SavedRun?, b: SavedRun?, onPick: (Int, SavedR
     Table(
         stringResource(R.string.engine_word), listOf(
             Versus(stringResource(R.string.power_driven) + ", " + stringResource(R.string.less_friction), driven(a)?.let(Units::toPower), driven(twin)?.let(Units::toPower), Units.powerName, 0, true, 10.0),
-            Versus(reported(R.string.obd_power), x?.peakPower?.value?.let(Units::toPower), y?.peakPower?.value?.let(Units::toPower), Units.powerName, 0, true, 5.0),
+            Versus(reported(R.string.power), x?.peakPower?.value?.let(Units::toPower), y?.peakPower?.value?.let(Units::toPower), Units.powerName, 0, true, 5.0),
             Versus(if (x?.electric == true) stringResource(R.string.wheel_torque) else reported(R.string.torque), x?.peakTorque?.value, y?.peakTorque?.value, "Nm", 0, true, 8.0),
             Versus(stringResource(R.string.obd_boost), x?.boost?.max, y?.boost?.max, "bar", 2, null),
             Versus(stringResource(R.string.boost_time), x?.boost?.build, y?.boost?.build, "s", 1, false, 0.15),
