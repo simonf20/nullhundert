@@ -103,9 +103,10 @@ object Sharing {
                 }
                 view.loadDataWithBaseURL(null, html, "text/html", "utf-8", null)
             }
-            val margins = PrintAttributes.Margins(500, 500, 500, 500) // Tausendstel Zoll
+            // Tausendstel Zoll. WebView rechnet sie in Punkte der Auflösung um, zeichnet aber mit 72 je Zoll. Mit mehr wären die Ränder viermal so breit.
+            val margins = PrintAttributes.Margins(500, 500, 500, 500)
             val paper = PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4).setMinMargins(margins)
-                .setResolution(PrintAttributes.Resolution("pdf", "pdf", 300, 300)).setColorMode(PrintAttributes.COLOR_MODE_COLOR).build()
+                .setResolution(PrintAttributes.Resolution("pdf", "pdf", 72, 72)).setColorMode(PrintAttributes.COLOR_MODE_COLOR).build()
             val adapter = view.createPrintDocumentAdapter(target.name)
             adapter.onStart()
             suspendCancellableCoroutine { next ->
