@@ -910,7 +910,7 @@ function Dial({ live, max, size }) {
   const top = Math.max(max, kmh);
   const share = top > 0 ? kmh / top : 0;
   const center = size / 2;
-  const radius = center - 8;
+  const radius = center - 9; // 1 Punkt Luft, sonst schneidet der Rand den Bogen an
   const end = center + radius * Math.SQRT1_2; // Ende des Bogens, waagerecht wie senkrecht
   return (
     <View
@@ -929,7 +929,7 @@ function Dial({ live, max, size }) {
         {share > 0.005 && <Path d={arc(center, radius, share)} fill="none" stroke="url(#tacho)" strokeWidth={16} strokeLinecap="round" />}
       </Svg>
       <Text
-        style={[styles.speedNumber, { color: C.ink, fontSize: size * (speedDigits() ? 0.29 : 0.38), lineHeight: size * 0.43, letterSpacing: size * -0.014, paddingHorizontal: 6 }]} numberOfLines={1}
+        style={[styles.speedNumber, { color: C.ink, fontSize: size * (speedDigits() ? 0.25 : 0.34), lineHeight: size * 0.4, letterSpacing: 0, paddingHorizontal: 6 }]} numberOfLines={1}
         adjustsFontSizeToFit allowFontScaling={false}>
         {live.gps ? fine(live.kmh) : '–'}
       </Text>

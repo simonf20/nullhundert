@@ -455,11 +455,11 @@ private fun Dial(highest: Double, live: Live?) {
                 if (top > 0 && kmh / top > 0.005) arc(fresh, (kmh / top).toFloat())
             }
             Column(Modifier.semantics(mergeDescendants = true) {}, horizontalAlignment = Alignment.CenterHorizontally) {
-                val number = with(LocalDensity.current) { (size * if (Units.exact) 0.29f else 0.38f).toSp() }
+                val number = with(LocalDensity.current) { (size * if (Units.exact) 0.25f else 0.34f).toSp() }
                 Text(
                     if (live == null) "–" else Units.fine(kmh), maxLines = 1, softWrap = false, fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.displayLarge.digits()
-                        .copy(fontSize = number, lineHeight = number * 1.1f, letterSpacing = (-0.03).em)
+                        .copy(fontSize = number, lineHeight = number * 1.1f, letterSpacing = 0.em)
                 )
                 Text(
                     if (live == null) stringResource(R.string.phase_no_gps) else Units.name, color = colors.onSurfaceVariant,
