@@ -137,7 +137,7 @@ try:
     print(S(f'run-as {A} cat shared_prefs/pro.xml'))
     reiter(135); hoch(); zahnrad()
     for k in range(4): runter()
-    pic('s0'); tap('Tutorial PRO',scroll=4); time.sleep(1); pic('s1'); tap('Überspringen',scroll=0); time.sleep(1); pic('s2'); back()
+    pic('s0'); tap('Tutorial PRO',scroll=4); time.sleep(1); pic('s1'); S('input tap 540 2250'); time.sleep(1); pic('s2'); back(); pic('s3')
     reiter(675); hoch(); tap('Vergleich',scroll=0); tap('Teilen',desc=True,scroll=0); pic('v0')
     n=[x for x in nodes() if x[0]=='PDF']; b=n[1][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(14); hol('v','paar.pdf'); pic('v1'); zu()
     n=[x for x in nodes() if x[0].startswith('Interaktiver')]; b=n[1][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(6); hol('v','paar.html'); pic('v2'); zu(); back()
