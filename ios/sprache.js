@@ -616,6 +616,7 @@ const EN = {
   'CSV, GPX und „Fahrt exportieren“ enthalten immer Standortdaten. Beim interaktiven Link sind die Messwerte Bestandteil der Adresse, es erfolgt kein Upload.': 'CSV, GPX and “Export run” always contain location data. The interactive link carries the values in the address itself, nothing is uploaded.',
   'Streckenverlauf mitsenden': 'Include the route',
   'Zeigt im Bericht, wo die Fahrt stattfand': 'Shows in the report where the run took place',
+  'Apple Watch: eigene Seite mit G-Kreis und Höchstwerten': 'Apple Watch: page of its own with g-circle and peak values',
   'Teilen: Streckenverlauf nur auf Wunsch im Bericht': 'Sharing: the route is in the report only on request',
   'Interaktiver Link': 'Interactive link',
   'Interaktiver Bericht im Browser, ohne App und ohne Upload': 'Interactive report in the browser, no app and no upload',
