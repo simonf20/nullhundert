@@ -103,7 +103,7 @@ struct ForceView: View {
         if phone.push != nil {
           (Text(phone.pushText).font(.system(size: 20, weight: .bold)).foregroundColor(orange)
             + Text(" g").font(.system(size: 12)).foregroundColor(.secondary))
-            .monospacedDigit().frame(maxWidth: .infinity, alignment: .leading)
+            .monospacedDigit().padding(.leading, 12).frame(maxWidth: .infinity, alignment: .leading)
           peak(3)
           Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
         } else {
@@ -112,6 +112,9 @@ struct ForceView: View {
       }
     }
     .padding(.horizontal, 2)
+    // Der Kreis nutzt auch den unteren Rand, nur die Rundung des Displays bleibt frei
+    .padding(.bottom, 12)
+    .ignoresSafeArea(edges: .bottom)
   }
 
   /// Höchstwert an einer Seite des Kreises
