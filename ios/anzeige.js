@@ -710,7 +710,7 @@ const RECENT = 10 * 60000; // So lange bleibt ein verlorener OBD-Adapter rot
 /** Wie der Status aussieht: als Zeile ohne Kachel, in einer oder in drei Kacheln */
 export const STATUS_LOOKS = [['one', 'Eine Kachel'], ['three', 'Drei Kacheln'], ['none', 'Ohne Kachel']];
 
-const TURN = 5000; // ms, so lange steht jede Angabe im Statuslauf
+const TURN = 4000; // ms, so lange steht jede Angabe im Statuslauf
 const BRIEF = [8000, 2000, 2000]; // ms, während der Messung: wichtigster Wert, dann kurz die Quelle und die Abtastrate
 /** Kurzer Name des OBD-Adapters für die Statuszeile */
 const shortName = (name) => name.split(/[\s_]+/)[0].slice(0, 9);
