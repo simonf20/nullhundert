@@ -4,7 +4,7 @@ import { LOW_VALUES, VALUES, frictionOf, splitMax } from './obd';
 import { fine, fromUnit, shown, unitName } from './einheit';
 import { carName, carOf, current, ownerOf } from './garage';
 import { sidesOfRun } from './gkarte';
-import { CURVE_STEP, ONE_FOOT, makeDistance, makeSplit } from './messung';
+import { CURVE_STEP, ONE_FOOT, gpsLimits, makeDistance, makeSplit } from './messung';
 import { QUARTER_MILE, distanceTime, valueAt } from './motor';
 import { decimal, longDate, shortDate, t as text } from './sprache';
 
@@ -164,7 +164,6 @@ export function timings(run, cfg) {
 }
 
 const MAX_SLOPE = 0.01;
-export const MAX_ACCURACY = 15; // m
 const MAX_GAP = 2.5; // s ohne GPS
 
 /**
@@ -174,9 +173,10 @@ const MAX_GAP = 2.5; // s ohne GPS
 export function problem(run) {
   const { grade, gradeSigma, accuracy, gap: hole } = run.road ?? {};
   if (accuracy === undefined || accuracy === null) return undefined;
-  if (hole > MAX_GAP) return text('GPS-Aussetzer');
-  if (accuracy > MAX_ACCURACY) return text('GPS nur auf {x} m genau', { x: Math.round(accuracy) });
-  if (grade !== null && (brakes(run) ? grade : -grade) - gradeSigma > MAX_SLOPE) return slopeText(grade);
+  if (hole > MAX_GAP) return text('GPS-Aussetzer von {x} s (max. {y} s)', { x: decimal(hole, 1), y: decimal(MAX_GAP, 1) });
+  const [, most] = gpsLimits(run.gps);
+  if (accuracy > most) return text('GPS-Abweichung ±{x} m (max. {y} m)', { x: Math.ceil(accuracy), y: most });
+  if (grade !== null && (brakes(run) ? grade : -grade) - gradeSigma > MAX_SLOPE) return `${slopeText(grade)} (max. ${MAX_SLOPE * 100} %)`;
   return null;
 }
 

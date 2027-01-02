@@ -766,13 +766,13 @@ function Turning({ text, color, style }) {
  * Status auf „Messen“ und „Live“: GPS, Kalibrierung und OBD in einer Zeile. Der Punkt bleibt stehen, der Text daneben wechselt. look = Schlüssel aus STATUS_LOOKS.
  * Vor der Messung stehen zuerst alle drei Bezeichnungen da, danach im selben Takt je ein Wert: GPS mit Quelle, Abweichung, Satelliten und Abtastrate, Kalibrierung mit RaceBox, OBD mit Adapter und Abtastrate. Was nicht bekannt ist, fällt weg. Ist das Gaspedal nicht angelernt, wechselt OBD nur mit diesem Hinweis.
  * Während der Messung steht der wichtigste Wert da, bei GPS die Abweichung, kurz dazwischen die Quelle und die Abtastrate, bei OBD die Abtastrate, kurz dazwischen „OBD“. Ohne turning wechselt ein Tipp auf GPS.
- * Orange heißt: GPS zu ungenau, Kalibrierung läuft gerade oder Gaspedal nicht angelernt. Rot heißt: kein GPS, in Fahrt nicht kalibriert oder Adapter verloren.
+ * Orange heißt: GPS ungenau, Kalibrierung läuft gerade oder Gaspedal nicht angelernt. Rot heißt: kein GPS oder so ungenau, dass die Fahrt nicht zählt, in Fahrt nicht kalibriert oder Adapter verloren.
  * idle = Es ist kein Sensor an, etwa ohne Erlaubnis für den Standort. obd = { on, untaught, lost, name, rate(), onOpen }, untaught = das Gaspedal ist noch nicht angelernt, dann orange, lost = wann die Verbindung abbrach. onCalibrate richtet den Sensor neu aus.
  */
 export function SourceBar({ live: source, look, turning, measuring, idle, obd, onCalibrate }) {
   const { C, s } = useTheme();
   const { status, boxed, aligned, settling } = useLive(source);
-  const { on, good, accuracy, satellites, rate } = status;
+  const { on, good, fair, accuracy, satellites, rate } = status;
   const [taps, setTaps] = useState(0);
   const asleep = idle && !on;
   const three = look === 'three';
@@ -809,9 +809,9 @@ export function SourceBar({ live: source, look, turning, measuring, idle, obd, o
   return (
     <View style={[styles.sources, three ? { gap: 8, paddingHorizontal: 0 } : look === 'one' && { backgroundColor: C.card, borderRadius: 20, borderCurve: 'continuous', paddingVertical: 8, paddingHorizontal: 12 }]}>
       <Pressable
-        accessibilityRole="button" accessibilityLabel={`${known('GPS', origin, spread, count).join(', ')}, ${t(good ? 'gut' : on ? 'ungenau' : 'kein Signal')}`} disabled={length < 2}
+        accessibilityRole="button" accessibilityLabel={`${known('GPS', origin, spread, count).join(', ')}, ${t(good ? 'gut' : fair ? 'ungenau' : on ? 'zu ungenau' : 'kein Signal')}`} disabled={length < 2}
         onPress={() => setTaps(taps + 1)} style={styles.third}>
-        {item(pick(gpsSteps), good ? C.live : on ? C.within : asleep ? C.off : C.lost)}
+        {item(pick(gpsSteps), good ? C.live : fair ? C.within : asleep ? C.off : C.lost)}
       </Pressable>
       <Pressable
         accessibilityRole="button" accessibilityLabel={[t('Kalibrierung'), boxed && 'RaceBox', t(aligned ? 'Ja' : settling ? 'läuft' : 'Nein')].filter(Boolean).join(', ')} disabled={asleep} style={three ? styles.third : styles.narrow}

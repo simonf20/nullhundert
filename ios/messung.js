@@ -59,6 +59,9 @@ export function measured(splits) {
   return speeds.some((s) => s.from === 0 && !s.brakes) ? speeds : [...speeds, ...SPEEDS.slice(0, 2)];
 }
 
+/** Abweichung des GPS in m, je nach Quelle: bis zum ersten Wert ist sie gut, bis zum zweiten wird noch gewertet. Handys erreichen unter freiem Himmel etwa 5 m, externe Geräte etwa 1 m. */
+export const gpsLimits = (source) => (source && source !== 'obd' ? [3, 8] : [10, 15]);
+
 const STANDING_HISTORY = 4;
 const DRIVING_HISTORY = 180;
 const AIR_HISTORY = 300;
@@ -349,9 +352,11 @@ function someSplit(result, test) {
  * d: Verzögerung der GPS-Werte, v: Anfangsgeschwindigkeit (nur aus der Fahrt)
  * Bei langen Läufen ändert sich die Steigung unterwegs. Dann darf sich b in Abständen etwas ändern.
  */
-const PRIOR = [1, 0, 0.1, 0];
-const STANDING_SIGMA = [0.08, 0.12, 0.2, 0.001];
-const ROLLING_SIGMA = [0.12, 0.5, 0.2, 1000];
+const PRIOR = [1, 0, 0.25, 0];
+const STANDING_SIGMA = [0.08, 0.12, 0.3, 0.001];
+const ROLLING_SIGMA = [0.12, 0.5, 0.3, 1000];
+// s, so lange nach dem Höchsttempo zählen die GPS-Werte vom Handy noch mit. Dort zieht das Auto nicht mehr, darum zeigt sich, wie weit sie hinterherhinken. Ein externes GPS braucht das nicht.
+const AFTER = 4;
 // Alle wie viele Sekunden sich b ändern darf, und ab welcher Dauer. Externes GPS ist dicht genug für engere Abstände.
 const BENDS = { phone: [10, 20], external: [3, 6] };
 const BEND_SIGMA = 0.15; // m/s², etwa 1,5 % Steigung
@@ -371,7 +376,7 @@ export function standing(start, gravity, samples, fixes, splits) {
   const used = fixes.filter((f) => f.t > start);
   if (used.length < 2) return null;
   const end = used.reduce((a, b) => (b.speed > a.speed ? b : a)).t;
-  return solve(start, end, start, used, samples, splits.filter((s) => !s.brakes), false, (run) => forward(run, gravity));
+  return solve(start, end, start, used, samples, splits.filter((s) => !s.brakes), false, (run) => forward(run, gravity, end + 0.3));
 }
 
 /** Lauf aus der Fahrt. Ruhelage und Fahrtrichtung ergeben sich aus dem Vergleich von Sensor und GPS. */
@@ -379,9 +384,8 @@ export function rolling(from, samples, fixes, splits) {
   const used = fixes.filter((f) => f.t >= from);
   if (used.length < 4) return null;
   const top = used.reduce((a, b) => (b.speed > a.speed ? b : a));
-  const rise = used.filter((f) => f.t <= top.t);
   return solve(used[0].t, top.t, from + CURVE_LEAD, used, samples, splits.filter((s) => !s.brakes), true,
-    (run) => forwardFromGps(run, wholeSeconds(rise)));
+    (run) => forwardFromGps(run, wholeSeconds(used.filter((f) => f.t <= top.t + AFTER))));
 }
 
 /** Bremsung. high ist der Zeitpunkt, an dem das Tempo zu fallen beginnt. */
@@ -393,7 +397,9 @@ export function braking(from, high, samples, fixes, splits) {
 }
 
 function solve(start, end, curveFrom, used, samples, splits, isRolling, accelerationOf) {
-  const run = samples.filter((s) => s.t >= start && s.t <= end + 0.3);
+  const external = used.some((f) => f.external);
+  const seen = used.filter((f) => f.t <= (external ? end : end + AFTER));
+  const run = samples.filter((s) => s.t >= start && s.t <= Math.max(end, seen[seen.length - 1].t) + 0.3);
   if (run.length < 20) return null;
   const accel = accelerationOf(run);
   if (!accel) return null;
@@ -404,7 +410,7 @@ function solve(start, end, curveFrom, used, samples, splits, isRolling, accelera
   }
 
   const bends = [];
-  const [gapTime, least] = used.some((f) => f.external) ? BENDS.external : BENDS.phone;
+  const [gapTime, least] = external ? BENDS.external : BENDS.phone;
   for (let t = gapTime; end - start > least && t <= end - start - gapTime / 2; t += gapTime) bends.push(t);
   const PARAMS = [...PRIOR, ...bends].map((_, i) => i);
   const prior = [...PRIOR, ...bends.map(() => 0)];
@@ -412,26 +418,38 @@ function solve(start, end, curveFrom, used, samples, splits, isRolling, accelera
   /** Wie stark jeder Wert das Tempo an der Stelle i beeinflusst. */
   const rowAt = (i, delay = 0) => [integral[i], times[i], delay, 1, ...bends.map((t) => Math.max(0, times[i] - t))];
 
-  // Kleinste Quadrate mit Vorwissen für [k, b, d, v] und die Änderungen von b
-  const n = PARAMS.map((p) => PARAMS.map((q) => (p === q ? 1 / priorSigma[p] ** 2 : 0)));
-  const rhs = PARAMS.map((p) => n[p][p] * prior[p]);
   // Beim Bremsen bis zum Stand zeigt der Sensor genau, wann das Auto steht. Dort ist das Tempo sicher 0.
   const stop = used[used.length - 1].speed < 0.8 && splits.some((s) => s.brakes)
     ? stopIndex(times, accel, integral) : null;
-  const rows = used.filter((f) => f.t <= end).map((f) => {
-    const i = indexAt(times, f.t - start);
-    return { row: rowAt(i, -slope(times, integral, i)), speed: f.speed, sigma: sigmaOf(f) };
-  });
-  if (stop !== null) rows.push({ row: rowAt(stop), speed: 0, sigma: 0.1 });
-  for (const { row, speed, sigma } of rows) {
-    const w = 1 / sigma ** 2;
-    for (const p of PARAMS) {
-      rhs[p] += w * row[p] * speed;
-      for (const q of PARAMS) n[p][q] += w * row[p] * row[q];
+  /** Kleinste Quadrate mit Vorwissen für [k, b, d, v] und die Änderungen von b. delay ist die angenommene Verzögerung, gerechnet wird mit der Abweichung davon. */
+  const fit = (delay) => {
+    const n = PARAMS.map((p) => PARAMS.map((q) => (p === q ? 1 / priorSigma[p] ** 2 : 0)));
+    const rhs = PARAMS.map((p) => n[p][p] * prior[p]);
+    const rows = seen.filter((f) => !isRolling || f.t - start >= delay).map((f) => {
+      const at = f.t - start - delay;
+      const i = indexAt(times, at);
+      const pull = at < 0 ? 0 : slope(times, integral, i);
+      return { row: rowAt(i, -pull), speed: f.speed - pull * delay, sigma: sigmaOf(f) };
+    });
+    if (stop !== null) rows.push({ row: rowAt(stop), speed: 0, sigma: 0.1 });
+    for (const { row, speed, sigma } of rows) {
+      const w = 1 / sigma ** 2;
+      for (const p of PARAMS) {
+        rhs[p] += w * row[p] * speed;
+        for (const q of PARAMS) n[p][q] += w * row[p] * row[q];
+      }
     }
+    const cov = invert(n);
+    return { rows, cov, x: PARAMS.map((p) => PARAMS.reduce((a, q) => a + cov[p][q] * rhs[q], 0)) };
+  };
+  // Die Verzögerung wirkt nicht linear, weil sich die Beschleunigung ändert. Darum mehrmals rechnen, jeweils um den letzten Wert.
+  let delay = prior[2];
+  let found = fit(delay);
+  for (let round = 0; round < 4 && Math.abs(found.x[2] - delay) > 0.003; round++) {
+    delay = Math.max(-0.5, Math.min(1.5, found.x[2]));
+    found = fit(delay);
   }
-  const cov = invert(n);
-  const x = PARAMS.map((p) => PARAMS.reduce((a, q) => a + cov[p][q] * rhs[q], 0));
+  const { rows, cov, x } = found;
   const chi2 = rows.reduce((a, { row, speed, sigma }) => {
     const r = (speed - PARAMS.reduce((b, p) => b + row[p] * x[p], 0)) / sigma;
     return a + r * r;
@@ -516,7 +534,7 @@ function solve(start, end, curveFrom, used, samples, splits, isRolling, accelera
   }
 
   const curve = [];
-  const last = times[times.length - 1];
+  const last = Math.min(times[times.length - 1], limit);
   const first = Math.max(0, curveFrom - start);
   for (let i = 0; first + i * CURVE_STEP <= last; i++) {
     curve.push(Math.round(Math.max(0, valueAt(times, speed, first + i * CURVE_STEP)) * 36) / 10);
@@ -527,13 +545,13 @@ function solve(start, end, curveFrom, used, samples, splits, isRolling, accelera
     fine.push(Math.round(Math.max(0, valueAt(times, speed, first + i * FINE_STEP)) * 360) / 100);
   }
   // begin gehört zur Uhr der Sensoren und verbindet die Kurve mit Höhe und Ort
-  return { begin: start + first, timings, rollout, curve, fine, topSpeed: speed.reduce((a, b) => Math.max(a, b), 0) * 3.6 };
+  return { begin: start + first, timings, rollout, curve, fine, topSpeed: speed.reduce((a, b, i) => (times[i] > limit ? a : Math.max(a, b)), 0) * 3.6 };
 }
 
-/** Beschleunigung in Fahrtrichtung. Die Richtung ergibt sich aus dem Lauf selbst, die Handylage ist egal. */
-function forward(run, gravity) {
+/** Beschleunigung in Fahrtrichtung. Die Richtung ergibt sich aus dem Lauf selbst, die Handylage ist egal. Nach until zählt dafür nichts mehr, ein kräftiges Bremsen danach würde sie aufheben. */
+function forward(run, gravity, until) {
   const flat = run.map((s) => flatten(s, gravity));
-  const sum = flat.reduce(add, ZERO);
+  const sum = flat.filter((_, i) => run[i].t <= until).reduce(add, ZERO);
   if (len(sum) < 1e-6) return null;
   const direction = mul(sum, 1 / len(sum));
   return flat.map((v) => dot(v, direction));
@@ -578,7 +596,14 @@ function stopIndex(times, accel, integral) {
     let sum = 0;
     for (let k = i - 5; k <= i; k++) sum += accel[k];
     // Das Nachwippen danach ändert das Tempo kaum, das Bremsen davor schon.
-    if (sum / 6 < -1.5 && integral[Math.max(0, i - 40)] - floor > 0.4) return i;
+    if (sum / 6 < -1.5 && integral[Math.max(0, i - 40)] - floor > 0.4) {
+      // i ist das Ende des Fensters. Das Auto steht dort, wo die Verzögerung auf die Hälfte gefallen ist.
+      let level = 0;
+      for (let k = i - 15; k < i - 5; k++) level += accel[Math.max(0, k)] / 10;
+      let k = i;
+      while (k > i - 6 && (accel[k] + accel[k - 1]) / 2 > level / 2) k--;
+      return k;
+    }
   }
   return null;
 }

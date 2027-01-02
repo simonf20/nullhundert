@@ -246,13 +246,15 @@
     <string name="demo_quarter">Viertelmeile</string>
     <string name="demo_brake">Vollbremsung</string>
     <string name="demo_curves">Kurvige Strecke</string>
-    <string name="gps_gap">GPS-Aussetzer</string>
-    <string name="gps_poor">GPS nur auf %1$s m genau</string>
+    <string name="gps_gap">GPS-Aussetzer von %1$s s (max. %2$s s)</string>
+    <string name="gps_poor">GPS-Abweichung ±%1$d m (max. %2$d m)</string>
     <string name="downhill">%1$s %% Gefälle</string>
     <string name="uphill">%1$s %% Steigung</string>
     <string name="not_counted">Nicht gewertet: %1$s</string>
     <string name="say_not_counted">Nicht als Bestwert gewertet.</string>
     <string name="verdict">Wertung</string>
+    <string name="verdict_reason">Auslöser</string>
+    <string name="time_uncertainty">Messunsicherheit der Zeit</string>
     <string name="valid_run">Gültig</string>
     <string name="invalid_run">Ungültig</string>
     <string name="slope_unknown">unbekannt</string>
@@ -804,6 +806,7 @@
     <string name="detail_oil">Öl, max.</string>
     <string name="detail_exhaust">Abgas, max.</string>
     <string-array name="news_1_28">
+        <item>Messung: mit dem GPS des Smartphones deutlich genauer</item>
         <item>Live-Werte: Strecke im Messbereich, Steigung und geschätzte Leistung</item>
         <item>Smart-Auswahl: „Messen“ zeigt die Werte, die zum Ziel passen</item>
         <item>Teilen: Vergleichsbericht zu zwei Fahrten, Leistungskurve auch im Bericht einer Fahrt</item>

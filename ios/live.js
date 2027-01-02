@@ -1,5 +1,5 @@
 // Tempo und G-Kräfte während der Messung, gleich wie LiveTracker.kt in der Android-App.
-import { add, dot, len, mul, sub } from './messung';
+import { add, dot, gpsLimits, len, mul, sub } from './messung';
 import { Pace } from './takt';
 
 const G = 9.81;
@@ -12,7 +12,6 @@ const CREEP = 1.2; // m/s, langsamer und die Bremse lässt nach: Das Auto steht
 const LAG = 0.8; // s, so weit hinkt das Tempo vom GPS beim Bremsen etwa hinterher
 const START = 2.5; // s, so lange rechnet der Sensor beim Start aus dem Stand dem GPS voraus
 const AHEAD = 2; // s, höchstens so lange nach dem letzten GPS-Wert
-const EXACT = 15; // m, wie MAX_ACCURACY in laeufe.js
 const ZERO = { x: 0, y: 0, z: 0 };
 const angle = (a, b) => (Math.acos(Math.min(1, Math.max(-1, dot(a, b) / len(a) / len(b)))) * 180) / Math.PI;
 
@@ -389,19 +388,19 @@ export class LiveTracker {
   /** Merkt sich einen GPS-Wert für die Statusanzeige. Ein Wechsel von Genauigkeit oder Quelle zählt erst, wenn er ein paar Sekunden anhält. */
   note(fix, now) {
     const s = this.signal;
-    const fine = fix.accuracy === undefined || fix.accuracy <= EXACT;
     const source = fix.source ?? null;
-    if (!this.status(now).on) this.signal = { at: now, still: fix.speed < 0.5, good: fine, source, accuracy: fix.accuracy, satellites: fix.satellites };
+    const level = fix.accuracy === undefined ? 0 : gpsLimits(source).filter((limit) => fix.accuracy > limit).length; // 0 = gut, 1 = ungenau, 2 = zählt nicht
+    if (!this.status(now).on) this.signal = { at: now, still: fix.speed < 0.5, level, source, accuracy: fix.accuracy, satellites: fix.satellites };
     else {
       s.satellites = fix.satellites;
 
       s.at = now;
       s.still = fix.speed < 0.5;
       s.accuracy = fix.accuracy === undefined || s.accuracy === undefined || source !== s.source ? fix.accuracy : s.accuracy * 0.7 + fix.accuracy * 0.3;
-      if (fine === s.good) s.goodSince = undefined;
-      else if (now - (s.goodSince ??= now) >= (s.good ? 5000 : 2000)) {
-        s.good = fine;
-        s.goodSince = undefined;
+      if (level === s.level) s.levelSince = undefined;
+      else if (now - (s.levelSince ??= now) >= (level > s.level ? 5000 : 2000)) {
+        s.level = level;
+        s.levelSince = undefined;
       }
       if (source === s.source) s.sourceSince = undefined;
       else if (now - (s.sourceSince ??= now) >= 3000) {
@@ -411,11 +410,11 @@ export class LiveTracker {
     }
   }
 
-  /** GPS für die Statusanzeige, entprellt: { on, good, source, accuracy, satellites }. satellites kennt nur ein externes GPS. Im Stand meldet sich das GPS seltener, dann gilt der letzte Wert länger. */
+  /** GPS für die Statusanzeige, entprellt: { on, good, fair, source, accuracy, satellites }. fair = ungenau, wird aber noch gewertet. satellites kennt nur ein externes GPS. Im Stand meldet sich das GPS seltener, dann gilt der letzte Wert länger. */
   status(now = Date.now()) {
-    const { at, still, good, source, accuracy, satellites } = this.signal;
+    const { at, still, level, source, accuracy, satellites } = this.signal;
     const on = at > 0 && now - at < (still ? HOLD : 6000);
-    return on ? { on, good, source, accuracy, satellites } : { on: false, good: false, source: null };
+    return on ? { on, good: level === 0, fair: level === 1, source, accuracy, satellites } : { on: false, good: false, fair: false, source: null };
   }
 
   /** forward und right in g, right nach rechts positiv. aligned: Fahrtrichtung ist bekannt. settling: Die App bestimmt sie gerade, in Fahrt nur, bis eine angenommene Richtung widerlegt ist. */

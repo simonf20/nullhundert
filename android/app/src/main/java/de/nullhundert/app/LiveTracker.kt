@@ -37,7 +37,7 @@ class Live(
 )
 
 /** good heißt genau genug zum Messen, source ist ein externes GPS oder OBD, wenn das Tempo vom Adapter kommt, rate seine gemessene Abtastrate in Hz. */
-class GpsStatus(val on: Boolean = false, val good: Boolean = false, val source: GpsKind? = null, val accuracy: Double? = null, val rate: Double? = null)
+class GpsStatus(val on: Boolean = false, val good: Boolean = false, val fair: Boolean = false, val source: GpsKind? = null, val accuracy: Double? = null, val rate: Double? = null)
 
 private const val HOLD = 30_000L // ms, so lange gilt im Stand der letzte GPS-Wert
 
@@ -45,28 +45,28 @@ private const val HOLD = 30_000L // ms, so lange gilt im Stand der letzte GPS-We
 class GpsSignal {
     private var at = 0L
     private var still = false
-    private var good = false
+    private var level = 0 // 0 = gut, 1 = ungenau, 2 = zählt nicht
     private var source: GpsKind? = null
     private var accuracy: Double? = null
-    private var goodSince = 0L
+    private var levelSince = 0L
     private var sourceSince = 0L
 
     fun note(fix: Fix, now: Long = System.currentTimeMillis()) {
-        val fine = fix.accuracy == null || fix.accuracy <= SavedRun.MAX_ACCURACY
         val from = fix.source
+        val next = SavedRun.gpsLimits(from).toList().count { (fix.accuracy ?: 0.0) > it }
         val fresh = !status(now).on
         val old = accuracy
         accuracy = if (fresh || old == null || fix.accuracy == null || from != source) fix.accuracy else old * 0.7 + fix.accuracy * 0.3
         at = now
         still = fix.speed < 0.5
-        if (fresh || fine == good) {
-            good = fine
-            goodSince = 0L
+        if (fresh || next == level) {
+            level = next
+            levelSince = 0L
         } else {
-            if (goodSince == 0L) goodSince = now
-            if (now - goodSince >= if (good) 5000 else 2000) {
-                good = fine
-                goodSince = 0L
+            if (levelSince == 0L) levelSince = now
+            if (now - levelSince >= if (next > level) 5000 else 2000) {
+                level = next
+                levelSince = 0L
             }
         }
         if (fresh || from == source) {
@@ -83,7 +83,7 @@ class GpsSignal {
 
     /** Im Stand meldet sich das GPS seltener, dann gilt der letzte Wert länger. */
     fun status(now: Long = System.currentTimeMillis(), rate: Double? = null) =
-        if (at > 0 && now - at < if (still) HOLD else 6000) GpsStatus(true, good, source, accuracy, rate) else GpsStatus()
+        if (at > 0 && now - at < if (still) HOLD else 6000) GpsStatus(true, level == 0, level == 1, source, accuracy, rate) else GpsStatus()
 }
 
 /**

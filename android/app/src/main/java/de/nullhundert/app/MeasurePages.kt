@@ -245,7 +245,7 @@ private fun SourceBar(state: UiState, live: Live?, onCalibrate: () -> Unit, onOb
         else Modifier.fillMaxWidth().padding(horizontal = if (three) 0.dp else 8.dp)).height(IntrinsicSize.Min),
         if (three) Arrangement.spacedBy(8.dp) else Arrangement.Start
     ) {
-        item(gpsSteps, if (gps.on && !gps.good) AMBER else color(gps.good, live == null), (listOfNotNull("GPS", origin) + if (gps.on) details else listOf(noSignal)).joinToString(), length > 1, null) { turn++ }
+        item(gpsSteps, if (gps.fair) AMBER else color(gps.good, live == null), (listOfNotNull("GPS", origin) + if (gps.on) details else listOf(noSignal)).joinToString(), length > 1, null) { turn++ }
         item(levelSteps, if (live?.settling == true) AMBER else color(aligned, live == null), listOfNotNull(calibration, "RaceBox".takeIf { box }, answer).joinToString(), live != null, stringResource(R.string.learn_yes), if (three) 1f else 0.8f, onClick = onCalibrate) // kürzer als die Angaben daneben
         item(
             obdSteps,

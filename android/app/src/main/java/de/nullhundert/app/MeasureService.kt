@@ -24,6 +24,7 @@ import android.os.SystemClock
 import android.service.media.MediaBrowserService
 import android.util.Log
 import java.util.Locale
+import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -190,7 +191,7 @@ class MeasureService : MediaBrowserService() {
         Runs.watchMaxima(fix)
         recorder?.onFix(fix)
         if (SystemClock.elapsedRealtime() - driveSaved > SAVE_DRIVE) saveDrive()
-        val meters = fix.accuracy?.let { max(1, it.roundToInt()) }
+        val meters = fix.accuracy?.let { ceil(it).toInt() }
         val wasPoor = Runs.poorGps
         // War es im Lauf einmal zu ungenau, bleibt der Hinweis bis zum Ende stehen
         Runs.accuracy = if (wasPoor && measurer.phase == Phase.RUNNING) max(Runs.accuracy ?: 0, meters ?: 0) else meters

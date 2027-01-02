@@ -248,13 +248,15 @@
     <string name="demo_quarter">Quarter mile</string>
     <string name="demo_brake">Full braking</string>
     <string name="demo_curves">Winding road</string>
-    <string name="gps_gap">GPS dropout</string>
-    <string name="gps_poor">GPS only accurate to %1$s m</string>
+    <string name="gps_gap">GPS dropout of %1$s s (max. %2$s s)</string>
+    <string name="gps_poor">GPS accuracy ±%1$d m (max. %2$d m)</string>
     <string name="downhill">%1$s%% downhill</string>
     <string name="uphill">%1$s%% uphill</string>
     <string name="not_counted">Not rated: %1$s</string>
     <string name="say_not_counted">Not rated as best value.</string>
     <string name="verdict">Result</string>
+    <string name="verdict_reason">Reason</string>
+    <string name="time_uncertainty">Time uncertainty</string>
     <string name="valid_run">Valid</string>
     <string name="invalid_run">Invalid</string>
     <string name="slope_unknown">unknown</string>
@@ -806,6 +808,7 @@
     <string name="detail_oil">Oil, max.</string>
     <string name="detail_exhaust">Exhaust, max.</string>
     <string-array name="news_1_28">
+        <item>Measurement: considerably more accurate with the phone GPS</item>
         <item>Live values: distance within the split, slope and estimated power</item>
         <item>Smart selection: “Measure” shows the values that suit the goal</item>
         <item>Sharing: comparison report for two runs, power curve also in the report of a single run</item>
