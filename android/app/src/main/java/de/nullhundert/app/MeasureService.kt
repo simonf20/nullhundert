@@ -545,7 +545,10 @@ class MeasureService : MediaBrowserService() {
     private fun onPhase(phase: Phase) {
         Runs.publish(phase, if (phase == Phase.OFF) null else Runs.speed)
         // Das Ergebnis bleibt stehen, bis der nächste Lauf beginnt.
-        if (phase == Phase.RUNNING) beginRun()
+        if (phase == Phase.RUNNING) {
+            beginRun()
+            live.launch(measurer.start)
+        }
         showInCar()
     }
 

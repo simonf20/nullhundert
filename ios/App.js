@@ -310,6 +310,7 @@ function Main() {
       setPhase(next);
       if (next === 'RUNNING') {
         fresh();
+        tracker.launch(measurer.start);
       }
     },
     ({ begin, ...r }, recording) => {

@@ -591,7 +591,7 @@ const STATES = {
   best: { back: '#E8BC3C', ink: '#2A1D00', curve: '#9A7400', shine: '#FBE79A' }, // Gold
 };
 
-/** Liest die Live-Werte zehnmal pro Sekunde, solange die App zu sehen ist. */
+/** Liest die Live-Werte zwanzigmal pro Sekunde, solange die App zu sehen ist. */
 export function useLive(tracker) {
   const [live, setLive] = useState(() => tracker.current());
   useEffect(() => {
