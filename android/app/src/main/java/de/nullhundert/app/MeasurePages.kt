@@ -455,7 +455,7 @@ private fun Dial(highest: Double, live: Live?) {
                 if (top > 0 && kmh / top > 0.005) arc(fresh, (kmh / top).toFloat())
             }
             Column(Modifier.semantics(mergeDescendants = true) {}, horizontalAlignment = Alignment.CenterHorizontally) {
-                val number = with(LocalDensity.current) { (size * if (Units.exact) 0.25f else 0.34f).toSp() }
+                val number = with(LocalDensity.current) { (size * if (Units.exact) 0.23f else 0.34f).toSp() }
                 Text(
                     if (live == null) "–" else Units.fine(kmh), maxLines = 1, softWrap = false, fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.displayLarge.digits()
