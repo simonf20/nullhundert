@@ -67,7 +67,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--blue); outl
 .print main { max-width: none; padding: 0; display: block; }
 .print body { background: #fff; font-size: 12px; }
 .print section { border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin-bottom: 9px; }
-.print section, .print .plot, .print tr { break-inside: avoid; }
+.print section, .print .plot, .print .keep, .print tr { break-inside: avoid; }
 .print section.long { break-inside: auto; }
 .print h2 { break-after: avoid; }
 .print .top { border: 0; }
@@ -378,14 +378,17 @@ if (D === 0) D = (function (words) {
   }
   if (count > 1) {
     var chips = el('div', { 'class': 'chips' });
-    var boxes = el('div', { 'class': 'plots' }, D.series.map(plot));
+    var all = D.series.map(plot);
+    var boxes = el('div', { 'class': 'plots' }, D.print ? all.slice(2) : all);
     if (!D.print && D.series.length > 1) D.series.forEach(function (s, i) {
       var on = i < 3;
       var b = chips.appendChild(el('button', { type: 'button', 'aria-pressed': on, text: s.name }));
       plots[i].hidden = !on;
       b.onclick = function () { on = !on; b.setAttribute('aria-pressed', on); plots[i].hidden = !on; };
     });
-    card(D.words.curves, [keys(), boxes, !D.print && chips], 'long');
+    // Im PDF bleibt die Überschrift bei den ersten beiden Diagrammen
+    if (D.print) card('', [el('div', { 'class': 'keep' }, [el('h2', { text: D.words.curves }), keys(), el('div', { 'class': 'plots' }, all.slice(0, 2))]), boxes], 'long');
+    else card(D.words.curves, [keys(), boxes, chips], 'long');
   }
 
   // --- Weg, gezeichnet ohne Karte. Farbe = Geschwindigkeit ---
