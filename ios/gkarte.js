@@ -111,6 +111,23 @@ export const reach = (points) => ({
   right: Math.max(0, ...points.map((p) => p[0])), left: Math.max(0, ...points.map((p) => -p[0])),
 });
 
+/**
+ * G-Kreis für die Uhr, als Text: push = was gerade wirkt, leer ohne Fahrtrichtung, reach = Umriss der Karte, beides quer,längs in g.
+ * peaks = Höchstwerte in der Reihenfolge oben, links, rechts, unten wie neben dem großen Kreis. max = gespeicherte Höchstwerte
+ */
+export function wristForces({ aligned, forward, right, map }, max, format) {
+  const mapped = reach(map);
+  const high = (key, now) => {
+    const value = Math.max(max[key] ?? 0, mapped[key], aligned ? now : 0);
+    return value > 0.005 ? format(value) : '–';
+  };
+  const pair = ([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`;
+  return {
+    push: aligned ? pair([right, forward]) : '', reach: map.length ? hull(map).map(pair).join(';') : '',
+    peaks: [high('brake', -forward), high('right', right), high('left', -right), high('gas', forward)].join(';'),
+  };
+}
+
 const known = new WeakMap();
 /** Karte der G-Kräfte eines Laufs, bei älteren geschätzt aus dem GPS. Leer ohne Strecke. */
 export function forcesOfRun(run) {

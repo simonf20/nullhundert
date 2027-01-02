@@ -22,6 +22,11 @@ final class Phone: NSObject, ObservableObject {
   @Published private(set) var speedUnit = "km/h"
   @Published private(set) var seconds = ""
   @Published private(set) var forces = ""
+  /// G-Kräfte für den Kreis in g, x nach rechts und y nach vorn. push = jetzt, nil solange die Fahrtrichtung fehlt, reach = stärkster Wert je Richtung
+  @Published private(set) var push: CGPoint?
+  @Published private(set) var reach: [CGPoint] = []
+  /// Höchstwerte als Text: oben Bremsen, links Rechtskurve, rechts Linkskurve, unten Beschleunigen
+  @Published private(set) var peaks: [String] = []
   /// GPS, Kalibrierung und OBD während der Messung: Name und 1 = grün, 2 = orange, -1 = rot, 0 = nicht vorhanden
   @Published private(set) var dots: [Dot] = []
   struct Dot: Identifiable, Equatable {
@@ -33,6 +38,8 @@ final class Phone: NSObject, ObservableObject {
   @Published private(set) var waiting = false
 
   private static let german = Locale.preferredLanguages.first?.hasPrefix("de") ?? false
+  /// Steht auf der Seite mit dem G-Kreis, solange nicht gemessen wird
+  static let forcesIdle = german ? "Werte während der Messung" : "Values while measuring"
   private static let openPhone = german ? "Nullhundert auf dem iPhone öffnen" : "Open Nullhundert on your iPhone"
 
   override init() {
@@ -82,6 +89,9 @@ final class Phone: NSObject, ObservableObject {
     if let text = values["speedUnit"] as? String { speedUnit = text }
     if let text = values["seconds"] as? String { seconds = text }
     if let text = values["forces"] as? String { forces = text }
+    if let text = values["push"] as? String { push = Self.points(text).first }
+    if let text = values["reach"] as? String { reach = Self.points(text) }
+    if let text = values["peaks"] as? String { peaks = text.split(separator: ";").map(String.init) }
     if let states = values["dots"] as? String, let names = values["dotNames"] as? String {
       dots = zip(names.split(separator: ","), states.split(separator: ",")).map { Dot(id: String($0), state: Int($1) ?? 0) }
     }
@@ -97,12 +107,21 @@ final class Phone: NSObject, ObservableObject {
     if !isOn {
       (speed, seconds, forces) = ("", "", "")
       dots = []
+      (push, reach, peaks) = (nil, [], [])
     }
     button = values["button"] as? String ?? button
     goals = values["goals"] as? [String] ?? []
     goal = values["goal"] as? Int ?? 0
     if next != mode { buzz(next) }
     mode = next
+  }
+
+  /// Aus „0.12,-0.50;0.30,0.41“
+  private static func points(_ text: String) -> [CGPoint] {
+    text.split(separator: ";").compactMap { pair in
+      let n = pair.split(separator: ",").compactMap { Double($0) }
+      return n.count == 2 ? CGPoint(x: n[0], y: n[1]) : nil
+    }
   }
 
   private func buzz(_ next: String) {

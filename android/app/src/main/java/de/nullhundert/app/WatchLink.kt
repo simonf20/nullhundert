@@ -75,6 +75,23 @@ object WatchLink {
         if (on) main.post(tick)
     }
 
+    /**
+     * G-Kreis: push = was gerade wirkt, fehlt ohne Fahrtrichtung, reach = Umriss der Karte, beides als quer, längs in g.
+     * peaks = Höchstwerte in der Reihenfolge oben, links, rechts, unten wie neben dem großen Kreis auf dem Handy
+     */
+    private fun DataMap.putForces(live: Live?) {
+        if (live == null) return
+        if (live.aligned) putFloatArray("push", floatArrayOf(live.right.toFloat(), live.forward.toFloat()))
+        if (live.map.isNotEmpty()) putFloatArray("reach", GMap.hull(live.map).flatMap { listOf(it.right.toFloat(), it.forward.toFloat()) }.toFloatArray())
+        fun high(most: Double, now: Double, side: (GPoint) -> Double) =
+            maxOf(most, live.map.reach(side), if (live.aligned) now else 0.0).let { if (it > 0.005) LivePainter.g(it) else "–" }
+        val highest = Runs.highest
+        putStringArray("peaks", arrayOf(
+            high(highest.brake, -live.forward) { -it.forward }, high(highest.right, live.right) { it.right },
+            high(highest.left, -live.right) { -it.right }, high(highest.gas, live.forward) { it.forward }
+        ))
+    }
+
     private var nodes = emptyList<String>()
     private var askedAt = 0L
 
@@ -96,6 +113,7 @@ object WatchLink {
             putString("speedUnit", if (way != null) "m" else Units.name)
             val forces = live?.takeIf { it.gps && it.aligned && it.kmh > 3 }
             putString("forces", Spots.hint(Language.wrap(app), Runs.shownPhase) ?: if (way != null) "$pace ${Units.name}" else forces?.let { Language.wrap(app).getString(R.string.car_live_detail, LivePainter.g(it.forward), LivePainter.g(it.right)) }.orEmpty())
+            putForces(live)
             putString("seconds", Runs.watch.seconds?.let { "${Garage.decimal(floor(it * 10) / 10, 1)} s" }.orEmpty())
             Lamp.all(Language.wrap(app), live).let { lights ->
                 putStringArray("lightNames", lights.map { it.name }.toTypedArray())
