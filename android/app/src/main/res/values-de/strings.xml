@@ -90,7 +90,15 @@
     <string name="export_failed">Datei konnte nicht gespeichert werden. Anderen Speicherort wählen.</string>
     <string name="live_learning">Zur Kalibrierung einmal geradeaus beschleunigen</string>
     <string name="live_description">Geschwindigkeit und G-Kräfte</string>
-    <string name="car_live">Geschwindigkeit und G-Kräfte in Android Auto</string>
+    <string name="car_live">Live-Werte in Android Auto</string>
+    <string name="car_values">Werte in Android Auto</string>
+    <string name="car_values_hint">Höchstens %1$d Werte. Zeit und Strecke erscheinen nur, solange die Zeit läuft, Fahrzeugdaten nur mit OBD-Adapter.</string>
+    <string name="car_values_reset">Auswahl zurücksetzen</string>
+    <string name="car_along">längs %1$s g</string>
+    <string name="car_lateral">quer %1$s g</string>
+    <string name="car_gear">%1$d. Gang</string>
+    <string name="car_oil">Öl %1$s</string>
+    <string name="car_coolant">Wasser %1$s</string>
     <string name="car_live_detail">Längs %1$s g, quer %2$s g</string>
 
     <string name="settings">Einstellungen</string>
@@ -818,6 +826,7 @@
         <item>Live-Werte: Strecke im Messbereich, Steigung und geschätzte Leistung</item>
         <item>Smart-Auswahl: „Messen“ zeigt die Werte, die zum Ziel passen</item>
         <item>Fahrten: eigene Bezeichnung für jede Fahrt, auch in Vergleich und Berichten</item>
+        <item>Android Auto: Werte unter der Geschwindigkeit selbst wählbar, auch während die Zeit läuft</item>
         <item>Smartwatch: eigene Seite mit G-Kreis und Höchstwerten</item>
         <item>Teilen: Streckenverlauf nur auf Wunsch im Bericht</item>
         <item>Teilen: Vergleichsbericht auf Wunsch mit den Einzelberichten beider Fahrten</item>

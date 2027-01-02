@@ -597,6 +597,10 @@ class MeasureService : MediaBrowserService() {
         handler.postDelayed(redraw, SHOW_GOAL + 50)
     }
 
+    /** Die gewählten Werte, siehe CarValue */
+    private fun carLine(snapshot: Live, seconds: Double?, way: String?) =
+        CarValue.line(this, Runs.carValues, seconds, way, snapshot, Runs.hill.view().grade, Runs.carObdNow())
+
     private fun showInCar() {
         val goal = Runs.main.takeIf { SystemClock.elapsedRealtime() < goalUntil }
         val run = shownRun.takeIf { !locked }
@@ -640,11 +644,11 @@ class MeasureService : MediaBrowserService() {
             val last = Runs.own.firstOrNull()?.takeIf { it.time >= startedAt && phase != Phase.RUNNING }
             val spot = Spots.hint(this, phase)
             detail = if (spot != null) spot else (if (phase.canGo || !driving) "$doing · " else "") + if (Runs.watch.active) {
-                "${Garage.decimal(floor((Runs.watch.seconds ?: 0.0) * 10) / 10, 1)} s, ${if (Runs.main.isWay) pace else way}"
+                carLine(snapshot, floor((Runs.watch.seconds ?: 0.0) * 10) / 10, if (Runs.main.isWay) pace else way).ifEmpty { label }
             } else if (last != null && !Runs.poorGps && (phase.canGo || !driving)) {
                 getString(R.string.car_last, last.headlineText)
-            } else if (snapshot.aligned && driving && !Runs.poorGps && !phase.isEarly) {
-                getString(R.string.car_live_detail, LivePainter.g(snapshot.forward), LivePainter.g(snapshot.right))
+            } else if (driving && !Runs.poorGps && !phase.isEarly) {
+                carLine(snapshot, null, null).ifEmpty { phase.brief(this) }
             } else {
                 phase.brief(this)
             }

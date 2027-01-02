@@ -27,6 +27,8 @@ final class Phone: NSObject, ObservableObject {
   /// push als Zahl
   @Published private(set) var pushText = ""
   @Published private(set) var reach: [CGPoint] = []
+  /// Die Punkte selbst, reach ist der Umriss darum
+  @Published private(set) var spots: [CGPoint] = []
   /// Höchstwerte als Text: oben Bremsen, links Rechtskurve, rechts Linkskurve, unten Beschleunigen
   @Published private(set) var peaks: [String] = []
   /// GPS, Kalibrierung und OBD während der Messung: Name und 1 = grün, 2 = orange, -1 = rot, 0 = nicht vorhanden
@@ -94,6 +96,7 @@ final class Phone: NSObject, ObservableObject {
     if let text = values["push"] as? String { push = Self.points(text).first }
     if let text = values["pushText"] as? String { pushText = text }
     if let text = values["reach"] as? String { reach = Self.points(text) }
+    if let text = values["spots"] as? String { spots = Self.points(text) }
     if let text = values["peaks"] as? String { peaks = text.split(separator: ";").map(String.init) }
     if let states = values["dots"] as? String, let names = values["dotNames"] as? String {
       dots = zip(names.split(separator: ","), states.split(separator: ",")).map { Dot(id: String($0), state: Int($1) ?? 0) }
@@ -110,7 +113,7 @@ final class Phone: NSObject, ObservableObject {
     if !isOn {
       (speed, seconds, forces) = ("", "", "")
       dots = []
-      (push, reach, peaks) = (nil, [], [])
+      (push, reach, spots, peaks) = (nil, [], [], [])
     }
     button = values["button"] as? String ?? button
     goals = values["goals"] as? [String] ?? []

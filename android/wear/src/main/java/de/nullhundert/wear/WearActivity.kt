@@ -190,7 +190,7 @@ private fun Measure(phone: Phone, onGoals: () -> Unit) {
  */
 @Composable
 private fun Forces(phone: Phone) = BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black), Alignment.Center) {
-    val (push, reach, peaks, now) = phone.now.circle
+    val (push, reach, peaks, now, spots) = phone.now.circle
     val ring = minOf(maxWidth, maxHeight) * 0.68f
     Canvas(Modifier.size(ring)) {
         val middle = Offset(size.width / 2, size.height / 2)
@@ -204,11 +204,10 @@ private fun Forces(phone: Phone) = BoxWithConstraints(Modifier.fillMaxSize().bac
         drawLine(Blue, middle - Offset(radius, 0f), middle + Offset(radius, 0f), line, alpha = 0.3f)
         drawLine(Blue, middle - Offset(0f, radius), middle + Offset(0f, radius), line, alpha = 0.3f)
         if (reach.size > 1) {
-            val area = Path()
-            reach.map(::place).forEachIndexed { i, p -> if (i == 0) area.moveTo(p.x, p.y) else area.lineTo(p.x, p.y) }
-            area.close()
+            val area = outline(reach.map(::place))
             drawPath(area, Blue, alpha = 0.25f)
             drawPath(area, Blue, style = Stroke(2.dp.toPx(), join = StrokeJoin.Round))
+            for (spot in spots) drawCircle(Blue, 1.6.dp.toPx(), place(spot))
         }
         if (push != null) {
             drawCircle(Color.Black, 7.5.dp.toPx(), place(push))
@@ -229,6 +228,29 @@ private fun Forces(phone: Phone) = BoxWithConstraints(Modifier.fillMaxSize().bac
         if (phone.card.on) phone.card.title else stringResource(R.string.forces_idle), Modifier.width(ring * 0.8f).background(Color.Black.copy(alpha = 0.6f), CircleShape),
         Color(0xFFC8C8CE), textAlign = TextAlign.Center, style = style(12, FontWeight.Normal)
     )
+}
+
+/** Weiche geschlossene Linie durch die Punkte, gleich wie GMap.outline in der Handy-App */
+private fun outline(all: List<Offset>): Path {
+    val n = all.size
+
+    // Griff der Kurve am Punkt p in Richtung seiner Nachbarn, höchstens ein Drittel so lang wie das Stück bis zum nächsten Punkt
+    fun grip(before: Offset, p: Offset, after: Offset, part: Float, sign: Int): Offset {
+        val way = after - before
+        val long = way.getDistance().coerceAtLeast(0.001f)
+        return p + way * (sign * minOf(long / 8, part / 3) / long)
+    }
+    val path = Path()
+    path.moveTo(all[0].x, all[0].y)
+    for (i in 0 until n) {
+        val (a, b, c, d) = listOf(all[(i + n - 1) % n], all[i], all[(i + 1) % n], all[(i + 2) % n])
+        val part = (c - b).getDistance()
+        val out = grip(a, b, c, part, 1)
+        val into = grip(b, c, d, part, -1)
+        path.cubicTo(out.x, out.y, into.x, into.y, c.x, c.y)
+    }
+    path.close()
+    return path
 }
 
 @Composable

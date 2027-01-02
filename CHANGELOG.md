@@ -34,6 +34,7 @@
 - Smart-Auswahl (Einstellungen, Messwerte während der Fahrt): „Messen“ zeigt die Werte, die zum Ziel passen, also andere beim Beschleunigen, Bremsen und bei einer Strecke
 - Beschleunigung und Verzögerung längs teilen sich eine Kachel, Antippen wechselt. Zuerst steht, was zum Ziel passt. Bei der Beschleunigung quer wechselt Antippen zwischen links und rechts, die Seite mit dem höheren Wert steht zuerst. Die Punkte umschaltbarer Kacheln stehen unten rechts
 - Tutorial: fünf Karten zeigen beim allerersten Start, was wo zu finden ist, überspringbar. Nach dem Freischalten von PRO kommen einmal vier Karten zu dessen Funktionen. Beide stehen in den Einstellungen unter „Hilfe“
+- Android Auto: Die Zeile unter der Geschwindigkeit lässt sich in den Einstellungen unter „Geräte“ selbst zusammenstellen, bis zu vier Werte mit Vorschau. Ab Werk stehen dort Zeit, Strecke und g-Kraft, auch während die Zeit läuft
 - Smartwatch: eigene Seite mit G-Kreis, aktuellem Wert und Höchstwerten je Richtung, zu sehen während der Messung
 - Teilen: Der Streckenverlauf steht nur noch in Bericht und Link, wenn „Streckenverlauf mitsenden“ an ist. Der Schalter ist bei jedem Teilen erst einmal aus und gilt auch für die Einzelberichte zum Vergleich
 - Teilen: Der Vergleichsbericht lässt sich mit den Einzelberichten beider Fahrten teilen, als PDF nacheinander, als Seite zum Umschalten
@@ -82,6 +83,7 @@
 - Smart-Auswahl (Einstellungen, Messwerte während der Fahrt): „Messen“ zeigt die Werte, die zum Ziel passen, also andere beim Beschleunigen, Bremsen und bei einer Strecke
 - Beschleunigung und Verzögerung längs teilen sich eine Kachel, Antippen wechselt. Zuerst steht, was zum Ziel passt. Bei der Beschleunigung quer wechselt Antippen zwischen links und rechts, die Seite mit dem höheren Wert steht zuerst. Die Punkte umschaltbarer Kacheln stehen unten rechts
 - Tutorial: fünf Karten zeigen beim allerersten Start, was wo zu finden ist, überspringbar. Nach dem Freischalten von PRO kommen einmal vier Karten zu dessen Funktionen. Beide stehen in den Einstellungen unter „Hilfe“
+- CarPlay: Die Zeile unter der Geschwindigkeit lässt sich in den Einstellungen unter „Geräte“ selbst zusammenstellen, bis zu vier Werte mit Vorschau. Ab Werk stehen dort Zeit, Strecke und g-Kraft, auch während die Zeit läuft
 - Apple Watch: eigene Seite mit G-Kreis, aktuellem Wert und Höchstwerten je Richtung, zu sehen während der Messung
 - Teilen: Der Streckenverlauf steht nur noch in Bericht und Link, wenn „Streckenverlauf mitsenden“ an ist. Der Schalter ist bei jedem Teilen erst einmal aus und gilt auch für die Einzelberichte zum Vergleich
 - Teilen: Der Vergleichsbericht lässt sich mit den Einzelberichten beider Fahrten teilen, als PDF nacheinander, als Seite zum Umschalten

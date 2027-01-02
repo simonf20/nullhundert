@@ -2,10 +2,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, PanResponder, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { FORCES, Icon, LIVE, SEEN, LinkRow, SwitchRow, tabular, useTheme } from './anzeige';
+import { MOST, USUAL, carChoice, carName, sampleLine } from './autowerte';
 import { activeCar, current } from './garage';
 import { Grip, LockProvider } from './griff';
 import { VALUES, fitting } from './obd';
 import { SIGNALS } from './signal';
+import { unitName } from './einheit';
 import { t, unitText } from './sprache';
 import { hz } from './takt';
 
@@ -77,8 +79,8 @@ export function CheckRow({ label, detail, on, locked, first, role = 'checkbox', 
   );
 }
 
-/** Gewählte Werte zum Verschieben und Abwählen, darunter die übrigen zum Dazunehmen. all = [Schlüssel], chosen die gewählten in ihrer Reihenfolge, names(key) = [Name, Einheit]. */
-function PickList({ all, chosen, names, onChange, quick }) {
+/** Gewählte Werte zum Verschieben und Abwählen, darunter die übrigen zum Dazunehmen. all = [Schlüssel], chosen die gewählten in ihrer Reihenfolge, names(key) = [Name, Einheit], most = so viele höchstens. */
+function PickList({ all, chosen, names, onChange, quick, most = Infinity }) {
   const { s } = useTheme();
   const list = chosen.filter((key) => all.includes(key));
   const rest = all.filter((key) => !list.includes(key));
@@ -90,7 +92,7 @@ function PickList({ all, chosen, names, onChange, quick }) {
       {(rest.length > 0 || quick) && (
         <View style={s.list}>
           {quick && <LinkRow first label={t(rest.length ? 'Alle auswählen' : 'Keine auswählen')} onPress={() => change(rest.length ? [...list, ...rest] : [])} />}
-          {rest.map((key, i) => <CheckRow key={key} first={!quick && !i} label={names(key)[0]} detail={names(key)[1]} on={false} onPress={() => change([...list, key])} />)}
+          {rest.map((key, i) => <CheckRow key={key} first={!quick && !i} label={names(key)[0]} detail={names(key)[1]} on={false} locked={list.length >= most} onPress={() => change([...list, key])} />)}
         </View>
       )}
     </>
@@ -112,7 +114,7 @@ function ValueLists({ all, forces, keys, chosen, onForces, onKeys, hint }) {
 }
 
 /** Blatt, dessen Zeilen sich verschieben lassen. Solange gezogen wird, rollt es nicht. */
-function DragSheet({ children }) {
+export function DragSheet({ children }) {
   const [held, setHeld] = useState(false);
   return (
     <ScrollView scrollEnabled={!held} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.page}>
@@ -169,6 +171,23 @@ export function MeasuredPicker({ cfg, onChange, expect }) {
         ].filter(Boolean).join(' ')}
       </Text>
     </DragSheet>
+  );
+}
+
+/** Werte unter der großen Zahl in CarPlay, mit einer Vorschau der Kachel. Gehört in ein DragSheet. */
+export function CarPicker({ cfg, onChange }) {
+  const { s } = useTheme();
+  return (
+    <>
+      <Text accessibilityRole="header" style={s.heading}>{t('Werte in CarPlay')}</Text>
+      <View accessible style={styles.tile}>
+        <Text allowFontScaling={false} numberOfLines={1} style={[tabular, { color: '#FFFFFF', fontSize: 29, fontWeight: '700' }]}>{`74 ${unitName()}`}</Text>
+        <Text allowFontScaling={false} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.75} style={[tabular, { color: '#FFFFFF', fontSize: 14, fontWeight: '500' }]}>{sampleLine(cfg.carValues)}</Text>
+      </View>
+      <PickList all={carChoice(cfg.devices.obd, activeCar(cfg))} chosen={cfg.carValues} most={MOST} names={(key) => [carName(key)]} onChange={(carValues) => onChange({ carValues })} />
+      <Text style={[s.soft, styles.hint]}>{t('Höchstens {x} Werte. Zeit und Strecke erscheinen nur, solange die Zeit läuft, Fahrzeugdaten nur mit OBD-Adapter.', { x: MOST })}</Text>
+      {cfg.carValues.join() !== USUAL.join() && <View style={s.list}><LinkRow first label={t('Auswahl zurücksetzen')} onPress={() => onChange({ carValues: USUAL })} /></View>}
+    </>
   );
 }
 
@@ -342,6 +361,8 @@ export function SignalPicker({ cfg, onPick }) {
 }
 
 const styles = StyleSheet.create({
+  // So groß wie auf dem Dashboard, in der Farbe der laufenden Messung
+  tile: { alignSelf: 'center', width: 210, minHeight: 95, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 7, justifyContent: 'center', gap: 2, backgroundColor: '#B35400' },
   page: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 20, gap: 12 },
   hint: { paddingHorizontal: 4, fontSize: 13 },
   drag: { position: 'absolute', left: 0, right: 0, height: ROW, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 20 },

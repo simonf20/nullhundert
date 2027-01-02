@@ -142,7 +142,8 @@ object CarData {
 
     /** Was der Adapter abfragt: das Angehakte, beim Messen auf Wunsch alles für die Motoranalyse. Der Gang braucht Drehzahl und Tempo. */
     fun asked(measuring: Boolean, shown: List<ObdValue> = Runs.shownValues(isDemo = false)): List<ObdValue> {
-        return (shown + (if (measuring && Runs.recordAll) ObdValue.ANALYSIS else emptyList()) + (if (ObdValue.GEAR in shown) listOf(ObdValue.RPM, ObdValue.CAR) else emptyList()) +
+        val inCar = if (Runs.carLive) ObdValue.fitting(Runs.obd, Runs.car).let { known -> Runs.carValues.mapNotNull { it.obd }.filter { it in known } } else emptyList()
+        return (shown + inCar + (if (measuring && Runs.recordAll) ObdValue.ANALYSIS else emptyList()) + (if (ObdValue.GEAR in shown + inCar) listOf(ObdValue.RPM, ObdValue.CAR) else emptyList()) +
             (if (Runs.obdSpeed) listOf(ObdValue.CAR) else emptyList()) + (if (Runs.shiftOn) listOf(ObdValue.RPM, ObdValue.CAR, ObdValue.PEDAL) else emptyList()) +
             (if (knowsPedal) emptyList() else listOf(ObdValue.PEDAL))).distinct()
     }
