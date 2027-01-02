@@ -127,7 +127,11 @@ try:
             if tap(t,scroll=5): pic(f'{p}w{i:02d}'); rolle(f'{p}w{i:02d}',k); back()
             hoch()
         back()
-    demo('Beschleunigung',32,[(9,'c1'),(10,'c2'),(12,'c3'),(14,'c4'),(21,'c5')]); reiter(405); hoch(); pic('c6'); reiter(945); hoch(); wisch(); wisch(); pic('c7'); erste(); runter(); pic('d2')
+    demo('Beschleunigung',34,[(12,'c1')]); demo('Beschleunigung',34,[(12,'c2')])
+    reiter(675); hoch(); tap('Vergleich',scroll=0); hoch(); pic('e0'); rolle('e0',5); hoch(); time.sleep(1); tap('Teilen',desc=True,scroll=0); pic('e1')
+    tap('PDF',scroll=0); time.sleep(9); pic('e2'); hol('e','vergleich.pdf'); zu()
+    tap('Interaktiver',scroll=0); time.sleep(5); hol('e','vergleich.html'); zu(); back()
+    reiter(945); hoch(); erste(); tap('Teilen',desc=True,scroll=0); pic('e3'); tap('PDF',scroll=0); time.sleep(9); hol('e','fahrt.pdf'); zu()
     names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
     for x in names:
         t=S(f'run-as {A} cat files/{x}.txt')
