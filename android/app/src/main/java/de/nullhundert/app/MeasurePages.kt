@@ -169,12 +169,7 @@ private fun SourceBar(state: UiState, live: Live?, onCalibrate: () -> Unit, onOb
     val gps = live?.status ?: GpsStatus()
     val aligned = live?.aligned == true
     val three = state.statusLook == StatusLook.THREE
-    val satellites = when {
-        !gps.on -> null
-        state.demo -> 17
-        gps.source != null && gps.source != GpsKind.OBD -> state.devices.find { it.first.kind != null }?.second?.satellites
-        else -> MotionSensors.used?.takeIf { it > 0 }
-    }
+    val satellites = if (gps.on) Runs.satellitesNow(state.demo, gps.source) else null
     val obd = if (state.demo) Runs.demoObd else state.devices.any { it.first.kind == null && it.second.state == LinkState.ON }
     val lost = Radio.obdLost > 0 && SystemClock.elapsedRealtime() - Radio.obdLost < RECENT
     val measuring = state.phase != Phase.OFF

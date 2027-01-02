@@ -139,6 +139,24 @@ object PowerEstimate {
         val mass: Double, val temperature: Double?, val drag: Double, val head: Value, val eta: Double, val etaSigma: Double, val resist: (Double) -> Double
     )
 
+    /** Dichte trockener Luft in kg/m³, Druck in hPa, Temperatur in °C */
+    private fun densityOf(pressure: Double, temperature: Double) = pressure * 100 / (287.05 * (273.15 + temperature))
+
+    /** Luftdruck vor Ort aus dem auf Meereshöhe */
+    private fun pressureAt(sea: Double, altitude: Double) = sea * exp(-altitude / 8400)
+
+    /** Außentemperatur in °C, Luftdichte in kg/m³ und Dichtehöhe in m: So hoch läge ein Ort mit gleich dichter Luft bei Normalwetter. */
+    class Air(val temperature: Double, val density: Double?) {
+        val height get() = density?.let { 288.15 / 0.0065 * (1 - (it / 1.225).pow(0.235)) }
+    }
+
+    /** Die Temperatur kommt aus der Eingabe zur Fahrt, vom Wetterdienst oder vom Fahrzeug. Ohne sie null, ohne gemessenen Luftdruck nur die Temperatur. */
+    fun airOf(info: RunInfo): Air? {
+        val temperature = info.load?.temperature ?: info.weather?.temperature ?: info.obd[ObdValue.OUTSIDE]?.firstOrNull()?.value ?: return null
+        val pressure = info.road?.pressure ?: info.weather?.pressure?.let { sea -> info.road?.altitude?.let { pressureAt(sea, it) } }
+        return Air(temperature, pressure?.let { densityOf(it, temperature) })
+    }
+
     private fun forcesOf(run: SavedRun, car: Car) = forcesOf(car, run.info.load ?: Load(), run.info.road, run.info.weather)
 
     private fun forcesOf(car: Car, load: Load, road: Road?, weather: Weather?): Forces {
@@ -146,9 +164,8 @@ object PowerEstimate {
         val mass = specs.kg!! + DRIVER * (load.people - 1) + load.extra +
             (if (load.tank == null || car.fuel == "E") 0.0 else TANK_KG * (load.tank - FULL_TANK))
         val temperature = load.temperature ?: weather?.temperature
-        val kelvin = 273.15 + (temperature ?: 12.0)
-        val pressure = road?.pressure ?: ((weather?.pressure ?: 1013.0) * exp(-(road?.altitude ?: 200.0) / 8400))
-        val density = pressure * 100 / (287.05 * kelvin)
+        val pressure = road?.pressure ?: pressureAt(weather?.pressure ?: 1013.0, road?.altitude ?: 200.0)
+        val density = densityOf(pressure, temperature ?: 12.0)
         val drag = 0.5 * density * (specs.area ?: 2.2) * (specs.cw ?: 0.32)
         val grade = road?.grade ?: 0.0
         val head = headwind(weather, road?.course)

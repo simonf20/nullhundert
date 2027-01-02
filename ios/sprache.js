@@ -28,6 +28,7 @@ const EN = {
   'Ersetzt das Smartphone-GPS. Externes GPS hat Vorrang.': 'Replaces the phone GPS. External GPS takes precedence.',
   'Externes GPS erhöht die Messgenauigkeit und ersetzt das GPS des Smartphones, solange es Werte liefert.': 'External GPS improves accuracy and replaces the phone GPS as long as it delivers values.',
   'GPS-Abtastrate': 'GPS sampling rate',
+  Satelliten: 'Satellites',
   'Gaspedal anlernen': 'Teach accelerator',
   'Gaspedal angelernt': 'Accelerator taught',
   'Gaspedal-Kennlinie anlernen': 'Teach accelerator travel',
