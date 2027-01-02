@@ -720,7 +720,7 @@
     <string name="inner_sensor">internal Android</string>
     <string name="racebox">RaceBox</string>
     <string name="status_turns">Rotate the status</string>
-    <string name="status_turns_detail">Name, device and values alternate every 5 seconds. While measuring, accuracy and OBD sampling rate are shown. Without automatic rotation tap GPS to switch.</string>
+    <string name="status_turns_detail">Name, device and values alternate every 4 seconds. While measuring, accuracy and OBD sampling rate are shown. Without automatic rotation tap GPS to switch.</string>
     <string name="say_spot_last">Last time here: %1$s</string>
     <string name="share_link">Interactive link</string>
     <string name="share_link_detail">Interactive report in the browser, no app and no upload</string>
@@ -808,6 +808,7 @@
     <string-array name="news_1_28">
         <item>Live values: distance within the split, slope and estimated power</item>
         <item>Smart selection: “Measure” shows the values that suit the goal</item>
+        <item>Sharing: comparison report for two runs, power curve also in the report of a single run</item>
         <item>Garage: delete all runs and statistics of a car at once</item>
         <item>Teach the accelerator: the app knows the actual pedal travel and detects full load reliably, found under Devices, OBD adapter</item>
         <item>Sampling rate of GPS and OBD: measured, in the status bar and in the run details</item>
@@ -971,6 +972,11 @@
     <string name="share_step_get">Install Nullhundert (iPhone or Android)</string>
     <string name="share_step_save">Save the file on the phone</string>
     <string name="share_step_open">In the app choose “Import file” under “Runs”</string>
+    <string name="share_pair">Comparison report</string>
+    <string name="share_pair_pdf">Power curve, times and charts of both runs overlaid</string>
+    <string name="share_pair_page">For desktop browsers, use the PDF on mobile devices</string>
+    <string name="share_pair_place">The comparison report contains no location data.</string>
+    <string name="report_gap">Run 1 minus run 2</string>
     <string name="report_peaks">Highest values</string>
     <string name="report_obd">Vehicle data, highest values</string>
     <string name="report_curves">Charts</string>

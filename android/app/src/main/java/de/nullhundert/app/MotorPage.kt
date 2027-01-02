@@ -244,8 +244,8 @@ fun promptForPair(context: Context, runs: List<SavedRun>, infos: List<EngineInfo
     }
 }.trimEnd()
 
-private val TORQUE = Color(0xFFB35A00) to Color(0xFFFF9F0A)
-private val POWER = Color(0xFF0060DF) to Color(0xFF4C9BFF)
+internal val TORQUE = Color(0xFFB35A00) to Color(0xFFFF9F0A)
+internal val POWER = Color(0xFF0060DF) to Color(0xFF4C9BFF)
 
 /** Orange, das sich auch auf hellen Kacheln gut lesen lässt. */
 internal val torqueColor @Composable get() = if (isSystemInDarkTheme()) TORQUE.second else TORQUE.first
@@ -254,12 +254,12 @@ internal val torqueColor @Composable get() = if (isSystemInDarkTheme()) TORQUE.s
 private fun Title(text: String, modifier: Modifier = Modifier) = Text(text, modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
 
 /** Untere Achse: Drehzahl, bei Elektroautos ohne Drehzahl das Tempo in der gewählten Einheit */
-private class Axis(val round: Int, val step: Int, val unit: String, val wide: Int, val ticks: Pair<Int, Int>)
+internal class Axis(val round: Int, val step: Int, val unit: String, val wide: Int, val ticks: Pair<Int, Int>)
 
-private val EngineInfo.axis get() = if (electric) Axis(20, 1, Units.name, 150, 20 to 50) else Axis(1000, 50, rpmUnit, 6000, 1000 to 2000)
+internal val EngineInfo.axis get() = if (electric) Axis(20, 1, Units.name, 150, 20 to 50) else Axis(1000, 50, rpmUnit, 6000, 1000 to 2000)
 
 /** Bringt die Kurven in die gewählten Einheiten. */
-private fun EngineInfo.inUnit(): EngineInfo {
+internal fun EngineInfo.inUnit(): EngineInfo {
     if (!(electric && Units.mph) && !Units.kw) return this
     fun turn(x: Int) = if (electric) Units.toUnit(x.toDouble()).roundToInt() else x
     fun turn(rows: List<RpmPoint>) = rows.map { RpmPoint(turn(it.rpm), it.value) }
@@ -267,7 +267,7 @@ private fun EngineInfo.inUnit(): EngineInfo {
 }
 
 /** Bereich der unteren Achse */
-private fun spanOf(info: EngineInfo, other: EngineInfo?): Pair<Int, Int> {
+internal fun spanOf(info: EngineInfo, other: EngineInfo?): Pair<Int, Int> {
     val all = (info.torque + other?.torque.orEmpty()).map { it.rpm }
     val round = info.axis.round
     return (if (info.electric) 0 else all.min() / round * round) to (all.max() + round - 1) / round * round
@@ -380,6 +380,13 @@ private fun RowScope.Legend(name: String, value: String, at: String, color: Pair
     }
 }
 
+/** Woher die Werte der Leistungskurve stammen */
+@StringRes
+internal fun originOf(run: SavedRun, info: EngineInfo, grossCurve: Boolean): Int {
+    val without = if ((run.car?.ccm ?: 0) > 0) !grossCurve else run.info.net
+    return if (info.electric) R.string.power_electric else if (!info.measured) R.string.power_from_weight else if (without) R.string.power_less_friction else R.string.power_reported
+}
+
 /** run und raw sind die gezeigte, im Vergleich die hervorgehobene Fahrt, second ist dann die andere. front = 0 oder 1 sagt, welche hervorgehoben ist, onFront wählt sie. heat gibt es nur bei einer einzelnen Fahrt. */
 @Composable
 internal fun PowerCurve(run: SavedRun, raw: EngineInfo, second: EngineInfo? = null, heat: HeatEffect? = null, grossCurve: Boolean = Runs.grossCurve, front: Int = 0, onFront: ((Int) -> Unit)? = null) = InfoCard {
@@ -405,18 +412,14 @@ internal fun PowerCurve(run: SavedRun, raw: EngineInfo, second: EngineInfo? = nu
         info.pedal?.let { Soft(stringResource(R.string.power_pedal, number(it))) }
         if (!info.full || (info.pedal ?: 100.0) < 92) Soft(stringResource(if (info.full) R.string.power_counts else R.string.power_partial))
         val known = (run.car?.ccm ?: 0) > 0
-        val without = if (known) !grossCurve else run.info.net
         Soft(
             listOfNotNull(
-                stringResource(
-                    if (info.electric) R.string.power_electric else if (!info.measured) R.string.power_from_weight
-                    else if (without) R.string.power_less_friction else R.string.power_reported
-                ),
+                stringResource(originOf(run, info, grossCurve)),
                 if (heat != null && heat.per10 < -1) stringResource(R.string.power_heat, number(Units.toPower(-heat.per10)), heat.count, Units.powerName) else null,
                 if (info.measured && !run.info.net && !known) stringResource(R.string.friction_needs_ccm) else null
             ).joinToString(" ")
         )
-        if (info.measured && known) SwitchLine(stringResource(R.string.friction_switch), without) { Runs.grossCurve = !it }
+        if (info.measured && known) SwitchLine(stringResource(R.string.friction_switch), !grossCurve) { Runs.grossCurve = !it }
     }
 }
 
@@ -632,7 +635,8 @@ private fun Values(run: SavedRun, wanted: List<ObdValue>) {
 }
 
 @Composable
-internal fun stateName(run: SavedRun) = run.info.car?.mod?.let { it.note.ifEmpty { stringResource(R.string.car_modified) } } ?: stringResource(R.string.stock_word)
+internal fun stateName(run: SavedRun) = stateName(LocalContext.current, run)
+internal fun stateName(context: Context, run: SavedRun) = run.info.car?.mod?.let { it.note.ifEmpty { context.getString(R.string.car_modified) } } ?: context.getString(R.string.stock_word)
 
 internal fun driven(run: SavedRun) = PowerEstimate.of(run, Runs.all)?.takeIf { it.missing == null }?.let { Garage.toPs(it.kw) }
 
