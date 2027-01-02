@@ -31,7 +31,7 @@ import {
 import { driveChannels, loadPoints } from './fahrt';
 import { LockProvider } from './griff';
 import { estimate } from './leistung';
-import { CarPicker, CheckRow, DragSheet, SignalPicker, configRows, liveChoice, tilesOf, valueNames } from './konfiguration';
+import { CarPicker, CheckRow, DragSheet, LogoPicker, SignalPicker, configRows, liveChoice, tilesOf, valueNames } from './konfiguration';
 import { pedalShare, taughtOf } from './pedal';
 import { CURVE_STEP, WAY_UNITS, makeDistance, makeSplit } from './messung';
 import { SIGNALS } from './signal';
@@ -1006,6 +1006,7 @@ export function CarSettings({ cfg, onChange }) {
       <Text style={[s.soft, styles.hint]}>{text('Das Widget „Messung“ dient in CarPlay zum Starten, Beenden und Wechseln des Messziels. Die Live-Aktivität zeigt den aktuellen Status und das Ergebnis.')}</Text>
       <Text style={[s.soft, styles.hint]}>{text('Bei verbundenem CarPlay bleibt die Messung auch bei gesperrtem iPhone über das Widget startbar, Geräte bleiben verbunden. Voraussetzung: App einmal bei verbundenem CarPlay öffnen und nicht beenden. Ohne CarPlay wird nur eine laufende Messung fortgesetzt.')}</Text>
       {cfg.carLive && <CarPicker cfg={cfg} onChange={onChange} />}
+      {cfg.stay && <LogoPicker value={cfg.carLogo} onChange={(carLogo) => onChange({ carLogo })} />}
     </DragSheet>
   );
 }

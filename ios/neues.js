@@ -13,6 +13,7 @@ const NEWS = [
     'Smart-Auswahl: „Messen“ zeigt die Werte, die zum Ziel passen',
     'Fahrten: eigene Bezeichnung für jede Fahrt, auch in Vergleich und Berichten',
     'CarPlay: Werte unter der Geschwindigkeit selbst wählbar, auch während die Zeit läuft',
+    'CarPlay: dunkles App-Symbol in der Live-Aktivität, auf Wunsch hell',
     'Apple Watch: eigene Seite mit G-Kreis und Höchstwerten',
     'Teilen: Streckenverlauf nur auf Wunsch im Bericht',
     'Teilen: Vergleichsbericht auf Wunsch mit den Einzelberichten beider Fahrten',

@@ -183,7 +183,7 @@ function Main() {
   const [paywall, setPaywall] = useState(false); // Blatt „Nullhundert PRO“ offen
   const [sharing, setSharing] = useState(null); // { time, drive } oder { pair: true }, solange das Blatt „Teilen“ offen ist
   const [stored, setSettings] = useState({
-    splits: DEFAULT_SPLITS, main: makeSplit(0, 100), range: null, voice: true, idleMinutes: 10, carLive: true, carValues: USUAL, // unter der großen Zahl in CarPlay, siehe autowerte.js
+    splits: DEFAULT_SPLITS, main: makeSplit(0, 100), range: null, voice: true, idleMinutes: 10, carLive: true, carLogo: 'dark', carValues: USUAL, // unter der großen Zahl in CarPlay, siehe autowerte.js
     stay: true /* mit CarPlay nach dem Verlassen startklar */, language: 'auto', unit: 'kmh', exactSpeed: false, power: 'PS', rollout: false,
     cars: [], car: null, // Garage und Nummer des ausgewählten Autos, null = Gast
     guest: null, // seit wann der aktuelle Gast fährt
@@ -566,7 +566,7 @@ function Main() {
           voice: saved.voice ?? s.voice,
           idleMinutes: saved.idleMinutes ?? s.idleMinutes,
           // Bis 1.28.2 konnte beides ohne eigene Wahl aus sein, darum einmal alles an
-          carLive: saved.looks >= 3 ? saved.carLive ?? s.carLive : s.carLive, carValues: validCar(saved.carValues),
+          carLive: saved.looks >= 3 ? saved.carLive ?? s.carLive : s.carLive, carValues: validCar(saved.carValues), carLogo: saved.carLogo === 'light' ? 'light' : 'dark',
           stay: saved.looks >= 3 ? saved.stay ?? s.stay : s.stay,
           language: saved.language ?? s.language,
           unit: saved.unit ?? s.unit, exactSpeed: saved.exactSpeed === true, power: saved.power === 'kW' ? 'kW' : 'PS',
@@ -787,7 +787,7 @@ function Main() {
   useEffect(() => {
     if (!carplay) return;
     try {
-      if (off && ready) return carplay.show({ mode: 'ready', curve: [], fresh: false, goal: 0, active: true, label: main.label, app: true, title: 'Nullhundert', detail: t('Messung starten über CarPlay Widget, iPhone oder Apple Watch App'), short: t('Bereit') });
+      if (off && ready) return carplay.show({ mode: 'ready', curve: [], fresh: false, goal: 0, active: true, label: main.label, app: settings.carLogo, title: 'Nullhundert', detail: t('Messung starten über CarPlay Widget, iPhone oder Apple Watch App'), short: t('Bereit') });
       if (off || (!pro && !demo.current)) return carplay.hide(); // Die Demo zeigt auch, was zu Pro gehört
       const split = result ? headline(result, settings) : main;
       const { label } = split;

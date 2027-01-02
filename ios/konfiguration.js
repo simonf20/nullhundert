@@ -1,11 +1,12 @@
 // Was auf „Messen“ und „Live“ zu sehen ist: Messwerte, Kacheln und die Anzeige beim Messen. Dazu die Blätter in den Einstellungen.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, PanResponder, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
-import { FORCES, Icon, LIVE, SEEN, LinkRow, SwitchRow, tabular, useTheme } from './anzeige';
+import { Animated, Image, PanResponder, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Chips, FORCES, Icon, LIVE, SEEN, LinkRow, SwitchRow, tabular, useTheme } from './anzeige';
 import { MOST, USUAL, carChoice, carName, sampleLine } from './autowerte';
 import { activeCar, current } from './garage';
 import { Grip, LockProvider } from './griff';
 import { VALUES, fitting } from './obd';
+import { LOGO_LOOKS, logoSource } from './logobild';
 import { SIGNALS } from './signal';
 import { unitName } from './einheit';
 import { t, unitText } from './sprache';
@@ -191,6 +192,22 @@ export function CarPicker({ cfg, onChange }) {
   );
 }
 
+/** Symbol der App in der Live-Kachel, solange sie auf den Start wartet */
+export function LogoPicker({ value, onChange }) {
+  const { s } = useTheme();
+  return (
+    <>
+      <Text accessibilityRole="header" style={s.heading}>{t('App-Symbol in CarPlay')}</Text>
+      <View accessible style={[styles.tile, styles.ready]}>
+        <Image source={logoSource(value)} style={styles.logo} />
+        <Text allowFontScaling={false} numberOfLines={1} style={{ color: '#FFFFFF', fontSize: 21, fontWeight: '700' }}>Nullhundert</Text>
+      </View>
+      <Chips value={value} onChange={onChange} choices={LOGO_LOOKS.map(([key, name]) => [key, t(name)])} />
+      <Text style={[s.soft, styles.hint]}>{t('Gilt für die Live-Aktivität in Bereitschaft. Der Symbolstil aus den CarPlay-Einstellungen lässt sich nicht automatisch übernehmen.')}</Text>
+    </>
+  );
+}
+
 /** Blatt „Anzeige – Messwerte“: was nach der Fahrt zu sehen ist. */
 export function ValuePicker({ cfg, onChange }) {
   const { s } = useTheme();
@@ -362,6 +379,8 @@ export function SignalPicker({ cfg, onPick }) {
 
 const styles = StyleSheet.create({
   // So groß wie auf dem Dashboard, in der Farbe der laufenden Messung
+  ready: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', minHeight: 56, gap: 8, marginBottom: 12, backgroundColor: '#1C1C1E', borderWidth: StyleSheet.hairlineWidth, borderColor: '#48484C' },
+  logo: { width: 26, height: 26, borderRadius: 6 },
   tile: { alignSelf: 'center', width: 210, minHeight: 95, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 7, justifyContent: 'center', gap: 2, backgroundColor: '#B35400' },
   page: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 20, gap: 12 },
   hint: { paddingHorizontal: 4, fontSize: 13 },

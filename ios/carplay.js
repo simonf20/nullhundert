@@ -107,9 +107,9 @@ export function renew() {
   failed = 0;
 }
 
-/** Mit app zeigt die Kachel das Symbol der App. */
+/** Mit app zeigt die Kachel das Symbol der App: 'dark' oder 'light'. */
 export function show(wish) {
-  const props = wish.app ? { ...wish, logo: logoUri() } : wish;
+  const props = wish.app ? { ...wish, logo: logoUri(wish.app) } : wish;
   const key = JSON.stringify(props);
   if (current && !alive()) {
     current = null;
