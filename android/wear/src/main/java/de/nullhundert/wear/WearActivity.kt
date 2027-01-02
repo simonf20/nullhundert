@@ -11,14 +11,17 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,8 +34,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -43,6 +49,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.items
+import androidx.wear.compose.foundation.pager.VerticalPager
+import androidx.wear.compose.foundation.pager.rememberPagerState
 import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.ListHeader
@@ -50,6 +58,8 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.RadioButton
 import androidx.wear.compose.material3.RadioButtonDefaults
 import androidx.wear.compose.material3.Text
+import androidx.wear.compose.material3.VerticalPagerScaffold
+import kotlin.math.max
 
 class WearActivity : ComponentActivity() {
 
@@ -72,6 +82,7 @@ class WearActivity : ComponentActivity() {
 }
 
 private val Blue = Color(0xFF4C9BFF)
+private val Orange = Color(0xFFFF9F0A)
 
 /** Farben wie die Hauptkarte auf dem Handy, auf schwarzem Grund. */
 private fun colorOf(mode: String) = when (mode) {
@@ -98,7 +109,11 @@ fun WearApp(phone: Phone) {
             goals = false
         }
     } else {
-        Measure(phone) { goals = true }
+        // Nach oben wischen zeigt den G-Kreis
+        val pages = rememberPagerState { 2 }
+        VerticalPagerScaffold(pages) {
+            VerticalPager(pages) { if (it == 0) Measure(phone) { goals = true } else Forces(phone) }
+        }
     }
 }
 
@@ -166,6 +181,58 @@ private fun Measure(phone: Phone, onGoals: () -> Unit) {
             }
         }
     }
+}
+
+/**
+ * G-Kreis wie unter „Live“. Der Punkt zeigt, wohin es einen drückt: beim Gasgeben nach unten, beim Bremsen nach oben, in der Rechtskurve nach links.
+ * Die Fläche zeigt den stärksten Wert je Richtung, außen stehen die Höchstwerte.
+ */
+@Composable
+private fun Forces(phone: Phone) = BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black), Alignment.Center) {
+    val (push, reach, peaks) = phone.now.circle
+    val ring = minOf(maxWidth, maxHeight) * 0.68f
+    Canvas(Modifier.size(ring)) {
+        val middle = Offset(size.width / 2, size.height / 2)
+        val radius = size.minDimension / 2 - 1.dp.toPx()
+        // Der Ring ist das Ende der Skala (1,2 g), stärkere Kräfte stehen am Rand
+        fun place(p: Offset) = Offset(-p.x, p.y) * (radius / max(1.2f, p.getDistance())) + middle
+        drawCircle(Blue, radius, middle, alpha = 0.1f)
+        drawCircle(Blue, radius, middle, alpha = 0.6f, style = Stroke(2.dp.toPx()))
+        val line = 1.dp.toPx()
+        for (part in listOf(1.2f, 2.4f)) drawCircle(Blue, radius / part, middle, alpha = 0.3f, style = Stroke(line))
+        drawLine(Blue, middle - Offset(radius, 0f), middle + Offset(radius, 0f), line, alpha = 0.3f)
+        drawLine(Blue, middle - Offset(0f, radius), middle + Offset(0f, radius), line, alpha = 0.3f)
+        if (reach.size > 1) {
+            val area = Path()
+            reach.map(::place).forEachIndexed { i, p -> if (i == 0) area.moveTo(p.x, p.y) else area.lineTo(p.x, p.y) }
+            area.close()
+            drawPath(area, Blue, alpha = 0.25f)
+            drawPath(area, Blue, style = Stroke(2.dp.toPx(), join = StrokeJoin.Round))
+        }
+        if (push != null) {
+            drawCircle(Color.Black, 7.5.dp.toPx(), place(push))
+            drawCircle(Orange, 6.dp.toPx(), place(push))
+        }
+    }
+    val side = (minOf(maxWidth, maxHeight) - ring) / 2
+    for ((i, place) in listOf(Alignment.TopCenter, Alignment.CenterStart, Alignment.CenterEnd, Alignment.BottomCenter).withIndex()) {
+        val value = peaks.getOrNull(i) ?: "–"
+        if (i == 1 || i == 2) Column(Modifier.align(place).width(side), horizontalAlignment = Alignment.CenterHorizontally) { Peak(value) }
+        else Row(Modifier.align(place).height(side), Arrangement.spacedBy(3.dp), Alignment.CenterVertically) { Peak(value) }
+    }
+    // Was gerade wirkt, steht oben links im Kreis. Dort ist der Punkt nur beim Bremsen in einer Rechtskurve.
+    if (push != null) Text(
+        String.format(LocalConfiguration.current.locales[0], "%.2f g", push.getDistance()), Modifier.offset(-ring * 0.2f, -ring * 0.2f), Orange, style = style(16, FontWeight.Bold)
+    ) else Text(
+        if (phone.card.on) phone.card.title else stringResource(R.string.forces_idle), Modifier.width(ring * 0.8f).background(Color.Black.copy(alpha = 0.6f), CircleShape),
+        Color(0xFFC8C8CE), textAlign = TextAlign.Center, style = style(12, FontWeight.Normal)
+    )
+}
+
+@Composable
+private fun Peak(value: String) {
+    Text("max.", color = Color(0xFFA5A5AD), maxLines = 1, style = style(9, FontWeight.Normal))
+    Text(value, color = Color.White, maxLines = 1, style = style(13))
 }
 
 /** Auswahl, was beim Messen groß dasteht. */

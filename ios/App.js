@@ -43,7 +43,7 @@ import { PedalTeacher, needsPedal, pedalShare, taughtNow } from './pedal';
 import { ObdPace, expectedRate } from './takt';
 import { SpotCaller, alike, approach, approachText, startOf } from './startpunkt';
 import { promptFor, promptForPair } from './motortext';
-import { GMap, GMaps, forcesOf } from './gkarte';
+import { GMap, GMaps, forcesOf, wristForces } from './gkarte';
 import { Rahmen, choose, setLongList } from './rahmen';
 import {
   CarSettings, DriveDetails, EnginePage, GoalSettings, LanguageSettings, DemoSettings, LookSettings, MeasurePage, NewSplit, Page, PowerCard, RunDetails, RunsPage, SettingsPage, SpeedPage, StartSettings, driveTitle, mainCard,
@@ -760,6 +760,8 @@ function Main() {
     return [!gps.on ? -1 : gps.good ? 1 : gps.fair ? 2 : -1, aligned ? 1 : settling ? 2 : -1, onObd.on ? (onObd.untaught ? 2 : 1) : onObd.lost && Date.now() - onObd.lost < 600000 ? -1 : 0];
   };
   const dotNames = ['GPS', t('Kalib.'), 'OBD'];
+  const maxNow = useRef(null);
+  maxNow.current = () => (demo.current ? demoMax : maxOf(settings, runs));
   const nearNow = useRef('');
   nearNow.current = nearText;
   useEffect(() => {
@@ -769,7 +771,7 @@ function Main() {
       const { kmh, gps } = now;
       const byWay = settings.main.meters && watch.active;
       remote.current?.live({
-        dots: dotsNow.current().join(), dotNames: dotNames.join(),
+        dots: dotsNow.current().join(), dotNames: dotNames.join(), ...wristForces(now, maxNow.current(), gText),
         // Bei einer Strecke als Ziel zählt zuerst der Weg
         speed: byWay ? `${Math.round(watch.meters)}` : gps ? `${shown(kmh)}` : '–', speedUnit: byWay ? 'm' : unitName(), forces: nearNow.current ? nearNow.current : byWay ? `${shown(kmh)} ${unitName()}` : gps ? gLine(now) : '', seconds: watch.seconds === null ? '' : `${decimal(Math.floor(watch.seconds * 10) / 10, 1)} s`,
       });

@@ -3,4 +3,5 @@
     <string name="open_phone">Nullhundert auf dem Smartphone öffnen</string>
     <string name="start">Starten</string>
     <string name="goal">Ziel</string>
+    <string name="forces_idle">Werte während der Messung</string>
 </resources>

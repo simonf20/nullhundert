@@ -3,4 +3,5 @@
     <string name="open_phone">Open Nullhundert on your phone</string>
     <string name="start">Start</string>
     <string name="goal">Goal</string>
+    <string name="forces_idle">Values while measuring</string>
 </resources>
