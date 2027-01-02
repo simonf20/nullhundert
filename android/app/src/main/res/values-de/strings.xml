@@ -1049,6 +1049,8 @@
     <string name="values_after">Messwerte nach der Fahrt</string>
     <string name="obd_data_via">Fahrzeugdaten (OBD)</string>
     <string name="about">ca. %1$s</string>
+    <string name="satellites">Satelliten</string>
+    <string name="density_altitude">Dichtehöhe</string>
     <string name="gps_rate">GPS-Abtastrate</string>
     <string name="obd_rate_rpm">OBD-Abtastrate Drehzahl</string>
     <string name="obd_rate_guess">OBD-Abtastrate, geschätzt</string>
