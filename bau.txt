@@ -1,0 +1,2 @@
+BUILD SUCCESSFUL in 40s
+-rw-r--r-- 1 runner runner 29358063 Jan  2 12:57 ../test/wear.apk
