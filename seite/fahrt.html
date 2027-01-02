@@ -216,6 +216,7 @@ if (D === 0) D = (function (words) {
   var both = D.pair && D.pair.runs.map(function (r, i) {
     return el('div', {}, [
       el('div', {}, [key(i), r.name]),
+      r.label && el('div', { style: 'font-weight:600', text: r.label }),
       el('div', { 'class': 'big' }, [r.value, el('small', { text: r.unit })]),
       r.side && el('div', { text: r.side })
     ].concat([r.time, r.car, r.note].filter(Boolean).map(function (x) { return el('div', { 'class': 'soft', text: x }); })));

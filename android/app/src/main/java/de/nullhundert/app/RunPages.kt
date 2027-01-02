@@ -22,13 +22,16 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
@@ -59,6 +62,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
@@ -124,7 +129,7 @@ private fun Owner(car: Car?) {
 private fun RunRow(run: SavedRun, range: Split?, shapes: ListItemShapes, showOwner: Boolean, onClick: () -> Unit) = SegmentedListItem(
     onClick = onClick, shapes = shapes, colors = listColors(),
     leadingContent = if (!showOwner) null else { { Owner(run.car) } },
-    supportingContent = { Text((if (run.info.favorite.isNullOrEmpty()) "" else (range?.label ?: "${run.reach} ${Units.name}") + ", ") + stringResource(R.string.clock, format("HH:mm", run.time)) + if (run.info.demo) ", ${stringResource(R.string.demo)}" else "") },
+    supportingContent = { Text((if (run.info.given == null) "" else (range?.label ?: "${run.reach} ${Units.name}") + ", ") + stringResource(R.string.clock, format("HH:mm", run.time)) + if (run.info.demo) ", ${stringResource(R.string.demo)}" else "") },
     trailingContent = {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (!run.valid) {
@@ -144,7 +149,7 @@ private fun RunRow(run: SavedRun, range: Split?, shapes: ListItemShapes, showOwn
             }
         }
     }
-) { Starred(run.info.favorite, run.info.favorite?.ifEmpty { null } ?: range?.label ?: "${run.reach} ${Units.name}") }
+) { Starred(run.info.favorite, run.info.given ?: range?.label ?: "${run.reach} ${Units.name}") }
 
 /** Name in der Liste, bei Favoriten mit Stern davor */
 @Composable
@@ -168,7 +173,7 @@ private fun clockSpan(drive: Drive) =
 private fun DriveRow(drive: Drive, shapes: ListItemShapes, showOwner: Boolean, onClick: () -> Unit) = SegmentedListItem(
     onClick = onClick, shapes = shapes, colors = listColors(),
     leadingContent = if (!showOwner) null else { { Owner(drive.vehicle) } },
-    supportingContent = { Text(clockSpan(drive) + if (drive.demo) ", ${stringResource(R.string.demo)}" else "") },
+    supportingContent = { Text((if (drive.given == null) "" else "${stringResource(R.string.drive_title)}, ") + clockSpan(drive) + if (drive.demo) ", ${stringResource(R.string.demo)}" else "") },
     trailingContent = {
         Text(
             distanceText(drive.meters), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold,
@@ -178,45 +183,63 @@ private fun DriveRow(drive: Drive, shapes: ListItemShapes, showOwner: Boolean, o
 ) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Icon(painterResource(R.drawable.route), null, Modifier.size(18.dp), MaterialTheme.colorScheme.primary)
-        Starred(drive.favorite, drive.favorite?.ifEmpty { null } ?: stringResource(R.string.drive_title))
+        Starred(drive.favorite, drive.given ?: stringResource(R.string.drive_title))
     }
 }
 
-/** Zeile über den Kacheln eines Favoriten: Stern und Name */
+/** Zeile über den Kacheln: Stern eines Favoriten und die eigene Bezeichnung. Antippen ändert sie, leer = keine. */
 @Composable
-private fun FavoriteLine(favorite: String?) {
-    if (favorite == null) return
-    Row(Modifier.padding(horizontal = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-        Icon(painterResource(R.drawable.star_full), null, Modifier.size(20.dp), StarColor)
-        Text(favorite.ifEmpty { stringResource(R.string.favorite) }, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
-    }
-}
-
-/** Knopf am Ende der Seite, der eine Fahrt zum Favoriten macht. favorite = Name, null ohne Stern */
-@Composable
-private fun FavoriteCard(time: Long, favorite: String?, onChange: (String?) -> Unit) = Column(Modifier.fillMaxWidth().clip(CardShape).background(MaterialTheme.colorScheme.surfaceBright)) {
+private fun NameLine(starred: Boolean, name: String?, onName: (String) -> Unit) {
+    var asking by rememberSaveable { mutableStateOf(false) }
     val blue = MaterialTheme.colorScheme.primary
     Row(
-        Modifier.fillMaxWidth().clickable(role = Role.Button) { onChange(if (favorite == null) "" else null) }.padding(horizontal = 20.dp, vertical = 16.dp),
-        Arrangement.spacedBy(10.dp), Alignment.CenterVertically
+        Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = stringResource(R.string.name_change), role = Role.Button) { asking = true }.padding(horizontal = 4.dp, vertical = 6.dp),
+        Arrangement.spacedBy(8.dp), Alignment.CenterVertically
     ) {
-        Icon(painterResource(if (favorite == null) R.drawable.star else R.drawable.star_full), null, Modifier.size(22.dp), if (favorite == null) blue else StarColor)
-        Text(stringResource(if (favorite == null) R.string.favorite_add else R.string.favorite_remove), color = blue, style = MaterialTheme.typography.bodyLarge)
+        if (starred) Icon(painterResource(R.drawable.star_full), null, Modifier.size(20.dp), StarColor)
+        if (name == null) Text(stringResource(R.string.name_add), color = blue, style = MaterialTheme.typography.bodyLarge) else {
+            Text(name, Modifier.weight(1f, fill = false), maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+            Icon(painterResource(R.drawable.edit), null, Modifier.size(18.dp), blue)
+        }
     }
-    if (favorite != null) Box(Modifier.padding(horizontal = 20.dp).padding(bottom = 12.dp)) { FavoriteName(time, favorite, onChange) }
+    if (asking) NameDialog(name.orEmpty(), { asking = false }, onName)
 }
 
-/** Feld für den Namen eines Favoriten, gesichert wird bei jeder Eingabe. */
 @Composable
-private fun FavoriteName(time: Long, name: String, onChange: (String) -> Unit) {
-    var text by rememberSaveable(time) { mutableStateOf(name) }
-    OutlinedTextField(
-        text, {
-            text = it.take(40)
-            onChange(text.trim())
-        },
-        Modifier.fillMaxWidth().padding(vertical = 6.dp), label = { Text(stringResource(R.string.favorite_name)) }, placeholder = { Text(stringResource(R.string.favorite_hint)) }, singleLine = true
+private fun NameDialog(name: String, onClose: () -> Unit, onName: (String) -> Unit) {
+    var text by rememberSaveable { mutableStateOf(name) }
+    val save = {
+        onClose()
+        onName(text.trim())
+    }
+    AlertDialog(
+        onDismissRequest = onClose,
+        confirmButton = { TextButton(save) { Text(stringResource(R.string.save)) } },
+        dismissButton = { TextButton(onClose) { Text(stringResource(R.string.cancel)) } },
+        title = { Text(stringResource(R.string.name_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    text, { text = it.take(LONGEST_NAME) }, Modifier.fillMaxWidth(), placeholder = { Text(stringResource(R.string.name_hint)) }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { save() })
+                )
+                Soft(stringResource(R.string.name_text))
+            }
+        }
     )
+}
+
+private const val LONGEST_NAME = 60 // Zeichen
+
+/** Knopf am Ende der Seite, der eine Fahrt zum Favoriten macht */
+@Composable
+private fun FavoriteCard(on: Boolean, onChange: (Boolean) -> Unit) = Row(
+    Modifier.fillMaxWidth().clip(CardShape).background(MaterialTheme.colorScheme.surfaceBright).clickable(role = Role.Button) { onChange(!on) }.padding(horizontal = 20.dp, vertical = 16.dp),
+    Arrangement.spacedBy(10.dp), Alignment.CenterVertically
+) {
+    val blue = MaterialTheme.colorScheme.primary
+    Icon(painterResource(if (on) R.drawable.star_full else R.drawable.star), null, Modifier.size(22.dp), if (on) StarColor else blue)
+    Text(stringResource(if (on) R.string.favorite_remove else R.string.favorite_add), color = blue, style = MaterialTheme.typography.bodyLarge)
 }
 
 /** Zeilen mit Name, Wert und einem blasseren Zusatz, etwa der Unsicherheit. */
@@ -270,7 +293,7 @@ fun DrivePage(
     val data = remember(points) { points?.let { DriveRecorder.channels(it, drive.obd).travel(CarData.taught(drive.owner)) } }
     val player = remember(data) { data?.let { Player(it.speed.size, it.step, Player.DRIVE) } }
     val (meters, unit) = distanceText(drive.meters).split(' ')
-    FavoriteLine(drive.favorite)
+    NameLine(drive.favorite != null, drive.given) { Runs.rename(drive, it) }
     InfoCard {
         Text("${stringResource(R.string.drive_title)}, ${clockSpan(drive)}", style = MaterialTheme.typography.titleMedium)
         Hero(meters, unit)
@@ -294,7 +317,7 @@ fun DrivePage(
         )
     )
     CarCard(state, drive.vehicle, onCar)
-    FavoriteCard(drive.time, drive.favorite) { Runs.favor(drive, it) }
+    FavoriteCard(drive.favorite != null) { Runs.favor(drive, it) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -503,7 +526,7 @@ fun RunPage(
     val timings = run.timings().toList()
     var jump by remember(opened.time) { mutableStateOf<Jump?>(null) } // angetippter Höchstwert
     val player = remember(opened.time) { Player(Track.finer(opened, opened.result.curve.size - 1f).toInt() + 1, Track.stepOf(opened), Player.RUN) }
-    FavoriteLine(opened.info.favorite)
+    NameLine(opened.info.favorite != null, opened.info.given) { Runs.rename(opened, it) }
     RunValues(
         run, state.splits, picked, jump,
         onPick = {
@@ -543,7 +566,7 @@ fun RunPage(
     ForceCard(opened.forces, opened.info.forces.isEmpty())
     PowerEstimate.of(run, state.runs)?.let { PowerCard(it, onLoad) }
     CarCard(state, run.car, onCar)
-    FavoriteCard(opened.time, opened.info.favorite) { Runs.favor(opened, it) }
+    FavoriteCard(opened.info.favorite != null) { Runs.favor(opened, it) }
 }
 
 /** Ob der Lauf zählt, dazu GPS, Steigung und Höhe. */

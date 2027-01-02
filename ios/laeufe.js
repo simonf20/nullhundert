@@ -382,6 +382,9 @@ export function date(run) {
 /** Datum und Uhrzeit ohne Zusatz, für Kacheln */
 export const moment = (run) => `${shortDate(new Date(run.time))}, ${clock(run)}`;
 
+/** Eigene Bezeichnung einer Fahrt oder Aufzeichnung, leer ohne. Bis 1.28.3 gab es sie nur bei Favoriten. */
+export const nameOf = (entry) => entry.name || entry.fav?.name || '';
+
 export function fileName(run) {
   const d = new Date(run.time);
   const day = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;

@@ -23,7 +23,7 @@ import { SharePage } from './teilen';
 import { Effort, Hill } from './fahrwerte';
 import { DriveRecorder, dropPoints, loadPoints, savePoints } from './fahrt';
 import {
-  bestRun, clock, comparison, counted, date, isBest, headline, headlineText, headlineSide, headlineUnit, headlineValue, inRuns, parseSplit, peaks, sortSplits, spoken, spokenResult, summary, thin, timingFor, lastTimes, wayOf,
+  bestRun, clock, comparison, counted, date, isBest, headline, headlineText, headlineSide, headlineUnit, headlineValue, inRuns, nameOf, parseSplit, peaks, sortSplits, spoken, spokenResult, summary, thin, timingFor, lastTimes, wayOf,
 } from './laeufe';
 import { ReplayMap } from './abspielen';
 import { startDemo } from './demo';
@@ -114,11 +114,11 @@ const withSide = ({ side, ...card }) => (side ? { ...card, label: `${card.label}
 
 const freshLoad = (last) => (last && Date.now() - last.time < LOAD_FRESH ? last.load : undefined);
 
-/** Demos verdrängen keine echten Läufe, Favoriten bleiben immer. */
+/** Demos verdrängen keine echten Läufe, Favoriten und benannte Fahrten bleiben immer. */
 function keep(list, most = MAX_RUNS, mostDemos = MAX_DEMOS) {
   let real = 0;
   let demos = 0;
-  return list.filter((r) => r.fav || (r.demo ? ++demos <= mostDemos : ++real <= most));
+  return list.filter((r) => r.fav || r.name || (r.demo ? ++demos <= mostDemos : ++real <= most));
 }
 
 /** Fahrzeugdaten, die gerade angezeigt werden. Die Demo zeigt sie auch ohne Adapter. */
@@ -1000,11 +1000,12 @@ function Main() {
 
   /** Öffnet, was zu Pro gehört, sonst das Blatt dazu. Mit der Demo lässt sich alles ansehen. */
   const withPro = (action, free = false) => (...args) => (pro || free ? action(...args) : setPaywall(true));
+  const shareButton = (what, free) => ({ symbol: 'square.and.arrow.up', label: t('Teilen'), onPress: withPro(() => setSharing(what), free) });
 
   /** Fahrt oder Aufzeichnung teilen, kind wie im Blatt „Teilen“ */
   async function shareAs(entry, isDrive, kind) {
     try {
-      const name = isDrive ? `${t('Aufzeichnung')} ${date(entry)}` : `${headlineText(entry, inRuns(settings))}, ${date(entry)}`;
+      const name = `${nameOf(entry) ? `${nameOf(entry)}: ` : ''}${isDrive ? `${t('Aufzeichnung')} ${date(entry)}` : `${headlineText(entry, inRuns(settings))}, ${date(entry)}`}`;
       if (kind === 'link') {
         const link = linkOf(isDrive ? driveReport(entry, await loadPoints(entry.time), settings) : runReport(entry, settings));
         return await Share.share({ url: link }, { subject: name }); // nur die Adresse, sonst landet beim Kopieren auch der Name im Browser
@@ -1210,7 +1211,7 @@ function Main() {
   const seenRuns = runsOf(runs, settings).filter((r) => pro || r.demo);
   const engineRuns = seenRuns.filter((r) => hasEngine(r, carOf(r, settings)));
   const engineRun = engineRuns.find((r) => r.time === engineOfRun) ?? engineRuns[0] ?? null;
-  const about = (r) => `${r.fav ? `★ ${r.fav.name ? `${r.fav.name}: ` : ''}` : ''}${headline(r, inRuns(settings)).label}, ${headlineValue(r, inRuns(settings))} ${headlineUnit(r, inRuns(settings))}`;
+  const about = (r) => `${r.fav ? '★ ' : ''}${nameOf(r) ? `${nameOf(r)}: ` : ''}${headline(r, inRuns(settings)).label}, ${headlineValue(r, inRuns(settings))} ${headlineUnit(r, inRuns(settings))}`;
   // Vergleich: zwei beliebige Fahrten des Profils. Ohne Wahl die der Analyse, sonst die neueste, und dazu die passendste andere.
   const allRuns = seenRuns;
   const keepSpot = (r) => {
@@ -1279,9 +1280,11 @@ function Main() {
       },
     };
   };
-  /** Stern und Name einer Fahrt oder Aufzeichnung */
-  const favorRun = (r, fav) => setRuns((all) => all.map((x) => (x.time === r.time ? { ...x, fav } : x)));
-  const favorDrive = (d, fav) => setSettings((s) => ({ ...s, drives: s.drives.map((x) => (x.time === d.time ? { ...x, fav } : x)) }));
+  /** Stern und Bezeichnung einer Fahrt oder Aufzeichnung. Der Stern trug bis 1.28.3 auch den Namen, darum wandert der hier mit. */
+  const star = (x, fav) => ({ ...x, fav, name: nameOf(x) || undefined });
+  const label = (x, name) => ({ ...x, fav: x.fav && { name: '' }, name: name || undefined });
+  const changeRun = (change) => (r, value) => setRuns((all) => all.map((x) => (x.time === r.time ? change(x, value) : x)));
+  const changeDrive = (change) => (d, value) => setSettings((s) => ({ ...s, drives: s.drives.map((x) => (x.time === d.time ? change(x, value) : x)) }));
   const pages = [
     {
       key: 'measure',
@@ -1306,7 +1309,7 @@ function Main() {
       title: t('Analyse'),
       profile,
       menu: view === 'run' ? engineMenu : undefined,
-      action: view === 'compare' && second ? { symbol: 'square.and.arrow.up', label: t('Teilen'), onPress: withPro(() => setSharing({ pair: true }), first.demo && second.demo) } : undefined,
+      action: view === 'compare' && second ? shareButton({ pair: true }, first.demo && second.demo) : undefined,
       content: (
         <EnginePage
           view={view} onView={setView} onTool={withPro(setTool)} compare={compare} locked={!pro} onPro={() => setPaywall(true)}
@@ -1401,12 +1404,8 @@ function Main() {
       key: 'drive',
       title: driveTitle(drive),
       onClose: () => setOpenedDrive(null),
-      action: {
-        symbol: 'square.and.arrow.up',
-        label: t('Teilen'),
-        onPress: withPro(() => setSharing({ time: drive.time, drive: true }), drive.demo),
-      },
-      content: <DriveDetails drive={drive} runs={runs} cfg={settings} onFavorite={favorDrive} onMap={withPro(setMap, drive.demo)} onOpen={open} onDelete={confirmDeleteDrive} onCar={(d) => chooseCarFor(d, true)} />,
+      action: shareButton({ time: drive.time, drive: true }, drive.demo),
+      content: <DriveDetails drive={drive} runs={runs} cfg={settings} onFavorite={changeDrive(star)} onName={changeDrive(label)} onMap={withPro(setMap, drive.demo)} onOpen={open} onDelete={confirmDeleteDrive} onCar={(d) => chooseCarFor(d, true)} />,
     });
   }
   if (run) {
@@ -1414,12 +1413,8 @@ function Main() {
       key: 'run',
       title: date(run),
       onClose: () => setOpened(null),
-      action: {
-        symbol: 'square.and.arrow.up',
-        label: t('Teilen'),
-        onPress: withPro(() => setSharing({ time: run.time }), run.demo),
-      },
-      content: <RunDetails run={run} runs={runs} cfg={settings} onFavorite={favorRun} onDelete={confirmDelete} onSpot={!run.demo && startOf(run) ? keepSpot : undefined} onCar={chooseCarFor} onMap={withPro(setMap, run.demo)}
+      action: shareButton({ time: run.time }, run.demo),
+      content: <RunDetails run={run} runs={runs} cfg={settings} onFavorite={changeRun(star)} onName={changeRun(label)} onDelete={confirmDelete} onSpot={!run.demo && startOf(run) ? keepSpot : undefined} onCar={chooseCarFor} onMap={withPro(setMap, run.demo)}
           onEngine={hasEngine(run, carOf(run, settings)) && !openedDrive ? withPro(() => {
             setOpened(null);
             setEngine(run.time);

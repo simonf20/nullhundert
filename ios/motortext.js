@@ -1,7 +1,7 @@
 // Texte zur Motoranalyse und der Text, den man an Claude oder eine andere KI weitergeben kann.
 import { shown, unitName } from './einheit';
 import { carName, carOf, current } from './garage';
-import { date, headline, headlineUnit, headlineValue, sec, steps } from './laeufe';
+import { date, headline, headlineUnit, headlineValue, nameOf, sec, steps } from './laeufe';
 import { CURVE_STEP } from './messung';
 import { VALUES } from './obd';
 import { decimal, t, unitText } from './sprache';
@@ -104,7 +104,7 @@ export const promptFor = (run, info, car, cfg) => [t(PROMPT), '', ...linesFor(ru
 export function promptForPair(runs, infos, settings, cfg) {
   const lines = [t(PROMPT_PAIR)];
   runs.forEach((run, n) => {
-    lines.push('', `## ${t('Fahrt {x}', { x: n + 1 })}, ${date(run)}`);
+    lines.push('', `## ${[t('Fahrt {x}', { x: n + 1 }), nameOf(run), date(run)].filter(Boolean).join(', ')}`);
     const { grade } = run.road ?? {};
     if (grade !== null && grade !== undefined) lines.push(`${t('Steigung')}: ${one(grade * 100)} %`);
     const tens = steps(run);

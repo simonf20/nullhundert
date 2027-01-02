@@ -22,7 +22,11 @@ data class Drive(
     val car: Car? = null, val guest: Long = 0, val demo: Boolean = false, val obd: List<ObdValue> = emptyList(),
     /** Name als Favorit, leer ohne Namen, null = kein Favorit */
     val favorite: String? = null,
+    /** Eigene Bezeichnung, siehe given */
+    val name: String? = null,
 ) {
+    /** Eigene Bezeichnung, null ohne. Bis 1.28.3 gab es sie nur bei Favoriten. */
+    val given get() = (name ?: favorite)?.ifEmpty { null }
     val end get() = time + (seconds * 1000).toLong()
     /** Mit dem Foto und den Werten von heute, der Umbau bleibt der von damals. */
     val vehicle get() = Runs.latest(car)
@@ -30,7 +34,7 @@ data class Drive(
 
     /** Gleiches Format wie auf dem iPhone, auch für den Export. */
     fun toJson(): JSONObject = JSONObject().put("time", time).put("seconds", seconds).put("meters", meters).put("max", max.toJson())
-        .put("climb", climb).put("altitude", altitude).put("car", car?.let(Exchange::carJson)).put("guest", guest).put("demo", demo).put("fav", favorite)
+        .put("climb", climb).put("altitude", altitude).put("car", car?.let(Exchange::carJson)).put("guest", guest).put("demo", demo).put("fav", favorite).put("name", name)
         .put("obd", if (obd.isEmpty()) null else JSONArray(obd.map { it.key }))
 }
 
