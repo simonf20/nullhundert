@@ -41,7 +41,12 @@ runs=[run(36e5,3.55)+CAR,run(40e5,3.7)+CAR,f"{int(now-42e5)}|110.0|S100_0:2.9:0.
 runs=[re.sub(r'^(\d+)\.0',r'\1',r) for r in runs]
 xml='<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n<map><string name="language">de</string><string name="list">'+escape('\n'.join(runs)).replace('\n','&#10;')+'</string><string name="cars">'+escape('[{"id":"rs3","make":"Audi","model":"RS3","ccm":2480,"fuel":"B","drive":"A","width":185,"height":144,"stock":{"kw":294,"nm":500,"kg":1575}}]')+'</string><string name="car">rs3</string><boolean name="exactSpeed" value="true" /></map>'
 def seed(): S(f'run-as {A} sh -c "mkdir -p shared_prefs && cat > shared_prefs/runs.xml"',xml.encode())
-S(f'am start -W -n {A}/.MainActivity'); time.sleep(6); pic('00_a'); tap('Next',scroll=0); pic('00_b'); tap('Next',scroll=0); tap('Next',scroll=0); pic('00_c'); tap('Let',scroll=0); pic('00_d')
+S(f'am start -W -n {A}/.MainActivity'); time.sleep(6); 
+pic('t0')
+for k in range(4): tap('Next',scroll=0); time.sleep(1); pic(f't{k+1}')
+tap('Done',scroll=0); time.sleep(2); pic('p0')
+for k in range(3): tap('Next',scroll=0); time.sleep(1); pic(f'p{k+1}')
+tap('Done',scroll=0); time.sleep(1); pic('p4')
 S(f'am start -W -n {A}/.MainActivity'); time.sleep(3); S(f'am force-stop {A}'); seed()
 S(f'am start -W -n {A}/.MainActivity'); time.sleep(5); pic('01_messen_gast')
 sh('push','test/foto.jpg','/sdcard/Pictures/foto.jpg'); S('am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/foto.jpg'); S('content call --uri content://media --method scan_volume --arg external_primary')
@@ -129,9 +134,15 @@ try:
         back()
     def teile(n,ziel):
         tap('Teilen',desc=True,scroll=0); pic(n); tap('PDF',scroll=0); time.sleep(9); hol('e',ziel); zu()
-    demo('Beschleunigung',34,[(12,'c1')])
-    reiter(945); hoch(); erste(); tap('Bezeichnung hinzuf',scroll=0); pic('n2'); S('input text Trocken'); time.sleep(1); pic('n3'); tap('Sichern',scroll=0); pic('n4'); tap('Trocken',scroll=0); pic('n5'); [S('input keyevent 67') for _ in range(8)]; pic('n6'); tap('Sichern',scroll=0); pic('n7')
-    back(); tap('Aufzeichnung',scroll=0); time.sleep(2); tap('Bezeichnung hinzuf',scroll=0); S('input text Runde'); tap('Sichern',scroll=0); pic('n8'); back(); pic('n9')
+    print(S(f'run-as {A} cat shared_prefs/pro.xml'))
+    reiter(135); hoch(); zahnrad()
+    for k in range(4): runter()
+    pic('s0'); tap('Tutorial PRO',scroll=4); time.sleep(1); pic('s1'); tap('Überspringen',scroll=0); time.sleep(1); pic('s2'); back()
+    reiter(675); hoch(); tap('Vergleich',scroll=0); tap('Teilen',desc=True,scroll=0); pic('v0')
+    n=[x for x in nodes() if x[0]=='PDF']; b=n[1][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(14); hol('v','paar.pdf'); pic('v1'); zu()
+    n=[x for x in nodes() if x[0].startswith('Interaktiver')]; b=n[1][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(6); hol('v','paar.html'); pic('v2'); zu(); back()
+    S(f'am force-stop {A}'); S(f"run-as {A} sed -i s/done/open/ shared_prefs/pro.xml"); S(f'am start -W -n {A}/.MainActivity'); time.sleep(5); pic('q0'); S('input keyevent BACK'); time.sleep(1); pic('q1')
+    S(f'am force-stop {A}'); S(f'am start -W -n {A}/.MainActivity'); time.sleep(5); pic('q2')
     names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
     for x in names:
         t=S(f'run-as {A} cat files/{x}.txt')
