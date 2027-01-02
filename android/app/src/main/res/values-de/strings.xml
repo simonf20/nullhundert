@@ -583,16 +583,22 @@
     <string name="ok">OK</string>
     <string name="news">Neu in dieser Version</string>
     <string name="version">Version %1$s</string>
-    <string name="guide">Kurzanleitung</string>
-    <string name="guide_mount">Smartphone fixieren</string>
-    <string name="guide_mount_text">Das Smartphone rutschfest befestigen, vorzugsweise in einer Halterung. Eigenbewegungen verfälschen die Messung.</string>
-    <string name="guide_start_text">Das Smartphone nicht mehr bewegen und im Stillstand warten, bis „Bereit“ erscheint.</string>
-    <string name="guide_drive">Messfahrt</string>
-    <string name="guide_drive_text">Die Zeitmessung startet und endet automatisch. Messfahrten nur auf dafür zugelassenen und freien Strecken durchführen.</string>
+    <string name="guide">Tutorial</string>
+    <string name="guide_pro">Tutorial PRO</string>
+    <string name="guide_prepare">Vorbereiten</string>
+    <string name="guide_prepare_text">Das Smartphone rutschfest fixieren. Unter „Messen“ oben rechts das Ziel wählen, zum Beispiel 0-100 km/h.</string>
+    <string name="guide_measure_text">„Messung starten“ antippen und im Stand warten, bis „Bereit“ erscheint. Die Zeit startet beim Losfahren und endet am Ziel von selbst. Nur auf dafür zugelassenen und freien Strecken.</string>
+    <string name="guide_live_text">Geschwindigkeit, g-Kräfte und Höchstwerte in Echtzeit, auch ohne Messung.</string>
+    <string name="guide_runs_text">Jede Messung wird gespeichert. Antippen zeigt Zeiten, Diagramme und Karte. Dort lässt sich auch eine Bezeichnung vergeben.</string>
+    <string name="guide_settings_text">Das Symbol oben rechts öffnet Fahrzeuge, Kacheln, Optik und dieses Tutorial. „Demo starten“ zeigt alle Funktionen ohne Fahrt.</string>
     <string name="guide_more">Externe Geräte</string>
-    <string name="guide_more_text">Externes GPS (RaceBox, dragy) erhöht die Messgenauigkeit. Ein OBD-Adapter mit Bluetooth LE liefert Drehmoment, Ladedruck und Fehlercodes. Beides ist optional und wird unter „Geräte“ verbunden.</string>
+    <string name="guide_devices_text">In den Einstellungen unter „Geräte“ verbinden: RaceBox oder dragy für genaueres GPS, OBD-Adapter (Bluetooth LE) für Drehmoment, Ladedruck und Fehlercodes.</string>
+    <string name="guide_car_text">Nullhundert in Android Auto oder auf der Uhr öffnen: Messung starten und beenden, Ziel wechseln, Ergebnisse ansehen. Das Smartphone bleibt fixiert.</string>
+    <string name="guide_engine_text">„Fahrt“ zeigt Leistungskurve, Motorzustand und Schaltpunkte (mit OBD-Adapter), „Vergleich“ zwei Fahrten übereinander, „Tools“ Berechnungen und Fehlercodes.</string>
+    <string name="guide_share_text">Das Symbol steht oben rechts in jeder Fahrt und im Vergleich: Bericht als PDF oder interaktiver Link, Messwerte als CSV.</string>
     <string name="guide_page">Seite %1$d von %2$d</string>
     <string name="guide_go">Fertig</string>
+    <string name="guide_skip">Überspringen</string>
     <string name="car_goal">Ziel</string>
     <string name="area_drive">Antrieb</string>
     <string name="area_chassis">Fahrwerk</string>
@@ -812,6 +818,8 @@
         <item>Live-Werte: Strecke im Messbereich, Steigung und geschätzte Leistung</item>
         <item>Smart-Auswahl: „Messen“ zeigt die Werte, die zum Ziel passen</item>
         <item>Fahrten: eigene Bezeichnung für jede Fahrt, auch in Vergleich und Berichten</item>
+        <item>Teilen: Vergleichsbericht auf Wunsch mit den Einzelberichten beider Fahrten</item>
+        <item>Tutorial zum ersten Start und zu PRO, jederzeit in den Einstellungen</item>
         <item>Teilen: Vergleichsbericht zu zwei Fahrten, Leistungskurve auch im Bericht einer Fahrt</item>
         <item>Garage: alle Fahrten und Statistiken eines Fahrzeugs auf einmal löschen</item>
         <item>Gaspedal anlernen: Die App erkennt den tatsächlichen Pedalweg und Volllast zuverlässig, zu finden unter Geräte, OBD-Adapter</item>
@@ -976,9 +984,11 @@
     <string name="share_step_get">Nullhundert installieren (iPhone oder Android)</string>
     <string name="share_step_save">Datei auf dem Smartphone speichern</string>
     <string name="share_step_open">In der App unter „Fahrten“ die Funktion „Datei importieren“ wählen</string>
-    <string name="share_pair">Vergleichsbericht</string>
     <string name="share_pair_pdf">Leistungskurve, Zeiten und Verläufe beider Fahrten übereinander</string>
     <string name="share_pair_page">Für Desktop-Browser, auf Mobilgeräten das PDF verwenden</string>
+    <string name="share_full">Vergleich mit Einzelberichten</string>
+    <string name="share_full_pdf">Erst der Vergleich, danach der ausführliche Bericht zu jeder Fahrt</string>
+    <string name="share_full_page">Umschalten zwischen Vergleich, Fahrt 1 und Fahrt 2, für Desktop-Browser</string>
     <string name="share_pair_place">Der Vergleichsbericht enthält keine Standortdaten.</string>
     <string name="report_gap">Fahrt 1 minus Fahrt 2</string>
     <string name="report_peaks">Höchstwerte</string>
@@ -1039,10 +1049,6 @@
     <string name="move_down">Nach unten</string>
     <string name="ai_hint_pair">Übergibt Fragestellung und Messwerte beider Fahrten als Text, z.\u00A0B. an die Claude-App. Die Übertragung erfolgt erst nach Auswahl der App.</string>
     <string name="ai_prompt_pair">Du bist Kfz-Meister und Motorentechniker. Unten stehen zwei Beschleunigungsläufe zum Vergleich, aufgezeichnet mit der App Nullhundert.\n\nBitte beurteile:\n1. Welche Fahrt war schneller, und in welchem Bereich entsteht der Unterschied?\n2. Woran liegt es am ehesten: Start und Traktion, Schalten, Leistung, Ladedruck, Zündung, Temperaturen, Steigung oder Wetter?\n3. Wirkt eine der Fahrten auffällig, und welche Messung würde mehr Klarheit bringen?\n\nTrenne klar zwischen dem, was die Werte belegen, und Vermutungen. Ist eine Angabe für dieses Fahrzeug unbekannt, sag das.</string>
-    <string name="guide_level">Kalibrierung</string>
-    <string name="guide_level_text">Die Ausrichtung wird im Stillstand automatisch bestimmt und beim Beschleunigen verfeinert. Manuell erfolgt sie über „Kalibrierung“ in der Statuszeile.</string>
-    <string name="guide_after">Auswertung</string>
-    <string name="guide_after_text">„Fahrten“ enthält Zeiten und Diagramme, „Analyse“ den Vergleich zweier Fahrten und die Motordaten. Auswahl und Reihenfolge der Kacheln werden in den Einstellungen festgelegt.</string>
     <string name="still_phone">Smartphone nicht bewegen</string>
     <string name="still_box">RaceBox nicht bewegen</string>
     <string name="values_during">Messwerte während der Fahrt</string>

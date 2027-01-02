@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -57,6 +56,7 @@ import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.PathParser
@@ -348,7 +348,7 @@ fun NewsPage(version: String, padding: PaddingValues) = Page(padding) {
     }
 }
 
-// --- Startkarten ---
+// --- Tutorial ---
 
 private class Ink(val line: Color, val soft: Color, val ink: Color, val ground: Color, val card: Color, val accent: Color)
 
@@ -358,101 +358,168 @@ private fun DrawScope.path(d: String, color: Color, width: Float, fill: Color? =
     drawPath(path, color, style = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round, pathEffect = dash))
 }
 
-private fun DrawScope.words(text: String, x: Float, y: Float, size: Float, color: Color, center: Boolean = false) = drawIntoCanvas {
+private fun DrawScope.words(text: String, x: Float, y: Float, size: Float, color: Color, center: Boolean = false, right: Boolean = false) = drawIntoCanvas {
     val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
     paint.color = color.toArgb()
     paint.textSize = size
     paint.typeface = Faces.bold
-    if (center) paint.textAlign = android.graphics.Paint.Align.CENTER
+    if (center || right) paint.textAlign = if (right) android.graphics.Paint.Align.RIGHT else android.graphics.Paint.Align.CENTER
     it.nativeCanvas.drawText(text, x, y, paint)
 }
 
 val Amber = Color(0xFFFF9F0A)
 
-/** Kleine Zeichnungen, 260 mal 190. */
-private fun DrawScope.picture(page: Int, ink: Ink, ready: String) {
-    when (page) {
-        0 -> {
-            path("M40 164h180", ink.line, 8f)
-            path("M108 164v-20h44v20M80 128v26M180 128v26", ink.soft, 8f)
-            drawRoundRect(ink.ground, Offset(92f, 22f), Size(76f, 126f), CornerRadius(14f))
-            drawRoundRect(ink.accent, Offset(92f, 22f), Size(76f, 126f), CornerRadius(14f), Stroke(6f))
-            path("M106 118C116 90 132 72 154 60", Amber, 7f)
-        }
-        1 -> {
-            drawCircle(ink.ground, 66f, Offset(130f, 95f))
-            drawCircle(ink.line, 66f, Offset(130f, 95f), style = Stroke(4f))
-            drawCircle(ink.line, 32f, Offset(130f, 95f), style = Stroke(4f))
-            path("M130 78V22M112 40l18-20l18 20", ink.accent, 8f)
-            drawCircle(Amber, 11f, Offset(130f, 95f))
-            drawCircle(Color(0xFF1B7A35), 20f, Offset(190f, 146f))
-            path("M181 147l7 7l12-14", Color.White, 5f)
-        }
-        2 -> {
-            drawRoundRect(Color(0xFF1B7A35), Offset(30f, 34f), Size(200f, 122f), CornerRadius(22f))
-            drawCircle(Color.White, 6f, Offset(54f, 62f))
-            words(ready, 70f, 69f, 20f, Color.White)
-            words("0", 50f, 130f, 52f, Color.White)
-            words("km/h", 90f, 130f, 20f, Color.White)
-        }
-        3 -> {
-            path("M36 58h188", ink.soft, 4f, dash = PathEffect.dashPathEffect(floatArrayOf(2f, 12f)))
-            path("M36 160C84 112 132 76 224 44", Amber, 12f)
-            drawCircle(ink.card, 11f, Offset(184f, 58f))
-            drawCircle(ink.accent, 11f, Offset(184f, 58f), style = Stroke(6f))
-            words("${Garage.decimal(4.03, 2)} s", 196f, 102f, 30f, ink.ink, center = true)
-        }
-        4 -> {
-            path("M36 24v132h192", ink.line, 6f)
-            path("M44 148C84 96 134 62 220 44", ink.accent, 9f)
-            path("M44 150C92 110 142 84 220 72", Amber, 7f, dash = PathEffect.dashPathEffect(floatArrayOf(4f, 14f)))
-            words("−${Garage.decimal(0.12, 2)} s", 176f, 134f, 26f, ink.ink, center = true)
-        }
-        else -> {
-            drawRoundRect(ink.ground, Offset(24f, 76f), Size(92f, 74f), CornerRadius(16f))
-            drawRoundRect(ink.accent, Offset(24f, 76f), Size(92f, 74f), CornerRadius(16f), Stroke(6f))
-            path("M52 58a26 26 0 0 1 36 0M40 42a44 44 0 0 1 60 0", ink.accent, 6f)
-            words("GPS", 70f, 121f, 22f, ink.ink, center = true)
-            path("M150 76h86l-12 74h-62z", Amber, 6f, fill = ink.ground)
-            words("OBD", 193f, 121f, 22f, ink.ink, center = true)
-        }
+private val Ready = Color(0xFF1B7A35)
+
+// Dieselben Zeichen wie in der App, 26 mal 26
+private const val GEAR = "M4 8h9M19 8h3M4 18h3M13 18h9M13.4 8a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0-5.2 0M7.4 18a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0-5.2 0"
+private const val CAR = "M4 17.5v-4.5l2.4-5.5h13.2L22 13v4.5zM4 13h18M7 17.5v2.5M19 17.5v2.5"
+private val TAB_SIGNS = listOf(
+    "M4.5 15a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0-17 0M13 15v-4.5M10.5 3h5M13 3v3.5", "M5 20a10 10 0 1 1 16 0M13 14l4-5",
+    "M8 9V6.5h7V9M11.5 6.5V4M9 4h5M6.5 9h9l2.5 3h2.5v-2h2v9h-2v-2H18l-2.5 3H9l-2.5-3zM6.5 14h-3M3.5 11v6", "M9 7h12M9 13h12M9 19h12M4.5 7h.01M4.5 13h.01M4.5 19h.01"
+)
+
+/** Ein Zeichen der App, x und y sind seine Mitte */
+private fun DrawScope.sign(d: String, x: Float, y: Float, color: Color) = translate(x - 13, y - 13) { path(d, color, 2.2f) }
+
+private fun DrawScope.box(x: Float, y: Float, width: Float, height: Float, radius: Float, color: Color, border: Color? = null) {
+    drawRoundRect(color, Offset(x, y), Size(width, height), CornerRadius(radius))
+    if (border != null) drawRoundRect(border, Offset(x, y), Size(width, height), CornerRadius(radius), Stroke(6f))
+}
+
+/** Unterer Rand der App mit den vier Reitern, tab ist hervorgehoben. Darüber liegt der Inhalt, 260 mal 130. */
+private fun DrawScope.tabs(ink: Ink, tab: Int) {
+    box(10f, 142f, 240f, 46f, 23f, ink.ground)
+    TAB_SIGNS.forEachIndexed { i, d ->
+        if (i == tab) box(18f + i * 57, 146f, 53f, 38f, 19f, ink.accent)
+        sign(d, 44.5f + i * 57, 165f, if (i == tab) ink.card else ink.soft)
     }
 }
 
-private val CARDS = listOf(
-    R.string.guide_mount to R.string.guide_mount_text, R.string.guide_level to R.string.guide_level_text, R.string.start to R.string.guide_start_text,
-    R.string.guide_drive to R.string.guide_drive_text, R.string.guide_after to R.string.guide_after_text, R.string.guide_more to R.string.guide_more_text
+private fun seconds(value: Double) = "${Garage.decimal(value, 2)} s"
+
+private class Card(val title: Int, val text: Int, val draw: DrawScope.(Ink) -> Unit)
+
+/** Kleine Zeichnungen, 260 mal 190. Auf der App steht, wo etwas zu finden ist. */
+private fun startCards(ready: String) = listOf(
+    Card(R.string.guide_prepare, R.string.guide_prepare_text) { ink ->
+        path("M40 164h180", ink.line, 8f)
+        path("M108 164v-20h44v20M80 128v26M180 128v26", ink.soft, 8f)
+        box(92f, 22f, 76f, 126f, 14f, ink.ground, ink.accent)
+        path("M106 118C116 90 132 72 154 60", Amber, 7f)
+    },
+    Card(R.string.car_tab_measure, R.string.guide_measure_text) { ink ->
+        tabs(ink, 0)
+        box(10f, 4f, 240f, 126f, 22f, Ready)
+        drawCircle(Color.White, 6f, Offset(36f, 34f))
+        words(ready, 50f, 41f, 20f, Color.White)
+        words("0", 30f, 106f, 56f, Color.White)
+        words("km/h", 72f, 106f, 20f, Color.White)
+    },
+    Card(R.string.live, R.string.guide_live_text) { ink ->
+        tabs(ink, 1)
+        path("M34 112a50 50 0 1 1 76 0", ink.line, 9f)
+        path("M34 112a50 50 0 0 1 56-79", Amber, 9f)
+        words("86", 72f, 90f, 36f, ink.ink, center = true)
+        words("km/h", 72f, 110f, 14f, ink.soft, center = true)
+        for (radius in listOf(48f, 24f)) drawCircle(ink.line, radius, Offset(188f, 74f), style = Stroke(4f))
+        path("M188 74v32", Amber, 6f)
+        drawCircle(Amber, 9f, Offset(188f, 106f))
+    },
+    Card(R.string.runs, R.string.guide_runs_text) { ink ->
+        tabs(ink, 3)
+        listOf("0-100 km/h" to 4.03, "80-120 km/h" to 2.71, "0-200 km/h" to 14.66).forEachIndexed { i, (name, value) ->
+            box(10f, 4f + i * 43, 240f, 38f, 12f, ink.ground)
+            words(name, 24f, 28.5f + i * 43, 15f, ink.soft)
+            words(seconds(value), 236f, 29f + i * 43, 17f, ink.ink, right = true)
+        }
+    },
+    Card(R.string.settings, R.string.guide_settings_text) { ink ->
+        tabs(ink, -1)
+        drawCircle(ink.accent, 16f, Offset(28f, 24f))
+        translate(18f, 14f) { scale(0.77f, Offset.Zero) { path(CAR, ink.card, 2.4f) } }
+        box(54f, 17f, 84f, 14f, 7f, ink.line)
+        drawCircle(ink.accent, 22f, Offset(228f, 24f))
+        sign(GEAR, 228f, 24f, ink.card)
+        for ((y, width) in listOf(62f to 104f, 98f to 74f)) {
+            box(10f, y, 240f, 30f, 11f, ink.ground)
+            box(24f, y + 10, width, 10f, 5f, ink.line)
+            path("M230 ${y + 9}l6 6-6 6", ink.soft, 3f)
+        }
+    }
 )
 
-/** Karten zum Durchwischen, beim ersten Öffnen und später unter „Kurzanleitung“. */
+private val PRO_CARDS = listOf(
+    Card(R.string.guide_more, R.string.guide_devices_text) { ink ->
+        box(24f, 76f, 92f, 74f, 16f, ink.ground, ink.accent)
+        path("M52 58a26 26 0 0 1 36 0M40 42a44 44 0 0 1 60 0", ink.accent, 6f)
+        words("GPS", 70f, 121f, 22f, ink.ink, center = true)
+        path("M150 76h86l-12 74h-62z", Amber, 6f, fill = ink.ground)
+        words("OBD", 193f, 121f, 22f, ink.ink, center = true)
+    },
+    Card(R.string.pro_car, R.string.guide_car_text) { ink ->
+        box(14f, 38f, 160f, 108f, 16f, ink.ground, ink.soft)
+        box(28f, 52f, 132f, 80f, 10f, ink.accent)
+        words("0-100 km/h", 94f, 84f, 14f, ink.card, center = true)
+        words(seconds(4.03), 94f, 114f, 28f, ink.card, center = true)
+        path("M204 66v-26h28v26M204 122v26h28v-26", ink.soft, 6f, fill = ink.line)
+        drawCircle(ink.ground, 31f, Offset(218f, 94f))
+        drawCircle(ink.accent, 31f, Offset(218f, 94f), style = Stroke(6f))
+        words(Garage.decimal(4.0, 1), 218f, 100f, 17f, ink.ink, center = true)
+    },
+    Card(R.string.motor, R.string.guide_engine_text) { ink ->
+        tabs(ink, 2)
+        path("M20 10v112h222", ink.line, 5f)
+        path("M36 84C54 40 82 34 124 34S204 42 232 64", Amber, 7f)
+        path("M36 110C86 92 136 44 186 22S222 20 232 28", ink.accent, 7f)
+    },
+    Card(R.string.share, R.string.guide_share_text) { ink ->
+        box(66f, 10f, 120f, 170f, 12f, ink.ground)
+        box(78f, 22f, 96f, 40f, 8f, ink.accent)
+        words(seconds(4.03), 126f, 49f, 19f, ink.card, center = true)
+        path("M82 108C104 84 134 76 170 72", Amber, 5f)
+        path("M82 128h88M82 144h88M82 160h56", ink.line, 6f)
+        drawCircle(ink.accent, 27f, Offset(196f, 146f))
+        translate(184f, 134f) {
+            path("M8.6 10.7l6.8-3.9M8.6 13.3l6.8 3.9M6 14.6a2.6 2.6 0 1 0 0-5.2a2.6 2.6 0 0 0 0 5.2M18 8.1a2.6 2.6 0 1 0 0-5.2a2.6 2.6 0 0 0 0 5.2M18 21.1a2.6 2.6 0 1 0 0-5.2a2.6 2.6 0 0 0 0 5.2", ink.card, 2f)
+        }
+    }
+)
+
+/** Tutorial in Karten: beim allerersten Öffnen, mit pro zu den Funktionen von PRO. onDone kommt nach der letzten Karte und beim Überspringen. */
 @Composable
-fun GuidePage(padding: PaddingValues, onDone: () -> Unit) {
-    val pager = rememberPagerState { CARDS.size }
+fun GuidePage(padding: PaddingValues, pro: Boolean, onDone: () -> Unit) {
+    val ready = stringResource(R.string.phase_ready)
+    val cards = remember(pro, ready) { if (pro) PRO_CARDS else startCards(ready) }
+    val pager = rememberPagerState { cards.size }
     val scope = rememberCoroutineScope()
     val colors = MaterialTheme.colorScheme
     val ink = Ink(colors.outlineVariant, colors.onSurfaceVariant, colors.onSurface, colors.surfaceContainerHigh, colors.surfaceContainerLowest, colors.primary)
-    val ready = stringResource(R.string.phase_ready)
-    Column(Modifier.fillMaxSize().padding(padding).padding(bottom = 16.dp)) {
+    Column(Modifier.fillMaxSize().padding(padding).padding(bottom = 8.dp)) {
         HorizontalPager(pager, Modifier.weight(1f)) { page ->
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp, vertical = 16.dp), Arrangement.spacedBy(14.dp),
                 Alignment.CenterHorizontally
             ) {
                 Box(Modifier.background(ink.card, CardShape).padding(horizontal = 20.dp, vertical = 24.dp)) {
-                    Canvas(Modifier.size(260.dp, 190.dp)) { scale(density, Offset.Zero) { picture(page, ink, ready) } }
+                    Canvas(Modifier.size(260.dp, 190.dp)) { scale(density, Offset.Zero) { cards[page].draw(this, ink) } }
                 }
                 Spacer(Modifier.height(4.dp))
-                Text(stringResource(CARDS[page].first), fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, style = MaterialTheme.typography.headlineMedium)
-                Text(stringResource(CARDS[page].second), color = colors.onSurfaceVariant, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(cards[page].title), fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, style = MaterialTheme.typography.headlineMedium)
+                Text(stringResource(cards[page].text), color = colors.onSurfaceVariant, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
             }
         }
-        val place = stringResource(R.string.guide_page, pager.currentPage + 1, CARDS.size)
+        val place = stringResource(R.string.guide_page, pager.currentPage + 1, cards.size)
         Row(Modifier.fillMaxWidth().padding(vertical = 18.dp).semantics { contentDescription = place }, Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
-            repeat(CARDS.size) { Box(Modifier.size(8.dp).background(if (it == pager.currentPage) colors.primary else colors.outlineVariant, CircleShape)) }
+            repeat(cards.size) { Box(Modifier.size(8.dp).background(if (it == pager.currentPage) colors.primary else colors.outlineVariant, CircleShape)) }
         }
-        val last = pager.currentPage == CARDS.lastIndex
+        val last = pager.currentPage == cards.lastIndex
         Button({ if (last) onDone() else scope.launch { pager.animateScrollToPage(pager.currentPage + 1) } }, Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 56.dp)) {
             Text(stringResource(if (last) R.string.guide_go else R.string.next), style = MaterialTheme.typography.titleMedium)
+        }
+        // Auf der letzten Karte bleibt der Platz frei, damit „Fertig“ nicht springt
+        Box(Modifier.fillMaxWidth().padding(top = 4.dp).height(48.dp), Alignment.Center) {
+            if (!last) TextButton(onDone) { Text(stringResource(R.string.guide_skip), style = MaterialTheme.typography.titleMedium) }
         }
     }
 }

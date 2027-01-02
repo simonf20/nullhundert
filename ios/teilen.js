@@ -17,10 +17,17 @@ const GROUPS = [
   ]],
 ];
 
-const PAIR = [['Vergleichsbericht', [
-  ['pdf', 'PDF', 'Leistungskurve, Zeiten und Verläufe beider Fahrten übereinander'],
-  ['html', 'Interaktiver Bericht (HTML)', 'Für Desktop-Browser, auf Mobilgeräten das PDF verwenden'],
-]]];
+// Full = mit den Berichten zu beiden Fahrten
+const PAIR = [
+  ['Vergleich', [
+    ['pdf', 'PDF', 'Leistungskurve, Zeiten und Verläufe beider Fahrten übereinander'],
+    ['html', 'Interaktiver Bericht (HTML)', 'Für Desktop-Browser, auf Mobilgeräten das PDF verwenden'],
+  ]],
+  ['Vergleich mit Einzelberichten', [
+    ['pdfFull', 'PDF', 'Erst der Vergleich, danach der ausführliche Bericht zu jeder Fahrt'],
+    ['htmlFull', 'Interaktiver Bericht (HTML)', 'Umschalten zwischen Vergleich, Fahrt 1 und Fahrt 2, für Desktop-Browser'],
+  ]],
+];
 
 /** onShare(kind) liefert ein Promise, solange zeigt die Zeile, dass gearbeitet wird. Ohne Weg gibt es kein GPX. pair = Bericht zu zwei Fahrten */
 export function SharePage({ hasTrack, pair, onShare }) {
