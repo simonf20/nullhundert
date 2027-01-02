@@ -37,6 +37,8 @@ def run(ago,k,v0=165):
     return f"{now-ago}|118.2|S0_50:{t(50):.3f}:0.04:NaN,S0_100:{t(100):.3f}:0.04:NaN|{','.join(f'{x:.1f}' for x in c)}|0.21"
 br=[110-i*3.3 for i in range(34)]+[0,0]
 CAR='|{"car":{"id":"rs3","make":"Audi","model":"RS3","stock":{"kw":294,"nm":500,"kg":1575}}}'
+WAY='"track":[' + ','.join(f'[{i/2},{48.76+i*3e-4:.6f},{11.42+(i*i)*1e-5:.6f}]' for i in range(40)) + ']'
+CAR=CAR[:-1]+','+WAY+'}'
 runs=[run(36e5,3.55)+CAR,run(40e5,3.7)+CAR,f"{int(now-42e5)}|110.0|S100_0:2.9:0.05:41.8|{','.join(f'{x:.1f}' for x in br)}|NaN",run(90e6,3.8),run(200e6,4.0),run(5e6,5.2)+'|{"demo":true,"guest":0}']
 runs=[re.sub(r'^(\d+)\.0',r'\1',r) for r in runs]
 xml='<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n<map><string name="language">de</string><string name="list">'+escape('\n'.join(runs)).replace('\n','&#10;')+'</string><string name="cars">'+escape('[{"id":"rs3","make":"Audi","model":"RS3","ccm":2480,"fuel":"B","drive":"A","width":185,"height":144,"stock":{"kw":294,"nm":500,"kg":1575}}]')+'</string><string name="car">rs3</string><boolean name="exactSpeed" value="true" /></map>'
@@ -136,10 +138,6 @@ try:
         tap('Teilen',desc=True,scroll=0); pic(n); tap('PDF',scroll=0); time.sleep(9); hol('e',ziel); zu()
     def nimm(t,k,ziel,w):
         n=[x for x in nodes() if x[0].startswith(t)]; b=n[k][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(w); hol('v',ziel); zu()
-    S(f'am force-stop {A}'); x=S(f'run-as {A} cat shared_prefs/runs.xml'); x=x if isinstance(x,str) else x.decode()
-    way='[' + ','.join(f'[{i},{48.76+i*3e-4:.6f},{11.42+(i*i)*1e-5:.6f}]' for i in range(40)) + ']'
-    print('ohne Strecke', x.count('&quot;track&quot;:[]')); x=x.replace('&quot;track&quot;:[]','&quot;track&quot;:'+way)
-    S(f'run-as {A} sh -c "cat > shared_prefs/runs.xml"',x.encode()); S(f'am start -W -n {A}/.MainActivity'); time.sleep(5)
     reiter(945); hoch(); erste(); tap('Teilen',desc=True,scroll=0); pic('a0'); nimm('Interaktiver Bericht',0,'aus.html',5); tap('Streckenverlauf',scroll=0); pic('a1'); nimm('Interaktiver Bericht',0,'an.html',5); back(); tap('Teilen',desc=True,scroll=0); pic('a2'); back(); back()
     reiter(675); hoch(); tap('Vergleich',scroll=0); tap('Teilen',desc=True,scroll=0); pic('b0'); nimm('Interaktiver Bericht',1,'paar_aus.html',6); tap('Streckenverlauf',scroll=0); pic('b1'); nimm('PDF',1,'paar_an.pdf',14); nimm('Interaktiver Bericht',1,'paar_an.html',6); back()
     names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
