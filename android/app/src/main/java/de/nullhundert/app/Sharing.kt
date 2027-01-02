@@ -36,7 +36,7 @@ import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.suspendCancellableCoroutine
 
 /** Als was sich eine Fahrt teilen lässt. LINK trägt die Fahrt in sich, SEND ist die CSV mit Anleitung, die letzten beiden speichern nur auf dem Handy. */
-enum class ShareKind(val title: Int, val detail: Int, val ending: String, val type: String) {
+enum class ShareKind(val title: Int, val detail: Int, val ending: String, val type: String, val full: Boolean = false) {
     LINK(R.string.share_link, R.string.share_link_detail, "", ""),
     PDF(R.string.share_pdf, R.string.share_pdf_detail, "pdf", "application/pdf"),
     PAGE(R.string.share_page, R.string.share_page_detail, "html", "text/html"),
@@ -44,14 +44,23 @@ enum class ShareKind(val title: Int, val detail: Int, val ending: String, val ty
     CSV(R.string.share_csv, R.string.share_csv_detail, "csv", "text/csv"),
     GPX(R.string.share_gpx, R.string.share_gpx_detail, "gpx", "application/gpx+xml"),
     SAVE_CSV(R.string.share_csv, R.string.share_csv_detail, "csv", "text/csv"),
-    SAVE_GPX(R.string.share_gpx, R.string.share_gpx_detail, "gpx", "application/gpx+xml")
+    SAVE_GPX(R.string.share_gpx, R.string.share_gpx_detail, "gpx", "application/gpx+xml"),
+    PAIR_PDF(R.string.share_pdf, R.string.share_pair_pdf, "pdf", "application/pdf"),
+    PAIR_PAGE(R.string.share_page, R.string.share_pair_page, "html", "text/html"),
+    /** Vergleich und dazu die Berichte zu beiden Fahrten */
+    FULL_PDF(R.string.share_pdf, R.string.share_full_pdf, "pdf", "application/pdf", true),
+    FULL_PAGE(R.string.share_page, R.string.share_full_page, "html", "text/html", true);
+
+    val isPdf get() = ending == "pdf"
 }
 
 /** Seite „Teilen“: erst, was sich jeder ansehen kann, dann die Datei für Nullhundert, dann die reinen Daten. pair = Bericht zu zwei Fahrten */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SharePage(padding: PaddingValues, hasTrack: Boolean, pair: Boolean, busy: ShareKind?, onShare: (ShareKind) -> Unit) = Page(padding) {
-    (if (pair) listOf(R.string.share_pair to listOf(ShareKind.PDF, ShareKind.PAGE)) else listOf(
+    (if (pair) listOf(
+        R.string.comparison to listOf(ShareKind.PAIR_PDF, ShareKind.PAIR_PAGE), R.string.share_full to listOf(ShareKind.FULL_PDF, ShareKind.FULL_PAGE)
+    ) else listOf(
         R.string.share_view to listOf(ShareKind.LINK, ShareKind.PDF, ShareKind.PAGE), R.string.share_app to listOf(ShareKind.SEND),
         R.string.share_data to listOf(ShareKind.CSV, ShareKind.GPX), R.string.share_save to listOf(ShareKind.SAVE_CSV, ShareKind.SAVE_GPX)
     )).forEach { (title, kinds) ->
@@ -61,7 +70,7 @@ fun SharePage(padding: PaddingValues, hasTrack: Boolean, pair: Boolean, busy: Sh
             shown.forEachIndexed { i, kind ->
                 SegmentedListItem(
                     onClick = { if (busy == null) onShare(kind) }, shapes = ListItemDefaults.segmentedShapes(i, shown.size), colors = listColors(),
-                    supportingContent = { Text(stringResource(if (!pair) kind.detail else if (kind == ShareKind.PDF) R.string.share_pair_pdf else R.string.share_pair_page)) },
+                    supportingContent = { Text(stringResource(kind.detail)) },
                     trailingContent = { if (busy == kind) LoadingIndicator(Modifier.size(32.dp)) else Icon(painterResource(R.drawable.chevron_next), null) }
                 ) { Text(stringResource(kind.title)) }
             }
