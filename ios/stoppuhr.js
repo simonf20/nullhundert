@@ -89,6 +89,6 @@ export class Stopwatch {
       this.peakTime = t;
     }
     if (sign * (kmh - (main.brakes ? Math.max(main.to, 0.5) : main.to)) >= 0) this.end = t;
-    else if (t - this.peakTime > (kmh > FAST ? 2 : 1) * STALL || sign * (kmh - this.peak) < -3) this.begin = null;
+    else if (t - this.peakTime > (kmh > FAST ? 2 : 1) * STALL || sign * (kmh - this.peak) < (main.brakes ? -6 : -3)) this.begin = null; // Beim Bremsen springt das GPS stärker
   }
 }
