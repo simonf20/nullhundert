@@ -171,13 +171,16 @@ function runOf(run, settings) {
   };
 }
 
-/** Zwei Fahrten im Vergleich, die zweite ist gestrichelt. Orte sind nicht enthalten. runs = alle Fahrten, für die geschätzte Leistung, full = mit den Berichten zu beiden */
-export const pairReport = (pair, runs, settings, full) => asMain(() => {
+/** Nimmt den Streckenverlauf aus einem Bericht, wenn er nicht mitsoll */
+export const placed = (report, place) => (place ? report : { ...report, track: null });
+
+/** Zwei Fahrten im Vergleich, die zweite ist gestrichelt. runs = alle Fahrten, für die geschätzte Leistung, full = mit den Berichten zu beiden, place = darin auch der Streckenverlauf */
+export const pairReport = (pair, runs, settings, full, place) => asMain(() => {
   const report = pairOf(pair, runs, settings);
   if (!full) return report;
   const details = pair.map((r, i) => {
-    const one = runOf(r, settings);
-    return { ...one, title: `${report.pair.runs[i].name}: ${one.title}`, track: null };
+    const one = placed(runOf(r, settings), place);
+    return { ...one, title: `${report.pair.runs[i].name}: ${one.title}` };
   });
   return { ...report, details, overview: t('Vergleich') };
 });

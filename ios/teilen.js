@@ -1,7 +1,7 @@
 // Blatt „Teilen“: erst, was sich jeder ansehen kann, dann die Datei für Nullhundert, dann die reinen Daten.
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Icon, useTheme } from './anzeige';
+import { Icon, SwitchRow, useTheme } from './anzeige';
 import { t } from './sprache';
 
 const GROUPS = [
@@ -29,14 +29,16 @@ const PAIR = [
   ]],
 ];
 
-/** onShare(kind) liefert ein Promise, solange zeigt die Zeile, dass gearbeitet wird. Ohne Weg gibt es kein GPX. pair = Bericht zu zwei Fahrten */
+/** onShare(kind, place) liefert ein Promise, solange zeigt die Zeile, dass gearbeitet wird. place = Bericht mit Streckenverlauf, bei jedem Öffnen erst einmal aus. Ohne Weg gibt es ihn nicht und kein GPX. pair = Bericht zu zwei Fahrten */
 export function SharePage({ hasTrack, pair, onShare }) {
   const { C, s } = useTheme();
   const [busy, setBusy] = useState(null);
+  const [place, setPlace] = useState(false);
+  const placed = (group) => hasTrack && group === (pair ? 1 : 0); // Der Schalter steht über den Berichten, für die er gilt
   const go = (kind) => {
     if (busy) return;
     setBusy(kind);
-    onShare(kind).finally(() => setBusy(null));
+    onShare(kind, place).finally(() => setBusy(null));
   };
   return (
     <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.page}>
@@ -44,8 +46,9 @@ export function SharePage({ hasTrack, pair, onShare }) {
         <View key={title} style={{ gap: 12 }}>
           <Text accessibilityRole="header" style={[s.heading, !n && { marginTop: 0 }]}>{t(title)}</Text>
           <View style={s.list}>
+            {placed(n) && <SwitchRow first label={t('Streckenverlauf mitsenden')} detail={t('Zeigt im Bericht, wo die Fahrt stattfand')} value={place} onChange={setPlace} />}
             {rows.filter(([kind]) => hasTrack || kind !== 'gpx').map(([kind, name, detail], i) => (
-              <Pressable key={kind} accessibilityRole="button" onPress={() => go(kind)} style={({ pressed }) => [s.row, { minHeight: 64, paddingVertical: 10 }, i > 0 && s.divider, pressed && { opacity: 0.5 }]}>
+              <Pressable key={kind} accessibilityRole="button" onPress={() => go(kind)} style={({ pressed }) => [s.row, { minHeight: 64, paddingVertical: 10 }, (i > 0 || placed(n)) && s.divider, pressed && { opacity: 0.5 }]}>
                 <View style={{ flex: 1 }}>
                   <Text style={s.text}>{t(name)}</Text>
                   <Text style={[s.soft, { fontSize: 15 }]}>{t(detail)}</Text>
@@ -56,7 +59,7 @@ export function SharePage({ hasTrack, pair, onShare }) {
           </View>
         </View>
       ))}
-      <Text style={[s.soft, styles.hint]}>{t(pair ? 'Der Vergleichsbericht enthält keine Standortdaten.' : 'Alle Exporte enthalten Standortdaten. Beim interaktiven Link sind die Messwerte Bestandteil der Adresse, es erfolgt kein Upload.')}</Text>
+      <Text style={[s.soft, styles.hint]}>{t(pair ? 'Der Vergleich selbst enthält keine Standortdaten.' : 'CSV, GPX und „Fahrt exportieren“ enthalten immer Standortdaten. Beim interaktiven Link sind die Messwerte Bestandteil der Adresse, es erfolgt kein Upload.')}</Text>
     </ScrollView>
   );
 }
