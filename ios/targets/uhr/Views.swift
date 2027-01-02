@@ -130,6 +130,27 @@ struct ForceView: View {
     .accessibilityElement(children: .combine)
   }
 
+  /// Weiche geschlossene Linie durch die Punkte, gleich wie outline in gkarte.js
+  private func outline(_ all: [CGPoint]) -> Path {
+    let n = all.count
+    // Griff der Kurve am Punkt p in Richtung seiner Nachbarn, höchstens ein Drittel so lang wie das Stück bis zum nächsten Punkt
+    func grip(_ before: CGPoint, _ p: CGPoint, _ after: CGPoint, _ part: Double, _ sign: Double) -> CGPoint {
+      let (dx, dy) = (after.x - before.x, after.y - before.y)
+      let long = max(0.001, hypot(dx, dy))
+      let reach = sign * min(long / 8, part / 3) / long
+      return CGPoint(x: p.x + dx * reach, y: p.y + dy * reach)
+    }
+    var path = Path()
+    path.move(to: all[0])
+    for i in 0..<n {
+      let (a, b, c, d) = (all[(i + n - 1) % n], all[i], all[(i + 1) % n], all[(i + 2) % n])
+      let part = hypot(c.x - b.x, c.y - b.y)
+      path.addCurve(to: c, control1: grip(a, b, c, part, 1), control2: grip(b, c, d, part, -1))
+    }
+    path.closeSubpath()
+    return path
+  }
+
   private var circle: some View {
     Canvas { context, size in
       let middle = CGPoint(x: size.width / 2, y: size.height / 2)
@@ -150,11 +171,10 @@ struct ForceView: View {
       grid.addLine(to: CGPoint(x: middle.x, y: middle.y + radius))
       context.stroke(grid, with: .color(blue.opacity(0.3)), lineWidth: 1)
       if phone.reach.count > 1 {
-        var area = Path()
-        area.addLines(phone.reach.map(place))
-        area.closeSubpath()
+        let area = outline(phone.reach.map(place))
         context.fill(area, with: .color(blue.opacity(0.25)))
         context.stroke(area, with: .color(blue), style: StrokeStyle(lineWidth: 2, lineJoin: .round))
+        for spot in phone.spots.map(place) { context.fill(Path(ellipseIn: CGRect(x: spot.x - 1.6, y: spot.y - 1.6, width: 3.2, height: 3.2)), with: .color(blue)) }
       }
       if let push = phone.push {
         let p = place(push)

@@ -112,7 +112,7 @@ export const reach = (points) => ({
 });
 
 /**
- * G-Kreis für die Uhr, als Text: push = was gerade wirkt, leer ohne Fahrtrichtung, pushText = dasselbe als Zahl, reach = Umriss der Karte, beides quer,längs in g.
+ * G-Kreis für die Uhr, als Text: push = was gerade wirkt, leer ohne Fahrtrichtung, pushText = dasselbe als Zahl, reach = Umriss der Karte, spots = ihre Punkte, alles quer,längs in g.
  * peaks = Höchstwerte in der Reihenfolge oben, links, rechts, unten wie neben dem großen Kreis. max = gespeicherte Höchstwerte
  */
 export function wristForces({ aligned, forward, right, map }, max, format) {
@@ -123,7 +123,7 @@ export function wristForces({ aligned, forward, right, map }, max, format) {
   };
   const pair = ([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`;
   return {
-    push: aligned ? pair([right, forward]) : '', pushText: aligned ? format(Math.hypot(right, forward)) : '', reach: map.length ? hull(map).map(pair).join(';') : '',
+    push: aligned ? pair([right, forward]) : '', pushText: aligned ? format(Math.hypot(right, forward)) : '', reach: map.length ? hull(map).map(pair).join(';') : '', spots: map.map(pair).join(';'),
     peaks: [high('brake', -forward), high('right', right), high('left', -right), high('gas', forward)].join(';'),
   };
 }
