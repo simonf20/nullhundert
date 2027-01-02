@@ -588,7 +588,7 @@
     <string name="guide">Tutorial</string>
     <string name="guide_pro">Tutorial PRO</string>
     <string name="guide_prepare">Get ready</string>
-    <string name="guide_prepare_text">Mount the phone so it cannot slip. In “Measure”, pick the target at the top right, for example 0-100 km/h.</string>
+    <string name="guide_prepare_text">Mount the phone so it cannot slip. In “Measure”, pick the target at the top right, for example 0-100\u00A0km/h.</string>
     <string name="guide_measure_text">Tap “Start measuring” and wait at a standstill until “Ready” appears. Timing starts when you set off and ends at the target on its own. Only on clear roads where this is permitted.</string>
     <string name="guide_live_text">Speed, g-forces and peak values in real time, even without a measurement.</string>
     <string name="guide_runs_text">Every measurement is saved. Tap one for times, charts and map. You can also give it a name there.</string>

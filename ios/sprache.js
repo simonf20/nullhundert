@@ -634,7 +634,7 @@ const EN = {
   'Favoriten': 'Favourites',
   'Favorit': 'Favourite',
   'Vorbereiten': 'Get ready',
-  'Das Smartphone rutschfest fixieren. Unter „Messen“ oben rechts das Ziel wählen, zum Beispiel 0-100 km/h.': 'Mount the phone so it cannot slip. In “Measure”, pick the target at the top right, for example 0-100 km/h.',
+  'Das Smartphone rutschfest fixieren. Unter „Messen“ oben rechts das Ziel wählen, zum Beispiel 0-100 km/h.': 'Mount the phone so it cannot slip. In “Measure”, pick the target at the top right, for example 0-100 km/h.',
   '„Messung starten“ antippen und im Stand warten, bis „Bereit“ erscheint. Die Zeit startet beim Losfahren und endet am Ziel von selbst. Nur auf dafür zugelassenen und freien Strecken.': 'Tap “Start measuring” and wait at a standstill until “Ready” appears. Timing starts when you set off and ends at the target on its own. Only on clear roads where this is permitted.',
   'Geschwindigkeit, g-Kräfte und Höchstwerte in Echtzeit, auch ohne Messung.': 'Speed, g-forces and peak values in real time, even without a measurement.',
   'Jede Messung wird gespeichert. Antippen zeigt Zeiten, Diagramme und Karte. Dort lässt sich auch eine Bezeichnung vergeben.': 'Every measurement is saved. Tap one for times, charts and map. You can also give it a name there.',

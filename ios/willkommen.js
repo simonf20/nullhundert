@@ -125,7 +125,7 @@ const Engine = ({ C }) => (
   <Screen C={C} tab="engine">
     <Path d="M20 10v112h222" stroke={C.line} strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" fill="none" />
     <Path d="M36 84C54 40 82 34 124 34S204 42 232 64" stroke={ORANGE} strokeWidth={7} strokeLinecap="round" fill="none" />
-    <Path d="M36 110C86 92 136 44 186 22S222 20 232 28" stroke={C.blue} strokeWidth={7} strokeLinecap="round" fill="none" />
+    <Path d="M36 110C86 92 136 44 186 24C204 17 220 20 232 28" stroke={C.blue} strokeWidth={7} strokeLinecap="round" fill="none" />
   </Screen>
 );
 
@@ -143,7 +143,7 @@ const Report = ({ C }) => (
 
 const CARDS = {
   start: [
-    [Phone, 'Vorbereiten', 'Das Smartphone rutschfest fixieren. Unter „Messen“ oben rechts das Ziel wählen, zum Beispiel 0-100 km/h.'],
+    [Phone, 'Vorbereiten', 'Das Smartphone rutschfest fixieren. Unter „Messen“ oben rechts das Ziel wählen, zum Beispiel 0-100 km/h.'],
     [Ready, 'Messen', '„Messung starten“ antippen und im Stand warten, bis „Bereit“ erscheint. Die Zeit startet beim Losfahren und endet am Ziel von selbst. Nur auf dafür zugelassenen und freien Strecken.'],
     [Live, 'Live', 'Geschwindigkeit, g-Kräfte und Höchstwerte in Echtzeit, auch ohne Messung.'],
     [Runs, 'Fahrten', 'Jede Messung wird gespeichert. Antippen zeigt Zeiten, Diagramme und Karte. Dort lässt sich auch eine Bezeichnung vergeben.'],

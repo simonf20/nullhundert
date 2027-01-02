@@ -471,7 +471,7 @@ private val PRO_CARDS = listOf(
         tabs(ink, 2)
         path("M20 10v112h222", ink.line, 5f)
         path("M36 84C54 40 82 34 124 34S204 42 232 64", Amber, 7f)
-        path("M36 110C86 92 136 44 186 22S222 20 232 28", ink.accent, 7f)
+        path("M36 110C86 92 136 44 186 24C204 17 220 20 232 28", ink.accent, 7f)
     },
     Card(R.string.share, R.string.guide_share_text) { ink ->
         box(66f, 10f, 120f, 170f, 12f, ink.ground)

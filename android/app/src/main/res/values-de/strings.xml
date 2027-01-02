@@ -586,7 +586,7 @@
     <string name="guide">Tutorial</string>
     <string name="guide_pro">Tutorial PRO</string>
     <string name="guide_prepare">Vorbereiten</string>
-    <string name="guide_prepare_text">Das Smartphone rutschfest fixieren. Unter „Messen“ oben rechts das Ziel wählen, zum Beispiel 0-100 km/h.</string>
+    <string name="guide_prepare_text">Das Smartphone rutschfest fixieren. Unter „Messen“ oben rechts das Ziel wählen, zum Beispiel 0-100\u00A0km/h.</string>
     <string name="guide_measure_text">„Messung starten“ antippen und im Stand warten, bis „Bereit“ erscheint. Die Zeit startet beim Losfahren und endet am Ziel von selbst. Nur auf dafür zugelassenen und freien Strecken.</string>
     <string name="guide_live_text">Geschwindigkeit, g-Kräfte und Höchstwerte in Echtzeit, auch ohne Messung.</string>
     <string name="guide_runs_text">Jede Messung wird gespeichert. Antippen zeigt Zeiten, Diagramme und Karte. Dort lässt sich auch eine Bezeichnung vergeben.</string>
