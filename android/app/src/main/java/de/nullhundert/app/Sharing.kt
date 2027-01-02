@@ -24,6 +24,10 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -54,10 +58,11 @@ enum class ShareKind(val title: Int, val detail: Int, val ending: String, val ty
     val isPdf get() = ending == "pdf"
 }
 
-/** Seite „Teilen“: erst, was sich jeder ansehen kann, dann die Datei für Nullhundert, dann die reinen Daten. pair = Bericht zu zwei Fahrten */
+/** Seite „Teilen“: erst, was sich jeder ansehen kann, dann die Datei für Nullhundert, dann die reinen Daten. pair = Bericht zu zwei Fahrten. onShare bekommt auch, ob der Streckenverlauf in den Bericht soll. Das ist bei jedem Öffnen erst einmal aus. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun SharePage(padding: PaddingValues, hasTrack: Boolean, pair: Boolean, busy: ShareKind?, onShare: (ShareKind) -> Unit) = Page(padding) {
+fun SharePage(padding: PaddingValues, hasTrack: Boolean, pair: Boolean, busy: ShareKind?, onShare: (ShareKind, Boolean) -> Unit) = Page(padding) {
+    var place by rememberSaveable { mutableStateOf(false) }
     (if (pair) listOf(
         R.string.comparison to listOf(ShareKind.PAIR_PDF, ShareKind.PAIR_PAGE), R.string.share_full to listOf(ShareKind.FULL_PDF, ShareKind.FULL_PAGE)
     ) else listOf(
@@ -66,10 +71,13 @@ fun SharePage(padding: PaddingValues, hasTrack: Boolean, pair: Boolean, busy: Sh
     )).forEach { (title, kinds) ->
         Heading(stringResource(title))
         val shown = kinds.filter { hasTrack || it.ending != "gpx" }
+        // Der Schalter steht über den Berichten, für die er gilt
+        val above = if (hasTrack && title == (if (pair) R.string.share_full else R.string.share_view)) 1 else 0
         Group {
+            if (above == 1) SwitchItem(stringResource(R.string.share_track), stringResource(R.string.share_track_detail), place, 0, shown.size + 1) { place = it }
             shown.forEachIndexed { i, kind ->
                 SegmentedListItem(
-                    onClick = { if (busy == null) onShare(kind) }, shapes = ListItemDefaults.segmentedShapes(i, shown.size), colors = listColors(),
+                    onClick = { if (busy == null) onShare(kind, place) }, shapes = ListItemDefaults.segmentedShapes(i + above, shown.size + above), colors = listColors(),
                     supportingContent = { Text(stringResource(kind.detail)) },
                     trailingContent = { if (busy == kind) LoadingIndicator(Modifier.size(32.dp)) else Icon(painterResource(R.drawable.chevron_next), null) }
                 ) { Text(stringResource(kind.title)) }

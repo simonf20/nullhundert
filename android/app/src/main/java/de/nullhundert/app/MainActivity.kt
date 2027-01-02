@@ -389,27 +389,27 @@ class MainActivity : ComponentActivity() {
     private fun titleOf(run: SavedRun) = run.info.given?.let { "$it: " }.orEmpty() + "${run.about(Runs.rangeFocus).headlineText}, ${run.date()}"
     private fun titleOf(drive: Drive) = drive.given?.let { "$it: " }.orEmpty() + "${getString(R.string.drive_title)} ${date(drive.time)}"
 
-    private fun share(run: SavedRun, kind: ShareKind) {
-        if (kind == ShareKind.LINK) return shareText("${titleOf(run)}\n" + Report(Language.wrap(this)).let { it.link(it.of(run)) })
+    private fun share(run: SavedRun, kind: ShareKind, place: Boolean) {
+        if (kind == ShareKind.LINK) return shareText("${titleOf(run)}\n" + Report(Language.wrap(this)).let { it.link(it.placed(it.of(run), place)) })
         if (kind == ShareKind.SAVE_CSV || kind == ShareKind.SAVE_GPX) return save(run, kind == ShareKind.SAVE_GPX)
         val title = titleOf(run)
         share("nullhundert_", run.time, kind, title) { report ->
             when (kind) {
-                ShareKind.PDF, ShareKind.PAGE -> report.page(report.of(run), kind == ShareKind.PDF)
+                ShareKind.PDF, ShareKind.PAGE -> report.page(report.placed(report.of(run), place), kind == ShareKind.PDF)
                 ShareKind.GPX -> Exchange.runGpx(run, title)
                 else -> csv(run)
             }
         }
     }
 
-    private fun share(drive: Drive, kind: ShareKind) {
-        if (kind == ShareKind.LINK) return shareText("${titleOf(drive)}\n" + Report(Language.wrap(this)).let { it.link(it.of(drive, Runs.drivePoints(drive.time))) })
+    private fun share(drive: Drive, kind: ShareKind, place: Boolean) {
+        if (kind == ShareKind.LINK) return shareText("${titleOf(drive)}\n" + Report(Language.wrap(this)).let { it.link(it.placed(it.of(drive, Runs.drivePoints(drive.time)), place)) })
         if (kind == ShareKind.SAVE_CSV || kind == ShareKind.SAVE_GPX) return save(drive, kind == ShareKind.SAVE_GPX)
         val title = titleOf(drive)
         share("nullhundert_fahrt_", drive.time, kind, title) { report ->
             val points = Runs.drivePoints(drive.time)
             when (kind) {
-                ShareKind.PDF, ShareKind.PAGE -> report.page(report.of(drive, points), kind == ShareKind.PDF)
+                ShareKind.PDF, ShareKind.PAGE -> report.page(report.placed(report.of(drive, points), place), kind == ShareKind.PDF)
                 ShareKind.GPX -> Exchange.driveGpx(drive, points, title)
                 else -> Exchange.driveCsv(drive, points)
             }
@@ -417,8 +417,8 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Bericht zum Vergleich zweier Fahrten */
-    private fun share(a: SavedRun, b: SavedRun, kind: ShareKind) =
-        share("nullhundert_vergleich_", a.time, kind, getString(R.string.comparison)) { report -> report.page(if (kind.full) report.full(a, b) else report.of(a, b), kind.isPdf) }
+    private fun share(a: SavedRun, b: SavedRun, kind: ShareKind, place: Boolean) =
+        share("nullhundert_vergleich_", a.time, kind, getString(R.string.comparison)) { report -> report.page(if (kind.full) report.full(a, b, place) else report.of(a, b), kind.isPdf) }
 
     /** Erzeugt die Datei und öffnet die Auswahl von Android. */
     private fun share(name: String, time: Long, kind: ShareKind, title: String, content: (Report) -> String) {
@@ -893,9 +893,12 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                             "pro" -> ProPage(padding)
-                            "share" -> SharePage(padding, drive != null && opened == null || opened?.info?.track.orEmpty().size > 1, opened == null && drive == null, preparing) { kind ->
+                            "share" -> {
                                 val (a, b) = pair
-                                if (opened != null) share(opened, kind) else if (drive != null) share(drive, kind) else if (a != null && b != null) share(a, b, kind)
+                                val hasTrack = if (opened == null && drive != null) true else (if (opened != null) listOf(opened) else listOfNotNull(a, b)).any { it.info.track.size > 1 }
+                                SharePage(padding, hasTrack, opened == null && drive == null, preparing) { kind, place ->
+                                    if (opened != null) share(opened, kind, place) else if (drive != null) share(drive, kind, place) else if (a != null && b != null) share(a, b, kind, place)
+                                }
                             }
                             "car" -> form?.let { CarPage(it, padding, { next -> editing.car = next }, storedText(state, it), { dialog = "clearCar" }, ::choosePhoto) }
                             "picker" -> picker?.let {
