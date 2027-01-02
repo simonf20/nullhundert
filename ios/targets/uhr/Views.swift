@@ -100,8 +100,8 @@ struct ForceView: View {
         peak(2, stacked: true)
       }
       HStack(alignment: .firstTextBaseline) {
-        if let push = phone.push {
-          (Text(Double(hypot(push.x, push.y)), format: .number.precision(.fractionLength(2))).font(.system(size: 20, weight: .bold)).foregroundColor(orange)
+        if phone.push != nil {
+          (Text(phone.pushText).font(.system(size: 20, weight: .bold)).foregroundColor(orange)
             + Text(" g").font(.system(size: 12)).foregroundColor(.secondary))
             .monospacedDigit().frame(maxWidth: .infinity, alignment: .leading)
           peak(3)

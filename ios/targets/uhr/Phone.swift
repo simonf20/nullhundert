@@ -24,6 +24,8 @@ final class Phone: NSObject, ObservableObject {
   @Published private(set) var forces = ""
   /// G-Kräfte für den Kreis in g, x nach rechts und y nach vorn. push = jetzt, nil solange die Fahrtrichtung fehlt, reach = stärkster Wert je Richtung
   @Published private(set) var push: CGPoint?
+  /// push als Zahl
+  @Published private(set) var pushText = ""
   @Published private(set) var reach: [CGPoint] = []
   /// Höchstwerte als Text: oben Bremsen, links Rechtskurve, rechts Linkskurve, unten Beschleunigen
   @Published private(set) var peaks: [String] = []
@@ -90,6 +92,7 @@ final class Phone: NSObject, ObservableObject {
     if let text = values["seconds"] as? String { seconds = text }
     if let text = values["forces"] as? String { forces = text }
     if let text = values["push"] as? String { push = Self.points(text).first }
+    if let text = values["pushText"] as? String { pushText = text }
     if let text = values["reach"] as? String { reach = Self.points(text) }
     if let text = values["peaks"] as? String { peaks = text.split(separator: ";").map(String.init) }
     if let states = values["dots"] as? String, let names = values["dotNames"] as? String {

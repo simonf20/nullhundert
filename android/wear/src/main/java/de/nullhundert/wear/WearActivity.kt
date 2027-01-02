@@ -58,6 +58,7 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.RadioButton
 import androidx.wear.compose.material3.RadioButtonDefaults
 import androidx.wear.compose.material3.Text
+import androidx.wear.compose.material3.VerticalPageIndicator
 import androidx.wear.compose.material3.VerticalPagerScaffold
 import kotlin.math.max
 
@@ -111,7 +112,8 @@ fun WearApp(phone: Phone) {
     } else {
         // Nach oben wischen zeigt den G-Kreis
         val pages = rememberPagerState { 2 }
-        VerticalPagerScaffold(pages) {
+        // Neben dem G-Kreis steht rechts ein Höchstwert, dort wäre die Seitenanzeige im Weg
+        VerticalPagerScaffold(pages, pageIndicator = { if (pages.targetPage == 0) VerticalPageIndicator(pages) }) {
             VerticalPager(pages) { if (it == 0) Measure(phone) { goals = true } else Forces(phone) }
         }
     }
@@ -189,7 +191,7 @@ private fun Measure(phone: Phone, onGoals: () -> Unit) {
  */
 @Composable
 private fun Forces(phone: Phone) = BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black), Alignment.Center) {
-    val (push, reach, peaks) = phone.now.circle
+    val (push, reach, peaks, now) = phone.now.circle
     val ring = minOf(maxWidth, maxHeight) * 0.68f
     Canvas(Modifier.size(ring)) {
         val middle = Offset(size.width / 2, size.height / 2)
@@ -222,7 +224,8 @@ private fun Forces(phone: Phone) = BoxWithConstraints(Modifier.fillMaxSize().bac
     }
     // Was gerade wirkt, steht oben links im Kreis. Dort ist der Punkt nur beim Bremsen in einer Rechtskurve.
     if (push != null) Text(
-        String.format(LocalConfiguration.current.locales[0], "%.2f g", push.getDistance()), Modifier.offset(-ring * 0.2f, -ring * 0.2f), Orange, style = style(16, FontWeight.Bold)
+        "$now g", Modifier.offset(-ring * 0.2f, -ring * 0.2f).background(Color.Black.copy(alpha = 0.7f), CircleShape).padding(horizontal = 6.dp), Orange, maxLines = 1,
+        style = style(16, FontWeight.Bold)
     ) else Text(
         if (phone.card.on) phone.card.title else stringResource(R.string.forces_idle), Modifier.width(ring * 0.8f).background(Color.Black.copy(alpha = 0.6f), CircleShape),
         Color(0xFFC8C8CE), textAlign = TextAlign.Center, style = style(12, FontWeight.Normal)

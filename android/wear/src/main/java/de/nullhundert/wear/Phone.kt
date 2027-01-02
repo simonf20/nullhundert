@@ -25,8 +25,8 @@ data class Card(
 /** Laufende Werte, etwa „74“, „km/h“, „3,5 s“ und wie weit es bis zum Ziel ist (0 bis 1). lights = GPS, Kalibrierung und OBD mit 1 = grün, 2 = orange, -1 = rot, 0 = nicht vorhanden. circle = G-Kreis */
 data class Now(val speed: String = "–", val unit: String = "km/h", val seconds: String = "", val forces: String = "", val share: Float = 0f, val lights: List<Pair<String, Int>> = emptyList(), val circle: Circle = Circle())
 
-/** G-Kreis in g, x nach rechts und y nach vorn. push = jetzt, null solange die Fahrtrichtung fehlt, reach = stärkster Wert je Richtung, peaks = Höchstwerte oben, links, rechts und unten */
-data class Circle(val push: Offset? = null, val reach: List<Offset> = emptyList(), val peaks: List<String> = emptyList())
+/** G-Kreis in g, x nach rechts und y nach vorn. push = jetzt, null solange die Fahrtrichtung fehlt, reach = stärkster Wert je Richtung, peaks = Höchstwerte oben, links, rechts und unten, now = push als Zahl. Die Texte kommen fertig vom Handy */
+data class Circle(val push: Offset? = null, val reach: List<Offset> = emptyList(), val peaks: List<String> = emptyList(), val now: String = "")
 
 /** Verbindung zur App auf dem Handy. Gemessen wird dort, die Uhr zeigt und steuert. */
 class Phone(private val context: Context) : DataClient.OnDataChangedListener, MessageClient.OnMessageReceivedListener {
@@ -93,7 +93,7 @@ class Phone(private val context: Context) : DataClient.OnDataChangedListener, Me
         val next = Now(
             map.getString("speed", "–"), map.getString("speedUnit", "km/h"), map.getString("seconds", ""), map.getString("forces", ""), map.getFloat("share", 0f),
             map.getStringArray("lightNames").orEmpty().toList().zip(map.getIntegerArrayList("lights").orEmpty()),
-            Circle(points("push").firstOrNull(), points("reach"), map.getStringArray("peaks").orEmpty().toList())
+            Circle(points("push").firstOrNull(), points("reach"), map.getStringArray("peaks").orEmpty().toList(), map.getString("pushText", ""))
         )
         main.post { if (card.on) now = next }
     }

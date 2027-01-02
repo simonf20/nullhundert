@@ -10,6 +10,7 @@ import com.google.android.gms.wearable.PutDataMapRequest
 import com.google.android.gms.wearable.Wearable
 import com.google.android.gms.wearable.WearableListenerService
 import kotlin.math.floor
+import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -76,12 +77,15 @@ object WatchLink {
     }
 
     /**
-     * G-Kreis: push = was gerade wirkt, fehlt ohne Fahrtrichtung, reach = Umriss der Karte, beides als quer, längs in g.
+     * G-Kreis: push = was gerade wirkt, fehlt ohne Fahrtrichtung, pushText = dasselbe als Zahl, reach = Umriss der Karte, beides als quer, längs in g.
      * peaks = Höchstwerte in der Reihenfolge oben, links, rechts, unten wie neben dem großen Kreis auf dem Handy
      */
     private fun DataMap.putForces(live: Live?) {
         if (live == null) return
-        if (live.aligned) putFloatArray("push", floatArrayOf(live.right.toFloat(), live.forward.toFloat()))
+        if (live.aligned) {
+            putFloatArray("push", floatArrayOf(live.right.toFloat(), live.forward.toFloat()))
+            putString("pushText", LivePainter.g(hypot(live.forward, live.right)))
+        }
         if (live.map.isNotEmpty()) putFloatArray("reach", GMap.hull(live.map).flatMap { listOf(it.right.toFloat(), it.forward.toFloat()) }.toFloatArray())
         fun high(most: Double, now: Double, side: (GPoint) -> Double) =
             maxOf(most, live.map.reach(side), if (live.aligned) now else 0.0).let { if (it > 0.005) LivePainter.g(it) else "–" }
