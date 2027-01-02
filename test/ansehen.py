@@ -138,8 +138,18 @@ try:
         tap('Teilen',desc=True,scroll=0); pic(n); tap('PDF',scroll=0); time.sleep(9); hol('e',ziel); zu()
     def nimm(t,k,ziel,w):
         n=[x for x in nodes() if x[0].startswith(t)]; b=n[k][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(w); hol('v',ziel); zu()
-    reiter(945); hoch(); erste(); tap('Teilen',desc=True,scroll=0); pic('a0'); nimm('Interaktiver Bericht',0,'aus.html',5); tap('Streckenverlauf',scroll=0); pic('a1'); nimm('Interaktiver Bericht',0,'an.html',5); back(); tap('Teilen',desc=True,scroll=0); pic('a2'); back(); back()
-    reiter(675); hoch(); tap('Vergleich',scroll=0); tap('Teilen',desc=True,scroll=0); pic('b0'); nimm('Interaktiver Bericht',1,'paar_aus.html',6); tap('Streckenverlauf',scroll=0); pic('b1'); nimm('PDF',1,'paar_an.pdf',14); nimm('Interaktiver Bericht',1,'paar_an.html',6); back()
+    def medien(n): open(f'test/out/{n}.txt','w').write(S('dumpsys media_session | grep -iE "description|metadata|state="'))
+    def auto(p):
+        reiter(135); hoch(); zahnrad(); hoch(); tap('Geräte',scroll=5); pic(p+'0'); tap('Android Auto',scroll=4); pic(p+'1'); rolle(p+'1',2)
+    auto('c')
+    reiter(135); S('input keyevent BACK'); S('input keyevent BACK'); S(f'am start -n {A}/.MainActivity'); time.sleep(2)
+    def film(n):
+        zahnrad(); hoch(); [S('input swipe 540 1700 540 500 400') for _ in range(5)]; time.sleep(1); tap('Demo starten',scroll=2); time.sleep(1); pic(n+'_d'); tap('Beschleunigung',scroll=2); S('input swipe 540 1700 540 700 400'); time.sleep(.5); tap('Demo starten',scroll=3); t=time.time()
+        for k in range(9): time.sleep(2.2); medien(f'{n}_{k}')
+        pic(n+'_ende')
+    film('m')
+    open('test/out/prefs.txt','w').write(S(f'run-as {A} cat shared_prefs/runs.xml')[-3000:])
+    open('test/out/namen.txt','w').write(repr([x[:3] for x in nodes()]))
     names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
     for x in names:
         t=S(f'run-as {A} cat files/{x}.txt')
