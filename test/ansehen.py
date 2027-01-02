@@ -127,12 +127,7 @@ try:
             if tap(t,scroll=5): pic(f'{p}w{i:02d}'); rolle(f'{p}w{i:02d}',k); back()
             hoch()
         back()
-    reiter(135); hoch(); pic('a0'); reiter(405); hoch(); pic('a1'); runter(); pic('a1b'); reiter(945); hoch(); wisch(); wisch(); pic('a2')
-    for k in range(3): zeile('Max. ',500) if False else tap('Max. Beschleunigung längs' if k!=1 else 'Max. Beschleunigung längs',scroll=0); pic(f'a2{k}')
-    hoch(); erste(); [runter() for _ in range(3)]; pic('a3'); back()
-    zahnrad(); hoch(); tap('Messwerte während',scroll=2); pic('b0'); tap('Smart-Auswahl',scroll=0); pic('b1'); runter(); pic('b2'); hoch(); tap('Smart-Auswahl',scroll=0); tap('Leistung (geschätzt)',scroll=2); pic('b3'); back(); back()
-    demo('Beschleunigung',30,[(5,'c0'),(9,'c1'),(12,'c2'),(14,'c3'),(17,'c4'),(21,'c5')])
-    hoch(); pic('c6'); reiter(405); hoch(); pic('c7'); runter(); pic('c8')
+    demo('Beschleunigung',32,[(9,'c1'),(21,'c5')]); runter(); pic('c6'); reiter(675); hoch(); pic('d0'); runter(); pic('d1'); reiter(945); hoch(); erste(); runter(); pic('d2'); [runter() for _ in range(2)]; pic('d3')
     names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
     for x in names:
         t=S(f'run-as {A} cat files/{x}.txt')
