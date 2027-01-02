@@ -147,9 +147,11 @@ try:
         zahnrad(); hoch(); [S('input swipe 540 1700 540 500 400') for _ in range(5)]; time.sleep(1); tap('Demo starten',scroll=2); time.sleep(1); pic(n+'_d'); tap('Beschleunigung',scroll=2); S('input swipe 540 1700 540 700 400'); time.sleep(.5); tap('Demo starten',scroll=3); t=time.time()
         for k in range(9): time.sleep(2.2); medien(f'{n}_{k}')
         pic(n+'_ende')
-    film('m')
-    open('test/out/prefs.txt','w').write(S(f'run-as {A} cat shared_prefs/runs.xml')[-3000:])
-    open('test/out/namen.txt','w').write(repr([x[:3] for x in nodes()]))
+    def tacho(n,kind,ab,k):
+        zahnrad(); hoch(); [S('input swipe 540 1700 540 500 400') for _ in range(5)]; time.sleep(1); tap('Demo starten',scroll=2); time.sleep(1); tap(kind,scroll=2); S('input swipe 540 1700 540 700 400'); time.sleep(.5); tap('Demo starten',scroll=3); t=time.time(); time.sleep(1); reiter(405)
+        for i in range(k): time.sleep(max(0,ab+i*1.0-(time.time()-t))); pic(f'{n}_{i}')
+        time.sleep(4); reiter(135); tap('Messung beenden',scroll=0); time.sleep(1)
+    tacho('r','Aus der Fahrt',2,9); tacho('b','Vollbremsung',2,9)
     names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
     for x in names:
         t=S(f'run-as {A} cat files/{x}.txt')
