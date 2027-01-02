@@ -820,7 +820,7 @@ private fun LanguageSettings(state: UiState, actions: SettingsActions) {
 
     Heading(stringResource(R.string.speed))
     Choice(listOf(false, true), state.mph, actions.mph) { if (it) "mph" else "km/h" }
-    Heading(stringResource(R.string.obd_power))
+    Heading(stringResource(R.string.power))
     Choice(listOf(false, true), state.kw, actions.kw) { if (it) "kW" else "PS" }
     Soft(stringResource(R.string.power_tap), Modifier.padding(horizontal = 4.dp))
 }

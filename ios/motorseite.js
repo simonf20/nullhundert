@@ -173,7 +173,7 @@ export function PowerCurve({ info: first, other: second, front = 0, onFront, hea
       {onFront ? <RunChips front={front} onFront={onFront} /> : <Rule />}
       <View style={{ flexDirection: 'row', gap: 12 }}>
         <Legend name={t(info.electric ? 'Drehmoment am Rad' : 'Drehmoment')} color={COLORS.torque[dark ? 1 : 0]} value={[`${number(peakTorque[1])} Nm`, at(...plateau)]} />
-        <Legend right onPress={turnPower} name={t('Leistung')} color={COLORS.power[dark ? 1 : 0]} value={[`${number(peakPower[1])} ${powerName()}`, at(peakPower[0], peakPower[0])]} />
+        <Legend right onPress={turnPower} name={t(info.measured ? 'Leistung (OBD)' : 'Leistung (geschätzt)')} color={COLORS.power[dark ? 1 : 0]} value={[`${number(peakPower[1])} ${powerName()}`, at(peakPower[0], peakPower[0])]} />
       </View>
       <PowerChart info={info} other={other} dashed={front === 1} />
       {info.pedal != null && <Text style={[s.soft, { fontSize: 15 }]}>{t('Maximale Gaspedalstellung: {x} %.', { x: number(info.pedal) })}</Text>}

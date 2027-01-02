@@ -36,7 +36,7 @@ export const VALUES = {
     or: [{ from: [0x62], once: [0x63], calc: (a, ref) => (a / 100) * ref }],
   },
   power: {
-    name: 'Leistung', unit: 'PS', digits: 0, from: [0x62, 0x0c], once: [0x63], also: [0x8e], calc: (a, rpm, ref, own) => (((a - Math.abs(own)) / 100) * ref * rpm) / 7023.5, least: [0, 100],
+    name: 'Leistung (OBD)', brief: 'Leistung', unit: 'PS', digits: 0, from: [0x62, 0x0c], once: [0x63], also: [0x8e], calc: (a, rpm, ref, own) => (((a - Math.abs(own)) / 100) * ref * rpm) / 7023.5, least: [0, 100],
     or: [{ from: [0x62, 0x0c], once: [0x63], calc: (a, rpm, ref) => ((a / 100) * ref * rpm) / 7023.5 }],
   },
   torqueGoal: { name: 'Drehmoment (Soll)', unit: 'Nm', digits: 0, from: [0x61], once: [0x63], calc: (a, ref) => (a / 100) * ref, pace: 'mid', least: [0, 200] },
