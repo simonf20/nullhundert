@@ -39,7 +39,7 @@ br=[110-i*3.3 for i in range(34)]+[0,0]
 CAR='|{"car":{"id":"rs3","make":"Audi","model":"RS3","stock":{"kw":294,"nm":500,"kg":1575}}}'
 runs=[run(36e5,3.55)+CAR,run(40e5,3.7)+CAR,f"{int(now-42e5)}|110.0|S100_0:2.9:0.05:41.8|{','.join(f'{x:.1f}' for x in br)}|NaN",run(90e6,3.8),run(200e6,4.0),run(5e6,5.2)+'|{"demo":true,"guest":0}']
 runs=[re.sub(r'^(\d+)\.0',r'\1',r) for r in runs]
-xml='<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n<map><string name="language">de</string><string name="list">'+escape('\n'.join(runs)).replace('\n','&#10;')+'</string><string name="cars">'+escape('[{"id":"rs3","make":"Audi","model":"RS3","ccm":2480,"fuel":"B","drive":"A","width":185,"height":144,"stock":{"kw":294,"nm":500,"kg":1575}}]')+'</string><string name="car">rs3</string></map>'
+xml='<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n<map><string name="language">de</string><string name="list">'+escape('\n'.join(runs)).replace('\n','&#10;')+'</string><string name="cars">'+escape('[{"id":"rs3","make":"Audi","model":"RS3","ccm":2480,"fuel":"B","drive":"A","width":185,"height":144,"stock":{"kw":294,"nm":500,"kg":1575}}]')+'</string><string name="car">rs3</string><boolean name="exactSpeed" value="true" /></map>'
 def seed(): S(f'run-as {A} sh -c "mkdir -p shared_prefs && cat > shared_prefs/runs.xml"',xml.encode())
 S(f'am start -W -n {A}/.MainActivity'); time.sleep(6); pic('00_a'); tap('Next',scroll=0); pic('00_b'); tap('Next',scroll=0); tap('Next',scroll=0); pic('00_c'); tap('Let',scroll=0); pic('00_d')
 S(f'am start -W -n {A}/.MainActivity'); time.sleep(3); S(f'am force-stop {A}'); seed()
@@ -127,7 +127,6 @@ try:
             if tap(t,scroll=5): pic(f'{p}w{i:02d}'); rolle(f'{p}w{i:02d}',k); back()
             hoch()
         back()
-    zahnrad(); hoch(); tap('Sprache und Einheiten',scroll=3); tap('Nachkommastelle',scroll=1); pic('b0'); back(); back()
     demo('Beschleunigung',32,[(9,'c1'),(10,'c2'),(12,'c3'),(14,'c4'),(21,'c5')]); reiter(405); hoch(); pic('c6'); reiter(945); hoch(); wisch(); wisch(); pic('c7'); erste(); runter(); pic('d2')
     names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
     for x in names:
