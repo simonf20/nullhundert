@@ -15,4 +15,4 @@ s=s.replace("    override fun onStart() {","""    override fun onResume() {
     override fun onStart() {""")
 open(p,'w').write(s)
 p='android/wear/src/main/java/de/nullhundert/wear/Phone.kt'; s=open(p).read()
-s=s.replace("    fun show(next: Card) {","    fun probe(speed: String, seconds: String, forces: String) { now = Now(speed, \"km/h\", seconds, forces, 0.74f, if (speed == \"0\") listOf(\"GPS\" to 1, \"Kalib.\" to 1, \"OBD\" to -1) else emptyList()) }\n\n    fun show(next: Card) {"); open(p,'w').write(s)
+s=s.replace("    fun show(next: Card) {","    fun probe(speed: String, seconds: String, forces: String) { now = Now(speed, \"km/h\", seconds, forces, 0.74f, if (speed == \"0\") listOf(\"GPS\" to 1, \"Kalib.\" to 1, \"OBD\" to -1) else emptyList(), if (speed == "0") Circle() else Circle(Offset(0.04f, 0.82f), listOf(-0.62f, -0.1f, -0.4f, -0.72f, 0.0f, -0.98f, 0.45f, -0.6f, 0.7f, 0.05f, 0.5f, 0.5f, 0.05f, 0.86f, -0.45f, 0.5f).chunked(2) { Offset(it[0], it[1]) }, listOf("0,98", "0,70", "0,62", "0,86"))) }\n\n    fun show(next: Card) {"); open(p,'w').write(s)
