@@ -226,7 +226,9 @@ private fun Facts(rows: List<Triple<String, String, String?>>, firstColor: Color
     rows.forEachIndexed { i, (label, value, spread) ->
         SegmentedListItem(
             shapes = ListItemDefaults.segmentedShapes(i, rows.size), colors = listColors(),
-            trailingContent = {
+            // Ein langer Text, etwa der Auslöser, steht unter der Bezeichnung
+            supportingContent = if (value.length > LONG_FACT) { { Text(value, style = MaterialTheme.typography.bodyMedium.digits()) } } else null,
+            trailingContent = if (value.length > LONG_FACT) null else { {
                 val marked = if (i == 0) firstColor else null
                 Text(
                     buildAnnotatedString {
@@ -236,10 +238,12 @@ private fun Facts(rows: List<Triple<String, String, String?>>, firstColor: Color
                     color = marked ?: MaterialTheme.colorScheme.onSurface, fontWeight = if (marked != null) FontWeight.SemiBold else null,
                     style = MaterialTheme.typography.bodyLarge.digits()
                 )
-            }
+            } }
         ) { Text(label) }
     }
 }
+
+private const val LONG_FACT = 24 // Zeichen
 
 private fun duration(seconds: Double): String {
     val whole = seconds.toInt()
