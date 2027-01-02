@@ -127,7 +127,8 @@ try:
             if tap(t,scroll=5): pic(f'{p}w{i:02d}'); rolle(f'{p}w{i:02d}',k); back()
             hoch()
         back()
-    demo('Beschleunigung',32,[(9,'c1'),(21,'c5')]); runter(); pic('c6'); reiter(675); hoch(); pic('d0'); runter(); pic('d1'); reiter(945); hoch(); erste(); runter(); pic('d2'); [runter() for _ in range(2)]; pic('d3')
+    zahnrad(); hoch(); tap('Sprache und Einheiten',scroll=3); tap('Nachkommastelle',scroll=1); pic('b0'); back(); back()
+    demo('Beschleunigung',32,[(9,'c1'),(10,'c2'),(12,'c3'),(14,'c4'),(21,'c5')]); reiter(405); hoch(); pic('c6'); reiter(945); hoch(); wisch(); wisch(); pic('c7'); erste(); runter(); pic('d2')
     names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
     for x in names:
         t=S(f'run-as {A} cat files/{x}.txt')
