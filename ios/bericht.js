@@ -171,8 +171,16 @@ function runOf(run, settings) {
   };
 }
 
-/** Zwei Fahrten im Vergleich, die zweite ist gestrichelt. Orte sind nicht enthalten. runs = alle Fahrten, für die geschätzte Leistung */
-export const pairReport = (pair, runs, settings) => asMain(() => pairOf(pair, runs, settings));
+/** Zwei Fahrten im Vergleich, die zweite ist gestrichelt. Orte sind nicht enthalten. runs = alle Fahrten, für die geschätzte Leistung, full = mit den Berichten zu beiden */
+export const pairReport = (pair, runs, settings, full) => asMain(() => {
+  const report = pairOf(pair, runs, settings);
+  if (!full) return report;
+  const details = pair.map((r, i) => {
+    const one = runOf(r, settings);
+    return { ...one, title: `${report.pair.runs[i].name}: ${one.title}`, track: null };
+  });
+  return { ...report, details, overview: t('Vergleich') };
+});
 function pairOf(pair, runs, settings) {
   const cfg = inRuns(settings);
   const geared = pair.map((r) => gearedRun(r, cfg));

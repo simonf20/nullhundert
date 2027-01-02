@@ -1127,8 +1127,9 @@ object Runs {
         notifyListeners()
     }
 
-    /** Beim allerersten Öffnen zeigt die App ihre Kurzanleitung. */
+    /** Das erste Öffnen nach dem Laden der App, dann kommt das Tutorial von selbst. */
     var firstStart = false
+        private set
 
     fun init(context: Context) {
         if (::prefs.isInitialized) return

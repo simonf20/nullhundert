@@ -58,6 +58,8 @@ th:first-child, td:first-child { text-align: left; color: var(--soft); padding-l
 svg { display: block; width: 100%; touch-action: pan-y; }
 svg text { fill: var(--soft); font-size: 12px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+nav.chips { margin: 0; }
+nav button { background: var(--card); }
 button { font: inherit; font-size: 15px; border: 1.5px solid transparent; border-radius: 22px; min-height: 40px; padding: 0 14px; background: var(--inner); color: var(--ink); cursor: pointer; }
 button[aria-pressed=true] { border-color: var(--blue); color: var(--blue); }
 button:focus-visible, input:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
@@ -74,6 +76,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--blue); outl
 .print section.long { break-inside: auto; }
 .print h2 { break-after: avoid; }
 .print .top { border: 0; }
+.print .top.more { break-before: page; }
 .print .top .big { font-size: 40px; }
 .print .pair .big { font-size: 32px; }
 .print .pair .gap { font-size: 15px; }
@@ -191,6 +194,7 @@ if (D === 0) D = (function (words) {
   }
   if (D.print) document.documentElement.className = 'print';
   document.title = D.title + ' ' + D.value + ' ' + D.unit;
+  var halt = null; // hält das Abspielen an
   function el(tag, props, children) {
     var e = document.createElement(tag);
     for (var k in props || {}) { if (k === 'text') e.textContent = props[k]; else e.setAttribute(k, props[k]); }
@@ -208,6 +212,30 @@ if (D === 0) D = (function (words) {
     var minus = v < 0 && +s !== 0 ? '\u2212' : '';
     return minus + (D.comma ? s.replace('.', ',') : s);
   }
+
+  // Mit Einzelberichten: im PDF nacheinander, auf der Seite zum Umschalten
+  var parts = [D].concat(D.details || []);
+  parts.forEach(function (x) { x.print = D.print; });
+  if (D.print) parts.forEach(render);
+  else if (parts.length < 2) render(D, 0);
+  else {
+    var nav = el('nav', { 'class': 'chips' }, parts.map(function (x, i) {
+      var b = el('button', { type: 'button', text: i ? D.pair.runs[i - 1].name : D.overview });
+      b.onclick = function () { choose(i); };
+      return b;
+    }));
+    var choose = function (i) {
+      if (halt) halt();
+      page.textContent = '';
+      page.appendChild(nav);
+      Array.prototype.forEach.call(nav.children, function (b, n) { b.setAttribute('aria-pressed', n === i); });
+      render(parts[i], i);
+      window.scrollTo(0, 0);
+    };
+    choose(0);
+  }
+
+  function render(D, part) {
   function card(title, children, cls) { return page.appendChild(el('section', cls ? { 'class': cls } : {}, [title && el('h2', { text: title })].concat(children))); }
 
   // Zwei Fahrten: die erste durchgezogen, die zweite gestrichelt
@@ -216,12 +244,12 @@ if (D === 0) D = (function (words) {
   var both = D.pair && D.pair.runs.map(function (r, i) {
     return el('div', {}, [
       el('div', {}, [key(i), r.name]),
-      r.label && el('div', { style: 'font-weight:600', text: r.label }),
       el('div', { 'class': 'big' }, [r.value, el('small', { text: r.unit })]),
-      r.side && el('div', { text: r.side })
+      r.side && el('div', { text: r.side }),
+      r.label && el('div', { style: 'font-weight:600', text: r.label })
     ].concat([r.time, r.car, r.note].filter(Boolean).map(function (x) { return el('div', { 'class': 'soft', text: x }); })));
   });
-  page.appendChild(el('section', { 'class': 'top' }, D.pair ? [
+  page.appendChild(el('section', { 'class': part ? 'top more' : 'top' }, D.pair ? [
     el('h1', { text: D.title }),
     el('div', { 'class': 'pair' }, both.concat([D.pair.gap && el('div', { 'class': 'gap' }, [D.pair.gap, el('small', { text: D.pair.hint })])])),
     D.note && el('div', { 'class': 'soft', text: D.note })
@@ -429,6 +457,7 @@ if (D === 0) D = (function (words) {
     var out = el('output');
     var timer = null;
     var stop = function () { cancelAnimationFrame(timer); timer = null; play.textContent = '\u25B6\uFE0E'; play.setAttribute('aria-label', D.words.play); };
+    halt = stop;
     play.onclick = function () {
       if (timer) return stop();
       if (at >= count - 1) go(0);
@@ -452,9 +481,10 @@ if (D === 0) D = (function (words) {
     go(at);
   }
 
-  if (D.open) card(D.open.title, [
+  if (D.open && (!D.print || part === parts.length - 1)) card(D.open.title, [
     el('div', { 'class': 'soft', text: D.open.text })
   ]);
+  }
 })();
 </script>
 </body>

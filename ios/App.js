@@ -164,7 +164,8 @@ function Main() {
   const [view, setView] = useState('run'); // Ansicht der Seite „Analyse“: 'run', 'compare' oder 'tools'
   const [pair, setPair] = useState([null, null]); // gewählte Läufe im Vergleich
   const [tool, setTool] = useState(null); // offenes Werkzeug: 'level', 'power' oder 'codes'
-  const [guide, setGuide] = useState(false); // Startkarten offen
+  const [guide, setGuide] = useState(null); // offenes Tutorial: start oder pro
+  const firstTime = useRef(false); // Diese Sitzung ist die erste nach dem Laden der App
   const [config, setConfig] = useState(null); // offenes Blatt der Konfiguration: 'goal', 'start', 'carplay', 'look', 'language', 'values', 'tiles' oder 'news'
   const [demoMax, setDemoMax] = useState(NO_MAX); // Höchstwerte der laufenden Demo, die echten bleiben unberührt
   const [engineOfRun, setEngine] = useState(null); // gewählter Lauf der Seite „Analyse“
@@ -175,7 +176,7 @@ function Main() {
   const [shiftPreview, setShiftPreview] = useState(0); // dasselbe für die Schaltempfehlung
   const [preview, setPreview] = useState(0); // Zeitpunkt, seit dem eine Messanzeige zur Probe läuft
   const [snapshot, setSnapshot] = useState(null); // Live-Werte für das Auto
-  const { pro } = usePro();
+  const { pro, known: proKnown } = usePro();
   const [paywall, setPaywall] = useState(false); // Blatt „Nullhundert PRO“ offen
   const [sharing, setSharing] = useState(null); // { time, drive } oder { pair: true }, solange das Blatt „Teilen“ offen ist
   const [stored, setSettings] = useState({
@@ -540,7 +541,10 @@ function Main() {
     (async () => {
       try {
         const stored = await AsyncStorage.getItem('nullhundert');
-        if (!stored) setGuide(true); // allererster Start
+        if (!stored) {
+          firstTime.current = true;
+          setGuide('start');
+        }
         const saved = JSON.parse(stored ?? '{}');
         const fresh = !(saved.looks >= 2); // Vor 1.28.2 waren andere Werte voreingestellt und standen auch ohne eigene Wahl im Speicher
         // Seit 1.28.4 lassen sich die Messwerte ordnen, vorher galt die Reihenfolge ab Werk
@@ -550,7 +554,7 @@ function Main() {
         tracker.saved = saved.axes ?? {};
         if (Array.isArray(saved.runs)) setRuns((list) => [...list, ...saved.runs]);
         setSettings((s) => ({
-          looks: s.looks, demo: saved.demo ?? s.demo,
+          looks: s.looks, proGuide: saved.proGuide, demo: saved.demo ?? s.demo,
           // Seit 1.16 gibt es Strecken als Ziel. Wer vorher eigene Abschnitte hatte, bekommt sie einmal dazu.
           splits: Array.isArray(saved.splits) && saved.splits.length ? sortSplits([...saved.splits.map(parseSplit), ...(saved.distances ? [] : DEFAULT_DISTANCES), ...(fresh ? NEW_SPLITS : [])]) : s.splits,
           main: saved.main ? parseSplit(saved.main) : s.main,
@@ -967,6 +971,17 @@ function Main() {
   }, [counting]);
 
   const change = (patch) => setSettings((s) => ({ ...s, ...patch }));
+  // Das Tutorial zu PRO kommt einmal von selbst: nach dem Freischalten, bei einer neuen Installation mit PRO nach dem ersten. proGuide: open = war ohne PRO, done = erledigt
+  useEffect(() => {
+    if (!loaded || !proKnown || settings.proGuide === 'done') return;
+    if (!pro) {
+      if (!settings.proGuide) change({ proGuide: 'open' });
+    } else if (!settings.proGuide && !firstTime.current) change({ proGuide: 'done' });
+    else if (off && !guide && !paywall) {
+      change({ proGuide: 'done' });
+      setGuide('pro');
+    }
+  }, [loaded, proKnown, pro, settings.proGuide, off, guide, paywall]);
 
   function confirmDelete(run) {
     Alert.alert(t('Diese Fahrt löschen?'), `${headlineText(run, inRuns(settings))}, ${date(run)}`, [
@@ -1022,7 +1037,7 @@ function Main() {
 
   async function sharePairAs(pairOfRuns, kind) {
     try {
-      return await sharePair(pairOfRuns[0], kind, pairReport(pairOfRuns, runs, settings));
+      return await sharePair(pairOfRuns[0], kind.replace('Full', ''), pairReport(pairOfRuns, runs, settings, kind.endsWith('Full')));
     } catch (e) {
       return Alert.alert(t('Teilen nicht möglich'), String(e?.message ?? e));
     }
@@ -1360,7 +1375,7 @@ function Main() {
         <SettingsPage
           to={setup} cfg={settings} onChange={change} off={off}
           onConfig={(key) => (key === 'carplay' && !pro ? setPaywall(true) : setConfig(key))} onPro={() => setPaywall(true)}
-          onGuide={() => setGuide(true)}
+          onGuide={setGuide}
           garage={{
             onEdit: (car) => setForm(toForm(car)),
             onDelete: deleteCar,
@@ -1500,7 +1515,7 @@ function Main() {
     sheets.push({ key: 'pro', title: 'Nullhundert PRO', onClose: () => setPaywall(false), content: <ProPage onDone={() => setPaywall(false)} /> });
   }
   if (guide) {
-    sheets.push({ key: 'guide', title: t('Kurzanleitung'), onClose: () => setGuide(false), content: <Welcome sheet onDone={() => setGuide(false)} /> });
+    sheets.push({ key: 'guide', title: guide === 'pro' ? 'Tutorial PRO' : 'Tutorial', onClose: () => setGuide(null), content: <Welcome pro={guide === 'pro'} onDone={() => setGuide(null)} /> });
   }
   if (draft) {
     sheets.push({

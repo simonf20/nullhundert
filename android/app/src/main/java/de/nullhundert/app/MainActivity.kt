@@ -418,7 +418,7 @@ class MainActivity : ComponentActivity() {
 
     /** Bericht zum Vergleich zweier Fahrten */
     private fun share(a: SavedRun, b: SavedRun, kind: ShareKind) =
-        share("nullhundert_vergleich_", a.time, kind, getString(R.string.comparison)) { report -> report.page(report.of(a, b), kind == ShareKind.PDF) }
+        share("nullhundert_vergleich_", a.time, kind, getString(R.string.comparison)) { report -> report.page(if (kind.full) report.full(a, b) else report.of(a, b), kind.isPdf) }
 
     /** Erzeugt die Datei und öffnet die Auswahl von Android. */
     private fun share(name: String, time: Long, kind: ShareKind, title: String, content: (Report) -> String) {
@@ -429,7 +429,7 @@ class MainActivity : ComponentActivity() {
                 val report = Report(Language.wrap(this@MainActivity))
                 val file = withContext(Dispatchers.IO) { Sharing.file(this@MainActivity, "$name${stamp(time)}.${kind.ending}") }
                 val text = withContext(Dispatchers.Default) { content(report) }
-                if (kind == ShareKind.PDF) Sharing.pdf(this@MainActivity, text, file) else withContext(Dispatchers.IO) { file.writeText(text) }
+                if (kind.isPdf) Sharing.pdf(this@MainActivity, text, file) else withContext(Dispatchers.IO) { file.writeText(text) }
                 Sharing.send(this@MainActivity, file, kind, if (kind == ShareKind.SEND) report.message(title) else null)
             } catch (e: IOException) {
                 Log.w("Nullhundert", "Teilen nicht möglich", e)
@@ -588,6 +588,13 @@ class MainActivity : ComponentActivity() {
         }
         /** Seite aus den Einstellungen: "goal", "start", "inCar", "look", "language", "gps", "obd", "gpsDevice", "obdDevice", "pedal", "values", "tiles" oder leer */
         var sub by rememberSaveable { mutableStateOf(if (Runs.firstStart) "guide" else "") }
+        // Erst das Tutorial zum Start, dann das zu PRO. Eine Messung geht vor.
+        LaunchedEffect(Pro.on, sub, state.phase) {
+            if (sub != "guide" && state.phase == Phase.OFF && Pro.guideDue(Runs.firstStart)) {
+                paywall = false
+                sub = "guidePro"
+            }
+        }
         /** Ansicht der Seite „Analyse“: 0 = Fahrt, 1 = Vergleich, 2 = Werkzeuge */
         var view by rememberSaveable { mutableStateOf(0) }
         /** Gewählte Fahrten im Vergleich, 0 = noch keine */
@@ -914,10 +921,7 @@ class MainActivity : ComponentActivity() {
                             "power" -> PowerPage(state, padding, ::openLoad)
                             "codes" -> CodesPage(state, padding) { sub = "obd" }
                             "news" -> NewsPage(version, padding)
-                            "guide" -> GuidePage(padding) {
-                                Runs.firstStart = false
-                                sub = ""
-                            }
+                            "guide", "guidePro" -> GuidePage(padding, shown == "guidePro") { sub = "" }
                             "tiles" -> TilesPage(state, padding)
                             "demo" -> DemoPage(padding) {
                                 setup = false
@@ -1283,7 +1287,7 @@ class MainActivity : ComponentActivity() {
         val SUB_TITLES = mapOf(
             "goal" to R.string.set_goal, "start" to R.string.set_start, "inCar" to R.string.in_car, "look" to R.string.set_look, "language" to R.string.set_language, "gps" to R.string.device_external, "obd" to R.string.device_obd, "gpsDevice" to R.string.device_external, "obdDevice" to R.string.device_obd, "pedal" to R.string.pedal_teach, "measured" to R.string.values_during, "values" to R.string.values_after, "tiles" to R.string.tiles, "demo" to R.string.demo,
             "level" to R.string.level_time, "power" to R.string.tool_power, "codes" to R.string.check_codes,
-            "news" to R.string.news, "guide" to R.string.guide
+            "news" to R.string.news, "guide" to R.string.guide, "guidePro" to R.string.guide_pro
         )
         const val MAX_FILE = 60_000_000 // Bytes
         const val MIN_SPAN = 10 // in der gewählten Einheit
