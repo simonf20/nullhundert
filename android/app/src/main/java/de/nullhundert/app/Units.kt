@@ -3,6 +3,7 @@ package de.nullhundert.app
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlin.math.floor
 import kotlin.math.roundToInt
 
 /** Einheit für alle Tempo-Angaben. Gemessen und gespeichert wird immer in km/h, umgerechnet wird nur die Anzeige. */
@@ -22,6 +23,16 @@ object Units {
 
     /** Ganze Zahl in der gewählten Einheit, 100 km/h ergibt 62 mph. */
     fun shown(kmh: Double) = toUnit(kmh).roundToInt()
+
+    /** Gemessene Geschwindigkeit mit einer Nachkommastelle. Wird über Runs.exactSpeed geändert. */
+    var exact by mutableStateOf(false)
+    val digits get() = if (exact) 1 else 0
+
+    /** Gemessene Geschwindigkeit, auf Wunsch mit einer Nachkommastelle */
+    fun fine(kmh: Double) = Garage.decimal(toUnit(kmh), digits)
+
+    /** Höchste Geschwindigkeit, abgerundet: 99,9 sind noch keine 100 */
+    fun fineTop(kmh: Double) = if (exact) Garage.decimal(floor(toUnit(kmh) * 10) / 10, 1) else "${toUnit(kmh).toInt()}"
 
     /** Leistung zuerst in kW, die Wahl aus den Einstellungen. Wird über Runs.kw geändert. */
     var mainKw by mutableStateOf(false)

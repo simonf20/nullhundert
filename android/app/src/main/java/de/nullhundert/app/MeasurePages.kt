@@ -460,9 +460,9 @@ private fun Dial(highest: Double, live: Live?) {
                 if (top > 0 && kmh / top > 0.005) arc(fresh, (kmh / top).toFloat())
             }
             Column(Modifier.semantics(mergeDescendants = true) {}, horizontalAlignment = Alignment.CenterHorizontally) {
-                val number = with(LocalDensity.current) { (size * 0.38f).toSp() }
+                val number = with(LocalDensity.current) { (size * if (Units.exact) 0.29f else 0.38f).toSp() }
                 Text(
-                    if (live == null) "–" else "${Units.shown(kmh)}", maxLines = 1, softWrap = false, fontWeight = FontWeight.Bold,
+                    if (live == null) "–" else Units.fine(kmh), maxLines = 1, softWrap = false, fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.displayLarge.digits()
                         .copy(fontSize = number, lineHeight = number * 1.1f, letterSpacing = (-0.03).em)
                 )
@@ -474,7 +474,7 @@ private fun Dial(highest: Double, live: Live?) {
             if (top > 0) {
                 val end = size / 2 + (size / 2 - 8.dp) * 0.707f // Ende des Bogens, waagerecht wie senkrecht
                 MaxText(
-                    "${Units.shown(top)}",
+                    Units.fine(top),
                     Modifier.align(Alignment.TopStart).wrapContentSize(Alignment.TopStart, unbounded = true).offset(end + 24.dp, end - 14.dp)
                 )
             }
@@ -540,7 +540,7 @@ private fun StateCard(card: CardState, state: UiState, title: String, value: Str
                     fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium
                 )
             }
-            val speed = rememberLive { read()?.takeIf { it.gps }?.let { "${Units.shown(it.kmh)}" } } ?: "–"
+            val speed = rememberLive { read()?.takeIf { it.gps }?.let { Units.fine(it.kmh) } } ?: "–"
             if (measuring && card == CardState.RUNNING) {
                 // Zehntel reichen, die Hundertstel kommen mit dem Ergebnis
                 val time = rememberLive { Runs.watch.seconds?.let { Garage.decimal(floor(it * 10) / 10, 1) } } ?: "–"
@@ -647,7 +647,7 @@ private fun ValueCard(
     /** Höchstwert, bei längs und quer zum Umschalten */
     @Composable
     fun peak(force: Force): Fact {
-        if (force == Force.SPEED) return Fact(stringResource(R.string.top_speed), "${Units.toUnit(top.speed).toInt()} ${Units.name}").with(if (top.speed > 0) act(force.name) else null)
+        if (force == Force.SPEED) return Fact(stringResource(R.string.top_speed), "${Units.fineTop(top.speed)} ${Units.name}").with(if (top.speed > 0) act(force.name) else null)
         // Läufe von früher kennen die Seite nicht immer
         if (force == Force.SIDE && !(top.side > 0 && max(top.left, top.right) > top.side - 0.005)) return named(force, force.name, top.side)
         val order = Pull.order(force, top, goal)

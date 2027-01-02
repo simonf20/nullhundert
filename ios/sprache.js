@@ -189,6 +189,7 @@ const EN = {
   'Identisch mit Bestwert': 'Equal to best value',
   '{x} über Bestwert': '{x} above best value',
   'Gespeicherte Daten': 'Stored data',
+  'Nachkommastelle anzeigen': 'Show one decimal place',
   'Beschl./Verzög. längs': 'Accel./braking (long.)',
   'Leistung (geschätzt)': 'Power (estimated)',
   'Leistung (OBD)': 'Power (OBD)',

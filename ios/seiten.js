@@ -22,7 +22,7 @@ import { distanceText } from './strecke';
 import { usePro } from './pro';
 import { Hiding } from './rollen';
 import { SWITCHER, Switcher } from './umschalter';
-import { POWERS, UNITS, fromUnit, powerName, shown, toPower, toUnit, turnPower, unitName } from './einheit';
+import { POWERS, UNITS, fine, fineTop, fromUnit, powerName, shown, toPower, toUnit, turnPower, unitName } from './einheit';
 import { DEMOS } from './demo';
 import { forcesFromWay, forcesOfRun } from './gkarte';
 import {
@@ -151,7 +151,7 @@ function ValueCard({ runs, drives, cfg, times, names, act = () => null, mark = '
   const ways = cfg.splits.filter((x) => !x.meters).map((x) => [x, Math.min(...runs.map((r) => wayOf(r, x, cfg)).filter((w) => w !== null))]).filter(([, w]) => Number.isFinite(w));
   const [turned, setTurned] = useState({ gas: 0, side: 0 });
   const force = (key) => {
-    if (key === 'speed') return { label: text('Max. Geschwindigkeit'), value: Math.floor(toUnit(max.speed)), unit: unitName(), ...(max.speed > 0 && act(key)) };
+    if (key === 'speed') return { label: text('Max. Geschwindigkeit'), value: fineTop(max.speed), unit: unitName(), ...(max.speed > 0 && act(key)) };
     const one = (id) => ({ label: text('Max. {x}', { x: text(FORCES[id] ?? FORCES.side) }), value: max[id] > 0 ? decimal(max[id], 2) : '–', unit: max[id] > 0 ? 'g' : '', ...(max[id] > 0 && act(id)) });
     // Läufe von früher kennen die Seite nicht immer
     if (key === 'side' && !(max.side > 0 && Math.max(max.left, max.right) > max.side - 0.005)) return one('side');
@@ -198,7 +198,7 @@ function Origin({ label, value, unit, from, onShow }) {
 }
 
 /** Tempo am Ende einer Strecke, für die Zeile unter der Zeit. */
-const speedAt = (x, t) => (x.meters ? { sub: `${shown(t.kmh)} ${unitName()}` } : null);
+const speedAt = (x, t) => (x.meters ? { sub: `${fine(t.kmh)} ${unitName()}` } : null);
 
 /** Der Eintrag mit dem höchsten Wert */
 const highest = (list, value) => list.reduce((best, x) => (best === null || value(x) > value(best) ? x : best), null);
@@ -570,7 +570,7 @@ export function DriveDetails({ drive, runs, cfg: settings, onFavorite, onMap, on
       )}
       <View style={s.list}>
         {row(text('Dauer'), duration(seconds), true)}
-        {row(text('Durchschnitt'), `${shown((meters / Math.max(1, seconds)) * 3.6)} ${unitName()}`)}
+        {row(text('Durchschnitt'), `${fine((meters / Math.max(1, seconds)) * 3.6)} ${unitName()}`)}
         {row(text('Bergauf'), `${climb} m`)}
       </View>
       {(car || cfg.cars.length > 0) && (
@@ -722,7 +722,7 @@ function Steps({ run, cfg }) {
         ...(marks.length ? [[text('Distanzmarken'), (
           <View key="marks" style={{ paddingHorizontal: 6 }}>
             <Rule style={{ marginTop: 3, marginBottom: 6 }} />
-            {marks.map((x) => line(x.name, `${sec(x.seconds)} s`, `${shown(x.kmh)} ${unitName()}`))}
+            {marks.map((x) => line(x.name, `${sec(x.seconds)} s`, `${fine(x.kmh)} ${unitName()}`))}
             <View style={{ alignSelf: 'flex-end' }}>{rolled(mark.name, `${sec(mark.seconds - rollout)} s`)}</View>
           </View>
         )]] : []),
@@ -992,6 +992,7 @@ export function LanguageSettings({ cfg, onChange }) {
 
       <Text accessibilityRole="header" style={s.heading}>{text('Geschwindigkeit')}</Text>
       <Chips choices={UNITS} value={cfg.unit} onChange={(unit) => onChange({ unit })} />
+      <View style={s.list}><SwitchRow first label={text('Nachkommastelle anzeigen')} value={cfg.exactSpeed} onChange={(exactSpeed) => onChange({ exactSpeed })} /></View>
 
       <Text accessibilityRole="header" style={s.heading}>{text('Leistung')}</Text>
       <Chips choices={POWERS} value={cfg.power} onChange={(power) => onChange({ power })} />
