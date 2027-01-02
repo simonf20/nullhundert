@@ -6,7 +6,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { GlassView } from 'expo-glass-effect';
 import { Player, usePlayer } from './abspielen';
 import { GLASS, Icon, Rule, Shade, tabular, useTheme } from './anzeige';
-import { inKw, obdUnit, toPower, toUnit, turnPower, unitName } from './einheit';
+import { inKw, obdUnit, speedDigits, toPower, toUnit, turnPower, unitName } from './einheit';
 import { Grip } from './griff';
 import { curveMarks, date, headline, headlineSpan } from './laeufe';
 import { VALUES } from './obd';
@@ -22,7 +22,7 @@ const TALL = 210;
 const LONG = 120; // s, ab hier stehen Minuten an der Achse
 
 const KINDS = {
-  speed: { name: 'Geschwindigkeit', brief: 'Geschw.', unit: () => unitName(), digits: 0, color: ['#0060DF', '#4C9BFF'], least: [0, 50] },
+  speed: { name: 'Geschwindigkeit', brief: 'Geschw.', unit: () => unitName(), get digits() { return speedDigits(); }, color: ['#0060DF', '#4C9BFF'], least: [0, 50] },
   g: { name: 'g-Kraft', unit: () => 'g', digits: 2, color: ['#C86400', '#FF9F0A'], least: [0, 0.5] },
   height: { name: 'Höhe', unit: () => 'm', digits: 1, color: ['#2E9E6B', '#3F9A70'], least: [-2, 2] },
   way: { name: 'Strecke', unit: () => 'm', digits: 0, color: ['#A86FCB', '#C65BC4'], least: [0, 20] },

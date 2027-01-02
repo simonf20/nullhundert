@@ -734,6 +734,7 @@
     <string name="forces_estimated">Calculated from GPS data. New runs use sensor values.</string>
     <string name="with_friction">incl. friction</string>
     <string name="less_friction">less friction</string>
+    <string name="exact_speed">Show one decimal place</string>
     <string name="power_tap">Tapping a power value temporarily switches to the other unit.</string>
     <string name="distance">Distance</string>
     <string name="distance_of">Distance %1$s</string>

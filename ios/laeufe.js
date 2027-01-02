@@ -1,7 +1,7 @@
 // Auswertung und Texte zu gespeicherten Läufen, gleich wie Runs.kt und CsvExport.kt in der Android-App.
 // cfg = { splits, main, rollout }: gewünschte Abschnitte, der Abschnitt, um den es gerade geht, und ob der erste Fuß bei Zeiten ab 0 wegfällt.
 import { LOW_VALUES, VALUES, frictionOf, splitMax } from './obd';
-import { fromUnit, shown, unitName } from './einheit';
+import { fine, fromUnit, shown, unitName } from './einheit';
 import { carName, carOf, current, ownerOf } from './garage';
 import { sidesOfRun } from './gkarte';
 import { CURVE_STEP, ONE_FOOT, makeDistance, makeSplit } from './messung';
@@ -132,7 +132,7 @@ export const headlineUnit = (run, cfg) => (headline(run, cfg).brakes ? 'm' : 's'
 export function headlineSide(run, cfg) {
   const split = headline(run, cfg);
   const timing = timingOf(run, split, cfg);
-  if (split.meters) return [`${shown(timing.kmh)}`, unitName()];
+  if (split.meters) return [fine(timing.kmh), unitName()];
   if (split.brakes) return [sec(timing.seconds), 's'];
   const way = wayOf(run, split, cfg);
   return way === null ? null : [decimal(way, way < 100 ? 1 : 0), 'm'];

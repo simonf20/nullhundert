@@ -183,7 +183,7 @@ class SavedRun(val time: Long, val result: RunResult, val info: RunInfo = RunInf
         get() {
             val split = headline
             val timing = timing(split) ?: return null
-            if (split.isWay) return "${Units.shown(timing.kmh)}" to Units.name
+            if (split.isWay) return Units.fine(timing.kmh) to Units.name
             if (split.brakes) return seconds(timing.seconds) to "s"
             return way(split)?.let { Garage.decimal(it, if (it < 100) 1 else 0) to "m" }
         }
@@ -761,6 +761,14 @@ object Runs {
     fun languageChanged() = notifyListeners()
 
     /** Tempo in mph statt km/h. */
+    var exactSpeed: Boolean
+        get() = Units.exact
+        set(value) {
+            Units.exact = value
+            prefs.edit().putBoolean("exactSpeed", value).apply()
+            notifyListeners()
+        }
+
     var mph: Boolean
         get() = Units.mph
         set(value) {
@@ -1111,6 +1119,7 @@ object Runs {
         prefs = context.applicationContext.getSharedPreferences("runs", Context.MODE_PRIVATE)
         firstStart = prefs.all.isEmpty()
         Units.mph = prefs.getBoolean("mph", false)
+        Units.exact = prefs.getBoolean("exactSpeed", false)
         Units.mainKw = prefs.getBoolean("kw", false)
         prefs.getString("splits", null)?.let { saved -> splits = saved.split(",").map { Split.parse(it) } }
         if (!prefs.getBoolean("hasBraking", false)) {

@@ -7,7 +7,7 @@ import {
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Polyline, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { photoUri } from './bilder';
-import { PS_PER_KW, directPedal, fromUnit, powerName, toPower, obdShown, obdUnit, shown, toUnit, turnsOf, unitName, withFriction } from './einheit';
+import { PS_PER_KW, directPedal, fine, fromUnit, speedDigits, powerName, toPower, obdShown, obdUnit, shown, toUnit, turnsOf, unitName, withFriction } from './einheit';
 import { COLORS } from './garage';
 import { NO_MAX } from './hoechstwerte';
 import { LOW_VALUES, VALUES } from './obd';
@@ -317,7 +317,7 @@ export function forceTiles(live, max, keys, main) {
   };
   const speed = Math.max(max.speed, live.gps ? live.kmh : 0);
   const make = {
-    speed: () => ({ label: t(FORCES.speed), value: live.gps ? shown(live.kmh) : '–', unit: unitName(), max: speed > 0 ? shown(speed) : '–' }),
+    speed: () => ({ label: t(FORCES.speed), value: live.gps ? fine(live.kmh) : '–', unit: unitName(), max: speed > 0 ? fine(speed) : '–' }),
     gas: () => force('gas'), side: () => force('side'),
     way: () => {
       // Beim Messen zählt die Strecke ab Beginn des Messbereichs, sonst seit dem Zurücksetzen
@@ -683,7 +683,7 @@ const Beside = ({ values, label, style }) => (
 
 function LiveSpeed({ live, side, style }) {
   const { kmh, gps } = useLive(live);
-  const speed = gps ? shown(kmh) : '–';
+  const speed = gps ? fine(kmh) : '–';
   return <Beside values={[...(side ? [side] : []), [speed, unitName()]]} label={[side?.join(' '), t('Geschwindigkeit {x} {u}', { x: speed })].filter(Boolean).join(', ')} style={style} />;
 }
 
@@ -695,7 +695,7 @@ function LiveNumbers({ live, goal, style }) {
   const { kmh, seconds, meters } = useLive(live);
   const way = meters === null ? '–' : `${Math.round(meters)}`;
   const time = seconds === null ? '–' : decimal(Math.floor(seconds * 10) / 10, 1);
-  const pace = [shown(kmh), unitName()];
+  const pace = [fine(kmh), unitName()];
   const [first, second] = goal?.meters ? [[way, 'm'], pace] : [pace, [way, 'm']];
   return (
     <View style={styles.numbers}>
@@ -928,12 +928,12 @@ function Dial({ live, max, size }) {
         {share > 0.005 && <Path d={arc(center, radius, share)} fill="none" stroke="url(#tacho)" strokeWidth={16} strokeLinecap="round" />}
       </Svg>
       <Text
-        style={[styles.speedNumber, { color: C.ink, fontSize: size * 0.38, lineHeight: size * 0.43, letterSpacing: size * -0.014, paddingHorizontal: 6 }]} numberOfLines={1}
+        style={[styles.speedNumber, { color: C.ink, fontSize: size * (speedDigits() ? 0.29 : 0.38), lineHeight: size * 0.43, letterSpacing: size * -0.014, paddingHorizontal: 6 }]} numberOfLines={1}
         adjustsFontSizeToFit allowFontScaling={false}>
-        {live.gps ? shown(live.kmh) : '–'}
+        {live.gps ? fine(live.kmh) : '–'}
       </Text>
       <Text style={{ color: C.soft, fontSize: live.gps ? 20 : 17, fontWeight: '600' }}>{live.gps ? unitName() : t('Warte auf GPS')}</Text>
-      {top > 0 && <MaxText value={shown(top)} style={{ position: 'absolute', left: end + 24, top: end - 12, width: 72 }} />}
+      {top > 0 && <MaxText value={fine(top)} style={{ position: 'absolute', left: end + 24, top: end - 12, width: 72 }} />}
     </View>
   );
 }

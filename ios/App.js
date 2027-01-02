@@ -10,7 +10,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { DESIGNS, FORCES, GROUNDS, LIVE, SEEN, gText, setDesign, setFlat, useTheme, STATUS_LOOKS, SWITCHERS } from './anzeige';
 import { CarSpeed } from './autotempo';
 import { dropPhoto, keepPhoto } from './bilder';
-import { setPower, setUnit, shown, unitName, usePower } from './einheit';
+import { setExact, setPower, setUnit, shown, unitName, usePower } from './einheit';
 import { GearBox } from './gaenge';
 import { COLORS, activeCar, carName, carOf, current, ownerOf, readForm, readLoad, runsOf, stamp, toForm, toLoadForm, pedalRange } from './garage';
 import { CarForm, CarPicker, LoadForm, pickerTitle, startPicker } from './garageseiten';
@@ -179,7 +179,7 @@ function Main() {
   const [paywall, setPaywall] = useState(false); // Blatt „Nullhundert PRO“ offen
   const [sharing, setSharing] = useState(null); // { time, drive }, solange das Blatt „Teilen“ offen ist
   const [stored, setSettings] = useState({
-    splits: DEFAULT_SPLITS, main: makeSplit(0, 100), range: null, voice: true, idleMinutes: 10, carLive: true, stay: true /* mit CarPlay nach dem Verlassen startklar */, language: 'auto', unit: 'kmh', power: 'PS', rollout: false,
+    splits: DEFAULT_SPLITS, main: makeSplit(0, 100), range: null, voice: true, idleMinutes: 10, carLive: true, stay: true /* mit CarPlay nach dem Verlassen startklar */, language: 'auto', unit: 'kmh', exactSpeed: false, power: 'PS', rollout: false,
     cars: [], car: null, // Garage und Nummer des ausgewählten Autos, null = Gast
     guest: null, // seit wann der aktuelle Gast fährt
     spot: null, // gemerkter Startpunkt, siehe startpunkt.js
@@ -221,6 +221,7 @@ function Main() {
   setLanguage(settings.language, locales[0]?.languageCode);
   setUnit(settings.unit);
   setPower(settings.power);
+  setExact(settings.exactSpeed);
   usePower();
   const [tab, setTab] = useState('measure');
   const [inFront, setInFront] = useState(true);
@@ -561,7 +562,7 @@ function Main() {
           carLive: saved.looks >= 3 ? saved.carLive ?? s.carLive : s.carLive,
           stay: saved.looks >= 3 ? saved.stay ?? s.stay : s.stay,
           language: saved.language ?? s.language,
-          unit: saved.unit ?? s.unit, power: saved.power === 'kW' ? 'kW' : 'PS',
+          unit: saved.unit ?? s.unit, exactSpeed: saved.exactSpeed === true, power: saved.power === 'kW' ? 'kW' : 'PS',
           rollout: saved.rollout ?? s.rollout,
           cars: Array.isArray(saved.cars) ? saved.cars : s.cars,
           car: saved.car ?? s.car,

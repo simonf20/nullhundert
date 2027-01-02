@@ -26,6 +26,7 @@
 - Leistung: „Leistung (OBD)“ stammt vom Fahrzeug, „Leistung (geschätzt)“ aus Beschleunigung und Gewicht
 - Geschwindigkeit: reagiert schneller. Beim Anfahren und Anhalten rechnet der Sensor dem GPS voraus, im Stand steht schneller 0 da, und die Verspätung des GPS wird ausgeglichen
 - Kalibrierung: gelingt auch, wenn die Messung erst während der Fahrt beginnt, nach etwa 3 Sekunden gleichmäßiger Fahrt geradeaus. Beim nächsten Beschleunigen oder Bremsen prüft und verfeinert die App sie
+- Geschwindigkeit: auf Wunsch mit einer Nachkommastelle (Einstellungen, Sprache und Einheiten), ab Werk aus
 - Smart-Auswahl (Einstellungen, Messwerte während der Fahrt): „Messen“ zeigt die Werte, die zum Ziel passen, also andere beim Beschleunigen, Bremsen und bei einer Strecke
 - Beschleunigung und Verzögerung längs teilen sich eine Kachel, Antippen wechselt. Zuerst steht, was zum Ziel passt. Bei der Beschleunigung quer wechselt Antippen zwischen links und rechts, die Seite mit dem höheren Wert steht zuerst. Die Punkte umschaltbarer Kacheln stehen unten rechts
 - Hauptkachel: Die Geschwindigkeit steht immer da, auch ohne Messung und neben dem Ergebnis
@@ -61,6 +62,7 @@
 - Leistung: „Leistung (OBD)“ stammt vom Fahrzeug, „Leistung (geschätzt)“ aus Beschleunigung und Gewicht
 - Geschwindigkeit: reagiert schneller. Beim Anfahren und Anhalten rechnet der Sensor dem GPS voraus, im Stand steht schneller 0 da, und die Verspätung des GPS wird ausgeglichen
 - Kalibrierung: gelingt auch, wenn die Messung erst während der Fahrt beginnt, nach etwa 3 Sekunden gleichmäßiger Fahrt geradeaus. Beim nächsten Beschleunigen oder Bremsen prüft und verfeinert die App sie
+- Geschwindigkeit: auf Wunsch mit einer Nachkommastelle (Einstellungen, Sprache und Einheiten), ab Werk aus
 - Smart-Auswahl (Einstellungen, Messwerte während der Fahrt): „Messen“ zeigt die Werte, die zum Ziel passen, also andere beim Beschleunigen, Bremsen und bei einer Strecke
 - Beschleunigung und Verzögerung längs teilen sich eine Kachel, Antippen wechselt. Zuerst steht, was zum Ziel passt. Bei der Beschleunigung quer wechselt Antippen zwischen links und rechts, die Seite mit dem höheren Wert steht zuerst. Die Punkte umschaltbarer Kacheln stehen unten rechts
 - Hauptkachel: Die Geschwindigkeit steht immer da, auch ohne Messung und neben dem Ergebnis

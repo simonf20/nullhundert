@@ -732,6 +732,7 @@
     <string name="forces_estimated">Berechnet aus GPS-Daten. Bei neuen Messungen werden Sensorwerte verwendet.</string>
     <string name="with_friction">inkl. Reibung</string>
     <string name="less_friction">abzgl. Reibung</string>
+    <string name="exact_speed">Nachkommastelle anzeigen</string>
     <string name="power_tap">Antippen eines Leistungswerts wechselt vorübergehend zur anderen Einheit.</string>
     <string name="distance">Distanz</string>
     <string name="distance_of">Distanz %1$s</string>
