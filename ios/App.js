@@ -23,7 +23,7 @@ import { SharePage } from './teilen';
 import { Effort, Hill } from './fahrwerte';
 import { DriveRecorder, dropPoints, loadPoints, savePoints } from './fahrt';
 import {
-  bestRun, clock, comparison, counted, date, isBest, headline, headlineText, headlineSide, headlineUnit, headlineValue, inRuns, parseSplit, peaks, sortSplits, spoken, spokenResult, summary, thin, timingFor, lastTimes, wayOf,
+  bestRun, clock, comparison, counted, date, isBest, headline, headlineText, headlineSide, headlineUnit, headlineValue, inRuns, nameOf, parseSplit, peaks, sortSplits, spoken, spokenResult, summary, thin, timingFor, lastTimes, wayOf,
 } from './laeufe';
 import { ReplayMap } from './abspielen';
 import { startDemo } from './demo';
@@ -114,11 +114,11 @@ const withSide = ({ side, ...card }) => (side ? { ...card, label: `${card.label}
 
 const freshLoad = (last) => (last && Date.now() - last.time < LOAD_FRESH ? last.load : undefined);
 
-/** Demos verdrängen keine echten Läufe, Favoriten bleiben immer. */
+/** Demos verdrängen keine echten Läufe, Favoriten und benannte Fahrten bleiben immer. */
 function keep(list, most = MAX_RUNS, mostDemos = MAX_DEMOS) {
   let real = 0;
   let demos = 0;
-  return list.filter((r) => r.fav || (r.demo ? ++demos <= mostDemos : ++real <= most));
+  return list.filter((r) => r.fav || r.name || (r.demo ? ++demos <= mostDemos : ++real <= most));
 }
 
 /** Fahrzeugdaten, die gerade angezeigt werden. Die Demo zeigt sie auch ohne Adapter. */
@@ -177,7 +177,7 @@ function Main() {
   const [snapshot, setSnapshot] = useState(null); // Live-Werte für das Auto
   const { pro } = usePro();
   const [paywall, setPaywall] = useState(false); // Blatt „Nullhundert PRO“ offen
-  const [sharing, setSharing] = useState(null); // { time, drive } oder { pair: true }, solange das Blatt „Teilen“ offen ist
+  const [sharing, setSharing] = useState(null); // { time, drive, engine } oder { pair: true }, engine für die Fahrt der „Analyse“, solange das Blatt „Teilen“ offen ist
   const [stored, setSettings] = useState({
     splits: DEFAULT_SPLITS, main: makeSplit(0, 100), range: null, voice: true, idleMinutes: 10, carLive: true, stay: true /* mit CarPlay nach dem Verlassen startklar */, language: 'auto', unit: 'kmh', exactSpeed: false, power: 'PS', rollout: false,
     cars: [], car: null, // Garage und Nummer des ausgewählten Autos, null = Gast
@@ -194,7 +194,7 @@ function Main() {
     shiftOn: false, shiftTone: true, shiftKind: 'arrow', shifts: {}, // Schaltempfehlung, je Profil: { time, rows: [{ gear, rpm, kmh }] }
     axes: {}, // Kalibrierung je Sensor, siehe LiveTracker
     learned: {}, // je Profil gelernt: { gears: [[Verhältnis, Anzahl]], speed: { factor, delay } }
-    forces: ['speed', 'way', 'gas', 'side', 'slope'], // Fahrwerte beim Messen und auf „Live“, aus LIVE
+    forces: ['speed', 'way', 'gas', 'slope'], // Fahrwerte beim Messen und auf „Live“, aus LIVE
     smart: false, // Auf „Messen“ bestimmt das Ziel, welche Fahrwerte zu sehen sind, siehe liveChoice
     demo: { kind: 'launch', gps: null, obd: true }, // zuletzt gewählte Demo, siehe startDemo
     looks: 5, // Stand der Voreinstellungen für die Optik, siehe Laden
@@ -545,7 +545,7 @@ function Main() {
         const fresh = !(saved.looks >= 2); // Vor 1.28.2 waren andere Werte voreingestellt und standen auch ohne eigene Wahl im Speicher
         // Seit 1.28.4 lassen sich die Messwerte ordnen, vorher galt die Reihenfolge ab Werk
         const sorted = (list, known) => (saved.looks >= 4 ? list.filter((key) => known[key]) : oldOrder(list, Object.keys(known)));
-        // Seit dem 2.1.2027 teilen sich Beschleunigung und Verzögerung eine Kachel. Strecke und Steigung kamen dazu.
+        // Seit dem 2.1.2027 teilen sich Beschleunigung und Verzögerung eine Kachel. Strecke und Steigung kamen dazu, quer ist ab Werk aus. Wer alles gewählt hatte, also nichts geändert, bekommt die neue Auswahl.
         const merged = (list) => [...new Set(list.map((key) => (key === 'brake' ? 'gas' : key)))];
         tracker.saved = saved.axes ?? {};
         if (Array.isArray(saved.runs)) setRuns((list) => [...list, ...saved.runs]);
@@ -578,7 +578,7 @@ function Main() {
           // Bis 1.17 gab es nur eine Auswahl für beides
           measured: Array.isArray(saved.measured ?? saved.obdValues) ? sorted(saved.measured ?? saved.obdValues, VALUES) : s.measured, recordAll: saved.recordAll !== false,
           seenForces: Array.isArray(saved.seenForces ?? saved.forces) ? merged(sorted(saved.seenForces ?? saved.forces, FORCES)) : s.seenForces,
-          forces: Array.isArray(saved.forces) ? (saved.looks >= 5 ? saved.forces.filter((key) => LIVE[key]) : [...merged(sorted(saved.forces, FORCES)), 'way', 'slope']) : s.forces, smart: saved.smart === true,
+          forces: Array.isArray(saved.forces) ? (saved.looks >= 5 ? saved.forces.filter((key) => LIVE[key]) : Object.keys(FORCES).every((key) => saved.forces.includes(key)) ? s.forces : [...merged(sorted(saved.forces, FORCES)), 'way', 'slope']) : s.forces, smart: saved.smart === true,
           // Den G-Kreis kann man seit 1.12 ausblenden, und so fängt er auch an
           hidden: Array.isArray(saved.hidden) ? oldHidden(saved.hidden, saved.order).filter(isTile) : s.hidden,
           order: saved.order ? newOrder(saved.order) : s.order, statusTurns: saved.statusTurns !== false, statusLook: STATUS_LOOKS.some(([key]) => key === saved.statusLook) && !(fresh && saved.statusLook === 'none') ? saved.statusLook : s.statusLook,
@@ -1000,11 +1000,12 @@ function Main() {
 
   /** Öffnet, was zu Pro gehört, sonst das Blatt dazu. Mit der Demo lässt sich alles ansehen. */
   const withPro = (action, free = false) => (...args) => (pro || free ? action(...args) : setPaywall(true));
+  const shareButton = (what, free) => ({ symbol: 'square.and.arrow.up', label: t('Teilen'), onPress: withPro(() => setSharing(what), free) });
 
   /** Fahrt oder Aufzeichnung teilen, kind wie im Blatt „Teilen“ */
   async function shareAs(entry, isDrive, kind) {
     try {
-      const name = isDrive ? `${t('Aufzeichnung')} ${date(entry)}` : `${headlineText(entry, inRuns(settings))}, ${date(entry)}`;
+      const name = `${nameOf(entry) ? `${nameOf(entry)}: ` : ''}${isDrive ? `${t('Aufzeichnung')} ${date(entry)}` : `${headlineText(entry, inRuns(settings))}, ${date(entry)}`}`;
       if (kind === 'link') {
         const link = linkOf(isDrive ? driveReport(entry, await loadPoints(entry.time), settings) : runReport(entry, settings));
         return await Share.share({ url: link }, { subject: name }); // nur die Adresse, sonst landet beim Kopieren auch der Name im Browser
@@ -1210,7 +1211,7 @@ function Main() {
   const seenRuns = runsOf(runs, settings).filter((r) => pro || r.demo);
   const engineRuns = seenRuns.filter((r) => hasEngine(r, carOf(r, settings)));
   const engineRun = engineRuns.find((r) => r.time === engineOfRun) ?? engineRuns[0] ?? null;
-  const about = (r) => `${r.fav ? `★ ${r.fav.name ? `${r.fav.name}: ` : ''}` : ''}${headline(r, inRuns(settings)).label}, ${headlineValue(r, inRuns(settings))} ${headlineUnit(r, inRuns(settings))}`;
+  const about = (r) => `${r.fav ? '★ ' : ''}${nameOf(r) ? `${nameOf(r)}: ` : ''}${headline(r, inRuns(settings)).label}, ${headlineValue(r, inRuns(settings))} ${headlineUnit(r, inRuns(settings))}`;
   // Vergleich: zwei beliebige Fahrten des Profils. Ohne Wahl die der Analyse, sonst die neueste, und dazu die passendste andere.
   const allRuns = seenRuns;
   const keepSpot = (r) => {
@@ -1279,9 +1280,11 @@ function Main() {
       },
     };
   };
-  /** Stern und Name einer Fahrt oder Aufzeichnung */
-  const favorRun = (r, fav) => setRuns((all) => all.map((x) => (x.time === r.time ? { ...x, fav } : x)));
-  const favorDrive = (d, fav) => setSettings((s) => ({ ...s, drives: s.drives.map((x) => (x.time === d.time ? { ...x, fav } : x)) }));
+  /** Stern und Bezeichnung einer Fahrt oder Aufzeichnung. Der Stern trug bis 1.28.3 auch den Namen, darum wandert der hier mit. */
+  const star = (x, fav) => ({ ...x, fav, name: nameOf(x) || undefined });
+  const label = (x, name) => ({ ...x, fav: x.fav && { name: '' }, name: name || undefined });
+  const changeRun = (change) => (r, value) => setRuns((all) => all.map((x) => (x.time === r.time ? change(x, value) : x)));
+  const changeDrive = (change) => (d, value) => setSettings((s) => ({ ...s, drives: s.drives.map((x) => (x.time === d.time ? change(x, value) : x)) }));
   const pages = [
     {
       key: 'measure',
@@ -1306,7 +1309,8 @@ function Main() {
       title: t('Analyse'),
       profile,
       menu: view === 'run' ? engineMenu : undefined,
-      action: view === 'compare' && second ? { symbol: 'square.and.arrow.up', label: t('Teilen'), onPress: withPro(() => setSharing({ pair: true }), first.demo && second.demo) } : undefined,
+      action: view === 'compare' && second ? shareButton({ pair: true }, first.demo && second.demo)
+        : view === 'run' && engineRun ? shareButton({ time: engineRun.time, engine: true }, engineRun.demo) : undefined,
       content: (
         <EnginePage
           view={view} onView={setView} onTool={withPro(setTool)} compare={compare} locked={!pro} onPro={() => setPaywall(true)}
@@ -1401,12 +1405,8 @@ function Main() {
       key: 'drive',
       title: driveTitle(drive),
       onClose: () => setOpenedDrive(null),
-      action: {
-        symbol: 'square.and.arrow.up',
-        label: t('Teilen'),
-        onPress: withPro(() => setSharing({ time: drive.time, drive: true }), drive.demo),
-      },
-      content: <DriveDetails drive={drive} runs={runs} cfg={settings} onFavorite={favorDrive} onMap={withPro(setMap, drive.demo)} onOpen={open} onDelete={confirmDeleteDrive} onCar={(d) => chooseCarFor(d, true)} />,
+      action: shareButton({ time: drive.time, drive: true }, drive.demo),
+      content: <DriveDetails drive={drive} runs={runs} cfg={settings} onFavorite={changeDrive(star)} onName={changeDrive(label)} onMap={withPro(setMap, drive.demo)} onOpen={open} onDelete={confirmDeleteDrive} onCar={(d) => chooseCarFor(d, true)} />,
     });
   }
   if (run) {
@@ -1414,12 +1414,8 @@ function Main() {
       key: 'run',
       title: date(run),
       onClose: () => setOpened(null),
-      action: {
-        symbol: 'square.and.arrow.up',
-        label: t('Teilen'),
-        onPress: withPro(() => setSharing({ time: run.time }), run.demo),
-      },
-      content: <RunDetails run={run} runs={runs} cfg={settings} onFavorite={favorRun} onDelete={confirmDelete} onSpot={!run.demo && startOf(run) ? keepSpot : undefined} onCar={chooseCarFor} onMap={withPro(setMap, run.demo)}
+      action: shareButton({ time: run.time }, run.demo),
+      content: <RunDetails run={run} runs={runs} cfg={settings} onFavorite={changeRun(star)} onName={changeRun(label)} onDelete={confirmDelete} onSpot={!run.demo && startOf(run) ? keepSpot : undefined} onCar={chooseCarFor} onMap={withPro(setMap, run.demo)}
           onEngine={hasEngine(run, carOf(run, settings)) && !openedDrive ? withPro(() => {
             setOpened(null);
             setEngine(run.time);
@@ -1432,7 +1428,7 @@ function Main() {
   if (map && (run || drive)) {
     sheets.push({ key: 'map', title: t('Karte'), over: true, onClose: () => setMap(null), content: <ReplayMap {...map} /> });
   }
-  const shared = sharing?.drive ? drive : run;
+  const shared = sharing?.engine ? engineRun : sharing?.drive ? drive : run;
   if (sharing?.time && shared?.time === sharing.time) {
     sheets.push({
       key: 'share', title: t('Teilen'), onClose: () => setSharing(null),

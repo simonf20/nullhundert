@@ -26,13 +26,15 @@
 - Smartwatch: Nach dem Beenden bleiben keine laufenden Werte mehr stehen
 - Messwerte: Reihenfolge über den Griff rechts ändern, sie gilt für Kacheln, Diagramme, Bestwerte und Vergleich. Die Seite „Messwerte während der Fahrt“ steht oben unter „Messung“ und schätzt die OBD-Abtastrate mit der Auswahl
 - Geräte: Externes GPS und OBD-Adapter haben je eine eigene Seite. „Geschwindigkeit vom OBD-Adapter“ steht direkt darunter, die Erklärungen sind entfallen
-- Live-Werte: neu sind Strecke im Messbereich und Steigung, auf Wunsch auch die geschätzte Leistung (Antippen wechselt zwischen PS und kW). Auf „Live“ zählt die Strecke ohne Messung seit dem Zurücksetzen
+- Live-Werte: ab Werk Geschwindigkeit, Strecke, Beschleunigung längs und Steigung. Auf Wunsch auch ohne OBD-Adapter Beschleunigung quer und geschätzte Leistung (Antippen wechselt zwischen PS und kW). Auf „Live“ zählt die Strecke ohne Messung seit dem Zurücksetzen
 - Leistung: „Leistung (OBD)“ stammt vom Fahrzeug, „Leistung (geschätzt)“ aus Beschleunigung und Gewicht
 - Geschwindigkeit: reagiert schneller. Beim Anfahren und Anhalten rechnet der Sensor dem GPS voraus, im Stand steht schneller 0 da. Die Verspätung des GPS lernt die App beim Fahren je Gerät und gleicht sie aus. In der Simulation liegt die Anzeige beim Beschleunigen danach meist 1 bis 2 km/h neben der echten Geschwindigkeit, vorher 10 bis 20
 - Kalibrierung: gelingt auch, wenn die Messung erst während der Fahrt beginnt, nach etwa 3 Sekunden gleichmäßiger Fahrt geradeaus. Beim nächsten Beschleunigen oder Bremsen prüft und verfeinert die App sie
 - Geschwindigkeit: auf Wunsch mit einer Nachkommastelle (Einstellungen, Sprache und Einheiten), ab Werk aus
 - Smart-Auswahl (Einstellungen, Messwerte während der Fahrt): „Messen“ zeigt die Werte, die zum Ziel passen, also andere beim Beschleunigen, Bremsen und bei einer Strecke
 - Beschleunigung und Verzögerung längs teilen sich eine Kachel, Antippen wechselt. Zuerst steht, was zum Ziel passt. Bei der Beschleunigung quer wechselt Antippen zwischen links und rechts, die Seite mit dem höheren Wert steht zuerst. Die Punkte umschaltbarer Kacheln stehen unten rechts
+- Analyse: Die gezeigte Fahrt lässt sich direkt teilen, der Knopf steht oben wie in den Details
+- Fahrten: Jede Fahrt und Aufzeichnung kann eine eigene Bezeichnung bekommen, oben in den Details. Sie steht in der Liste, im Vergleich und in Berichten, Datum und Uhrzeit bleiben dabei. Ein Favorit ist dafür nicht mehr nötig
 - Hauptkachel: Die Geschwindigkeit steht immer da, auch ohne Messung und neben dem Ergebnis
 - Fahrtdetails: Die Unsicherheit bei Steigung und korrigierter Zeit steht kleiner und blasser
 - Leistungskurve: Maximale Gaspedalstellung, Volllast und Reibung stehen in eigenen Absätzen
@@ -68,13 +70,15 @@
 - Apple Watch und Widget: Die Demo ist auch ohne Pro zu sehen, wie in CarPlay
 - Messwerte: Reihenfolge über den Griff rechts ändern, sie gilt für Kacheln, Diagramme, Bestwerte und Vergleich. Die Seite „Messwerte während der Fahrt“ steht oben unter „Messung“ und schätzt die OBD-Abtastrate mit der Auswahl
 - Geräte: Externes GPS und OBD-Adapter haben je eine eigene Seite. „Geschwindigkeit vom OBD-Adapter“ steht direkt darunter, die Erklärungen sind entfallen
-- Live-Werte: neu sind Strecke im Messbereich und Steigung, auf Wunsch auch die geschätzte Leistung (Antippen wechselt zwischen PS und kW). Auf „Live“ zählt die Strecke ohne Messung seit dem Zurücksetzen
+- Live-Werte: ab Werk Geschwindigkeit, Strecke, Beschleunigung längs und Steigung. Auf Wunsch auch ohne OBD-Adapter Beschleunigung quer und geschätzte Leistung (Antippen wechselt zwischen PS und kW). Auf „Live“ zählt die Strecke ohne Messung seit dem Zurücksetzen
 - Leistung: „Leistung (OBD)“ stammt vom Fahrzeug, „Leistung (geschätzt)“ aus Beschleunigung und Gewicht
 - Geschwindigkeit: reagiert schneller. Beim Anfahren und Anhalten rechnet der Sensor dem GPS voraus, im Stand steht schneller 0 da. Die Verspätung des GPS lernt die App beim Fahren je Gerät und gleicht sie aus. In der Simulation liegt die Anzeige beim Beschleunigen danach meist 1 bis 2 km/h neben der echten Geschwindigkeit, vorher 10 bis 20
 - Kalibrierung: gelingt auch, wenn die Messung erst während der Fahrt beginnt, nach etwa 3 Sekunden gleichmäßiger Fahrt geradeaus. Beim nächsten Beschleunigen oder Bremsen prüft und verfeinert die App sie
 - Geschwindigkeit: auf Wunsch mit einer Nachkommastelle (Einstellungen, Sprache und Einheiten), ab Werk aus
 - Smart-Auswahl (Einstellungen, Messwerte während der Fahrt): „Messen“ zeigt die Werte, die zum Ziel passen, also andere beim Beschleunigen, Bremsen und bei einer Strecke
 - Beschleunigung und Verzögerung längs teilen sich eine Kachel, Antippen wechselt. Zuerst steht, was zum Ziel passt. Bei der Beschleunigung quer wechselt Antippen zwischen links und rechts, die Seite mit dem höheren Wert steht zuerst. Die Punkte umschaltbarer Kacheln stehen unten rechts
+- Analyse: Die gezeigte Fahrt lässt sich direkt teilen, der Knopf steht oben wie in den Details
+- Fahrten: Jede Fahrt und Aufzeichnung kann eine eigene Bezeichnung bekommen, oben in den Details. Sie steht in der Liste, im Vergleich und in Berichten, Datum und Uhrzeit bleiben dabei. Ein Favorit ist dafür nicht mehr nötig
 - Hauptkachel: Die Geschwindigkeit steht immer da, auch ohne Messung und neben dem Ergebnis
 - Fahrtdetails: Die Unsicherheit bei Steigung und korrigierter Zeit steht kleiner und blasser
 - Leistungskurve: Maximale Gaspedalstellung, Volllast und Reibung stehen in eigenen Absätzen
