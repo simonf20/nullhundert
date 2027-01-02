@@ -1,0 +1,280 @@
+== Runtimes ==
+iOS 26.2 (26.2 - 23C54) - com.apple.CoreSimulator.SimRuntime.iOS-26-2
+iOS 26.4 (26.4.1 - 23E254a) - com.apple.CoreSimulator.SimRuntime.iOS-26-4
+iOS 26.5 (26.5 - 23F77) - com.apple.CoreSimulator.SimRuntime.iOS-26-5
+tvOS 26.2 (26.2 - 23K51) - com.apple.CoreSimulator.SimRuntime.tvOS-26-2
+tvOS 26.4 (26.4 - 23L243a) - com.apple.CoreSimulator.SimRuntime.tvOS-26-4
+tvOS 26.5 (26.5 - 23L470) - com.apple.CoreSimulator.SimRuntime.tvOS-26-5
+watchOS 26.2 (26.2 - 23S303) - com.apple.CoreSimulator.SimRuntime.watchOS-26-2
+watchOS 26.4 (26.4 - 23T240b) - com.apple.CoreSimulator.SimRuntime.watchOS-26-4
+watchOS 26.5 (26.5 - 23T570) - com.apple.CoreSimulator.SimRuntime.watchOS-26-5
+visionOS 26.2 (26.2 - 23N301) - com.apple.CoreSimulator.SimRuntime.xrOS-26-2
+visionOS 26.4 (26.4.1 - 23O249a) - com.apple.CoreSimulator.SimRuntime.xrOS-26-4
+visionOS 26.5 (26.5 - 23O470) - com.apple.CoreSimulator.SimRuntime.xrOS-26-5
+-- watchOS 26.2 --
+    Apple Watch Series 11 (46mm) (A11C40F1-E571-4703-985B-F74EE299266D) (Shutdown) 
+    Apple Watch Series 11 (42mm) (AE1E450C-13DA-47B6-B154-F81A1B879A4F) (Shutdown) 
+    Apple Watch Ultra 3 (49mm) (2AE804E7-75FF-426A-8997-2300DD11BF0C) (Shutdown) 
+    Apple Watch SE 3 (44mm) (20A89377-1FF5-4B62-91A8-E6AB7EAC1FA4) (Shutdown) 
+    Apple Watch SE 3 (40mm) (32BF94B4-E561-42F4-9AE3-71291512D9A4) (Shutdown) 
+-- watchOS 26.4 --
+    Apple Watch Series 11 (46mm) (8BB88600-2DD5-410A-8752-A307D5E11459) (Shutdown) 
+    Apple Watch Series 11 (42mm) (3A569CA6-0E52-482A-9F8B-9BB3C734511B) (Shutdown) 
+    Apple Watch Ultra 3 (49mm) (917DD030-EB81-4368-AA6C-1A9FC91AF1C3) (Shutdown) 
+    Apple Watch SE 3 (44mm) (AB41433B-B17A-4F25-B839-50569AE52486) (Shutdown) 
+    Apple Watch SE 3 (40mm) (C541F81E-83CD-4798-B00F-954AAC8E6F39) (Shutdown) 
+-- watchOS 26.5 --
+    Apple Watch Series 11 (46mm) (B982F1AF-20A0-4635-A99D-684D00237B0F) (Shutdown) 
+    Apple Watch Series 11 (42mm) (FDBF649B-535F-4A70-9900-8DB4472E54EB) (Shutdown) 
+    Apple Watch Ultra 3 (49mm) (2FB3329A-A658-4930-8A43-35FA7C27485A) (Shutdown) 
+    Apple Watch SE 3 (44mm) (FD062120-EAC0-4A39-888F-5D021572AB39) (Shutdown) 
+    Apple Watch SE 3 (40mm) (79708234-3D6E-400F-A679-B1E818A7B138) (Shutdown) 
+/tmp/U.app: replacing existing signature
+BREITE 3,4 s, 41 m 72
+BREITE 14,6 s, 534 m 90
+BREITE 3,4 s, 41 m · 0,82 g 125
+BREITE 14,6 s, 534 m · 0,82 g 143
+BREITE 12,1 s, 150 km/h · 0,82 g 158
+BREITE Längs 0,82 g, quer 0,04 g 170
+BREITE Bereit für 80-120 km/h 150
+BREITE Losfahren startet die Zeit 167
+BREITE 74 km/h 109
+BREITE 212 km/h 124
+BREITE 402 m 88
+Monitoring boot status for Apple Watch Series 11 (42mm) (AE1E450C-13DA-47B6-B154-F81A1B879A4F).
+[2027-01-02 12:58:25 +0000] Status=2, isTerminal=NO, Elapsed=00:43.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.MobileGestalt.MobileGestaltMigrator (MobileGestaltMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:38 seconds
+
+[2027-01-02 12:58:26 +0000] Status=2, isTerminal=NO, Elapsed=00:44.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.keyboards.uimigrator (KeyboardUIMigrator.migrator)
+		Migration Elapsed:00:39 seconds
+
+[2027-01-02 12:58:30 +0000] Status=4, isTerminal=NO, Elapsed=00:47.
+	Waiting on System App
+
+[2027-01-02 12:58:36 +0000] Status=4, isTerminal=NO, Elapsed=00:53.
+	Waiting on System App
+
+[2027-01-02 12:58:37 +0000] Status=4, isTerminal=NO, Elapsed=00:54.
+	Waiting on System App
+
+[2027-01-02 12:58:38 +0000] Status=4, isTerminal=NO, Elapsed=00:55.
+	Waiting on System App
+
+[2027-01-02 12:58:39 +0000] Status=4, isTerminal=NO, Elapsed=00:56.
+	Waiting on System App
+
+[2027-01-02 12:58:41 +0000] Status=4, isTerminal=NO, Elapsed=00:58.
+	Waiting on System App
+
+[2027-01-02 12:58:43 +0000] Status=4, isTerminal=NO, Elapsed=01:00.
+	Waiting on System App
+
+[2027-01-02 12:58:44 +0000] Status=4, isTerminal=NO, Elapsed=01:02.
+	Waiting on System App
+
+[2027-01-02 12:58:46 +0000] Status=4, isTerminal=NO, Elapsed=01:04.
+	Waiting on System App
+
+[2027-01-02 12:58:47 +0000] Status=4, isTerminal=NO, Elapsed=01:05.
+	Waiting on System App
+
+[2027-01-02 12:58:48 +0000] Status=4, isTerminal=NO, Elapsed=01:05.
+	Waiting on System App
+
+[2027-01-02 12:58:49 +0000] Status=4, isTerminal=NO, Elapsed=01:06.
+	Waiting on System App
+
+[2027-01-02 12:58:49 +0000] Status=4, isTerminal=NO, Elapsed=01:07.
+	Waiting on System App
+
+[2027-01-02 12:58:51 +0000] Status=4, isTerminal=NO, Elapsed=01:08.
+	Waiting on System App
+
+[2027-01-02 12:58:52 +0000] Status=4294967295, isTerminal=YES, Elapsed=01:09.
+	Finished
+
+An error was encountered processing the command (domain=NSPOSIXErrorDomain, code=3):
+Simulator device failed to terminate de.test.uhr.
+found nothing to terminate
+Underlying error (domain=NSPOSIXErrorDomain, code=3):
+	The request to terminate "de.test.uhr" failed. found nothing to terminate
+	found nothing to terminate
+de.test.uhr: 3371
+Detected file type from extension: PNG
+Note: No display specified. Defaulting to display: CF0077E3-C17C-40B7-BB66-464E599E70E3 (screenID: 1, name: LCD)
+Wrote screenshot to: /Users/runner/bilder/klein-0-1.png
+de.test.uhr: 3472
+Detected file type from extension: PNG
+Note: No display specified. Defaulting to display: CF0077E3-C17C-40B7-BB66-464E599E70E3 (screenID: 1, name: LCD)
+Wrote screenshot to: /Users/runner/bilder/klein-1-1.png
+de.test.uhr: 3774
+Detected file type from extension: PNG
+Note: No display specified. Defaulting to display: CF0077E3-C17C-40B7-BB66-464E599E70E3 (screenID: 1, name: LCD)
+Wrote screenshot to: /Users/runner/bilder/klein-2-1.png
+de.test.uhr: 4150
+Detected file type from extension: PNG
+Note: No display specified. Defaulting to display: CF0077E3-C17C-40B7-BB66-464E599E70E3 (screenID: 1, name: LCD)
+Wrote screenshot to: /Users/runner/bilder/klein-2-0.png
+Monitoring boot status for Apple Watch Series 11 (46mm) (A11C40F1-E571-4703-985B-F74EE299266D).
+[2027-01-02 13:00:20 +0000] Status=2, isTerminal=NO, Elapsed=00:20.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:14 seconds
+
+[2027-01-02 13:00:22 +0000] Status=2, isTerminal=NO, Elapsed=00:21.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:15 seconds
+
+[2027-01-02 13:00:22 +0000] Status=2, isTerminal=NO, Elapsed=00:22.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:16 seconds
+
+[2027-01-02 13:00:25 +0000] Status=2, isTerminal=NO, Elapsed=00:24.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.managedconfiguration.migrator (MCProfile.migrator, user-agnostic)
+		Migration Elapsed:00:18 seconds
+
+[2027-01-02 13:00:25 +0000] Status=2, isTerminal=NO, Elapsed=00:25.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.managedconfiguration.migrator (MCProfile.migrator, user-agnostic)
+		Migration Elapsed:00:19 seconds
+
+[2027-01-02 13:00:26 +0000] Status=2, isTerminal=NO, Elapsed=00:26.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.managedconfiguration.migrator (MCProfile.migrator, user-agnostic)
+		Migration Elapsed:00:19 seconds
+
+[2027-01-02 13:00:27 +0000] Status=2, isTerminal=NO, Elapsed=00:26.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.managedconfiguration.migrator (MCProfile.migrator, user-agnostic)
+		Migration Elapsed:00:20 seconds
+
+[2027-01-02 13:00:27 +0000] Status=2, isTerminal=NO, Elapsed=00:27.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.managedconfiguration.migrator (MCProfile.migrator, user-agnostic)
+		Migration Elapsed:00:21 seconds
+
+[2027-01-02 13:00:29 +0000] Status=2, isTerminal=NO, Elapsed=00:28.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.managedconfiguration.migrator (MCProfile.migrator, user-agnostic)
+		Migration Elapsed:00:22 seconds
+
+[2027-01-02 13:00:29 +0000] Status=2, isTerminal=NO, Elapsed=00:29.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.managedconfiguration.migrator (MCProfile.migrator, user-agnostic)
+		Migration Elapsed:00:23 seconds
+
+[2027-01-02 13:00:30 +0000] Status=2, isTerminal=NO, Elapsed=00:30.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.managedconfiguration.migrator (MCProfile.migrator, user-agnostic)
+		Migration Elapsed:00:24 seconds
+
+[2027-01-02 13:00:32 +0000] Status=2, isTerminal=NO, Elapsed=00:31.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.managedconfiguration.migrator (MCProfile.migrator, user-agnostic)
+		Migration Elapsed:00:25 seconds
+
+[2027-01-02 13:00:32 +0000] Status=2, isTerminal=NO, Elapsed=00:32.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.managedconfiguration.migrator (MCProfile.migrator, user-agnostic)
+		Migration Elapsed:00:26 seconds
+
+[2027-01-02 13:00:34 +0000] Status=2, isTerminal=NO, Elapsed=00:33.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.managedconfiguration.migrator (MCProfile.migrator, user-agnostic)
+		Migration Elapsed:00:27 seconds
+
+[2027-01-02 13:00:34 +0000] Status=2, isTerminal=NO, Elapsed=00:34.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.message.LegacyAccountsMigrator (LegacyMessageAccountsMigrator.migrator)
+		Migration Elapsed:00:28 seconds
+
+[2027-01-02 13:00:36 +0000] Status=4, isTerminal=NO, Elapsed=00:35.
+	Waiting on System App
+
+[2027-01-02 13:00:37 +0000] Status=4, isTerminal=NO, Elapsed=00:36.
+	Waiting on System App
+
+[2027-01-02 13:00:38 +0000] Status=4, isTerminal=NO, Elapsed=00:38.
+	Waiting on System App
+
+[2027-01-02 13:00:39 +0000] Status=4, isTerminal=NO, Elapsed=00:39.
+	Waiting on System App
+
+[2027-01-02 13:00:40 +0000] Status=4, isTerminal=NO, Elapsed=00:40.
+	Waiting on System App
+
+[2027-01-02 13:00:41 +0000] Status=4, isTerminal=NO, Elapsed=00:40.
+	Waiting on System App
+
+[2027-01-02 13:00:42 +0000] Status=4, isTerminal=NO, Elapsed=00:41.
+	Waiting on System App
+
+[2027-01-02 13:00:43 +0000] Status=4, isTerminal=NO, Elapsed=00:42.
+	Waiting on System App
+
+[2027-01-02 13:00:43 +0000] Status=4, isTerminal=NO, Elapsed=00:43.
+	Waiting on System App
+
+[2027-01-02 13:00:45 +0000] Status=4, isTerminal=NO, Elapsed=00:44.
+	Waiting on System App
+
+[2027-01-02 13:00:46 +0000] Status=4, isTerminal=NO, Elapsed=00:45.
+	Waiting on System App
+
+[2027-01-02 13:00:47 +0000] Status=4, isTerminal=NO, Elapsed=00:46.
+	Waiting on System App
+
+[2027-01-02 13:00:48 +0000] Status=4, isTerminal=NO, Elapsed=00:47.
+	Waiting on System App
+
+[2027-01-02 13:00:48 +0000] Status=4, isTerminal=NO, Elapsed=00:48.
+	Waiting on System App
+
+[2027-01-02 13:00:50 +0000] Status=4, isTerminal=NO, Elapsed=00:49.
+	Waiting on System App
+
+[2027-01-02 13:00:51 +0000] Status=4, isTerminal=NO, Elapsed=00:50.
+	Waiting on System App
+
+[2027-01-02 13:00:51 +0000] Status=4, isTerminal=NO, Elapsed=00:51.
+	Waiting on System App
+
+[2027-01-02 13:00:52 +0000] Status=4, isTerminal=NO, Elapsed=00:52.
+	Waiting on System App
+
+[2027-01-02 13:00:53 +0000] Status=4, isTerminal=NO, Elapsed=00:53.
+	Waiting on System App
+
+[2027-01-02 13:00:55 +0000] Status=4294967295, isTerminal=YES, Elapsed=00:55.
+	Finished
+
+An error was encountered processing the command (domain=NSPOSIXErrorDomain, code=3):
+Simulator device failed to terminate de.test.uhr.
+found nothing to terminate
+Underlying error (domain=NSPOSIXErrorDomain, code=3):
+	The request to terminate "de.test.uhr" failed. found nothing to terminate
+	found nothing to terminate
+de.test.uhr: 5530
+Detected file type from extension: PNG
+Note: No display specified. Defaulting to display: B6645C50-0A0E-4E01-9E53-66F45B969D46 (screenID: 1, name: LCD)
+Wrote screenshot to: /Users/runner/bilder/gross-0-1.png
+de.test.uhr: 5907
+Detected file type from extension: PNG
+Note: No display specified. Defaulting to display: B6645C50-0A0E-4E01-9E53-66F45B969D46 (screenID: 1, name: LCD)
+Wrote screenshot to: /Users/runner/bilder/gross-1-1.png
+de.test.uhr: 6208
+Detected file type from extension: PNG
+Note: No display specified. Defaulting to display: B6645C50-0A0E-4E01-9E53-66F45B969D46 (screenID: 1, name: LCD)
+Wrote screenshot to: /Users/runner/bilder/gross-2-1.png
+de.test.uhr: 6337
+Detected file type from extension: PNG
+Note: No display specified. Defaulting to display: B6645C50-0A0E-4E01-9E53-66F45B969D46 (screenID: 1, name: LCD)
+Wrote screenshot to: /Users/runner/bilder/gross-2-0.png
+FERTIG
