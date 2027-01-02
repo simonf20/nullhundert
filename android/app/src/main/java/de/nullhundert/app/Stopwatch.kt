@@ -100,7 +100,7 @@ class Stopwatch {
         }
         if (sign * (kmh - if (main.brakes) max(main.to, 0.5) else main.to) >= 0) {
             end = t
-        } else if (t - peakTime > (if (kmh > FAST) 2 else 1) * STALL || sign * (kmh - peak) < -3) {
+        } else if (t - peakTime > (if (kmh > FAST) 2 else 1) * STALL || sign * (kmh - peak) < (if (main.brakes) -6 else -3)) { // Beim Bremsen springt das GPS stärker
             begin = null
         }
     }
