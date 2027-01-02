@@ -28,7 +28,7 @@
 - Geräte: Externes GPS und OBD-Adapter haben je eine eigene Seite. „Geschwindigkeit vom OBD-Adapter“ steht direkt darunter, die Erklärungen sind entfallen
 - Live-Werte: neu sind Strecke im Messbereich und Steigung, auf Wunsch auch die geschätzte Leistung (Antippen wechselt zwischen PS und kW). Auf „Live“ zählt die Strecke ohne Messung seit dem Zurücksetzen
 - Leistung: „Leistung (OBD)“ stammt vom Fahrzeug, „Leistung (geschätzt)“ aus Beschleunigung und Gewicht
-- Geschwindigkeit: reagiert schneller. Beim Anfahren und Anhalten rechnet der Sensor dem GPS voraus, im Stand steht schneller 0 da, und die Verspätung des GPS wird ausgeglichen
+- Geschwindigkeit: reagiert schneller. Beim Anfahren und Anhalten rechnet der Sensor dem GPS voraus, im Stand steht schneller 0 da. Die Verspätung des GPS lernt die App beim Fahren je Gerät und gleicht sie aus. In der Simulation liegt die Anzeige beim Beschleunigen danach meist 1 bis 2 km/h neben der echten Geschwindigkeit, vorher 10 bis 20
 - Kalibrierung: gelingt auch, wenn die Messung erst während der Fahrt beginnt, nach etwa 3 Sekunden gleichmäßiger Fahrt geradeaus. Beim nächsten Beschleunigen oder Bremsen prüft und verfeinert die App sie
 - Geschwindigkeit: auf Wunsch mit einer Nachkommastelle (Einstellungen, Sprache und Einheiten), ab Werk aus
 - Smart-Auswahl (Einstellungen, Messwerte während der Fahrt): „Messen“ zeigt die Werte, die zum Ziel passen, also andere beim Beschleunigen, Bremsen und bei einer Strecke
@@ -70,7 +70,7 @@
 - Geräte: Externes GPS und OBD-Adapter haben je eine eigene Seite. „Geschwindigkeit vom OBD-Adapter“ steht direkt darunter, die Erklärungen sind entfallen
 - Live-Werte: neu sind Strecke im Messbereich und Steigung, auf Wunsch auch die geschätzte Leistung (Antippen wechselt zwischen PS und kW). Auf „Live“ zählt die Strecke ohne Messung seit dem Zurücksetzen
 - Leistung: „Leistung (OBD)“ stammt vom Fahrzeug, „Leistung (geschätzt)“ aus Beschleunigung und Gewicht
-- Geschwindigkeit: reagiert schneller. Beim Anfahren und Anhalten rechnet der Sensor dem GPS voraus, im Stand steht schneller 0 da, und die Verspätung des GPS wird ausgeglichen
+- Geschwindigkeit: reagiert schneller. Beim Anfahren und Anhalten rechnet der Sensor dem GPS voraus, im Stand steht schneller 0 da. Die Verspätung des GPS lernt die App beim Fahren je Gerät und gleicht sie aus. In der Simulation liegt die Anzeige beim Beschleunigen danach meist 1 bis 2 km/h neben der echten Geschwindigkeit, vorher 10 bis 20
 - Kalibrierung: gelingt auch, wenn die Messung erst während der Fahrt beginnt, nach etwa 3 Sekunden gleichmäßiger Fahrt geradeaus. Beim nächsten Beschleunigen oder Bremsen prüft und verfeinert die App sie
 - Geschwindigkeit: auf Wunsch mit einer Nachkommastelle (Einstellungen, Sprache und Einheiten), ab Werk aus
 - Smart-Auswahl (Einstellungen, Messwerte während der Fahrt): „Messen“ zeigt die Werte, die zum Ziel passen, also andere beim Beschleunigen, Bremsen und bei einer Strecke
