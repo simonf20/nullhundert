@@ -33,7 +33,10 @@
 - Geschwindigkeit: auf Wunsch mit einer Nachkommastelle (Einstellungen, Sprache und Einheiten), ab Werk aus
 - Smart-Auswahl (Einstellungen, Messwerte während der Fahrt): „Messen“ zeigt die Werte, die zum Ziel passen, also andere beim Beschleunigen, Bremsen und bei einer Strecke
 - Beschleunigung und Verzögerung längs teilen sich eine Kachel, Antippen wechselt. Zuerst steht, was zum Ziel passt. Bei der Beschleunigung quer wechselt Antippen zwischen links und rechts, die Seite mit dem höheren Wert steht zuerst. Die Punkte umschaltbarer Kacheln stehen unten rechts
+<<<<<<< HEAD
 - Analyse: Die gezeigte Fahrt lässt sich direkt teilen, der Knopf steht oben wie in den Details
+=======
+>>>>>>> v1.28.4
 - Fahrten: Jede Fahrt und Aufzeichnung kann eine eigene Bezeichnung bekommen, oben in den Details. Sie steht in der Liste, im Vergleich und in Berichten, Datum und Uhrzeit bleiben dabei. Ein Favorit ist dafür nicht mehr nötig
 - Hauptkachel: Die Geschwindigkeit steht immer da, auch ohne Messung und neben dem Ergebnis
 - Fahrtdetails: Die Unsicherheit bei Steigung und korrigierter Zeit steht kleiner und blasser
@@ -77,7 +80,10 @@
 - Geschwindigkeit: auf Wunsch mit einer Nachkommastelle (Einstellungen, Sprache und Einheiten), ab Werk aus
 - Smart-Auswahl (Einstellungen, Messwerte während der Fahrt): „Messen“ zeigt die Werte, die zum Ziel passen, also andere beim Beschleunigen, Bremsen und bei einer Strecke
 - Beschleunigung und Verzögerung längs teilen sich eine Kachel, Antippen wechselt. Zuerst steht, was zum Ziel passt. Bei der Beschleunigung quer wechselt Antippen zwischen links und rechts, die Seite mit dem höheren Wert steht zuerst. Die Punkte umschaltbarer Kacheln stehen unten rechts
+<<<<<<< HEAD
 - Analyse: Die gezeigte Fahrt lässt sich direkt teilen, der Knopf steht oben wie in den Details
+=======
+>>>>>>> v1.28.4
 - Fahrten: Jede Fahrt und Aufzeichnung kann eine eigene Bezeichnung bekommen, oben in den Details. Sie steht in der Liste, im Vergleich und in Berichten, Datum und Uhrzeit bleiben dabei. Ein Favorit ist dafür nicht mehr nötig
 - Hauptkachel: Die Geschwindigkeit steht immer da, auch ohne Messung und neben dem Ergebnis
 - Fahrtdetails: Die Unsicherheit bei Steigung und korrigierter Zeit steht kleiner und blasser

@@ -1309,8 +1309,12 @@ function Main() {
       title: t('Analyse'),
       profile,
       menu: view === 'run' ? engineMenu : undefined,
+<<<<<<< HEAD
       action: view === 'compare' && second ? shareButton({ pair: true }, first.demo && second.demo)
         : view === 'run' && engineRun ? shareButton({ time: engineRun.time, engine: true }, engineRun.demo) : undefined,
+=======
+      action: view === 'compare' && second ? shareButton({ pair: true }, first.demo && second.demo) : undefined,
+>>>>>>> v1.28.4
       content: (
         <EnginePage
           view={view} onView={setView} onTool={withPro(setTool)} compare={compare} locked={!pro} onPro={() => setPaywall(true)}
