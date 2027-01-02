@@ -103,7 +103,7 @@ struct ForceView: View {
         if phone.push != nil {
           (Text(phone.pushText).font(.system(size: 20, weight: .bold)).foregroundColor(orange)
             + Text(" g").font(.system(size: 12)).foregroundColor(.secondary))
-            .monospacedDigit().padding(.leading, 12).frame(maxWidth: .infinity, alignment: .leading)
+            .monospacedDigit().lineLimit(1).minimumScaleFactor(0.6).padding(.leading, 9).frame(maxWidth: .infinity, alignment: .leading)
           peak(3)
           Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
         } else {
