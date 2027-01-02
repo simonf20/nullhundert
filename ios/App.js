@@ -32,6 +32,7 @@ import { NO_MAX, merge, raise, raiseObd, sidesOf } from './hoechstwerte';
 import { News } from './neues';
 import { Welcome } from './willkommen';
 import { CodesTool, LevelTool, PowerTool, TOOLS } from './werkzeugseite';
+import { USUAL, carLine, carObd, validCar } from './autowerte';
 import { MeasuredPicker, OptionList, TilePicker, ValuePicker, isTile, newOrder, oldHidden, oldOrder } from './konfiguration';
 import { roadOf } from './leistung';
 import { Trip } from './strecke';
@@ -43,7 +44,7 @@ import { PedalTeacher, needsPedal, pedalShare, taughtNow } from './pedal';
 import { ObdPace, expectedRate } from './takt';
 import { SpotCaller, alike, approach, approachText, startOf } from './startpunkt';
 import { promptFor, promptForPair } from './motortext';
-import { GMap, GMaps, forcesOf } from './gkarte';
+import { GMap, GMaps, forcesOf, wristForces } from './gkarte';
 import { Rahmen, choose, setLongList } from './rahmen';
 import {
   CarSettings, DriveDetails, EnginePage, GoalSettings, LanguageSettings, DemoSettings, LookSettings, MeasurePage, NewSplit, Page, PowerCard, RunDetails, RunsPage, SettingsPage, SpeedPage, StartSettings, driveTitle, mainCard,
@@ -132,7 +133,9 @@ function shownValues(cfg, isDemo) {
 const askedValues = (cfg, measuring, teaching) => {
   const shownOnes = shownValues(cfg, false);
   if (teaching) return ['pedal', 'rpm'];
-  const extra = [...(measuring && cfg.recordAll ? ANALYSIS : []), ...(shownOnes.includes('gear') ? ['rpm', 'car'] : []), ...(cfg.obdSpeed ? ['car'] : []), ...(cfg.shiftOn ? ['rpm', 'car', 'pedal'] : []),
+  const known = cfg.devices.obd ? fitting(cfg.devices.obd, activeCar(cfg)) : [];
+  const inCar = cfg.carLive ? carObd(cfg.carValues).filter((key) => known.includes(key)) : [];
+  const extra = [...inCar, ...(measuring && cfg.recordAll ? ANALYSIS : []), ...(shownOnes.includes('gear') || inCar.includes('gear') ? ['rpm', 'car'] : []), ...(cfg.obdSpeed ? ['car'] : []), ...(cfg.shiftOn ? ['rpm', 'car', 'pedal'] : []),
     ...(taughtNow(cfg) || pedalKnown(pedalRange(cfg, { car: activeCar(cfg), guest: cfg.guest })) ? [] : ['pedal'])];
   return [...new Set([...shownOnes, ...extra])];
 };
@@ -180,7 +183,8 @@ function Main() {
   const [paywall, setPaywall] = useState(false); // Blatt „Nullhundert PRO“ offen
   const [sharing, setSharing] = useState(null); // { time, drive } oder { pair: true }, solange das Blatt „Teilen“ offen ist
   const [stored, setSettings] = useState({
-    splits: DEFAULT_SPLITS, main: makeSplit(0, 100), range: null, voice: true, idleMinutes: 10, carLive: true, stay: true /* mit CarPlay nach dem Verlassen startklar */, language: 'auto', unit: 'kmh', exactSpeed: false, power: 'PS', rollout: false,
+    splits: DEFAULT_SPLITS, main: makeSplit(0, 100), range: null, voice: true, idleMinutes: 10, carLive: true, carValues: USUAL, // unter der großen Zahl in CarPlay, siehe autowerte.js
+    stay: true /* mit CarPlay nach dem Verlassen startklar */, language: 'auto', unit: 'kmh', exactSpeed: false, power: 'PS', rollout: false,
     cars: [], car: null, // Garage und Nummer des ausgewählten Autos, null = Gast
     guest: null, // seit wann der aktuelle Gast fährt
     spot: null, // gemerkter Startpunkt, siehe startpunkt.js
@@ -562,7 +566,7 @@ function Main() {
           voice: saved.voice ?? s.voice,
           idleMinutes: saved.idleMinutes ?? s.idleMinutes,
           // Bis 1.28.2 konnte beides ohne eigene Wahl aus sein, darum einmal alles an
-          carLive: saved.looks >= 3 ? saved.carLive ?? s.carLive : s.carLive,
+          carLive: saved.looks >= 3 ? saved.carLive ?? s.carLive : s.carLive, carValues: validCar(saved.carValues),
           stay: saved.looks >= 3 ? saved.stay ?? s.stay : s.stay,
           language: saved.language ?? s.language,
           unit: saved.unit ?? s.unit, exactSpeed: saved.exactSpeed === true, power: saved.power === 'kW' ? 'kW' : 'PS',
@@ -760,6 +764,8 @@ function Main() {
     return [!gps.on ? -1 : gps.good ? 1 : gps.fair ? 2 : -1, aligned ? 1 : settling ? 2 : -1, onObd.on ? (onObd.untaught ? 2 : 1) : onObd.lost && Date.now() - onObd.lost < 600000 ? -1 : 0];
   };
   const dotNames = ['GPS', t('Kalib.'), 'OBD'];
+  const maxNow = useRef(null);
+  maxNow.current = () => (demo.current ? demoMax : maxOf(settings, runs));
   const nearNow = useRef('');
   nearNow.current = nearText;
   useEffect(() => {
@@ -769,7 +775,7 @@ function Main() {
       const { kmh, gps } = now;
       const byWay = settings.main.meters && watch.active;
       remote.current?.live({
-        dots: dotsNow.current().join(), dotNames: dotNames.join(),
+        dots: dotsNow.current().join(), dotNames: dotNames.join(), ...wristForces(now, maxNow.current(), gText),
         // Bei einer Strecke als Ziel zählt zuerst der Weg
         speed: byWay ? `${Math.round(watch.meters)}` : gps ? `${shown(kmh)}` : '–', speedUnit: byWay ? 'm' : unitName(), forces: nearNow.current ? nearNow.current : byWay ? `${shown(kmh)} ${unitName()}` : gps ? gLine(now) : '', seconds: watch.seconds === null ? '' : `${decimal(Math.floor(watch.seconds * 10) / 10, 1)} s`,
       });
@@ -802,6 +808,11 @@ function Main() {
           short: `${headlineValue(result, settings)} ${headlineUnit(result, settings)}`,
         });
       } else if (settings.carLive && snapshot?.gps) {
+        // Bei einer Strecke als Ziel steht sie groß da, darunter dann die Geschwindigkeit
+        const values = carLine(settings.carValues, {
+          seconds: timing ? watch.seconds : null, way: !timing ? null : main.meters ? `${shown(snapshot.kmh)} ${unitName()}` : `${Math.round(watch.meters)} m`,
+          live: snapshot, grade: hill.view().grade, obd: log.active ? log.view(carObd(settings.carValues), tracker.last?.t ?? 0).now : {},
+        });
         carplay.show({
           ...look,
           label,
@@ -810,9 +821,9 @@ function Main() {
           detail: [
             nearText || ((texts.canGo || snapshot.kmh <= 3) && state),
             weak ? texts.brief
-              : timing ? `${decimal(watch.seconds, 1)} s, ${main.meters ? `${shown(snapshot.kmh)} ${unitName()}` : `${Math.round(watch.meters)} m`}`
+              : timing ? values || label
               : running && !timing && main.from > 0 ? texts.brief : last && !running && (texts.canGo || snapshot.kmh <= 3) ? t('Zuletzt {x}', { x: `${headlineValue(last, settings)} ${headlineUnit(last, settings)}` })
-                : gLine(snapshot) || texts.brief,
+                : values || texts.brief,
           ].filter(Boolean).join(' · '),
           short: `${shown(snapshot.kmh)}`,
         });

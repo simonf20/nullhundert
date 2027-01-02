@@ -39,7 +39,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -49,6 +51,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.IntOffset
@@ -128,10 +131,10 @@ private fun CheckItem(text: String, detail: String?, on: Boolean, index: Int, co
     trailingContent = if (on) { { Icon(painterResource(R.drawable.check), null) } } else null
 ) { Text(text) }
 
-/** Gewählte Werte zum Verschieben und Abwählen, darunter die übrigen zum Dazunehmen. names = Name und Einheit */
+/** Gewählte Werte zum Verschieben und Abwählen, darunter die übrigen zum Dazunehmen. names = Name und Einheit, most = so viele höchstens */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun <T : Any> PickList(all: List<T>, chosen: List<T>, quick: Boolean, names: @Composable (T) -> Pair<String, String?>, onChange: (List<T>) -> Unit) {
+private fun <T : Any> PickList(all: List<T>, chosen: List<T>, quick: Boolean, names: @Composable (T) -> Pair<String, String?>, most: Int = Int.MAX_VALUE, onChange: (List<T>) -> Unit) {
     val list = chosen.filter { it in all }
     val rest = all - list.toSet()
     // Was das Auto gerade nicht liefert, bleibt gemerkt
@@ -144,7 +147,7 @@ private fun <T : Any> PickList(all: List<T>, chosen: List<T>, quick: Boolean, na
         ) { Text(stringResource(if (rest.isEmpty()) R.string.select_none else R.string.select_all), color = MaterialTheme.colorScheme.primary) }
         rest.forEachIndexed { i, item ->
             val (name, unit) = names(item)
-            CheckItem(name, unit, false, i + first, rest.size + first) { change(list + item) }
+            CheckItem(name, unit, false, i + first, rest.size + first, list.size < most) { change(list + item) }
         }
     }
 }
@@ -155,10 +158,10 @@ private fun ValueLists(
     all: List<Force>, forces: List<Force>, keys: List<ObdValue>, chosen: List<ObdValue>, onForces: (List<Force>) -> Unit, onKeys: (List<ObdValue>) -> Unit, hint: @Composable () -> Unit = {}
 ) {
     Heading(stringResource(R.string.dynamics))
-    PickList(all, forces, false, { stringResource(it.pick) to null }, onForces)
+    PickList(all, forces, false, { stringResource(it.pick) to null }, onChange = onForces)
     Heading(stringResource(R.string.obd_data_via))
     hint()
-    PickList(keys, chosen, true, { stringResource(it.title) to it.unit.ifEmpty { null } }, onKeys)
+    PickList(keys, chosen, true, { stringResource(it.title) to it.unit.ifEmpty { null } }, onChange = onKeys)
 }
 
 /** „Messung – Messwerte“: was der Adapter abfragt und was auf „Messen“ und „Live“ steht. Kennt die App das Auto schon, stehen nur die Fahrzeugdaten da, die es liefert. */
@@ -195,6 +198,22 @@ fun MeasuredPage(state: UiState, padding: PaddingValues) = Page(padding) {
         stringResource(if (adapter?.offers != null) R.string.obd_offers else R.string.obd_unknown), stringResource(R.string.tiles_hint)
     )
     Soft(hints.joinToString(" "), Modifier.padding(horizontal = 4.dp))
+}
+
+/** Werte unter der großen Zahl in Android Auto, mit einer Vorschau */
+@Composable
+fun CarPicker(state: UiState) {
+    val context = LocalContext.current
+    Heading(stringResource(R.string.car_values))
+    Column(
+        Modifier.fillMaxWidth().background(Color(0xFFB35400), CardShape).padding(horizontal = 20.dp, vertical = 14.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(2.dp)
+    ) {
+        Text("74 ${Units.name}", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.headlineMedium.digits())
+        Text(CarValue.sample(context, state.carValues), color = Color.White, style = MaterialTheme.typography.bodyLarge.digits())
+    }
+    PickList(CarValue.choice(state.devices.find { it.first.kind == null }?.first, state.car), state.carValues, false, { stringResource(it.title) to null }, CarValue.MOST) { Runs.carValues = it }
+    Soft(stringResource(R.string.car_values_hint, CarValue.MOST), Modifier.padding(horizontal = 4.dp))
+    if (state.carValues != CarValue.USUAL) LinkItem(stringResource(R.string.car_values_reset)) { Runs.carValues = CarValue.USUAL }
 }
 
 /** „Anzeige – Messwerte“: was nach der Fahrt zu sehen ist. */

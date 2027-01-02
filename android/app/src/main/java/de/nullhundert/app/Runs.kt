@@ -586,10 +586,21 @@ object Runs {
     /** Laufende Messung für die Live-Anzeige, null ohne Messung. */
     var live: LiveTracker? = null
 
-    /** Im Auto Tempo und G-Kräfte zeigen. */
+    /** Im Auto Geschwindigkeit und die gewählten Werte zeigen. */
     var carLive: Boolean
         get() = prefs.getBoolean("carSpeed", true)
         set(value) = prefs.edit().putBoolean("carSpeed", value).apply()
+
+    /** Was im Auto unter der großen Zahl steht */
+    var carValues: List<CarValue>
+        get() = prefs.getString("carValues", null)?.split(",")?.mapNotNull { name -> CarValue.entries.find { it.name == name } } ?: CarValue.USUAL
+        set(value) {
+            prefs.edit().putString("carValues", value.joinToString(",") { it.name }).apply()
+            notifyListeners()
+        }
+
+    /** Aktuelle Fahrzeugdaten für die Anzeige im Auto */
+    fun carObdNow() = if (log.active) log.view(carValues.mapNotNull { it.obd }, live?.time ?: 0.0, null).now else emptyMap()
 
     // --- Geräte und Fahrzeugdaten ---
 

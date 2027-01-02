@@ -175,7 +175,9 @@ class UiState(
     val statusLook: StatusLook,
     val statusTurns: Boolean,
     /** Farben der iPhone-App */
-    val apple: Boolean
+    val apple: Boolean,
+    /** Werte unter der großen Zahl in Android Auto */
+    val carValues: List<CarValue>
 )
 
 val IDLE_CHOICES = listOf(2, 5, 10, 20, 30, 0)
@@ -814,6 +816,7 @@ private fun CarSettings(state: UiState, actions: SettingsActions) {
     }
     if (state.carStart) Soft(stringResource(R.string.car_start_on), Modifier.padding(horizontal = 4.dp))
     Soft(stringResource(R.string.stay_hint), Modifier.padding(horizontal = 4.dp))
+    if (state.carLive) CarPicker(state)
 }
 
 @Composable

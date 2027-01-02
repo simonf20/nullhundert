@@ -136,7 +136,7 @@ class GMap {
         }
 
         /** Umriss um alle Punkte und die Mitte, ohne Dellen und gegen den Uhrzeigersinn */
-        private fun hull(points: List<GPoint>): List<GPoint> {
+        fun hull(points: List<GPoint>): List<GPoint> {
             val ring = List(16) { GPoint(CORE * cos(it * PI / 8), CORE * sin(it * PI / 8)) }
             val all = (points + ring).sortedWith(compareBy({ it.right }, { it.forward }))
             fun half(list: List<GPoint>): List<GPoint> {
