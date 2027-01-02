@@ -16,7 +16,7 @@ import { COLORS, activeCar, carName, carOf, current, ownerOf, readForm, readLoad
 import { CarForm, CarPicker, LoadForm, pickerTitle, startPicker } from './garageseiten';
 import { DevicePage, DeviceSearch, PedalPage } from './geraeteseiten';
 import { pickFile, removeRaw, saveRaw, shareDrive, sharePair, shareRun } from './export';
-import { driveReport, linkOf, pairReport, runReport, shareMessage } from './bericht';
+import { driveReport, linkOf, pairReport, placed, runReport, shareMessage } from './bericht';
 import { ProPage } from './kaufseite';
 import { usePro, withoutPro } from './pro';
 import { SharePage } from './teilen';
@@ -1017,27 +1017,27 @@ function Main() {
   const withPro = (action, free = false) => (...args) => (pro || free ? action(...args) : setPaywall(true));
   const shareButton = (what, free) => ({ symbol: 'square.and.arrow.up', label: t('Teilen'), onPress: withPro(() => setSharing(what), free) });
 
-  /** Fahrt oder Aufzeichnung teilen, kind wie im Blatt „Teilen“ */
-  async function shareAs(entry, isDrive, kind) {
+  /** Fahrt oder Aufzeichnung teilen, kind und place wie im Blatt „Teilen“ */
+  async function shareAs(entry, isDrive, kind, place) {
     try {
       const name = `${nameOf(entry) ? `${nameOf(entry)}: ` : ''}${isDrive ? `${t('Aufzeichnung')} ${date(entry)}` : `${headlineText(entry, inRuns(settings))}, ${date(entry)}`}`;
       if (kind === 'link') {
-        const link = linkOf(isDrive ? driveReport(entry, await loadPoints(entry.time), settings) : runReport(entry, settings));
+        const link = linkOf(placed(isDrive ? driveReport(entry, await loadPoints(entry.time), settings) : runReport(entry, settings), place));
         return await Share.share({ url: link }, { subject: name }); // nur die Adresse, sonst landet beim Kopieren auch der Name im Browser
       }
       const send = kind === 'send' ? { message: shareMessage(name) } : {};
       const file = kind === 'send' ? 'csv' : kind;
-      if (!isDrive) return await shareRun(entry, file, { name, ...send, report: () => runReport(entry, settings) });
+      if (!isDrive) return await shareRun(entry, file, { name, ...send, report: () => placed(runReport(entry, settings), place) });
       const points = await loadPoints(entry.time);
-      return await shareDrive(entry, points, file, { name, ...send, report: () => driveReport(entry, points, settings) });
+      return await shareDrive(entry, points, file, { name, ...send, report: () => placed(driveReport(entry, points, settings), place) });
     } catch (e) {
       return Alert.alert(t('Teilen nicht möglich'), String(e?.message ?? e));
     }
   }
 
-  async function sharePairAs(pairOfRuns, kind) {
+  async function sharePairAs(pairOfRuns, kind, place) {
     try {
-      return await sharePair(pairOfRuns[0], kind.replace('Full', ''), pairReport(pairOfRuns, runs, settings, kind.endsWith('Full')));
+      return await sharePair(pairOfRuns[0], kind.replace('Full', ''), pairReport(pairOfRuns, runs, settings, kind.endsWith('Full'), place));
     } catch (e) {
       return Alert.alert(t('Teilen nicht möglich'), String(e?.message ?? e));
     }
@@ -1446,11 +1446,11 @@ function Main() {
   if (sharing?.time && shared?.time === sharing.time) {
     sheets.push({
       key: 'share', title: t('Teilen'), onClose: () => setSharing(null),
-      content: <SharePage hasTrack={sharing.drive || !!shared.track} onShare={(kind) => shareAs(shared, !!sharing.drive, kind)} />,
+      content: <SharePage hasTrack={sharing.drive || !!shared.track} onShare={(kind, place) => shareAs(shared, !!sharing.drive, kind, place)} />,
     });
   }
   if (sharing?.pair && second) {
-    sheets.push({ key: 'share', title: t('Teilen'), onClose: () => setSharing(null), content: <SharePage pair onShare={(kind) => sharePairAs([first, second], kind)} /> });
+    sheets.push({ key: 'share', title: t('Teilen'), onClose: () => setSharing(null), content: <SharePage pair hasTrack={!!(first.track || second.track)} onShare={(kind, place) => sharePairAs([first, second], kind, place)} /> });
   }
   if (loadForm) {
     sheets.push({

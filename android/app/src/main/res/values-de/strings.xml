@@ -818,6 +818,7 @@
         <item>Live-Werte: Strecke im Messbereich, Steigung und geschätzte Leistung</item>
         <item>Smart-Auswahl: „Messen“ zeigt die Werte, die zum Ziel passen</item>
         <item>Fahrten: eigene Bezeichnung für jede Fahrt, auch in Vergleich und Berichten</item>
+        <item>Teilen: Streckenverlauf nur auf Wunsch im Bericht</item>
         <item>Teilen: Vergleichsbericht auf Wunsch mit den Einzelberichten beider Fahrten</item>
         <item>Tutorial zum ersten Start und zu PRO, jederzeit in den Einstellungen</item>
         <item>Teilen: Vergleichsbericht zu zwei Fahrten, Leistungskurve auch im Bericht einer Fahrt</item>
@@ -978,7 +979,9 @@
     <string name="share_csv_detail">Messwerte als Tabelle, z.\u00A0B. für Excel</string>
     <string name="share_gpx">GPX</string>
     <string name="share_gpx_detail">Streckenverlauf für Karten- und Navigations-Apps</string>
-    <string name="share_place">Alle Exporte enthalten Standortdaten. Beim interaktiven Link sind die Messwerte Bestandteil der Adresse, es erfolgt kein Upload.</string>
+    <string name="share_place">CSV, GPX und „Fahrt exportieren“ enthalten immer Standortdaten. Beim interaktiven Link sind die Messwerte Bestandteil der Adresse, es erfolgt kein Upload.</string>
+    <string name="share_track">Streckenverlauf mitsenden</string>
+    <string name="share_track_detail">Zeigt im Bericht, wo die Fahrt stattfand</string>
     <string name="share_failed">Datei konnte nicht erstellt werden.</string>
     <string name="share_how">Import der Fahrt mit allen Messwerten:</string>
     <string name="share_step_get">Nullhundert installieren (iPhone oder Android)</string>
@@ -989,7 +992,7 @@
     <string name="share_full">Vergleich mit Einzelberichten</string>
     <string name="share_full_pdf">Erst der Vergleich, danach der ausführliche Bericht zu jeder Fahrt</string>
     <string name="share_full_page">Umschalten zwischen Vergleich, Fahrt 1 und Fahrt 2, für Desktop-Browser</string>
-    <string name="share_pair_place">Der Vergleichsbericht enthält keine Standortdaten.</string>
+    <string name="share_pair_place">Der Vergleich selbst enthält keine Standortdaten.</string>
     <string name="report_gap">Fahrt 1 minus Fahrt 2</string>
     <string name="report_peaks">Höchstwerte</string>
     <string name="report_obd">Fahrzeugdaten, höchste Werte</string>

@@ -820,6 +820,7 @@
         <item>Live values: distance within the split, slope and estimated power</item>
         <item>Smart selection: “Measure” shows the values that suit the goal</item>
         <item>Runs: your own name for every run, also in comparisons and reports</item>
+        <item>Sharing: the route is in the report only on request</item>
         <item>Sharing: comparison report, optionally with the individual reports of both runs</item>
         <item>Tutorial on first launch and for PRO, any time in the settings</item>
         <item>Sharing: comparison report for two runs, power curve also in the report of a single run</item>
@@ -980,7 +981,9 @@
     <string name="share_csv_detail">Measured values as a table, e.g. for Excel</string>
     <string name="share_gpx">GPX</string>
     <string name="share_gpx_detail">Route for map and navigation apps</string>
-    <string name="share_place">All exports contain location data. The interactive link carries the values in the address itself, nothing is uploaded.</string>
+    <string name="share_place">CSV, GPX and “Export run” always contain location data. The interactive link carries the values in the address itself, nothing is uploaded.</string>
+    <string name="share_track">Include the route</string>
+    <string name="share_track_detail">Shows in the report where the run took place</string>
     <string name="share_failed">File could not be created.</string>
     <string name="share_how">Importing the run with all values:</string>
     <string name="share_step_get">Install Nullhundert (iPhone or Android)</string>
@@ -991,7 +994,7 @@
     <string name="share_full">Comparison with individual reports</string>
     <string name="share_full_pdf">The comparison first, then the full report for each run</string>
     <string name="share_full_page">Switch between comparison, run 1 and run 2, for desktop browsers</string>
-    <string name="share_pair_place">The comparison report contains no location data.</string>
+    <string name="share_pair_place">The comparison itself contains no location data.</string>
     <string name="report_gap">Run 1 minus run 2</string>
     <string name="report_peaks">Highest values</string>
     <string name="report_obd">Vehicle data, highest values</string>

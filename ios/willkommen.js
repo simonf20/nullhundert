@@ -27,6 +27,9 @@ const Sign = ({ name, x, y, color }) => (
   <G transform={`translate(${x - 13} ${y - 13})`}><Path d={ICONS[name]} stroke={color} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" fill="none" /></G>
 );
 
+// Zahnrad wie oben rechts in der App, dort kommt es von iOS
+const COG = 'M6.4 13a6.6 6.6 0 1 0 13.2 0a6.6 6.6 0 1 0-13.2 0M10.6 13a2.4 2.4 0 1 0 4.8 0a2.4 2.4 0 1 0-4.8 0M19.6 13L22.4 13M17.7 17.7L19.6 19.6M13 19.6L13 22.4M8.3 17.7L6.4 19.6M6.4 13L3.6 13M8.3 8.3L6.4 6.4M13 6.4L13 3.6M17.7 8.3L19.6 6.4';
+
 const TABS = ['measure', 'speed', 'engine', 'runs'];
 
 /** Unterer Rand der App mit den vier Reitern, tab ist hervorgehoben. Darüber liegt der Inhalt, 260 mal 130. */
@@ -86,7 +89,7 @@ const Settings = ({ C }) => (
     <G transform="translate(18 14) scale(0.77)"><Path d={ICONS.car} stroke={C.card} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" fill="none" /></G>
     <Rect x={54} y={17} width={84} height={14} rx={7} fill={C.line} />
     <Circle cx={228} cy={24} r={22} fill={C.button} />
-    <Sign name="settings" x={228} y={24} color="#FFFFFF" />
+    <G transform="translate(215 11)"><Path d={COG} stroke="#FFFFFF" strokeWidth={2.4} strokeLinecap="round" fill="none" /></G>
     {[62, 98].map((y, i) => (
       <G key={y}>
         <Rect x={10} y={y} width={240} height={30} rx={11} fill={C.inner} />
