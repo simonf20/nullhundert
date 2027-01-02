@@ -136,6 +136,10 @@ try:
         tap('Teilen',desc=True,scroll=0); pic(n); tap('PDF',scroll=0); time.sleep(9); hol('e',ziel); zu()
     def nimm(t,k,ziel,w):
         n=[x for x in nodes() if x[0].startswith(t)]; b=n[k][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(w); hol('v',ziel); zu()
+    S(f'am force-stop {A}'); x=S(f'run-as {A} cat shared_prefs/runs.xml'); x=x if isinstance(x,str) else x.decode()
+    way='[' + ','.join(f'[{i},{48.76+i*3e-4:.6f},{11.42+(i*i)*1e-5:.6f}]' for i in range(40)) + ']'
+    print('ohne Strecke', x.count('&quot;track&quot;:[]')); x=x.replace('&quot;track&quot;:[]','&quot;track&quot;:'+way)
+    S(f'run-as {A} sh -c "cat > shared_prefs/runs.xml"',x.encode()); S(f'am start -W -n {A}/.MainActivity'); time.sleep(5)
     reiter(945); hoch(); erste(); tap('Teilen',desc=True,scroll=0); pic('a0'); nimm('Interaktiver Bericht',0,'aus.html',5); tap('Streckenverlauf',scroll=0); pic('a1'); nimm('Interaktiver Bericht',0,'an.html',5); back(); tap('Teilen',desc=True,scroll=0); pic('a2'); back(); back()
     reiter(675); hoch(); tap('Vergleich',scroll=0); tap('Teilen',desc=True,scroll=0); pic('b0'); nimm('Interaktiver Bericht',1,'paar_aus.html',6); tap('Streckenverlauf',scroll=0); pic('b1'); nimm('PDF',1,'paar_an.pdf',14); nimm('Interaktiver Bericht',1,'paar_an.html',6); back()
     names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
