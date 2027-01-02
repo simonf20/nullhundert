@@ -126,7 +126,7 @@ function Quality({ run, cfg }) {
       {rows.map(([label, value, rating, spread], i) => (
         <View key={label} style={[s.row, i > 0 && s.divider]}>
           <Text style={[s.text, { flex: 1 }]}>{label}</Text>
-          <Text style={[s.text, tabular, rating && { color: C[rating], fontWeight: '600' }]}>
+          <Text style={[s.text, tabular, { flexShrink: 1, textAlign: 'right' }, rating && { color: C[rating], fontWeight: '600' }]}>
             {value}{spread && <Text style={{ color: C.soft, fontSize: 13 }}> {spread}</Text>}
           </Text>
         </View>

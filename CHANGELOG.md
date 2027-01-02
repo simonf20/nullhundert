@@ -9,7 +9,11 @@
 - Abtastrate: Für GPS und OBD misst die App sie laufend, statt sie anzunehmen. Die Fahrtdetails nennen beide, die Drehzahl getrennt, wenn sie öfter kommt
 - Status: Zuerst stehen GPS, Kalibrierung und OBD da, danach im selben Takt je ein Wert: Quelle (RaceBox, dragy oder OBD), Abweichung, Satelliten und Abtastrate, daneben Adapter und OBD-Abtastrate. Ist das Gaspedal nicht angelernt, wechselt OBD nur mit diesem Hinweis. Während der Messung steht je 6 Sekunden die Abweichung da, dann je 3 Sekunden Quelle und Abtastrate, bei OBD die OBD-Abtastrate
 - Status: Beim Wechsel gleitet der alte Wert sanft weg und der neue nach
-- Status: Orange auch bei GPS (Abweichung über 15 m) und Kalibrierung (läuft gerade im Stand). Rot heißt: kein GPS oder in Fahrt nicht kalibriert. Gilt auch im Fahrzeug und auf der Uhr
+- Status: Orange auch bei Kalibrierung (läuft gerade im Stand) und GPS. Rot heißt: kein GPS, GPS zu ungenau für eine Wertung oder in Fahrt nicht kalibriert. Gilt auch im Fahrzeug und auf der Uhr
+- GPS-Grenzen: Smartphone grün bis 10 m, orange bis 15 m, darüber rot. RaceBox und dragy grün bis 3 m, orange bis 8 m, darüber rot. Bei Rot zählt die Fahrt nicht als Bestwert
+- Wertung: Bei „Ungültig“ nennen Fahrtdetails und Bericht den Auslöser mit Grenzwert, der Bericht dazu die Messunsicherheit der Zeit
+- Genauigkeit: Mit dem GPS des Smartphones gleicht die App dessen Verspätung jetzt genau aus, auch eine von über einer Sekunde. In der Simulation sinkt der Fehler bei 0-100 (Auto mit 3,4 s) von etwa 0,09 auf 0,03 Sekunden. Beim Bremsen bis zum Stand entfällt ein Fehler von etwa 0,05 Sekunden, auch mit RaceBox und dragy
+- Teilen: Das PDF nutzt auf Android die ganze Seite, die Ränder waren viermal so breit wie gedacht
 - Kalibrierung: beginnt bei jedem Messstart im Stand neu. Bisher blieb sie gültig, wenn in der Minute davor GPS da war
 - Gaspedal anlernen: Startet währenddessen eine Messung, etwa im Fahrzeug, geht sie vor und bekommt die Fahrzeugdaten
 - Höchstwerte der Beschleunigung: Stellt sich beim Anfahren heraus, dass das Gerät anders herum liegt, beginnen sie neu. Bisher blieb ein falscher Wert stehen, etwa bei der Verzögerung
@@ -42,12 +46,16 @@
 
 ### iPhone 1.28.4
 
+- App-Symbol: eigene Varianten für die iOS-Darstellungen „Dunkel“ (schwarzer Hintergrund) und „Getönt“
 - Gaspedal anlernen: unter Einstellungen, Geräte, OBD-Adapter. Zündung ein, Motor aus, Pedal loslassen, ganz durchtreten (mit Kickdown), fertig. Danach zeigt die App den Pedalweg von 0 bis 100 %, auch bei gespeicherten Fahrten. Antippen der Kachel wechselt zum Wert über OBD
 - Status: Der Punkt bei OBD ist orange, bis das Gaspedal angelernt ist, dann grün. Der Hinweis dazu läuft in der Statuszeile mit. Ein Tipp öffnet die Seite des Adapters
 - Abtastrate: Für GPS und OBD misst die App sie laufend, statt sie anzunehmen. Die Fahrtdetails nennen beide, die Drehzahl getrennt, wenn sie öfter kommt
 - Status: Zuerst stehen GPS, Kalibrierung und OBD da, danach im selben Takt je ein Wert: Quelle (RaceBox, dragy oder OBD), Abweichung, Satelliten und Abtastrate, daneben Adapter und OBD-Abtastrate. Ist das Gaspedal nicht angelernt, wechselt OBD nur mit diesem Hinweis. Während der Messung steht je 6 Sekunden die Abweichung da, dann je 3 Sekunden Quelle und Abtastrate, bei OBD die OBD-Abtastrate
 - Status: Beim Wechsel gleitet der alte Wert sanft weg und der neue nach
-- Status: Orange auch bei GPS (Abweichung über 15 m) und Kalibrierung (läuft gerade im Stand). Rot heißt: kein GPS oder in Fahrt nicht kalibriert. Gilt auch im Fahrzeug und auf der Uhr
+- Status: Orange auch bei Kalibrierung (läuft gerade im Stand) und GPS. Rot heißt: kein GPS, GPS zu ungenau für eine Wertung oder in Fahrt nicht kalibriert. Gilt auch im Fahrzeug und auf der Uhr
+- GPS-Grenzen: Smartphone grün bis 10 m, orange bis 15 m, darüber rot. RaceBox und dragy grün bis 3 m, orange bis 8 m, darüber rot. Bei Rot zählt die Fahrt nicht als Bestwert
+- Wertung: Bei „Ungültig“ nennen Fahrtdetails und Bericht den Auslöser mit Grenzwert, der Bericht dazu die Messunsicherheit der Zeit
+- Genauigkeit: Mit dem GPS des Smartphones gleicht die App dessen Verspätung jetzt genau aus, auch eine von über einer Sekunde. In der Simulation sinkt der Fehler bei 0-100 (Auto mit 3,4 s) von etwa 0,09 auf 0,03 Sekunden. Beim Bremsen bis zum Stand entfällt ein Fehler von etwa 0,05 Sekunden, auch mit RaceBox und dragy
 - Kalibrierung: beginnt bei jedem Messstart im Stand neu. Bisher blieb sie gültig, wenn in der Minute davor GPS da war
 - Gaspedal anlernen: Startet währenddessen eine Messung, etwa im Fahrzeug, geht sie vor und bekommt die Fahrzeugdaten
 - Höchstwerte der Beschleunigung: Stellt sich beim Anfahren heraus, dass das Gerät anders herum liegt, beginnen sie neu. Bisher blieb ein falscher Wert stehen, etwa bei der Verzögerung

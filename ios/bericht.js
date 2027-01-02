@@ -8,7 +8,7 @@ import { driveChannels } from './fahrt';
 import { carName, carOf, current, specText } from './garage';
 import { GPS_KINDS } from './geraete';
 import {
-  FOOT, date, headline, headlineSide, headlineSpan, headlineUnit, headlineValue, inRuns, marksOf, maximaOf, problem, rolloutOf, sec, steps, timings, topStep, usesRollout, wayOf,
+  FOOT, date, headline, headlineSide, headlineSpan, headlineUnit, headlineValue, inRuns, marksOf, maximaOf, problem, rolloutOf, sec, steps, timingFor, timings, topStep, usesRollout, wayOf,
 } from './laeufe';
 import { hasEngine } from './motor';
 import { COLORS, axisOf, engineOf, gearedRun, inUnit, originText, placeText, spanOf, stateName } from './motorseite';
@@ -46,6 +46,7 @@ export function qualityRows(run, cfg) {
   const side = split.brakes ? null : headlineSide(run, cfg);
   return [
     [t('Wertung'), reason ? t('Ungültig') : t('Gültig'), reason ? 'bad' : 'good'],
+    reason && [t('Auslöser'), reason, 'bad'],
     side && [t(split.meters ? 'Geschwindigkeit nach {x}' : 'Distanz {x}', { x: split.label }), side.join(' ')],
     // Die Quellen stehen nur da, wenn nicht beide das iPhone sind
     (run.gps || run.boxed) && [t('GPS Quelle'), run.gps === 'obd' ? 'iPhone + OBD' : GPS_KINDS[run.gps]?.label ?? t('intern iPhone')],
@@ -59,6 +60,12 @@ export function qualityRows(run, cfg) {
     level && [t('Korrigierte Zeit'), `${sec(level.seconds)} s`, undefined, `±${sec(level.sigma)}`],
     altitude !== null && [t('Höhe (m ü. NHN)'), `${altitude < -0.5 ? '−' : ''}${Math.abs(Math.round(altitude))}`],
   ].filter(Boolean);
+}
+
+/** Wie genau die Zeit ist, in der App steht das unter jeder Zeit */
+function uncertainty(run, cfg) {
+  const sigma = timingFor(run, headline(run, cfg), cfg)?.sigma;
+  return Number.isFinite(sigma) ? [[t('Messunsicherheit der Zeit'), `±${sec(sigma * 2)} s`]] : [];
 }
 
 /** Höchstwerte als Kacheln, nur was in den Einstellungen gewählt ist */
@@ -146,7 +153,7 @@ function runOf(run, settings) {
     tables: [
       { title: t('Zwischenzeiten und Teildistanzen'), head: ['', t('Zeit'), t('Distanz')], rows: list.length < 3 ? [] : list.map(([label, seconds, meters]) => [label, `${sec(seconds)} s`, `${decimal(meters, 1)} m`]), foot: list.length ? rolled(top, `${sec(whole - rollout)} s`, `${decimal(way - FOOT, 1)} m`) : '' },
       { title: t('Distanzmarken'), head: ['', t('Zeit'), t('Geschw.')], rows: marks.map((x) => [x.name, `${sec(x.seconds)} s`, `${shown(x.kmh)} ${unitName()}`]), foot: mark ? rolled(mark.name, `${sec(mark.seconds - rollout)} s`) : '' },
-      { title: t('Einzelheiten'), rows: qualityRows(run, cfg).map(([label, value, , spread]) => [label, [value, spread].filter(Boolean).join(' ')]) },
+      { title: t('Einzelheiten'), rows: [...qualityRows(run, cfg).map(([label, value, , spread]) => [label, [value, spread].filter(Boolean).join(' ')]), ...uncertainty(run, cfg)] },
     ].filter((x) => x.rows.length),
     step: data.step, zero: Math.round(finer(run, zero)), marker: Math.round(finer(run, headlineSpan(run, cfg)[1])), way: data.way.map((m) => +m.toFixed(1)), series: seriesOf(data, cfg),
     track: run.track ? spots(courseOf(run.track, data.way.map((m) => m - data.way[0]), data.step)) : null,

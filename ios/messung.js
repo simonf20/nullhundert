@@ -59,6 +59,9 @@ export function measured(splits) {
   return speeds.some((s) => s.from === 0 && !s.brakes) ? speeds : [...speeds, ...SPEEDS.slice(0, 2)];
 }
 
+/** Abweichung des GPS in m, je nach Quelle: bis zum ersten Wert ist sie gut, bis zum zweiten wird noch gewertet. Handys erreichen unter freiem Himmel etwa 5 m, externe Geräte etwa 1 m. */
+export const gpsLimits = (source) => (source && source !== 'obd' ? [3, 8] : [10, 15]);
+
 const STANDING_HISTORY = 4;
 const DRIVING_HISTORY = 180;
 const AIR_HISTORY = 300;

@@ -30,6 +30,7 @@ fun qualityRows(context: Context, run: SavedRun): List<Triple<String, String, St
     infix fun String.to(value: String) = Triple(this, value, null as String?)
     return listOfNotNull(
         context.getString(R.string.verdict) to context.getString(if (run.valid) R.string.valid_run else R.string.invalid_run),
+        run.problemText(context)?.let { context.getString(R.string.verdict_reason) to it },
         run.headlineSide?.takeIf { !run.headline.brakes }?.let { (value, unit) ->
             (if (run.headline.isWay) context.getString(R.string.speed_after, run.headline.label) else context.getString(R.string.distance_of, run.headline.label)) to "$value $unit"
         },
@@ -131,7 +132,7 @@ class Report(private val context: Context) {
             table(R.string.by_way, head + text(R.string.speed_brief), if (marks.isEmpty()) emptyList() else marks.map { (name, end) ->
                 listOf(name, "${SavedRun.seconds(end.seconds)} s", "${Units.shown(end.kmh)} ${Units.name}")
             }, if (marks.isEmpty()) "" else run.topMark(marks).let { (name, end) -> rolled(name, end.seconds) }),
-            table(R.string.report_details, null, if (run.rated) qualityRows(context, run).map { (name, value, spread) -> listOf(name, listOfNotNull(value, spread).joinToString(" ")) } else emptyList())
+            table(R.string.report_details, null, if (run.rated) qualityRows(context, run).map { (name, value, spread) -> listOf(name, listOfNotNull(value, spread).joinToString(" ")) } + uncertainty(run) else emptyList())
         )
         val note = listOfNotNull(
             weatherText(run),
@@ -145,6 +146,9 @@ class Report(private val context: Context) {
             .put("zero", Track.finer(run, from).roundToInt()).put("marker", Track.finer(run, to).roundToInt())
             .curves(data, if (run.info.track.size > 1) Track.course(run.info.track, data.way, data.step) else emptyList())
     }
+
+    /** Wie genau die Zeit ist, in der App steht das unter jeder Zeit */
+    private fun uncertainty(run: SavedRun) = listOfNotNull(run.timings()[run.headline]?.sigma?.takeIf { it.isFinite() }?.let { listOf(text(R.string.time_uncertainty), "±${SavedRun.seconds(it * 2)} s") })
 
     private fun weatherText(run: SavedRun) = run.info.weather?.let { weather ->
         listOfNotNull("${weather.temperature.roundToInt()} °C", weather.wind?.let { text(R.string.wind, "${Units.shown(it)}", Units.name) }).joinToString()

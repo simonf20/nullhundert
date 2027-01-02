@@ -8,11 +8,13 @@ export const VERSION = app.expo.version;
 
 const NEWS = [
   ['1.28', [
+    'Messung: mit dem GPS des iPhone deutlich genauer',
     'Live-Werte: Strecke im Messbereich, Steigung und geschätzte Leistung',
     'Smart-Auswahl: „Messen“ zeigt die Werte, die zum Ziel passen',
     'Teilen: Vergleichsbericht zu zwei Fahrten, Leistungskurve auch im Bericht einer Fahrt',
     'Garage: alle Fahrten und Statistiken eines Fahrzeugs auf einmal löschen',
     'Umschalter und Regler im Liquid-Glass-Design von iOS',
+    'App-Symbol: dunkle Variante mit schwarzem Hintergrund',
     'Gaspedal anlernen: Die App erkennt den tatsächlichen Pedalweg und Volllast zuverlässig, zu finden unter Geräte, OBD-Adapter',
     'Abtastrate von GPS und OBD: gemessen, in der Statusbar und in den Fahrtdetails',
     'Messwerte: Reihenfolge frei wählbar, geschätzte OBD-Abtastrate je nach Auswahl',
