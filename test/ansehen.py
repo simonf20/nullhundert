@@ -134,15 +134,10 @@ try:
         back()
     def teile(n,ziel):
         tap('Teilen',desc=True,scroll=0); pic(n); tap('PDF',scroll=0); time.sleep(9); hol('e',ziel); zu()
-    print(S(f'run-as {A} cat shared_prefs/pro.xml'))
-    reiter(135); hoch(); zahnrad()
-    for k in range(4): runter()
-    pic('s0'); tap('Tutorial PRO',scroll=4); time.sleep(1); pic('s1'); S('input tap 540 2250'); time.sleep(1); pic('s2'); back(); pic('s3')
-    reiter(675); hoch(); tap('Vergleich',scroll=0); tap('Teilen',desc=True,scroll=0); pic('v0')
-    n=[x for x in nodes() if x[0]=='PDF']; b=n[1][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(14); hol('v','paar.pdf'); pic('v1'); zu()
-    n=[x for x in nodes() if x[0].startswith('Interaktiver')]; b=n[1][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(6); hol('v','paar.html'); pic('v2'); zu(); back()
-    S(f'am force-stop {A}'); S(f"run-as {A} sed -i s/done/open/ shared_prefs/pro.xml"); S(f'am start -W -n {A}/.MainActivity'); time.sleep(5); pic('q0'); S('input keyevent BACK'); time.sleep(1); pic('q1')
-    S(f'am force-stop {A}'); S(f'am start -W -n {A}/.MainActivity'); time.sleep(5); pic('q2')
+    def nimm(t,k,ziel,w):
+        n=[x for x in nodes() if x[0].startswith(t)]; b=n[k][2]; S(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(w); hol('v',ziel); zu()
+    reiter(945); hoch(); erste(); tap('Teilen',desc=True,scroll=0); pic('a0'); nimm('Interaktiver Bericht',0,'aus.html',5); tap('Streckenverlauf',scroll=0); pic('a1'); nimm('Interaktiver Bericht',0,'an.html',5); back(); tap('Teilen',desc=True,scroll=0); pic('a2'); back(); back()
+    reiter(675); hoch(); tap('Vergleich',scroll=0); tap('Teilen',desc=True,scroll=0); pic('b0'); nimm('Interaktiver Bericht',1,'paar_aus.html',6); tap('Streckenverlauf',scroll=0); pic('b1'); nimm('PDF',1,'paar_an.pdf',14); nimm('Interaktiver Bericht',1,'paar_an.html',6); back()
     names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
     for x in names:
         t=S(f'run-as {A} cat files/{x}.txt')
