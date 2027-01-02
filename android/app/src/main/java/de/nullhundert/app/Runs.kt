@@ -698,6 +698,16 @@ object Runs {
         prefs.edit().putString(if (box) "axesBox" else "axesPhone", text).apply()
     }
 
+    /** Gelernter Nachlauf des GPS in s je Quelle, siehe LiveTracker */
+    private val lags = HashMap<GpsKind?, Double?>()
+
+    fun savedLag(source: GpsKind?): Double? = lags.getOrPut(source) { prefs.getFloat("lag_${source?.key ?: "phone"}", -1f).takeIf { it >= 0 }?.toDouble() }
+
+    fun saveLag(source: GpsKind?, value: Double) {
+        lags[source] = value
+        prefs.edit().putFloat("lag_${source?.key ?: "phone"}", value.toFloat()).apply()
+    }
+
     /** Merkt sich ein Gerät, je Platz eines. */
     fun saveDevice(device: Device) {
         if (device.kind != null) ownGps = device else {
