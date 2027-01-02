@@ -84,7 +84,89 @@ struct MeasureView: View {
   }
 }
 
-/// Zweite Seite: Ziel beim Messen.
+/// Zweite Seite: G-Kreis wie unter „Live“. Der Punkt zeigt, wohin es einen drückt: beim Gasgeben nach unten, beim Bremsen nach oben, in der Rechtskurve nach links.
+/// Die Fläche zeigt den stärksten Wert je Richtung, außen stehen die Höchstwerte.
+struct ForceView: View {
+  @ObservedObject var phone: Phone
+  private let blue = rgb(0x4C9BFF)
+  private let orange = rgb(0xFF9F0A)
+
+  var body: some View {
+    VStack(spacing: 1) {
+      peak(0)
+      HStack(spacing: 3) {
+        peak(1, stacked: true)
+        circle.aspectRatio(1, contentMode: .fit).frame(maxWidth: .infinity, maxHeight: .infinity)
+        peak(2, stacked: true)
+      }
+      HStack(alignment: .firstTextBaseline) {
+        if phone.push != nil {
+          (Text(phone.pushText).font(.system(size: 20, weight: .bold)).foregroundColor(orange)
+            + Text(" g").font(.system(size: 12)).foregroundColor(.secondary))
+            .monospacedDigit().lineLimit(1).minimumScaleFactor(0.6).padding(.leading, 9).frame(maxWidth: .infinity, alignment: .leading)
+          peak(3)
+          Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
+        } else {
+          Text(phone.isOn ? phone.title : Phone.forcesIdle).font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
+        }
+      }
+    }
+    .padding(.horizontal, 2)
+    // Der Kreis nutzt auch den unteren Rand, nur die Rundung des Displays bleibt frei
+    .padding(.bottom, 12)
+    .ignoresSafeArea(edges: .bottom)
+  }
+
+  /// Höchstwert an einer Seite des Kreises
+  @ViewBuilder private func peak(_ i: Int, stacked: Bool = false) -> some View {
+    let value = phone.peaks.indices.contains(i) ? phone.peaks[i] : "–"
+    let layout = stacked ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 3))
+    layout {
+      Text("max.").font(.system(size: 9)).foregroundStyle(.secondary)
+      Text(value).font(.system(size: 13, weight: .semibold)).monospacedDigit()
+    }
+    .lineLimit(1).fixedSize()
+    .frame(width: stacked ? 28 : nil)
+    .accessibilityElement(children: .combine)
+  }
+
+  private var circle: some View {
+    Canvas { context, size in
+      let middle = CGPoint(x: size.width / 2, y: size.height / 2)
+      let radius = min(size.width, size.height) / 2 - 2
+      // Der Ring ist das Ende der Skala (1,2 g), stärkere Kräfte stehen am Rand
+      func place(_ p: CGPoint) -> CGPoint {
+        let scale = radius / max(1.2, hypot(p.x, p.y))
+        return CGPoint(x: middle.x - p.x * scale, y: middle.y + p.y * scale)
+      }
+      func ring(_ r: Double) -> Path { Path(ellipseIn: CGRect(x: middle.x - r, y: middle.y - r, width: 2 * r, height: 2 * r)) }
+      context.fill(ring(radius), with: .color(blue.opacity(0.1)))
+      context.stroke(ring(radius), with: .color(blue.opacity(0.6)), lineWidth: 2)
+      var grid = ring(radius / 1.2)
+      grid.addPath(ring(radius / 2.4))
+      grid.move(to: CGPoint(x: middle.x - radius, y: middle.y))
+      grid.addLine(to: CGPoint(x: middle.x + radius, y: middle.y))
+      grid.move(to: CGPoint(x: middle.x, y: middle.y - radius))
+      grid.addLine(to: CGPoint(x: middle.x, y: middle.y + radius))
+      context.stroke(grid, with: .color(blue.opacity(0.3)), lineWidth: 1)
+      if phone.reach.count > 1 {
+        var area = Path()
+        area.addLines(phone.reach.map(place))
+        area.closeSubpath()
+        context.fill(area, with: .color(blue.opacity(0.25)))
+        context.stroke(area, with: .color(blue), style: StrokeStyle(lineWidth: 2, lineJoin: .round))
+      }
+      if let push = phone.push {
+        let p = place(push)
+        context.fill(Path(ellipseIn: CGRect(x: p.x - 7, y: p.y - 7, width: 14, height: 14)), with: .color(.black))
+        context.fill(Path(ellipseIn: CGRect(x: p.x - 5.5, y: p.y - 5.5, width: 11, height: 11)), with: .color(orange))
+      }
+    }
+    .accessibilityHidden(true)
+  }
+}
+
+/// Dritte Seite: Ziel beim Messen.
 struct GoalView: View {
   @ObservedObject var phone: Phone
 

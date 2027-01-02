@@ -12,6 +12,7 @@ const NEWS = [
     'Live-Werte: Strecke im Messbereich, Steigung und geschätzte Leistung',
     'Smart-Auswahl: „Messen“ zeigt die Werte, die zum Ziel passen',
     'Fahrten: eigene Bezeichnung für jede Fahrt, auch in Vergleich und Berichten',
+    'Apple Watch: eigene Seite mit G-Kreis und Höchstwerten',
     'Teilen: Streckenverlauf nur auf Wunsch im Bericht',
     'Teilen: Vergleichsbericht auf Wunsch mit den Einzelberichten beider Fahrten',
     'Tutorial zum ersten Start und zu PRO, jederzeit in den Einstellungen',
