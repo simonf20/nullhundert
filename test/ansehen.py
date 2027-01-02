@@ -130,13 +130,8 @@ try:
     def teile(n,ziel):
         tap('Teilen',desc=True,scroll=0); pic(n); tap('PDF',scroll=0); time.sleep(9); hol('e',ziel); zu()
     demo('Beschleunigung',34,[(12,'c1')])
-    reiter(945); hoch(); pic('n0'); erste(); pic('n1'); tap('Bezeichnung hinzuf',scroll=0); pic('n2'); S('input text Trocken'); time.sleep(1); pic('n3'); tap('Sichern',scroll=0); time.sleep(1); pic('n4')
-    teile('n5','name.pdf'); back(); pic('n6'); rolle('n6b',6); hoch(); back(); pic('n7')
-    reiter(675); hoch(); pic('n8'); 
-    tap('Vergleich',scroll=0); pic('n11'); teile('n12','paar.pdf'); back(); pic('n13')
-    reiter(945); hoch(); tap('Trocken',scroll=0); time.sleep(2); tap('Trocken',scroll=0); pic('n14'); [S('input keyevent 67') for _ in range(16)]; pic('n15'); tap('Sichern',scroll=0); pic('n16')
-    for k in range(6): runter()
-    tap('Als Favorit',scroll=4); pic('n17'); hoch(); pic('n18')
+    reiter(945); hoch(); erste(); tap('Bezeichnung hinzuf',scroll=0); pic('n2'); S('input text Trocken'); time.sleep(1); pic('n3'); tap('Sichern',scroll=0); pic('n4'); tap('Trocken',scroll=0); pic('n5'); [S('input keyevent 67') for _ in range(8)]; pic('n6'); tap('Sichern',scroll=0); pic('n7')
+    back(); tap('Aufzeichnung',scroll=0); time.sleep(2); tap('Bezeichnung hinzuf',scroll=0); S('input text Runde'); tap('Sichern',scroll=0); pic('n8'); back(); pic('n9')
     names=S(f'run-as {A} ls files').split(); names=sorted(x[:-4] for x in names if x.startswith('auto_') and x.endswith('.png')); last=None; k=0
     for x in names:
         t=S(f'run-as {A} cat files/{x}.txt')
