@@ -6,6 +6,7 @@ echo "SCHRITT npm"; npm ci --no-audit --no-fund
 sed -i '' 's/if activityFamily == .small, let/if let/' node_modules/expo-widgets/ios/Widgets/LiveActivityBanner.swift; grep -n bannerSmall node_modules/expo-widgets/ios/Widgets/LiveActivityBanner.swift
 node ../test/auto.mjs; python3 ../test/xcode.py
 echo "SCHRITT prebuild"; npx expo prebuild -p ios --no-install
+cat ios/Nullhundert/Images.xcassets/AppIcon.appiconset/Contents.json | sed "s/^/SCHRITT Symbol /"
 cat ios/Nullhundert/Info.plist | grep -A8 -E "UIBackgroundModes|Bluetooth" || true
 cd ios; echo "SCHRITT pods"; pod install
 echo "SCHRITT xcodebuild"
