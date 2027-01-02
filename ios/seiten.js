@@ -1,6 +1,6 @@
 // Inhalte der Seiten und der beiden Blätter. Titel und Leisten liefert rahmen.ios.js.
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Animated, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaProvider, initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Avatar, BAND, Chips, Curve, DESIGNS, DialCard, FORCES, GLASS, GlassButton, GroundPicker, Icon, LinkRow, LiveView, Rule, SourceBar, STATUS_LOOKS, StateCard, SWITCHERS, THIN, Veil, SwipeCard, SwipeRow, SwitchRow, Tiles, ForceCard, ValuesCard, columnsFor, forceTiles, sidesFirst, obdPeakTiles, obdTiles,
@@ -26,7 +26,7 @@ import { POWERS, UNITS, fine, fineTop, fromUnit, powerName, shown, toPower, toUn
 import { DEMOS } from './demo';
 import { forcesFromWay, forcesOfRun } from './gkarte';
 import {
-  FOOT, bestRun, bestValues, byDay, clock, comparison, counted, date, gap, headline, headlineSide, headlineSpan, headlineUnit, headlineValue, inRuns, isBest, isBestAnywhere, marksOf, maximaOf, moment, problem, reach, sec, steps, timingFor, timings, topStep, rolloutOf, usesRollout, wayOf,
+  FOOT, bestRun, bestValues, byDay, clock, comparison, counted, date, gap, headline, headlineSide, headlineSpan, headlineUnit, headlineValue, inRuns, isBest, isBestAnywhere, marksOf, maximaOf, moment, nameOf, problem, reach, sec, steps, timingFor, timings, topStep, rolloutOf, usesRollout, wayOf,
 } from './laeufe';
 import { driveChannels, loadPoints } from './fahrt';
 import { LockProvider } from './griff';
@@ -236,15 +236,21 @@ function placeOf(id, run) {
   return { id, at: list.indexOf(Math.max(...list)), key: { gas: 'g', brake: 'g' }[id] ?? id };
 }
 
-/** Zeile über den Kacheln eines Favoriten: Stern und Name */
-function FavoriteLine({ fav }) {
+const LONGEST_NAME = 60; // Zeichen
+
+/** Zeile über den Kacheln: Stern eines Favoriten und die eigene Bezeichnung. Antippen ändert sie. onName meldet die neue, leer = keine. */
+function NameLine({ entry, onName }) {
   const { C, s } = useTheme();
-  if (!fav) return null;
+  const name = nameOf(entry);
+  const ask = () => Alert.prompt(text('Bezeichnung'), text('Erscheint in der Liste, im Vergleich und im Bericht. Datum und Uhrzeit bleiben erhalten.'), [
+    { text: text('Abbrechen'), style: 'cancel' }, { text: text('Sichern'), onPress: (next) => onName((next ?? '').trim().slice(0, LONGEST_NAME)) },
+  ], 'plain-text', name);
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4 }}>
-      <Icon name="star" color={C.within} filled size={20} />
-      <Text numberOfLines={1} style={[s.strong, { flexShrink: 1 }]}>{fav.name || text('Favorit')}</Text>
-    </View>
+    <Pressable accessibilityRole="button" accessibilityHint={text('Bezeichnung ändern')} hitSlop={6} onPress={ask} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4, minHeight: 28 }, pressed && { opacity: 0.5 }]}>
+      {entry.fav && <Icon name="star" color={C.within} filled size={20} />}
+      <Text numberOfLines={2} style={[name ? s.strong : s.text, { flexShrink: 1 }, !name && { color: C.blue }]}>{name || text('Bezeichnung hinzufügen')}</Text>
+      {!!name && <Icon name="edit" color={C.blue} size={18} />}
+    </Pressable>
   );
 }
 
@@ -257,20 +263,7 @@ function FavoriteCard({ fav, onChange }) {
         <Icon name="star" color={fav ? C.within : C.blue} filled={!!fav} size={22} />
         <Text style={[s.text, { flex: 1, color: C.blue }]}>{text(fav ? 'Favorit entfernen' : 'Als Favorit markieren')}</Text>
       </Pressable>
-      {fav && <FavoriteName fav={fav} onChange={onChange} />}
     </View>
-  );
-}
-
-/** Feld für den Namen eines Favoriten. Gesichert wird beim Verlassen. */
-function FavoriteName({ fav, onChange }) {
-  const { C, s } = useTheme();
-  const [name, setName] = useState(fav.name);
-  const save = () => name.trim() !== fav.name && onChange({ name: name.trim() });
-  return (
-    <TextInput
-      accessibilityLabel={text('Bezeichnung des Favoriten')} value={name} onChangeText={setName} onBlur={save} onSubmitEditing={save} maxLength={40} returnKeyType="done"
-      placeholder={text('Bezeichnung, z. B. „Stage 1, trocken“')} placeholderTextColor={C.soft} style={[s.text, { minHeight: 42, marginBottom: 14, paddingHorizontal: 12, borderRadius: 12, backgroundColor: C.inner, color: C.ink }]} />
   );
 }
 
@@ -496,9 +489,9 @@ function DriveRow({ drive, first, cfg, avatar, onPress, onDelete }) {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Icon name="route" color={C.blue} size={18} />
               {drive.fav && <Icon name="star" filled color={C.within} size={17} />}
-              <Text numberOfLines={1} style={[s.strong, { flexShrink: 1 }]}>{drive.fav?.name || text('Aufzeichnung')}</Text>
+              <Text numberOfLines={1} style={[s.strong, { flexShrink: 1 }]}>{nameOf(drive) || text('Aufzeichnung')}</Text>
             </View>
-            <Text numberOfLines={1} style={[s.soft, { fontSize: 15 }]}>{drive.fav?.name ? `${text('Aufzeichnung')}, ` : ''}{span(drive)}{drive.demo ? `, ${text('Demo')}` : ''}</Text>
+            <Text numberOfLines={1} style={[s.soft, { fontSize: 15 }]}>{nameOf(drive) ? `${text('Aufzeichnung')}, ` : ''}{span(drive)}{drive.demo ? `, ${text('Demo')}` : ''}</Text>
           </View>
           <Text style={s.number}>{distanceText(drive.meters)}</Text>
         </Pressable>
@@ -514,7 +507,7 @@ const duration = (seconds) => {
 };
 
 /** Blatt mit einer ganzen Fahrt. */
-export function DriveDetails({ drive, runs, cfg: settings, onFavorite, onMap, onOpen, onDelete, onCar }) {
+export function DriveDetails({ drive, runs, cfg: settings, onFavorite, onName, onMap, onOpen, onDelete, onCar }) {
   const { C, s } = useTheme();
   const cfg = inRuns(settings);
   const [points, setPoints] = useState(null);
@@ -545,7 +538,7 @@ export function DriveDetails({ drive, runs, cfg: settings, onFavorite, onMap, on
   const [big, unit] = distanceText(meters).split(' ');
   return (
     <Page automaticallyAdjustKeyboardInsets>
-      <FavoriteLine fav={drive.fav} />
+      <NameLine entry={drive} onName={(name) => onName(drive, name)} />
       <View style={s.card}>
         <Text style={s.strong}>{text('Aufzeichnung')}, {span(drive)}</Text>
         <Big value={big} unit={unit} />
@@ -632,9 +625,9 @@ export function RunsPage({ runs: all, drives: allDrives, cfg: settings, onOpen, 
                     <View style={{ flex: 1 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                         {r.fav && <Icon name="star" filled color={C.within} size={17} />}
-                        <Text numberOfLines={1} style={[s.strong, { flexShrink: 1 }]}>{r.fav?.name || (range ? range.label : `${reach(r)} ${unitName()}`)}</Text>
+                        <Text numberOfLines={1} style={[s.strong, { flexShrink: 1 }]}>{nameOf(r) || (range ? range.label : `${reach(r)} ${unitName()}`)}</Text>
                       </View>
-                      <Text numberOfLines={1} style={[s.soft, { fontSize: 15 }]}>{r.fav?.name ? `${range ? range.label : `${reach(r)} ${unitName()}`}, ` : ''}{text('{x} Uhr', { x: clock(r) })}{r.demo ? `, ${text('Demo')}` : ''}</Text>
+                      <Text numberOfLines={1} style={[s.soft, { fontSize: 15 }]}>{nameOf(r) ? `${range ? range.label : `${reach(r)} ${unitName()}`}, ` : ''}{text('{x} Uhr', { x: clock(r) })}{r.demo ? `, ${text('Demo')}` : ''}</Text>
                     </View>
                     {(range ? isBest(r, all, cfg) : isBestAnywhere(r, all, cfg)) && <Text style={{ color: C.good, fontSize: 15, fontWeight: '600' }}>{text('Bestwert')}</Text>}
                     {problem(r) && <Text style={[s.soft, { fontSize: 15 }]}>{text('Ungültig')}</Text>}
@@ -732,7 +725,7 @@ function Steps({ run, cfg }) {
 }
 
 /** Blatt mit den Einzelheiten eines Laufs. */
-export function RunDetails({ run: opened, runs, cfg: settings, onFavorite, onDelete, onCar, onLoad, onMap, onEngine, onSpot }) {
+export function RunDetails({ run: opened, runs, cfg: settings, onFavorite, onName, onDelete, onCar, onLoad, onMap, onEngine, onSpot }) {
   const { C, s } = useTheme();
   const run = useMemo(() => gearedRun(opened, settings), [opened, settings.learned]);
   const [picked, setPicked] = useState(null); // angetippter Abschnitt, er bestimmt die große Zahl und den Ausschnitt im Diagramm
@@ -745,7 +738,7 @@ export function RunDetails({ run: opened, runs, cfg: settings, onFavorite, onDel
   const car = carOf(run, cfg);
   return (
     <Page automaticallyAdjustKeyboardInsets>
-      <FavoriteLine fav={run.fav} />
+      <NameLine entry={run} onName={(name) => onName(run, name)} />
       <RunValues run={run} raw={opened} cfg={cfg} picked={picked} jump={jump}
         onPick={(x) => {
           setPicked((old) => (old?.key === x.key ? null : x));

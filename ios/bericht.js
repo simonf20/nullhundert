@@ -8,7 +8,7 @@ import { driveChannels } from './fahrt';
 import { carName, carOf, current, specText } from './garage';
 import { GPS_KINDS } from './geraete';
 import {
-  FOOT, date, headline, headlineSide, headlineSpan, headlineUnit, headlineValue, inRuns, marksOf, maximaOf, problem, rolloutOf, sec, steps, timingFor, timings, topStep, usesRollout, wayOf,
+  FOOT, date, headline, headlineSide, headlineSpan, headlineUnit, headlineValue, inRuns, marksOf, maximaOf, nameOf, problem, rolloutOf, sec, steps, timingFor, timings, topStep, usesRollout, wayOf,
 } from './laeufe';
 import { hasEngine } from './motor';
 import { COLORS, axisOf, engineOf, gearedRun, inUnit, originText, placeText, spanOf, stateName } from './motorseite';
@@ -142,7 +142,7 @@ function runOf(run, settings) {
   const rolled = (label, ...values) => `${label} (1 ft): ${values.join(', ')}`;
   const mark = marks.find((x) => cfg.main.meters && Math.abs(x.meters - cfg.main.meters) < 0.5) ?? marks.at(-1);
   return {
-    ...frame(), title: headline(run, cfg).title, value: headlineValue(run, cfg), unit: headlineUnit(run, cfg), side: headlineSide(run, cfg)?.join(' ') ?? '', time: date(run), car: carText(run, cfg),
+    ...frame(), title: [headline(run, cfg).title, nameOf(run)].filter(Boolean).join(' · '), value: headlineValue(run, cfg), unit: headlineUnit(run, cfg), side: headlineSide(run, cfg)?.join(' ') ?? '', time: date(run), car: carText(run, cfg),
     note: [weatherText(run), all.some(([x]) => usesRollout(x, cfg)) && t('Zeiten ab 0 mit 1-ft-Rollout')].filter(Boolean).join(', '),
     lead: (all.length > 0) + (ways.length > 0), power: powerOf([engineFor(run, cfg)]),
     cards: [
@@ -197,7 +197,7 @@ function pairOf(pair, runs, settings) {
     pair: {
       gap: same ? gap() : '', hint: t('Fahrt 1 minus Fahrt 2'),
       runs: pair.map((r, i) => ({
-        name: names[i], value: headlineValue(r, cfg), unit: headlineUnit(r, cfg), side: [!same && splits[i].title, headlineSide(r, cfg)?.join(' ')].filter(Boolean).join(', '), time: date(r),
+        name: names[i], label: nameOf(r), value: headlineValue(r, cfg), unit: headlineUnit(r, cfg), side: [!same && splits[i].title, headlineSide(r, cfg)?.join(' ')].filter(Boolean).join(', '), time: date(r),
         car: [carText(r, cfg), changed && stateName(r)].filter(Boolean).join(', '),
         note: [weatherText(r), r.road && Number.isFinite(r.road.grade) && `${t('Steigung')} ${signed(r.road.grade * 100, 1)} %`].filter(Boolean).join(', '),
       })),
@@ -225,7 +225,7 @@ function driveOf(drive, points, settings) {
   const data = driveChannels(points, drive.obd, 1200);
   const [value, unit] = distanceText(drive.meters).split(' ');
   return {
-    ...frame(), title: t('Aufzeichnung'), value, unit, side: '', time: date(drive), car: carText(drive, cfg), note: '',
+    ...frame(), title: [t('Aufzeichnung'), nameOf(drive)].filter(Boolean).join(' · '), value, unit, side: '', time: date(drive), car: carText(drive, cfg), note: '',
     lead: 0, cards: peakCards(maximaOf([], [drive], cfg), cfg, taughtOf(cfg, drive)).filter((c) => c.items.length),
     tables: [{ title: t('Einzelheiten'), rows: [
       [t('Dauer'), `${decimal(drive.seconds / 60, 1)} min`], [t('Durchschnitt'), `${shown((drive.meters / Math.max(1, drive.seconds)) * 3.6)} ${unitName()}`], [t('Bergauf'), `${drive.climb} m`],

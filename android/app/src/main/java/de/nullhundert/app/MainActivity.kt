@@ -386,10 +386,13 @@ class MainActivity : ComponentActivity() {
     /** Welche Datei gerade entsteht. Ein PDF braucht einen Moment. */
     private var preparing by mutableStateOf<ShareKind?>(null)
 
+    private fun titleOf(run: SavedRun) = run.info.given?.let { "$it: " }.orEmpty() + "${run.about(Runs.rangeFocus).headlineText}, ${run.date()}"
+    private fun titleOf(drive: Drive) = drive.given?.let { "$it: " }.orEmpty() + "${getString(R.string.drive_title)} ${date(drive.time)}"
+
     private fun share(run: SavedRun, kind: ShareKind) {
-        if (kind == ShareKind.LINK) return shareText("${run.about(Runs.rangeFocus).headlineText}, ${run.date()}\n" + Report(Language.wrap(this)).let { it.link(it.of(run)) })
+        if (kind == ShareKind.LINK) return shareText("${titleOf(run)}\n" + Report(Language.wrap(this)).let { it.link(it.of(run)) })
         if (kind == ShareKind.SAVE_CSV || kind == ShareKind.SAVE_GPX) return save(run, kind == ShareKind.SAVE_GPX)
-        val title = "${run.about(Runs.rangeFocus).headlineText}, ${run.date()}"
+        val title = titleOf(run)
         share("nullhundert_", run.time, kind, title) { report ->
             when (kind) {
                 ShareKind.PDF, ShareKind.PAGE -> report.page(report.of(run), kind == ShareKind.PDF)
@@ -400,9 +403,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun share(drive: Drive, kind: ShareKind) {
-        if (kind == ShareKind.LINK) return shareText("${getString(R.string.drive_title)} ${date(drive.time)}\n" + Report(Language.wrap(this)).let { it.link(it.of(drive, Runs.drivePoints(drive.time))) })
+        if (kind == ShareKind.LINK) return shareText("${titleOf(drive)}\n" + Report(Language.wrap(this)).let { it.link(it.of(drive, Runs.drivePoints(drive.time))) })
         if (kind == ShareKind.SAVE_CSV || kind == ShareKind.SAVE_GPX) return save(drive, kind == ShareKind.SAVE_GPX)
-        val title = "${getString(R.string.drive_title)} ${date(drive.time)}"
+        val title = titleOf(drive)
         share("nullhundert_fahrt_", drive.time, kind, title) { report ->
             val points = Runs.drivePoints(drive.time)
             when (kind) {
@@ -604,6 +607,7 @@ class MainActivity : ComponentActivity() {
         val opened = state.runs.find { it.time == openedTime }
         val drive = state.drives.find { it.time == openedDrive }
         val pair = if (tab == "motor" && view == 1) pairOf(state, engineRun, firstRun, secondRun) else null to null // die beiden Fahrten im Vergleich
+        val analysed = if (tab == "motor" && view == 0) engineRuns(state).let { runs -> runs.find { it.time == engineRun } ?: runs.firstOrNull() } else null // die Fahrt der „Analyse“
         val form = editing.car
         val picker = editing.picker
         val load = editing.load
@@ -613,7 +617,7 @@ class MainActivity : ComponentActivity() {
             picker != null -> "picker"
             load != null -> "load"
             sharing && (opened != null || drive != null) -> "share"
-            sharing && tab == "motor" && view == 1 && pair.second != null -> "share"
+            sharing && (analysed != null || pair.second != null) -> "share"
             mapOpen && (opened != null || drive != null) -> "map"
             opened != null -> "run"
             drive != null -> "drive"
@@ -767,6 +771,9 @@ class MainActivity : ComponentActivity() {
                                     SplitMenu(state.main, state.splits, R.string.change_goal, R.drawable.menu_goal.takeIf { state.symbols }, Runs::chooseMain)
                                 } else if (page == "motor" && view == 0) {
                                     EngineMenu(state, engineRun) { engineRun = it.time }
+                                    if (analysed != null) IconButton({ withPro(analysed.info.demo) { sharing = true } }) {
+                                        Icon(painterResource(R.drawable.share), stringResource(R.string.share))
+                                    }
                                 } else if (page == "motor" && view == 1 && pair.second != null) {
                                     IconButton({ withPro(pair.first?.info?.demo == true && pair.second?.info?.demo == true) { sharing = true } }) {
                                         Icon(painterResource(R.drawable.share), stringResource(R.string.share))
@@ -883,9 +890,12 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                             "pro" -> ProPage(padding)
-                            "share" -> SharePage(padding, drive != null && opened == null || opened?.info?.track.orEmpty().size > 1, opened == null && drive == null, preparing) { kind ->
-                                val (a, b) = pair
-                                if (opened != null) share(opened, kind) else if (drive != null) share(drive, kind) else if (a != null && b != null) share(a, b, kind)
+                            "share" -> {
+                                val one = opened ?: analysed.takeIf { drive == null }
+                                SharePage(padding, if (one != null) one.info.track.orEmpty().size > 1 else drive != null, one == null && drive == null, preparing) { kind ->
+                                    val (a, b) = pair
+                                    if (one != null) share(one, kind) else if (drive != null) share(drive, kind) else if (a != null && b != null) share(a, b, kind)
+                                }
                             }
                             "car" -> form?.let { CarPage(it, padding, { next -> editing.car = next }, storedText(state, it), { dialog = "clearCar" }, ::choosePhoto) }
                             "picker" -> picker?.let {

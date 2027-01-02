@@ -139,7 +139,7 @@ class Report(private val context: Context) {
             if (timings.any { (split) -> Runs.usesRollout(split) }) text(R.string.rollout_used) else null
         )
         val time = (if (run.info.demo) "${text(R.string.demo)}, " else "") + run.date()
-        return frame(run.headline.title, run.headlineValue, run.headlineUnit, time, run.car)
+        return frame(listOfNotNull(run.headline.title, run.info.given).joinToString(" · "), run.headlineValue, run.headlineUnit, time, run.car)
             .put("side", run.headlineSide?.let { "${it.first} ${it.second}" }.orEmpty()).put("note", note.joinToString())
             .put("lead", lead.size).put("cards", JSONArray(lead + peaks(Maxima.of(listOf(run)), CarData.taught(run)))).put("tables", JSONArray(tables))
             .put("power", power(listOf(run), listOf(engineFor(run))))
@@ -196,7 +196,7 @@ class Report(private val context: Context) {
             val side = listOfNotNull(if (same) null else run.headline.title, run.headlineSide?.let { "${it.first} ${it.second}" })
             val car = listOfNotNull(run.car?.name, run.car?.specText, if (modified(a, b)) stateName(context, run) else null).filter(String::isNotEmpty)
             val slope = run.info.road?.grade?.let { "${text(R.string.slope)} ${if (it < 0) "−" else "+"}${Garage.decimal(abs(it) * 100, 1)} %" }
-            JSONObject().put("name", names[i]).put("value", run.headlineValue).put("unit", run.headlineUnit).put("side", side.joinToString())
+            JSONObject().put("name", names[i]).put("label", run.info.given.orEmpty()).put("value", run.headlineValue).put("unit", run.headlineUnit).put("side", side.joinToString())
                 .put("time", (if (run.info.demo) "${text(R.string.demo)}, " else "") + run.date()).put("car", car.joinToString()).put("note", listOfNotNull(weatherText(run), slope).joinToString())
         }
         val down = a.headline.brakes
@@ -251,7 +251,7 @@ class Report(private val context: Context) {
             listOf(text(R.string.average), "${Units.shown(drive.meters / max(1.0, drive.seconds) * 3.6)} ${Units.name}"),
             listOf(text(R.string.climb), "${drive.climb.roundToInt()} m")
         )
-        return frame(text(R.string.drive_title), value, unit, shortMoment(drive.time), drive.vehicle)
+        return frame(listOfNotNull(text(R.string.drive_title), drive.given).joinToString(" · "), value, unit, shortMoment(drive.time), drive.vehicle)
             .put("lead", 0).put("cards", JSONArray(peaks(Maxima.of(emptyList(), listOf(drive)), CarData.taught(drive.owner)))).put("tables", JSONArray(listOfNotNull(table(R.string.report_details, null, rows))))
             .put("zero", 0).put("marker", 0).put("speed", max(1, (data.speed.size * data.step / 60).roundToInt()))
             .curves(data, data.speed.indices.map { i -> Track.placeAt(whole, i * data.step).let { TrackPoint(i * data.step, it.lat, it.lon) } })
