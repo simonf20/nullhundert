@@ -47,27 +47,27 @@ enum class ShareKind(val title: Int, val detail: Int, val ending: String, val ty
     SAVE_GPX(R.string.share_gpx, R.string.share_gpx_detail, "gpx", "application/gpx+xml")
 }
 
-/** Seite „Teilen“: erst, was sich jeder ansehen kann, dann die Datei für Nullhundert, dann die reinen Daten. */
+/** Seite „Teilen“: erst, was sich jeder ansehen kann, dann die Datei für Nullhundert, dann die reinen Daten. pair = Bericht zu zwei Fahrten */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun SharePage(padding: PaddingValues, hasTrack: Boolean, busy: ShareKind?, onShare: (ShareKind) -> Unit) = Page(padding) {
-    listOf(
+fun SharePage(padding: PaddingValues, hasTrack: Boolean, pair: Boolean, busy: ShareKind?, onShare: (ShareKind) -> Unit) = Page(padding) {
+    (if (pair) listOf(R.string.share_pair to listOf(ShareKind.PDF, ShareKind.PAGE)) else listOf(
         R.string.share_view to listOf(ShareKind.LINK, ShareKind.PDF, ShareKind.PAGE), R.string.share_app to listOf(ShareKind.SEND),
         R.string.share_data to listOf(ShareKind.CSV, ShareKind.GPX), R.string.share_save to listOf(ShareKind.SAVE_CSV, ShareKind.SAVE_GPX)
-    ).forEach { (title, kinds) ->
+    )).forEach { (title, kinds) ->
         Heading(stringResource(title))
         val shown = kinds.filter { hasTrack || it.ending != "gpx" }
         Group {
             shown.forEachIndexed { i, kind ->
                 SegmentedListItem(
                     onClick = { if (busy == null) onShare(kind) }, shapes = ListItemDefaults.segmentedShapes(i, shown.size), colors = listColors(),
-                    supportingContent = { Text(stringResource(kind.detail)) },
+                    supportingContent = { Text(stringResource(if (!pair) kind.detail else if (kind == ShareKind.PDF) R.string.share_pair_pdf else R.string.share_pair_page)) },
                     trailingContent = { if (busy == kind) LoadingIndicator(Modifier.size(32.dp)) else Icon(painterResource(R.drawable.chevron_next), null) }
                 ) { Text(stringResource(kind.title)) }
             }
         }
     }
-    Soft(stringResource(R.string.share_place), Modifier.padding(horizontal = 4.dp))
+    Soft(stringResource(if (pair) R.string.share_pair_place else R.string.share_place), Modifier.padding(horizontal = 4.dp))
 }
 
 object Sharing {

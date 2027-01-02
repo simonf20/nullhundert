@@ -806,6 +806,7 @@
     <string-array name="news_1_28">
         <item>Live-Werte: Strecke im Messbereich, Steigung und geschätzte Leistung</item>
         <item>Smart-Auswahl: „Messen“ zeigt die Werte, die zum Ziel passen</item>
+        <item>Teilen: Vergleichsbericht zu zwei Fahrten, Leistungskurve auch im Bericht einer Fahrt</item>
         <item>Garage: alle Fahrten und Statistiken eines Fahrzeugs auf einmal löschen</item>
         <item>Gaspedal anlernen: Die App erkennt den tatsächlichen Pedalweg und Volllast zuverlässig, zu finden unter Geräte, OBD-Adapter</item>
         <item>Abtastrate von GPS und OBD: gemessen, in der Statusbar und in den Fahrtdetails</item>
@@ -969,6 +970,11 @@
     <string name="share_step_get">Nullhundert installieren (iPhone oder Android)</string>
     <string name="share_step_save">Datei auf dem Smartphone speichern</string>
     <string name="share_step_open">In der App unter „Fahrten“ die Funktion „Datei importieren“ wählen</string>
+    <string name="share_pair">Vergleichsbericht</string>
+    <string name="share_pair_pdf">Leistungskurve, Zeiten und Verläufe beider Fahrten übereinander</string>
+    <string name="share_pair_page">Für Desktop-Browser, auf Mobilgeräten das PDF verwenden</string>
+    <string name="share_pair_place">Der Vergleichsbericht enthält keine Standortdaten.</string>
+    <string name="report_gap">Fahrt 1 minus Fahrt 2</string>
     <string name="report_peaks">Höchstwerte</string>
     <string name="report_obd">Fahrzeugdaten, höchste Werte</string>
     <string name="report_curves">Verläufe</string>

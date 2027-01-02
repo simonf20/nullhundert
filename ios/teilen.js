@@ -17,8 +17,13 @@ const GROUPS = [
   ]],
 ];
 
-/** onShare(kind) liefert ein Promise, solange zeigt die Zeile, dass gearbeitet wird. Ohne Weg gibt es kein GPX. */
-export function SharePage({ hasTrack, onShare }) {
+const PAIR = [['Vergleichsbericht', [
+  ['pdf', 'PDF', 'Leistungskurve, Zeiten und Verläufe beider Fahrten übereinander'],
+  ['html', 'Interaktiver Bericht (HTML)', 'Für Desktop-Browser, auf Mobilgeräten das PDF verwenden'],
+]]];
+
+/** onShare(kind) liefert ein Promise, solange zeigt die Zeile, dass gearbeitet wird. Ohne Weg gibt es kein GPX. pair = Bericht zu zwei Fahrten */
+export function SharePage({ hasTrack, pair, onShare }) {
   const { C, s } = useTheme();
   const [busy, setBusy] = useState(null);
   const go = (kind) => {
@@ -28,7 +33,7 @@ export function SharePage({ hasTrack, onShare }) {
   };
   return (
     <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.page}>
-      {GROUPS.map(([title, rows], n) => (
+      {(pair ? PAIR : GROUPS).map(([title, rows], n) => (
         <View key={title} style={{ gap: 12 }}>
           <Text accessibilityRole="header" style={[s.heading, !n && { marginTop: 0 }]}>{t(title)}</Text>
           <View style={s.list}>
@@ -44,7 +49,7 @@ export function SharePage({ hasTrack, onShare }) {
           </View>
         </View>
       ))}
-      <Text style={[s.soft, styles.hint]}>{t('Alle Exporte enthalten Standortdaten. Beim interaktiven Link sind die Messwerte Bestandteil der Adresse, es erfolgt kein Upload.')}</Text>
+      <Text style={[s.soft, styles.hint]}>{t(pair ? 'Der Vergleichsbericht enthält keine Standortdaten.' : 'Alle Exporte enthalten Standortdaten. Beim interaktiven Link sind die Messwerte Bestandteil der Adresse, es erfolgt kein Upload.')}</Text>
     </ScrollView>
   );
 }

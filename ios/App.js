@@ -15,8 +15,8 @@ import { GearBox } from './gaenge';
 import { COLORS, activeCar, carName, carOf, current, ownerOf, readForm, readLoad, runsOf, stamp, toForm, toLoadForm, pedalRange } from './garage';
 import { CarForm, CarPicker, LoadForm, pickerTitle, startPicker } from './garageseiten';
 import { DevicePage, DeviceSearch, PedalPage } from './geraeteseiten';
-import { pickFile, removeRaw, saveRaw, shareDrive, shareRun } from './export';
-import { driveReport, linkOf, runReport, shareMessage } from './bericht';
+import { pickFile, removeRaw, saveRaw, shareDrive, sharePair, shareRun } from './export';
+import { driveReport, linkOf, pairReport, runReport, shareMessage } from './bericht';
 import { ProPage } from './kaufseite';
 import { usePro, withoutPro } from './pro';
 import { SharePage } from './teilen';
@@ -177,7 +177,7 @@ function Main() {
   const [snapshot, setSnapshot] = useState(null); // Live-Werte für das Auto
   const { pro } = usePro();
   const [paywall, setPaywall] = useState(false); // Blatt „Nullhundert PRO“ offen
-  const [sharing, setSharing] = useState(null); // { time, drive }, solange das Blatt „Teilen“ offen ist
+  const [sharing, setSharing] = useState(null); // { time, drive } oder { pair: true }, solange das Blatt „Teilen“ offen ist
   const [stored, setSettings] = useState({
     splits: DEFAULT_SPLITS, main: makeSplit(0, 100), range: null, voice: true, idleMinutes: 10, carLive: true, stay: true /* mit CarPlay nach dem Verlassen startklar */, language: 'auto', unit: 'kmh', exactSpeed: false, power: 'PS', rollout: false,
     cars: [], car: null, // Garage und Nummer des ausgewählten Autos, null = Gast
@@ -1020,6 +1020,14 @@ function Main() {
     }
   }
 
+  async function sharePairAs(pairOfRuns, kind) {
+    try {
+      return await sharePair(pairOfRuns[0], kind, pairReport(pairOfRuns, runs, settings));
+    } catch (e) {
+      return Alert.alert(t('Teilen nicht möglich'), String(e?.message ?? e));
+    }
+  }
+
   async function importFile() {
     try {
       const content = await pickFile();
@@ -1299,6 +1307,7 @@ function Main() {
       title: t('Analyse'),
       profile,
       menu: view === 'run' ? engineMenu : undefined,
+      action: view === 'compare' && second ? { symbol: 'square.and.arrow.up', label: t('Teilen'), onPress: withPro(() => setSharing({ pair: true }), first.demo && second.demo) } : undefined,
       content: (
         <EnginePage
           view={view} onView={setView} onTool={withPro(setTool)} compare={compare} locked={!pro} onPro={() => setPaywall(true)}
@@ -1425,11 +1434,14 @@ function Main() {
     sheets.push({ key: 'map', title: t('Karte'), over: true, onClose: () => setMap(null), content: <ReplayMap {...map} /> });
   }
   const shared = sharing?.drive ? drive : run;
-  if (sharing && shared?.time === sharing.time) {
+  if (sharing?.time && shared?.time === sharing.time) {
     sheets.push({
       key: 'share', title: t('Teilen'), onClose: () => setSharing(null),
       content: <SharePage hasTrack={sharing.drive || !!shared.track} onShare={(kind) => shareAs(shared, !!sharing.drive, kind)} />,
     });
+  }
+  if (sharing?.pair && second) {
+    sheets.push({ key: 'share', title: t('Teilen'), onClose: () => setSharing(null), content: <SharePage pair onShare={(kind) => sharePairAs([first, second], kind)} /> });
   }
   if (loadForm) {
     sheets.push({

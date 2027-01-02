@@ -33,6 +33,8 @@
 - Fahrtdetails: Die Unsicherheit bei Steigung und korrigierter Zeit steht kleiner und blasser
 - Leistungskurve: Maximale Gaspedalstellung, Volllast und Reibung stehen in eigenen Absätzen
 - Vergleich: „Δ“ statt „Differenz“, der Satz zu den Farben entfällt
+- Vergleich teilen: Bericht zu zwei Fahrten als PDF oder interaktive Seite (Knopf oben im Tab „Vergleich“), mit übereinanderliegender Leistungskurve, allen Verläufen und Tabellen mit Unterschied. Standortdaten sind nicht enthalten
+- Bericht einer Fahrt: PDF und interaktive Seite zeigen jetzt auch die Leistungskurve
 - Hauptkachel: Ein feiner Strich trennt die Hinweise ab. Neben der Kurve sind sie etwas kleiner
 - Android Auto und Benachrichtigung: „Smartphone nicht bewegen“ während der Messung, vor dem Start steht dort „Nullhundert“ und wie sich die Messung starten lässt
 - Garage: In den Angaben eines Fahrzeugs lassen sich alle seine Fahrten, Aufzeichnungen und Höchstwerte auf einmal löschen. Das Fahrzeug und das angelernte Gaspedal bleiben
@@ -69,6 +71,8 @@
 - Fahrtdetails: Die Unsicherheit bei Steigung und korrigierter Zeit steht kleiner und blasser
 - Leistungskurve: Maximale Gaspedalstellung, Volllast und Reibung stehen in eigenen Absätzen
 - Vergleich: „Δ“ statt „Differenz“, der Satz zu den Farben entfällt
+- Vergleich teilen: Bericht zu zwei Fahrten als PDF oder interaktive Seite (Knopf oben im Tab „Vergleich“), mit übereinanderliegender Leistungskurve, allen Verläufen und Tabellen mit Unterschied. Standortdaten sind nicht enthalten
+- Bericht einer Fahrt: PDF und interaktive Seite zeigen jetzt auch die Leistungskurve
 - Hauptkachel: Ein feiner Strich trennt die Hinweise ab. Neben der Kurve sind sie etwas kleiner
 - CarPlay: Das Widget zeigt „Messung läuft“ und kleiner darunter „iPhone nicht bewegen“ oder „RaceBox nicht bewegen“
 - CarPlay: Die Live-Aktivität zeigt den Hinweistext größer und vollständig, Kurve und Statuszeile kleiner. Vor dem Start steht dort das Logo mit „Nullhundert“ und wie sich die Messung starten lässt
