@@ -152,7 +152,7 @@ private const val RECENT = 10 * 60_000L // So lange bleibt ein verlorener OBD-Ad
 
 private const val SWAP = 420 // ms, so lange dauert der Wechsel von einer Angabe zur nächsten
 private const val TURN = 4000L // ms, so lange steht jede Angabe im Statuslauf
-private val BRIEF = longArrayOf(8000, 2000, 2000) // ms, während der Messung: wichtigster Wert, dann kurz die Quelle und die Abtastrate
+private val BRIEF = longArrayOf(6000, 3000, 3000) // ms, während der Messung: wichtigster Wert, dann kurz die Quelle und die Abtastrate
 
 /** Kurzer Name des OBD-Adapters für die Statuszeile */
 private fun shortName(name: String) = name.split(' ', '_').first().take(9)
