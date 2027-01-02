@@ -132,7 +132,7 @@ try:
     demo('Beschleunigung',34,[(12,'c1')])
     reiter(945); hoch(); pic('n0'); erste(); pic('n1'); tap('Bezeichnung hinzuf',scroll=0); pic('n2'); S("input text 'Stage%s1%strocken'"); time.sleep(1); pic('n3'); tap('Sichern',scroll=0); time.sleep(1); pic('n4')
     teile('n5','name.pdf'); back(); pic('n6'); runter(); runter(); runter(); pic('n6b'); hoch(); back(); pic('n7')
-    reiter(675); hoch(); pic('n8'); teile('n9','analyse.pdf'); back(); pic('n10')
+    reiter(675); hoch(); pic('n8'); 
     tap('Vergleich',scroll=0); pic('n11'); teile('n12','paar.pdf'); back(); pic('n13')
     reiter(945); hoch(); tap('Stage 1 trocken',scroll=0); tap('Stage 1 trocken',scroll=0); pic('n14'); [S('input keyevent 67') for _ in range(16)]; pic('n15'); tap('Sichern',scroll=0); pic('n16')
     for k in range(6): runter()
