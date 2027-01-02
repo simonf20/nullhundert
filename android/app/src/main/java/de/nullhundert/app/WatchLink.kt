@@ -77,7 +77,7 @@ object WatchLink {
     }
 
     /**
-     * G-Kreis: push = was gerade wirkt, fehlt ohne Fahrtrichtung, pushText = dasselbe als Zahl, reach = Umriss der Karte, beides als quer, längs in g.
+     * G-Kreis: push = was gerade wirkt, fehlt ohne Fahrtrichtung, pushText = dasselbe als Zahl, reach = Umriss der Karte, spots = ihre Punkte, alles als quer, längs in g.
      * peaks = Höchstwerte in der Reihenfolge oben, links, rechts, unten wie neben dem großen Kreis auf dem Handy
      */
     private fun DataMap.putForces(live: Live?) {
@@ -87,6 +87,7 @@ object WatchLink {
             putString("pushText", LivePainter.g(hypot(live.forward, live.right)))
         }
         if (live.map.isNotEmpty()) putFloatArray("reach", GMap.hull(live.map).flatMap { listOf(it.right.toFloat(), it.forward.toFloat()) }.toFloatArray())
+        putFloatArray("spots", live.map.flatMap { listOf(it.right.toFloat(), it.forward.toFloat()) }.toFloatArray())
         fun high(most: Double, now: Double, side: (GPoint) -> Double) =
             maxOf(most, live.map.reach(side), if (live.aligned) now else 0.0).let { if (it > 0.005) LivePainter.g(it) else "–" }
         val highest = Runs.highest

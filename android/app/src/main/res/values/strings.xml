@@ -92,7 +92,15 @@
     <string name="export_failed">File could not be saved. Choose another location.</string>
     <string name="live_learning">Accelerate in a straight line once to calibrate</string>
     <string name="live_description">Speed and g-forces</string>
-    <string name="car_live">Speed and g-forces in Android Auto</string>
+    <string name="car_live">Live values in Android Auto</string>
+    <string name="car_values">Values in Android Auto</string>
+    <string name="car_values_hint">Up to %1$d values. Time and distance only appear while the clock is running, vehicle data only with an OBD adapter.</string>
+    <string name="car_values_reset">Reset selection</string>
+    <string name="car_along">long. %1$s g</string>
+    <string name="car_lateral">lat. %1$s g</string>
+    <string name="car_gear">gear %1$d</string>
+    <string name="car_oil">oil %1$s</string>
+    <string name="car_coolant">coolant %1$s</string>
     <string name="car_live_detail">Long. %1$s g, lat. %2$s g</string>
 
     <string name="settings">Settings</string>
@@ -820,6 +828,7 @@
         <item>Live values: distance within the split, slope and estimated power</item>
         <item>Smart selection: “Measure” shows the values that suit the goal</item>
         <item>Runs: your own name for every run, also in comparisons and reports</item>
+        <item>Android Auto: choose the values below the speed yourself, also while the clock is running</item>
         <item>Smartwatch: page of its own with g-circle and peak values</item>
         <item>Sharing: the route is in the report only on request</item>
         <item>Sharing: comparison report, optionally with the individual reports of both runs</item>
