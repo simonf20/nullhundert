@@ -47,7 +47,14 @@ data class RunInfo(
     val favorite: String? = null,
     /** Gemessene Abtastrate des GPS in Hz, null bei Läufen von vor 1.28.4 */
     val gpsRate: Double? = null,
+    /** Eigene Bezeichnung. Bis 1.28.3 gab es sie nur bei Favoriten, siehe given */
+    val name: String? = null,
+    /** Satelliten beim Ergebnis */
+    val sats: Int? = null,
 ) {
+    /** Eigene Bezeichnung, null ohne */
+    val given get() = (name ?: favorite)?.ifEmpty { null }
+
     /** Höchste Fahrzeugdaten des Laufs. */
     val obdPeaks get() = obd.mapValues { (_, points) -> points.maxOf { it.value } }
     val obdLows get() = obd.filterKeys { it in ObdValue.LOW }.mapValues { (_, points) -> points.minOf { it.value } }
@@ -65,7 +72,7 @@ data class RunInfo(
         })
         .put("heights", jsonRows(heights.map { listOf(it.t, it.height) }))
         .put("track", jsonRows(track.map { listOf(it.t, it.lat, it.lon) })).put("gps", gps?.key).put("obd", obdJson()).put("side", side).put("boxed", boxed).put("net", net)
-        .put("left", left).put("right", right).put("forces", jsonRows(forces.map { listOf(rounded(it.right, 3), rounded(it.forward, 3)) })).put("fav", favorite).put("gpsRate", gpsRate)
+        .put("left", left).put("right", right).put("forces", jsonRows(forces.map { listOf(rounded(it.right, 3), rounded(it.forward, 3)) })).put("fav", favorite).put("gpsRate", gpsRate).put("name", name).put("sats", sats)
 
     companion object {
         fun parse(o: JSONObject) = RunInfo(
@@ -88,7 +95,7 @@ data class RunInfo(
             }.orEmpty(),
             o.number("side") ?: 0.0, o.optBoolean("boxed"), o.optBoolean("net"),
             o.number("left") ?: 0.0, o.number("right") ?: 0.0, o.optJSONArray("forces")?.rows().orEmpty().map { GPoint(it.getDouble(0), it.getDouble(1)) },
-            if (o.has("fav")) o.getString("fav") else null, o.number("gpsRate")
+            if (o.has("fav")) o.getString("fav") else null, o.number("gpsRate"), o.text("name"), o.number("sats")?.toInt()
         )
     }
 }
@@ -152,8 +159,8 @@ class SavedRun(val time: Long, val result: RunResult, val info: RunInfo = RunInf
         }
     }
 
-    /** Stern und Name eines Favoriten für Auswahllisten, sonst leer */
-    val starred get() = info.favorite?.let { if (it.isEmpty()) "★ " else "★ $it: " }.orEmpty()
+    /** Stern eines Favoriten und eigene Bezeichnung für Auswahllisten, sonst leer */
+    val starred get() = (if (info.favorite != null) "★ " else "") + info.given?.let { "$it: " }.orEmpty()
 
     /** Derselbe Lauf, aber mit diesem Abschnitt als Hauptzahl. Ohne Angabe zählt das Ziel von „Messen“. */
     fun about(split: Split) = SavedRun(time, result, info, split)
@@ -488,13 +495,13 @@ object Runs {
     /** Gezeigte Fahrwerte beim Messen. */
     var forces: List<Force>
         get() = prefs.getString("liveForces", null)?.split(",")?.mapNotNull { name -> Force.LIVE.find { it.name == name } }
-            ?: forcesOf("forces")?.let { merged(it) + Force.WAY + Force.SLOPE } ?: Force.USUAL
+            ?: forcesOf("forces")?.takeIf { old -> merged(old).size < Force.SEEN.size }?.let { merged(it) + Force.WAY + Force.SLOPE } ?: Force.USUAL
         set(value) {
             prefs.edit().putString("liveForces", value.joinToString(",") { it.name }).apply()
             notifyListeners()
         }
 
-    /** Seit dem 2.1.2027 teilen sich Beschleunigung und Verzögerung eine Kachel. Strecke und Steigung kamen dazu. */
+    /** Seit dem 2.1.2027 teilen sich Beschleunigung und Verzögerung eine Kachel. Strecke und Steigung kamen dazu, quer ist ab Werk aus. Wer alles gewählt hatte, also nichts geändert, bekommt die neue Auswahl. */
     private fun merged(list: List<Force>) = list.map { if (it == Force.BRAKE) Force.GAS else it }.distinct().filter { it in Force.SEEN }
 
     /** Auf „Messen“ bestimmt das Ziel, welche Fahrwerte zu sehen sind, siehe liveChoice. */
@@ -1201,6 +1208,13 @@ object Runs {
         }
     }
 
+    /** Satelliten des GPS, das gerade misst, null = unbekannt */
+    fun satellitesNow(demo: Boolean, source: GpsKind?) = when {
+        demo -> 17
+        source != null && source != GpsKind.OBD -> gps?.let { Radio.status(it).satellites }
+        else -> MotionSensors.used
+    }?.takeIf { it > 0 }
+
     /** forces = Karte der G-Kräfte vom Sensor */
     fun add(result: RunResult, recording: Recording, forces: List<GPoint> = emptyList()): SavedRun {
         val now = System.currentTimeMillis()
@@ -1211,7 +1225,7 @@ object Runs {
             heights = Track.heightsOf(recording, result.begin, count), track = Track.trackOf(recording, result.begin, count),
             gps = recording.fixes.lastOrNull()?.source, obd = log.during(result.begin, (count - 1) * 0.1),
             side = sides.side, boxed = boxed, net = (car?.ccm ?: 0) > 0 || (!demo && obd?.net == true), left = sides.left, right = sides.right, forces = forces,
-            gpsRate = live?.current()?.status?.rate?.let { rounded(it, 1) }
+            gpsRate = live?.current()?.status?.rate?.let { rounded(it, 1) }, sats = satellitesNow(demo, recording.fixes.lastOrNull()?.source)
         )
         val run = SavedRun(now, result, info)
         writeRaw(run, recording)
@@ -1220,18 +1234,24 @@ object Runs {
         val before = finished?.takeIf { now - it.time < SHOW_RESULT && it.headline == main }
         if (before == null || run.headline == main) finishedTime = now
         val list = listOf(run) + all
-        // Demos verdrängen keine echten Läufe, Favoriten bleiben immer
-        val rest = list.filter { it.info.favorite == null }
+        // Demos verdrängen keine echten Läufe, Favoriten und benannte Fahrten bleiben immer
+        val rest = list.filter { it.info.favorite == null && it.info.given == null }
         val kept = (list - rest.toSet() + rest.filter { !it.info.demo }.take(MAX) + rest.filter { it.info.demo }.take(MAX_DEMOS)).toSet()
         (list - kept.toSet()).forEach { rawFile(it)?.delete() }
         store(list.filter { it in kept })
         return run
     }
 
-    /** name = null nimmt den Stern weg, leer ist ein Favorit ohne Namen */
-    fun favor(run: SavedRun, name: String?) = store(all.map { if (it.time == run.time) SavedRun(it.time, it.result, it.info.copy(favorite = name)) else it })
+    private fun change(run: SavedRun, how: (RunInfo) -> RunInfo) = store(all.map { if (it.time == run.time) SavedRun(it.time, it.result, how(it.info)) else it })
+    private fun change(drive: Drive, how: (Drive) -> Drive) = storeDrives(drives.map { if (it.time == drive.time) how(it) else it })
 
-    fun favor(drive: Drive, name: String?) = storeDrives(drives.map { if (it.time == drive.time) it.copy(favorite = name) else it })
+    // Der Stern trug bis 1.28.3 auch den Namen, darum wandert der hier mit
+    fun favor(run: SavedRun, on: Boolean) = change(run) { it.copy(favorite = if (on) "" else null, name = it.given) }
+    fun favor(drive: Drive, on: Boolean) = change(drive) { it.copy(favorite = if (on) "" else null, name = it.given) }
+
+    /** Eigene Bezeichnung, leer = keine */
+    fun rename(run: SavedRun, name: String) = change(run) { it.copy(favorite = it.favorite?.let { "" }, name = name.ifEmpty { null }) }
+    fun rename(drive: Drive, name: String) = change(drive) { it.copy(favorite = it.favorite?.let { "" }, name = name.ifEmpty { null }) }
 
     fun remove(run: SavedRun) {
         rawFile(run)?.delete()
@@ -1310,7 +1330,7 @@ object Runs {
             return
         }
         val list = (listOf(drive) + drives.filter { it.time != drive.time }).sortedByDescending { it.time }
-        val rest = list.filter { it.favorite == null }
+        val rest = list.filter { it.favorite == null && it.given == null }
         val kept = list - rest.toSet() + rest.filter { !it.demo }.take(MAX_DRIVES) + rest.filter { it.demo }.take(MAX_DEMO_DRIVES)
         (list - kept.toSet()).forEach { driveFile(it.time).delete() }
         storeDrives(list.filter { it in kept })

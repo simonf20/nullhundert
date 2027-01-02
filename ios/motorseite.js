@@ -6,7 +6,7 @@ import { Rule, Chips, Icon, LinkRow, SwipeCard, SwitchRow, Tiles, tabular, useTh
 import { EngineCharts, RunChips, Slider, scaleOf, sign } from './diagramm';
 import { powerName, shown, toPower, toUnit, turnPower, unitName } from './einheit';
 import { carOf, current, ownerOf, pedalRange } from './garage';
-import { date, headline, headlineUnit, headlineValue } from './laeufe';
+import { date, headline, headlineUnit, headlineValue, nameOf } from './laeufe';
 import { analyse, analyseElectric, hasEngine, heatEffect, isElectric, pedalOf, trendCheck, valueAt, withGears } from './motor';
 import { checkText, checkTitle, shiftName } from './motortext';
 import { taughtOf } from './pedal';
@@ -384,8 +384,8 @@ export function EngineView({ run, runs, cfg, codes, onOpen, onShare, onDemo, onC
     <>
       <Pressable accessibilityRole="button" onPress={() => onOpen(run)} style={[s.card, { flexDirection: 'row', alignItems: 'center', gap: 8 }]}>
         <View style={{ flex: 1 }}>
-          <Text style={s.strong}>{headline(run, cfg).title}</Text>
-          <Text style={[s.soft, { fontSize: 15 }]}>{date(run)}</Text>
+          <Text numberOfLines={2} style={s.strong}>{nameOf(run) || headline(run, cfg).title}</Text>
+          <Text style={[s.soft, { fontSize: 15 }]}>{nameOf(run) ? `${headline(run, cfg).title}, ` : ''}{date(run)}</Text>
         </View>
         <Text style={s.number}>{headlineValue(run, cfg)} {headlineUnit(run, cfg)}</Text>
         <Icon name="next" color={C.soft} size={20} />

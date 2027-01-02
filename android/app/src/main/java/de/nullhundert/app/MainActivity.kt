@@ -386,10 +386,13 @@ class MainActivity : ComponentActivity() {
     /** Welche Datei gerade entsteht. Ein PDF braucht einen Moment. */
     private var preparing by mutableStateOf<ShareKind?>(null)
 
+    private fun titleOf(run: SavedRun) = run.info.given?.let { "$it: " }.orEmpty() + "${run.about(Runs.rangeFocus).headlineText}, ${run.date()}"
+    private fun titleOf(drive: Drive) = drive.given?.let { "$it: " }.orEmpty() + "${getString(R.string.drive_title)} ${date(drive.time)}"
+
     private fun share(run: SavedRun, kind: ShareKind) {
-        if (kind == ShareKind.LINK) return shareText("${run.about(Runs.rangeFocus).headlineText}, ${run.date()}\n" + Report(Language.wrap(this)).let { it.link(it.of(run)) })
+        if (kind == ShareKind.LINK) return shareText("${titleOf(run)}\n" + Report(Language.wrap(this)).let { it.link(it.of(run)) })
         if (kind == ShareKind.SAVE_CSV || kind == ShareKind.SAVE_GPX) return save(run, kind == ShareKind.SAVE_GPX)
-        val title = "${run.about(Runs.rangeFocus).headlineText}, ${run.date()}"
+        val title = titleOf(run)
         share("nullhundert_", run.time, kind, title) { report ->
             when (kind) {
                 ShareKind.PDF, ShareKind.PAGE -> report.page(report.of(run), kind == ShareKind.PDF)
@@ -400,9 +403,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun share(drive: Drive, kind: ShareKind) {
-        if (kind == ShareKind.LINK) return shareText("${getString(R.string.drive_title)} ${date(drive.time)}\n" + Report(Language.wrap(this)).let { it.link(it.of(drive, Runs.drivePoints(drive.time))) })
+        if (kind == ShareKind.LINK) return shareText("${titleOf(drive)}\n" + Report(Language.wrap(this)).let { it.link(it.of(drive, Runs.drivePoints(drive.time))) })
         if (kind == ShareKind.SAVE_CSV || kind == ShareKind.SAVE_GPX) return save(drive, kind == ShareKind.SAVE_GPX)
-        val title = "${getString(R.string.drive_title)} ${date(drive.time)}"
+        val title = titleOf(drive)
         share("nullhundert_fahrt_", drive.time, kind, title) { report ->
             val points = Runs.drivePoints(drive.time)
             when (kind) {

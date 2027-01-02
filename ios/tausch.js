@@ -3,6 +3,7 @@
 // GPX: der Weg mit Höhe, Zeit und Tempo für Karten-Apps. Fremde GPX-Dateien lassen sich als Fahrt einlesen.
 import { DriveRecorder } from './fahrt';
 import { GPS_KINDS } from './geraete';
+import { nameOf } from './laeufe';
 import { CURVE_STEP, FINE_STEP } from './messung';
 import { VALUES } from './obd';
 
@@ -128,6 +129,8 @@ function readRun(o) {
   if (o.boxed === true) run.boxed = true;
   if (o.gpsRate !== undefined && o.gpsRate !== null) run.gpsRate = num(o.gpsRate, 0, 100);
   if (o.net === true) run.net = true;
+  if (o.sats !== undefined && o.sats !== null) run.sats = Math.round(num(o.sats, 0, 200));
+  if (nameOf(o)) run.name = text(nameOf(o)).slice(0, 60);
   if (o.side !== undefined && o.side !== null) run.side = num(o.side, 0, 10);
   const obd = Object.entries(o.obd ?? {}).filter(([key]) => VALUES[key]);
   if (obd.length) run.obd = Object.fromEntries(obd.map(([key, rows]) => [key, list(rows, 20000).map(([t, v]) => [num(t), num(v, -1e6, 1e6)])]));
@@ -148,6 +151,7 @@ function readDrive(o, rows) {
     max: { speed: num(o.max.speed, 0, 1000), gas: num(o.max.gas, 0, 10), brake: num(o.max.brake, 0, 10), side: num(o.max.side, 0, 10) },
   };
   if (typeof o.guest === 'number') drive.guest = o.guest;
+  if (nameOf(o)) drive.name = text(nameOf(o)).slice(0, 60);
   if (keys.length) {
     drive.obd = keys;
     drive.max.obd = Object.fromEntries(Object.entries(o.max.obd ?? {}).filter(([key]) => VALUES[key]).map(([key, v]) => [key, num(v, -1e6, 1e6)]));

@@ -11,6 +11,7 @@ const NEWS = [
     'Messung: mit dem GPS des iPhone deutlich genauer',
     'Live-Werte: Strecke im Messbereich, Steigung und geschätzte Leistung',
     'Smart-Auswahl: „Messen“ zeigt die Werte, die zum Ziel passen',
+    'Fahrten: eigene Bezeichnung für jede Fahrt, auch in Vergleich und Berichten',
     'Teilen: Vergleichsbericht zu zwei Fahrten, Leistungskurve auch im Bericht einer Fahrt',
     'Garage: alle Fahrten und Statistiken eines Fahrzeugs auf einmal löschen',
     'Umschalter und Regler im Liquid-Glass-Design von iOS',

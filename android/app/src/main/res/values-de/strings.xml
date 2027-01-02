@@ -724,13 +724,15 @@
     <string name="say_spot_last">Zuletzt hier: %1$s</string>
     <string name="share_link">Interaktiver Link</string>
     <string name="share_link_detail">Interaktiver Bericht im Browser, ohne App und ohne Upload</string>
-    <string name="favorite">Favorit</string>
     <string name="favorites">Favoriten</string>
     <string name="favorites_empty">Keine Favoriten vorhanden. Die Markierung erfolgt am Ende der Fahrtdetails.</string>
     <string name="favorite_add">Als Favorit markieren</string>
     <string name="favorite_remove">Favorit entfernen</string>
-    <string name="favorite_name">Bezeichnung des Favoriten</string>
-    <string name="favorite_hint">Bezeichnung, z.\u00A0B. „Stage 1, trocken“</string>
+    <string name="name_title">Bezeichnung</string>
+    <string name="name_add">Bezeichnung hinzufügen</string>
+    <string name="name_change">Bezeichnung ändern</string>
+    <string name="name_text">Erscheint in der Liste, im Vergleich und im Bericht. Datum und Uhrzeit bleiben erhalten.</string>
+    <string name="name_hint">z.\u00A0B. Stage 1, trocken</string>
     <string name="forces_estimated">Berechnet aus GPS-Daten. Bei neuen Messungen werden Sensorwerte verwendet.</string>
     <string name="with_friction">inkl. Reibung</string>
     <string name="less_friction">abzgl. Reibung</string>
@@ -809,6 +811,7 @@
         <item>Messung: mit dem GPS des Smartphones deutlich genauer</item>
         <item>Live-Werte: Strecke im Messbereich, Steigung und geschätzte Leistung</item>
         <item>Smart-Auswahl: „Messen“ zeigt die Werte, die zum Ziel passen</item>
+        <item>Fahrten: eigene Bezeichnung für jede Fahrt, auch in Vergleich und Berichten</item>
         <item>Teilen: Vergleichsbericht zu zwei Fahrten, Leistungskurve auch im Bericht einer Fahrt</item>
         <item>Garage: alle Fahrten und Statistiken eines Fahrzeugs auf einmal löschen</item>
         <item>Gaspedal anlernen: Die App erkennt den tatsächlichen Pedalweg und Volllast zuverlässig, zu finden unter Geräte, OBD-Adapter</item>
@@ -1046,6 +1049,8 @@
     <string name="values_after">Messwerte nach der Fahrt</string>
     <string name="obd_data_via">Fahrzeugdaten (OBD)</string>
     <string name="about">ca. %1$s</string>
+    <string name="satellites">Satelliten</string>
+    <string name="density_altitude">Dichtehöhe</string>
     <string name="gps_rate">GPS-Abtastrate</string>
     <string name="obd_rate_rpm">OBD-Abtastrate Drehzahl</string>
     <string name="obd_rate_guess">OBD-Abtastrate, geschätzt</string>

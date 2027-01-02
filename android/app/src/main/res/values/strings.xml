@@ -726,13 +726,15 @@
     <string name="say_spot_last">Last time here: %1$s</string>
     <string name="share_link">Interactive link</string>
     <string name="share_link_detail">Interactive report in the browser, no app and no upload</string>
-    <string name="favorite">Favourite</string>
     <string name="favorites">Favourites</string>
     <string name="favorites_empty">No favourites available. Runs are marked at the end of the run details.</string>
     <string name="favorite_add">Mark as favourite</string>
     <string name="favorite_remove">Remove favourite</string>
-    <string name="favorite_name">Label of the favourite</string>
-    <string name="favorite_hint">Label, e.g. “Stage 1, dry”</string>
+    <string name="name_title">Name</string>
+    <string name="name_add">Add a name</string>
+    <string name="name_change">Change the name</string>
+    <string name="name_text">Shown in the list, the comparison and the report. Date and time are kept.</string>
+    <string name="name_hint">e.g. Stage 1, dry</string>
     <string name="forces_estimated">Calculated from GPS data. New runs use sensor values.</string>
     <string name="with_friction">incl. friction</string>
     <string name="less_friction">less friction</string>
@@ -811,6 +813,7 @@
         <item>Measurement: considerably more accurate with the phone GPS</item>
         <item>Live values: distance within the split, slope and estimated power</item>
         <item>Smart selection: “Measure” shows the values that suit the goal</item>
+        <item>Runs: your own name for every run, also in comparisons and reports</item>
         <item>Sharing: comparison report for two runs, power curve also in the report of a single run</item>
         <item>Garage: delete all runs and statistics of a car at once</item>
         <item>Teach the accelerator: the app knows the actual pedal travel and detects full load reliably, found under Devices, OBD adapter</item>
@@ -1048,6 +1051,8 @@
     <string name="values_after">Values after the run</string>
     <string name="obd_data_via">Vehicle data (OBD)</string>
     <string name="about">approx. %1$s</string>
+    <string name="satellites">Satellites</string>
+    <string name="density_altitude">Density altitude</string>
     <string name="gps_rate">GPS sampling rate</string>
     <string name="obd_rate_rpm">OBD sampling rate, engine speed</string>
     <string name="obd_rate_guess">OBD sampling rate, estimated</string>

@@ -236,7 +236,7 @@ fun promptFor(context: Context, run: SavedRun, info: EngineInfo): String = build
 fun promptForPair(context: Context, runs: List<SavedRun>, infos: List<EngineInfo?>): String = buildString {
     appendLine(context.getString(R.string.ai_prompt_pair))
     runs.forEachIndexed { n, run ->
-        appendLine().appendLine("## ${context.getString(R.string.run_number, n + 1)}, ${run.date()}")
+        appendLine().appendLine("## " + listOfNotNull(context.getString(R.string.run_number, n + 1), run.info.given, run.date()).joinToString())
         run.info.road?.grade?.let { appendLine("${context.getString(R.string.slope)}: ${number(it * 100, 1)} %") }
         val tens = run.steps()
         if (tens.isNotEmpty()) appendLine("${context.getString(R.string.steps)}: ${tens.joinToString { (label, seconds, _) -> "$label ${SavedRun.seconds(seconds)} s" }}")
@@ -692,8 +692,8 @@ fun MotorPage(
     InfoCard(onClick = { onOpen(run) }) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f)) {
-                Text(run.headline.title, style = MaterialTheme.typography.titleMedium)
-                Soft((if (run.info.demo) "${stringResource(R.string.demo)}, " else "") + run.date())
+                Text(run.info.given ?: run.headline.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+                Soft((if (run.info.given == null) "" else "${run.headline.title}, ") + (if (run.info.demo) "${stringResource(R.string.demo)}, " else "") + run.date())
             }
             Text("${run.headlineValue} ${run.headlineUnit}", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleLarge.digits())
             Icon(painterResource(R.drawable.chevron_next), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
