@@ -9,11 +9,28 @@ const CURVE = 1; // m/s², ab dieser Querbeschleunigung laut GPS lernt die App d
 const MOVING = 2.5; // m/s, erst ab dann schreibt der Sensor das GPS-Tempo fort
 const STEADY = 3; // s, so lange muss das Gerät in gleichmäßiger Fahrt ruhig liegen, dann nimmt die App die übliche Lage an
 const CREEP = 1.2; // m/s, langsamer und die Bremse lässt nach: Das Auto steht
-const LAG = 0.8; // s, so weit hinkt das Tempo vom GPS beim Bremsen etwa hinterher
+const LAG = 0.8; // s, so weit kann das angezeigte Tempo beim Bremsen hinterherhinken, solange der Nachlauf des GPS nicht gelernt ist
+const KNOWN_LAG = 0.35; // s, und so weit danach
+// Nachlauf des GPS: Um so viele Sekunden beschreibt es ein älteres Tempo, als sein Zeitstempel sagt. Das ist je nach Gerät verschieden, die App lernt es beim Fahren.
+const USUAL_LAG = { phone: 0.3, other: 0.05 };
+const LAGS = Array.from({ length: 31 }, (_, i) => i * 0.05); // s, diese Werte vergleicht sie
+const LAG_ENERGY = 12; // (m/s)², so viel Gas und Bremse braucht es dafür
 const START = 2.5; // s, so lange rechnet der Sensor beim Start aus dem Stand dem GPS voraus
 const AHEAD = 2; // s, höchstens so lange nach dem letzten GPS-Wert
 const ZERO = { x: 0, y: 0, z: 0 };
 const angle = (a, b) => (Math.acos(Math.min(1, Math.max(-1, dot(a, b) / len(a) / len(b)))) * 180) / Math.PI;
+
+/** Erster Eintrag ab der Zeit t, sonst der letzte. list = [[t, …], …] */
+function entryAt(list, t) {
+  let low = 0;
+  let high = list.length - 1;
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if (list[mid][0] >= t) high = mid;
+    else low = mid + 1;
+  }
+  return list[low];
+}
 
 /** Achsen des Autos aus der Lage im Stand (rest) und einer ungefähren Richtung nach vorn. null, wenn die nach oben zeigt. */
 function axesOf(rest, front) {
@@ -64,6 +81,10 @@ export class LiveTracker {
     this.halted = -Infinity; // wann das Auto laut Sensor zum Stehen kam
     this.dense = -Infinity; // letzter Zwischenwert eines externen GPS, das braucht keine Nachhilfe
     this.started = null; // Start aus dem Stand, solange das GPS hinterherhinkt
+    this.trail = []; // Aufsummierte Sensorwerte [[t, x, y, z], …] der letzten Sekunden
+    this.misfit = LAGS.map(() => 0); // Wie schlecht jeder Nachlauf zum Sensor passt
+    this.energy = 0;
+    this.lagSource = null;
     this.sum = ZERO;
     this.count = 0;
     this.boxed = false; // Die RaceBox misst die Beschleunigung
@@ -102,11 +123,55 @@ export class LiveTracker {
     this.peakSpeed = this.speed * 3.6; // km/h
   }
 
+  /** Nachlauf des GPS in s, gelernt oder üblich */
+  lagOf(source) {
+    if (!this.keeps) return 0; // Die Demo meldet ohne Verzögerung
+    return this.saved.lag?.[source ?? 'phone'] ?? (source ? USUAL_LAG.other : USUAL_LAG.phone);
+  }
+
+  /** Mittlere Beschleunigung nach vorn laut Sensor zwischen zwei Zeiten in m/s² */
+  pullOf(from, to) {
+    const mean = this.meanOf(from, to);
+    return mean && this.axes ? dot(sub(mean, this.axes.rest), this.axes.ahead) : 0;
+  }
+
+  /** Vergleicht den Tempogewinn zwischen zwei GPS-Werten mit dem des Sensors, um verschiedene Zeiten versetzt. Der passendste Versatz ist der Nachlauf. */
+  learnLag(before, fix) {
+    const source = fix.source ?? 'phone';
+    if (this.lagSource !== source) {
+      this.lagSource = source;
+      this.misfit.fill(0);
+      this.energy = 0;
+    }
+    if (!this.axes || this.guessed || !(this.trail[0]?.[0] <= before.t - LAGS[LAGS.length - 1])) return;
+    const seconds = fix.t - before.t;
+    const gained = LAGS.map((lag) => this.pullOf(before.t - lag, fix.t - lag) * seconds);
+    // Nur wo sich der Versatz auswirkt, lässt er sich ablesen
+    const spread = Math.max(...gained) - Math.min(...gained);
+    if (spread < 0.5) return;
+    const keep = 0.97;
+    const change = fix.speed - before.speed;
+    gained.forEach((g, i) => { this.misfit[i] = this.misfit[i] * keep + (change - g) ** 2; });
+    this.energy = this.energy * keep + spread * spread;
+    if (this.energy < LAG_ENERGY) return;
+    const i = this.misfit.indexOf(Math.min(...this.misfit));
+    const [a, b, c] = [this.misfit[i - 1], this.misfit[i], this.misfit[i + 1]];
+    // Passt kein Versatz gut, stimmt etwas anderes nicht
+    if (b > 0.15 * this.energy) return;
+    const bend = a + c - 2 * b;
+    const lag = LAGS[i] + (bend > 0 ? (0.05 * (a - c)) / 2 / bend : 0);
+    const old = this.saved.lag?.[source];
+    if (!this.keeps || (old !== undefined && Math.abs(old - lag) < 0.03)) return;
+    this.saved = { ...this.saved, lag: { ...this.saved.lag, [source]: Math.round(lag * 100) / 100 } };
+    this.onSaved?.(this.saved);
+  }
+
   /** Ab jetzt misst ein anderer Sensor. Die Fahrtrichtung wird neu gelernt, die Höchstwerte bleiben. */
   moved(boxed = false) {
     this.boxed = boxed;
     this.refuted = false;
     this.last = null;
+    this.trail = []; // Seine Achsen liegen anders
     this.sum = ZERO;
     this.count = 0;
     this.forget();
@@ -156,10 +221,10 @@ export class LiveTracker {
     this.wanted = false;
   }
 
-  /** Ob das Gerät seit 1,5 s ruhig liegt. Etwas Zittern in der Hand ist erlaubt. Gleichmäßiges Bremsen oder Beschleunigen sieht für den Sensor auch ruhig aus, das verrät das GPS. */
+  /** Ob das Gerät seit 1,5 s ruhig liegt. Etwas Zittern in der Hand ist erlaubt, in Fahrt auch Erschütterungen. Gleichmäßiges Bremsen oder Beschleunigen sieht für den Sensor auch ruhig aus, das verrät das GPS. */
   calm(s) {
     const pulls = this.base && s.t - this.base.t < 3 && Math.abs(this.base.rate) > 1;
-    const calm = !pulls && len(sub(this.smooth, this.slow)) < 0.5 && Math.abs(len(this.slow) - G) < 0.6;
+    const calm = !pulls && len(sub(this.smooth, this.slow)) < (this.speed < MOVING ? 0.5 : 1) && Math.abs(len(this.slow) - G) < 0.6;
     if (!calm) this.calmSince = null;
     else if (this.calmSince === null) this.calmSince = s.t;
     return calm && s.t - this.calmSince >= 1.5;
@@ -188,6 +253,9 @@ export class LiveTracker {
     this.slow = add(this.slow, mul(sub(s, this.slow), 1 - Math.exp(-dt / 2)));
     this.sum = add(this.sum, s);
     this.count++;
+    const [, x, y, z] = this.trail.at(-1) ?? [0, 0, 0, 0];
+    this.trail.push([s.t, x + s.x * dt, y + s.y * dt, z + s.z * dt]);
+    if (this.trail[0][0] < s.t - 8) this.trail.splice(0, this.trail.findIndex(([at]) => at >= s.t - 6));
     if (!this.axes) this.settle(s);
     if (!this.axes) return;
     // Im Stand anders hingelegt oder in die Hand genommen: Die alte Ruhelage stimmt nicht mehr
@@ -196,7 +264,7 @@ export class LiveTracker {
     const { rest, ahead, side } = this.axes;
     const d = sub(this.smooth, rest);
     const along = dot(d, ahead);
-    this.predict(s.t, along, dt);
+    this.predict(s.t, along, dt, dot(sub(s, rest), ahead)); // zum Aufsummieren ungeglättet, sonst käme das Tempo zu spät
     const across = dot(d, side) / G;
     this.waiting ??= { t: s.t, gas: 0, brake: 0, left: 0, right: 0 };
     const w = this.waiting;
@@ -242,13 +310,26 @@ export class LiveTracker {
 
   /** Tempogewinn in m/s laut Sensor seit t */
   since(t) {
-    const from = this.gains.find(([at]) => at >= t);
-    return from ? this.gain - from[1] : 0;
+    return this.gains.length ? this.gain - this.gainAt(t) : 0;
+  }
+
+  /** Aufsummierter Tempogewinn zur Zeit t */
+  gainAt(t) {
+    return entryAt(this.gains, t)[1];
+  }
+
+  /** Mittlerer Sensorwert zwischen zwei Zeiten, null, wenn sie zu weit zurückliegen */
+  meanOf(from, to) {
+    const { trail } = this;
+    if (!trail.length || trail[0][0] > from || to - from < 0.05) return null;
+    const [a, b] = [entryAt(trail, from), entryAt(trail, to)];
+    const span = b[0] - a[0];
+    return span > 0.05 ? { x: (b[1] - a[1]) / span, y: (b[2] - a[2]) / span, z: (b[3] - a[3]) / span } : null;
   }
 
   /** Schreibt das Tempo bis zum nächsten GPS-Wert fort. Je stärker es zuletzt im GPS stieg oder fiel, desto weiter darf es sich entfernen. */
-  predict(t, along, dt) {
-    const change = along * dt;
+  predict(t, along, dt, raw) {
+    const change = raw * dt;
     this.gain += change;
     this.gains.push([t, this.gain]);
     if (this.gains[0][0] < t - 6) this.gains.splice(0, this.gains.findIndex(([at]) => at >= t - 5));
@@ -265,7 +346,7 @@ export class LiveTracker {
     if (age > AHEAD || (base.speed < MOVING && t - this.dense < 0.5)) return;
     // Anhalten: Das GPS meldet den Stillstand erst bis zu zwei Sekunden später und nennt bis dahin ein zu hohes Tempo.
     // Im Stillstand endet die Verzögerung schlagartig. Löst jemand nur die Bremse, dauert das länger.
-    const sudden = this.brake > 0.8 && t - this.pressed < 0.15 * Math.log(2.4 * this.brake) + 0.12 && this.speed < CREEP + LAG * this.brake;
+    const sudden = this.brake > 0.8 && t - this.pressed < 0.15 * Math.log(2.4 * this.brake) + 0.12 && this.speed < CREEP + (this.saved.lag?.[this.lastFix?.source ?? 'phone'] === undefined ? LAG : KNOWN_LAG) * this.brake;
     if (this.speed > 0 && along > -0.25 && t - this.braked < 0.5 && (this.speed < CREEP || sudden)) {
       this.speed = 0;
       this.halted = t;
@@ -277,7 +358,7 @@ export class LiveTracker {
       if (change < 0) this.speed = Math.max(0, this.speed + change);
       return;
     }
-    const reach = (Math.max(0, age) + 0.5) * (2 + 1.8 * Math.abs(base.rate));
+    const reach = (Math.max(0, age) + 0.5 + this.lagOf(this.lastFix?.source)) * (2 + 1.8 * Math.abs(base.rate));
     this.speed = Math.max(0, base.speed - reach, Math.min(base.speed + reach, this.speed + change));
   }
 
@@ -289,9 +370,17 @@ export class LiveTracker {
     this.dense = fix.t;
     this.pace.add(fix.t);
     this.seen = Date.now();
-    this.speed = fix.speed < 0.4 ? 0 : fix.speed;
+    this.speed = fix.speed < 0.4 ? 0 : Math.max(0, fix.speed + this.late(fix));
     this.base = { t: fix.t, speed: fix.speed, rate: this.base?.rate ?? 0 };
-    this.peakSpeed = Math.max(this.peakSpeed, this.speed * 3.6);
+    this.peakSpeed = Math.max(this.peakSpeed, fix.speed * 3.6);
+  }
+
+  /** Was sich laut Sensor geändert hat, seit das Auto so schnell war, wie das GPS jetzt meldet, in m/s */
+  late(fix) {
+    if (!this.axes || !this.last) return 0;
+    const lag = this.lagOf(fix.source);
+    const most = 12 * Math.min(2, Math.max(0, this.last.t - fix.t) + lag);
+    return Math.max(-most, Math.min(most, this.since(fix.t - lag)));
   }
 
   onFix(fix) {
@@ -311,12 +400,14 @@ export class LiveTracker {
     } else if (!this.base || fix.t - this.base.t > 4) this.speed = 0; // Tempo unbekannt
     // Ohne gültiges Tempo oder mit einem Sprung im GPS stimmt der Vergleich nicht
     if (before && !before.guess && !fix.guess && seconds > 0 && seconds < 2.5 && this.count >= 5 && Math.abs(rate) < 15) {
-      const mean = mul(this.sum, 1 / this.count);
+      const lag = this.lagOf(fix.source);
+      const mean = this.meanOf(before.t - lag, fix.t - lag) ?? mul(this.sum, 1 / this.count);
       // In Kurven zieht es zur Seite. Fällt das mit Gas oder Bremse zusammen, würde sich die gelernte Richtung verdrehen
       const turn = before.course === undefined || fix.course === undefined ? 0 : ((fix.course - before.course + 540) % 360) - 180;
       this.straight = !(((Math.abs(turn) * Math.PI) / 180 / seconds) * fix.speed > CURVE);
       if (this.straight) this.learn(mean, rate, seconds);
-      this.check(mean, rate);
+      this.learnLag(before, fix);
+      this.check(mean, rate, before, fix);
     }
     if (this.speed * 3.6 > this.peakSpeed) this.peakSpeed = Math.min(this.speed, fix.speed + 1) * 3.6;
     this.sum = ZERO;
@@ -331,8 +422,7 @@ export class LiveTracker {
     }
     if (!this.axes) return fix.speed;
     const { t } = this.last;
-    const late = Math.min(1.5, Math.max(0, t - fix.t));
-    const since = late > 0.02 ? Math.max(-12 * late, Math.min(12 * late, this.since(fix.t))) : 0;
+    const since = this.late(fix);
     if (this.started !== null && t - this.started < START && fix.speed < this.speed && fix.speed < MOVING) return this.speed;
     this.started = null;
     // Gerade laut Sensor angehalten, das GPS hinkt noch nach
@@ -342,14 +432,18 @@ export class LiveTracker {
     }
     this.halted = -Infinity;
     const now = Math.max(0, fix.speed + since);
-    return this.base?.speed >= MOVING ? (this.speed + now) / 2 : now;
+    // Kleine Unterschiede sind Rauschen und werden gemittelt, große holt die Anzeige sofort auf
+    return this.base?.speed >= MOVING && Math.abs(now - this.speed) < 1.5 ? (this.speed + now) / 2 : now;
   }
 
   /** Passt der Sensor mehrmals nacheinander nicht zum GPS, liegt das Gerät anders als gedacht. */
-  check(mean, rate) {
+  check(mean, rate, before, fix) {
     if (!this.axes) return;
+    // Solange der Nachlauf nicht gelernt ist, darf jeder mögliche passen
+    const known = this.saved.lag?.[fix.source ?? 'phone'] !== undefined;
+    const miss = Math.min(Math.abs(dot(sub(mean, this.axes.rest), this.axes.ahead) - rate), ...(known || !(this.trail[0]?.[0] <= before.t - LAGS.at(-1)) ? [] : LAGS.map((lag) => Math.abs(this.pullOf(before.t - lag, fix.t - lag) - rate))));
     // Eine nur angenommene Richtung muss sich schon bei mäßigem Gas oder Bremsen bewähren
-    const off = Math.abs(dot(sub(mean, this.axes.rest), this.axes.ahead) - rate) > (this.guessed ? 1.5 : 3);
+    const off = miss > (this.guessed ? 1.5 : 3);
     this.missed = off ? this.missed + 1 : 0;
     if (this.missed < (this.guessed ? 2 : 4)) return;
     this.refuted = this.guessed;

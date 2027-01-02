@@ -119,7 +119,15 @@ class LiveTracker {
 
     /** Tempogewinn laut Sensor in m/s und sein Verlauf in den letzten Sekunden */
     private var gain = 0.0
-    private val gains = ArrayDeque<Pair<Double, Double>>()
+    private val gains = ArrayList<Pair<Double, Double>>()
+
+    /** Aufsummierte Sensorwerte der letzten Sekunden, je Eintrag Zeit und Summe */
+    private val trail = ArrayList<Pair<Double, Vec>>()
+
+    /** Wie schlecht jeder Nachlauf zum Sensor passt, gesammelt für die Quelle lagSource. energy = wie viel Gas und Bremse darin steckt */
+    private val misfit = DoubleArray(LAGS.size)
+    private var energy = 0.0
+    private var lagSource: GpsKind? = null
 
     /** Bremsen: wann zuletzt spürbar, wie stark in m/s² und bis wann */
     private var braked = Double.NEGATIVE_INFINITY
@@ -178,6 +186,9 @@ class LiveTracker {
         speed = 0.0
         gain = 0.0
         gains.clear()
+        trail.clear()
+        misfit.fill(0.0)
+        energy = 0.0
         braked = Double.NEGATIVE_INFINITY
         brake = 0.0
         pressed = Double.NEGATIVE_INFINITY
@@ -252,6 +263,7 @@ class LiveTracker {
         boxed = toBox
         refuted = false
         last = null
+        trail.clear() // Seine Achsen liegen anders
         sum = Vec(0.0, 0.0, 0.0)
         count = 0
         forget()
@@ -332,10 +344,10 @@ class LiveTracker {
         }
     }
 
-    /** Ob das Gerät seit 1,5 s ruhig liegt. Etwas Zittern in der Hand ist erlaubt. Gleichmäßiges Bremsen oder Beschleunigen sieht für den Sensor auch ruhig aus, das verrät das GPS. */
+    /** Ob das Gerät seit 1,5 s ruhig liegt. Etwas Zittern in der Hand ist erlaubt, in Fahrt auch Erschütterungen. Gleichmäßiges Bremsen oder Beschleunigen sieht für den Sensor auch ruhig aus, das verrät das GPS. */
     private fun calm(s: Imu): Boolean {
         val pulls = base?.let { s.t - it.t < 3 && kotlin.math.abs(it.rate) > 1 } == true
-        val calm = !pulls && (smooth - slow).length < 0.5 && kotlin.math.abs(slow.length - G) < 0.6
+        val calm = !pulls && (smooth - slow).length < (if (speed < MOVING) 0.5 else 1.0) && kotlin.math.abs(slow.length - G) < 0.6
         if (!calm) calmSince = Double.NaN else if (calmSince.isNaN()) calmSince = s.t
         return calm && s.t - calmSince >= 1.5
     }
@@ -365,6 +377,8 @@ class LiveTracker {
         slow += (v - slow) * (1 - exp(-dt / 2.0))
         sum += v
         count++
+        trail += s.t to (trail.lastOrNull()?.second ?: Vec(0.0, 0.0, 0.0)) + v * dt
+        if (trail[0].first < s.t - 8) trail.subList(0, trail.indexOfFirst { it.first >= s.t - 6 }).clear()
 
         if (rest == null) settle(s)
         val base = rest ?: return
@@ -373,7 +387,7 @@ class LiveTracker {
         // Im Stand anders hingelegt oder in die Hand genommen: Die alte Ruhelage stimmt nicht mehr
         if (calm(s) && speed < MOVING && angle(base, slow) > 10) return forget()
         val d = smooth - base
-        predict(s.t, d dot ahead, dt)
+        predict(s.t, d dot ahead, dt, (v - base) dot ahead) // zum Aufsummieren ungeglättet, sonst käme das Tempo zu spät
         val across = (d dot side) / G
         val high = waiting ?: Waiting(s.t).also { waiting = it }
         high.gas = max(high.gas, (d dot ahead) / G)
@@ -415,7 +429,75 @@ class LiveTracker {
     }
 
     /** Tempogewinn in m/s laut Sensor seit t */
-    private fun since(t: Double) = gains.find { it.first >= t }?.let { gain - it.second } ?: 0.0
+    private fun since(t: Double) = if (gains.isEmpty()) 0.0 else gain - gains.at(t).second
+
+    /** Erster Eintrag ab der Zeit t, sonst der letzte */
+    private fun <T> List<Pair<Double, T>>.at(t: Double): Pair<Double, T> {
+        var low = 0
+        var high = size - 1
+        while (low < high) {
+            val mid = (low + high) / 2
+            if (this[mid].first >= t) high = mid else low = mid + 1
+        }
+        return this[low]
+    }
+
+    /** Mittlerer Sensorwert zwischen zwei Zeiten, null, wenn sie zu weit zurückliegen */
+    private fun meanOf(from: Double, to: Double): Vec? {
+        if (trail.isEmpty() || trail[0].first > from || to - from < 0.05) return null
+        val a = trail.at(from)
+        val b = trail.at(to)
+        val span = b.first - a.first
+        return if (span > 0.05) (b.second - a.second) * (1 / span) else null
+    }
+
+    /** Mittlere Beschleunigung nach vorn laut Sensor zwischen zwei Zeiten in m/s² */
+    private fun pullOf(from: Double, to: Double): Double {
+        val base = rest ?: return 0.0
+        val ahead = forward ?: return 0.0
+        return meanOf(from, to)?.let { (it - base) dot ahead } ?: 0.0
+    }
+
+    /** Nachlauf des GPS in s, gelernt oder üblich. Die Demo meldet ohne Verzögerung. */
+    private fun lagOf(source: GpsKind?) = if (!keeps) 0.0 else Runs.savedLag(source) ?: if (source == null) USUAL_LAG else USUAL_LAG_EXTERNAL
+
+    /** Ob der Sensor weit genug zurückreicht, um jeden Nachlauf zu prüfen */
+    private fun reaches(before: Fix) = trail.firstOrNull()?.let { it.first <= before.t - LAGS.last() } == true
+
+    /** Vergleicht den Tempogewinn zwischen zwei GPS-Werten mit dem des Sensors, um verschiedene Zeiten versetzt. Der passendste Versatz ist der Nachlauf. */
+    private fun learnLag(before: Fix, fix: Fix) {
+        if (lagSource != fix.source) {
+            lagSource = fix.source
+            misfit.fill(0.0)
+            energy = 0.0
+        }
+        if (forward == null || guessed || !reaches(before)) return
+        val seconds = fix.t - before.t
+        val gained = LAGS.map { pullOf(before.t - it, fix.t - it) * seconds }
+        // Nur wo sich der Versatz auswirkt, lässt er sich ablesen
+        val spread = gained.max() - gained.min()
+        if (spread < 0.5) return
+        val keep = 0.97
+        val change = fix.speed - before.speed
+        gained.forEachIndexed { i, g -> misfit[i] = misfit[i] * keep + (change - g) * (change - g) }
+        energy = energy * keep + spread * spread
+        if (energy < LAG_ENERGY) return
+        val i = misfit.indices.minByOrNull { misfit[it] } ?: return
+        // Passt kein Versatz gut, stimmt etwas anderes nicht
+        if (misfit[i] > 0.15 * energy) return
+        val bend = if (i == 0 || i == LAGS.size - 1) 0.0 else misfit[i - 1] + misfit[i + 1] - 2 * misfit[i]
+        val lag = LAGS[i] + if (bend > 0) 0.05 * (misfit[i - 1] - misfit[i + 1]) / 2 / bend else 0.0
+        val old = Runs.savedLag(fix.source)
+        if (keeps && (old == null || kotlin.math.abs(old - lag) >= 0.03)) Runs.saveLag(fix.source, lag)
+    }
+
+    /** Was sich laut Sensor geändert hat, seit das Auto so schnell war, wie das GPS jetzt meldet, in m/s */
+    private fun late(fix: Fix): Double {
+        if (forward == null || last == null) return 0.0
+        val lag = lagOf(fix.source)
+        val most = 12 * min(2.0, max(0.0, time - fix.t) + lag)
+        return since(fix.t - lag).coerceIn(-most, most)
+    }
 
     /** Tempo nach einem neuen GPS-Wert. Er kommt etwas verspätet, der Sensor kennt, was seitdem geschah. */
     private fun blend(fix: Fix): Double {
@@ -425,8 +507,7 @@ class LiveTracker {
         }
         if (forward == null) return fix.speed
         val t = time
-        val late = (t - fix.t).coerceIn(0.0, 1.5)
-        val more = if (late > 0.02) since(fix.t).coerceIn(-12 * late, 12 * late) else 0.0
+        val more = late(fix)
         if (started?.let { t - it < START } == true && fix.speed < speed && fix.speed < MOVING) return speed
         started = null
         // Gerade laut Sensor angehalten, das GPS hinkt noch nach
@@ -434,15 +515,16 @@ class LiveTracker {
         if (fix.speed < MOVING) return max(0.0, fix.speed + min(0.0, more))
         halted = Double.NEGATIVE_INFINITY
         val now = max(0.0, fix.speed + more)
-        return if ((base?.speed ?: 0.0) >= MOVING) (speed + now) / 2 else now
+        // Kleine Unterschiede sind Rauschen und werden gemittelt, große holt die Anzeige sofort auf
+        return if ((base?.speed ?: 0.0) >= MOVING && kotlin.math.abs(now - speed) < 1.5) (speed + now) / 2 else now
     }
 
     /** Schreibt das Tempo bis zum nächsten GPS-Wert fort. Je stärker es zuletzt im GPS stieg oder fiel, desto weiter darf es sich entfernen. */
-    private fun predict(t: Double, along: Double, dt: Double) {
-        val change = along * dt
+    private fun predict(t: Double, along: Double, dt: Double, raw: Double) {
+        val change = raw * dt
         gain += change
-        gains.addLast(t to gain)
-        while (gains.first().first < t - 5) gains.removeFirst()
+        gains += t to gain
+        if (gains[0].first < t - 6) gains.subList(0, gains.indexOfFirst { it.first >= t - 5 }).clear()
         if (along < -0.5) braked = t
         brake = max(-along, brake * exp(-dt))
         if (along < -0.6 * brake) pressed = t
@@ -455,7 +537,7 @@ class LiveTracker {
         if (age > AHEAD || (from.speed < MOVING && t - dense < 0.5)) return
         // Anhalten: Das GPS meldet den Stillstand erst bis zu zwei Sekunden später und nennt bis dahin ein zu hohes Tempo.
         // Im Stillstand endet die Verzögerung schlagartig. Löst jemand nur die Bremse, dauert das länger.
-        val sudden = brake > 0.8 && t - pressed < 0.15 * ln(2.4 * brake) + 0.12 && speed < CREEP + LAG * brake
+        val sudden = brake > 0.8 && t - pressed < 0.15 * ln(2.4 * brake) + 0.12 && speed < CREEP + (if (Runs.savedLag(lastFix?.source) == null) LAG else KNOWN_LAG) * brake
         if (speed > 0 && along > -0.25 && t - braked < 0.5 && (speed < CREEP || sudden)) {
             speed = 0.0
             halted = t
@@ -467,7 +549,7 @@ class LiveTracker {
             if (change < 0) speed = max(0.0, speed + change)
             return
         }
-        val reach = (max(0.0, age) + 0.5) * (2 + 1.8 * kotlin.math.abs(from.rate))
+        val reach = (max(0.0, age) + 0.5 + lagOf(lastFix?.source)) * (2 + 1.8 * kotlin.math.abs(from.rate))
         speed = (speed + change).coerceIn(max(0.0, from.speed - reach), from.speed + reach)
     }
 
@@ -479,9 +561,9 @@ class LiveTracker {
         started = null
         halted = Double.NEGATIVE_INFINITY
         dense = fix.t
-        speed = if (fix.speed < 0.4) 0.0 else fix.speed
+        speed = if (fix.speed < 0.4) 0.0 else max(0.0, fix.speed + late(fix))
         base = Base(fix.t, fix.speed, base?.rate ?: 0.0)
-        peakSpeed = max(peakSpeed, kmh)
+        peakSpeed = max(peakSpeed, fix.speed * 3.6)
     }
 
     /** Das GPS ist da, kennt aber kein Tempo. Zählt nur für die Statusanzeige. */
@@ -503,23 +585,28 @@ class LiveTracker {
         } else if (base.let { it == null || fix.t - it.t > 4 }) speed = 0.0 // Tempo unbekannt
         if (kmh > peakSpeed) peakSpeed = min(speed, fix.speed + 1) * 3.6
         if (before != null && rate != null && count >= 5 && kotlin.math.abs(rate) < 15) {
-            val mean = sum * (1.0 / count)
+            val lag = lagOf(fix.source)
+            val mean = meanOf(before.t - lag, fix.t - lag) ?: (sum * (1.0 / count))
             // In Kurven zieht es zur Seite. Fällt das mit Gas oder Bremse zusammen, würde sich die gelernte Richtung verdrehen
             val turn = if (before.course == null || fix.course == null) 0.0 else (fix.course - before.course + 540) % 360 - 180
             straight = Math.toRadians(kotlin.math.abs(turn)) / (fix.t - before.t) * fix.speed <= CURVE
             if (straight) learn(mean, rate, fix.t - before.t)
-            check(mean, rate)
+            learnLag(before, fix)
+            check(mean, rate, before, fix)
         }
         sum = Vec(0.0, 0.0, 0.0)
         count = 0
     }
 
     /** Passt der Sensor mehrmals nacheinander nicht zum GPS, liegt das Gerät anders als gedacht. */
-    private fun check(mean: Vec, rate: Double) {
+    private fun check(mean: Vec, rate: Double, before: Fix, fix: Fix) {
         val from = rest ?: return
         val ahead = forward ?: return
+        // Solange der Nachlauf nicht gelernt ist, darf jeder mögliche passen
+        val others = if (Runs.savedLag(fix.source) != null || !reaches(before)) emptyList() else LAGS.map { kotlin.math.abs(pullOf(before.t - it, fix.t - it) - rate) }
+        val miss = (others + kotlin.math.abs(((mean - from) dot ahead) - rate)).min()
         // Eine nur angenommene Richtung muss sich schon bei mäßigem Gas oder Bremsen bewähren
-        missed = if (kotlin.math.abs(((mean - from) dot ahead) - rate) > if (guessed) 1.5 else 3.0) missed + 1 else 0
+        missed = if (miss > if (guessed) 1.5 else 3.0) missed + 1 else 0
         if (missed < if (guessed) 2 else 4) return
         refuted = guessed
         forget()
@@ -577,7 +664,13 @@ class LiveTracker {
         const val AHEAD = 2 // s, höchstens so lange nach dem letzten GPS-Wert
         const val STEADY = 3 // s, so lange muss das Gerät in gleichmäßiger Fahrt ruhig liegen, dann nimmt die App die übliche Lage an
         const val CREEP = 1.2 // m/s, langsamer und die Bremse lässt nach: Das Auto steht
-        const val LAG = 0.8 // s, so weit hinkt das Tempo vom GPS beim Bremsen etwa hinterher
+        const val LAG = 0.8 // s, so weit kann das angezeigte Tempo beim Bremsen hinterherhinken, solange der Nachlauf des GPS nicht gelernt ist
+        const val KNOWN_LAG = 0.35 // s, und so weit danach
+        // Nachlauf des GPS: Um so viele Sekunden beschreibt es ein älteres Tempo, als sein Zeitstempel sagt. Das ist je nach Gerät verschieden, die App lernt es beim Fahren.
+        const val USUAL_LAG = 0.3
+        const val USUAL_LAG_EXTERNAL = 0.05
+        val LAGS = List(31) { it * 0.05 } // s, diese Werte vergleicht sie
+        const val LAG_ENERGY = 12.0 // (m/s)², so viel Gas und Bremse braucht es dafür
         const val START = 2.5 // s, so lange rechnet der Sensor beim Start aus dem Stand dem GPS voraus
         const val DRIVING = 1.4 // m/s, ab dann zählen die G-Kräfte für die Karte
     }
