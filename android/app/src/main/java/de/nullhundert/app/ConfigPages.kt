@@ -72,7 +72,7 @@ enum class Force(@param:StringRes val title: Int, @param:StringRes val pick: Int
         val LIVE = SEEN + listOf(WAY, SLOPE, POWER)
 
         /** Voreinstellung beim Messen */
-        val USUAL = listOf(SPEED, WAY, GAS, SIDE, SLOPE)
+        val USUAL = listOf(SPEED, WAY, GAS, SLOPE)
 
         /** Gewählte Werte einzeln, für Listen und Tabellen */
         fun single(list: List<Force>) = list.flatMap { if (it == GAS) listOf(GAS, BRAKE) else listOf(it) }

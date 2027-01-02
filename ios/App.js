@@ -194,7 +194,7 @@ function Main() {
     shiftOn: false, shiftTone: true, shiftKind: 'arrow', shifts: {}, // Schaltempfehlung, je Profil: { time, rows: [{ gear, rpm, kmh }] }
     axes: {}, // Kalibrierung je Sensor, siehe LiveTracker
     learned: {}, // je Profil gelernt: { gears: [[Verhältnis, Anzahl]], speed: { factor, delay } }
-    forces: ['speed', 'way', 'gas', 'side', 'slope'], // Fahrwerte beim Messen und auf „Live“, aus LIVE
+    forces: ['speed', 'way', 'gas', 'slope'], // Fahrwerte beim Messen und auf „Live“, aus LIVE
     smart: false, // Auf „Messen“ bestimmt das Ziel, welche Fahrwerte zu sehen sind, siehe liveChoice
     demo: { kind: 'launch', gps: null, obd: true }, // zuletzt gewählte Demo, siehe startDemo
     looks: 5, // Stand der Voreinstellungen für die Optik, siehe Laden
@@ -545,7 +545,7 @@ function Main() {
         const fresh = !(saved.looks >= 2); // Vor 1.28.2 waren andere Werte voreingestellt und standen auch ohne eigene Wahl im Speicher
         // Seit 1.28.4 lassen sich die Messwerte ordnen, vorher galt die Reihenfolge ab Werk
         const sorted = (list, known) => (saved.looks >= 4 ? list.filter((key) => known[key]) : oldOrder(list, Object.keys(known)));
-        // Seit dem 2.1.2027 teilen sich Beschleunigung und Verzögerung eine Kachel. Strecke und Steigung kamen dazu.
+        // Seit dem 2.1.2027 teilen sich Beschleunigung und Verzögerung eine Kachel. Strecke und Steigung kamen dazu, quer ist ab Werk aus. Wer alles gewählt hatte, also nichts geändert, bekommt die neue Auswahl.
         const merged = (list) => [...new Set(list.map((key) => (key === 'brake' ? 'gas' : key)))];
         tracker.saved = saved.axes ?? {};
         if (Array.isArray(saved.runs)) setRuns((list) => [...list, ...saved.runs]);
@@ -578,7 +578,7 @@ function Main() {
           // Bis 1.17 gab es nur eine Auswahl für beides
           measured: Array.isArray(saved.measured ?? saved.obdValues) ? sorted(saved.measured ?? saved.obdValues, VALUES) : s.measured, recordAll: saved.recordAll !== false,
           seenForces: Array.isArray(saved.seenForces ?? saved.forces) ? merged(sorted(saved.seenForces ?? saved.forces, FORCES)) : s.seenForces,
-          forces: Array.isArray(saved.forces) ? (saved.looks >= 5 ? saved.forces.filter((key) => LIVE[key]) : [...merged(sorted(saved.forces, FORCES)), 'way', 'slope']) : s.forces, smart: saved.smart === true,
+          forces: Array.isArray(saved.forces) ? (saved.looks >= 5 ? saved.forces.filter((key) => LIVE[key]) : Object.keys(FORCES).every((key) => saved.forces.includes(key)) ? s.forces : [...merged(sorted(saved.forces, FORCES)), 'way', 'slope']) : s.forces, smart: saved.smart === true,
           // Den G-Kreis kann man seit 1.12 ausblenden, und so fängt er auch an
           hidden: Array.isArray(saved.hidden) ? oldHidden(saved.hidden, saved.order).filter(isTile) : s.hidden,
           order: saved.order ? newOrder(saved.order) : s.order, statusTurns: saved.statusTurns !== false, statusLook: STATUS_LOOKS.some(([key]) => key === saved.statusLook) && !(fresh && saved.statusLook === 'none') ? saved.statusLook : s.statusLook,

@@ -488,13 +488,13 @@ object Runs {
     /** Gezeigte Fahrwerte beim Messen. */
     var forces: List<Force>
         get() = prefs.getString("liveForces", null)?.split(",")?.mapNotNull { name -> Force.LIVE.find { it.name == name } }
-            ?: forcesOf("forces")?.let { merged(it) + Force.WAY + Force.SLOPE } ?: Force.USUAL
+            ?: forcesOf("forces")?.takeIf { old -> merged(old).size < Force.SEEN.size }?.let { merged(it) + Force.WAY + Force.SLOPE } ?: Force.USUAL
         set(value) {
             prefs.edit().putString("liveForces", value.joinToString(",") { it.name }).apply()
             notifyListeners()
         }
 
-    /** Seit dem 2.1.2027 teilen sich Beschleunigung und Verzögerung eine Kachel. Strecke und Steigung kamen dazu. */
+    /** Seit dem 2.1.2027 teilen sich Beschleunigung und Verzögerung eine Kachel. Strecke und Steigung kamen dazu, quer ist ab Werk aus. Wer alles gewählt hatte, also nichts geändert, bekommt die neue Auswahl. */
     private fun merged(list: List<Force>) = list.map { if (it == Force.BRAKE) Force.GAS else it }.distinct().filter { it in Force.SEEN }
 
     /** Auf „Messen“ bestimmt das Ziel, welche Fahrwerte zu sehen sind, siehe liveChoice. */
