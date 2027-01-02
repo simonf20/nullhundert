@@ -61,7 +61,7 @@ object Exchange {
             })
         if (info.heights.isNotEmpty()) json.put("heights", jsonRows(info.heights.map { listOf(it.t, it.height) }))
         if (info.track.isNotEmpty()) json.put("track", jsonRows(info.track.map { listOf(it.t, it.lat, it.lon) }))
-        json.put("gps", info.gps?.key).put("obd", info.obdJson()).put("side", info.side).put("boxed", info.boxed).put("gpsRate", info.gpsRate).put("name", info.given)
+        json.put("gps", info.gps?.key).put("obd", info.obdJson()).put("side", info.side).put("boxed", info.boxed).put("gpsRate", info.gpsRate).put("name", info.given).put("sats", info.sats)
         return MARK_RUN + json
     }
 
@@ -173,7 +173,7 @@ object Exchange {
                 o.optJSONObject("car")?.let(::car), guest(o), road, load, weather, o.optBoolean("demo"),
                 rows(o, "heights").map { HeightPoint(it.getDouble(0), valid(it.getDouble(1), -10_000.0, 10_000.0)) },
                 rows(o, "track").map { TrackPoint(it.getDouble(0), valid(it.getDouble(1), -90.0, 90.0), valid(it.getDouble(2), -180.0, 180.0)) },
-                GpsKind.byKey(o.text("gps")), obd(o.optJSONObject("obd")), o.opt("side", 0.0, 10.0) ?: 0.0, o.optBoolean("boxed"), o.optBoolean("net"), gpsRate = o.opt("gpsRate", 0.0, 100.0), name = o.short("name", 60).ifEmpty { null }
+                GpsKind.byKey(o.text("gps")), obd(o.optJSONObject("obd")), o.opt("side", 0.0, 10.0) ?: 0.0, o.optBoolean("boxed"), o.optBoolean("net"), gpsRate = o.opt("gpsRate", 0.0, 100.0), name = o.short("name", 60).ifEmpty { null }, sats = o.opt("sats", 0.0, 200.0)?.roundToInt()
             )
         )
     }

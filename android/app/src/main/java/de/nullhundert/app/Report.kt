@@ -25,6 +25,7 @@ fun qualityRows(context: Context, run: SavedRun): List<Triple<String, String, St
         Pair("$sign${Garage.decimal(abs(it) * 100, 1)} %", "±${Garage.decimal(road.gradeSigma * 100, 1)}")
     }
     val rates = Takt.of(run)
+    val air = PowerEstimate.airOf(run.info)
     val external = run.info.gps != null || run.info.boxed // Die Quellen stehen nur da, wenn nicht beide das Handy sind
     fun height(meters: Int) = "${if (meters < 0) "−" else ""}${abs(meters)}"
     infix fun String.to(value: String) = Triple(this, value, null as String?)
@@ -36,6 +37,7 @@ fun qualityRows(context: Context, run: SavedRun): List<Triple<String, String, St
         },
         (context.getString(R.string.gps_source) to (if (run.info.gps == GpsKind.OBD) "Android + OBD" else run.info.gps?.label ?: context.getString(R.string.inner_sensor))).takeIf { external },
         (context.getString(R.string.gyro_source) to (if (run.info.boxed) GpsKind.RACEBOX.label else context.getString(R.string.inner_sensor))).takeIf { external },
+        run.info.sats?.let { context.getString(R.string.satellites) to "$it" },
         run.info.gpsRate?.let { context.getString(R.string.gps_rate) to Takt.gps(it) },
         rates?.let { context.getString(R.string.obd_rate) to Takt.hz(it.main) },
         // Die Drehzahl fährt in jeder Abfrage mit und kommt darum öfter
@@ -43,7 +45,9 @@ fun qualityRows(context: Context, run: SavedRun): List<Triple<String, String, St
         context.getString(R.string.place_accuracy) to "±${road.accuracy?.let { if (run.info.gps != null) Garage.decimal(it, 1) else "${it.roundToInt()}" }} m",
         Triple(context.getString(R.string.slope), slope?.first ?: context.getString(R.string.slope_unknown), slope?.second),
         Tools.level(run)?.let { Triple(context.getString(R.string.level_time), "${SavedRun.seconds(it.seconds)} s", "±${SavedRun.seconds(it.sigma)}") },
-        road.altitude?.let { context.getString(R.string.altitude) to height(it.roundToInt()) }
+        road.altitude?.let { context.getString(R.string.altitude) to height(it.roundToInt()) },
+        air?.let { Triple(context.getString(R.string.obd_outside), "${height(it.temperature.roundToInt())} °C", it.density?.let { dense -> "(${Garage.decimal(dense, 2)} kg/m³)" }) },
+        air?.height?.let { context.getString(R.string.density_altitude) to "${height((it / 10).roundToInt() * 10)} m" }
     )
 }
 
@@ -150,8 +154,10 @@ class Report(private val context: Context) {
     /** Wie genau die Zeit ist, in der App steht das unter jeder Zeit */
     private fun uncertainty(run: SavedRun) = listOfNotNull(run.timings()[run.headline]?.sigma?.takeIf { it.isFinite() }?.let { listOf(text(R.string.time_uncertainty), "±${SavedRun.seconds(it * 2)} s") })
 
-    private fun weatherText(run: SavedRun) = run.info.weather?.let { weather ->
-        listOfNotNull("${weather.temperature.roundToInt()} °C", weather.wind?.let { text(R.string.wind, "${Units.shown(it)}", Units.name) }).joinToString()
+    /** Etwa „6 °C, Wind 12 km/h“, mit dense steht die Luftdichte dahinter */
+    private fun weatherText(run: SavedRun, dense: Boolean = false) = PowerEstimate.airOf(run.info)?.let { air ->
+        val density = air.density?.takeIf { dense }?.let { " (${Garage.decimal(it, 2)} kg/m³)" }.orEmpty()
+        listOfNotNull("${air.temperature.roundToInt()} °C$density", run.info.weather?.wind?.let { text(R.string.wind, "${Units.shown(it)}", Units.name) }).joinToString()
     }
 
     private fun engineFor(run: SavedRun) = if (Motor.hasEngine(run)) engineOf(run) else null
@@ -197,7 +203,7 @@ class Report(private val context: Context) {
             val car = listOfNotNull(run.car?.name, run.car?.specText, if (modified(a, b)) stateName(context, run) else null).filter(String::isNotEmpty)
             val slope = run.info.road?.grade?.let { "${text(R.string.slope)} ${if (it < 0) "−" else "+"}${Garage.decimal(abs(it) * 100, 1)} %" }
             JSONObject().put("name", names[i]).put("label", run.info.given.orEmpty()).put("value", run.headlineValue).put("unit", run.headlineUnit).put("side", side.joinToString())
-                .put("time", (if (run.info.demo) "${text(R.string.demo)}, " else "") + run.date()).put("car", car.joinToString()).put("note", listOfNotNull(weatherText(run), slope).joinToString())
+                .put("time", (if (run.info.demo) "${text(R.string.demo)}, " else "") + run.date()).put("car", car.joinToString()).put("note", listOfNotNull(weatherText(run, dense = true), slope).joinToString())
         }
         val down = a.headline.brakes
         val gap = if (same) "Δ ${Versus("", a.measure(a.headline), b.measure(b.headline), "", if (down) 1 else 2, false).texts[2]} ${if (down) "m" else "s"}" else ""

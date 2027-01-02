@@ -1051,6 +1051,8 @@
     <string name="values_after">Values after the run</string>
     <string name="obd_data_via">Vehicle data (OBD)</string>
     <string name="about">approx. %1$s</string>
+    <string name="satellites">Satellites</string>
+    <string name="density_altitude">Density altitude</string>
     <string name="gps_rate">GPS sampling rate</string>
     <string name="obd_rate_rpm">OBD sampling rate, engine speed</string>
     <string name="obd_rate_guess">OBD sampling rate, estimated</string>

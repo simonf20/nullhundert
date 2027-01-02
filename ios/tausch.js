@@ -129,6 +129,7 @@ function readRun(o) {
   if (o.boxed === true) run.boxed = true;
   if (o.gpsRate !== undefined && o.gpsRate !== null) run.gpsRate = num(o.gpsRate, 0, 100);
   if (o.net === true) run.net = true;
+  if (o.sats !== undefined && o.sats !== null) run.sats = Math.round(num(o.sats, 0, 200));
   if (nameOf(o)) run.name = text(nameOf(o)).slice(0, 60);
   if (o.side !== undefined && o.side !== null) run.side = num(o.side, 0, 10);
   const obd = Object.entries(o.obd ?? {}).filter(([key]) => VALUES[key]);
