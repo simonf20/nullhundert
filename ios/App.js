@@ -177,7 +177,7 @@ function Main() {
   const [snapshot, setSnapshot] = useState(null); // Live-Werte für das Auto
   const { pro } = usePro();
   const [paywall, setPaywall] = useState(false); // Blatt „Nullhundert PRO“ offen
-  const [sharing, setSharing] = useState(null); // { time, drive, engine } oder { pair: true }, engine für die Fahrt der „Analyse“, solange das Blatt „Teilen“ offen ist
+  const [sharing, setSharing] = useState(null); // { time, drive } oder { pair: true }, solange das Blatt „Teilen“ offen ist
   const [stored, setSettings] = useState({
     splits: DEFAULT_SPLITS, main: makeSplit(0, 100), range: null, voice: true, idleMinutes: 10, carLive: true, stay: true /* mit CarPlay nach dem Verlassen startklar */, language: 'auto', unit: 'kmh', exactSpeed: false, power: 'PS', rollout: false,
     cars: [], car: null, // Garage und Nummer des ausgewählten Autos, null = Gast
@@ -1309,12 +1309,7 @@ function Main() {
       title: t('Analyse'),
       profile,
       menu: view === 'run' ? engineMenu : undefined,
-<<<<<<< HEAD
-      action: view === 'compare' && second ? shareButton({ pair: true }, first.demo && second.demo)
-        : view === 'run' && engineRun ? shareButton({ time: engineRun.time, engine: true }, engineRun.demo) : undefined,
-=======
       action: view === 'compare' && second ? shareButton({ pair: true }, first.demo && second.demo) : undefined,
->>>>>>> v1.28.4
       content: (
         <EnginePage
           view={view} onView={setView} onTool={withPro(setTool)} compare={compare} locked={!pro} onPro={() => setPaywall(true)}
@@ -1432,7 +1427,7 @@ function Main() {
   if (map && (run || drive)) {
     sheets.push({ key: 'map', title: t('Karte'), over: true, onClose: () => setMap(null), content: <ReplayMap {...map} /> });
   }
-  const shared = sharing?.engine ? engineRun : sharing?.drive ? drive : run;
+  const shared = sharing?.drive ? drive : run;
   if (sharing?.time && shared?.time === sharing.time) {
     sheets.push({
       key: 'share', title: t('Teilen'), onClose: () => setSharing(null),
