@@ -21,7 +21,7 @@ put('  const { main, splits } = settings;\n', `  const auto = useRef({});
     step(6, (a) => { a.setRuns(S.runs); a.setSettings((c) => ({ ...c, ...S.settings, design: 'dark', language: 'de' })); });
     step(4, (a) => { a.setSetup(true); a.setConfig('carplay'); }); step(4, () => rollSheet(2000)); step(4, (a) => { rollSheet(0); look(a, { carValues: ['time', 'gas', 'side', 'slope'] }); }); step(4, () => rollSheet(2000));
     step(4, (a) => { rollSheet(0); look(a, { design: 'light', carValues: [] }); }); step(4, (a) => { look(a, { carValues: ['way', 'time'] }); }); step(3, (a) => { a.setConfig(null); a.setSetup(false); });
-    step(6, (a) => { look(a, { design: 'dark', carValues: ['time', 'way', 'gas', 'side'] }); a.jump('live'); }); step(3, () => {});
+    step(6, (a) => { look(a, { design: 'dark', carValues: ['time', 'way', 'gas', 'side'] }); a.jump('live'); }); step(3, () => {}); step(16, (a) => { a.begin({ kind: 'rolling', gps: null, obd: true }); a.jump('live'); }); step(3, (a) => a.stop()); step(14, (a) => { look(a, { exactSpeed: true }); a.begin({ kind: 'rolling', gps: 'racebox', obd: true }); a.jump('live'); }); step(3, () => {});
     warm();
   }, [loaded]);
   const { main, splits } = settings;
