@@ -58,6 +58,9 @@ export async function shareRun(run, kind, { name, message, report }) {
   return share(fileName(run), kind, `${runLine(run)}\n${values}`, message);
 }
 
+/** Bericht zu zwei Fahrten, kind = html oder pdf */
+export const sharePair = (first, kind, report) => share(fileName(first).replace('nullhundert_', 'nullhundert_vergleich_'), kind, pageOf(report, kind === 'pdf'));
+
 /** Lässt eine Datei auswählen. Liefert ihren Inhalt, null bei Abbruch. */
 export async function pickFile() {
   const answer = await getDocumentAsync({ type: ['text/*', 'application/gpx+xml', 'application/xml', 'application/octet-stream', 'com.topografix.gpx'], copyToCacheDirectory: true });

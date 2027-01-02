@@ -8,6 +8,11 @@
     "icon": "./icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
+      "icon": {
+        "light": "./icon.png",
+        "dark": "./icon-dunkel.png",
+        "tinted": "./icon-getoent.png"
+      },
       "appleTeamId": "KHY86P32Y5",
       "supportsTablet": false,
       "bundleIdentifier": "de.nullhundert.app",

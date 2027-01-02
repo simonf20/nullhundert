@@ -37,7 +37,7 @@ export const gearedRun = (run, cfg) => {
   return taught && geared?.obd?.pedal ? { ...geared, obd: { ...geared.obd, pedal: pedalOf(geared.obd.pedal, [], taught) } } : geared;
 };
 
-const COLORS = { torque: ['#B35A00', '#FF9F0A'], power: ['#0060DF', '#4C9BFF'] };
+export const COLORS = { torque: ['#B35A00', '#FF9F0A'], power: ['#0060DF', '#4C9BFF'] };
 const HEIGHT = 230;
 const SIDE = 40;
 
@@ -46,9 +46,9 @@ const AXES = {
   rpm: { round: 1000, step: 50, jump: 250, unit: rpmUnit, wide: 6000, ticks: [1000, 2000] },
   speed: { round: 20, step: 1, jump: 5, unit: unitName, wide: 150, ticks: [20, 50] },
 };
-const axisOf = (info) => (info.electric ? AXES.speed : AXES.rpm);
+export const axisOf = (info) => (info.electric ? AXES.speed : AXES.rpm);
 /** Bringt die Kurven in die gewählten Einheiten. */
-function inUnit(raw) {
+export function inUnit(raw) {
   if (!raw?.torque.length) return raw;
   const info = { ...raw, power: raw.power.map(([x, v]) => [x, toPower(v)]), peakPower: [raw.peakPower[0], toPower(raw.peakPower[1])] };
   if (!info.electric) return info;
@@ -57,7 +57,7 @@ function inUnit(raw) {
 }
 
 /** Bereich der unteren Achse */
-function spanOf(info, other) {
+export function spanOf(info, other) {
   const all = [...info.torque, ...(other?.torque ?? [])].map((p) => p[0]);
   const { round } = axisOf(info);
   return [info.electric ? 0 : Math.floor(Math.min(...all) / round) * round, Math.ceil(Math.max(...all) / round) * round];
@@ -157,6 +157,11 @@ function PowerChart({ info, other, dashed }) {
 /** Höchste Leistung, nur wenn sie bei Vollgas gemessen ist. Sonst taugt sie nicht für den Vergleich mit anderen Fahrten. */
 const fullPower = (info) => (info.full === false ? undefined : info.peakPower?.[1]);
 
+/** Wo ein Höchstwert liegt, etwa „bei 2250–5600 U/min“ */
+export const placeText = (info, a, b) => (info.electric ? `${t('bei')} ${[...new Set([Math.round(a), Math.round(b)])].join('–')} ${unitName()}` : t(a === b ? 'bei {x} U/min' : 'bei {x}–{y} U/min', { x: a, y: b }));
+/** Woher die Werte der Leistungskurve stammen */
+export const originText = (info) => t(info.measured ? (info.friction === 'without' ? 'Angabe des Steuergeräts abzüglich der geschätzten Motorreibung.' : 'Angabe des Steuergeräts einschließlich Motorreibung, daher tendenziell zu hoch.') : info.electric ? 'Berechnet aus Beschleunigung und Gewicht, aufgetragen über der Geschwindigkeit. Bei fester Übersetzung entspricht der Verlauf des Raddrehmoments dem des Motordrehmoments.' : 'Geschätzt aus Beschleunigung und Gewicht.');
+
 /** Mit other der Vergleich zweier Fahrten: front = 0 oder 1 hebt eine hervor, ihre Werte stehen da, onFront wählt sie. */
 export function PowerCurve({ info: first, other: second, front = 0, onFront, heat, onNet }) {
   const { s, dark } = useTheme();
@@ -166,20 +171,19 @@ export function PowerCurve({ info: first, other: second, front = 0, onFront, hea
     return <View style={s.card}><Text style={s.strong}>{t('Leistungskurve')}</Text><Text style={s.soft}>{t(info.electric ? 'Geschwindigkeit und Dauer der Fahrt sind dafür zu gering.' : info.weightless ? 'Das Fahrzeug überträgt kein Drehmoment. Mit hinterlegtem Gewicht (Garage) wird es geschätzt.' : 'Zu wenige Fahrzeugdaten für die Auswertung.')}</Text></View>;
   }
   const { peakPower, peakTorque, plateau } = info;
-  const at = (a, b) => (info.electric ? `${t('bei')} ${[...new Set([Math.round(a), Math.round(b)])].join('–')} ${unitName()}` : t(a === b ? 'bei {x} U/min' : 'bei {x}–{y} U/min', { x: a, y: b }));
   return (
     <View style={[s.card, { gap: 12 }]}>
       <Text accessibilityRole="header" style={s.strong}>{t('Leistungskurve')}</Text>
       {onFront ? <RunChips front={front} onFront={onFront} /> : <Rule />}
       <View style={{ flexDirection: 'row', gap: 12 }}>
-        <Legend name={t(info.electric ? 'Drehmoment am Rad' : 'Drehmoment')} color={COLORS.torque[dark ? 1 : 0]} value={[`${number(peakTorque[1])} Nm`, at(...plateau)]} />
-        <Legend right onPress={turnPower} name={t('Leistung')} color={COLORS.power[dark ? 1 : 0]} value={[`${number(peakPower[1])} ${powerName()}`, at(peakPower[0], peakPower[0])]} />
+        <Legend name={t(info.electric ? 'Drehmoment am Rad' : 'Drehmoment')} color={COLORS.torque[dark ? 1 : 0]} value={[`${number(peakTorque[1])} Nm`, placeText(info, ...plateau)]} />
+        <Legend right onPress={turnPower} name={t(info.measured ? 'Leistung (OBD)' : 'Leistung (geschätzt)')} color={COLORS.power[dark ? 1 : 0]} value={[`${number(peakPower[1])} ${powerName()}`, placeText(info, peakPower[0], peakPower[0])]} />
       </View>
       <PowerChart info={info} other={other} dashed={front === 1} />
       {info.pedal != null && <Text style={[s.soft, { fontSize: 15 }]}>{t('Maximale Gaspedalstellung: {x} %.', { x: number(info.pedal) })}</Text>}
       {(info.full === false || (info.pedal != null && info.pedal < 92)) && <Text style={[s.soft, { fontSize: 15 }]}>{t(info.full === false ? 'Bei Volllast sind höhere Werte möglich.' : 'Dies wird als Volllast gewertet.')}</Text>}
       <Text style={[s.soft, { fontSize: 15 }]}>
-        {[t(info.measured ? (info.friction === 'without' ? 'Angabe des Steuergeräts abzüglich der geschätzten Motorreibung.' : 'Angabe des Steuergeräts einschließlich Motorreibung, daher tendenziell zu hoch.') : info.electric ? 'Berechnet aus Beschleunigung und Gewicht, aufgetragen über der Geschwindigkeit. Bei fester Übersetzung entspricht der Verlauf des Raddrehmoments dem des Motordrehmoments.' : 'Geschätzt aus Beschleunigung und Gewicht.'),
+        {[originText(info),
           heat && heat.per10 < -1 && t('Leistungsverlust je 10 °C höherer Ansauglufttemperatur: ca. {x} {u} (aus {y} Fahrten).', { x: number(toPower(-heat.per10)), u: powerName(), y: heat.count })].filter(Boolean).join(' ')}
       </Text>
       {info.friction === 'unknown' && <Text style={[s.soft, { fontSize: 15 }]}>{t('Mit hinterlegtem Hubraum (Garage) wird sie abgezogen.')}</Text>}

@@ -7,7 +7,7 @@ import {
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Polyline, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { photoUri } from './bilder';
-import { PS_PER_KW, directPedal, fromUnit, powerName, toPower, obdShown, obdUnit, shown, toUnit, turnsOf, unitName, withFriction } from './einheit';
+import { PS_PER_KW, directPedal, fine, fromUnit, speedDigits, powerName, toPower, obdShown, obdUnit, shown, toUnit, turnsOf, unitName, withFriction } from './einheit';
 import { COLORS } from './garage';
 import { NO_MAX } from './hoechstwerte';
 import { LOW_VALUES, VALUES } from './obd';
@@ -317,7 +317,7 @@ export function forceTiles(live, max, keys, main) {
   };
   const speed = Math.max(max.speed, live.gps ? live.kmh : 0);
   const make = {
-    speed: () => ({ label: t(FORCES.speed), value: live.gps ? shown(live.kmh) : '–', unit: unitName(), max: speed > 0 ? shown(speed) : '–' }),
+    speed: () => ({ label: t(FORCES.speed), value: live.gps ? fine(live.kmh) : '–', unit: unitName(), max: speed > 0 ? fine(speed) : '–' }),
     gas: () => force('gas'), side: () => force('side'),
     way: () => {
       // Beim Messen zählt die Strecke ab Beginn des Messbereichs, sonst seit dem Zurücksetzen
@@ -591,7 +591,7 @@ const STATES = {
   best: { back: '#E8BC3C', ink: '#2A1D00', curve: '#9A7400', shine: '#FBE79A' }, // Gold
 };
 
-/** Liest die Live-Werte zehnmal pro Sekunde, solange die App zu sehen ist. */
+/** Liest die Live-Werte zwanzigmal pro Sekunde, solange die App zu sehen ist. */
 export function useLive(tracker) {
   const [live, setLive] = useState(() => tracker.current());
   useEffect(() => {
@@ -664,7 +664,7 @@ export function StateCard({ side, goal, state, title, label, detail, value, unit
 /** Die große Zahl mit Einheit. narrow lässt rechts Platz für kleinere Werte. */
 const Big = ({ value, unit, style, narrow }) => (
   <View style={styles.big}>
-    <Text style={[style, styles.stateNumber, narrow && { fontSize: 74, lineHeight: 92, letterSpacing: -3 }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>{value}</Text>
+    <Text style={[style, styles.stateNumber, narrow && { fontSize: `${value}`.length > 4 ? 58 : 74, lineHeight: 92, letterSpacing: -3 }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>{value}</Text>
     <Text style={[style, styles.stateUnit, narrow && { fontSize: 20 }]}>{unit}</Text>
   </View>
 );
@@ -683,7 +683,7 @@ const Beside = ({ values, label, style }) => (
 
 function LiveSpeed({ live, side, style }) {
   const { kmh, gps } = useLive(live);
-  const speed = gps ? shown(kmh) : '–';
+  const speed = gps ? fine(kmh) : '–';
   return <Beside values={[...(side ? [side] : []), [speed, unitName()]]} label={[side?.join(' '), t('Geschwindigkeit {x} {u}', { x: speed })].filter(Boolean).join(', ')} style={style} />;
 }
 
@@ -695,7 +695,7 @@ function LiveNumbers({ live, goal, style }) {
   const { kmh, seconds, meters } = useLive(live);
   const way = meters === null ? '–' : `${Math.round(meters)}`;
   const time = seconds === null ? '–' : decimal(Math.floor(seconds * 10) / 10, 1);
-  const pace = [shown(kmh), unitName()];
+  const pace = [fine(kmh), unitName()];
   const [first, second] = goal?.meters ? [[way, 'm'], pace] : [pace, [way, 'm']];
   return (
     <View style={styles.numbers}>
@@ -710,8 +710,8 @@ const RECENT = 10 * 60000; // So lange bleibt ein verlorener OBD-Adapter rot
 /** Wie der Status aussieht: als Zeile ohne Kachel, in einer oder in drei Kacheln */
 export const STATUS_LOOKS = [['one', 'Eine Kachel'], ['three', 'Drei Kacheln'], ['none', 'Ohne Kachel']];
 
-const TURN = 5000; // ms, so lange steht jede Angabe im Statuslauf
-const BRIEF = [8000, 2000, 2000]; // ms, während der Messung: wichtigster Wert, dann kurz die Quelle und die Abtastrate
+const TURN = 4000; // ms, so lange steht jede Angabe im Statuslauf
+const BRIEF = [6000, 3000, 3000]; // ms, während der Messung: wichtigster Wert, dann kurz die Quelle und die Abtastrate
 /** Kurzer Name des OBD-Adapters für die Statuszeile */
 const shortName = (name) => name.split(/[\s_]+/)[0].slice(0, 9);
 
@@ -766,13 +766,13 @@ function Turning({ text, color, style }) {
  * Status auf „Messen“ und „Live“: GPS, Kalibrierung und OBD in einer Zeile. Der Punkt bleibt stehen, der Text daneben wechselt. look = Schlüssel aus STATUS_LOOKS.
  * Vor der Messung stehen zuerst alle drei Bezeichnungen da, danach im selben Takt je ein Wert: GPS mit Quelle, Abweichung, Satelliten und Abtastrate, Kalibrierung mit RaceBox, OBD mit Adapter und Abtastrate. Was nicht bekannt ist, fällt weg. Ist das Gaspedal nicht angelernt, wechselt OBD nur mit diesem Hinweis.
  * Während der Messung steht der wichtigste Wert da, bei GPS die Abweichung, kurz dazwischen die Quelle und die Abtastrate, bei OBD die Abtastrate, kurz dazwischen „OBD“. Ohne turning wechselt ein Tipp auf GPS.
- * Orange heißt: GPS zu ungenau, Kalibrierung läuft gerade oder Gaspedal nicht angelernt. Rot heißt: kein GPS, in Fahrt nicht kalibriert oder Adapter verloren.
+ * Orange heißt: GPS ungenau, Kalibrierung läuft gerade oder Gaspedal nicht angelernt. Rot heißt: kein GPS oder so ungenau, dass die Fahrt nicht zählt, in Fahrt nicht kalibriert oder Adapter verloren.
  * idle = Es ist kein Sensor an, etwa ohne Erlaubnis für den Standort. obd = { on, untaught, lost, name, rate(), onOpen }, untaught = das Gaspedal ist noch nicht angelernt, dann orange, lost = wann die Verbindung abbrach. onCalibrate richtet den Sensor neu aus.
  */
 export function SourceBar({ live: source, look, turning, measuring, idle, obd, onCalibrate }) {
   const { C, s } = useTheme();
   const { status, boxed, aligned, settling } = useLive(source);
-  const { on, good, accuracy, satellites, rate } = status;
+  const { on, good, fair, accuracy, satellites, rate } = status;
   const [taps, setTaps] = useState(0);
   const asleep = idle && !on;
   const three = look === 'three';
@@ -809,9 +809,9 @@ export function SourceBar({ live: source, look, turning, measuring, idle, obd, o
   return (
     <View style={[styles.sources, three ? { gap: 8, paddingHorizontal: 0 } : look === 'one' && { backgroundColor: C.card, borderRadius: 20, borderCurve: 'continuous', paddingVertical: 8, paddingHorizontal: 12 }]}>
       <Pressable
-        accessibilityRole="button" accessibilityLabel={`${known('GPS', origin, spread, count).join(', ')}, ${t(good ? 'gut' : on ? 'ungenau' : 'kein Signal')}`} disabled={length < 2}
+        accessibilityRole="button" accessibilityLabel={`${known('GPS', origin, spread, count).join(', ')}, ${t(good ? 'gut' : fair ? 'ungenau' : on ? 'zu ungenau' : 'kein Signal')}`} disabled={length < 2}
         onPress={() => setTaps(taps + 1)} style={styles.third}>
-        {item(pick(gpsSteps), good ? C.live : on ? C.within : asleep ? C.off : C.lost)}
+        {item(pick(gpsSteps), good ? C.live : fair ? C.within : asleep ? C.off : C.lost)}
       </Pressable>
       <Pressable
         accessibilityRole="button" accessibilityLabel={[t('Kalibrierung'), boxed && 'RaceBox', t(aligned ? 'Ja' : settling ? 'läuft' : 'Nein')].filter(Boolean).join(', ')} disabled={asleep} style={three ? styles.third : styles.narrow}
@@ -928,12 +928,12 @@ function Dial({ live, max, size }) {
         {share > 0.005 && <Path d={arc(center, radius, share)} fill="none" stroke="url(#tacho)" strokeWidth={16} strokeLinecap="round" />}
       </Svg>
       <Text
-        style={[styles.speedNumber, { color: C.ink, fontSize: size * 0.38, lineHeight: size * 0.43, letterSpacing: size * -0.014, paddingHorizontal: 6 }]} numberOfLines={1}
+        style={[styles.speedNumber, { color: C.ink, fontSize: size * (speedDigits() ? 0.29 : 0.38), lineHeight: size * 0.43, letterSpacing: size * -0.014, paddingHorizontal: 6 }]} numberOfLines={1}
         adjustsFontSizeToFit allowFontScaling={false}>
-        {live.gps ? shown(live.kmh) : '–'}
+        {live.gps ? fine(live.kmh) : '–'}
       </Text>
       <Text style={{ color: C.soft, fontSize: live.gps ? 20 : 17, fontWeight: '600' }}>{live.gps ? unitName() : t('Warte auf GPS')}</Text>
-      {top > 0 && <MaxText value={shown(top)} style={{ position: 'absolute', left: end + 24, top: end - 12, width: 72 }} />}
+      {top > 0 && <MaxText value={fine(top)} style={{ position: 'absolute', left: end + 24, top: end - 12, width: 72 }} />}
     </View>
   );
 }

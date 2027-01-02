@@ -151,8 +151,8 @@ internal val AMBER = Color(0xFFFF9500)
 private const val RECENT = 10 * 60_000L // So lange bleibt ein verlorener OBD-Adapter rot
 
 private const val SWAP = 420 // ms, so lange dauert der Wechsel von einer Angabe zur nächsten
-private const val TURN = 5000L // ms, so lange steht jede Angabe im Statuslauf
-private val BRIEF = longArrayOf(8000, 2000, 2000) // ms, während der Messung: wichtigster Wert, dann kurz die Quelle und die Abtastrate
+private const val TURN = 4000L // ms, so lange steht jede Angabe im Statuslauf
+private val BRIEF = longArrayOf(6000, 3000, 3000) // ms, während der Messung: wichtigster Wert, dann kurz die Quelle und die Abtastrate
 
 /** Kurzer Name des OBD-Adapters für die Statuszeile */
 private fun shortName(name: String) = name.split(' ', '_').first().take(9)
@@ -245,7 +245,7 @@ private fun SourceBar(state: UiState, live: Live?, onCalibrate: () -> Unit, onOb
         else Modifier.fillMaxWidth().padding(horizontal = if (three) 0.dp else 8.dp)).height(IntrinsicSize.Min),
         if (three) Arrangement.spacedBy(8.dp) else Arrangement.Start
     ) {
-        item(gpsSteps, if (gps.on && !gps.good) AMBER else color(gps.good, live == null), (listOfNotNull("GPS", origin) + if (gps.on) details else listOf(noSignal)).joinToString(), length > 1, null) { turn++ }
+        item(gpsSteps, if (gps.fair) AMBER else color(gps.good, live == null), (listOfNotNull("GPS", origin) + if (gps.on) details else listOf(noSignal)).joinToString(), length > 1, null) { turn++ }
         item(levelSteps, if (live?.settling == true) AMBER else color(aligned, live == null), listOfNotNull(calibration, "RaceBox".takeIf { box }, answer).joinToString(), live != null, stringResource(R.string.learn_yes), if (three) 1f else 0.8f, onClick = onCalibrate) // kürzer als die Angaben daneben
         item(
             obdSteps,
@@ -460,9 +460,9 @@ private fun Dial(highest: Double, live: Live?) {
                 if (top > 0 && kmh / top > 0.005) arc(fresh, (kmh / top).toFloat())
             }
             Column(Modifier.semantics(mergeDescendants = true) {}, horizontalAlignment = Alignment.CenterHorizontally) {
-                val number = with(LocalDensity.current) { (size * 0.38f).toSp() }
+                val number = with(LocalDensity.current) { (size * if (Units.exact) 0.29f else 0.38f).toSp() }
                 Text(
-                    if (live == null) "–" else "${Units.shown(kmh)}", maxLines = 1, softWrap = false, fontWeight = FontWeight.Bold,
+                    if (live == null) "–" else Units.fine(kmh), maxLines = 1, softWrap = false, fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.displayLarge.digits()
                         .copy(fontSize = number, lineHeight = number * 1.1f, letterSpacing = (-0.03).em)
                 )
@@ -474,7 +474,7 @@ private fun Dial(highest: Double, live: Live?) {
             if (top > 0) {
                 val end = size / 2 + (size / 2 - 8.dp) * 0.707f // Ende des Bogens, waagerecht wie senkrecht
                 MaxText(
-                    "${Units.shown(top)}",
+                    Units.fine(top),
                     Modifier.align(Alignment.TopStart).wrapContentSize(Alignment.TopStart, unbounded = true).offset(end + 24.dp, end - 14.dp)
                 )
             }
@@ -540,7 +540,7 @@ private fun StateCard(card: CardState, state: UiState, title: String, value: Str
                     fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium
                 )
             }
-            val speed = rememberLive { read()?.takeIf { it.gps }?.let { "${Units.shown(it.kmh)}" } } ?: "–"
+            val speed = rememberLive { read()?.takeIf { it.gps }?.let { Units.fine(it.kmh) } } ?: "–"
             if (measuring && card == CardState.RUNNING) {
                 // Zehntel reichen, die Hundertstel kommen mit dem Ergebnis
                 val time = rememberLive { Runs.watch.seconds?.let { Garage.decimal(floor(it * 10) / 10, 1) } } ?: "–"
@@ -647,7 +647,7 @@ private fun ValueCard(
     /** Höchstwert, bei längs und quer zum Umschalten */
     @Composable
     fun peak(force: Force): Fact {
-        if (force == Force.SPEED) return Fact(stringResource(R.string.top_speed), "${Units.toUnit(top.speed).toInt()} ${Units.name}").with(if (top.speed > 0) act(force.name) else null)
+        if (force == Force.SPEED) return Fact(stringResource(R.string.top_speed), "${Units.fineTop(top.speed)} ${Units.name}").with(if (top.speed > 0) act(force.name) else null)
         // Läufe von früher kennen die Seite nicht immer
         if (force == Force.SIDE && !(top.side > 0 && max(top.left, top.right) > top.side - 0.005)) return named(force, force.name, top.side)
         val order = Pull.order(force, top, goal)

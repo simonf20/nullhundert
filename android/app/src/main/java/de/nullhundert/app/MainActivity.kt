@@ -250,7 +250,7 @@ class MainActivity : ComponentActivity() {
         state = UiState(
             Runs.shownPhase, Runs.all, Runs.own, Runs.cars, Runs.car, Runs.highest,
             Runs.splits, Runs.main, Runs.range, Runs.finished, Runs.shownDrives, Runs.signal, Runs.forces, Runs.smart, Runs.hidden, Runs.design, Runs.voice, Runs.carLive, Runs.stopOnDisconnect, Runs.idleMinutes,
-            Runs.wallpaper, Runs.swapped, Runs.ground, Runs.groundWhole, Runs.symbols, Runs.switcher, Runs.language, Runs.mph, Runs.kw, Runs.rollout, Runs.launch,
+            Runs.wallpaper, Runs.swapped, Runs.ground, Runs.groundWhole, Runs.symbols, Runs.switcher, Runs.language, Runs.mph, Runs.exactSpeed, Runs.kw, Runs.rollout, Runs.launch,
             Runs.demo, Runs.accuracy, Runs.gpsSource, listOfNotNull(Runs.gps, Runs.obd).map { it to Radio.status(it) }, Runs.measured, Runs.recordAll, Runs.obdValues, Runs.seenForces, Runs.obdSpeed,
             Radio.found.orEmpty(),
             if (!Radio.exists) Bluetooth.MISSING else if (!Radio.allowed) Bluetooth.DENIED else if (!Radio.isOn) Bluetooth.OFF else Bluetooth.ON,
@@ -412,6 +412,10 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    /** Bericht zum Vergleich zweier Fahrten */
+    private fun share(a: SavedRun, b: SavedRun, kind: ShareKind) =
+        share("nullhundert_vergleich_", a.time, kind, getString(R.string.comparison)) { report -> report.page(report.of(a, b), kind == ShareKind.PDF) }
 
     /** Erzeugt die Datei und öffnet die Auswahl von Android. */
     private fun share(name: String, time: Long, kind: ShareKind, title: String, content: (Report) -> String) {
@@ -599,6 +603,7 @@ class MainActivity : ComponentActivity() {
         }
         val opened = state.runs.find { it.time == openedTime }
         val drive = state.drives.find { it.time == openedDrive }
+        val pair = if (tab == "motor" && view == 1) pairOf(state, engineRun, firstRun, secondRun) else null to null // die beiden Fahrten im Vergleich
         val form = editing.car
         val picker = editing.picker
         val load = editing.load
@@ -608,6 +613,7 @@ class MainActivity : ComponentActivity() {
             picker != null -> "picker"
             load != null -> "load"
             sharing && (opened != null || drive != null) -> "share"
+            sharing && tab == "motor" && view == 1 && pair.second != null -> "share"
             mapOpen && (opened != null || drive != null) -> "map"
             opened != null -> "run"
             drive != null -> "drive"
@@ -761,6 +767,10 @@ class MainActivity : ComponentActivity() {
                                     SplitMenu(state.main, state.splits, R.string.change_goal, R.drawable.menu_goal.takeIf { state.symbols }, Runs::chooseMain)
                                 } else if (page == "motor" && view == 0) {
                                     EngineMenu(state, engineRun) { engineRun = it.time }
+                                } else if (page == "motor" && view == 1 && pair.second != null) {
+                                    IconButton({ withPro(pair.first?.info?.demo == true && pair.second?.info?.demo == true) { sharing = true } }) {
+                                        Icon(painterResource(R.drawable.share), stringResource(R.string.share))
+                                    }
                                 } else if (page == "runs") {
                                     SplitMenu(state.range, listOf(null) + state.splits, R.string.change_range, R.drawable.menu_filter.takeIf { state.symbols }) { Runs.range = it }
                                 }
@@ -823,7 +833,7 @@ class MainActivity : ComponentActivity() {
                             }
                             "speed" -> LivePage(state, padding, { dialog = "maxima" }, { dialog = "learn" }, openObd) { (Runs.live ?: speed).current() }
                             "motor" -> MotorPage(state, padding, engineRun, { openedTime = it.time }, ::shareText, { sub = "demo" }, { withPro { sub = "obd" } }, view, { shiftPreview = System.currentTimeMillis() }, { withPro { sub = it } }, { paywall = true }) {
-                                val (a, b) = pairOf(state, engineRun, firstRun, secondRun)
+                                val (a, b) = pair
                                 fun pick(first: SavedRun?, second: SavedRun?) {
                                     firstRun = first?.time ?: 0L
                                     secondRun = second?.time ?: 0L
@@ -873,8 +883,9 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                             "pro" -> ProPage(padding)
-                            "share" -> SharePage(padding, drive != null && opened == null || opened?.info?.track.orEmpty().size > 1, preparing) { kind ->
-                                if (opened != null) share(opened, kind) else if (drive != null) share(drive, kind)
+                            "share" -> SharePage(padding, drive != null && opened == null || opened?.info?.track.orEmpty().size > 1, opened == null && drive == null, preparing) { kind ->
+                                val (a, b) = pair
+                                if (opened != null) share(opened, kind) else if (drive != null) share(drive, kind) else if (a != null && b != null) share(a, b, kind)
                             }
                             "car" -> form?.let { CarPage(it, padding, { next -> editing.car = next }, storedText(state, it), { dialog = "clearCar" }, ::choosePhoto) }
                             "picker" -> picker?.let {
@@ -935,6 +946,7 @@ class MainActivity : ComponentActivity() {
                                     },
                                     language = ::chooseLanguage,
                                     mph = { on -> change { Runs.mph = on } },
+                                    exactSpeed = { on -> change { Runs.exactSpeed = on } },
                                     kw = { on -> change { Runs.kw = on } },
                                     rollout = { on -> change { Runs.rollout = on } },
                                     launch = { change { Runs.launch = it } },

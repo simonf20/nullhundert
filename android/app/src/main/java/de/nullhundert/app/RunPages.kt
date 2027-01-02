@@ -285,7 +285,7 @@ fun DrivePage(
     Facts(
         listOf(
             Triple(stringResource(R.string.duration), duration(drive.seconds), null),
-            Triple(stringResource(R.string.average), "${Units.shown(drive.meters / max(1.0, drive.seconds) * 3.6)} ${Units.name}", null),
+            Triple(stringResource(R.string.average), "${Units.fine(drive.meters / max(1.0, drive.seconds) * 3.6)} ${Units.name}", null),
             Triple(stringResource(R.string.climb), "${drive.climb.roundToInt()} m", null)
         )
     )
@@ -408,7 +408,7 @@ private fun Steps(run: SavedRun) {
                 HorizontalDivider(Modifier.padding(top = 4.dp, bottom = 6.dp))
                 marks.forEachIndexed { i, (name, end) ->
                     if (i > 0) HorizontalDivider()
-                    StepRow(name, "${SavedRun.seconds(end.seconds)} s", "${Units.shown(end.kmh)} ${Units.name}")
+                    StepRow(name, "${SavedRun.seconds(end.seconds)} s", "${Units.fine(end.kmh)} ${Units.name}")
                 }
                 val (mark, end) = run.topMark(marks)
                 HorizontalDivider()

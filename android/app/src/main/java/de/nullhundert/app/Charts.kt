@@ -92,7 +92,7 @@ internal class Kind(
     val low: Double, val high: Double, val values: List<Double>
 ) {
     /** Kurzer Name, die Spalten im Diagramm sind schmal. */
-    val brief get() = if (key == SPEED) R.string.speed_brief else if (key == ObdValue.CAR.key) R.string.obd_car_brief else title
+    val brief get() = if (key == SPEED) R.string.speed_brief else if (key == ObdValue.CAR.key) R.string.obd_car_brief else if (key == ObdValue.POWER.key) R.string.power else title
     val basic get() = key in BASIC
 
     companion object {
@@ -113,7 +113,7 @@ internal class Kind(
         }
 
         fun all(data: Channels): List<Kind> = listOfNotNull(
-            Kind(SPEED, R.string.speed, Units.name, 0, Color(0xFF0060DF), Color(0xFF4C9BFF), 0.0, 50.0, data.speed.map { Units.toUnit(it) }),
+            Kind(SPEED, R.string.speed, Units.name, Units.digits, Color(0xFF0060DF), Color(0xFF4C9BFF), 0.0, 50.0, data.speed.map { Units.toUnit(it) }),
             Kind(G, R.string.g_force, "g", 2, Color(0xFFC86400), Color(0xFFFF9F0A), 0.0, 0.5, data.g),
             data.height?.let { Kind("height", R.string.height, "m", 1, Color(0xFF2E9E6B), Color(0xFF3F9A70), -2.0, 2.0, it) },
             Kind("way", R.string.way, "m", 0, Color(0xFFA86FCB), Color(0xFFC65BC4), 0.0, 20.0, data.way)

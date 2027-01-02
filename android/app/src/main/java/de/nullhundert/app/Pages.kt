@@ -137,6 +137,7 @@ class UiState(
     val switcher: Switcher,
     val language: String,
     val mph: Boolean,
+    val exactSpeed: Boolean,
     val kw: Boolean,
     val rollout: Boolean,
     val launch: Launch,
@@ -348,8 +349,8 @@ fun forceFacts(live: Live?, max: Maxima, wanted: List<Force>, goal: Split): List
     return wanted.map {
         when (it) {
             Force.SPEED -> Fact(
-                stringResource(it.title), if (kmh != null) "${Units.shown(kmh)} ${Units.name}" else "–",
-                stringResource(R.string.max_value, if (speed > 0) "${Units.shown(speed)}" else "–")
+                stringResource(it.title), if (kmh != null) "${Units.fine(kmh)} ${Units.name}" else "–",
+                stringResource(R.string.max_value, if (speed > 0) Units.fine(speed) else "–")
             )
             Force.GAS, Force.BRAKE -> pull(Force.GAS)
             Force.SIDE -> pull(it)
@@ -621,6 +622,7 @@ class SettingsActions(
     val signal: (Signal) -> Unit,
     val language: (String) -> Unit,
     val mph: (Boolean) -> Unit,
+    val exactSpeed: (Boolean) -> Unit,
     val kw: (Boolean) -> Unit,
     val rollout: (Boolean) -> Unit,
     val launch: (Launch) -> Unit,
@@ -820,7 +822,8 @@ private fun LanguageSettings(state: UiState, actions: SettingsActions) {
 
     Heading(stringResource(R.string.speed))
     Choice(listOf(false, true), state.mph, actions.mph) { if (it) "mph" else "km/h" }
-    Heading(stringResource(R.string.obd_power))
+    Group { SwitchItem(stringResource(R.string.exact_speed), null, state.exactSpeed, 0, 1, actions.exactSpeed) }
+    Heading(stringResource(R.string.power))
     Choice(listOf(false, true), state.kw, actions.kw) { if (it) "kW" else "PS" }
     Soft(stringResource(R.string.power_tap), Modifier.padding(horizontal = 4.dp))
 }

@@ -2,6 +2,7 @@ package de.nullhundert.app
 
 import android.content.Context
 import android.util.Base64
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import java.io.ByteArrayOutputStream
 import java.util.Locale
@@ -29,6 +30,7 @@ fun qualityRows(context: Context, run: SavedRun): List<Triple<String, String, St
     infix fun String.to(value: String) = Triple(this, value, null as String?)
     return listOfNotNull(
         context.getString(R.string.verdict) to context.getString(if (run.valid) R.string.valid_run else R.string.invalid_run),
+        run.problemText(context)?.let { context.getString(R.string.verdict_reason) to it },
         run.headlineSide?.takeIf { !run.headline.brakes }?.let { (value, unit) ->
             (if (run.headline.isWay) context.getString(R.string.speed_after, run.headline.label) else context.getString(R.string.distance_of, run.headline.label)) to "$value $unit"
         },
@@ -46,7 +48,7 @@ fun qualityRows(context: Context, run: SavedRun): List<Triple<String, String, St
 }
 
 /**
- * Eine Fahrt zum Weitergeben an Leute ohne App, als PDF oder als Seite zum Ausprobieren, gleich wie bericht.js in der iPhone-App.
+ * Eine Fahrt oder der Vergleich zweier Fahrten zum Weitergeben an Leute ohne App, als PDF oder als Seite zum Ausprobieren, gleich wie bericht.js in der iPhone-App.
  * Beides entsteht aus derselben Vorlage (assets/bericht.html).
  */
 class Report(private val context: Context) {
@@ -130,19 +132,111 @@ class Report(private val context: Context) {
             table(R.string.by_way, head + text(R.string.speed_brief), if (marks.isEmpty()) emptyList() else marks.map { (name, end) ->
                 listOf(name, "${SavedRun.seconds(end.seconds)} s", "${Units.shown(end.kmh)} ${Units.name}")
             }, if (marks.isEmpty()) "" else run.topMark(marks).let { (name, end) -> rolled(name, end.seconds) }),
-            table(R.string.report_details, null, if (run.rated) qualityRows(context, run).map { (name, value, spread) -> listOf(name, listOfNotNull(value, spread).joinToString(" ")) } else emptyList())
+            table(R.string.report_details, null, if (run.rated) qualityRows(context, run).map { (name, value, spread) -> listOf(name, listOfNotNull(value, spread).joinToString(" ")) } + uncertainty(run) else emptyList())
         )
-        val weather = run.info.weather
         val note = listOfNotNull(
-            weather?.let { "${it.temperature.roundToInt()} °C" }, weather?.wind?.let { text(R.string.wind, "${Units.shown(it)}", Units.name) },
+            weatherText(run),
             if (timings.any { (split) -> Runs.usesRollout(split) }) text(R.string.rollout_used) else null
         )
         val time = (if (run.info.demo) "${text(R.string.demo)}, " else "") + run.date()
         return frame(run.headline.title, run.headlineValue, run.headlineUnit, time, run.car)
             .put("side", run.headlineSide?.let { "${it.first} ${it.second}" }.orEmpty()).put("note", note.joinToString())
             .put("lead", lead.size).put("cards", JSONArray(lead + peaks(Maxima.of(listOf(run)), CarData.taught(run)))).put("tables", JSONArray(tables))
+            .put("power", power(listOf(run), listOf(engineFor(run))))
             .put("zero", Track.finer(run, from).roundToInt()).put("marker", Track.finer(run, to).roundToInt())
             .curves(data, if (run.info.track.size > 1) Track.course(run.info.track, data.way, data.step) else emptyList())
+    }
+
+    /** Wie genau die Zeit ist, in der App steht das unter jeder Zeit */
+    private fun uncertainty(run: SavedRun) = listOfNotNull(run.timings()[run.headline]?.sigma?.takeIf { it.isFinite() }?.let { listOf(text(R.string.time_uncertainty), "±${SavedRun.seconds(it * 2)} s") })
+
+    private fun weatherText(run: SavedRun) = run.info.weather?.let { weather ->
+        listOfNotNull("${weather.temperature.roundToInt()} °C", weather.wind?.let { text(R.string.wind, "${Units.shown(it)}", Units.name) }).joinToString()
+    }
+
+    private fun engineFor(run: SavedRun) = if (Motor.hasEngine(run)) engineOf(run) else null
+
+    /** Leistungskurve einer oder zweier Fahrten, null ohne Fahrzeugdaten */
+    private fun power(runs: List<SavedRun>, raw: List<EngineInfo?>): JSONObject? {
+        val infos = raw.map { it?.takeIf { info -> info.torque.isNotEmpty() && info.peakTorque != null && info.peakPower != null && info.plateau != null }?.inUnit() ?: return null }
+        val first = infos[0]
+        if (infos.any { it.electric != first.electric }) return null
+        val axis = first.axis
+        val (from, to) = spanOf(first, infos.getOrNull(1))
+        fun curve(name: Int, unit: String, color: Pair<Color, Color>, rows: (EngineInfo) -> List<RpmPoint>, peak: (EngineInfo) -> List<String>) =
+            JSONObject().put("name", text(name)).put("unit", unit).put("light", hex(color.first.toArgb())).put("dark", hex(color.second.toArgb()))
+                .put("runs", JSONArray(infos.map { info -> jsonRows(rows(info).map { listOf(it.rpm, rounded(it.value, 1)) }) })).put("peaks", jsonRows(infos.map(peak)))
+        val notes = infos.mapIndexed { i, info -> listOfNotNull(text(originOf(runs[i], info, Runs.grossCurve)), if (info.full) null else text(R.string.power_partial)).joinToString(" ") }
+        return JSONObject().put("title", text(R.string.power_curve)).put("label", text(if (first.electric) R.string.power_plot_speed else R.string.power_plot))
+            .put("from", from).put("to", to).put("step", if (to - from > axis.wide) axis.ticks.second else axis.ticks.first).put("grid", axis.step).put("unit", axis.unit).put("at", first.peakPower!!.rpm)
+            .put("curves", JSONArray(listOf(
+                curve(if (first.electric) R.string.wheel_torque else R.string.torque, "Nm", TORQUE, EngineInfo::torque) { info ->
+                    val (low, high) = info.plateau!!
+                    listOf("${info.peakTorque!!.value.roundToInt()} Nm", text(R.string.at_rpm, if (low == high) "$low" else "$low–$high", axis.unit))
+                },
+                curve(if (infos.all { it.measured }) R.string.obd_power else if (infos.any { it.measured }) R.string.power else R.string.power_live, Units.powerName, POWER, EngineInfo::power) { info ->
+                    listOf("${info.peakPower!!.value.roundToInt()} ${Units.powerName}", text(R.string.at_rpm, "${info.peakPower!!.rpm}", axis.unit))
+                }
+            )))
+            .put("notes", JSONArray(if (notes.distinct().size > 1) notes.mapIndexed { i, note -> "${text(R.string.run_number, i + 1)}: $note" } else notes.take(1)))
+    }
+
+    /** Zwei Fahrten im Vergleich, die zweite ist gestrichelt. Orte sind nicht enthalten. */
+    fun of(a: SavedRun, b: SavedRun) = Units.asMain { pairOf(listOf(a.about(Runs.rangeFocus), b.about(Runs.rangeFocus))) }
+
+    private fun pairOf(pair: List<SavedRun>): JSONObject {
+        val (a, b) = pair
+        val infos = pair.map(::engineFor)
+        val motor = infos.all { it != null }
+        val tables = if (motor) pairTables(context, a, b, infos[0], infos[1]) else pairTables(context, a, b, null, null)
+        val first = listOf("times", "engine").mapNotNull { key -> tables.find { it.key == key } }
+        val same = a.headline == b.headline
+        val names = listOf(1, 2).map { text(R.string.run_number, it) }
+        val runs = pair.mapIndexed { i, run ->
+            val side = listOfNotNull(if (same) null else run.headline.title, run.headlineSide?.let { "${it.first} ${it.second}" })
+            val car = listOfNotNull(run.car?.name, run.car?.specText, if (modified(a, b)) stateName(context, run) else null).filter(String::isNotEmpty)
+            val slope = run.info.road?.grade?.let { "${text(R.string.slope)} ${if (it < 0) "−" else "+"}${Garage.decimal(abs(it) * 100, 1)} %" }
+            JSONObject().put("name", names[i]).put("value", run.headlineValue).put("unit", run.headlineUnit).put("side", side.joinToString())
+                .put("time", (if (run.info.demo) "${text(R.string.demo)}, " else "") + run.date()).put("car", car.joinToString()).put("note", listOfNotNull(weatherText(run), slope).joinToString())
+        }
+        val down = a.headline.brakes
+        val gap = if (same) "Δ ${Versus("", a.measure(a.headline), b.measure(b.headline), "", if (down) 1 else 2, false).texts[2]} ${if (down) "m" else "s"}" else ""
+
+        // Gemeinsames Raster: 0 ist der Anfang des Abschnitts, außerhalb einer Fahrt fehlen ihre Werte
+        val shared = sharedValues(a, b)
+        val data = pair.map { Track.channels(it, it.span().first, detail = true).only(shared) }
+        val starts = pair.map { Track.finer(it, it.span().first).toDouble() }
+        val step = data.minOf { it.step }
+        val before = data.indices.maxOf { starts[it] * data[it].step }
+        val count = ((before + data.indices.maxOf { (data[it].speed.size - 1 - starts[it]) * data[it].step }) / step).roundToInt() + 1
+        fun spread(values: List<Double>, n: Int, digits: Int) = JSONArray(List(count) { i ->
+            val at = (i * step - before) / data[n].step + starts[n]
+            if (at < -0.01 || at > values.size - 0.99) JSONObject.NULL else {
+                val low = at.toInt().coerceIn(0, values.size - 1)
+                rounded(values[low] + (values[min(values.size - 1, low + 1)] - values[low]) * max(0.0, at - low), digits + 1)
+            }
+        })
+        val flat = data.any { it.height == null }
+        val (one, two) = data.map { each -> Kind.all(if (flat) Channels(each.step, each.speed, each.g, null, each.way, each.obd) else each).filter { it.key != "way" }.sortedBy { it.key == "height" } }
+        val series = one.mapIndexed { i, kind ->
+            JSONObject().put("name", text(kind.title)).put("unit", kind.unit).put("digits", kind.digits).put("light", hex(kind.light.toArgb())).put("dark", hex(kind.dark.toArgb()))
+                .put("data", spread(kind.values, 0, kind.digits)).put("other", spread(two[i].values, 1, kind.digits))
+        }
+        val title = text(R.string.comparison) + if (same) ": ${a.headline.title}" else ""
+        return frame(title, "", "", "", null).put("note", placeNote(context, a, b).orEmpty())
+            .put("pair", JSONObject().put("gap", gap).put("hint", text(R.string.report_gap)).put("runs", JSONArray(runs)))
+            .put("lead", 0).put("cards", JSONArray()).put("power", if (motor) power(pair, infos) else null).put("early", first.size)
+            .put("tables", JSONArray((first + tables.filter { it !in first }).map { table ->
+                val head = (names + "Δ").map { if (table.unit.isEmpty()) it else "$it [${table.unit}]" }
+                JSONObject().put("title", table.title).put("head", JSONArray(listOf("") + head)).put("foot", table.note.orEmpty()).put("rows", JSONArray(table.rows.map { row ->
+                    val cells = row.texts
+                    JSONArray().put(if (row.unit.isEmpty() || row.unit == table.unit) row.name else "${row.name} [${row.unit}]").put(cells[0]).put(cells[1])
+                        .put(row.good?.let { JSONArray().put(cells[2]).put(if (it) "good" else "bad") } ?: cells[2])
+                }))
+            }))
+            .put("step", step).put("zero", (before / step).roundToInt())
+            .put("marker", ((before + pair.indices.minOf { Track.finer(pair[it], pair[it].span().second) * data[it].step - starts[it] * data[it].step }) / step).roundToInt())
+            .put("series", JSONArray(series))
     }
 
     /** Dasselbe für eine ganze Aufzeichnung */
@@ -192,6 +286,7 @@ class Report(private val context: Context) {
         val track = report.optJSONArray("track")
         val info = JSONObject(report.toString()).apply {
             remove("way")
+            remove("power") // macht den Link zu lang
             put("step", getDouble("step") * apart).put("zero", getDouble("zero") / apart).put("marker", (getDouble("marker") / apart).roundToInt())
             put("series", JSONArray(series.map { one -> JSONObject(one.toString()).apply { remove("data") } })).put("count", n).put("track", track != null)
         }

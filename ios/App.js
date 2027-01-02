@@ -10,20 +10,20 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { DESIGNS, FORCES, GROUNDS, LIVE, SEEN, gText, setDesign, setFlat, useTheme, STATUS_LOOKS, SWITCHERS } from './anzeige';
 import { CarSpeed } from './autotempo';
 import { dropPhoto, keepPhoto } from './bilder';
-import { setPower, setUnit, shown, unitName, usePower } from './einheit';
+import { setExact, setPower, setUnit, shown, unitName, usePower } from './einheit';
 import { GearBox } from './gaenge';
 import { COLORS, activeCar, carName, carOf, current, ownerOf, readForm, readLoad, runsOf, stamp, toForm, toLoadForm, pedalRange } from './garage';
 import { CarForm, CarPicker, LoadForm, pickerTitle, startPicker } from './garageseiten';
 import { DevicePage, DeviceSearch, PedalPage } from './geraeteseiten';
-import { pickFile, removeRaw, saveRaw, shareDrive, shareRun } from './export';
-import { driveReport, linkOf, runReport, shareMessage } from './bericht';
+import { pickFile, removeRaw, saveRaw, shareDrive, sharePair, shareRun } from './export';
+import { driveReport, linkOf, pairReport, runReport, shareMessage } from './bericht';
 import { ProPage } from './kaufseite';
 import { usePro, withoutPro } from './pro';
 import { SharePage } from './teilen';
 import { Effort, Hill } from './fahrwerte';
 import { DriveRecorder, dropPoints, loadPoints, savePoints } from './fahrt';
 import {
-  MAX_ACCURACY, bestRun, clock, comparison, counted, date, isBest, headline, headlineText, headlineSide, headlineUnit, headlineValue, inRuns, parseSplit, peaks, sortSplits, spoken, spokenResult, summary, thin, timingFor, lastTimes, wayOf,
+  bestRun, clock, comparison, counted, date, isBest, headline, headlineText, headlineSide, headlineUnit, headlineValue, inRuns, parseSplit, peaks, sortSplits, spoken, spokenResult, summary, thin, timingFor, lastTimes, wayOf,
 } from './laeufe';
 import { ReplayMap } from './abspielen';
 import { startDemo } from './demo';
@@ -36,7 +36,7 @@ import { MeasuredPicker, OptionList, TilePicker, ValuePicker, isTile, newOrder, 
 import { roadOf } from './leistung';
 import { Trip } from './strecke';
 import { LiveTracker } from './live';
-import { CURVE_STEP, DEFAULT_DISTANCES, DEFAULT_SPLITS, LAUNCH, Measurer, NEW_SPLITS, makeSplit, measured } from './messung';
+import { CURVE_STEP, DEFAULT_DISTANCES, DEFAULT_SPLITS, LAUNCH, Measurer, NEW_SPLITS, gpsLimits, makeSplit, measured } from './messung';
 import { hasEngine, partnerFor, pedalKnown, shiftTable } from './motor';
 import { gearedRun } from './motorseite';
 import { PedalTeacher, needsPedal, pedalShare, taughtNow } from './pedal';
@@ -88,12 +88,12 @@ const PHASES = {
 const onBox = (hint) => hint.replace('iPhone', 'RaceBox');
 
 /** Während der Fahrt ist die App bereit, wenn das Ziel nicht im Stand beginnt. */
-function phaseTexts(phase, main, accuracy, timing, boxed) {
+function phaseTexts(phase, main, weak, timing, boxed) {
   const rolling = (phase === 'WAIT_STOP' || phase === 'READY') && main.from > 0;
   const early = phase === 'RUNNING' && !timing && main.from > 0; // Losgefahren, die Zeit für das Ziel beginnt erst
   const [title, hint] = PHASES[phase];
   const detail = boxed ? onBox(hint) : hint;
-  const poor = accuracy > MAX_ACCURACY && phase !== 'OFF';
+  const poor = weak && phase !== 'OFF';
   const words = {
     canGo: rolling || phase === 'READY' || phase === 'RUNNING',
     title: t(rolling ? 'Bereit' : title),
@@ -151,7 +151,7 @@ function Main() {
   const [form, setForm] = useState(null); // Eingaben für ein Auto
   const [loadForm, setLoadForm] = useState(null); // Beladung eines Laufs, mit dessen time
   const [result, setResult] = useState(null); // Lauf, der im Auto stehen bleibt
-  const [accuracy, setAccuracy] = useState(null); // GPS-Genauigkeit in ganzen Metern
+  const [weak, setWeak] = useState(false); // GPS so ungenau, dass eine Fahrt nicht zählt
   const [boxed, setBoxed] = useState(false); // Die RaceBox misst gerade auch die Beschleunigung
   const boxedNow = useRef(false);
   const [status, setStatus] = useState({}); // je Platz (gps, obd), was das Gerät gerade macht
@@ -177,9 +177,9 @@ function Main() {
   const [snapshot, setSnapshot] = useState(null); // Live-Werte für das Auto
   const { pro } = usePro();
   const [paywall, setPaywall] = useState(false); // Blatt „Nullhundert PRO“ offen
-  const [sharing, setSharing] = useState(null); // { time, drive }, solange das Blatt „Teilen“ offen ist
+  const [sharing, setSharing] = useState(null); // { time, drive } oder { pair: true }, solange das Blatt „Teilen“ offen ist
   const [stored, setSettings] = useState({
-    splits: DEFAULT_SPLITS, main: makeSplit(0, 100), range: null, voice: true, idleMinutes: 10, carLive: true, stay: true /* mit CarPlay nach dem Verlassen startklar */, language: 'auto', unit: 'kmh', power: 'PS', rollout: false,
+    splits: DEFAULT_SPLITS, main: makeSplit(0, 100), range: null, voice: true, idleMinutes: 10, carLive: true, stay: true /* mit CarPlay nach dem Verlassen startklar */, language: 'auto', unit: 'kmh', exactSpeed: false, power: 'PS', rollout: false,
     cars: [], car: null, // Garage und Nummer des ausgewählten Autos, null = Gast
     guest: null, // seit wann der aktuelle Gast fährt
     spot: null, // gemerkter Startpunkt, siehe startpunkt.js
@@ -221,6 +221,7 @@ function Main() {
   setLanguage(settings.language, locales[0]?.languageCode);
   setUnit(settings.unit);
   setPower(settings.power);
+  setExact(settings.exactSpeed);
   usePower();
   const [tab, setTab] = useState('measure');
   const [inFront, setInFront] = useState(true);
@@ -310,6 +311,7 @@ function Main() {
       setPhase(next);
       if (next === 'RUNNING') {
         fresh();
+        tracker.launch(measurer.start);
       }
     },
     ({ begin, ...r }, recording) => {
@@ -478,7 +480,7 @@ function Main() {
           checkEffort(sample.t);
         }
         if (count % 100 === 0 && !tracker.current().gps) {
-          setAccuracy(null);
+          setWeak(false);
           setSnapshot((old) => (old?.gps ? tracker.current() : old)); // sonst bliebe in CarPlay die letzte Geschwindigkeit stehen
         }
       },
@@ -509,9 +511,8 @@ function Main() {
         watchMax(fix);
         recorder.current?.onFix(fix);
         if (Date.now() - savedDrive.current > SAVE_DRIVE) saveDrive();
-        const meters = fix.accuracy === undefined ? null : Math.max(1, Math.round(fix.accuracy));
         // War es im Lauf einmal zu ungenau, bleibt der Hinweis bis zum Ende stehen
-        setAccuracy((old) => (measurer.phase === 'RUNNING' && old > MAX_ACCURACY ? Math.max(old, meters) : meters));
+        setWeak((old) => (measurer.phase === 'RUNNING' && old) || fix.accuracy > gpsLimits(fix.source)[1]);
         if (fix.speed > 2) lastUse.current = Date.now();
         measurer.onFix(fix);
         if (measurer.phase === 'RUNNING' || watch.active) course.current.push(fix.speed * 3.6);
@@ -560,7 +561,7 @@ function Main() {
           carLive: saved.looks >= 3 ? saved.carLive ?? s.carLive : s.carLive,
           stay: saved.looks >= 3 ? saved.stay ?? s.stay : s.stay,
           language: saved.language ?? s.language,
-          unit: saved.unit ?? s.unit, power: saved.power === 'kW' ? 'kW' : 'PS',
+          unit: saved.unit ?? s.unit, exactSpeed: saved.exactSpeed === true, power: saved.power === 'kW' ? 'kW' : 'PS',
           rollout: saved.rollout ?? s.rollout,
           cars: Array.isArray(saved.cars) ? saved.cars : s.cars,
           car: saved.car ?? s.car,
@@ -665,7 +666,7 @@ function Main() {
   const running = phase === 'RUNNING' || timing;
   const off = phase === 'OFF';
   const onDevice = off ? !!status.gps?.force : boxed;
-  const texts = phaseTexts(timing ? 'RUNNING' : phase, main, accuracy, timing, onDevice);
+  const texts = phaseTexts(timing ? 'RUNNING' : phase, main, weak, timing, onDevice);
   const { spot } = settings;
   // Am Startpunkt und startbereit zählt wieder der normale Hinweis
   const nearText = spot && near && !off && !running && !(near.state === 'here' && phase === 'READY') ? approachText(near, spot.rolling) : '';
@@ -734,7 +735,7 @@ function Main() {
   useEffect(() => {
     if (loaded) publish();
   // Das Widget weiß sonst nach einer Weile nicht mehr, dass die App noch wach ist
-  }, [tick, loaded, phase, timing, finished, runs, settings, inFront, ready, accuracy > MAX_ACCURACY, pro]);
+  }, [tick, loaded, phase, timing, finished, runs, settings, inFront, ready, weak, pro]);
   useEffect(() => {
     if (!loaded || !inFront) return;
     remote.current?.refresh();
@@ -752,7 +753,7 @@ function Main() {
   const dotsNow = useRef(null);
   dotsNow.current = () => {
     const { status: gps, aligned, settling } = tracker.current();
-    return [!gps.on ? -1 : gps.good ? 1 : 2, aligned ? 1 : settling ? 2 : -1, onObd.on ? (onObd.untaught ? 2 : 1) : onObd.lost && Date.now() - onObd.lost < 600000 ? -1 : 0];
+    return [!gps.on ? -1 : gps.good ? 1 : gps.fair ? 2 : -1, aligned ? 1 : settling ? 2 : -1, onObd.on ? (onObd.untaught ? 2 : 1) : onObd.lost && Date.now() - onObd.lost < 600000 ? -1 : 0];
   };
   const dotNames = ['GPS', t('Kalib.'), 'OBD'];
   const nearNow = useRef('');
@@ -804,7 +805,7 @@ function Main() {
           // Im Stand zählt der Hinweis, in Fahrt die G-Kräfte. „Anhalten“ wäre dann eine falsche Anweisung.
           detail: [
             nearText || ((texts.canGo || snapshot.kmh <= 3) && state),
-            accuracy > MAX_ACCURACY ? texts.brief
+            weak ? texts.brief
               : timing ? `${decimal(watch.seconds, 1)} s, ${main.meters ? `${shown(snapshot.kmh)} ${unitName()}` : `${Math.round(watch.meters)} m`}`
               : running && !timing && main.from > 0 ? texts.brief : last && !running && (texts.canGo || snapshot.kmh <= 3) ? t('Zuletzt {x}', { x: `${headlineValue(last, settings)} ${headlineUnit(last, settings)}` })
                 : gLine(snapshot) || texts.brief,
@@ -816,14 +817,14 @@ function Main() {
           ...look,
           label,
           title: running ? `${speed} ${unitName()}` : texts.title,
-          detail: running && !(accuracy > MAX_ACCURACY) ? state : nearText || texts.brief,
+          detail: running && !weak ? state : nearText || texts.brief,
           short: running ? `${speed}` : texts.canGo ? t('Bereit') : '…',
         });
       }
     } catch (e) {
       console.warn('CarPlay-Anzeige nicht verfügbar', e); // etwa in den Einstellungen abgeschaltet
     }
-  }, [tick, phase, timing, speed, result, snapshot, settings, runs, accuracy, ready, nearText, pro]);
+  }, [tick, phase, timing, speed, result, snapshot, settings, runs, weak, ready, nearText, pro]);
 
   function stop() {
     release.current?.();
@@ -840,7 +841,7 @@ function Main() {
     setResult(null);
     setSnapshot(null);
     setSpeed(0);
-    setAccuracy(null);
+    setWeak(false);
     setTiming(false);
     log.reset();
     hill.reset();
@@ -1013,6 +1014,14 @@ function Main() {
       if (!isDrive) return await shareRun(entry, file, { name, ...send, report: () => runReport(entry, settings) });
       const points = await loadPoints(entry.time);
       return await shareDrive(entry, points, file, { name, ...send, report: () => driveReport(entry, points, settings) });
+    } catch (e) {
+      return Alert.alert(t('Teilen nicht möglich'), String(e?.message ?? e));
+    }
+  }
+
+  async function sharePairAs(pairOfRuns, kind) {
+    try {
+      return await sharePair(pairOfRuns[0], kind, pairReport(pairOfRuns, runs, settings));
     } catch (e) {
       return Alert.alert(t('Teilen nicht möglich'), String(e?.message ?? e));
     }
@@ -1297,6 +1306,7 @@ function Main() {
       title: t('Analyse'),
       profile,
       menu: view === 'run' ? engineMenu : undefined,
+      action: view === 'compare' && second ? { symbol: 'square.and.arrow.up', label: t('Teilen'), onPress: withPro(() => setSharing({ pair: true }), first.demo && second.demo) } : undefined,
       content: (
         <EnginePage
           view={view} onView={setView} onTool={withPro(setTool)} compare={compare} locked={!pro} onPro={() => setPaywall(true)}
@@ -1423,11 +1433,14 @@ function Main() {
     sheets.push({ key: 'map', title: t('Karte'), over: true, onClose: () => setMap(null), content: <ReplayMap {...map} /> });
   }
   const shared = sharing?.drive ? drive : run;
-  if (sharing && shared?.time === sharing.time) {
+  if (sharing?.time && shared?.time === sharing.time) {
     sheets.push({
       key: 'share', title: t('Teilen'), onClose: () => setSharing(null),
       content: <SharePage hasTrack={sharing.drive || !!shared.track} onShare={(kind) => shareAs(shared, !!sharing.drive, kind)} />,
     });
+  }
+  if (sharing?.pair && second) {
+    sheets.push({ key: 'share', title: t('Teilen'), onClose: () => setSharing(null), content: <SharePage pair onShare={(kind) => sharePairAs([first, second], kind)} /> });
   }
   if (loadForm) {
     sheets.push({

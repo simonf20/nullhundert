@@ -7,9 +7,13 @@
 - Gaspedal anlernen: unter Einstellungen, Geräte, OBD-Adapter. Zündung ein, Motor aus, Pedal loslassen, ganz durchtreten (mit Kickdown), fertig. Danach zeigt die App den Pedalweg von 0 bis 100 %, auch bei gespeicherten Fahrten. Antippen der Kachel wechselt zum Wert über OBD
 - Status: Der Punkt bei OBD ist orange, bis das Gaspedal angelernt ist, dann grün. Der Hinweis dazu läuft in der Statuszeile mit. Ein Tipp öffnet die Seite des Adapters
 - Abtastrate: Für GPS und OBD misst die App sie laufend, statt sie anzunehmen. Die Fahrtdetails nennen beide, die Drehzahl getrennt, wenn sie öfter kommt
-- Status: Zuerst stehen GPS, Kalibrierung und OBD da, danach im selben Takt je ein Wert: Quelle (RaceBox, dragy oder OBD), Abweichung, Satelliten und Abtastrate, daneben Adapter und OBD-Abtastrate. Ist das Gaspedal nicht angelernt, wechselt OBD nur mit diesem Hinweis. Während der Messung steht je 8 Sekunden die Abweichung da, dann je 2 Sekunden Quelle und Abtastrate, bei OBD die OBD-Abtastrate
+- Status: Zuerst stehen GPS, Kalibrierung und OBD da, danach im selben Takt je ein Wert: Quelle (RaceBox, dragy oder OBD), Abweichung, Satelliten und Abtastrate, daneben Adapter und OBD-Abtastrate. Ist das Gaspedal nicht angelernt, wechselt OBD nur mit diesem Hinweis. Während der Messung steht je 6 Sekunden die Abweichung da, dann je 3 Sekunden Quelle und Abtastrate, bei OBD die OBD-Abtastrate
 - Status: Beim Wechsel gleitet der alte Wert sanft weg und der neue nach
-- Status: Orange auch bei GPS (Abweichung über 15 m) und Kalibrierung (läuft gerade im Stand). Rot heißt: kein GPS oder in Fahrt nicht kalibriert. Gilt auch im Fahrzeug und auf der Uhr
+- Status: Orange auch bei Kalibrierung (läuft gerade im Stand) und GPS. Rot heißt: kein GPS, GPS zu ungenau für eine Wertung oder in Fahrt nicht kalibriert. Gilt auch im Fahrzeug und auf der Uhr
+- GPS-Grenzen: Smartphone grün bis 10 m, orange bis 15 m, darüber rot. RaceBox und dragy grün bis 3 m, orange bis 8 m, darüber rot. Bei Rot zählt die Fahrt nicht als Bestwert
+- Wertung: Bei „Ungültig“ nennen Fahrtdetails und Bericht den Auslöser mit Grenzwert, der Bericht dazu die Messunsicherheit der Zeit
+- Genauigkeit: Mit dem GPS des Smartphones gleicht die App dessen Verspätung jetzt genau aus, auch eine von über einer Sekunde. In der Simulation sinkt der Fehler bei 0-100 (Auto mit 3,4 s) von etwa 0,09 auf 0,03 Sekunden. Beim Bremsen bis zum Stand entfällt ein Fehler von etwa 0,05 Sekunden, auch mit RaceBox und dragy
+- Teilen: Das PDF nutzt auf Android die ganze Seite, die Ränder waren viermal so breit wie gedacht
 - Kalibrierung: beginnt bei jedem Messstart im Stand neu. Bisher blieb sie gültig, wenn in der Minute davor GPS da war
 - Gaspedal anlernen: Startet währenddessen eine Messung, etwa im Fahrzeug, geht sie vor und bekommt die Fahrzeugdaten
 - Höchstwerte der Beschleunigung: Stellt sich beim Anfahren heraus, dass das Gerät anders herum liegt, beginnen sie neu. Bisher blieb ein falscher Wert stehen, etwa bei der Verzögerung
@@ -23,12 +27,18 @@
 - Messwerte: Reihenfolge über den Griff rechts ändern, sie gilt für Kacheln, Diagramme, Bestwerte und Vergleich. Die Seite „Messwerte während der Fahrt“ steht oben unter „Messung“ und schätzt die OBD-Abtastrate mit der Auswahl
 - Geräte: Externes GPS und OBD-Adapter haben je eine eigene Seite. „Geschwindigkeit vom OBD-Adapter“ steht direkt darunter, die Erklärungen sind entfallen
 - Live-Werte: neu sind Strecke im Messbereich und Steigung, auf Wunsch auch die geschätzte Leistung (Antippen wechselt zwischen PS und kW). Auf „Live“ zählt die Strecke ohne Messung seit dem Zurücksetzen
+- Leistung: „Leistung (OBD)“ stammt vom Fahrzeug, „Leistung (geschätzt)“ aus Beschleunigung und Gewicht
+- Geschwindigkeit: reagiert schneller. Beim Anfahren und Anhalten rechnet der Sensor dem GPS voraus, im Stand steht schneller 0 da, und die Verspätung des GPS wird ausgeglichen
+- Kalibrierung: gelingt auch, wenn die Messung erst während der Fahrt beginnt, nach etwa 3 Sekunden gleichmäßiger Fahrt geradeaus. Beim nächsten Beschleunigen oder Bremsen prüft und verfeinert die App sie
+- Geschwindigkeit: auf Wunsch mit einer Nachkommastelle (Einstellungen, Sprache und Einheiten), ab Werk aus
 - Smart-Auswahl (Einstellungen, Messwerte während der Fahrt): „Messen“ zeigt die Werte, die zum Ziel passen, also andere beim Beschleunigen, Bremsen und bei einer Strecke
 - Beschleunigung und Verzögerung längs teilen sich eine Kachel, Antippen wechselt. Zuerst steht, was zum Ziel passt. Bei der Beschleunigung quer wechselt Antippen zwischen links und rechts, die Seite mit dem höheren Wert steht zuerst. Die Punkte umschaltbarer Kacheln stehen unten rechts
 - Hauptkachel: Die Geschwindigkeit steht immer da, auch ohne Messung und neben dem Ergebnis
 - Fahrtdetails: Die Unsicherheit bei Steigung und korrigierter Zeit steht kleiner und blasser
 - Leistungskurve: Maximale Gaspedalstellung, Volllast und Reibung stehen in eigenen Absätzen
 - Vergleich: „Δ“ statt „Differenz“, der Satz zu den Farben entfällt
+- Vergleich teilen: Bericht zu zwei Fahrten als PDF oder interaktive Seite (Knopf oben im Tab „Vergleich“), mit übereinanderliegender Leistungskurve, allen Verläufen und Tabellen mit Unterschied. Standortdaten sind nicht enthalten
+- Bericht einer Fahrt: PDF und interaktive Seite zeigen jetzt auch die Leistungskurve
 - Hauptkachel: Ein feiner Strich trennt die Hinweise ab. Neben der Kurve sind sie etwas kleiner
 - Android Auto und Benachrichtigung: „Smartphone nicht bewegen“ während der Messung, vor dem Start steht dort „Nullhundert“ und wie sich die Messung starten lässt
 - Garage: In den Angaben eines Fahrzeugs lassen sich alle seine Fahrten, Aufzeichnungen und Höchstwerte auf einmal löschen. Das Fahrzeug und das angelernte Gaspedal bleiben
@@ -36,12 +46,16 @@
 
 ### iPhone 1.28.4
 
+- App-Symbol: eigene Varianten für die iOS-Darstellungen „Dunkel“ (schwarzer Hintergrund) und „Getönt“
 - Gaspedal anlernen: unter Einstellungen, Geräte, OBD-Adapter. Zündung ein, Motor aus, Pedal loslassen, ganz durchtreten (mit Kickdown), fertig. Danach zeigt die App den Pedalweg von 0 bis 100 %, auch bei gespeicherten Fahrten. Antippen der Kachel wechselt zum Wert über OBD
 - Status: Der Punkt bei OBD ist orange, bis das Gaspedal angelernt ist, dann grün. Der Hinweis dazu läuft in der Statuszeile mit. Ein Tipp öffnet die Seite des Adapters
 - Abtastrate: Für GPS und OBD misst die App sie laufend, statt sie anzunehmen. Die Fahrtdetails nennen beide, die Drehzahl getrennt, wenn sie öfter kommt
-- Status: Zuerst stehen GPS, Kalibrierung und OBD da, danach im selben Takt je ein Wert: Quelle (RaceBox, dragy oder OBD), Abweichung, Satelliten und Abtastrate, daneben Adapter und OBD-Abtastrate. Ist das Gaspedal nicht angelernt, wechselt OBD nur mit diesem Hinweis. Während der Messung steht je 8 Sekunden die Abweichung da, dann je 2 Sekunden Quelle und Abtastrate, bei OBD die OBD-Abtastrate
+- Status: Zuerst stehen GPS, Kalibrierung und OBD da, danach im selben Takt je ein Wert: Quelle (RaceBox, dragy oder OBD), Abweichung, Satelliten und Abtastrate, daneben Adapter und OBD-Abtastrate. Ist das Gaspedal nicht angelernt, wechselt OBD nur mit diesem Hinweis. Während der Messung steht je 6 Sekunden die Abweichung da, dann je 3 Sekunden Quelle und Abtastrate, bei OBD die OBD-Abtastrate
 - Status: Beim Wechsel gleitet der alte Wert sanft weg und der neue nach
-- Status: Orange auch bei GPS (Abweichung über 15 m) und Kalibrierung (läuft gerade im Stand). Rot heißt: kein GPS oder in Fahrt nicht kalibriert. Gilt auch im Fahrzeug und auf der Uhr
+- Status: Orange auch bei Kalibrierung (läuft gerade im Stand) und GPS. Rot heißt: kein GPS, GPS zu ungenau für eine Wertung oder in Fahrt nicht kalibriert. Gilt auch im Fahrzeug und auf der Uhr
+- GPS-Grenzen: Smartphone grün bis 10 m, orange bis 15 m, darüber rot. RaceBox und dragy grün bis 3 m, orange bis 8 m, darüber rot. Bei Rot zählt die Fahrt nicht als Bestwert
+- Wertung: Bei „Ungültig“ nennen Fahrtdetails und Bericht den Auslöser mit Grenzwert, der Bericht dazu die Messunsicherheit der Zeit
+- Genauigkeit: Mit dem GPS des Smartphones gleicht die App dessen Verspätung jetzt genau aus, auch eine von über einer Sekunde. In der Simulation sinkt der Fehler bei 0-100 (Auto mit 3,4 s) von etwa 0,09 auf 0,03 Sekunden. Beim Bremsen bis zum Stand entfällt ein Fehler von etwa 0,05 Sekunden, auch mit RaceBox und dragy
 - Kalibrierung: beginnt bei jedem Messstart im Stand neu. Bisher blieb sie gültig, wenn in der Minute davor GPS da war
 - Gaspedal anlernen: Startet währenddessen eine Messung, etwa im Fahrzeug, geht sie vor und bekommt die Fahrzeugdaten
 - Höchstwerte der Beschleunigung: Stellt sich beim Anfahren heraus, dass das Gerät anders herum liegt, beginnen sie neu. Bisher blieb ein falscher Wert stehen, etwa bei der Verzögerung
@@ -55,12 +69,18 @@
 - Messwerte: Reihenfolge über den Griff rechts ändern, sie gilt für Kacheln, Diagramme, Bestwerte und Vergleich. Die Seite „Messwerte während der Fahrt“ steht oben unter „Messung“ und schätzt die OBD-Abtastrate mit der Auswahl
 - Geräte: Externes GPS und OBD-Adapter haben je eine eigene Seite. „Geschwindigkeit vom OBD-Adapter“ steht direkt darunter, die Erklärungen sind entfallen
 - Live-Werte: neu sind Strecke im Messbereich und Steigung, auf Wunsch auch die geschätzte Leistung (Antippen wechselt zwischen PS und kW). Auf „Live“ zählt die Strecke ohne Messung seit dem Zurücksetzen
+- Leistung: „Leistung (OBD)“ stammt vom Fahrzeug, „Leistung (geschätzt)“ aus Beschleunigung und Gewicht
+- Geschwindigkeit: reagiert schneller. Beim Anfahren und Anhalten rechnet der Sensor dem GPS voraus, im Stand steht schneller 0 da, und die Verspätung des GPS wird ausgeglichen
+- Kalibrierung: gelingt auch, wenn die Messung erst während der Fahrt beginnt, nach etwa 3 Sekunden gleichmäßiger Fahrt geradeaus. Beim nächsten Beschleunigen oder Bremsen prüft und verfeinert die App sie
+- Geschwindigkeit: auf Wunsch mit einer Nachkommastelle (Einstellungen, Sprache und Einheiten), ab Werk aus
 - Smart-Auswahl (Einstellungen, Messwerte während der Fahrt): „Messen“ zeigt die Werte, die zum Ziel passen, also andere beim Beschleunigen, Bremsen und bei einer Strecke
 - Beschleunigung und Verzögerung längs teilen sich eine Kachel, Antippen wechselt. Zuerst steht, was zum Ziel passt. Bei der Beschleunigung quer wechselt Antippen zwischen links und rechts, die Seite mit dem höheren Wert steht zuerst. Die Punkte umschaltbarer Kacheln stehen unten rechts
 - Hauptkachel: Die Geschwindigkeit steht immer da, auch ohne Messung und neben dem Ergebnis
 - Fahrtdetails: Die Unsicherheit bei Steigung und korrigierter Zeit steht kleiner und blasser
 - Leistungskurve: Maximale Gaspedalstellung, Volllast und Reibung stehen in eigenen Absätzen
 - Vergleich: „Δ“ statt „Differenz“, der Satz zu den Farben entfällt
+- Vergleich teilen: Bericht zu zwei Fahrten als PDF oder interaktive Seite (Knopf oben im Tab „Vergleich“), mit übereinanderliegender Leistungskurve, allen Verläufen und Tabellen mit Unterschied. Standortdaten sind nicht enthalten
+- Bericht einer Fahrt: PDF und interaktive Seite zeigen jetzt auch die Leistungskurve
 - Hauptkachel: Ein feiner Strich trennt die Hinweise ab. Neben der Kurve sind sie etwas kleiner
 - CarPlay: Das Widget zeigt „Messung läuft“ und kleiner darunter „iPhone nicht bewegen“ oder „RaceBox nicht bewegen“
 - CarPlay: Die Live-Aktivität zeigt den Hinweistext größer und vollständig, Kurve und Statuszeile kleiner. Vor dem Start steht dort das Logo mit „Nullhundert“ und wie sich die Messung starten lässt

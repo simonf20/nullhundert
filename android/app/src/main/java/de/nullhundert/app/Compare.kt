@@ -1,5 +1,6 @@
 package de.nullhundert.app
 
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -55,7 +56,17 @@ import kotlin.math.roundToInt
 // Ansicht „Vergleich“ der Analyse, gleich wie vergleich.js in der iPhone-App: zwei Fahrten nebeneinander, die zweite ist überall gestrichelt.
 
 /** Eine Zeile im Vergleich. more = mehr ist besser, null = weder noch, least = ab diesem Unterschied zählt es. */
-private class Versus(val name: String, val a: Double?, val b: Double?, val unit: String, val digits: Int, val more: Boolean?, val least: Double = 0.0)
+internal class Versus(val name: String, val a: Double?, val b: Double?, val unit: String, val digits: Int, val more: Boolean?, val least: Double = 0.0) {
+    private val step get() = 10.0.pow(digits)
+    private val difference get() = ((a!! * step).roundToInt() - (b!! * step).roundToInt()) / step // aus den gezeigten Werten, sonst passt sie manchmal nicht dazu
+    private val level get() = abs(difference) < 0.5 / step
+
+    /** Beide Werte und der Unterschied */
+    val texts get() = listOf(number(a!!, digits), number(b!!, digits), if (level) "±0" else (if (difference > 0) "+" else "") + number(difference, digits))
+
+    /** Ob der Unterschied für die erste Fahrt gut ist, null = zu klein oder weder noch */
+    val good get() = if (more == null || level || abs(difference) < least) null else (difference > 0) == more
+}
 
 /** Bei diesen Werten sagt das Mittel mehr als der höchste. */
 private val AVERAGED = setOf(
@@ -95,14 +106,107 @@ internal fun RunChips(front: Int, onFront: (Int) -> Unit) {
     }
 }
 
-/** unit = Einheit der Spalten, eine andere steht in Klammern hinter dem Namen */
+/** Eine Tabelle des Vergleichs. unit = Einheit der Spalten, eine andere steht hinter dem Namen. */
+internal class PairTable(val key: String, val title: String, val rows: List<Versus>, val note: String?, val unit: String)
+
+/** Fahrzeugdaten, die beide Fahrten haben, soweit sie in den Einstellungen gewählt sind */
+internal fun sharedValues(a: SavedRun, b: SavedRun) = Runs.obdValues.filter { it in a.info.obd && it in b.info.obd }
+
+/** Ob sich das Fahrzeug zwischen beiden Fahrten geändert hat */
+internal fun modified(a: SavedRun, b: SavedRun) = a.info.car?.mod != b.info.car?.mod
+
+/** Wie gut sich beide Fahrten nach ihrem Startpunkt vergleichen lassen. null ohne Ort. */
+internal fun placeNote(context: Context, a: SavedRun, b: SavedRun) = Spots.apart(a, b)?.let { (meters, sameWay) ->
+    if (!sameWay) context.getString(R.string.compare_turned) else if (meters <= 50) context.getString(R.string.compare_same, meters)
+    else context.getString(R.string.compare_apart, Spots.distance(meters.toDouble()))
+}
+
+/** Alle Tabellen des Vergleichs, für die Ansicht und den Bericht. x und y = Auswertung beider Motoren oder null */
+internal fun pairTables(context: Context, a: SavedRun, b: SavedRun, x: EngineInfo?, y: EngineInfo?): List<PairTable> = buildList {
+    fun table(key: String, title: String, rows: List<Versus>, note: String? = null, unit: String = "") {
+        val seen = rows.filter { it.a != null && it.b != null && it.a.isFinite() && it.b.isFinite() }
+        if (seen.isNotEmpty()) add(PairTable(key, title, seen, note, unit))
+    }
+    val twin = b.about(a.headline)
+    val ups = Runs.splits.filter { !it.brakes }
+    fun seconds(run: SavedRun, split: Split) = run.about(split).takeIf { it.has(split) }?.measure(split)
+    val wanted = sharedValues(a, b)
+    table(
+        "times", context.getString(R.string.times),
+        ups.map { Versus(it.title, seconds(a, it), seconds(b, it), "s", 2, false, 0.05) } +
+            Runs.splits.filter { it.brakes }.map { Versus(it.title, seconds(a, it), seconds(b, it), "m", 1, false, 0.5) },
+        if (Runs.rollout) context.getString(R.string.rollout_used) else null, "s"
+    )
+    table("ways", context.getString(R.string.ways), ups.filter { !it.isWay }.map { Versus(it.title, a.way(it), b.way(it), "m", 1, false, 0.5) }, unit = "m")
+    fun roll(run: SavedRun) = if (Runs.rollout) run.rollout else 0.0
+    val marks = b.marks().toMap()
+    val there = context.getString(R.string.speed_there)
+    table("marks", context.getString(R.string.by_way), a.marks().flatMap { (name, x) ->
+        val y = marks[name] ?: return@flatMap emptyList()
+        listOf(
+            Versus(name, x.seconds - roll(a), y.seconds - roll(b), "s", 2, false, 0.05),
+            Versus(there, Units.toUnit(x.kmh), Units.toUnit(y.kmh), Units.name, 1, true, 0.5)
+        )
+    }, unit = "s")
+    val tens = b.steps().associateBy { it.first }
+    table("steps", context.getString(R.string.steps), a.steps().map { (label, x) -> Versus("$label ${Units.name}", x - roll(a), tens[label]?.second?.minus(roll(b)), "s", 2, false, 0.05) }, unit = "s")
+    table("stepWays", context.getString(R.string.step_ways), a.steps().map { (label, _, way) -> Versus("$label ${Units.name}", way, tens[label]?.third, "m", 1, false, 0.5) }, unit = "m")
+    val high = listOf(a, b).map { Maxima.of(listOf(it)) }
+    // Drehmoment und Leistung folgen dem Schalter in der Leistungskurve
+    fun Maxima.whole(key: ObdValue) = if (Runs.grossCurve) gross[key] else null
+    fun Maxima.top(key: ObdValue) = if (key == ObdValue.TORQUE || key == ObdValue.POWER) whole(key) ?: obd[key] else null
+    fun general(run: SavedRun, key: ObdValue) = CarData.travel(run, key).let { if (key in AVERAGED) it.average() else it.max() }
+    // Bei Drehmoment und Leistung steht dabei, ob die Reibung im Motor abgezogen ist
+    val texts = context.getString(R.string.less_friction) to context.getString(R.string.with_friction)
+    fun kind(key: ObdValue): String {
+        if (key != ObdValue.TORQUE && key != ObdValue.POWER) return ""
+        val net = listOf(a, b).mapIndexed { i, run -> high[i].whole(key) == null && (run.info.net || (run.car?.ccm ?: 0) > 0) }
+        return if (net[0] == net[1]) ", " + (if (net[0]) texts.first else texts.second) else ""
+    }
+    table(
+        "peaks", context.getString(R.string.peaks),
+        Force.single(Runs.seenForces).map { force ->
+            fun of(m: Maxima) = when (force) {
+                Force.SPEED -> Units.toUnit(m.speed)
+                Force.GAS -> m.gas
+                Force.BRAKE -> m.brake
+                else -> m.side
+            }
+            Versus(context.getString(force.title), of(high[0]), of(high[1]), if (force == Force.SPEED) Units.name else "g", if (force == Force.SPEED) 0 else 2, null)
+        } + wanted.filter { it != ObdValue.GEAR && it != ObdValue.CAR }.map {
+            Versus(context.getString(if (it in AVERAGED) R.string.value_mean else R.string.value_max, context.getString(it.title)) + kind(it), it.shown(high[0].top(it) ?: general(a, it)), it.shown(high[1].top(it) ?: general(b, it)), it.unit, it.digits, null)
+        }
+    )
+
+    // Angaben des Fahrzeugs je nach Schalter in der Leistungskurve mit oder ohne Reibung, aus der Fahrt immer ohne
+    val less = listOf(a, b).map { if ((it.car?.ccm ?: 0) > 0) !Runs.grossCurve else it.info.net }
+    val told = x?.measured == true && y?.measured == true && less[0] == less[1]
+    fun reported(name: Int) = context.getString(name).let { if (told) context.getString(R.string.via_obd, it) + ", " + context.getString(if (less[0]) R.string.less_friction else R.string.with_friction) else it }
+    table(
+        "engine", context.getString(R.string.engine_word), listOf(
+            Versus(context.getString(R.string.power_driven) + ", " + context.getString(R.string.less_friction), driven(a)?.let(Units::toPower), driven(twin)?.let(Units::toPower), Units.powerName, 0, true, 10.0),
+            Versus(reported(R.string.power), x?.peakPower?.value?.let(Units::toPower), y?.peakPower?.value?.let(Units::toPower), Units.powerName, 0, true, 5.0),
+            Versus(if (x?.electric == true) context.getString(R.string.wheel_torque) else reported(R.string.torque), x?.peakTorque?.value, y?.peakTorque?.value, "Nm", 0, true, 8.0),
+            Versus(context.getString(R.string.obd_boost), x?.boost?.max, y?.boost?.max, "bar", 2, null),
+            Versus(context.getString(R.string.boost_time), x?.boost?.build, y?.boost?.build, "s", 1, false, 0.15),
+            Versus(context.getString(R.string.detail_intake), a.info.obd[ObdValue.INTAKE]?.first()?.value, b.info.obd[ObdValue.INTAKE]?.first()?.value, "°C", 0, null),
+            Versus(context.getString(R.string.shift_duration), x?.shiftTime, y?.shiftTime, "s", 2, false, 0.05)
+        ), if (modified(a, b)) context.getString(R.string.comparison_tuned) else null
+    )
+    if (x != null && y != null) {
+        table("shifts", context.getString(R.string.shift_points), x.shifts.mapNotNull { one ->
+            y.shifts.find { it.from == one.from && it.to == one.to }?.let { Versus("${one.from ?: "?"} → ${one.to ?: "?"}", one.rpm, it.rpm, ObdValue.RPM.unit, 0, null) }
+        }, unit = ObdValue.RPM.unit)
+    }
+}
+
+/** Die Einheit der Spalten steht oben, eine andere in Klammern hinter dem Namen */
 @Composable
-private fun Table(title: String, rows: List<Versus>, note: String? = null, unit: String = "") {
-    val seen = rows.filter { it.a != null && it.b != null && it.a.isFinite() && it.b.isFinite() }
-    if (seen.isEmpty()) return
+private fun Table(table: PairTable) {
+    val unit = table.unit
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
     InfoCard {
-        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+        Text(table.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
         HorizontalDivider(Modifier.padding(top = 10.dp, bottom = 6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Spacer(Modifier.weight(2.7f))
@@ -110,20 +214,15 @@ private fun Table(title: String, rows: List<Versus>, note: String? = null, unit:
                 Text(if (unit.isEmpty()) name else "$name\n[$unit]", Modifier.weight(1f), soft, textAlign = TextAlign.End, maxLines = 2, style = MaterialTheme.typography.labelMedium)
             }
         }
-        seen.forEachIndexed { i, row ->
+        table.rows.forEachIndexed { i, row ->
             if (i > 0) HorizontalDivider()
-            val step = 10.0.pow(row.digits)
-            val difference = ((row.a!! * step).roundToInt() - (row.b!! * step).roundToInt()) / step // aus den gezeigten Werten, sonst passt sie manchmal nicht dazu
-            val level = abs(difference) < 0.5 / step
-            val counts = row.more != null && !level && abs(difference) >= row.least
-            val gap = if (level) "±0" else (if (difference > 0) "+" else "") + number(difference, row.digits)
             Row((if (row.unit == Units.powerName) Modifier.clickable(role = Role.Button, onClick = Units::turnPower) else Modifier).padding(vertical = 8.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                 Text(buildAnnotatedString {
                     append(row.name)
                     if (row.unit.isNotEmpty() && row.unit != unit) withStyle(SpanStyle(fontSize = 11.sp)) { append(" [${row.unit.replace("/", "\u2060/\u2060")}]") }
                 }, Modifier.weight(2.7f), soft, maxLines = 3, style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp))
-                listOf(number(row.a, row.digits), number(row.b, row.digits), gap).forEachIndexed { n, value ->
-                    val ink = if (n < 2) MaterialTheme.colorScheme.onSurface else if (!counts) soft else if ((difference > 0) == row.more) goodColor else torqueColor
+                row.texts.forEachIndexed { n, value ->
+                    val ink = if (n < 2) MaterialTheme.colorScheme.onSurface else row.good.let { if (it == null) soft else if (it) goodColor else torqueColor }
                     Text(
                         value, Modifier.weight(1f), ink, textAlign = TextAlign.End, maxLines = 1, softWrap = false, fontWeight = FontWeight.SemiBold,
                         style = MaterialTheme.typography.bodyMedium.digits()
@@ -131,7 +230,7 @@ private fun Table(title: String, rows: List<Versus>, note: String? = null, unit:
                 }
             }
         }
-        if (note != null) Soft(note, Modifier.padding(top = 6.dp))
+        if (table.note != null) Soft(table.note, Modifier.padding(top = 6.dp))
     }
 }
 
@@ -147,7 +246,7 @@ fun CompareView(state: UiState, a: SavedRun?, b: SavedRun?, onPick: (Int, SavedR
         LinkItem(stringResource(R.string.motor_demo), onDemo)
         return
     }
-    val changed = a.info.car?.mod != b.info.car?.mod
+    val changed = modified(a, b)
     val blue = MaterialTheme.colorScheme.primary
     val choices = state.analysed.map { it.about(Runs.rangeFocus) }.take(30)
     val same = stringResource(R.string.spot_same)
@@ -171,13 +270,7 @@ fun CompareView(state: UiState, a: SavedRun?, b: SavedRun?, onPick: (Int, SavedR
         }
         SegmentedListItem(onClick = onSwap, shapes = ListItemDefaults.segmentedShapes(2, 3), colors = listColors()) { Text(stringResource(R.string.swap), color = blue) }
     }
-    remember(a.time, b.time) { Spots.apart(a, b) }?.let { (meters, sameWay) ->
-        Soft(
-            if (!sameWay) stringResource(R.string.compare_turned) else if (meters <= 50) stringResource(R.string.compare_same, meters)
-            else stringResource(R.string.compare_apart, Spots.distance(meters.toDouble())),
-            Modifier.padding(horizontal = 4.dp)
-        )
-    }
+    placeNote(LocalContext.current, a, b)?.let { Soft(it, Modifier.padding(horizontal = 4.dp)) }
 
     var front by rememberSaveable { mutableIntStateOf(0) } // hervorgehobene Fahrt in den Diagrammen
     val motor = Motor.hasEngine(a) && Motor.hasEngine(b)
@@ -188,85 +281,15 @@ fun CompareView(state: UiState, a: SavedRun?, b: SavedRun?, onPick: (Int, SavedR
             PowerCurve(if (front == 0) a else b, if (front == 0) x else y, if (front == 0) y else x, grossCurve = state.grossCurve, front = front) { front = it }
         }
     }
-    val wanted = state.obdValues.filter { it in a.info.obd && it in b.info.obd }
+    val wanted = sharedValues(a, b)
     InfoCard {
         Text(stringResource(R.string.courses), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
         RunChips(front) { front = it }
         PairCharts(a, b, wanted, front)
     }
 
-    val twin = b.about(a.headline)
-    val ups = state.splits.filter { !it.brakes }
-    fun seconds(run: SavedRun, split: Split) = run.about(split).takeIf { it.has(split) }?.measure(split)
-    Table(
-        stringResource(R.string.times),
-        ups.map { Versus(it.title, seconds(a, it), seconds(b, it), "s", 2, false, 0.05) } +
-            state.splits.filter { it.brakes }.map { Versus(it.title, seconds(a, it), seconds(b, it), "m", 1, false, 0.5) },
-        if (state.rollout) stringResource(R.string.rollout_used) else null, "s"
-    )
-    Table(stringResource(R.string.ways), ups.filter { !it.isWay }.map { Versus(it.title, a.way(it), b.way(it), "m", 1, false, 0.5) }, unit = "m")
-    fun roll(run: SavedRun) = if (state.rollout) run.rollout else 0.0
-    val marks = b.marks().toMap()
-    val there = stringResource(R.string.speed_there)
-    Table(stringResource(R.string.by_way), a.marks().flatMap { (name, x) ->
-        val y = marks[name] ?: return@flatMap emptyList()
-        listOf(
-            Versus(name, x.seconds - roll(a), y.seconds - roll(b), "s", 2, false, 0.05),
-            Versus(there, Units.toUnit(x.kmh), Units.toUnit(y.kmh), Units.name, 1, true, 0.5)
-        )
-    }, unit = "s")
-    val tens = b.steps().associateBy { it.first }
-    Table(stringResource(R.string.steps), a.steps().map { (label, x) -> Versus("$label ${Units.name}", x - roll(a), tens[label]?.second?.minus(roll(b)), "s", 2, false, 0.05) }, unit = "s")
-    Table(stringResource(R.string.step_ways), a.steps().map { (label, _, way) -> Versus("$label ${Units.name}", way, tens[label]?.third, "m", 1, false, 0.5) }, unit = "m")
-    val high = listOf(a, b).map { Maxima.of(listOf(it)) }
-    // Drehmoment und Leistung folgen dem Schalter in der Leistungskurve
-    fun Maxima.whole(key: ObdValue) = if (state.grossCurve) gross[key] else null
-    fun Maxima.top(key: ObdValue) = if (key == ObdValue.TORQUE || key == ObdValue.POWER) whole(key) ?: obd[key] else null
-    fun general(run: SavedRun, key: ObdValue) = CarData.travel(run, key).let { if (key in AVERAGED) it.average() else it.max() }
-    // Bei Drehmoment und Leistung steht dabei, ob die Reibung im Motor abgezogen ist
-    val texts = stringResource(R.string.less_friction) to stringResource(R.string.with_friction)
-    fun kind(key: ObdValue): String {
-        if (key != ObdValue.TORQUE && key != ObdValue.POWER) return ""
-        val net = listOf(a, b).mapIndexed { i, run -> high[i].whole(key) == null && (run.info.net || (run.car?.ccm ?: 0) > 0) }
-        return if (net[0] == net[1]) ", " + (if (net[0]) texts.first else texts.second) else ""
-    }
-    Table(
-        stringResource(R.string.peaks),
-        Force.single(state.seenForces).map { force ->
-            fun of(m: Maxima) = when (force) {
-                Force.SPEED -> Units.toUnit(m.speed)
-                Force.GAS -> m.gas
-                Force.BRAKE -> m.brake
-                else -> m.side
-            }
-            Versus(stringResource(force.title), of(high[0]), of(high[1]), if (force == Force.SPEED) Units.name else "g", if (force == Force.SPEED) 0 else 2, null)
-        } + wanted.filter { it != ObdValue.GEAR && it != ObdValue.CAR }.map {
-            Versus(stringResource(if (it in AVERAGED) R.string.value_mean else R.string.value_max, stringResource(it.title)) + kind(it), it.shown(high[0].top(it) ?: general(a, it)), it.shown(high[1].top(it) ?: general(b, it)), it.unit, it.digits, null)
-        }
-    )
-
-    // Angaben des Fahrzeugs je nach Schalter in der Leistungskurve mit oder ohne Reibung, aus der Fahrt immer ohne
-    val less = listOf(a, b).map { if ((it.car?.ccm ?: 0) > 0) !state.grossCurve else it.info.net }
-    val told = x?.measured == true && y?.measured == true && less[0] == less[1]
-    @Composable
-    fun reported(name: Int) = stringResource(name).let { if (told) stringResource(R.string.via_obd, it) + ", " + stringResource(if (less[0]) R.string.less_friction else R.string.with_friction) else it }
-    Table(
-        stringResource(R.string.engine_word), listOf(
-            Versus(stringResource(R.string.power_driven) + ", " + stringResource(R.string.less_friction), driven(a)?.let(Units::toPower), driven(twin)?.let(Units::toPower), Units.powerName, 0, true, 10.0),
-            Versus(reported(R.string.obd_power), x?.peakPower?.value?.let(Units::toPower), y?.peakPower?.value?.let(Units::toPower), Units.powerName, 0, true, 5.0),
-            Versus(if (x?.electric == true) stringResource(R.string.wheel_torque) else reported(R.string.torque), x?.peakTorque?.value, y?.peakTorque?.value, "Nm", 0, true, 8.0),
-            Versus(stringResource(R.string.obd_boost), x?.boost?.max, y?.boost?.max, "bar", 2, null),
-            Versus(stringResource(R.string.boost_time), x?.boost?.build, y?.boost?.build, "s", 1, false, 0.15),
-            Versus(stringResource(R.string.detail_intake), a.info.obd[ObdValue.INTAKE]?.first()?.value, b.info.obd[ObdValue.INTAKE]?.first()?.value, "°C", 0, null),
-            Versus(stringResource(R.string.shift_duration), x?.shiftTime, y?.shiftTime, "s", 2, false, 0.05)
-        ), if (changed) stringResource(R.string.comparison_tuned) else null
-    )
-    if (x != null && y != null) {
-        Table(stringResource(R.string.shift_points), x.shifts.mapNotNull { one ->
-            y.shifts.find { it.from == one.from && it.to == one.to }?.let { Versus("${one.from ?: "?"} → ${one.to ?: "?"}", one.rpm, it.rpm, ObdValue.RPM.unit, 0, null) }
-        }, unit = ObdValue.RPM.unit)
-    }
     val context = LocalContext.current
+    for (table in pairTables(context, a, b, x, y)) Table(table)
     LinkItem(stringResource(R.string.ai_share)) { onShare(promptForPair(context, listOf(a, b), listOf(x, y))) }
     Soft(stringResource(R.string.ai_hint_pair), Modifier.padding(horizontal = 4.dp))
 }

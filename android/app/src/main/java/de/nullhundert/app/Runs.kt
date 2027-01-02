@@ -183,7 +183,7 @@ class SavedRun(val time: Long, val result: RunResult, val info: RunInfo = RunInf
         get() {
             val split = headline
             val timing = timing(split) ?: return null
-            if (split.isWay) return "${Units.shown(timing.kmh)}" to Units.name
+            if (split.isWay) return Units.fine(timing.kmh) to Units.name
             if (split.brakes) return seconds(timing.seconds) to "s"
             return way(split)?.let { Garage.decimal(it, if (it < 100) 1 else 0) to "m" }
         }
@@ -221,7 +221,7 @@ class SavedRun(val time: Long, val result: RunResult, val info: RunInfo = RunInf
             val help = road.grade?.let { if (brakes) it else -it }
             return when {
                 road.gap > MAX_GAP -> Problem.GAP
-                accuracy > MAX_ACCURACY -> Problem.ACCURACY
+                accuracy > gpsLimits(info.gps).second -> Problem.ACCURACY
                 help != null && help - road.gradeSigma > MAX_SLOPE -> Problem.SLOPE
                 else -> null
             }
@@ -371,9 +371,11 @@ class SavedRun(val time: Long, val result: RunResult, val info: RunInfo = RunInf
         if (split.brakes) String.format(Language.locale, "%.1f", timing.meters) else seconds(timing.seconds)
 
     companion object {
-        private const val MAX_SLOPE = 0.01
-        const val MAX_ACCURACY = 15 // m
-        private const val MAX_GAP = 2.5 // s ohne GPS
+        const val MAX_SLOPE = 0.01
+
+        /** Abweichung des GPS in m, je nach Quelle: bis zum ersten Wert ist sie gut, bis zum zweiten wird noch gewertet. Handys erreichen unter freiem Himmel etwa 5 m, externe Geräte etwa 1 m. */
+        fun gpsLimits(source: GpsKind?) = if (source != null && source != GpsKind.OBD) 3 to 8 else 10 to 15
+        const val MAX_GAP = 2.5 // s ohne GPS
 
         fun ownerOf(car: Car?, guest: Long) = car?.id ?: "guest$guest"
 
@@ -572,7 +574,7 @@ object Runs {
         }
 
     /** So zählt ein Lauf nicht. */
-    val poorGps: Boolean get() = (accuracy ?: 0) > SavedRun.MAX_ACCURACY
+    val poorGps: Boolean get() = (accuracy ?: 0) > SavedRun.gpsLimits(gpsSource).second
 
     /** Laufende Messung für die Live-Anzeige, null ohne Messung. */
     var live: LiveTracker? = null
@@ -761,6 +763,14 @@ object Runs {
     fun languageChanged() = notifyListeners()
 
     /** Tempo in mph statt km/h. */
+    var exactSpeed: Boolean
+        get() = Units.exact
+        set(value) {
+            Units.exact = value
+            prefs.edit().putBoolean("exactSpeed", value).apply()
+            notifyListeners()
+        }
+
     var mph: Boolean
         get() = Units.mph
         set(value) {
@@ -1111,6 +1121,7 @@ object Runs {
         prefs = context.applicationContext.getSharedPreferences("runs", Context.MODE_PRIVATE)
         firstStart = prefs.all.isEmpty()
         Units.mph = prefs.getBoolean("mph", false)
+        Units.exact = prefs.getBoolean("exactSpeed", false)
         Units.mainKw = prefs.getBoolean("kw", false)
         prefs.getString("splits", null)?.let { saved -> splits = saved.split(",").map { Split.parse(it) } }
         if (!prefs.getBoolean("hasBraking", false)) {

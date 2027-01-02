@@ -100,7 +100,7 @@ function menuButton({ title, label, icon, hint, items }, symbols) {
 }
 
 /**
- * pages = [{ key, title, menu, profile, content }], sheets = [{ key, title, onClose, action, content, band }], action darf fehlen, mit band läuft die Messanzeige auch im Blatt.
+ * pages = [{ key, title, menu, action, profile, content }], sheets = [{ key, title, onClose, action, content, band }], action darf fehlen, mit band läuft die Messanzeige auch im Blatt.
  * symbols = true zeigt die Auswahl oben nur als Symbol.
  * signal = { kind, ... } zeigt auf jeder Seite, dass gemessen wird, sonst null. onReady.current(key) wechselt die Seite vom Code aus, onSelect(key) meldet jeden Wechsel, onSettings das Zahnrad.
  */
@@ -123,14 +123,14 @@ export function Rahmen({ symbols, pages, sheets, signal, colors, onReady, onSele
               provenance.current = e.nativeEvent.provenance;
               onSelect(e.nativeEvent.selectedScreenKey);
             }}>
-            {pages.map(({ key, title, menu, profile, content }) => (
+            {pages.map(({ key, title, menu, action, profile, content }) => (
               <Tabs.Screen
                 key={key} screenKey={key} title={title} style={{ backgroundColor: colors.ground }}
                 ios={{ icon: symbol(SYMBOLS[key][0]), selectedIcon: symbol(SYMBOLS[key][1]) }}>
                 <ScreenStack style={styles.fill}>
                   <Item
                     id={key} colors={colors}
-                    config={{ ...pageHeader(colors, title, profile), headerRightBarButtonItems: menu ? [menuButton(menu, symbols), gear] : [gear] }}>
+                    config={{ ...pageHeader(colors, title, profile), headerRightBarButtonItems: [menu && menuButton(menu, symbols), action && { type: 'button', icon: symbol(action.symbol), accessibilityLabel: action.label, sharesBackground: false, onPress: action.onPress }, gear].filter(Boolean) }}>
                     {content}
                     <Head />
                     <SignalLine signal={signal} />

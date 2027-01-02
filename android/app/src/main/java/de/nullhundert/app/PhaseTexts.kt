@@ -2,7 +2,7 @@ package de.nullhundert.app
 
 import android.content.Context
 import kotlin.math.abs
-import kotlin.math.roundToInt
+import kotlin.math.ceil
 
 /** Während der Fahrt ist die App bereit, wenn das Ziel nicht im Stand beginnt. */
 private val Phase.waitsForRise get() = (this == Phase.WAIT_STOP || this == Phase.READY) && Runs.main.from > 0
@@ -40,9 +40,9 @@ fun slopeText(context: Context, grade: Double): String = context.getString(
 
 /** Warum der Lauf nicht zählt, null bei gültigen Läufen. */
 fun SavedRun.problemText(context: Context): String? = when (problem) {
-    Problem.GAP -> context.getString(R.string.gps_gap)
-    Problem.ACCURACY -> context.getString(R.string.gps_poor, "${info.road?.accuracy?.roundToInt()}")
-    Problem.SLOPE -> slopeText(context, info.road?.grade ?: 0.0)
+    Problem.GAP -> context.getString(R.string.gps_gap, Garage.decimal(info.road?.gap ?: 0.0, 1), Garage.decimal(SavedRun.MAX_GAP, 1))
+    Problem.ACCURACY -> context.getString(R.string.gps_poor, ceil(info.road?.accuracy ?: 0.0).toInt(), SavedRun.gpsLimits(info.gps).second)
+    Problem.SLOPE -> "${slopeText(context, info.road?.grade ?: 0.0)} (max. ${(SavedRun.MAX_SLOPE * 100).toInt()} %)"
     null -> null
 }
 

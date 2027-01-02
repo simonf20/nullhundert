@@ -246,13 +246,15 @@
     <string name="demo_quarter">Viertelmeile</string>
     <string name="demo_brake">Vollbremsung</string>
     <string name="demo_curves">Kurvige Strecke</string>
-    <string name="gps_gap">GPS-Aussetzer</string>
-    <string name="gps_poor">GPS nur auf %1$s m genau</string>
+    <string name="gps_gap">GPS-Aussetzer von %1$s s (max. %2$s s)</string>
+    <string name="gps_poor">GPS-Abweichung ±%1$d m (max. %2$d m)</string>
     <string name="downhill">%1$s %% Gefälle</string>
     <string name="uphill">%1$s %% Steigung</string>
     <string name="not_counted">Nicht gewertet: %1$s</string>
     <string name="say_not_counted">Nicht als Bestwert gewertet.</string>
     <string name="verdict">Wertung</string>
+    <string name="verdict_reason">Auslöser</string>
+    <string name="time_uncertainty">Messunsicherheit der Zeit</string>
     <string name="valid_run">Gültig</string>
     <string name="invalid_run">Ungültig</string>
     <string name="slope_unknown">unbekannt</string>
@@ -343,7 +345,7 @@
     <string name="obd_offers">Es werden nur vom Fahrzeug unterstützte Werte aufgeführt.</string>
     <string name="obd_unknown">Der Umfang ist fahrzeugabhängig. Nach der ersten Verbindung werden nur unterstützte Werte aufgeführt.</string>
     <string name="obd_rpm">Drehzahl</string>
-    <string name="obd_power">Leistung</string>
+    <string name="obd_power">Leistung (OBD)</string>
     <string name="obd_boost">Ladedruck</string>
     <string name="obd_pedal">Gaspedal</string>
     <string name="obd_throttle">Drosselklappe</string>
@@ -718,7 +720,7 @@
     <string name="inner_sensor">intern Android</string>
     <string name="racebox">RaceBox</string>
     <string name="status_turns">Automatischer Statuslauf</string>
-    <string name="status_turns_detail">Bezeichnung, Gerät und Werte wechseln alle 5 Sekunden. Während der Messung stehen Abweichung und OBD-Abtastrate da. Ohne Automatik erfolgt der Wechsel durch Antippen von GPS.</string>
+    <string name="status_turns_detail">Bezeichnung, Gerät und Werte wechseln alle 4 Sekunden. Während der Messung stehen Abweichung und OBD-Abtastrate da. Ohne Automatik erfolgt der Wechsel durch Antippen von GPS.</string>
     <string name="say_spot_last">Zuletzt hier: %1$s</string>
     <string name="share_link">Interaktiver Link</string>
     <string name="share_link_detail">Interaktiver Bericht im Browser, ohne App und ohne Upload</string>
@@ -732,6 +734,7 @@
     <string name="forces_estimated">Berechnet aus GPS-Daten. Bei neuen Messungen werden Sensorwerte verwendet.</string>
     <string name="with_friction">inkl. Reibung</string>
     <string name="less_friction">abzgl. Reibung</string>
+    <string name="exact_speed">Nachkommastelle anzeigen</string>
     <string name="power_tap">Antippen eines Leistungswerts wechselt vorübergehend zur anderen Einheit.</string>
     <string name="distance">Distanz</string>
     <string name="distance_of">Distanz %1$s</string>
@@ -803,8 +806,10 @@
     <string name="detail_oil">Öl, max.</string>
     <string name="detail_exhaust">Abgas, max.</string>
     <string-array name="news_1_28">
+        <item>Messung: mit dem GPS des Smartphones deutlich genauer</item>
         <item>Live-Werte: Strecke im Messbereich, Steigung und geschätzte Leistung</item>
         <item>Smart-Auswahl: „Messen“ zeigt die Werte, die zum Ziel passen</item>
+        <item>Teilen: Vergleichsbericht zu zwei Fahrten, Leistungskurve auch im Bericht einer Fahrt</item>
         <item>Garage: alle Fahrten und Statistiken eines Fahrzeugs auf einmal löschen</item>
         <item>Gaspedal anlernen: Die App erkennt den tatsächlichen Pedalweg und Volllast zuverlässig, zu finden unter Geräte, OBD-Adapter</item>
         <item>Abtastrate von GPS und OBD: gemessen, in der Statusbar und in den Fahrtdetails</item>
@@ -968,6 +973,11 @@
     <string name="share_step_get">Nullhundert installieren (iPhone oder Android)</string>
     <string name="share_step_save">Datei auf dem Smartphone speichern</string>
     <string name="share_step_open">In der App unter „Fahrten“ die Funktion „Datei importieren“ wählen</string>
+    <string name="share_pair">Vergleichsbericht</string>
+    <string name="share_pair_pdf">Leistungskurve, Zeiten und Verläufe beider Fahrten übereinander</string>
+    <string name="share_pair_page">Für Desktop-Browser, auf Mobilgeräten das PDF verwenden</string>
+    <string name="share_pair_place">Der Vergleichsbericht enthält keine Standortdaten.</string>
+    <string name="report_gap">Fahrt 1 minus Fahrt 2</string>
     <string name="report_peaks">Höchstwerte</string>
     <string name="report_obd">Fahrzeugdaten, höchste Werte</string>
     <string name="report_curves">Verläufe</string>

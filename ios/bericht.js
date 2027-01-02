@@ -1,20 +1,23 @@
-// Eine Fahrt zum Weitergeben an Leute ohne App: als PDF oder als Seite zum Ausprobieren. Beides entsteht aus derselben Vorlage (berichtseite.js).
+// Eine Fahrt oder der Vergleich zweier Fahrten zum Weitergeben an Leute ohne App: als PDF oder als Seite zum Ausprobieren. Beides entsteht aus derselben Vorlage (berichtseite.js).
 import { deflateSync, strToU8 } from 'fflate';
 import { FORCES, single } from './anzeige';
 import PAGE from './berichtseite';
 import { kindFor } from './diagramm';
-import { asMain, obdShown, obdUnit, shown, toUnit, unitName } from './einheit';
+import { asMain, obdShown, obdUnit, powerName, shown, toUnit, unitName } from './einheit';
 import { driveChannels } from './fahrt';
 import { carName, carOf, current, specText } from './garage';
 import { GPS_KINDS } from './geraete';
 import {
-  FOOT, date, headline, headlineSide, headlineSpan, headlineUnit, headlineValue, inRuns, marksOf, maximaOf, problem, rolloutOf, sec, steps, timings, topStep, usesRollout, wayOf,
+  FOOT, date, headline, headlineSide, headlineSpan, headlineUnit, headlineValue, inRuns, marksOf, maximaOf, problem, rolloutOf, sec, steps, timingFor, timings, topStep, usesRollout, wayOf,
 } from './laeufe';
+import { hasEngine } from './motor';
+import { COLORS, axisOf, engineOf, gearedRun, inUnit, originText, placeText, spanOf, stateName } from './motorseite';
 import { VALUES } from './obd';
 import { pedalShare, taughtOf } from './pedal';
 import { decimal, t, unitText } from './sprache';
 import { distanceText } from './strecke';
-import { channels, courseOf, finer, placeAt } from './verlauf';
+import { cellsOf, modified, pairTables, placeNote, sharedValues } from './vergleich';
+import { channels, courseOf, finer, placeAt, stepOf } from './verlauf';
 import { gpsHz, hz, obdRates } from './takt';
 import { levelTime } from './werkzeuge';
 import WORDS from './woerter';
@@ -43,6 +46,7 @@ export function qualityRows(run, cfg) {
   const side = split.brakes ? null : headlineSide(run, cfg);
   return [
     [t('Wertung'), reason ? t('Ungültig') : t('Gültig'), reason ? 'bad' : 'good'],
+    reason && [t('Auslöser'), reason, 'bad'],
     side && [t(split.meters ? 'Geschwindigkeit nach {x}' : 'Distanz {x}', { x: split.label }), side.join(' ')],
     // Die Quellen stehen nur da, wenn nicht beide das iPhone sind
     (run.gps || run.boxed) && [t('GPS Quelle'), run.gps === 'obd' ? 'iPhone + OBD' : GPS_KINDS[run.gps]?.label ?? t('intern iPhone')],
@@ -56,6 +60,12 @@ export function qualityRows(run, cfg) {
     level && [t('Korrigierte Zeit'), `${sec(level.seconds)} s`, undefined, `±${sec(level.sigma)}`],
     altitude !== null && [t('Höhe (m ü. NHN)'), `${altitude < -0.5 ? '−' : ''}${Math.abs(Math.round(altitude))}`],
   ].filter(Boolean);
+}
+
+/** Wie genau die Zeit ist, in der App steht das unter jeder Zeit */
+function uncertainty(run, cfg) {
+  const sigma = timingFor(run, headline(run, cfg), cfg)?.sigma;
+  return Number.isFinite(sigma) ? [[t('Messunsicherheit der Zeit'), `±${sec(sigma * 2)} s`]] : [];
 }
 
 /** Höchstwerte als Kacheln, nur was in den Einstellungen gewählt ist */
@@ -89,6 +99,33 @@ const words = () => ({
 const frame = () => ({ comma: decimal(0.5, 1).includes(','), words: words(), open: { title: t('Gemessen mit Nullhundert'), text: t('Die App misst Beschleunigung und Bremsweg mit iPhone oder Android-Smartphone.') } });
 const spots = (track) => track.map(([, lat, lon]) => [+lat.toFixed(6), +lon.toFixed(6)]);
 
+const weatherText = ({ weather }) => weather && [`${decimal(weather.temperature, 0)} °C`, weather.wind !== null && t('Wind {x} {u}', { x: shown(weather.wind) })].filter(Boolean).join(', ');
+
+const engineFor = (run, cfg) => (hasEngine(run, carOf(run, cfg)) ? engineOf(run, cfg) : null);
+
+/** Leistungskurve einer oder zweier Fahrten für die Vorlage, null ohne Fahrzeugdaten */
+function powerOf(raw) {
+  if (raw.some((x) => !x?.torque.length) || !raw[0].electric !== !raw[raw.length - 1].electric) return null;
+  const infos = raw.map(inUnit);
+  const [first, second] = infos;
+  const { ticks, wide, step, unit } = axisOf(first);
+  const [from, to] = spanOf(first, second);
+  const curve = (key, name, label, peak) => ({
+    name, unit: label, light: COLORS[key][0], dark: COLORS[key][1], runs: infos.map((x) => x[key].map(([at, v]) => [+at.toFixed(1), +v.toFixed(1)])), peaks: infos.map(peak),
+  });
+  const notes = infos.map((x) => [originText(x), x.full === false && t('Bei Volllast sind höhere Werte möglich.')].filter(Boolean).join(' '));
+  const measured = infos.every((x) => x.measured) ? 'Leistung (OBD)' : infos.some((x) => x.measured) ? 'Leistung' : 'Leistung (geschätzt)';
+  return {
+    title: t('Leistungskurve'), label: t(first.electric ? 'Leistung und Drehmoment über der Geschwindigkeit' : 'Leistung und Drehmoment über der Drehzahl'),
+    from, to, step: ticks[to - from > wide ? 1 : 0], grid: step, unit: unit(), at: first.peakPower[0],
+    curves: [
+      curve('torque', t(first.electric ? 'Drehmoment am Rad' : 'Drehmoment'), 'Nm', (x) => [`${Math.round(x.peakTorque[1])} Nm`, placeText(x, ...x.plateau)]),
+      curve('power', t(measured), powerName(), (x) => [`${Math.round(x.peakPower[1])} ${powerName()}`, placeText(x, x.peakPower[0], x.peakPower[0])]),
+    ],
+    notes: notes.length > 1 && notes[0] !== notes[1] ? notes.map((x, i) => `${t('Fahrt {x}', { x: i + 1 })}: ${x}`) : [notes[0]],
+  };
+}
+
 /** Inhalt der Fahrtdetails für die Vorlage */
 export const runReport = (run, settings) => asMain(() => runOf(run, settings));
 function runOf(run, settings) {
@@ -97,7 +134,6 @@ function runOf(run, settings) {
   const data = channels(run, zero, true);
   const list = steps(run);
   const rollout = rolloutOf(run);
-  const { weather } = run;
   const all = timings(run, cfg);
   const ways = all.filter(([x]) => !x.meters && !x.brakes).map(([x]) => [x.label, wayOf(run, x, cfg)]).filter(([, m]) => m !== null);
   const marks = marksOf(run, cfg);
@@ -107,8 +143,8 @@ function runOf(run, settings) {
   const mark = marks.find((x) => cfg.main.meters && Math.abs(x.meters - cfg.main.meters) < 0.5) ?? marks.at(-1);
   return {
     ...frame(), title: headline(run, cfg).title, value: headlineValue(run, cfg), unit: headlineUnit(run, cfg), side: headlineSide(run, cfg)?.join(' ') ?? '', time: date(run), car: carText(run, cfg),
-    note: [weather && `${decimal(weather.temperature, 0)} °C`, weather && weather.wind !== null && t('Wind {x} {u}', { x: shown(weather.wind) }), all.some(([x]) => usesRollout(x, cfg)) && t('Zeiten ab 0 mit 1-ft-Rollout')].filter(Boolean).join(', '),
-    lead: (all.length > 0) + (ways.length > 0),
+    note: [weatherText(run), all.some(([x]) => usesRollout(x, cfg)) && t('Zeiten ab 0 mit 1-ft-Rollout')].filter(Boolean).join(', '),
+    lead: (all.length > 0) + (ways.length > 0), power: powerOf([engineFor(run, cfg)]),
     cards: [
       { title: t('Zeiten'), items: all.map(([x, timing]) => [x.label, x.brakes ? decimal(timing.meters, 1) : sec(timing.seconds), x.brakes ? 'm' : 's']) },
       { title: t('Distanzen'), items: ways.map(([label, m]) => [label, decimal(m, 1), 'm']) },
@@ -117,10 +153,68 @@ function runOf(run, settings) {
     tables: [
       { title: t('Zwischenzeiten und Teildistanzen'), head: ['', t('Zeit'), t('Distanz')], rows: list.length < 3 ? [] : list.map(([label, seconds, meters]) => [label, `${sec(seconds)} s`, `${decimal(meters, 1)} m`]), foot: list.length ? rolled(top, `${sec(whole - rollout)} s`, `${decimal(way - FOOT, 1)} m`) : '' },
       { title: t('Distanzmarken'), head: ['', t('Zeit'), t('Geschw.')], rows: marks.map((x) => [x.name, `${sec(x.seconds)} s`, `${shown(x.kmh)} ${unitName()}`]), foot: mark ? rolled(mark.name, `${sec(mark.seconds - rollout)} s`) : '' },
-      { title: t('Einzelheiten'), rows: qualityRows(run, cfg).map(([label, value, , spread]) => [label, [value, spread].filter(Boolean).join(' ')]) },
+      { title: t('Einzelheiten'), rows: [...qualityRows(run, cfg).map(([label, value, , spread]) => [label, [value, spread].filter(Boolean).join(' ')]), ...uncertainty(run, cfg)] },
     ].filter((x) => x.rows.length),
     step: data.step, zero: Math.round(finer(run, zero)), marker: Math.round(finer(run, headlineSpan(run, cfg)[1])), way: data.way.map((m) => +m.toFixed(1)), series: seriesOf(data, cfg),
     track: run.track ? spots(courseOf(run.track, data.way.map((m) => m - data.way[0]), data.step)) : null,
+  };
+}
+
+/** Zwei Fahrten im Vergleich, die zweite ist gestrichelt. Orte sind nicht enthalten. runs = alle Fahrten, für die geschätzte Leistung */
+export const pairReport = (pair, runs, settings) => asMain(() => pairOf(pair, runs, settings));
+function pairOf(pair, runs, settings) {
+  const cfg = inRuns(settings);
+  const geared = pair.map((r) => gearedRun(r, cfg));
+  const infos = pair.map((r) => engineFor(r, cfg));
+  const motor = infos.every(Boolean);
+  const changed = modified(...pair);
+  const splits = pair.map((r) => headline(r, cfg));
+  const same = splits[0].key === splits[1].key;
+  const tables = pairTables(pair, geared, motor ? infos : [null, null], runs, cfg);
+  const first = ['times', 'engine'].map((key) => tables.find((x) => x.key === key)).filter(Boolean);
+  const names = [1, 2].map((x) => t('Fahrt {x}', { x }));
+  const gap = () => {
+    const down = splits[0].brakes;
+    const [x, y] = pair.map((r, i) => timings(r, cfg).find(([split]) => split.key === splits[i].key)?.[1]);
+    return x && y && `Δ ${cellsOf(['', down ? x.meters : x.seconds, down ? y.meters : y.seconds, '', down ? 1 : 2, false]).values[2]} ${down ? 'm' : 's'}`;
+  };
+  // Gemeinsames Raster: 0 ist der Anfang des Abschnitts, außerhalb einer Fahrt fehlen ihre Werte
+  const all = geared.map((r, i) => channels({ ...r, obd: Object.fromEntries(sharedValues(...pair, cfg).map((key) => [key, r.obd[key]])) }, headlineSpan(pair[i], cfg)[0], true));
+  const starts = pair.map((r) => finer(r, headlineSpan(r, cfg)[0]));
+  const step = Math.min(...pair.map(stepOf));
+  const before = Math.max(...all.map((x, i) => starts[i] * x.step));
+  const after = Math.max(...all.map((x, i) => (x.speed.length - 1 - starts[i]) * x.step));
+  const count = Math.round((before + after) / step) + 1;
+  const spread = (list, n) => Array.from({ length: count }, (_, i) => {
+    const at = (i * step - before) / all[n].step + starts[n];
+    if (at < -0.01 || at > list.length - 0.99) return null;
+    const low = Math.max(0, Math.min(list.length - 1, Math.floor(at)));
+    return list[low] + ((list[Math.min(list.length - 1, low + 1)] ?? 0) - list[low]) * Math.max(0, at - low);
+  });
+  const [one, two] = all.map((data) => seriesOf(all.every((x) => x.height) ? data : { ...data, height: null }, cfg));
+  return {
+    ...frame(), title: same ? `${t('Vergleich')}: ${splits[0].title}` : t('Vergleich'), value: '', unit: '', note: placeNote(...pair) ?? '',
+    pair: {
+      gap: same ? gap() : '', hint: t('Fahrt 1 minus Fahrt 2'),
+      runs: pair.map((r, i) => ({
+        name: names[i], value: headlineValue(r, cfg), unit: headlineUnit(r, cfg), side: [!same && splits[i].title, headlineSide(r, cfg)?.join(' ')].filter(Boolean).join(', '), time: date(r),
+        car: [carText(r, cfg), changed && stateName(r)].filter(Boolean).join(', '),
+        note: [weatherText(r), r.road && Number.isFinite(r.road.grade) && `${t('Steigung')} ${signed(r.road.grade * 100, 1)} %`].filter(Boolean).join(', '),
+      })),
+    },
+    lead: 0, cards: [], power: motor ? powerOf(infos) : null, early: first.length,
+    tables: [...first, ...tables.filter((x) => !first.includes(x))].map(({ title, unit, rows, note }) => ({
+      title, head: ['', ...names, 'Δ'].map((x) => (x && unit ? `${x} [${unit}]` : x)), foot: note ?? '',
+      rows: rows.map((row) => {
+        const { values, tone } = cellsOf(row);
+        return [row[3] && row[3] !== unit ? `${row[0]} [${row[3]}]` : row[0], values[0], values[1], tone ? [values[2], tone] : values[2]];
+      }),
+    })),
+    step, zero: Math.round(before / step), marker: Math.round((before + Math.min(...pair.map((r, i) => finer(r, headlineSpan(r, cfg)[1]) * all[i].step - starts[i] * all[i].step))) / step),
+    series: one.map((x, i) => {
+      const at = (list, n) => spread(list, n).map((v) => (v === null ? null : +v.toFixed(x.digits + 1)));
+      return { ...x, data: at(x.data, 0), other: at(two[i].data, 1) };
+    }),
   };
 }
 
@@ -163,7 +257,7 @@ function push(bytes, value) {
 
 /** Link, der die ganze Fahrt in sich trägt. Der Teil nach dem # bleibt im Browser und geht an keinen Server. Aufbau: 2, dann als Base64 gepackt die Angaben als JSON und dahinter Weg, Ort und Verläufe als Unterschiede. Gelesen wird das in bericht.html. */
 export function linkOf(report) {
-  const { series: all, track, way, ...head } = report;
+  const { series: all, track, way, power, ...head } = report; // Die Leistungskurve macht den Link zu lang
   const count = all[0].data.length;
   let link;
   for (const [most, kinds] of SIZES) {

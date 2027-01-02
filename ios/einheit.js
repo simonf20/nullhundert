@@ -1,5 +1,6 @@
 // Einheiten für Tempo und Leistung. Gemessen und gespeichert wird immer in km/h und PS, umgerechnet wird nur die Anzeige.
 import { useSyncExternalStore } from 'react';
+import { decimal } from './sprache';
 
 export const UNITS = [['kmh', 'km/h'], ['mph', 'mph']];
 const KMH_PER_MPH = 1.609344;
@@ -16,6 +17,16 @@ export const toUnit = (kmh) => (unit === 'mph' ? kmh / KMH_PER_MPH : kmh);
 export const fromUnit = (value) => (unit === 'mph' ? Math.round(value * KMH_PER_MPH * 100) / 100 : value);
 /** Ganze Zahl in der gewählten Einheit, 100 km/h ergibt 62 mph. */
 export const shown = (kmh) => Math.round(toUnit(kmh));
+
+let exact = false; // Gemessene Geschwindigkeit mit einer Nachkommastelle
+export function setExact(next) {
+  exact = next;
+}
+export const speedDigits = () => (exact ? 1 : 0);
+/** Gemessene Geschwindigkeit, auf Wunsch mit einer Nachkommastelle */
+export const fine = (kmh) => decimal(toUnit(kmh), speedDigits());
+/** Höchste Geschwindigkeit, abgerundet: 99,9 sind noch keine 100 */
+export const fineTop = (kmh) => decimal(Math.floor(toUnit(kmh) * 10 ** speedDigits()) / 10 ** speedDigits(), speedDigits());
 
 // Leistung: main ist die Einheit aus den Einstellungen. Ein Tipp auf einen Wert wechselt überall zur anderen, bis zum nächsten Tipp oder Neustart.
 export const POWERS = [['PS', 'PS'], ['kW', 'kW']];

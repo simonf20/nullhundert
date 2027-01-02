@@ -248,13 +248,15 @@
     <string name="demo_quarter">Quarter mile</string>
     <string name="demo_brake">Full braking</string>
     <string name="demo_curves">Winding road</string>
-    <string name="gps_gap">GPS dropout</string>
-    <string name="gps_poor">GPS only accurate to %1$s m</string>
+    <string name="gps_gap">GPS dropout of %1$s s (max. %2$s s)</string>
+    <string name="gps_poor">GPS accuracy ±%1$d m (max. %2$d m)</string>
     <string name="downhill">%1$s%% downhill</string>
     <string name="uphill">%1$s%% uphill</string>
     <string name="not_counted">Not rated: %1$s</string>
     <string name="say_not_counted">Not rated as best value.</string>
     <string name="verdict">Result</string>
+    <string name="verdict_reason">Reason</string>
+    <string name="time_uncertainty">Time uncertainty</string>
     <string name="valid_run">Valid</string>
     <string name="invalid_run">Invalid</string>
     <string name="slope_unknown">unknown</string>
@@ -345,7 +347,7 @@
     <string name="obd_offers">Only values supported by the vehicle are listed.</string>
     <string name="obd_unknown">Availability depends on the vehicle. After the first connection only supported values are listed.</string>
     <string name="obd_rpm">Engine speed</string>
-    <string name="obd_power">Power</string>
+    <string name="obd_power">Power (OBD)</string>
     <string name="obd_boost">Boost</string>
     <string name="obd_pedal">Pedal</string>
     <string name="obd_throttle">Throttle</string>
@@ -720,7 +722,7 @@
     <string name="inner_sensor">internal Android</string>
     <string name="racebox">RaceBox</string>
     <string name="status_turns">Rotate the status</string>
-    <string name="status_turns_detail">Name, device and values alternate every 5 seconds. While measuring, accuracy and OBD sampling rate are shown. Without automatic rotation tap GPS to switch.</string>
+    <string name="status_turns_detail">Name, device and values alternate every 4 seconds. While measuring, accuracy and OBD sampling rate are shown. Without automatic rotation tap GPS to switch.</string>
     <string name="say_spot_last">Last time here: %1$s</string>
     <string name="share_link">Interactive link</string>
     <string name="share_link_detail">Interactive report in the browser, no app and no upload</string>
@@ -734,6 +736,7 @@
     <string name="forces_estimated">Calculated from GPS data. New runs use sensor values.</string>
     <string name="with_friction">incl. friction</string>
     <string name="less_friction">less friction</string>
+    <string name="exact_speed">Show one decimal place</string>
     <string name="power_tap">Tapping a power value temporarily switches to the other unit.</string>
     <string name="distance">Distance</string>
     <string name="distance_of">Distance %1$s</string>
@@ -805,8 +808,10 @@
     <string name="detail_oil">Oil, max.</string>
     <string name="detail_exhaust">Exhaust, max.</string>
     <string-array name="news_1_28">
+        <item>Measurement: considerably more accurate with the phone GPS</item>
         <item>Live values: distance within the split, slope and estimated power</item>
         <item>Smart selection: “Measure” shows the values that suit the goal</item>
+        <item>Sharing: comparison report for two runs, power curve also in the report of a single run</item>
         <item>Garage: delete all runs and statistics of a car at once</item>
         <item>Teach the accelerator: the app knows the actual pedal travel and detects full load reliably, found under Devices, OBD adapter</item>
         <item>Sampling rate of GPS and OBD: measured, in the status bar and in the run details</item>
@@ -970,6 +975,11 @@
     <string name="share_step_get">Install Nullhundert (iPhone or Android)</string>
     <string name="share_step_save">Save the file on the phone</string>
     <string name="share_step_open">In the app choose “Import file” under “Runs”</string>
+    <string name="share_pair">Comparison report</string>
+    <string name="share_pair_pdf">Power curve, times and charts of both runs overlaid</string>
+    <string name="share_pair_page">For desktop browsers, use the PDF on mobile devices</string>
+    <string name="share_pair_place">The comparison report contains no location data.</string>
+    <string name="report_gap">Run 1 minus run 2</string>
     <string name="report_peaks">Highest values</string>
     <string name="report_obd">Vehicle data, highest values</string>
     <string name="report_curves">Charts</string>

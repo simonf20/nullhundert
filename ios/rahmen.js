@@ -29,7 +29,7 @@ export function Rahmen({ pages, sheets, signal, colors, onReady, onSelect, onSet
   };
   onReady.current = setTab;
   const page = pages.find((p) => p.key === tab);
-  const { menu, profile } = page;
+  const { menu, action, profile } = page;
   const [choosing, setChoosing] = useState(false);
   return (
     <View style={{ flex: 1, backgroundColor: colors.ground }}>
@@ -41,6 +41,7 @@ export function Rahmen({ pages, sheets, signal, colors, onReady, onSelect, onSet
               label={`${menu.label} ▾`}
               onPress={() => menu.items[(menu.items.findIndex((x) => x.selected) + 1) % menu.items.length].onPress()} />
           )}
+          {action && <Button label={action.label} onPress={action.onPress} />}
           <Pressable accessibilityRole="button" accessibilityLabel={t('Einstellungen')} onPress={onSettings} style={[styles.button, { backgroundColor: colors.card, paddingHorizontal: 11 }]}>
             <Icon name="settings" color={colors.blue} size={22} />
           </Pressable>
